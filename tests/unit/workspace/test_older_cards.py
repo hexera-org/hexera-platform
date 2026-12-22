@@ -22,7 +22,20 @@ from meshpipeline.application import card_rule as CR
 from meshpipeline.contracts.workspace import LiveCard
 
 from .test_live_card_rule import live  # noqa: F401
-from .test_plan_is_the_card import AROUND, STRESS, THROUGH, _facts, around, chat, stress, through, tube  # noqa: F401
+from .test_plan_is_the_card import (  # noqa: F401
+    AROUND,
+    STRESS,
+    THROUGH,
+    _facts,
+    _plan,
+    _sets,
+    around,
+    chat,
+    reply,
+    stress,
+    through,
+    tube,
+)
 from .test_study_lead_proceed_route import SID, route  # noqa: F401
 
 WRITTEN = json.loads((Path(__file__).parents[2] / "fixtures" / "older_cards.json").read_text(encoding="utf-8"))
@@ -141,6 +154,29 @@ async def test_an_older_plan_card_that_was_taken_back_stays_away(older, kind):
     with pytest.raises(HTTPException):        # (a page that still draws it)
         await it.live.press(was["id"], was["revision"])
     assert not it.live.jobs and CR.front(str(SID))["state"] == CR.WITHDRAWN and CR.said_to_opus(str(SID)) == ""
+
+
+async def test_a_plan_whose_card_was_kept_without_all_its_commands_shows_them_once_and_they_are_built(chat, tmp_path):
+    # (the run was given them all the same: a fine zone and a named face were in it and not on the card)
+    from meshpipeline.engineer import record as REC
+    chat.check(_facts("external"))
+    mm = {k: {"from": "derived", "how": "the base size, 3 mm"} for k in ("near_mm", "far_mm", "over_mm")}
+    await chat.say(STRESS, _sets("fea", STRESS), reply(
+        ("set_group", {"name": "rim", "faces": ["F1"]}),
+        ("set_graded_size", {"from": ["F1"], "near_mm": 0.5, "far_mm": 3.0, "over_mm": 10.0, "sources": mm})),
+        _plan("Fine at the rim."))
+    assert REC.save(tmp_path / "chat", str(SID))         # (as run_talk does after the turn)
+    now = CR.front(str(SID))
+    assert {"graded_size", "group"} <= {d["id"] for d in now["form"]["details"]}, "today's card has them"
+    old = {k: v for k, v in now["form"].items() if k not in ("commands", "about", "details")}
+    assert CR._write(str(SID), {**now, "form": old})
+    card = await chat.card()
+    assert CR.front(str(SID))["form"]["details"] == now["form"]["details"] and card["revision"] == now["revision"] + 1
+    assert (await chat.card())["revision"] == card["revision"], "taken once"
+    reach = next(r for d in card["form"]["details"] for i in d["items"] for r in i["rows"] if r["label"] == "Reach")
+    await chat.save([{"op": "set_detail", "id": reach["id"], "value": 7}])
+    assert next(c for c in CR.front(str(SID))["form"]["commands"] if c["op"] == "graded_size")["over_mm"] == 7
+    await chat.press()
 
 
 async def test_what_nothing_takes_now_is_said_and_the_rest_carried_over(older):

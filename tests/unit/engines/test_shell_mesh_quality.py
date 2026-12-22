@@ -658,6 +658,11 @@ def test_the_shell_mesh_takes_what_is_left_of_the_runs_outer_stop(monkeypatch):
     assert sa._deadline_s() == 1.0                         # past it: the least, never none
     monkeypatch.setenv(sa.SHELL_END_ENV, "not a time")
     assert sa._deadline_s() == 900.0
+    # (a mesh whose caller stops it sooner ends inside that, whatever the runner's stop and cap)
+    monkeypatch.setattr(sa.time, "time", lambda: 9_400.0)
+    monkeypatch.setenv(sa.SHELL_END_ENV, "10000")
+    monkeypatch.setattr(sa, "OWN_END", [9_700.0])
+    assert sa._deadline_s() == 240.0 and sa._env_end(sa.SHELL_CAP_ENV) == 9_700.0
 
 
 def test_when_each_mesh_is_worse_on_a_line_the_fewer_past_in_total_is_kept():

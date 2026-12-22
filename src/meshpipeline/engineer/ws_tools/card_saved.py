@@ -28,9 +28,9 @@ def plan_line_agrees(session: Any, message: str) -> dict[str, Any] | None:
     # (a line given with this reply is written beside the commands as they stand: Opus's own, checked by Opus)
     if t.get("running") or t.get("plan_line_sent_back") or t.get("reply_plan") or not s.get("plan_to_build"):
         return None
-    off = CF.plan_line_off(s.get("card_plan"), s.get("controls"), s.get("card_plan_controls"))
+    off = CF.plan_line_off(s.get("card_plan"), s.get("controls"), s.get("card_plan_controls"), s.get("card_plan_since"))
     if not off:
         return None
     t["plan_line_sent_back"] = True
-    return {"refused": f"the plan's line on the card and your commands say different things: {off}. Give `plan` again "
-                       "with the numbers the commands set, or set the commands you meant first."}
+    return {"refused": f"the plan's line on the card and what is set say different things: {off}. Give `plan` again as "
+                       "the card and the commands are now, or set the commands you meant first."}

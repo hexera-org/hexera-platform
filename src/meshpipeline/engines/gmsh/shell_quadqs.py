@@ -1948,8 +1948,8 @@ IN_MODEL_AFTER_ALGO = 8
 IN_MODEL_SMALL_ALGO = 6
 #: SHMESH-124: a face where the quad mesher left at least IN_MODEL_PAST_MIN quads and IN_MODEL_PAST_SHARE of its quads
 #: past Nastran's own limits (a fan of slivers off a B-spline face's collapsed side, a narrow face pinched between its
-#: neighbours' counts) is meshed once more after it by Frontal-Delaunay like the small faces, the rest by the quad
-#: mesher as before; the mesh with fewer quads past the limits is kept
+#: neighbours' counts) is meshed once more by Frontal-Delaunay like the small faces, inside the
+#: curves as they are, every other face as it was (_redo_child); the mesh with fewer quads past the limits is kept
 IN_MODEL_REDO_PAST = True
 #: SHMESH-127: LOCAL TROUBLE NEVER COSTS THE WHOLE MESH. A face the quad mesher stops (crashes) or hangs on - the last
 #: face its log names - is kept out of it and meshed after it by Frontal-Delaunay, and the rest meshed again (each try
@@ -2314,6 +2314,80 @@ def _neck_floor(gmsh, hold: dict[int, int], skip: set[int] | None = None) -> dic
     return out
 
 
+def _first_sizes_on(gmsh, sizes: np.ndarray | None) -> float:
+    """SHMESH-126: the first mesh's local sizes made the background, nothing else sizing the mesh; the size factor
+    the meshers after it start from."""
+    if sizes is None or not len(sizes):
+        return float(gmsh.option.getNumber("Mesh.MeshSizeFactor"))
+    view = gmsh.view.add("shell_qqm_size")
+    gmsh.view.addListData(view, "ST", len(sizes), sizes.ravel().tolist())
+    f_ = gmsh.model.mesh.field.add("PostView")
+    gmsh.model.mesh.field.setNumber(f_, "ViewTag", view)
+    gmsh.model.mesh.field.setNumber(f_, "UseClosest", 1)
+    gmsh.model.mesh.field.setAsBackgroundMesh(f_)
+    if IN_MODEL_SIZEMAP is not None:
+        # (SHMESH-139: gmsh's own size map, 3, ignores a background view - the first mesh's sizes were never read)
+        gmsh.option.setNumber("Mesh.QuadqsSizemapMethod", IN_MODEL_SIZEMAP)
+    gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
+    gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
+    gmsh.option.setNumber("Mesh.MeshSizeFromPoints", 0)
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 1e22)
+    gmsh.option.setNumber("Mesh.MeshSizeMin", 0.0)
+    return 1.0
+
+
+def _redo_child(gmsh, ents: dict, redo: set[int], want: dict[int, int], log: str, sizes: np.ndarray | None,
+                tri: set[int] | frozenset = frozenset()) -> dict:
+    """In the forked process: the whole mesh `ents` with the faces `redo` alone meshed again, inside the curves as they
+    are, by the mesher the faces after the quad mesher take (those in `tri` as triangles). A face past a limit costs its
+    own mesh, never the part's again. Each is aimed at the elements its first mesh had (`want`), as the whole part is
+    (IN_MODEL_BAND): one that comes out off is meshed again with its sizes scaled, while that brings it closer.
+    Returns as _in_model_child: every entity, and how many elements each face has."""
+    fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
+    gmsh.option.setNumber("General.Terminal", 1)
+    gmsh.option.setNumber("General.Verbosity", 4)
+    _put_ents(gmsh, ents)
+    base_f = _first_sizes_on(gmsh, sizes)
+    gmsh.option.setNumber("Mesh.Algorithm", IN_MODEL_AFTER_ALGO)
+    gmsh.option.setNumber("Mesh.RecombineAll", 0)
+    gmsh.option.setNumber("Mesh.MeshOnlyEmpty", 1)
+    gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
+    gmsh.model.setVisibility(gmsh.model.getEntities(2), 0)
+
+    def mesh(part: set[int], scale: float) -> None:
+        dts = [(2, int(t)) for t in sorted(part)]
+        gmsh.model.mesh.clear(dts)
+        gmsh.model.setVisibility(dts, 1)
+        gmsh.option.setNumber("Mesh.MeshSizeFactor", base_f * scale)
+        gmsh.model.mesh.generate(2)
+        gmsh.model.setVisibility(dts, 0)
+
+    def off(t: int) -> float:
+        n = int(sum(len(x) for x in gmsh.model.mesh.getElements(2, int(t))[1]))
+        return max(n, 1) / want[t] if want.get(t) else 1.0
+
+    for t in sorted(redo):
+        gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_TRI_ALGO if t in tri else IN_MODEL_SMALL_ALGO)
+        if t not in tri:
+            gmsh.model.mesh.setRecombine(2, int(t))
+    for part in (set(tri) & redo, redo - set(tri)):
+        if part:
+            mesh(part, 1.0)
+    for t in sorted(redo - set(tri)):
+        scale, now = 1.0, off(t)
+        while not IN_MODEL_BAND[0] <= now <= IN_MODEL_BAND[1]:
+            last, scale = scale, scale * math.sqrt(now)
+            mesh({t}, scale)
+            was, now = now, off(t)
+            if abs(math.log(now)) >= abs(math.log(was)):
+                mesh({t}, last)
+                break
+    out, count = _mesh_ents(gmsh)
+    return {"ents": out, "count": count}
+
+
 def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float, log: str,
                     small: set[int] | frozenset = frozenset(), sizes: np.ndarray | None = None,
                     topo: int | None = None, tri: set[int] | frozenset = frozenset(),
@@ -2374,24 +2448,7 @@ def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float,
         gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
     gmsh.option.setNumber("Mesh.Algorithm", 11)
     gmsh.option.setNumber("Mesh.RecombineAll", 1)
-    base_f = gmsh.option.getNumber("Mesh.MeshSizeFactor")
-    if sizes is not None and len(sizes):
-        # (SHMESH-126: the first mesh's local sizes the background, nothing else)
-        view = gmsh.view.add("shell_qqm_size")
-        gmsh.view.addListData(view, "ST", len(sizes), sizes.ravel().tolist())
-        f_ = gmsh.model.mesh.field.add("PostView")
-        gmsh.model.mesh.field.setNumber(f_, "ViewTag", view)
-        gmsh.model.mesh.field.setNumber(f_, "UseClosest", 1)
-        gmsh.model.mesh.field.setAsBackgroundMesh(f_)
-        if IN_MODEL_SIZEMAP is not None:
-            # (SHMESH-139: gmsh's own size map, 3, ignores a background view - the first mesh's sizes were never read)
-            gmsh.option.setNumber("Mesh.QuadqsSizemapMethod", IN_MODEL_SIZEMAP)
-        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
-        gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
-        gmsh.option.setNumber("Mesh.MeshSizeFromPoints", 0)
-        gmsh.option.setNumber("Mesh.MeshSizeMax", 1e22)
-        gmsh.option.setNumber("Mesh.MeshSizeMin", 0.0)
-        base_f = 1.0
+    base_f = _first_sizes_on(gmsh, sizes)
     gmsh.option.setNumber("Mesh.MeshSizeFactor", base_f * factor)
     if topo is not None:
         gmsh.option.setNumber("Mesh.QuadqsTopologyOptimizationMethods", topo)
@@ -2599,17 +2656,41 @@ def _canonical(ents: dict) -> dict:
 
 
 def _put_ents(gmsh, ents: dict) -> None:
-    """The model's whole mesh replaced by `ents` (_mesh_ents), entity by entity (the same tags)."""
-    gmsh.model.mesh.clear()
-    for key in sorted(ents):
-        nt, nx, npar, _ty, _et, _en = ents[key]
-        if len(nt):
-            gmsh.model.mesh.addNodes(key[0], key[1], nt.tolist(), nx.tolist(), npar.tolist())
-    for key in sorted(ents):
-        _nt, _nx, _np, types, etags, enodes = ents[key]
-        if types:
-            gmsh.model.mesh.addElements(key[0], key[1], types, [x.tolist() for x in etags],
-                                        [x.tolist() for x in enodes])
+    """The model's whole mesh replaced by `ents` (_mesh_ents), entity by entity (the same tags), read back at once
+    from one file: given entity by entity, gmsh builds its table of all nodes again for each one (0.7 s against 45 s on
+    a part of 15,449 entities, the same mesh)."""
+    fd, path = tempfile.mkstemp(prefix="shell_put_", suffix=".msh")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            _write_ents(fh, ents)
+        gmsh.model.mesh.clear()
+        gmsh.merge(path)
+    finally:
+        os.remove(path)
+
+
+def _write_ents(fh, ents: dict) -> None:
+    """`ents` as a binary MSH 4.1 file: every entity's nodes (with their places on it) and elements."""
+    nodes = [(k, *ents[k][:3]) for k in sorted(ents) if len(ents[k][0])]
+    elems = [(k, ty, et, en) for k in sorted(ents) for ty, et, en in zip(*ents[k][3:6], strict=True) if len(et)]
+
+    def head(blocks: list, tags: list) -> bytes:
+        return np.asarray([len(blocks), sum(len(x) for x in tags), min((int(x.min()) for x in tags), default=0),
+                           max((int(x.max()) for x in tags), default=0)], dtype=np.uint64).tobytes()
+
+    fh.write(b"$MeshFormat\n4.1 1 8\n" + np.int32(1).tobytes() + b"\n$EndMeshFormat\n$Nodes\n")
+    fh.write(head(nodes, [n[1] for n in nodes]))
+    for (dim, tag), nt, nx, npar in nodes:
+        on = bool(dim) and len(npar) == dim * len(nt)
+        fh.write(np.asarray([dim, tag, int(on)], dtype=np.int32).tobytes() + np.uint64(len(nt)).tobytes())
+        fh.write(np.asarray(nt, dtype=np.uint64).tobytes())
+        X = nx.reshape(-1, 3)
+        fh.write(np.ascontiguousarray(np.hstack([X, npar.reshape(-1, dim)]) if on else X, dtype=np.float64).tobytes())
+    fh.write(b"\n$EndNodes\n$Elements\n" + head(elems, [e[2] for e in elems]))
+    for (dim, tag), ty, et, en in elems:
+        fh.write(np.asarray([dim, tag, ty], dtype=np.int32).tobytes() + np.uint64(len(et)).tobytes())
+        fh.write(np.ascontiguousarray(np.hstack([et[:, None], en.reshape(len(et), -1)]), dtype=np.uint64).tobytes())
+    fh.write(b"\n$EndElements\n")
 
 
 def _log_tail(log: str, n: int = 400) -> str:
@@ -2998,12 +3079,6 @@ def _seamed(gmsh, t: int) -> bool:
     it alone ("Impossible to mesh periodic surface")."""
     cs = [abs(int(c)) for _d, c in gmsh.model.getBoundary([(2, int(t))], combined=False, oriented=True)]
     return len(cs) != len(set(cs))
-
-
-#: SHMESH-148: the local repair gives up after this many refusals in a round (each a whole quad mesh again; None: up to
-#: IN_MODEL_CRASH_MAX). Why: on a pan gmsh refused six faces in turn ("Impossible to mesh periodic surface"), 36 s
-#: and no repair made
-IN_MODEL_REPAIR_REFUSALS: int | None = 2
 
 
 def _holes_in(gmsh, t: int) -> int:
@@ -4258,11 +4333,9 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
         # (SHMESH-new2: each try its own CPU seconds, the tries their count - nothing here reads the wall clock)
         t_end, try_s = math.inf, float(CPU_TRY_S)
     fset = [int(t) for t in faces]
+    first_of = {t: int(sum(len(x) for x in gmsh.model.mesh.getElements(2, t)[1])) for t in fset}
     if first_count is None:
-        first_count = 0
-        for t in fset:
-            _ty, et, _en = gmsh.model.mesh.getElements(2, t)
-            first_count += int(sum(len(x) for x in et))
+        first_count = sum(first_of.values())
     hidden = {int(t) for t in hide}
     rings_in = set(hidden)
     f_exact: dict[int, int] = {}
@@ -4391,25 +4464,27 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
     sizes = _first_sizes(gmsh, fset, ceiling, floor, tiny_) if IN_MODEL_FIRST_SIZES else None
     factor = (IN_MODEL_FIRST_SHRINK if sizes is not None else 1.0) / IN_MODEL_SHRINK
     best: tuple[tuple[bool, float], dict] | None = None
-    best_factor = [factor]
     fd, log = tempfile.mkstemp(prefix="shell_qqm_", suffix=".log")
     os.close(fd)
 
-    def run(f_: float, extra: set[int], tri: set[int] | frozenset = frozenset(), long_: bool = False) -> dict:
-        lim = try_s
-        if long_ and out["tries"]:
-            lim = max(try_s, 1.5 * max(float(x[2]) for x in out["tries"]))
-        return _forked(lambda: _in_model_child(gmsh, hold, hidden, f_, log, local | set(crash) | extra, sizes,
-                                               topo[0], set(tri) | forced_tri, zip_rows, placed,
+    def run(f_: float) -> dict:
+        return _forked(lambda: _in_model_child(gmsh, hold, hidden, f_, log, local | set(crash), sizes,
+                                               topo[0], forced_tri, zip_rows, placed,
                                                f_exact, f_mapped, strip_set, {int(x) for x in pinned}),
-                       min(lim, t_end - time.monotonic()))
+                       min(try_s, t_end - time.monotonic()))
+
+    def again(bad: set[int], tri: set[int] | frozenset = frozenset()) -> dict:
+        """The best mesh so far with the faces `bad` alone made again."""
+        res = best[1]  # type: ignore[index]
+        return {**res, **_forked(lambda: _redo_child(gmsh, res["ents"], set(bad), first_of, log, sizes, tri),
+                                 min(try_s, t_end - time.monotonic()))}
 
     try:
         tries, stops = 0, 0
         while tries < IN_MODEL_TRIES and time.monotonic() < t_end:
             t0 = time.monotonic()
             try:
-                res = run(factor, set())
+                res = run(factor)
             except (_NoAnswer, TimeoutError) as exc:
                 # SHMESH-127: the face it stopped or hung on (the last its log names) is meshed after it by
                 # Frontal-Delaunay; with none named (a step over the whole part), it runs without its topology
@@ -4528,7 +4603,6 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                 out["tries"][-1].append(round(long_, 4))
             if best is None or (over, off) < best[0]:
                 best = ((over, off), res)
-                best_factor[0] = factor
             if over or IN_MODEL_BAND[0] * first_count <= n_new <= IN_MODEL_BAND[1] * first_count:
                 break
             factor *= math.sqrt(max(n_new, 1) / max(first_count, 1))
@@ -4545,9 +4619,9 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
             t0 = time.monotonic()
             before = _trouble(gmsh, best[1], fset)
             res2 = None
-            for _k in range(IN_MODEL_CRASH_MAX):
+            for _k in range(len(bad)):
                 try:
-                    res2 = run(best_factor[0], set(bad), long_=True)
+                    res2 = again(set(bad))
                     break
                 except Exception as exc:  # noqa: BLE001 - the quad mesher's mesh stands
                     # (a face gmsh will not mesh this way - "Impossible to mesh periodic surface 5" - keeps the quad
@@ -4561,11 +4635,6 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                     if not bad:
                         repaired.append({"faces": 0, "why": str(exc)[:200] or type(exc).__name__})
                         break
-                    if IN_MODEL_REPAIR_REFUSALS is not None and _k + 1 >= IN_MODEL_REPAIR_REFUSALS:
-                        # SHMESH-148: each refusal costs a whole quad mesh again (a pan: six, one face each, 36 s, and
-                        # no repair made) - after IN_MODEL_REPAIR_REFUSALS the quad mesher's mesh stands
-                        repaired.append({"faces": len(bad), "why": f"refused {_k + 1} times: {str(exc)[:160]}"})
-                        break
             if res2 is None:
                 break
             after = _trouble(gmsh, res2, fset)
@@ -4578,7 +4647,7 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                 # SHMESH-133: no better as quads - the faces badly folded as triangles, the others as quads
                 step["tri_faces"] = len(tri_f)
                 try:
-                    res3 = run(best_factor[0], set(bad), tri=tri_f, long_=True)
+                    res3 = again(set(bad), tri_f)
                     after3 = _trouble(gmsh, res3, fset)
                     step["as_triangles"] = after3
                     if after3 < before:

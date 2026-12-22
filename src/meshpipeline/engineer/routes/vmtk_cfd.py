@@ -11,6 +11,7 @@ from typing import Any
 from meshpipeline.engineer.routes.base import write_json
 from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall
 from meshpipeline.engineer.routes.passage_cfd import PassageCfd
+from meshpipeline.engineer.surface_fix import VMTK
 
 #: where VMTK's run writes its OpenFOAM case beside mesh.vtu (engines/vmtk/vmtk_runner.export_openfoam_case)
 OPENFOAM_CASE = "openfoam_case"
@@ -33,6 +34,8 @@ class VmtkCfd(PassageCfd):
     name = "vmtk"
     makes = "VMTK: tetrahedra sized from the local radius of each passage, prism layers on the wall"
     staged_record = "vmtk_staging.json"
+    skin, rims = "lumen_open.vtp", True
+    fixer = VMTK
 
     def defaults(self, scene) -> dict[str, Any]:
         from meshpipeline.engines.vmtk.criteria import PASSAGE_MIN_CELLS_ACROSS

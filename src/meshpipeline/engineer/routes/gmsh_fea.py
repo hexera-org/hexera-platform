@@ -41,6 +41,11 @@ class GmshFea:
     purpose = "fea"
     #: the module that says and fixes the spots a build stops at (engineer/session.fix_spot)
     fixer: Any = SPOT
+
+    def unforeseen(self, run_dir: Path, build_id: str, why: str) -> None:
+        """A build that failed and named no stop: it still reaches Opus as one (contracts/fix_spot)."""
+        from meshpipeline.contracts import fix_spot as FX
+        FX.unforeseen(run_dir / "builds" / build_id, why)
     #: how the part was read (engineer/part_input.PartInput.job: the reading, the check's box to compare with), told
     #: to the scene child; None = the file as it is
     part: dict[str, Any] | None = None
@@ -170,14 +175,27 @@ class GmshFea:
                                         stop.faces, stop.parts, stop.at, kind="fix")
                 SPOT.say(out, stop, _read_json(run_dir / "scene" / "scene.json"))
                 r.error = f"stopped at one spot: {stop}"
+                died.append((stop, watch.quiet_s))
             return r
 
+        def placed(r: BuildResult) -> BuildResult:
+            """A mesher that died or hung and left only suspects, or none: the place is looked for (engineer/find_spot)."""
+            if not died or r.ok or len(died[-1][0].faces) == 1:
+                return r
+            from meshpipeline.engineer import find_spot
+            stop = find_spot.complete(died[-1][0], out, cores=machine_cpus(), stall_s=min(stall_s, died[-1][1]))
+            SPOT.say(out, stop, _read_json(run_dir / "scene" / "scene.json"))
+            r.error = f"stopped at one spot: {stop}"
+            return r
+
+        died: list[tuple[Any, float]] = []
         r = once()
         if r.ok or not split_race(out / "build.log"):
-            return r
+            return placed(r)
+        died.clear()
         (out / "build.log").replace(out / "build_threads.log")
         (out / SPOT.FILE).unlink(missing_ok=True)
-        return self._said_again(out, once(one_thread=True), r, "gmsh stopped while meshing faces side by side, so the "
+        return self._said_again(out, placed(once(one_thread=True)), r, "gmsh stopped while meshing faces side by side, so the "
                                 "build was made again one face at a time (same sizes)")
 
     def _one_thread_again(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], r: BuildResult,
@@ -1869,13 +1887,15 @@ def _build(job: dict[str, Any]) -> None:
         result.update(ok=True, mesh_path=str(out / "mesh.msh"), facts_path=str(out / "mesh_facts.json"),
                       arrays_path=str(out / "mesh_facts.npz"))
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
+        from meshpipeline.engineer.gmsh_prep import from_triangles
         result["error"] = f"{type(exc).__name__}: {exc}"
         stop = None
         if job.get("spots") and script is None and result.get("applied") is not None:
             stop = exc if isinstance(exc, SPOT.Stopped) else SPOT.failed(gmsh, exc)
             if stop.faces and stop.kind != "fix" and not (out / SPOT.SURFACE).exists():
                 SPOT.keep(gmsh, out)
-            SPOT.say(out, stop, scene, size_factor=factor, cusps=result.pop("cusps_closed", []))
+            SPOT.say(out, stop, scene, size_factor=factor, cusps=result.pop("cusps_closed", []),
+                     **({"read_from_triangles": True} if from_triangles(gmsh) else {}))
             result["error"] = f"stopped at one spot: {stop}"
         # WHERE it failed, when the surface said it (engineer/surface_cross): the faces and the place, for the next plan
         if stop is None:

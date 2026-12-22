@@ -90,22 +90,44 @@ def abandonment_watch_for(own: Any, *, recheck_seconds: float = OWNERSHIP_RECHEC
     durable when the worker notices.
 
     The drain mark is in memory and read every time; ownership is a database read, taken at most
-    every `recheck_seconds`. A read that fails is "keep waiting", never "stop": it is logged, the
-    next one may answer, and the fence still refuses the result of a run that truly lost its job.
+    every `recheck_seconds` (or at once, `fresh`: before a model call or a build is started). A read
+    that fails is "keep waiting", never "stop": it is logged, the next one may answer, and the fence
+    still refuses the result of a run that truly lost its job. A job once lost stays lost: the token
+    that owned it is gone, so everything that asks after that is told at once.
     """
-    from meshpipeline.contracts.worker_drain import drain_requested
-    from meshpipeline.persistence.repositories import native_submission_repository as claims
+    return _OwnershipWatch(own, recheck_seconds, clock)
 
-    checked_at: float | None = None
 
-    def reason() -> str | None:
-        nonlocal checked_at
+class _OwnershipWatch:
+    """abandonment_watch_for's question, with what it last learned."""
+
+    def __init__(self, own: Any, recheck_seconds: float, clock: Callable[[], float]) -> None:
+        self._own, self._recheck_s, self._clock = own, recheck_seconds, clock
+        self._checked_at: float | None = None
+        self._lost: str | None = None
+
+    def __call__(self) -> str | None:
+        return self._ask(fresh=False)
+
+    def fresh(self) -> str | None:
+        return self._ask(fresh=True)
+
+    def _ask(self, *, fresh: bool) -> str | None:
+        from meshpipeline.contracts.worker_drain import drain_requested
         if drain_requested():
             return "the worker is shutting down; the job is being handed back to run elsewhere"
-        now = clock()
-        if checked_at is not None and now - checked_at < recheck_seconds:
+        if self._lost is not None:
+            return self._lost
+        now = self._clock()
+        if not fresh and self._checked_at is not None and now - self._checked_at < self._recheck_s:
             return None
-        checked_at = now
+        self._checked_at = now
+        self._lost = self._read()
+        return self._lost
+
+    def _read(self) -> str | None:
+        from meshpipeline.persistence.repositories import native_submission_repository as claims
+        own = self._own
         try:
             owned = claims.still_owned(job_id=own.job_id,
                                        execution_generation=own.execution_generation,
@@ -124,8 +146,6 @@ def abandonment_watch_for(own: Any, *, recheck_seconds: float = OWNERSHIP_RECHEC
         except Exception:  # noqa: BLE001 - not known to be a cancel: the work is kept
             cancelled = False
         return CANCELLED_BY_OWNER if cancelled else HANDED_ON
-
-    return reason
 
 
 def _infrastructure_failure(engine: str, detail: str) -> dict:

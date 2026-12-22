@@ -213,31 +213,33 @@ def test_the_command_is_checked():
 def _session(tmp_path, monkeypatch, ways=("remesh", "script", "repair", "wrap"), stage="wall surface"):
     from types import SimpleNamespace
 
+    from meshpipeline.engineer.routes.hexcore import HexCore
     from meshpipeline.engineer.session import EngineerSession as Session
     s = Session.__new__(Session)
     s.dir, s.session_id = tmp_path, "sid"
     s.s = {"engine": "bodyfit", "builds": {"b1": {"ok": False}}, "controls": [], "next_control": 1}
     s.t = {"warnings": []}
+    s.routes = {"bodyfit": HexCore("x.step")}
     out = tmp_path / "builds" / "b1"
     out.mkdir(parents=True)
-    (out / CW.FILE).write_text(json.dumps({"stage": stage, "why": "a hole", "ways": list(ways)}))
+    (out / CW.FILE).write_text(json.dumps({"stage": stage, "why": "a hole", "surface_kept": True, "ways": list(ways)}))
     monkeypatch.setattr(Session, "_checker", lambda self: SimpleNamespace(review=lambda c: ([], [])))
     return s
 
 
 def test_opus_wraps_and_is_told_to_say_so(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch)
-    got = s._t_fix_wall({"how": "wrap", "why": "the gaps are smaller than the cells"}, None)
+    got = s._t_fix_spot({"how": "wrap", "why": "the gaps are smaller than the cells"}, None)
     assert got["set"] == "C1" and "wrapped" in got["tell_the_user"] and s.t["spot_next"], got
     assert s.s["controls"][0]["base"] == "b1"
 
 
 def test_a_way_that_cannot_mend_it_is_refused_with_the_ones_that_can(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch, ways=("repair", "wrap"))
-    got = s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
-    assert "repair, wrap" in got["refused"] and not s.s["controls"]
+    got = s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    assert "repair, wrap, script" in got["refused"] and not s.s["controls"]
     s.s["builds"]["b2"] = {"ok": True}
-    assert "refused" in s._t_fix_wall({"how": "repair", "why": "x"}, None)
+    assert "refused" in s._t_fix_spot({"how": "repair", "why": "x"}, None)
 
 
 def test_opus_sends_the_cad_to_repair_when_the_run_is_over(tmp_path, monkeypatch):
@@ -249,7 +251,7 @@ def test_opus_sends_the_cad_to_repair_when_the_run_is_over(tmp_path, monkeypatch
     monkeypatch.setattr(CR, "_write", lambda sid, r: box.update(row=r) or True)
     monkeypatch.setattr(CR, "push_changed", lambda sid: None)
     s = _session(tmp_path, monkeypatch)
-    got = s._t_fix_wall({"how": "repair", "why": "two holes by the nose"}, None)
+    got = s._t_fix_spot({"how": "repair", "why": "two holes by the nose"}, None)
     assert got["set"] == "repair" and "spot_next" not in s.t
     assert box["row"]["state"] == CR.APPROVED and box["row"]["repair_next"] == "two holes by the nose"
     back = CR.repair_again("sid", box["row"]["repair_next"], job_id="j")
@@ -321,15 +323,15 @@ def test_open_edges_name_the_face_meshed_in_part_and_a_rim_of_the_body(block):
 
 def test_a_script_that_fails_leaves_the_place_to_try_again(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch)
-    s._t_fix_wall({"how": "script", "faces": ["F1"], "code": "1/0", "why": "x"}, None) if picture_jail.available()[0] \
-        else s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    s._t_fix_spot({"how": "script", "faces": ["F1"], "code": "1/0", "why": "x"}, None) if picture_jail.available()[0] \
+        else s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     first = {**s.s["controls"][0], "how": "script"}
     b2 = tmp_path / "builds" / "b2"
     b2.mkdir()
     CW.fix_stopped(b2, [first], "ZeroDivisionError")
-    s.s["builds"]["b2"] = {"ok": False}
+    s.s["builds"]["b2"] = {"ok": False, "controls": list(s.s["controls"])}
     assert "ZeroDivisionError" in s._spot_of("b2")["your_script_stopped"]
-    s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     assert [(c["how"], c["base"]) for c in s.s["controls"]] == [("remesh", "b1")]
 
 
@@ -455,20 +457,20 @@ def test_a_fix_silent_for_as_long_as_the_whole_wall_took_is_stopped(tmp_path):
 
 def test_a_remesh_that_got_stuck_leaves_the_kept_wall_and_its_place(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch)
-    s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     b2 = tmp_path / "builds" / "b2"
     b2.mkdir()
     CW.fix_stopped(b2, s.s["controls"], "no progress for 26 minutes", how="remesh")
     s.s["builds"]["b2"] = {"ok": False}
     assert "26 minutes" in s._spot_of("b2")["your_remesh_stopped"]
-    s._t_fix_wall({"how": "remesh", "faces": ["F1"], "mesher": "meshadapt", "why": "x"}, None)
+    s._t_fix_spot({"how": "again", "faces": ["F1"], "by": "meshadapt", "why": "x"}, None)
     assert [(c["mesher"], c["base"]) for c in s.s["controls"]] == [("meshadapt", "b1")]
 
 
 def test_a_stop_past_the_wall_is_not_fixed_as_a_wall(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch, stage="layers")
-    assert "wall surface" in s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)["refused"]
-    got = s._t_fix_wall({"how": "wrap", "why": "the slots do not matter"}, None)       # (a wrap starts the wall anew)
+    assert s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)["refused"]
+    got = s._t_fix_spot({"how": "wrap", "why": "the slots do not matter"}, None)       # (a wrap starts the wall anew)
     assert got["set"] and not s.s["controls"][0].get("base") and not s.t["spot_next"]
 
 
@@ -568,3 +570,28 @@ def test_a_join_is_judged_by_points_on_the_solids_not_by_a_box_the_files_toleran
     assert BM.join_lost(ref, got) == ""
     assert "no longer spans the part" in BM.join_lost(ref, {**got, "hi": [100, 100, 60], "points": on * [1, 1, 0.6]})
     assert "no longer spans the part" in BM.join_lost(ref, {**got, "hi": [100, 100, 160], "points": on * [1, 1, 1.6]})
+
+
+@pytest.mark.parametrize("stop, ours", [
+    ({"why": "occ_failed", "words": "It could not be closed. Nothing was meshed.",
+      "problem": {"users_to_settle": False}}, True),
+    ({"why": "memory", "words": "It ran out of memory."}, True),
+    ({"why": "never_seen_before", "words": "Something new."}, True),
+    ({"why": "leak", "words": "It leaks."}, False),
+    ({"why": "two_fluids", "words": "Two spaces.", "problem": {"users_to_settle": True, "kind": "not_connected"}}, False),
+])
+def test_an_inside_with_no_fluid_stops_at_its_openings_unless_the_user_has_to_settle_it(tmp_path, stop, ours):
+    from meshpipeline.engineer.routes import hexcore_internal as HI
+    from meshpipeline.engines.bodyfit import internal as I
+    (tmp_path / I.STAGING_STOP).write_text(json.dumps(stop))
+    (tmp_path / I.STAGING_FACT).write_text(json.dumps(
+        {"openings": {"inlet": {"centroid": [0, 0, 0], "opening": {"centroid": [0.01, 0, 0.002]}}}}))
+    got = HI.no_fluid_stop([tmp_path / "none", tmp_path])
+    if not ours:
+        assert got is None
+        return
+    assert got["kind"] == "no_fluid" and got["ways"] == ["repair"] and "Nothing was meshed" not in got["why"]
+    assert got["places"] == [{"at_mm": [10.0, 0.0, 2.0], "opening": "inlet"}]
+    (tmp_path / I.STAGING_STOP).write_text(json.dumps({"why": "overlap", "words": "2 bodies overlap.", "problem": {
+        "kind": "overlap", "users_to_settle": True, "at_mm": [15.0, 0.0, -37.1]}}))
+    assert HI.no_fluid_stop([tmp_path])["places"][0] == {"at_mm": [15.0, 0.0, -37.1]}

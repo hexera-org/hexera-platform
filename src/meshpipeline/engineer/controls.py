@@ -88,7 +88,8 @@ def in_force(controls: Iterable[Any] | None) -> list[dict[str, Any]]:
     """THE COMMANDS A BUILD IS GIVEN, so every mesher makes what the plan and the card say (22 Dec: an FEA solid kept a
     face's old finer size beside the coarser one set after it, and the finer one was built). A place given a size again on
     its own leaves the group it had one with."""
-    out, taken = [], set()
+    out: list[dict[str, Any]] = []
+    taken: set[str] = set()
     for c in reversed(latest(controls)):
         if c["op"] == "size":
             where = [w for w in c.get("where") or [] if not isinstance(w, str) or w not in taken]
@@ -163,10 +164,10 @@ def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] 
 
 
 def spot_modules() -> tuple[Any, ...]:
-    """The modules that fix a spot a build stopped at, one per mesher (each: OP, HOWS, problems, read)."""
-    from meshpipeline.engineer import foam_spot, spot
+    """The modules that fix a spot a build stopped at, one per mesher (each: OP, HOWS, problems, ways, own, step)."""
+    from meshpipeline.engineer import foam_spot, spot, surface_fix
     from meshpipeline.engineer.routes import hexcore_spot
-    return spot, hexcore_spot, foam_spot
+    return spot, hexcore_spot, foam_spot, surface_fix.CFMESH
 
 
 def _num(v: Any) -> float | None:
@@ -386,7 +387,7 @@ class Checker:
                     add(self.places(part, "faces"))
             if how == "remesh" and not (_num(c.get("size_mm")) or 0) > 0 and c.get("mesher") not in WALL_MESHERS:
                 add("size_mm above 0, or mesher: one of " + ", ".join(WALL_MESHERS))
-            if how == "script" and not str(c.get("code") or "").strip():
+            if how in ("script", "triangles") and not str(c.get("code") or "").strip():
                 add("code: the python to run")
             if how in ("wrap", "repair") and not str(c.get("note") or "").strip():
                 add("why: the reason, told to the user")

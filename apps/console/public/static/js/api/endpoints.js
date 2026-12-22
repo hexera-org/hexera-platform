@@ -151,7 +151,8 @@ export async function setCardRepair(sessionId, id, revision, choice) {
 }
 
 /** THE CARD'S SAVE (Areen, 21 Dec: Save, then Proceed): the user's edits as ops against the card's id and the revision
- *  on screen (set, add_limit, remove_limit, add_local_size, remove_local_size, tick_output - application/card_form). It
+ *  on screen (set, add_limit, remove_limit, add_local_size, remove_local_size, tick_output, set_detail,
+ *  remove_detail - application/card_form). It
  *  adds nothing to the chat and starts nothing. Resolves to {card, part_reading}: the same card at its next revision.
  *  Refused: throws with the server's line and the card as it now stands on `card`; values that can't work (422) come
  *  on `rows` as [{op, id, why}] - `id` is the form row's id, so each is said on its own row. */
@@ -168,12 +169,28 @@ export async function saveCard(sessionId, id, revision, ops) {
   throw err;
 }
 
-/** THE CARD'S PROCEED, the only request that starts anything (Areen, 18 Dec): the card's id and the revision on screen.
+/** A STARTED CARD'S CHANGE, once its run is over: the same plan waits again as a new card for the next run. Starts
+ *  nothing. Resolves to {card}. Refused (the run is still going, an older card): throws with the server's line, and the
+ *  card as it now stands on `card`. */
+export async function changeCard(sessionId, id, revision) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/change`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision }) });
+  if (r.ok) return r.json();
+  const body = await r.json().catch(() => ({}));
+  const d = body && body.detail;
+  const err = new Error((d && d.message) || (typeof d === "string" ? d : "") || r.statusText);
+  if (d && typeof d === "object" && "card" in d) err.card = d.card;
+  err.status = r.status;
+  throw err;
+}
+
+/** THE CARD'S PROCEED, the only request that starts anything (Areen, 18 Dec): the card's id and the revision on screen,
+ *  and `noted`: its note (what it may not have) was on screen too.
  *  Resolves to {card, reply, job_id, study_id, change_of}. Refused (an older revision, something missing): throws with
  *  the server's line, and the card as it now stands on `card`. */
-export async function approveCard(sessionId, id, revision) {
+export async function approveCard(sessionId, id, revision, noted = false) {
   const r = await apiFetch(`/api/v1/chat/card/${sessionId}/approve`,
-    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision }) });
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision, ...(noted ? { noted } : {}) }) });
   if (r.ok) return r.json();
   const body = await r.json().catch(() => ({}));
   const d = body && body.detail;

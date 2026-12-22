@@ -545,16 +545,30 @@ def _size_row(row: Mapping, field: str, mesh, sizing: Mapping | None, req: Mappi
     return out
 
 
+def _away_met(mesh, asked_mm: float) -> bool:
+    """Whether the elements away from every bend, hole and edge, taken alone, meet the size asked (none: yes)."""
+    flat = flat_elements(mesh)
+    if not flat.any():
+        return True
+    lo, hi = _edge_stats(mesh)
+    return MR.global_met(asked_mm, float(np.median(0.5 * (np.asarray(lo) + np.asarray(hi))[flat])))
+
+
 def _narrow_flats(row: Mapping, asked_mm: float, typical_mm: float, mesh, on_flats: bool = True) -> dict | None:
     """FEAREQ-new2 (shell): a size built finer than the band for a reason of the part's own - its flat areas are
     narrow (under FLAT_NARROW times the size, measured: flat_width), or so few elements sit on flats that every
     element was the measure (NOTE-new4: bends, holes and edges are finer by design) - told finer than asked with the
-    reason, never "not met" (said hard, not met with the same why). None otherwise: the miss is ours."""
+    reason, never "not met" (said hard, not met with the same why). None otherwise: the miss is ours. Each reason is
+    given only where the mesh bears it out: no whole number of elements across such a flat comes near the size asked;
+    the elements away from bends, holes and edges, if there are any, did meet it. (A plain plate asked 20 mm came out at
+    17.3 mm, 14.7 mm away from its edges, where three of 19.9 mm fit - and was told both.)"""
     w = flat_width(mesh)
-    if 0.0 < w < FLAT_NARROW * asked_mm:
+    across = w / asked_mm
+    fits = any(MR.global_met(asked_mm, w / k) for k in (math.floor(across), math.ceil(across)) if k > 0)
+    if 0.0 < w < FLAT_NARROW * asked_mm and not fits:
         why = (f"the flat areas are only about {_g(round(w, 1))} mm across, and a whole number of elements has to fit "
                "across each")
-    elif not on_flats and w > 0.0:
+    elif not on_flats and w > 0.0 and _away_met(mesh, asked_mm):
         why = ("most elements sit next to a bend, a hole or an edge, where they are finer by design, and too few sit "
                "on flat areas to build the size on")
     else:

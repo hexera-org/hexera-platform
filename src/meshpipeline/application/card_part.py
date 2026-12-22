@@ -144,7 +144,7 @@ def part_rows(stage: dict[str, Any], unit: str, *, editable: bool = True, axis: 
     """The part's rows: its unit always (`editable`: not once it was meshed in it); on a flow part the flow, with the
     reference length of a flow around it (along `axis`), or what the file is and the openings of a flow through it. An opening with no
     role set says so. A hole read as no opening is shown once a role was set for it, or while the part has too few
-    openings for an inlet and an outlet."""
+    openings for an inlet and an outlet; the place an opening was corrected away from is not."""
     from meshpipeline.application.card_form import _setting
     from meshpipeline.engineer.ws_tools.stage_inputs import CLOSED
 
@@ -168,7 +168,7 @@ def part_rows(stage: dict[str, Any], unit: str, *, editable: bool = True, axis: 
     openings = [o for o in stage.get("openings") or [] if isinstance(o, dict) and o.get("id") is not None]
     short = sum(1 for o in openings if o.get("role") != CLOSED) < 2
     for o in openings:
-        if o.get("role") == CLOSED and not o.get("set") and not short:
+        if o.get("role") == CLOSED and (o.get("moved") or not o.get("set") and not short):
             continue
         row = choice(OPENING, o.get("role") if o.get("set") else None, ROLES, where=[str(o["id"])])
         rows.append({**row, "label": str(o.get("name") or "") or f"Opening {o['id']}"})

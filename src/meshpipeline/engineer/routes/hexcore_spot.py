@@ -12,6 +12,9 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.contracts import fix_spot as FX
+from meshpipeline.contracts.fix_spot import Way
+
 OP, FILE = "fix_spot", "spot.json"
 #: layers: fewer, thinner or none there; finer_cells: smaller cells round the place; fill_with: another filler; script:
 #: Opus's own python sets the layer heights there
@@ -144,46 +147,22 @@ def say(out: Path, spot: dict[str, Any], scene: Path) -> dict[str, Any]:
     return got
 
 
-class _Surface:
-    """A surface as the pictures read a mesh: points, triangles, the face each is on (0: not known)."""
-
-    def __init__(self, X: np.ndarray, T: np.ndarray):
-        self.MX, self.MT, self.MF = X, T, np.zeros(len(T), dtype=np.int64)
-
-
 def pictures(out: Path, scene: Any) -> tuple[list[bytes], list[dict[str, Any]]]:
-    """THE SPOT, SEEN (Areen, 22 Dec: Opus comes in where the mesher stops - it is shown the place, not asked to go and
-    look): the whole part with the faces of the spot marked, seen from the spot's side, and the surface the stopped step
-    was given, close up at its worst place."""
-    from meshpipeline.engineer import pictures as PIC
-    from meshpipeline.engineer.scene import view_basis
+    """The spot on the part, and the surface the stopped step was given, close up (engineer/spot_pictures)."""
+    from meshpipeline.engineer import spot_pictures as SP
     from meshpipeline.engines.bodyfit import spot_fill as SF
     spot = read(out) or {}
     if not spot.get("places"):
         return [], []
-    at = np.asarray(spot["places"][0]["at_mm"], dtype=float)
-    box = np.asarray(scene.box, dtype=float)
-    mid = (box[:3] + box[3:]) / 2
-    way = at - mid
-    way = way / (np.linalg.norm(way) or 1.0) + np.array([0.35, -0.35, 0.3]) * 0.5
-    eye = mid + way / (np.linalg.norm(way) or 1.0) * float(scene.diag) * 2.0
-    basis = view_basis({"eye": eye.tolist(), "target": mid.tolist(), "up": [0, 0, 1]}, scene.box)
-    basis["source"] = "the whole part from the spot's side"
-    faces = list(spot.get("faces") or [])
-    shots = [PIC.render(scene, basis, highlight=faces, label=faces)]
     case = out / "case" / (f"_spaces/s{spot['space']}" if spot.get("space") else ".")
-    X, T, what = None, None, ""
+    surface = None
     if spot.get("kind") == "fill" and (case / SF.FILL_SURFACE).is_file():
         with np.load(case / SF.FILL_SURFACE) as z:
-            X, T, what = z["X"], z["T"], "the surface the fill was given: the layers' top, and the cubes' join"
+            surface = (z["X"], z["T"], "the surface the fill was given: the layers' top, and the cubes' join")
     elif any((case / f).is_file() for f in WALLS):
-        X, T = SF.wall_nodes(case)
-        what = "the wall as meshed"
-    if T is not None and len(T):
-        reach = max(float(spot["places"][0].get("across_mm") or 0.0), ONE_PLACE_CELLS * float(spot["wall_cell_mm"]) / 2)
-        img, info = PIC.closeup(scene, _Surface(X, T), at.tolist(), radius_mm=reach)
-        shots.append((img, {**info, "shows": what}))
-    return [s[0] for s in shots], [s[1] for s in shots]
+        surface = (*SF.wall_nodes(case), "the wall as meshed")
+    reach = max(float(spot["places"][0].get("across_mm") or 0.0), ONE_PLACE_CELLS * float(spot["wall_cell_mm"]) / 2)
+    return SP.shots(scene, list(spot.get("faces") or []), spot["places"][0]["at_mm"], surface, reach)
 
 
 def _stack_mm(plan: dict[str, Any]) -> float:
@@ -198,24 +177,15 @@ def not_run(run_dir: Path, out: Path, controls: list[dict[str, Any]], why: str) 
                                         "why": why}), encoding="utf-8")
 
 
-def no_progress(stops: list[dict[str, Any]]) -> int:
-    """How many fixes in a row, up to the last stop, left the same faces failing the same way with no fewer places
-    (`stops`: oldest first)."""
-    n = 0
-    for was, now in zip(reversed(stops[:-1]), reversed(stops[1:]), strict=True):
-        if was.get("kind") != now.get("kind") or set(was["faces"]) != set(now["faces"]) \
-                or int(now.get("count") or 0) < int(was.get("count") or 0):
-            break
-        n += 1
-    return n
-
-
 def words(spot: dict[str, Any]) -> str:
     where = {"cubes": "the cubes", "layers": "the wall layers", "fill": "the fill between the layers and the cubes",
              "join": "the join between the cubes and the band", "cells": "the finished cells",
              "memory": "the machine's memory", "quiet": "a step that made no progress"}.get(str(spot.get("kind")), "")
     at = "; ".join(f"{r['face']} near ({', '.join(f'{v:g}' for v in r['at_mm'])}) mm" for r in spot["places"][:4])
     n = int(spot.get("spots") or len(spot["places"]))
+    if spot.get("in_the_layers") or spot.get("in_the_fill"):
+        where += (f" ({int(spot.get('in_the_layers') or 0):,} of the broken ones in the wall layers, which no other filler changes, "
+                  f"{int(spot.get('in_the_fill') or 0):,} in the fill)")
     return f"stopped {'at one spot' if n < 2 else 'at ' + str(n) + ' spots'}, {where}: {spot.get('why')}" + (f" - at {at}" if at else " - no place was named")
 
 
@@ -286,7 +256,16 @@ def arm(run_dir: Path, out: Path, controls: list[dict[str, Any]], *, resumed: bo
             got, why = script_rows(str(c.get("code") or ""), ws, spot, cores=cores)
             if why:
                 return f"{cid}: {why}"
-            rows.append({"id": cid, "how": "layers", "count": 0, "places": got})
+            if got["HEIGHTS"]:
+                rows.append({"id": cid, "how": "layers", "count": 0, "places": got["HEIGHTS"]})
+            for size in sorted({r[4] for r in got["SIZES"]}):
+                balls = [(np.asarray(r[:3], dtype=float), r[3]) for r in got["SIZES"] if r[4] == size]
+                if SF.inside(spec):
+                    _finer_inside(ws, spec, balls, size)
+                else:
+                    spec["regions"] += [{"sphere": [*(float(v) * 1e-3 for v in m), r * 1e-3], "m": size * 1e-3, "id": cid}
+                                        for m, r in balls]
+            c["sized"] = len(got["SIZES"])          # (said on its row)
     if not spec["regions"]:
         spec.pop("regions")
     spec.update({SF.DRIVEN: True, SF.FIXES: rows, SF.RESUME: resumed})
@@ -328,13 +307,14 @@ _w = np.load({wall!r}); NODES, TRIANGLES = _w["V"], _w["T"]
 SPOT = json.loads({spot!r}); LAYERS_MM = SPOT.get("layers_height_mm"); WALL_CELL_MM = SPOT.get("wall_cell_mm")
 '''
 _AFTER = '''
-print("\\nROWS" + json.dumps([[round(float(v), 5) for v in r] for r in HEIGHTS]))
+print("\\nROWS" + json.dumps({k: [[round(float(v), 5) for v in r] for r in globals().get(k, [])] for k in ("HEIGHTS", "SIZES")}))
 '''
 
 
-def script_rows(code: str, ws: Path, spot: dict[str, Any], *, cores: int = 1) -> tuple[list[list[float]], str]:
-    """Opus's own layer heights at the spot: its script runs locked down on the wall's nodes and triangles and leaves
-    HEIGHTS, rows of x, y, z, reach (mm) and the share of the stack's height kept there. (rows, why not)."""
+def script_rows(code: str, ws: Path, spot: dict[str, Any], *, cores: int = 1) -> tuple[dict[str, list[list[float]]], str]:
+    """Opus's own layers and cells at the spot: its script runs locked down on the wall's nodes and triangles and leaves
+    HEIGHTS, rows of x, y, z, reach (mm) and the share of the stack's height kept there, and / or SIZES, rows of x, y, z,
+    reach and the cell size there (mm). (both, why not)."""
     import io
 
     from meshpipeline.engines.bodyfit import spot_fill as SF
@@ -342,7 +322,7 @@ def script_rows(code: str, ws: Path, spot: dict[str, Any], *, cores: int = 1) ->
     if spot.get("space"):
         ws = ws / "_spaces" / f"s{spot['space']}"
     if not any((ws / f).is_file() for f in WALLS):
-        return [], "a script needs the wall of the build that stopped, and this one starts anew"
+        return {}, "a script needs the wall of the build that stopped, and this one starts anew"
     V, T = SF.wall_nodes(ws)
     buf = io.BytesIO()
     np.savez(buf, V=V, T=T)
@@ -355,15 +335,18 @@ def script_rows(code: str, ws: Path, spot: dict[str, Any], *, cores: int = 1) ->
                    limits=JAIL.Limits(printed_chars=400_000), cores=cores)
     # (the jail is the picture jail and says a script that saved no picture failed: ROWS is this script's last line)
     if "ROWS" not in run.printed:
-        return [], f"the script stopped: {run.error or 'it left no HEIGHTS'}"
-    try:
-        rows = np.asarray(json.loads(run.printed.rsplit("ROWS", 1)[1]), dtype=float).reshape(-1, 5)
-    except ValueError:
-        return [], "HEIGHTS: rows of x, y, z, reach_mm, share"
-    if not len(rows) or len(rows) > MOST_ROWS or not np.isfinite(rows).all() or (rows[:, 3] <= 0).any() \
-            or (rows[:, 4] < 0).any() or (rows[:, 4] > 1).any():
-        return [], f"HEIGHTS: 1 to {MOST_ROWS} rows of x, y, z, reach_mm above 0, share 0 to 1"
-    return rows.tolist(), ""
+        return {}, f"the script stopped: {run.error or 'it left neither HEIGHTS nor SIZES'}"
+    out: dict[str, list[list[float]]] = {}
+    for name, last, ok in (("HEIGHTS", "share 0 to 1", lambda v: (v >= 0) & (v <= 1)),
+                           ("SIZES", "size_mm above 0", lambda v: v > 0)):
+        try:
+            rows = np.asarray(json.loads(run.printed.rsplit("ROWS", 1)[1])[name], dtype=float).reshape(-1, 5)
+        except ValueError:
+            return {}, f"{name}: rows of x, y, z, reach_mm, {last}"
+        if len(rows) > MOST_ROWS or not np.isfinite(rows).all() or (rows[:, 3] <= 0).any() or not ok(rows[:, 4]).all():
+            return {}, f"{name}: up to {MOST_ROWS} rows of x, y, z, reach_mm above 0, {last}"
+        out[name] = rows.tolist()
+    return (out, "") if out["HEIGHTS"] or out["SIZES"] else ({}, "the script left neither HEIGHTS nor SIZES")
 
 
 def fix_rows(controls: list[dict[str, Any]], record: dict[str, Any]) -> list[dict[str, Any]]:
@@ -373,7 +356,9 @@ def fix_rows(controls: list[dict[str, Any]], record: dict[str, Any]) -> list[dic
     out = []
     for c in of(controls):
         how, r = c.get("how"), shaped.get(c.get("id"))
-        if how in ("layers", "layer_script"):
+        if c.get("sized") and not r:
+            note, done = f"your script set the cell size at {c['sized']} place(s)", True
+        elif how in ("layers", "layer_script"):
             low = int((r or {}).get("lower_already") or 0)
             note = ("no column of layers stands there: nothing changed" if not r or not r["columns"] + low else
                     f"all {low} layer columns there were that low already: nothing changed" if not r["columns"] else
@@ -389,6 +374,50 @@ def fix_rows(controls: list[dict[str, Any]], record: dict[str, Any]) -> list[dic
             note, done = f"filled with {c.get('fill')}", True
         out.append({"id": c.get("id"), "op": OP, "done": done, "note": note + (f" ({kept} kept)" if kept else "")})
     return out
+
+
+# ------------------------------------------------------------------------------------------------- what Opus is offered here
+STEPS = {"cubes": "building the cubes", "layers": "the wall layers", "fill": "the fill between the layers and the cubes",
+         "join": "joining the cubes to the layers' fill", "cells": "the finished cells", "memory": "the machine's memory",
+         "quiet": "a step that made no progress", FX.UNFORESEEN: "after the wall"}
+
+
+def step(raw: dict[str, Any]) -> str:
+    return STEPS.get(str(raw.get("kind")), str(raw.get("kind") or ""))
+
+
+def ways(raw: dict[str, Any]) -> dict[str, Way]:
+    """What can be done at this stop, by contracts/fix_spot's names. The wall is kept, and the cubes unless a size changes."""
+    known = bool(raw.get("all_mm") or raw.get("at_mm"))
+    at = () if known else ("at_mm",)
+    out: dict[str, Way] = {}
+    if int(raw.get("layers") or 0) > 0:
+        out["layers"] = Way("tapered into the layers round it (a tight corner, a slot, two walls the stacks meet between). Each "
+                            "place says layers_share_now: ask lower than that", needs=("count|height", *at))
+    out["size"] = Way("the cubes are cut again on the kept wall (the fill or the join pinched between layers and cubes)",
+                      needs=("size_mm", *at))
+    out["again"] = Way("the whole fill. Right when no place was named: the surface was sound and the filler gave up. "
+                       "tetrahedra: no cubes at all, tell the user", by=FILLS, needs=("by",))
+    out["repair"] = Way()
+    out["script"] = Way("NODES and TRIANGLES are the wall (mm), SPOT the stop with every place in SPOT['at_mm'], LAYERS_MM the "
+                        "full stack, WALL_CELL_MM, np; leave HEIGHTS, rows of x, y, z, reach_mm, share of the stack's height "
+                        "(0 none), and / or SIZES, rows of x, y, z, reach_mm, cell size in mm", needs=("code",))
+    return out
+
+
+def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
+    """Opus's answer as this step's own command."""
+    how = str(a["how"])
+    if a.get("faces") and not a.get("at_mm"):
+        raise ValueError("faces: at this step say where with at_mm (left out, it is the stop's own places)")
+    at = {k: a[k] for k in ("at_mm", "reach_mm") if a.get(k) is not None}
+    if how == "layers":
+        return {"op": OP, "how": "layers", **at, **{k: a[k] for k in ("count", "height") if a.get(k) is not None}}
+    if how == "size":
+        return {"op": OP, "how": "finer_cells", "size_mm": a["size_mm"], **at}
+    if how == "again":
+        return {"op": OP, "how": "fill_with", "fill": a["by"]}
+    return {"op": OP, "how": "layer_script", "code": a["code"]}
 
 
 __all__ = ["FILE", "FILLS", "HOWS", "OP", "arm", "clusters", "fix_rows", "go_on", "of", "problems", "read", "say", "words"]

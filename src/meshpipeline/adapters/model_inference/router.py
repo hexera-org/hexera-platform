@@ -27,6 +27,7 @@ from meshpipeline.adapters.model_inference.routing import (
     describe_failure,
     execute,
 )
+from meshpipeline.contracts.execution_guard import assert_not_given_up
 from meshpipeline.contracts.model_capacity import CapacityError
 from meshpipeline.contracts.model_inference import (
     REPAIR_V4_PROPOSE_MAX_OUTPUT_TOKENS,
@@ -99,6 +100,8 @@ async def _run(route: ModelRoute, invoke, *, job_id: str) -> ModelRoundResult:
     # provider-failure path handles. No exception but cancellation and the ownership fences
     # (_NEVER_SWALLOWED) leaves this function - a raw one used to crash the agent node instead
     # (a builder crash ended the run with no retry).
+    # A CANCELLED JOB SPENDS NOTHING MORE: asked before every call a job's run makes, on every role
+    await assert_not_given_up(f"{route.role} model call")
     try:
         response, target, attempts = await execute(route, invoke, _classify, job_id=job_id,
                                                    cost_of=_cost_of)

@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pytest
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import spot as SPOT
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea, _landing
 from meshpipeline.sandbox import picture_jail
@@ -152,6 +153,15 @@ def test_a_mesher_that_died_names_the_faces_it_was_on(tmp_path):
     assert quiet.kind == "quiet" and quiet.faces == [9]
 
 
+def test_progress_is_a_smaller_or_another_failure():
+    def s(faces, count, kind="crossing"):
+        return {"kind": kind, "faces": faces, "parts": ["P1"], "count": count}
+    assert FX.same_stop(s(["F1"], 9), s(["F1"], 12))
+    assert not FX.same_stop(s(["F1"], 9), s(["F1"], 4))                 # less of it
+    assert not FX.same_stop(s(["F1"], 9), s(["F2"], 9))                 # another place
+    assert not FX.same_stop(s(["F1"], 9), s(["F1"], 9, "volume"))       # further on
+
+
 def _stop(run, bid, controls=(), surface=0, **k):
     """A build that stopped, as one leaves it: what it was built with, the surface it kept, and why it stopped."""
     d = run / "builds" / bid
@@ -179,12 +189,12 @@ def _again(s, bid, surface=0, **k):
 
 def test_a_way_not_tried_yet_is_never_refused_however_many_came_before(lying, tmp_path):
     s = _opus(lying, tmp_path)
-    assert "did not stop" in s._t_fix_spot({"how": "fill_apart", "parts": ["P2"], "why": "x"}, None)["refused"]
+    assert "did not stop" in s._t_fix_spot({"how": "apart", "parts": ["P2"], "why": "x"}, None)["refused"]
     _again(s, "b1")
     # twenty fixes that change nothing at all: the same faces, the same count, the same surface
-    ways = [{"how": "fill_apart", "parts": ["P2"]}, {"how": "finer"}] \
-        + [{"how": "fill_with", "volume_mesher": m} for m in ("delaunay", "hxt", "frontal")] \
-        + [{"how": "remesh", "faces": ["F8"], "size_mm": 1.0 + i} for i in range(15)]
+    ways = [{"how": "apart", "parts": ["P2"]}, {"how": "size"}] \
+        + [{"how": "again", "by": m} for m in ("delaunay", "hxt", "frontal")] \
+        + [{"how": "size", "faces": ["F8"], "size_mm": 1.0 + i} for i in range(15)]
     for i, way in enumerate(ways, 2):
         got = s._t_fix_spot({**way, "why": "x"}, None)
         assert got.get("next") == "build", (i, way, got)
@@ -209,14 +219,14 @@ def test_a_script_not_tried_yet_is_never_refused(lying, tmp_path):
 
 def test_the_same_fix_on_another_surface_is_another_try(lying, tmp_path):
     s = _opus(lying, tmp_path)
-    fill = {"how": "fill_with", "volume_mesher": "delaunay", "why": "x"}
+    fill = {"how": "again", "by": "delaunay", "why": "x"}
     _again(s, "b1")
     assert s._t_fix_spot(fill, None).get("next") == "build"
     _again(s, "b2", kind="volume")
     assert "refused" in s._t_fix_spot(fill, None)
-    assert s._t_fix_spot({"how": "remesh", "faces": ["F8"], "size_mm": 1.0, "why": "x"}, None).get("next") == "build"
+    assert s._t_fix_spot({"how": "size", "faces": ["F8"], "size_mm": 1.0, "why": "x"}, None).get("next") == "build"
     _again(s, "b3", surface=1)                        # (it changed the surface)
-    assert s._t_fix_spot({**fill, "volume_mesher": "hxt"}, None).get("next") == "build"
+    assert s._t_fix_spot({**fill, "by": "hxt"}, None).get("next") == "build"
     _again(s, "b4", surface=1, kind="volume")
     assert s._t_fix_spot(fill, None).get("next") == "build"
 
@@ -268,12 +278,12 @@ def test_after_a_fix_that_did_not_run_opus_goes_on_from_the_build_before_it(lyin
     for b, kind in (("b1", "crossing"), ("b2", "fix")):
         s.s["builds"][b] = {"ok": False, "engine": "gmsh"}
         _stop(s.dir, b, kind=kind)
-    assert s._t_fix_spot({"how": "fill_with", "volume_mesher": "delaunay", "why": "x"}, None)["next"] == "build"
+    assert s._t_fix_spot({"how": "again", "by": "delaunay", "why": "x"}, None)["next"] == "build"
     assert s.s["controls"][-1]["base"] == "b1"
 
 
-@pytest.mark.parametrize("bad", [{"how": "fill_with"}, {"how": "remesh", "faces": ["F1"]}, {"how": "nope"},
-                                 {"how": "fill_apart", "parts": ["F1"]}, {"how": "script", "faces": ["F1"]}])
+@pytest.mark.parametrize("bad", [{"how": "again"}, {"how": "again", "by": "nope"}, {"how": "nope"},
+                                 {"how": "apart", "parts": ["F1"]}, {"how": "script", "faces": ["F1"]}])
 def test_a_fix_that_says_too_little_is_refused(lying, tmp_path, bad):
     s = _opus(lying, tmp_path)
     s.s["builds"]["b1"] = {"ok": False, "engine": "gmsh"}
@@ -599,3 +609,14 @@ def test_a_file_with_no_solid_is_told_before_it_is_meshed_with_where_its_faces_a
     with pytest.raises(SPOT.Stopped, match=f"{len(rim)} of their .* edges belong to one face only") as got:
         SPOT.solid(g)
     assert len(rim) == 5 and set(got.value.faces) == beside and all(abs(p[2] - 10) < 1e-6 for p in got.value.at)
+
+
+def test_each_stop_offers_only_what_can_work_there():
+    """An open surface is meshed again at its faces; a file with no solid has nothing to mesh; a script is given CAD."""
+    hole = {"kind": "open", "why": "open at 3 edges", "faces": ["F7"], "parts": ["P1", "P2"], "at_mm": [[0, 0, 0]], "surface_kept": True}
+    got = SPOT.ways(hole)
+    assert set(got) == {"size", "again", "repair", "script"} and "size_mm" in got["size"].needs and set(got["again"].by) == set(SPOT.MESHERS)
+    none = {"kind": "no_solid", "why": "70 faces but no solid", "faces": ["F1"], "parts": [], "at_mm": []}
+    assert set(SPOT.ways(none)) == {"repair"} and "read_cad_again" in SPOT.ways(none)["repair"].says
+    stl = {"kind": "volume", "why": "no elements", "faces": [], "parts": ["P1"], "surface_kept": True, "read_from_triangles": True}
+    assert "script" not in SPOT.ways(stl) and "again" in SPOT.ways(stl)

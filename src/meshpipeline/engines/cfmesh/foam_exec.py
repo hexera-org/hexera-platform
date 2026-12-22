@@ -82,6 +82,14 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
     # is fully solvable; this fraction - not the single worst value - is the honest quality signal.
     q.setdefault("skew_faces", 0)
     q["skew_fraction"] = (q["skew_faces"] / q["faces"]) if q.get("faces") else 0.0
+    if not region and q["fatal"]:
+        # WHERE, not only that it is (the spot Opus fixes): evidence, never a verdict
+        try:
+            from meshpipeline.engines.fatal_places import fatal_points
+            if pts := fatal_points(ws, bashrc=bashrc):
+                q["fatal_points"] = pts
+        except Exception:  # noqa: BLE001
+            logger.warning("check_mesh: the invalid cells could not be located", exc_info=True)
     mr = re.search(r"Number of regions:\s*(\d+)", out)
     if mr:
         # Region count is INFORMATION, not a hard gate. A disconnected region is a defect

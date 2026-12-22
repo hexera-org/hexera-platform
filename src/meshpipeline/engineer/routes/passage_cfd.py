@@ -11,8 +11,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
-from meshpipeline.engineer.routes.foam_cfd import FoamCfd, _rows
+from meshpipeline.engineer.routes.foam_cfd import FIX, FoamCfd, _rows
 from meshpipeline.engines.cfd_engineer import CfdJob
 
 MODULE = "meshpipeline.engineer.routes.passage_cfd"
@@ -32,6 +33,8 @@ class PassageCfd(FoamCfd):
     also_builds: tuple[str, ...] = ()
     #: the engine's staging record in the run's workspace (written before the run starts)
     staged_record = ""
+    #: the staged surface the mesher reads (engineer/surface_fix), and whether its open rims are the openings
+    skin, rims = "", False
     #: the staged folders the plan reads besides the workspace's own files
     staged_dirs: tuple[str, ...] = ()
 
@@ -92,6 +95,20 @@ class PassageCfd(FoamCfd):
 
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
+        r = self._build_once(run_dir, build_id, controls, stall_s=stall_s)
+        if not self.spots:
+            return r
+        from meshpipeline.engineer import surface_fix as SF
+        case = run_dir / "builds" / build_id / "case"
+        return SF.stopped(run_dir, build_id, r, makes=self.makes, surface=case / self.skin, cell_mm=self.cell_mm(case),
+                          fixes=bool(self._fixes), rims=self.rims)
+
+    def cell_mm(self, case: Path) -> float | None:
+        """The wall cell at the narrowest place of this build's plan, None when the plan does not say."""
+        return None
+
+    def _build_once(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
+                    stall_s: float = STALL_S) -> BuildResult:
         out = run_dir / "builds" / build_id
         case = out / "case"
         shutil.rmtree(case, ignore_errors=True)
@@ -113,6 +130,9 @@ class PassageCfd(FoamCfd):
             why = self._stage(case, job)
             if why:
                 return failed(why)
+            self._fixes = [c for c in controls if c.get("op") == FIX]
+            controls = [c for c in controls if c.get("op") != FIX]
+            self._scripts(run_dir, case / self.skin, applied)
             scene = json.loads(scene_path.read_text(encoding="utf-8"))
             for c in controls:
                 if c.get("op") in ("flow", "domain", "ground"):
@@ -126,6 +146,7 @@ class PassageCfd(FoamCfd):
             why = self.plan(case, controls, scene, applied, notes)
             if why:
                 return failed(why)
+            self.fix(run_dir, case, self._fixes, {}, applied, notes)
             from meshpipeline.engineer.routes.gmsh_cfd import unused_rows
             unused_rows(controls, applied, said)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
@@ -146,7 +167,7 @@ class PassageCfd(FoamCfd):
                                          if k in ("rc", "timed_out", "stalled", "log_tail", "repair_note",
                                                   "openfoam_case", "netgen")})
         if int(ran.get("rc", 1)) != 0 or not (self.polymesh(case) / "owner").exists():
-            tail = str(ran.get("log_tail") or "")[-400:]
+            tail = FX.ends(ran.get("log_tail"))
             return failed("the mesher stopped making progress, so it was stopped" if ran.get("stalled") else
                           f"{said} made no OpenFOAM mesh of this fluid: {tail}")
         write_json(out / "result.json", {"ok": False, "engine": self.name, "applied": applied, "notes": notes,

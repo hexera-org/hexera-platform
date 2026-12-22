@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.engines.snappy import foam_exec as FE
+from meshpipeline.engines import fatal_places as WHERE
 from meshpipeline.engines.snappy import snappy_runner as R
 
 # base_cell 1/24, level 2 -> intended wall cell 1/96 ~ 0.0104 m
@@ -88,11 +88,11 @@ def test_strict_is_unchanged(tmp_path):
 def test_obj_face_centres_reads_writemeshobj_output():
     text = ("v 4.62182 0.775399 0.748599\nv 4.62181 0.775306 0.746923\n"
             "v 4.61535 0.775646 0.749095\nv 4.61591 0.774761 0.742294\nf 1 2 3 4 1\n")
-    (c,) = FE._obj_face_centres(text)
+    (c,) = WHERE._obj_face_centres(text)
     assert c == pytest.approx([4.6187225, 0.775278, 0.74672775])
     # a file of bare vertices (no face records) still places the spot
-    assert FE._obj_face_centres("v 1 2 3\n") == [[1.0, 2.0, 3.0]]
-    assert FE._obj_face_centres("") == []
+    assert WHERE._obj_face_centres("v 1 2 3\n") == [[1.0, 2.0, 3.0]]
+    assert WHERE._obj_face_centres("") == []
 
 
 def test_fatal_points_turns_checkmesh_sets_into_spots(tmp_path, monkeypatch):
@@ -106,14 +106,14 @@ def test_fatal_points_turns_checkmesh_sets_into_spots(tmp_path, monkeypatch):
         (tmp_path / "meshPoints_constant_wrongOrientedFaces.obj").write_text(
             "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4 1\n")
 
-    monkeypatch.setattr(FE, "run_guarded", fake_run)
-    pts = FE.fatal_points(tmp_path)
+    monkeypatch.setattr(WHERE, "run_guarded", fake_run)
+    pts = WHERE.fatal_points(tmp_path)
     assert pts == [[0.5, 0.5, 0.0]]
     assert len(calls) == 1 and "writeMeshObj -constant -faceSet wrongOrientedFaces" in calls[0]
     assert not list(tmp_path.glob("*.obj")), "the tool's output is cleaned up"
     # no set written -> nothing located, nothing run
     (sets / "wrongOrientedFaces").unlink()
-    assert FE.fatal_points(tmp_path) == [] and len(calls) == 1
+    assert WHERE.fatal_points(tmp_path) == [] and len(calls) == 1
 
 
 def test_fatal_points_are_capped_to_a_sample(tmp_path, monkeypatch):
@@ -124,8 +124,8 @@ def test_fatal_points_are_capped_to_a_sample(tmp_path, monkeypatch):
     def fake_run(cmd, cwd, **kw):
         (tmp_path / "cells.obj").write_text("".join(f"v {i} 0 0\n" for i in range(50)))
 
-    monkeypatch.setattr(FE, "run_guarded", fake_run)
-    assert len(FE.fatal_points(tmp_path, limit=10)) == 10
+    monkeypatch.setattr(WHERE, "run_guarded", fake_run)
+    assert len(WHERE.fatal_points(tmp_path, limit=10)) == 10
 
 
 # -- the driver's decision ---------------------------------------------------------------------

@@ -10,7 +10,7 @@
  * Every listener is registered by `mountComposer`, called once by the entrypoint. Before, they
  * were registered at import time, so importing this file attached handlers.
  */
-import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, saveCard, stopReading, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
+import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, changeCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, saveCard, stopReading, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
   from "../api/endpoints.js";
 import { acceptAttribute, isOfferable, loadIntakeFormats, refusalCopy, shortSupportedCopy, supportedCopy }
   from "./intake_formats.js";
@@ -188,7 +188,7 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
     }
     // a change on the part's panel still on its way goes first: what starts is what is on screen
     await flushIntake();
-    const d = await approveCard(sessionId, card.id, card.revision);
+    const d = await approveCard(sessionId, card.id, card.revision, !!card.note);
     sayUnder("chat", "");
     noteCard(d.card);
     // (the part's list of builds is read again at once: the new one is in the tree while it runs)
@@ -204,6 +204,36 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
     if (!e || e.status !== 401) tell((e && e.message) || "That did not start. Press Proceed again.");
     return false;
   } finally { _pressing = false; }
+}
+
+/** CHANGE IT FOR THE NEXT RUN (a started card whose run is over): the same plan waits again above the box, and the part
+ *  opens with its openings, both changed as before the first run. Nothing starts. */
+export async function changeForNext() {
+  const sessionId = getState.sessionId(), card = _card;
+  if (!sessionId || !card || !card.can_change) return;
+  try {
+    const d = await changeCard(sessionId, card.id, card.revision);
+    if (getState.sessionId() !== sessionId) return;
+    sayUnder("chat", "");
+    noteCard(d.card || null);
+    partBack();
+  } catch (e) {
+    if (e && "card" in e) noteCard(e.card); else await refreshCard(sessionId);
+    if (!e || e.status !== 401) sayUnder("chat", (e && e.message) || "That did not open. Press Change again.");
+  }
+}
+/** Whether the part of the plan that waits is off the screen while a run's mesh has its place. */
+export function partAway() {
+  const box = intakeBox();
+  return getState.opus() && !!getState.jobId() && !(box && !box.hidden);
+}
+/** THE PART BACK ON SCREEN beside the plan that waits, in the mesh's place (the mesh is a click away in the builds). */
+export function partBack() {
+  const sessionId = getState.sessionId(), box = intakeBox();
+  if (!sessionId) return;
+  if (!box) { reopenStage(sessionId); return; }
+  for (const v of box.parentElement.querySelectorAll(":scope > .viewer")) v.hidden = v !== box;
+  window.dispatchEvent(new Event("resize"));
 }
 
 /** A PAGE WITH NO PART YET: the box is open from the start. What is typed waits for the part (holdWords). */
@@ -750,7 +780,10 @@ async function stopTurn() {
   if (!sessionId || _stopping || !turnGoing() || !getState.opus()) return;
   _stopping = running() || going()[0];
   syncSend();
-  try { await stopTalk(sessionId); } catch (e) {
+  try {
+    await stopTalk(sessionId);
+    _cardOwed = true;            // (the card says it may not have that message: it is read again as the turn ends)
+  } catch (e) {
     _stopping = null;
     if (!e || e.status !== 401) sayUnder("chat", (e && e.message) || "Opus could not be stopped just now. Press Stop again.");
   }
@@ -1325,6 +1358,8 @@ export function mountComposer() {
   wsReg._bindChat({
     press: (of, tell) => pressCard(of || {}, tell || undefined),
     save: (edits) => saveCardEdits(edits),
+    change: () => changeForNext(),
+    part: { away: () => partAway(), show: () => partBack() },
     card: () => ({ card: _card, part_reading: _reading }),
     controlsHost,
   });

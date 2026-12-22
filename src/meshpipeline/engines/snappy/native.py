@@ -271,19 +271,22 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
 
     ws = Path(workspace)
     nproc = _rank_count()
+    attempt_started = _time.time()          # (before a kept mesh is put back: that mesh is this run's then)
     # GO ON FROM A KEPT STAGE (engines/snappy/stages): a case that carries a plan starts from the mesh a build before it
     # kept, on the ranks that mesh was cut for; without that mesh here it is made from the start, said
     plan = ST.plan_of(ws)
     start, areas = str(plan.get("from") or ""), list(plan.get("areas") or [])
     stage_words = ""
-    if start:
+    if start == ST.FINISHED:
+        if not ST.finished_back(ws):
+            stage_words, start = "the finished mesh of the build before was not here, so this one was made from the start", ""
+    elif start:
         _r = ST.put_back(ws, start)
         if _r:
             nproc = _r
         else:
             stage_words = f"the {start} mesh of the build before was not here, so this one was made from the start"
             start = ""
-    attempt_started = _time.time()
     stages: list[ps.StageResult] = []
     # NO GUESSED TIME LIMIT (contracts/native_time): `timeout` is the WALL of the machine this runs
     # on, for the whole run - every stage shares it - and each stage is WATCHED: stopped only when
@@ -345,6 +348,7 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
 
     def _finish() -> dict:
         ST.write_format(ws, "ascii")
+        ST.write_fields(ws, False)
         if authored:                      # (the case is left asking for the whole mesh, as it was written)
             (ws / "system" / "snappyHexMeshDict").write_text(authored)
         # RUN-15: the patches named like OpenFOAM groups get their own names back before anything reads the mesh
@@ -399,13 +403,24 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                 _measure(ws, bashrc, out, timing)
                 timing["foamToVTK_s"] = vtk.result()
             timing["measure_wall_s"] = round(_time.monotonic() - t_m, 1)
-        fatal = bool((out.get("quality") or {}).get("fatal"))
-        if fatal or out.get("rc") not in (0, None):
+        q = out.get("quality") or {}
+        fatal, skewed = bool(q.get("fatal")), int(q.get("skew_faces") or 0)
+        if (ws / ST.CLOSED).is_file():
+            out["faces_closed"] = json.loads((ws / ST.CLOSED).read_text())
+        if fatal or skewed or out.get("rc") not in (0, None):
             t_k = _time.monotonic()
-            fault = (ST.at_fault(ws, lambda c, l: _sh(c, l, authoritative=False).ok) if fatal else
-                     next((s for s in ST.STAGES if s not in whole and s not in skipped), ""))
-            out["stages_kept"] = ST.pack(ws, ranks=nproc, fault=fault)
-            out["fault_stage"] = fault
+            if out.get("rc") not in (0, None):
+                fault, before = next((s for s in ST.STAGES if s not in whole and s not in skipped), ""), 0
+            elif start == ST.FINISHED:
+                _was = ST.record_of(ws)
+                fault, before = str(_was.get("fault") or "layered"), int(_was.get("skewed_before_layers") or 0)
+            else:
+                fault, before = ST.at_fault(ws, lambda c, l: _sh(c, l, authoritative=False).ok, fatal=fatal,
+                                            skewed=skewed)
+            out["stages_kept"] = ST.pack(ws, ranks=nproc, fault=fault, skewed_before_layers=before)
+            out["fault_stage"], out["skewed_before_layers"] = fault, before
+            if out.get("rc") not in (0, None) and start != ST.FINISHED:
+                out["said"] = ST.last_words(snap_log)
             timing["keep_stages_s"] = round(_time.monotonic() - t_k, 1)
         else:
             ST.drop(ws)
@@ -439,7 +454,7 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     _d = ws / "system" / "snappyHexMeshDict"
     authored = _d.read_text() if _d.exists() and (start or areas) else ""
     whole: list[str] = []                 # the stages made whole by this run
-    skipped = list(ST.STAGES[:ST.STAGES.index(start) + 1]) if start else []
+    skipped = (list(ST.STAGES) if start == ST.FINISHED else list(ST.STAGES[:ST.STAGES.index(start) + 1]) if start else [])
     todo = [s for s in ST.STAGES if s not in skipped]
     if "layered" in todo and not ST.wants_layers(ws) and not any(int(a.get("layers") or 0) for a in areas):
         todo.remove("layered")
@@ -481,8 +496,18 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
         ST.write_format(ws, "ascii")
         return last
 
+    def _close() -> None:
+        if plan.get("close"):
+            ST.close_faces(ws, lambda c, l: _sh(c, l, authoritative=False).ok)
+
+    if start == ST.FINISHED:              # (nothing is made again: its flagged faces closed, or the mesh as it is)
+        _close()
+        (ws / "mesh_quality.json").unlink(missing_ok=True)          # (measured again, on what is handed over)
+        return _finish()
     # background grid + feature edges (fast, serial). A pre-parallel failure short-circuits.
     ST.write_format(ws, "binary")
+    if "layered" in todo:
+        ST.write_fields(ws, True)
     if not start and not _sh("blockMesh", "blockMesh.log",
                              expected=("constant/polyMesh/points",)).ok:
         return _finish()
@@ -507,6 +532,7 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                 timed_out = timed_out or rp.timed_out
                 if rp.ok:
                     _merge_class_patches()
+                    _close()
             elif sm.timed_out and not oversize and not oom:
                 # TIME-tmp1, THE KEPT PASS: stopped by its time with its snapped mesh written whole - that mesh is
                 # put together and handed back (no layers, said), given KEPT_PASS_S past the stop to do it
@@ -530,6 +556,7 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
         sm = _snappy()
         if sm.ok:
             _merge_class_patches()
+            _close()
 
     return _finish()
 

@@ -30,6 +30,9 @@ class Settable:
     whole: frozenset[str] = frozenset()
     #: limit -> the range it is kept in, where that is narrower than the limit's own
     limits: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
+    #: what else of a plan it carries out, by the command ("joints") or its field ("layers.builder"): the card's closed
+    #: lines (application/card_details)
+    details: frozenset[str] = frozenset()
     #: a cell count can be aimed at
     count: bool = True
     #: of a first layer and a total height set together, the one built
@@ -50,7 +53,9 @@ def _gmsh() -> Settable:
     from meshpipeline.engineer.routes.gmsh_fea import MEASURED_LIMITS
     return _of("volume_mesher", "elements.kind", "elements.order", "size.local", "growth", *_REFINE,
                "refinement.through_thickness", "auto_refinement@faces", limits={k: {} for k, _w, _m in MEASURED_LIMITS},
-               sizes=frozenset({WALL, FACES, REGION}))
+               sizes=frozenset({WALL, FACES, REGION}), details=frozenset({
+                   "graded_size", "expression_size", "small_features", "structured", "group", "joints",
+                   "mesh_faces_as_one", "optimise"}))
 
 
 def _strict_skewness() -> dict[str, dict[str, Any]]:
@@ -69,10 +74,12 @@ _TABLE: Mapping[tuple[str, str], Callable[[], Settable]] = MappingProxyType({
     ("gmsh", ""): _gmsh,
     ("bodyfit", EXTERNAL): lambda: _of(
         "size.local", "growth", *_REFINE, *_LAYERS, "layers@faces", *_BOX, "ground", limits=_HEX_LIMITS,
-        sizes=_ANYWHERE, whole=frozenset({"auto_refinement"})),
+        sizes=_ANYWHERE, whole=frozenset({"auto_refinement"}), details=frozenset({
+            "graded_size", "expression_size", "mesh_faces_as_one", "layers.builder", "auto_refinement.what", "ground.up",
+            "domain.far_cell_mm", "domain.split_box"})),
     ("bodyfit", INTERNAL): lambda: _of(
         "elements.kind", "size.local", "growth", *_REFINE, *_LAYERS, limits=_HEX_LIMITS, sizes=_ANYWHERE,
-        whole=frozenset({"auto_refinement"})),
+        whole=frozenset({"auto_refinement"}), details=frozenset({"graded_size", "layers.builder", "auto_refinement.what"})),
     ("snappy", EXTERNAL): lambda: _of(*_LAYERS, *_BOX, limits=_strict_skewness(), whole=frozenset({"layers"})),
     ("snappy", INTERNAL): lambda: _of("size.local", *_LAYERS, limits=_strict_skewness(), sizes=frozenset({WALL, REGION})),
     ("cfmesh", EXTERNAL): lambda: _of("size.local", *_LAYERS, *_BOX, limits={"max_non_ortho": {}},

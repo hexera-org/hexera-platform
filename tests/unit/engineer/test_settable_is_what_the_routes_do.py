@@ -159,6 +159,42 @@ def test_a_row_is_on_the_card_when_and_only_when_the_route_builds_it(act, mesher
     assert not wrong, wrong
 
 
+#: a line of the card (application/card_details) -> (what is there already, the command with it set)
+RAMP = {"op": "graded_size", "from": ["all"], "near_mm": 1.5, "far_mm": 6.0, "over_mm": 30.0}
+LINES = {
+    "graded_size": ([], RAMP), "expression_size": ([SIZE], {"op": "expression_size", "expression": "0.5 + 0.02*x"}),
+    "small_features": ([], {"op": "small_features", "merge": True}), "structured": ([], {"op": "structured", "faces": ["F1"]}),
+    "group": ([], {"op": "group", "name": "grip", "faces": ["F1"]}), "joints": ([], {"op": "joints", "how": "contact"}),
+    "mesh_faces_as_one": ([], {"op": "mesh_faces_as_one", "faces": ["F1", "F2"]}),
+    "optimise": ([], {"op": "optimise", "method": "netgen"}), "layers.builder": ([LAYERS], {**LAYERS, "builder": "cell_by_cell"}),
+    "auto_refinement.what": ([], {"op": "auto_refinement", "on": False, "where": ALL, "what": ["curvature"]}),
+    "ground.up": ([{"op": "ground", "up": "+z", "on": True}], {"op": "ground", "up": "+y", "on": True}),
+    "domain.far_cell_mm": ([], {"op": "domain", "unit": "lengths", "far_cell_mm": 9.0}),
+    # (its own inlet and outlet: made when the body stands on a ground)
+    "domain.split_box": ([{"op": "ground", "up": "+z", "on": True}], {"op": "domain", "unit": "lengths", "split_box": True})}
+
+
+def test_every_line_of_the_card_is_held_against_the_routes():
+    """A command or field a tool gets later has a line on the card at once: it is held here too."""
+    from meshpipeline.application import card_details as CD
+    from meshpipeline.engineer.tools import COMMAND_TOOLS
+    lines = {op if not CD._own_rows(op) else f"{op}.{f}" for op in COMMAND_TOOLS if op not in CD.ELSEWHERE for f in CD.fields(op) or [""]
+             if f or not CD._own_rows(op)}
+    assert lines == set(LINES) and all(ST.of(*m).details <= lines for m in ST.MESHERS), lines ^ set(LINES)
+
+
+@pytest.mark.parametrize("mesher", FLOWS, ids="-".join)
+def test_a_line_is_on_the_card_when_and_only_when_the_route_builds_it(act, mesher):
+    table, wrong = ST.of(*mesher), []
+    for key, (before, command) in LINES.items():
+        done, changed, note = act(mesher, before, command)
+        # (a command with another field in it is done whatever becomes of this one; the switched refinement says its places)
+        used = changed and (done or "." in key)
+        if used != (key in table.details):
+            wrong.append((key, f"on the card: {key in table.details}", f"changed {changed}, done {done}", note))
+    assert not wrong, wrong
+
+
 @pytest.mark.parametrize("mesher", FLOWS, ids="-".join)
 def test_a_size_and_layers_go_only_where_the_route_takes_them(act, mesher):
     table, wrong = ST.of(*mesher), []
@@ -286,6 +322,15 @@ def test_an_fea_solid_builds_every_row_the_card_shows_for_it(plate):
         # (gmsh's own count drifts a little from run to run: a row's change is more than that)
         moved = abs(now["elements"] / was["elements"] - 1.0)
         assert said[f"C{len(before)}"]["done"] and (now["order"] != was["order"] or moved > 0.05), (key, was, now, said)
+    # and every line of it is carried out: none is a kind the route says it has no setting for
+    # (joints need two parts, and one surface of two faces two that run on from each other: tests/unit/engineer/
+    # test_engineer_joints.py and test_engineer_fea_tools.py build those)
+    named = {"graded_size": {**RAMP, "from": ["F1"]}, "joints": None, "mesh_faces_as_one": None}
+    for key in sorted(ST.of("gmsh").details):
+        command = named.get(key, LINES[key][1])
+        if command:
+            _facts, said = plate([base, command])
+            assert "has no setting" not in said["C1"]["note"] and said["C1"]["op"] == key, said["C1"]
     count = plate([{"op": "count_target", "elements": 60_000}])
     assert count[1]["C0"]["done"] and abs(count[0]["elements"] / 60_000 - 1.0) < 0.5, count
     table = ST.of("gmsh")

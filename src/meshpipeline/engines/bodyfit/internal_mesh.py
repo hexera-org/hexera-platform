@@ -27,6 +27,7 @@ import numpy as np
 from meshpipeline.engines.bodyfit import internal_plan as _IP
 from meshpipeline.engines.bodyfit import wall_spot as WS
 from meshpipeline.engines.bodyfit.heard import heard
+from meshpipeline.engines.signs_of_life import leave_marks
 
 MM = 1000.0
 FAILED = 4
@@ -181,6 +182,11 @@ GATE_FIT_SAMPLE = 50_000
 #: (145914 67.2 -> 52.8 degrees, 177211 65.3 -> 62.8), none worse; kept on 5, refused on 5; 0.5-14 s, 72 s on a 1.7 M
 #: cell part.
 CORE_OPTIMISERS: tuple[str, ...] = ("", "Netgen")
+#: the angle (degrees) that advisory is about, and the one checkMesh calls severe: the places past the first are
+#: straightened one by one (straighten.py); Netgen goes over the whole fill, on one core, only when one past the second
+#: is left. On the live manifold Netgen took 41 of the build's 104 s and made the worst face worse (67.6 to 76.7),
+#: where its 10 crooked places took 2.4 s to put right (22 Dec)
+CROOKED_DEG, SEVERE_DEG = 65.0, 70.0
 
 
 def fill_worst_angle(xyz: np.ndarray, tets: np.ndarray) -> float:
@@ -214,6 +220,14 @@ def _fill_now(gmsh) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         if int(k_) == 4:
             tets = conn.astype(np.int64).reshape(-1, 4)
     return tags.astype(np.int64), xyz.reshape(-1, 3), tets
+
+
+def _straightened(tags: np.ndarray, xyz: np.ndarray, tets: np.ndarray) -> tuple[np.ndarray, dict]:
+    """The fill with its few places past CROOKED_DEG put right where they are (straighten.py), its boundary as it was."""
+    from meshpipeline.engines.bodyfit import straighten as ST
+    pos = np.full(int(tags.max()) + 1 if len(tags) else 1, -1, dtype=np.int64)
+    pos[tags] = np.arange(len(tags))
+    return ST.straighten(xyz, pos[tets], bar_deg=CROOKED_DEG)
 
 
 def _worst_of(tags: np.ndarray, xyz: np.ndarray, tets: np.ndarray) -> float:
@@ -1275,6 +1289,7 @@ def route_b(ws: Path, spec: dict, rec: dict) -> int:
         from meshpipeline.engines.bodyfit import spot_fill as SF
         if SF.driven(spec):
             from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+            SF.note_fill_surface(ws, *BM._wall_mesh(gmsh, None), rec)
             try:
                 _gen3(gmsh, rec, only=SF.filler(spec))
             except Exception:
@@ -1882,6 +1897,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
             rec["fill_threads"] = int(gmsh.option.getNumber("General.NumThreads"))
             gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
+            SF.note_fill_surface(ws, *BM._wall_mesh(gmsh, None), rec)
             try:
                 BM._generate_named(gmsh, rec)
             except Exception:
@@ -1899,13 +1915,18 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             # the fill read after EACH optimiser, the best of all (the fill as made included) kept: "" + Netgen made
             # 125115, 140633 and 165872 worse together and the whole pass was refused (66-67 degrees left)
             best, steps = before, []
-            for method in opts:
-                gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
-                with heard(gmsh):
-                    gmsh.model.mesh.optimize(method)
-                t2, x2, f2 = _fill_now(gmsh)
-                now = _worst_of(t2, x2, f2)
-                steps.append(round(now, 2))
+            for method in ("as made", *opts):
+                if best <= (SEVERE_DEG if method == "Netgen" else CROOKED_DEG):
+                    continue
+                t2, x2, f2 = tags, xyz, fill
+                if method != "as made":
+                    gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
+                    with heard(gmsh):
+                        gmsh.model.mesh.optimize(method)
+                    t2, x2, f2 = _fill_now(gmsh)
+                x2, straight = _straightened(t2, x2, f2)
+                now = straight["after"]
+                steps.append({"by": method or "gmsh", **straight})
                 if now < best:
                     best, tags, xyz, fill = now, t2, x2, f2
             rec.update({"core_optimisers": list(opts), "core_worst_before": round(before, 2),
@@ -2010,6 +2031,7 @@ def main(argv: list[str]) -> int:
     rec: dict = {"stage": stage}
     t0 = time.monotonic()
     rc = FAILED
+    leave_marks(ws, stage)
     try:
         if stage == "isurface":
             rc = surface(ws, spec, rec)

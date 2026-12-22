@@ -44,6 +44,8 @@ import time
 import uuid
 from typing import Any
 
+from meshpipeline.application import card_details as DETAILS
+
 logger = logging.getLogger(__name__)
 
 #: the saved-changes log, beside the card record
@@ -51,7 +53,7 @@ LOG = "card_changes.json"
 MAX_LOG = 60
 #: ops one Save may carry
 MAX_OPS = 40
-OPS = ("set", "add_limit", "remove_limit", "add_local_size", "remove_local_size", "tick_output")
+OPS = ("set", "add_limit", "remove_limit", "add_local_size", "remove_local_size", "set_detail", "remove_detail", "tick_output")
 #: what Opus is told of the user's Saves, kept in its record until its next turn reads it
 SAID = "card_saved"
 
@@ -246,20 +248,23 @@ def _gone(text: str, was: dict[str, float], now: dict[str, float]) -> list[float
     return [v for v in dict.fromkeys(left) if any(math.isclose(v, x, rel_tol=1e-6) for x in said)]
 
 
-def plan_line_off(text: str, controls: Any, was: Any) -> str:
+def plan_line_off(text: str, controls: Any, was: Any, since: Any = ()) -> str:
     """WHAT THE PLAN'S LINE STILL SAYS THAT THE COMMANDS DO NOT, in words; "" when they agree. The line is Opus's text,
     written beside its commands (`was`: as they were then), and no code reads its words: only a number that was set when
-    it was written and is set nowhere now makes an older line say one mesh while another is built."""
-    if not str(text or "").strip() or was is None:
+    it was written and is set nowhere now, or a choice the user changed on the card after it (`since`: those Saves, in
+    words - 22 Dec, two openings changed on the part and the line above them still named the old ones), makes an older
+    line say one mesh while another is built."""
+    if not str(text or "").strip():
         return ""
-    return "; ".join(f"{_clean(v)} is not set any more" for v in _gone(str(text), _set_numbers(was), _set_numbers(controls)))
+    gone = _gone(str(text), _set_numbers(was), _set_numbers(controls)) if was is not None else []
+    return "; ".join([*(f"{_clean(v)} is not set any more" for v in gone), *(f"changed on the card: {w}" for w in since or ())])
 
 
 def plan_line(s: dict[str, Any]) -> str:
     """The plan's line as the card may show it: Opus's words, or "" when its commands say otherwise (the rows say what is
     built)."""
     text = str(s.get("card_plan") or "").strip()
-    return "" if plan_line_off(text, s.get("controls"), s.get("card_plan_controls")) else text
+    return "" if plan_line_off(text, s.get("controls"), s.get("card_plan_controls"), s.get("card_plan_since")) else text
 
 
 # ----------------------------------------------------------------------------------------------- the plan's form
@@ -345,6 +350,12 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
     elif el.get("kind"):
         # (a flow mesh's cell shapes come with its engine: said where they are asked for, not changed here)
         settings.append(_setting("elements.kind", str(el["kind"]), editable=False))
+    if purpose != "fea":
+        # (set all the same: named as not used, `_fit`. Flow cells are linear)
+        vm = _last(ctl, "volume_mesher", any_where=True) or {}
+        for key, v in (("volume_mesher", vm.get("algorithm")), ("elements.order", int(_num(el.get("order")) or 1))):
+            if v and v != 1:
+                settings.append(_setting(key, v, editable=True, allowed=options(key, "fea")))
     for c in ctl:
         op, where = c.get("op"), c.get("where")
         if op == "size" and _num(c.get("size_mm")) is not None:
@@ -391,12 +402,19 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
         form["limits"].append(_limit(COUNT, int(_num(ct["elements"]) or 0)))
     form["outputs"] = _outputs(engine, ctl)
     form["places"] = {_where_key(r["where"]): r["place"] for r in settings if r.get("where")}
-    return _fit(form)
+    return with_commands(form, s, facts)
+
+
+def with_commands(form: dict[str, Any], s: dict[str, Any], facts: Any) -> dict[str, Any]:
+    """The form with everything else the plan's record holds (application/card_details)."""
+    ctl = effective(list(s.get("controls") or []))
+    return _fit({**form, "commands": [copy.deepcopy(c) for c in ctl if DETAILS.shown(c)],
+                 "about": DETAILS.about(facts, _group_names(s.get("controls")))})
 
 
 # --------------------------------------------------------------------------- the rows of the mesher chosen
 #: kept on the card's record for a change of mesher, never sent to the page (page_form)
-KEPT = ("other", "places", "order", "earlier")
+KEPT = ("other", "places", "order", "earlier", "commands", "about")
 #: what a card from an older version said that nothing takes now (application/card_older)
 NOT_USED_NOW = "Not used any more: {what}."
 #: how the ground names the far field's one distance up and down
@@ -483,7 +501,8 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     form["limits"] = [lim for lim in limits if keeps(lim)]
     gone = [lim for lim in limits if not keeps(lim)]
     form["other"] = {"settings": out, "limits": gone}
-    form["left_out"] = " ".join(x for x in (_left_out(name, table, out, gone, places), NOT_USED_NOW.format(
+    form["details"], unused = DETAILS.lines(form.get("commands") or [], form.get("about"), table)
+    form["left_out"] = " ".join(x for x in (_left_out(name, table, out, gone, places, unused), NOT_USED_NOW.format(
         what=", ".join(form["earlier"])) if form.get("earlier") else "") if x)
     form["add_local_size"] = table is not None and "size.local" in table.rows and _faces_sized(table)
     form["limit_choices"] = _choices(form, table)
@@ -499,17 +518,17 @@ def _faces_sized(table: Any) -> bool:
 
 
 def _left_out(name: str, table: Any, rows: list[dict[str, Any]], limits: list[dict[str, Any]],
-              places: dict[str, str]) -> str:
+              places: dict[str, str], unused: list[str]) -> str:
     """What was set that this mesher does nothing with, in one line; "" with nothing."""
     if table is None:
-        return f"{name[:1].upper()}{name[1:]} takes your words from the chat, not settings." if rows or limits else ""
+        return f"{name[:1].upper()}{name[1:]} takes your words from the chat, not settings." if rows or limits or unused else ""
     said = []
     for r in rows:
         if not r.get("editable"):
             continue
         spot = places.get(_where_key(r.get("where"))) if r.get("where") else ""
         said.append(r["label"] + (f" on {spot}" if spot and spot != WHOLE else ""))
-    said += [f"{lim['label']} {_said_value(lim['value'], lim.get('unit') or '')}" for lim in limits]
+    said += [*unused, *(f"{lim['label']} {_said_value(lim['value'], lim.get('unit') or '')}" for lim in limits)]
     return f"{name[:1].upper()}{name[1:]} does not use: {', '.join(dict.fromkeys(said))}." if said else ""
 
 
@@ -564,6 +583,8 @@ def finish(form: dict[str, Any]) -> dict[str, Any]:
     for r in form.get("settings") or []:
         r["id"] = setting_id(r["key"], r.get("where"))
         saved[r["id"]] = r.get("value")
+    saved.update({i["id"]: True for d in form.get("details") or [] for i in d["items"]})
+    saved.update({r["id"]: r.get("value") for r in DETAILS.rows(form)})
     for lim in form.get("limits") or []:
         lim["id"] = f"limit:{lim['metric']}"
         saved[lim["id"]] = lim.get("value")
@@ -706,6 +727,8 @@ def _op_row_id(op: Any) -> str:
         return setting_id("size.local", op.get("where"))
     if name in ("add_limit", "remove_limit"):
         return f"limit:{op.get('metric')}"
+    if name in ("set_detail", "remove_detail"):
+        return str(op.get("id") or "")
     if name == "tick_output":
         return f"output:{op.get('format')}"
     return ""
@@ -737,7 +760,7 @@ def edit_form(form: dict[str, Any], ops: Any, *, kind: str,
             op = copy.deepcopy(_check_op(raw))
             words = {"set": _set, "add_limit": _add_limit, "remove_limit": _remove_limit,
                      "add_local_size": _add_local, "remove_local_size": _remove_local,
-                     "tick_output": _tick}[op["op"]](new, op)
+                     "set_detail": _set_detail, "remove_detail": _remove_detail, "tick_output": _tick}[op["op"]](new, op)
             done[i] = (words, op)
         except EditError as exc:
             bad.append({"op": i, "id": ids[i], "why": str(exc)})
@@ -761,11 +784,11 @@ def edit_form(form: dict[str, Any], ops: Any, *, kind: str,
             done[i] = (f"{words}. {new['left_out']}", op)
     said, norm = [done[i][0] for i in sorted(done)], [done[i][1] for i in sorted(done)]
     goal = new.get("goal") or {}
-    was, now = (({r["id"]: float(r["value"]) for r in [*(f.get("settings") or []), *(f.get("limits") or [])]
+    was, now = (({r["id"]: float(r["value"]) for r in [*(f.get("settings") or []), *(f.get("limits") or []), *DETAILS.rows(f)]
                   if r.get("id") and not isinstance(r.get("value"), bool) and _num(r.get("value")) is not None})
                 for f in (form, new))
-    if goal.get("text") and _gone(str(goal["text"]), was, now):
-        goal["text"] = ""          # (it says a value the user just changed: the rows say the plan)
+    if goal.get("text") and (_gone(str(goal["text"]), was, now) or any(map(DETAILS.in_words, norm))):
+        goal["text"] = ""          # (it may say what the user just changed: the rows say the plan)
     return new, said, norm
 
 
@@ -866,6 +889,55 @@ def _set(form: dict[str, Any], op: dict[str, Any]) -> str:
     was = row.get("value")
     row["value"] = v
     return f"{what}: {_choice_label(row, was)} → {_choice_label(row, v)}"
+
+
+def _set_detail(form: dict[str, Any], op: dict[str, Any]) -> str:
+    """A row inside one of the card's closed lines (application/card_details); "" is the mesher's own answer."""
+    found = DETAILS.target(form, str(op.get("id") or ""))
+    line, item, row = found or (None, None, None)
+    if line is None or item is None or row is None:
+        raise EditError("That setting is not on the card.")
+    if not row.get("editable"):
+        raise EditError(f"{row['label']} can't be changed on the card.")
+    kind, field = str(row["key"]).split(".", 1)
+    what = f"{line['label']}{' on ' + item['place'] if item['place'] else ''}, {row['label'].lower()}"
+    v, was = op.get("value"), row.get("value")
+    if row.get("allowed") is None and str(v if v is not None else "").strip() == "":
+        if field in DETAILS.required(kind):
+            raise EditError(f"{row['label']} needs a {'number' if row.get('range') else 'value'}.")
+        v = ""
+    elif row.get("allowed") is None and row.get("range") is None:
+        v = str(v).strip()
+    else:
+        v = _value(row, v, row["label"])
+    of = DETAILS.named(form, item, kind)
+    member = str(row["id"]).rsplit(".", 1)[-1] if DETAILS.member(row) else ""
+    if member and not v and not any(r["value"] for r in item["rows"] if r["key"] == row["key"] and r is not row):
+        raise EditError("Keep at least one of these.")
+    op.clear()
+    op.update({"op": "set_detail", "of": of, "field": field, "value": v, **({"member": member} if member else {})})
+    _changed(form, op, item)
+    row["value"] = v
+    return f"{what}: {_choice_label(row, was) if was not in (None, '') else 'automatic'} → " \
+           f"{_choice_label(row, v) if v != '' else 'automatic'}"
+
+
+def _remove_detail(form: dict[str, Any], op: dict[str, Any]) -> str:
+    line, item, _row = DETAILS.target(form, str(op.get("id") or "")) or (None, None, None)
+    if line is None or item is None or not item.get("removable"):
+        raise EditError("That is not on the card.")
+    of = DETAILS.named(form, item, line["id"])
+    op.clear()
+    op.update({"op": "remove_detail", "of": of})
+    _changed(form, op, item)
+    return f"Removed {line['label'].lower()}{' on ' + item['place'] if item['place'] else ''}"
+
+
+def _changed(form: dict[str, Any], op: dict[str, Any], item: dict[str, Any]) -> None:
+    """The edit on the form's own commands, as a run makes it on the record's (card_details.change, both times)."""
+    gone, come = DETAILS.change(form.get("commands") or [], op, {})
+    form["commands"] = [*(c for c in form.get("commands") or [] if not any(c is g for g in gone)), *come]
+    DETAILS.moved(item, str(op["of"].get("op")), come)
 
 
 def _limit_spec(form: dict[str, Any], metric: str) -> dict[str, Any] | None:
@@ -1132,6 +1204,8 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
             if not any(c.get(k) is not None for k in QUALITY_LIMITS):
                 return [("remove", ("quality_limits", None))]
         return [("add", c)]
+    if name in ("set_detail", "remove_detail"):
+        return [("change", DETAILS.change(s.get("controls") or [], op, src))]
     if name == "tick_output":
         ex = _last(ctl, "exports", None, any_where=True) or {}
         formats = [str(f).lower() for f in ex.get("formats") or []]
@@ -1173,11 +1247,29 @@ def _engine(session: Any, name: str) -> str:
     return ""
 
 
+def _swap(session: Any, gone: list[Any], come: list[dict[str, Any]]) -> str:
+    """The commands of one line changed in the record: "" when taken, else why not, with the record as it was."""
+    s, was = session.s, list(session.s.get("controls") or [])
+    s["controls"] = [c for c in was if not any(c is g for g in gone)]
+    for c in come:
+        got = session._add(c)
+        if isinstance(got, dict) and got.get("refused"):
+            s["controls"] = was
+            why = got["refused"]
+            return "; ".join(why) if isinstance(why, list) else str(why)
+    return ""
+
+
 def _renamed(op: dict[str, Any], renamed: dict[str, str] | None) -> dict[str, Any]:
     """The op with the places the part's new reading renamed (engines/fea_engineer: REC.match_ids)."""
-    if not renamed or not isinstance(op.get("where"), list):
+    if not renamed:
         return op
-    return {**op, "where": [renamed.get(w, w) if isinstance(w, str) else w for w in op["where"]]}
+
+    def now(v: Any) -> Any:
+        return renamed.get(v, v) if isinstance(v, str) else [now(x) for x in v] if isinstance(v, list) else v
+    of = op.get("of")
+    return {**op, **({"where": now(op["where"])} if isinstance(op.get("where"), list) else {}), **({"of": {
+        k: now(v) if k in DETAILS.PLACES else v for k, v in of.items()}} if isinstance(of, dict) else {})}
 
 
 def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None, for_next_turn: bool = True) -> list[str]:
@@ -1214,6 +1306,9 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
                         elif act == "remove":
                             _remove(s, *arg)
                             have[ch["id"]]["set"].append(f"removed {arg[0]}")
+                        elif act == "change":
+                            why = _swap(session, *arg)
+                            have[ch["id"]]["refused" if why else "set"].append(f"{(op.get('of') or {}).get('op')}{why and ': ' + why}")
                         else:
                             got = session._add(arg)
                             if isinstance(got, dict) and got.get("refused"):
@@ -1228,6 +1323,8 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
                 logger.warning("card form: change %s was not taken - session=%s", ch["id"], session_id, exc_info=True)
                 continue
             got = have[ch["id"]]
+            if any(map(DETAILS.in_words, ch.get("ops") or [])):
+                s["card_plan_since"] = [*(s.get("card_plan_since") or []), *map(str, ch.get("said") or [])]
             out.append(_told(ch, str(ch.get("title") or ""), got))
             logger.info("card form: change %s taken into the record (%s) - session=%s", ch["id"], got, session_id)
     finally:
@@ -1239,4 +1336,4 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
 
 __all__ = ["ABOVE", "ABOVE_AND_BELOW", "BASE", "COUNT", "EditError", "LIMITS", "LOG", "OPS", "RowErrors", "SAID", "SETTINGS", "actions", "changes",
            "edit_form", "effective", "family_form", "finish", "mesher_now", "next_turn_words", "options", "page_form", "place_words", "plan_form", "plan_line",
-           "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_live"]
+           "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_commands", "with_live"]

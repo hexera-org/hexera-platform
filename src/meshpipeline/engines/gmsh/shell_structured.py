@@ -1586,6 +1586,10 @@ def imprint(gmsh, washers: list[Washer], tag_of: dict[int, int], cuts: set[int] 
                     sps.append(occ.addSpline(ids) if len(ids) > 2 else occ.addLine(ids[0], ids[-1]))
         else:
             sps = [occ.addSpline(pts + [pts[0]])]
+        # (the points a ring is drawn through are no part of it but at its ends: left in, a part with 25 washers on
+        # curved faces carried 14,752 of them through every later step - a mesh put back point by point took 45 s)
+        ends = {pts[i % len(pts)] for i in cuts} if len(cuts) > 1 else {pts[0]}
+        occ.remove([(0, p) for p in pts if p not in ends])
         occ.synchronize()
         for sp in sps:
             lo, hi = gmsh.model.getParametrizationBounds(1, sp)

@@ -211,6 +211,17 @@ def hold_part(session_id: str, card_id: str, revision: int, part: dict[str, Any]
     return True
 
 
+def hold_form(session_id: str, card_id: str, revision: int, form: dict[str, Any]) -> bool:
+    """The waiting card holds this form at its next revision. False when the card is not the one read."""
+    row = front(str(session_id))
+    if row is None or row.get("state") != WAITING or row.get("id") != card_id \
+            or int(row.get("revision") or 0) != int(revision) \
+            or not _write(str(session_id), {**row, "form": form, "revision": int(revision) + 1}):
+        return False
+    push_changed(str(session_id))
+    return True
+
+
 def _waiting_studies(session_id: str) -> list[dict[str, Any]]:
     try:
         from meshpipeline.application import study_lead as LEAD
@@ -331,6 +342,39 @@ def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, An
     return row
 
 
+def can_change(row: dict[str, Any] | None) -> bool:
+    """Whether a started card can come back for the next run (again): a plan with its form. A study, a family, a version
+    or a change is started from words again."""
+    return bool(row) and row.get("state") == APPROVED and row.get("kind") == "plan" and bool(row.get("form"))
+
+
+def again(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+    """THE NEXT RUN IS THIS CARD, CHANGED: its run is over (the caller holds the session's row and looked), and what it
+    was started with waits as a new card, to be changed on the card and on the part before its own Proceed. `part`: the
+    part as it is set now, with what the run put right on it. Nothing starts. OK (also when it is back already), OLD,
+    NONE or LOCKED, with the card as it stands."""
+    row = front(session_id)
+    if row is None or row.get("state") == WITHDRAWN:
+        return NONE, None
+    if row.get("state") != APPROVED:
+        return (OK if str(row.get("again_of") or "") == str(card_id) else OLD), row
+    if str(row.get("id")) != str(card_id) or int(row.get("revision") or 0) != int(revision or 0):
+        return OLD, row
+    if not can_change(row):
+        return LOCKED, row
+    # (`at` stays the plan's own: a message since then that Opus never read is still not on it. The next run is a mesh of
+    # its own, never the change to a delivered mesh the last one may have been)
+    gone = ("started", "approved_at", "pressed_at", "repair_next")
+    row = {**{k: v for k, v in row.items() if k not in gone}, "id": f"c_{uuid.uuid4().hex[:12]}", "revision": 1,
+           "state": WAITING, "again_of": str(card_id), "part": dict(part),
+           "data": {k: v for k, v in (row.get("data") or {}).items() if k != OF_DELIVERED}}
+    if not _write(session_id, row):
+        return BUSY, front(session_id)
+    push_changed(session_id)
+    logger.info("card rule: card %s is back as %s for the next run - session=%s", card_id, row["id"], session_id)
+    return OK, row
+
+
 def claim(session_id: str, card_id: str, revision: int) -> tuple[str, dict[str, Any] | None]:
     """ONE PRESS TAKES ONE REVISION, ONCE (the caller holds the session's row lock): OK - it is the card in front and
     is marked starting; AGAIN - this very revision was approved already (a second click, a lost answer); BUSY - a press is
@@ -367,10 +411,11 @@ def not_started(session_id: str, card_id: str) -> None:
         _write(session_id, {**{k: v for k, v in row.items() if k != "pressed_at"}, "state": WAITING})
 
 
-def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "",
-          suggest: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
+def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "", note: str = "",
+          changeable: bool = False, suggest: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
     """The card as the page draws it (contracts/workspace.LiveCard). None when there is none to show. `suggest`: whether
-    the part check's findings suggest repairing first, and why. Its form (when it has one) carries the revision its
+    the part check's findings suggest repairing first, and why. `note`: what the user should know before the press, which
+    holds nothing back. `changeable`: its run is over, so it can come back for the next one (again). Its form (when it has one) carries the revision its
     `saved` values are at: the card's."""
     if row is None or row.get("state") == WITHDRAWN:
         return None
@@ -386,6 +431,7 @@ def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "
             "rows": list(row.get("rows") or []), "state": APPROVED if approved else WAITING,
             "can_approve": not approved and not missing, "missing": "" if approved else missing,
             **({"missing_row": missing_row} if missing_row and not approved else {}), "button": BUTTON,
+            "note": "" if approved or missing else note, "can_change": approved and changeable,
             "started": {"job_id": (row.get("started") or {}).get("job_id"),
                         "study_id": (row.get("started") or {}).get("study_id")} if approved else None,
             "repair": repair,
@@ -427,6 +473,7 @@ def _form_said(form: dict[str, Any]) -> str:
             f"{val(r.get('value'), str(r.get('unit') or ''))}" for r in form.get("settings") or []]
     rows += [f"{lim.get('label')} {lim.get('op')} {val(lim.get('value'), str(lim.get('unit') or ''))}"
              for lim in form.get("limits") or []]
+    rows += [f"{d.get('label')}: {d.get('says')}" for d in form.get("details") or []]
     files = [str(o.get("label")) for o in form.get("outputs") or [] if o.get("ticked")]
     if files:
         rows.append("files: " + ", ".join(files))
@@ -522,6 +569,7 @@ def part_again_settled(session_id: str, row: dict[str, Any], state: str, reply: 
 __all__ = ["AGAIN", "APPROVED", "BUSY", "BUTTON", "DIRECT", "FRONT", "KIND_WORDS", "LOCKED", "NOBODY_TYPED", "NONE",
            "NOT_TYPED", "OK",
            "OLD", "PRESS_ONLY", "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "WAITING",
-           "WITHDRAWN", "ask_part_again", "claim", "finger", "front", "not_started", "part_again", "part_again_settled",
+           "WITHDRAWN", "again", "ask_part_again", "can_change", "claim", "finger", "front", "hold_form", "hold_part", "not_started",
+           "part_again", "part_again_settled",
            "push_changed", "put_up", "quoted", "repair_again", "repair_fact", "repair_of", "said_to_opus", "set_repair",
            "shown", "started", "title", "waiting", "withdraw"]
