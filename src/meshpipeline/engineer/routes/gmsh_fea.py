@@ -844,7 +844,8 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
         return refuse(f"{base} holds hexahedra, prisms or pyramids and the region tools rework tetrahedra only "
                       "(a size on those faces refines them in a full rebuild)")
     mesh.xyz = np.asarray(mesh.xyz, dtype=float) * 1e-3          # the tools work in metres
-    cad = RT.Cad(job["cad"], scale=k * 1e-3)
+    # read as the build read it: the faces the mesh names are the bonded, prepared part's
+    cad = RT.Cad(job["cad"], load=lambda: GF.load(gmsh, job["cad"], k, job.get("reading")))
     # the rework regrades at the growth Opus set (set_growth), else the sizer's default - the rate every other size
     # on this mesh grows at (clean-out fea R1, 20 Dec: it was the region tools' own 1.3 whatever Opus set)
     from meshpipeline.engines.fea_engineer import build_growth
@@ -1635,43 +1636,63 @@ def _surface_now(gmsh) -> dict[str, Any]:
 
 #: THE CAD'S OWN LINE ON A CUT (16 Dec): a tessellation fine enough to stand beside a flow mesh's first layer - the
 #: scene's light one (diag / 30, 16 points round a circle) sat 0.08 mm off a 0.6 mm trailing edge, inside its layers
-FINE_DIVISIONS, FINE_POINTS_PER_CIRCLE = 400, 90
+#: the fine tessellation's largest distance from the CAD as a share of the part's diagonal, and its points round a circle
+FINE_SAG, FINE_POINTS_PER_CIRCLE = 1.0 / 100_000.0, 90
 
 
 def _fine(job: dict[str, Any]) -> None:
-    """The part's fine tessellation (cad_fine.npz: nodes mm, triangles), for the red CAD line on a cut."""
+    """The part's fine tessellation (cad_fine.npz: nodes mm, triangles), for the gap to the CAD and the red CAD line on
+    a cut: the CAD kernel's own triangles, held to FINE_SAG of the part and FINE_POINTS_PER_CIRCLE round a curve. (The
+    part was meshed for this once: a size-graded mesh has no bound on its cost where tiny curved faces sit on a big
+    part - 25 minutes for a bolted joint whose own mesh took five.) A face the kernel cannot tessellate: none is written,
+    and the caller's light tessellation stands in and says so."""
     import gmsh
     import numpy as np
+    from OCP.BRep import BRep_Builder, BRep_Tool
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.BRepTools import BRepTools
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS, TopoDS_Shape
 
     from meshpipeline.engineer import gmsh_facts as GF
 
     out = Path(job["out"])
+    brep = out / "cad_fine.brep"
     gmsh.initialize(["-noenv"])
     gmsh.option.setNumber("General.Terminal", 1)
     try:
         GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"))
         b = gmsh.model.getBoundingBox(-1, -1)
-        diag = float(np.linalg.norm(np.subtract(b[3:], b[:3]))) or 1.0
-        gmsh.option.setNumber("Mesh.MeshSizeMax", diag / FINE_DIVISIONS)
-        gmsh.option.setNumber("Mesh.MeshSizeMin", diag / 1e5)
-        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", FINE_POINTS_PER_CIRCLE)
-        gmsh.option.setNumber("Mesh.Algorithm", 6)
-        try:
-            gmsh.model.mesh.generate(2)
-        except Exception:  # noqa: BLE001 - a face gmsh will not size by curvature (a cone's apex): plain sizes
-            gmsh.model.mesh.clear()
-            gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
-            gmsh.option.setNumber("Mesh.MeshSizeMax", diag / (2 * FINE_DIVISIONS))
-            gmsh.option.setNumber("Mesh.Algorithm", 1)
-            gmsh.model.mesh.generate(2)
-        tags, xyz, _ = gmsh.model.mesh.getNodes()
-        index = np.full(int(tags.max()) + 1, -1, dtype=np.int64)
-        index[tags.astype(np.int64)] = np.arange(len(tags))
-        _t, nodes = gmsh.model.mesh.getElementsByType(2)
-        T = index[np.asarray(nodes, dtype=np.int64).reshape(-1, 3)]
-        np.savez_compressed(out / "cad_fine.npz", X=xyz.reshape(-1, 3), T=T)
+        gmsh.write(str(brep))                # (the shape as the mesher reads it, in mm)
     finally:
         gmsh.finalize()
+    diag = float(np.linalg.norm(np.subtract(b[3:], b[:3]))) or 1.0
+    shape = TopoDS_Shape()
+    try:
+        BRepTools.Read_s(shape, str(brep), BRep_Builder())
+    finally:
+        brep.unlink(missing_ok=True)
+    BRepMesh_IncrementalMesh(shape, diag * FINE_SAG, False, 2.0 * np.pi / FINE_POINTS_PER_CIRCLE, True)
+    X: list[Any] = []
+    T: list[Any] = []
+    at = 0
+    faces = TopExp_Explorer(shape, TopAbs_FACE)
+    while faces.More():
+        where = TopLoc_Location()
+        tri = BRep_Tool.Triangulation_s(TopoDS.Face_s(faces.Current()), where)
+        faces.Next()
+        if tri is None or not tri.NbTriangles():
+            print("fine tessellation: a face the CAD kernel could not tessellate", flush=True)
+            return
+        move = where.Transformation()
+        pts = [tri.Node(n).Transformed(move) for n in range(1, tri.NbNodes() + 1)]
+        X.append(np.array([(p.X(), p.Y(), p.Z()) for p in pts]))
+        T.append(np.array([tri.Triangle(n).Get() for n in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1 + at)
+        at += len(pts)
+    if X:
+        np.savez_compressed(out / "cad_fine.npz", X=np.concatenate(X), T=np.concatenate(T))
 
 
 def main(argv: list[str]) -> int:

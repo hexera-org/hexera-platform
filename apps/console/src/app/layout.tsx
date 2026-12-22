@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { APPEARANCE_SCRIPT } from "@/app/_components/appearance-script";
 import { FirebaseConfigScript } from "@/lib/firebase/config-script";
 
 import "./globals.css";
@@ -19,7 +20,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    /* the script below sets data-theme and data-viewport on <html> before React takes over: not a mismatch */
+    <html lang="en" suppressHydrationWarning>
+      {/* The saved Settings (Dark / Light, the colours) on <html> before the first paint, on EVERY page: a script a
+          client-side navigation brings in never runs, so one in the dashboard alone left the page after a sign-in
+          in the wrong colours until a reload. */}
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} id="hexera-appearance" />
+      </head>
       {/* Injected HERE rather than per page: `beforeInteractive` is only honoured from the root
           layout in the App Router, and every page that touches the Firebase SDK - the three auth
           pages and the console's own verification banner - needs the config before hydration. */}
