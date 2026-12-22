@@ -136,6 +136,7 @@ def run_wrap_wall(file_stl_m: Path, workdir: Path, *, hmax_mm: float, hmin_mm: f
                     rec.pop(k, None)
                 drec = rec["direct"]
                 drec["fell_back"] = exc.words
+                drec["at_mm"] = rec.get("crossed_at_mm") or []
                 rec = {k: rec[k] for k in ("reason", "steps_s", "file_triangles", "diag_mm", "alpha_mm", "offset_mm",
                                            "plan") if k in rec}
                 rec["direct"] = drec
@@ -143,6 +144,7 @@ def run_wrap_wall(file_stl_m: Path, workdir: Path, *, hmax_mm: float, hmin_mm: f
     if only_direct:
         # (Opus drives this build and has not chosen a wrap: the file's own surface or nothing, wall_spot)
         refuse(str((rec.get("direct") or {}).get("why") or "the file's own surface could not be meshed"))
+    (rec.get("direct") or {}).pop("at_mm", None)        # (the places are for a stop, not for a wrap's record)
     WA.doing("Closing the file's small openings")
     cap_mm = CAP_ALPHAS * alpha
     Vc, Fc, caps = C.cap_and_bridge(V, F, cap_mm)
@@ -887,6 +889,8 @@ def _clean_wall(rec: dict, workdir: Path, Vp, WsF, lab, Tc, wet, *, fl, offset: 
         if ck["passes"]:
             pass
         elif not G.handed_on(ck):
+            if int(ck.get("crossing_triangles") or 0):
+                rec["crossed_at_mm"] = G.crossing_spots(W, WF, len(WF))     # (where, for the stop)
             refuse("the wrapped wall could not be made clean (" + _faults(ck) + ")")
         else:
             # WALL-join1: only flat folds or needles are left - the wall is handed on, placed and told; the fill's

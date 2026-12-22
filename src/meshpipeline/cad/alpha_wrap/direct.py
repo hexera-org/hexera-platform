@@ -68,12 +68,17 @@ def orient(F: np.ndarray) -> tuple[np.ndarray, int]:
 
 def fan_points(F: np.ndarray, nv: int) -> int:
     """How many points the triangles round them meet in more than one fan (two pieces touching at a point)."""
+    return len(pinched(F, nv))
+
+
+def pinched(F: np.ndarray, nv: int) -> np.ndarray:
+    """Those points."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     F = np.asarray(F, np.int64).reshape(-1, 3)
     nf = len(F)
     if not nf:
-        return 0
+        return np.zeros(0, np.int64)
     # corners (face, k) of one point joined across each shared edge: one fan is one joined set
     k0 = np.repeat(np.arange(3)[None, :], nf, axis=0).ravel()
     f0 = np.repeat(np.arange(nf), 3)
@@ -101,31 +106,41 @@ def fan_points(F: np.ndarray, nv: int) -> int:
     pt = F.ravel()
     pairs = np.unique(np.stack([pt, lab], axis=1), axis=0)
     fans = np.bincount(pairs[:, 0], minlength=nv)
-    return int((fans > 1).sum())
+    return np.flatnonzero(fans > 1)
 
 
 def read_closed(V: np.ndarray, F: np.ndarray) -> tuple[np.ndarray | None, dict]:
     """(the triangles wound outward, piece by piece - or None when the file is not one clean closed surface, record).
-    The record says what was found, in numbers and a plain reason."""
-    from meshpipeline.cad.alpha_wrap.enclosed import nested_pieces
+    The record says what was found, in numbers and a plain reason, and where (at_mm: every place)."""
+    from meshpipeline.cad.alpha_wrap.enclosed import enclosed_pieces
     from meshpipeline.cad.alpha_wrap.mesh_ops import open_and_shared, pieces, volumes
     from meshpipeline.engines.bodyfit.bodyfit_mesh import wall_crossings
     F = np.asarray(F, np.int64).reshape(-1, 3)
     rec: dict = {"rule": RULE, "triangles": int(len(F))}
     op, sh = open_and_shared(F)
     rec.update(open_edges=op, shared_edges=sh)
+
+    def at(points: np.ndarray) -> None:
+        rec["at_mm"] = np.asarray(points, float).reshape(-1, 3).round(3).tolist()
+
     if op or sh:
+        e, n = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1), axis=0,
+                         return_counts=True)
+        at(V[e[n > 2]].mean(axis=1))                # (an open edge is told as its rim: wall_spot.open_places)
         rec["why"] = " and ".join(x for x in (f"{op:,} open edges" if op else "",
                                               f"{sh:,} edges shared by more than two triangles" if sh else "") if x)
         return None, rec
     Fo, one_sided = orient(F)
     rec["one_sided_edges"] = one_sided
     if one_sided:
+        e, n = np.unique(np.vstack([Fo[:, [0, 1]], Fo[:, [1, 2]], Fo[:, [2, 0]]]), axis=0, return_counts=True)
+        at(V[e[n > 1]].mean(axis=1))
         rec["why"] = "a piece of it has no inside and outside (its triangles cannot all be wound one way)"
         return None, rec
-    fans = fan_points(Fo, len(V))
-    rec["pinched_points"] = fans
+    pins = pinched(Fo, len(V))
+    rec["pinched_points"] = fans = len(pins)
     if fans:
+        at(V[pins])
         rec["why"] = f"{fans:,} points where pieces of it touch at a single point"
         return None, rec
     lab = pieces(Fo, len(V))
@@ -135,16 +150,19 @@ def read_closed(V: np.ndarray, F: np.ndarray) -> tuple[np.ndarray | None, dict]:
     vol = np.abs(vol)
     rec["pieces"] = int(len(vol))
     if (vol <= 0).any():
+        at(np.array([V[Fo[lab == i]].mean(axis=(0, 1)) for i in np.flatnonzero(vol <= 0)]))
         rec["why"] = "a piece of it encloses no volume"
         return None, rec
-    nested = nested_pieces(V, Fo, lab) if len(vol) > 1 else 0
-    rec["nested_pieces"] = int(nested)
+    inner = enclosed_pieces(V, Fo, lab) if len(vol) > 1 else []
+    rec["nested_pieces"] = nested = len(inner)
     if nested:
+        at(np.array([V[Fo[np.flatnonzero(lab == i)[0]]].mean(axis=0) for i in inner]))
         rec["why"] = f"{nested} pieces of it lie inside another"
         return None, rec
     c = wall_crossings(V, Fo)
     rec["crossing_triangles"] = int(len(c))
     if len(c):
+        at(V[Fo[c]].mean(axis=1))
         rec["why"] = f"{len(c):,} of its triangles cross others"
         return None, rec
     rec["clean"] = True

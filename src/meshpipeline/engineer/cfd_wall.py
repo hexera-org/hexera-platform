@@ -24,8 +24,8 @@ HOWS = ("remesh", "script", "wrap", "repair")
 FILE = "spot.json"
 #: commands that leave the wall's surface as it is: a kept surface serves a build that differs in these alone
 OFF_THE_WALL = ("layers", "exports", "flow", "quality_limits", "domain", "optimise")
-#: a place lies on a face of the part within this share of the part
-ON = 0.02
+#: places told to Opus one by one; every one of them is in the count, and every face they are on is named
+TOLD = 12
 
 
 def of(controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -36,13 +36,16 @@ def wrap_choice(controls: list[dict[str, Any]]) -> dict[str, Any] | None:
     return next((c for c in reversed(of(controls)) if c.get("how") == "wrap"), None)
 
 
-def _faces_at(X: np.ndarray, T: np.ndarray, F: np.ndarray, pts: Any, reach: float) -> list[str]:
-    """The part's faces under these points (mm), nearest first, each within `reach`."""
+def _faces_at(X: np.ndarray, T: np.ndarray, F: np.ndarray, pts: Any) -> tuple[list[str], float]:
+    """The part's faces under these points (mm), nearest first, and how far off the part the points lie at most. A point
+    farther from the triangle nearest it than that triangle is long is not on the part there: it names no face."""
     from scipy.spatial import cKDTree
     P = np.asarray(pts, float).reshape(-1, 3)
     if not len(P) or not len(T):
-        return []
+        return [], 0.0
     tri = X[T]
+    longest = np.linalg.norm(tri - np.roll(tri, 1, axis=1), axis=2).max(axis=1)
+    away = 0.0
     lo, hi = tri.min(axis=1), tri.max(axis=1)
     near = cKDTree(tri.mean(axis=1)).query(P)[1]
     out: list[str] = []
@@ -51,11 +54,28 @@ def _faces_at(X: np.ndarray, T: np.ndarray, F: np.ndarray, pts: Any, reach: floa
         most = float(_to_triangles(p, tri[[k]])[0])
         cand = np.flatnonzero(np.linalg.norm(np.maximum(np.maximum(lo - p, p - hi), 0.0), axis=1) <= most + 1e-9)
         d = _to_triangles(p, tri[cand])
-        for c in cand[d <= min(reach, float(d.min()) * 1.0001 + 1e-9)]:
+        away = max(away, float(d.min()))
+        if d.min() > longest[cand[int(d.argmin())]]:
+            continue
+        for c in cand[d <= float(d.min()) * 1.0001 + 1e-9]:
             f = f"F{int(F[c])}"
             if f not in out:
                 out.append(f)
-    return out
+    return out, away
+
+
+def _once(X: np.ndarray, T: np.ndarray, lie: list[Any]) -> list[Any]:
+    """A key for each place: places of one point over the same few triangles of the part are read once (a wall that
+    crosses itself all over has as many places as triangles)."""
+    from scipy.spatial import cKDTree
+    keys: list[Any] = list(range(len(lie)))
+    one = [i for i, q in enumerate(lie) if len(q) == 1]
+    if one and len(T):
+        k = min(3, len(T))
+        got = cKDTree(X[T].mean(axis=1)).query(np.array([lie[i][0] for i in one], float), k=k)[1].reshape(len(one), k)
+        for i, row in zip(one, got.tolist(), strict=True):
+            keys[i] = tuple(sorted(row))
+    return keys
 
 
 def _to_triangles(p: np.ndarray, t: np.ndarray) -> np.ndarray:
@@ -96,14 +116,23 @@ def tell(run_dir: Path, out: Path, stop: dict[str, Any]) -> dict[str, Any]:
     if stop.get("suspects"):
         places += _suspect_places(out / "case", stop["suspects"])
     faces: list[str] = []
-    for p in places:
-        on = _faces_at(X, T, F, p.pop("on_mm", None) or [p["at_mm"]], ON * diag)
-        p["faces"] = on[:8]
+    lie = [p.pop("on_mm", None) or [p["at_mm"]] for p in places]
+    under = _once(X, T, lie)
+    seen: dict[Any, tuple[list[str], float]] = {}
+    for p, on_mm, key in zip(places, lie, under, strict=True):
+        if key not in seen:
+            seen[key] = _faces_at(X, T, F, on_mm)
+        on, away = seen[key]
+        p["faces"] = on
+        if not on:
+            p["off_the_part_mm"] = round(away, 4)
         faces += [f for f in on if f not in faces]
     parts = [str(p["id"]) for p in scene.get("parts") or [] if set(map(str, p.get("faces") or [])) & set(faces)]
     more = {k: v for k, v in stop.items() if k not in ("places", "kind", "why", "ways", "suspects", "surface_kept")}
     told = {"why": stop.get("why"), "stage": "wall surface", "kind": stop.get("kind"), "faces": faces, "parts": parts,
-            "at_mm": [p["at_mm"] for p in places], "places": places, **more,
+            "at_mm": [p["at_mm"] for p in places[:TOLD]], "places": places[:TOLD], "places_in_all": len(places),
+            "all_mm": [p["at_mm"] for p in places],
+            "wall_faces": [p["wall_face"] for p in places if p.get("wall_face")], **more,
             "surface_kept": bool(stop.get("surface_kept")), "ways": list(stop.get("ways") or []),
             "if_wrapped": wrap_costs(diag)}
     if stop.get("suspects"):

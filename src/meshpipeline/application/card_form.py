@@ -269,10 +269,13 @@ def plan_line(s: dict[str, Any]) -> str:
 
 
 # ----------------------------------------------------------------------------------------------- the plan's form
-def _engines(purpose: str) -> list[dict[str, Any]]:
+def _engines(purpose: str, flow: str = "") -> list[dict[str, Any]]:
+    """The meshers that make this mesh: of a flow, those that build it (engineer/settable: a passage mesher has no far
+    field)."""
     from meshpipeline.engineer import catalog as CAT
+    from meshpipeline.engineer import settable as ST
     return [_choice(n, str(e.get("name_user_reads") or n)) for n, e in CAT.ENGINES.items()
-            if purpose in (e.get("purposes") or [])]
+            if purpose in (e.get("purposes") or []) and (purpose != "cfd" or not flow or (n, flow) in ST.MESHERS)]
 
 
 def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -297,10 +300,10 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
     return []
 
 
-def options(key: str, purpose: str) -> list[dict[str, Any]]:
-    """What a setting with a choice may be ([] for one that takes a number): `purpose` "fea" or "cfd"."""
+def options(key: str, purpose: str, flow: str = "") -> list[dict[str, Any]]:
+    """What a setting with a choice may be ([] for one that takes a number): `purpose` "fea" or "cfd", and a flow's way."""
     from meshpipeline.engineer.routes.gmsh_fea import ELEMENT_KINDS, VOLUME_MESHERS
-    return {"mesher": lambda: _engines(purpose),
+    return {"mesher": lambda: _engines(purpose, flow),
             "volume_mesher": lambda: [_choice(k, {"hxt": "HXT"}.get(k, k.capitalize())) for k in VOLUME_MESHERS],
             "elements.kind": lambda: [_choice(k, k.replace("_", " ").capitalize()) for k in ELEMENT_KINDS],
             "elements.order": lambda: [_choice(1, "Linear"), _choice(2, "Quadratic")],
@@ -338,7 +341,7 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
     def place(where: Any) -> str:
         whole = parts and isinstance(where, list) and parts <= {w for w in where if isinstance(w, str)}
         return WHOLE if whole else place_words(where, names)
-    settings: list[dict[str, Any]] = [_setting("mesher", engine, editable=True, allowed=_engines(purpose))]
+    settings: list[dict[str, Any]] = [_setting("mesher", engine, editable=True, allowed=_engines(purpose, flow))]
     goal = {"analysis": purpose, "text": plan_line(s), **({"flow": flow} if purpose == "cfd" and flow else {})}
     form: dict[str, Any] = {"version": 1, "goal": goal, "settings": settings, "limits": [], "limit_choices": [],
                             "add_local_size": False, "variables": [], "outputs": []}
@@ -454,14 +457,13 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     """THE FORM WITH THE ROWS THE MESHER SET ON IT CARRIES OUT, and no other (engineer/settable: one table, tested
     against each route's own command code). What it does nothing with is kept aside (`other`), so it comes back with a
     mesher that uses it, and is named in `left_out`. Its limits, the limits it can take, its files follow too."""
-    from meshpipeline.engines import cfd_exports as CX
     engine, name, table = _mesher(form)
     held = form.get("other") or {}
     places = form.get("places") or {}
     mine = [r for r in form["settings"] if r["key"] == "mesher" or r["key"].startswith("part.")]
     rows = [*(r for r in form["settings"] if r not in mine), *(held.get("settings") or [])]
     limits = [*form["limits"], *(held.get("limits") or [])]
-    if engine == "gmsh" and not any(r["key"] == "volume_mesher" for r in rows):
+    if table is not None and "volume_mesher" in table.rows and not any(r["key"] == "volume_mesher" for r in rows):
         rows += _gmsh_rows([], None)
     # (the order the commands were set in, kept beside the rows: each layer command's rows stay together, and the last
     # one set is the one made on the whole wall)
@@ -491,10 +493,9 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
         what=", ".join(form["earlier"])) if form.get("earlier") else "") if x)
     form["add_local_size"] = table is not None and "size.local" in table.rows and _faces_sized(table)
     form["limit_choices"] = _choices(form, table)
-    if table is None:
-        form["outputs"] = []
-    elif not form["outputs"] or (engine != "gmsh" and engine not in CX.ENGINES):
-        form["outputs"] = _outputs(engine, [])
+    offered = _outputs(engine, []) if table is not None else []
+    if not form["outputs"] or not offered:
+        form["outputs"] = offered
     return finish(form)
 
 
@@ -827,14 +828,15 @@ def _impossible(form: dict[str, Any], set_now: dict[str, int], ids: list[str], p
                   if r["key"] == "layers.count"}.values():
         n, first, growth, total = (_row_of(form, f"layers.{k}", where) for k in ("count", "first", "growth", "total"))
         many = int(n["value"]) if n else 0
-        if not many or (first is None and total is None):
+        tall = first or total
+        if not many or tall is None:
             continue
         g = float(growth["value"]) if growth else 1.0
-        one = float(first["value"]) if first else float(total["value"]) / _stack_height(1.0, many, g)
+        one = float(tall["value"]) / (1.0 if first else _stack_height(1.0, many, g))
         high = _stack_height(one, many, g)
         cell = _row_of(form, "size.local", where) or base
         if cell is not None and one > float(cell["value"]):
-            say([first or total, cell, n, growth], f"The first layer would be {_length(one)} high on cells of "
+            say([tall, cell, n, growth], f"The first layer would be {_length(one)} high on cells of "
                 f"{_length(float(cell['value']))}. Make it thinner than the cells.")
             continue
         room = float(part.get("opening_mm") or 0.0) / 2.0
@@ -1158,6 +1160,15 @@ def _remove(s: dict[str, Any], op: str, where: Any) -> None:
         c.get("op") == op and (where is None or _where_key(c.get("where")) == _where_key(where)))]
 
 
+def mesher_now(session_id: str, s: dict[str, Any]) -> str:
+    """THE MESHER ON THE CARD: the last one saved on it that this record has not taken yet, else the record's own. A run
+    picks its route by it, before its session can take the Saves (engines/cfd_engineer.on_the_card)."""
+    have = s.get("card_changes") or {}
+    saved = [op.get("value") for c in (_log(str(session_id)) if session_id else []) if c["id"] not in have
+             for op in c.get("ops") or [] if op.get("op") == "set" and op.get("key") == "mesher"]
+    return str((saved[-1] if saved else s.get("engine")) or "")
+
+
 def _engine(session: Any, name: str) -> str:
     """The mesher set on the card: "" when taken, else why not."""
     from meshpipeline.engineer import catalog as CAT
@@ -1233,5 +1244,5 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
 
 
 __all__ = ["ABOVE", "ABOVE_AND_BELOW", "BASE", "COUNT", "EditError", "LIMITS", "LOG", "OPS", "RowErrors", "SAID", "SETTINGS", "actions", "changes",
-           "edit_form", "effective", "family_form", "finish", "next_turn_words", "options", "page_form", "place_words", "plan_form", "plan_line",
+           "edit_form", "effective", "family_form", "finish", "mesher_now", "next_turn_words", "options", "page_form", "place_words", "plan_form", "plan_line",
            "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_live"]

@@ -173,7 +173,7 @@ def engineer_payload(run: dict, *, domain: str = "") -> dict:
     round a body (its direction, its far field, a typed reference length, the ground) or through a part (its openings and
     what the file is - never assumed: a payload without an inlet, an outlet or it raises). Routing only (clean-out R8, 20 Dec): it sends the run to the engineer's route
     (engines/fea_engineer, engines/cfd_engineer), which builds the plan from Opus's own record of the conversation -
-    the mesher Opus settled with the user (cfd_engineer.asked_in_record), its sizes and its element order. No mesh
+    the mesher on the card (cfd_engineer.on_the_card), its sizes and its element order. No mesh
     choice of Opus's is made here: `mesh_engine` names the route's entry engine (pipeline/opus_run.owns reads the
     purpose), and no engine parameter is set."""
     base = {"domain": str(domain or "the uploaded part")[:120], "request_txt": ENGINEER_REQUEST,

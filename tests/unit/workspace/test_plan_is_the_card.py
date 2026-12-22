@@ -23,6 +23,7 @@ from meshpipeline.application import card_rule as CR
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import engineer_part
 from meshpipeline.application import geometry_check as gc
+from meshpipeline.application import geometry_confirmation as CONF
 from meshpipeline.application import plan_record as PLAN
 from meshpipeline.contracts.workspace import LiveCard
 
@@ -277,6 +278,40 @@ async def test_what_was_set_for_a_flow_around_never_comes_back_with_it(chat):
     payload = await chat.press()
     is_around(card, payload)
     assert not payload.get("reference_length_m")
+
+
+def _ports(payload):
+    return {p["name"]: p for p in payload["patches"] if p["type"] != "wall"}
+
+
+@pytest.mark.parametrize("theirs", [False, True], ids=["opus_set_it", "the_user_set_it"])
+async def test_the_openings_opus_put_a_run_on_are_the_next_card_s_and_never_over_the_user_s_own(chat, theirs):
+    """In a run Opus corrects the openings (fix_openings): one resized where it is, one moved, a hole closed. The next
+    plan is made from what the mesh was made with - except what the user set themselves, which stays."""
+    from meshpipeline.engineer.ws_tools import stage_inputs as SI
+    chat.check(_facts("internal"))
+    await chat.say(THROUGH, *through())
+    if theirs:
+        SI.user_openings(str(SID), [{"id": 2, "role": "outlet"}], 0.001)
+    before = (await chat.press())["patches"]
+    first, last = (next(p for p in before if p["type"] == t) for t in ("inlet", "outlet"))
+    moved = [0.0, 80.0, 90.0]
+    after = [{**first, "diameter_mm": 12.0}, {**last, "near_mm": moved, "diameter_mm": 8.0},
+             *(p for p in before if p["type"] == "wall")]
+    SI.run_openings(str(SID), before, after, [{"at_mm": [0.0, -80.0, 50.0], "diameter_mm": 3.0}])
+    assert not SI.openings_due(SI._stage(str(SID))[0])
+    chat.failed_run()
+
+    await chat.say("again", _plan("Hexahedra inside the tube."))
+    card = await chat.card()
+    is_through({**card, "form": {**card["form"], "settings": [
+        r for r in card["form"]["settings"] if r["key"] != "part.opening" or r["value"] != "not_an_opening"]}})
+    ports = _ports(await chat.press())
+    assert set(ports) == {first["name"], last["name"]}
+    assert ports[first["name"]]["diameter_mm"] == 12.0 and ports[first["name"]]["near_mm"] == first["near_mm"]
+    assert ports[last["name"]] == (last if theirs else {**last, "near_mm": moved, "diameter_mm": 8.0})
+    shut = [h for h in CONF.confirmed_closed_holes(str(SID)) if h["near_mm"] == [0.0, -80.0, 50.0]]
+    assert [h["diameter_mm"] for h in shut] == [3.0]
 
 
 async def test_a_session_from_before_the_record_keeps_what_it_was_confirmed_with(chat):

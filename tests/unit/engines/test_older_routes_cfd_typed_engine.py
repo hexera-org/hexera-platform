@@ -111,12 +111,12 @@ def _record(ws, engine, as_asked=True):
 
 def test_the_engine_settled_in_the_chat_is_the_one_the_run_builds(tmp_path):
     _record(tmp_path / "a", "snappy")
-    assert CE.asked_in_record(tmp_path / "a", EXT) == "snappy"
-    _record(tmp_path / "b", "cfmesh", as_asked=False)          # proposed by Opus, not asked for: the hex core stays
-    assert CE.asked_in_record(tmp_path / "b", EXT) == ""
+    assert CE.on_the_card(tmp_path / "a", EXT) == "snappy"
+    _record(tmp_path / "b", "cfmesh", as_asked=False)          # Opus chose it: it is on the card, so it builds
+    assert CE.on_the_card(tmp_path / "b", EXT) == "cfmesh"
     _record(tmp_path / "c", "snappy")                          # through a part: Opus builds snappy there too
-    assert CE.asked_in_record(tmp_path / "c", INT) == "snappy"
-    assert CE.asked_in_record(tmp_path / "none", EXT) == ""
+    assert CE.on_the_card(tmp_path / "c", INT) == "snappy"
+    assert CE.on_the_card(tmp_path / "none", EXT) == ""
 
 
 def test_the_run_builds_on_the_route_of_the_engine_settled_in_the_chat(tmp_path, monkeypatch):
@@ -136,7 +136,7 @@ def test_the_run_builds_on_the_route_of_the_engine_settled_in_the_chat(tmp_path,
     monkeypatch.setattr(ES, "say_chosen", _say)
     got = asyncio.run(CE.drive(tmp_path, {**EXT, "engine": "bodyfit"}, job_id="j", publish=object(), run=None))
     assert got == "done" and seen["route"] == "cfmesh"
-    assert "you asked for this mesher" in seen["said"][1] and seen["said"][2] == "pinned"
+    assert seen["said"][1] == CE.CARD_LINE and seen["said"][2] == "pinned"
 
 
 # ---------------------------------------------------------------------------------- the routes' commands -> settings

@@ -555,7 +555,7 @@ def _folded(gmsh, rec: dict, wall: list[int] | None) -> bool:
     rec["folded_edges"] = int(len(at))
     if not len(at):
         return False
-    rec["folded_at_mm"] = at[:5].round(3).tolist()
+    rec["folded_at_mm"] = at.round(3).tolist()
     rec["why"] = (f"two faces of the part lie flat on each other along {len(at)} wall edges (a zero-angle "
                   "edge); no tetrahedron fills that, so hex core steps aside for this part")
     return True
@@ -628,23 +628,70 @@ WRAP_FACES = "faces"
 FACES_WHY_FILE = "bodyfit_faces_why.json"
 
 
+def _on_solid(gmsh, v: int) -> np.ndarray:
+    """Points that lie on a solid's own curves and faces."""
+    g = gmsh.model
+    faces = [abs(s) for _d, s in g.getBoundary([(3, int(v))], combined=False, oriented=False)]
+    curves = {abs(c) for _d, c in g.getBoundary([(2, s) for s in faces], combined=False, oriented=False)}
+    out = []
+    for c in curves:
+        try:
+            lo, hi = (b[0] for b in g.getParametrizationBounds(1, c))
+            out.append(np.asarray(g.getValue(1, c, np.linspace(lo, hi, 9).tolist()), float).reshape(-1, 3))
+        except Exception:  # noqa: BLE001, S112 - a curve gmsh cannot read says nothing
+            continue
+    out += [WS._face_points(gmsh, s, 2) for s in faces]
+    P = np.vstack(out) if out else np.zeros((0, 3))
+    return P[np.isfinite(P).all(axis=1)]
+
+
 def solids_extent(gmsh, vols: list[int]) -> dict:
-    """The solids' box (lo, hi), their largest and summed volumes and their faces (the model synchronized)."""
+    """The solids' box (lo, hi), points on them, their largest and summed volumes and their faces (the model
+    synchronized). The kernel's box is the solid's own widened by the file's tolerance: it holds the solid, no more."""
     occ = gmsh.model.occ
     bbs = np.array([gmsh.model.getBoundingBox(3, int(v)) for v in vols], float).reshape(-1, 6)
     mass = [float(occ.getMass(3, int(v))) for v in vols]
     return {"lo": bbs[:, :3].min(axis=0).tolist() if len(bbs) else [0.0] * 3,
             "hi": bbs[:, 3:].max(axis=0).tolist() if len(bbs) else [0.0] * 3,
             "largest": max(mass) if mass else 0.0, "volume": float(sum(mass)), "solids": len(vols),
+            "points": np.vstack([_on_solid(gmsh, v) for v in vols] or [np.zeros((0, 3))]),
             "faces": len(gmsh.model.getEntities(2))}
+
+
+def _out_of(P: np.ndarray, lo: list[float], hi: list[float]) -> float:
+    """How far the points reach outside the box (lo, hi); 0 when none does."""
+    P = np.asarray(P, float)
+    if not len(P):
+        return 0.0
+    return max(0.0, float((np.asarray(lo, float) - P).max()), float((P - np.asarray(hi, float)).max()))
+
+
+def solids_outside(gmsh, lo: list[float], hi: list[float], tol: float) -> list[dict]:
+    """The model's solids that reach outside the box (lo, hi) by more than `tol`: each one's middle, the points on it
+    that say which faces are its own, and how far out it reaches, the farthest first."""
+    out = []
+    for _d, v in gmsh.model.getEntities(3):
+        P = _on_solid(gmsh, v)
+        off = _out_of(P, lo, hi)
+        if off <= tol:
+            continue
+        on = [WS._face_points(gmsh, abs(s))[0].round(4).tolist()
+              for _k, s in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
+        out.append({"at_mm": list(np.round(gmsh.model.occ.getCenterOfMass(3, v), 3)), "on_mm": on,
+                    "across_mm": round(float(np.linalg.norm(np.ptp(P, axis=0))), 3), "reaches_out_mm": round(off, 4)})
+    return sorted(out, key=lambda r: -r["reaches_out_mm"])
 
 
 def join_lost(ref: dict, got: dict) -> str:
     """'' when the joined body `got` keeps the part `ref` (both solids_extent), else what it lost, in plain words."""
     lo, hi = np.asarray(ref["lo"], float), np.asarray(ref["hi"], float)
     span = float((hi - lo).max()) or 1.0
-    off = max(float(np.abs(np.asarray(got["lo"], float) - lo).max()),
-              float(np.abs(np.asarray(got["hi"], float) - hi).max()))
+    if len(ref.get("points", ())) and len(got.get("points", ())):
+        # (each one's own points against the other's box: a box widened by the file's tolerance loses nothing by it)
+        off = max(_out_of(ref["points"], got["lo"], got["hi"]), _out_of(got["points"], lo, hi))
+    else:
+        off = max(float(np.abs(np.asarray(got["lo"], float) - lo).max()),
+                  float(np.abs(np.asarray(got["hi"], float) - hi).max()))
     if off > FUSE_BOX_SHARE * span:
         return (f"the joined body no longer spans the part (its box is off by {off:.3g} mm on a part "
                 f"{span:.4g} mm across)")
@@ -1020,6 +1067,10 @@ def join_solids(gmsh, ws: Path, cad: dict, rec: dict, close_mm: float | None = N
                 # WALL-tmp40: the plain join lost the part - next, the same join with the solids' skins left out
                 tries.insert(1, (0.0, True))
             k += 1
+        if got:
+            # WHERE: the solids the joined body does not reach, on the file's own solids
+            as_read()
+            out["lost_places"] = solids_outside(gmsh, got["lo"], got["hi"], FUSE_BOX_SHARE * span)
     out["why"] = lost
     return False
 
@@ -1833,7 +1884,8 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
                        why=f"the part's {len(vols)} solids could not be joined into one body as drawn "
                            f"({rec['join'].get('why')})")
             if WS.asks(spec):
-                rec["spot"] = WS.spot("join", str(rec["why"]), [], solids=len(vols))
+                lost = rec["join"].get("lost_places") or []
+                rec["spot"] = WS.spot("join", str(rec["why"]), lost, solids=len(vols), solids_lost=len(lost))
             return NOT_CLOSED
         shared = brep_shared_curves(gmsh)
         if shared and not resumed and len(gmsh.model.getEntities(3)) > 1:
@@ -1900,7 +1952,7 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
             # PLAN-cfd-901: every face's cells grow from its curves' cells at the edge rate, never a jump
             e_ids.append(ES.grade_field(gmsh, h=h, floor=hmin))
             if not kept_on:
-                e_ids += WS.before(gmsh, spec.get(WS.FIXES) or [], rec, float(spec.get("growth_rate") or P.GROWTH_RATE))
+                e_ids += WS.before(gmsh, spec.get(WS.FIXES) or [], rec, growth=rate)
             ES.set_background(gmsh, e_ids)
             if kept_on:
                 if WS.restore(gmsh, ws):
@@ -1953,8 +2005,7 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
             ES.clear_fields(gmsh)
         if shared_log:
             rec["edges"]["shared_edge_retries"] = shared_log
-        fixes = [{**f, "growth_rate": float(spec.get("growth_rate") or P.GROWTH_RATE)}
-                 for f in spec.get(WS.FIXES) or []]
+        fixes = [{**f, "growth": rate} for f in spec.get(WS.FIXES) or []]
         if rec.get("resumed"):
             _fix_faces(gmsh, fixes, rec)        # (the build before stopped here: its last fix first, then the checks)
             bare_left = _still_bare(gmsh, spec)
@@ -3348,8 +3399,11 @@ def wrap(ws: Path, spec: dict, rec: dict) -> int:
         if WS.asks(spec) and not info.get("chosen"):
             places, n = WS.file_places(ws)
             di = exc.record.get("direct") or {}
-            rec["spot"] = WS.spot("triangles", "the triangle file is not one clean closed surface: "
-                                  + str(di.get("fell_back") or di.get("why") or exc.words), places, open_rims=n)
+            places = places + WS.of_points(di.pop("at_mm", None) or [])
+            rec["spot"] = WS.spot("triangles", (
+                "the wall made from the part's own triangles could not be made clean: "
+                + str(di["fell_back"]).removeprefix("the wrapped wall could not be made clean ") if di.get("fell_back") else
+                f"the triangle file is not one clean closed surface: {di.get('why') or exc.words}"), places, open_rims=n)
         return WRAP_REFUSED
     shutil.copyfile(ws / WRAP_DIR / WALL_FILE, ws / SURFACE_STL)
     if str(info.get("reason") or "") == WRAP_FACES and (ws / FACES_WHY_FILE).exists():

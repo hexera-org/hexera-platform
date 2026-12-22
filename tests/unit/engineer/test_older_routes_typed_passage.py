@@ -357,12 +357,12 @@ def test_before_the_plan_step_opus_settles_a_mesher_through_a_part_and_the_run_r
     got = s._t_set_engine({"engine": engine, "as_asked": True}, {})
     assert "refused" not in got and s.s["engine"] == engine and s.s["engine_as_asked"] is True
     s.save()
-    # the run reads the chat's record (cfd_engineer.asked_in_record) and takes that mesher's job through a part
+    # the run reads the chat's record (cfd_engineer.on_the_card) and takes that mesher's job through a part
     from meshpipeline.engines.fea_engineer import ENGINEER_DIR
     ws = tmp_path / "ws"
     (ws / ENGINEER_DIR).mkdir(parents=True)
     (ws / ENGINEER_DIR / "session.json").write_text((tmp_path / "chat" / "session.json").read_text())
-    assert CE.asked_in_record(ws, INT) == engine
+    assert CE.on_the_card(ws, INT) == engine
     job = CE.job_for({**INT, "engine": engine})
     assert job.route_name == engine and (isinstance(job, PC.PassageCfdJob) == (engine in PASSAGE_ROUTES))
 
@@ -390,7 +390,7 @@ def test_the_run_builds_a_passage_mesher_settled_in_the_chat_on_its_own_job_stag
     monkeypatch.setattr(AT, "_stage_declared", lambda ws, geometry, state, e: seen.setdefault("staged", e))
     got = asyncio.run(CE.drive(tmp_path, {**INT, "engine": "bodyfit"}, job_id="j", publish=object(), run=None))
     assert got == "done" and isinstance(seen["kind"], PC.PassageCfdJob) and seen["kind"].route_name == engine
-    assert seen["staged"] == engine and "you asked for this mesher" in seen["said"]
+    assert seen["staged"] == engine and "the mesher on your card" in seen["said"]
 
 
 def test_the_run_s_own_inside_route_builds_only_itself(tmp_path):
