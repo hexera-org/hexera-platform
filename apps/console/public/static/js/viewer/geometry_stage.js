@@ -18,6 +18,7 @@
  * itself and the chat's plan carries the one Proceed. The part stays beside the conversation for
  * the rest of the intake, and goes when the run starts (viewer/intake_view.js).
  */
+import { cardFlow, onCardFlow } from "../core/card_flow.js";
 import { amendGeometryCheck, getEdgeHealth, getGeometrySkin, getPlanSizes, getShellSurface, getThickness } from "../api/endpoints.js";
 import { esc } from "../core/format.js";
 import { get as getState } from "../core/state.js";
@@ -108,6 +109,7 @@ function stageToolsHtml(sessionId, upAxis, { measure = false, xray = false } = {
   const upOpts = UP_AXES.map(([v, l]) => `<option value="${v}"${v === upAxis ? " selected" : ""}>${l}</option>`).join("");
   const view = `<div class="vo-list">
       <button type="button" class="vo-item" id="gs-fit-${sessionId}">Fit to screen<span class="vo-kbd">F</span></button>
+      <button type="button" class="vo-item" id="gs-far-${sessionId}" hidden>Whole far field</button>
       ${Object.entries(VIEW_PRESETS).map(([k, v]) => `<button type="button" class="vo-item" data-view="${k}">${v.label}</button>`).join("")}
     </div>
     ${optRow("Up", `<select class="vo-select" id="gs-up-${sessionId}" aria-label="Which axis points up">${upOpts}</select>`)}
@@ -134,7 +136,7 @@ function bindStageTools(box, sessionId, s) {
   const host = box.querySelector(".v-canvas");
   host.querySelectorAll(".vt,.v-ov").forEach(shield);
   const tb = bindToolbar(host, {
-    onOpen: (k) => { if (k === "measure" && s.measure) s.measure(true); },
+    onOpen: (k) => { if (k === "view" && s.opened) s.opened(); if (k === "measure" && s.measure) s.measure(true); },
     onClose: (k) => { if (k === "measure" && s.measure) s.measure(false); },
   });
   const ov = (k) => host.querySelector(`.v-ov[data-tool="${k}"]`);
@@ -247,8 +249,8 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
   // the panel is the information tab - what we found, no questions (INFO_TAB, INFO-ONLY): one layout, every time
-  const box = document.createElement("div"); box.className = "viewer gc-stage info-tab"; box.id = id;
-  box.innerHTML = `<div class="v-bar v-glass gc-panel">
+  const box = document.createElement("div"); box.className = "viewer gc-stage no-panel"; box.id = id;
+  box.innerHTML = `<div class="v-bar gc-panel" hidden>
       <div class="v-row v-titlerow"><b class="v-title">Geometry check</b></div>
       <div class="gc-lead">${leadHtml(p)}</div>
       <div class="gc-info" role="status"></div>
@@ -651,6 +653,7 @@ function initScene(sessionId, box, surf, p) {
   const partBounds = bs.slice();
   // what is framed: the part, and the flow arrow ahead of it on an external flow (frameBounds; set by refreshExternal)
   let frame = partBounds.slice();
+  let arrowNow = null, farNow = null, partOnly = false;           // the far-field box drawn now; whether the part alone was asked for
   const centre = [(bs[0] + bs[1]) / 2, (bs[2] + bs[3]) / 2, (bs[4] + bs[5]) / 2];
 
   // THE FRAMING FOLLOWS THE CANVAS. The workbench grid gives the canvas its size a tick after
@@ -677,10 +680,11 @@ function initScene(sessionId, box, surf, p) {
   canvas.fit = fit;             // re-frame on a size change until the user takes the camera
   if (upSel) upSel.onchange = () => { upAxis = upSel.value; saveUp("session", sessionId, upAxis); iso(); };
   const fitBtn = box.querySelector("#gs-fit-" + sessionId);
-  if (fitBtn) fitBtn.onclick = () => iso();
+  let onViewOpen = () => {};
+  if (fitBtn) fitBtn.onclick = () => { if (farNow) { partOnly = true; frame = frameBounds(partBounds, arrowNow); } iso(); };
   // THE TOOLBAR: View and Snapshot here, Measure wired below where the ruler is
   const tb = bindStageTools(box, sessionId, { ren, rw, apiRW, cam, sceneBg, upAxis: () => upAxis, fit, iso,
-    measure: (on) => { if (on !== measuring) setMeasure(on); } });
+    measure: (on) => { if (on !== measuring) setMeasure(on); }, opened: () => onViewOpen() });
 
   /* THE MARKS - small flat marks of a fixed size on screen (scene/marks.js), never balls sized to the
      part; marks that would overlap at this zoom are one mark with their count, which splits as the
@@ -732,7 +736,7 @@ function initScene(sessionId, box, surf, p) {
     const pn = { id: o.id, o: { id: o.id, c, n }, el };
     // a hole that is not an opening has no sticker (Areen, 11 Dec), and a body in a flow has none at all
     marks.add({ id: "o:" + o.id, el, at: () => pn.o.c, normal: () => pn.o.n,
-      hidden: () => (form.querySelector(".gc-flow") || {}).value === "external" || roleOf(o.id) === CLOSED });
+      hidden: () => !!cardFlow(sessionId) || (form.querySelector(".gc-flow") || {}).value === "external" || roleOf(o.id) === CLOSED });
     pins.push(pn);
   }
   function roleOf(id) { return (form.querySelector(`.gc-table tr[data-id="${Number(id)}"] .gc-role`) || {}).value || ""; }
@@ -1242,7 +1246,6 @@ function initScene(sessionId, box, surf, p) {
   /* A BODY IN A FLOW: an arrow for the way the fluid travels and the far-field box the mesh
      will be built in, both drawn from the form and redrawn as the user changes it. */
   let decor = [];
-  let arrowNow = null;
   function clearDecor() { decor.forEach((a) => ren.removeActor(a)); decor = []; arrowNow = null; }
   function lineActor(pts, lines, color, width) {
     const pd = vtk.Common.DataModel.vtkPolyData.newInstance();
@@ -1261,20 +1264,27 @@ function initScene(sessionId, box, surf, p) {
   function refreshExternal() {
     clearDecor();
     const flowSel = form.querySelector(".gc-flow");
-    const external = !!flowSel && flowSel.value === "external";
+    const card = cardFlow(sessionId);              // the plan's own far field, once the card has one
+    const external = !!card || (!!flowSel && flowSel.value === "external");
+    farNow = null;
     marks.bump();                       // an external case hides the stickers (their `hidden`)
     if (!external) { reframe(partBounds.slice()); rw.render(); return; }
     const ex = readExternal(form, p);
-    const axis = ex.flow_axis && ex.flow_axis !== "unknown" ? ex.flow_axis : "+x";
+    const axis = card ? card.axis : ex.flow_axis && ex.flow_axis !== "unknown" ? ex.flow_axis : "+x";
+    const grounded = card ? card.grounded : ex.grounded;
     const k = { x: 0, y: 1, z: 2 }[axis[1]], sign = axis[0] === "-" ? -1 : 1;
     const size = [partBounds[1] - partBounds[0], partBounds[3] - partBounds[2], partBounds[5] - partBounds[4]];
-    const L = (ex.reference_length_mm || 0) > 0 ? ex.reference_length_mm / 1000 : (size[k] || diag);
+    // (one body length is the length the user typed, else the part's along the flow: engines/far_field.ruler_of)
+    const typedL = (ex.reference_length_mm || 0) > 0 && (!card || ex.reference_length_typed) ? ex.reference_length_mm / 1000 : 0;
+    const L = card && !card.lengths ? 1e-3 : typedL || size[k] || diag;
     arrowNow = flowArrow(partBounds, axis);
     lineActor(arrowNow.pts, arrowNow.lines, SEL, 3);
-    reframe(frameBounds(partBounds, arrowNow));       // the arrow is framed with the part, never cut off
+    if (!card || partOnly) reframe(frameBounds(partBounds, arrowNow));       // the arrow is framed with the part, never cut off
     // THE FAR FIELD AS SET (the server's margins, or a kept route's typed ones), never a length picked here: with no
     // number for a side no box is drawn, and the panel says so (wave 5, console R1)
-    const e = drawnFarField(form);
+    // (above and below a body in free air the mesher keeps one distance: the one above when it is set)
+    const e = card ? { upstream: card.upstream, downstream: card.downstream, lateral: card.sides, vertical: card.top || card.bottom }
+      : drawnFarField(form);
     const none = form.querySelector(".gc-ext-none");
     if (none) none.hidden = !!e;
     if (!e) { rw.render(); return; }
@@ -1284,12 +1294,15 @@ function initScene(sessionId, box, surf, p) {
     const vert = k === 2 ? 1 : 2, side = [0, 1, 2].find((i) => i !== k && i !== vert);
     lo[side] -= e.lateral * L; hi[side] += e.lateral * L;
     hi[vert] += e.vertical * L;
-    if (!ex.grounded) lo[vert] -= e.vertical * L;
+    if (!grounded) lo[vert] -= e.vertical * L;
     const P = [[lo[0], lo[1], lo[2]], [hi[0], lo[1], lo[2]], [hi[0], hi[1], lo[2]], [lo[0], hi[1], lo[2]],
                [lo[0], lo[1], hi[2]], [hi[0], lo[1], hi[2]], [hi[0], hi[1], hi[2]], [lo[0], hi[1], hi[2]]];
     const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
-    lineActor(P.flat(), E.flatMap(([a, b]) => [2, a, b]), [0.686, 0.682, 0.635], 1);
-    if (ex.grounded) {
+    lineActor(P.flat(), E.flatMap(([a, b]) => [2, a, b]), [0.686, 0.682, 0.635], 1.5);
+    farNow = [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]];
+    // THE FAR FIELD IS SEEN: the plan's box is framed whole, until the user moves the camera or asks for the part
+    if (card && !partOnly) reframe(farNow);
+    if (grounded) {
       const g = lo[vert], Q = P.filter((q) => q[vert] === g);
       lineActor(Q.flat(), [2, 0, 2, 2, 1, 3], [0.686, 0.682, 0.635], 1);
     }
@@ -1298,6 +1311,10 @@ function initScene(sessionId, box, surf, p) {
   panel.addEventListener("change", (ev) => { if (ev.target.closest(".gc-flow,.gc-axis,.gc-ground,.gc-ext")) refreshExternal(); });
   panel.addEventListener("input", (ev) => { if (ev.target.closest(".gc-ref,.gc-extents")) refreshExternal(); });
   refreshExternal();
+  const deaf = onCardFlow(() => { if (box.isConnected) refreshExternal(); else deaf(); });
+  const farBtn = box.querySelector("#gs-far-" + sessionId), showsFar = () => { if (farBtn) farBtn.hidden = !farNow; };
+  onViewOpen = showsFar;
+  if (farBtn) farBtn.onclick = () => { if (!farNow) return; partOnly = false; canvas.touched = false; frame = farNow.slice(); iso(); };
 
   /* THE AXES - bottom right, the X, Y and Z of the part turning with it, so the user always
      knows which way the part's coordinates run. Drawn as a small overlay from the camera's
@@ -1596,6 +1613,7 @@ function initScene(sessionId, box, surf, p) {
     screenOf: (xyz) => { const r = host.getBoundingClientRect(), sz = apiRW.getSize(), a = sz[0] / Math.max(sz[1], 1);
       const v = ren.worldToNormalizedDisplay(xyz[0], xyz[1], xyz[2], a);
       return [r.left + v[0] * r.width, r.top + (1 - v[1]) * r.height]; },
+    farField: () => farNow, framed: () => frame.slice(),
     zoomHealth: (k) => (health ? health.zoom(k) : false),
     healthColour: (k) => (health ? health.colour(k) : null),
   };
@@ -1626,10 +1644,10 @@ export async function openPartView(sessionId, d, opts) {
   const p = { ...(d.proposal || {}), openings: [], hot_spots: [] };
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
-  const box = document.createElement("div"); box.className = "viewer gc-stage part-view info-tab"; box.id = id;
+  const box = document.createElement("div"); box.className = "viewer gc-stage part-view no-panel"; box.id = id;
   // THE GLASS PANEL FROM THE UPLOAD ON (chat flow, 20 Dec): the part's name, its size once measured and the small
   // reading status - the one place the reading is said (never in the chat). The scene reads the panel and its form.
-  box.innerHTML = `<div class="v-bar v-glass gc-panel fea-panel">${partPanelHtml(p, d.progress)}</div>
+  box.innerHTML = `<div class="v-bar gc-panel fea-panel" hidden>${partPanelHtml(p, d.progress)}</div>
     <div class="v-canvas gc-canvas" id="gs-canvas-${sessionId}">
       <div class="v-loading" id="gs-load-${sessionId}"><div>Loading the part…</div></div>
       ${stageToolsHtml(sessionId, savedUp("session", sessionId) || (isUpAxis(p.up_axis) ? p.up_axis : "+z"), { measure: true })}
@@ -1711,12 +1729,12 @@ async function openFeaStage(sessionId, d, confirm, opts) {
   const p = { ...(d.proposal || {}), openings: [], hot_spots: marks() };
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
-  const box = document.createElement("div"); box.className = "viewer gc-stage fea-stage info-tab";
+  const box = document.createElement("div"); box.className = "viewer gc-stage fea-stage no-panel";
   box.id = id;
   /* ONE PANEL (17 Dec), THE RESULT PANEL'S GLASS (chat flow, 20 Dec): one read-only card over the part's right - its
      key facts, its features and joins folded by kind, and a small status while the part is still being read. Nothing
      else sits on the part or beside it: what the user asks is the chat's. */
-  box.innerHTML = `<div class="v-bar v-glass gc-panel fea-panel">${feaPanelHtml(f, p, d.progress)}</div>
+  box.innerHTML = `<div class="v-bar gc-panel fea-panel" hidden>${feaPanelHtml(f, p, d.progress)}</div>
     <div class="v-canvas gc-canvas" id="gs-canvas-${sessionId}">
       <div class="v-loading" id="gs-load-${sessionId}"><div>Loading the part…</div></div>
       ${stageToolsHtml(sessionId, savedUp("session", sessionId) || (isUpAxis(p.up_axis) ? p.up_axis : "+z"), { measure: true })}

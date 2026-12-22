@@ -121,7 +121,7 @@ def test_the_part_is_drawn_before_anything_is_said_with_the_chat_open_and_clicks
     }})()""")
     assert out["pickReady"] is True, out
     # (chat flow, 20 Dec: the glass part panel with its reading status shows from the upload on - never a form)
-    assert out["panelShown"] is True and out["proceed"] is False, out
+    assert out["panelShown"] is False and out["proceed"] is False, out
     live.wait_for(f"document.querySelector('#gstage-{sid}.fea-stage')", timeout=90, what="the FEA stage once said")
     assert not live.evaluate(f"!!document.querySelector('#gstage-{sid}.part-view')")
     assert_clean(live, "the part drawn first, then the FEA stage")
@@ -148,7 +148,7 @@ def test_the_route_screen_asks_nothing_it_goes_on_with_repair_and_mesh_and_the_c
     assert out["input"] is False and out["hint"] != "Finish on the panel →", out
     assert out["repairShown"] is False and out["proceedShown"] is False, out
     # INFO_TAB (Areen, 10 Dec): what was found on the part still shows beside it, as information - no question in it
-    assert out["tabShown"] is True and "Clean" in out["tab"], out
+    assert out["tabShown"] is False, out
     for q in ("What should we do with your CAD?", "Proceed", "Right part, right unit?"):
         assert q not in out["tab"], (q, out["tab"])
     assert out["goal"] in ("", "meshing"), out             # repair + mesh, the default, never asked

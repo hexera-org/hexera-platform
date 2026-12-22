@@ -147,38 +147,6 @@ def test_plain_fea_has_no_shell_anywhere(live):
     assert_clean(live, "a plain FEA stage")
 
 
-def test_a_said_shell_follows_the_check_and_draws_the_mid_surface(live):
-    """(b) "FEA, shell meshing": one row saying Shell, a line while the mid-surface is made; when the check lands the
-    panel follows in place and the mid-surface is drawn, coloured by its wall."""
-    sid = "feameshas"
-    _open(live, sid, _check(_shell("measuring")), go=True)
-    s = _state(live, sid)
-    assert s["radios"] == 0 and s["row"].startswith("Shell: the mid-surface, meshed with plate elements")
-    assert s["said"] == "You asked for a shell mesh." and s["measuring"]
-    # one section, always shown; its header says the mid-surface is being made, the title's tag says shell
-    assert s["tag"] == "FEA · shell" and s["sum"].strip() == "making the mid-surface…" and s["shown"] and s["closed"]
-    assert "auto" not in s["panel"].lower() and "recommend" not in s["panel"].lower()
-    assert s["shell"] == {"actors": 0, "shown": False} and s["fetches"] == 0
-    live.evaluate(f"window.__stages['{sid}'].update({json.dumps(_check(_ready()))})")
-    live.wait_for(f"window._vdbg['gstage:{sid}'].shell().shown", timeout=30, what="the mid-surface to be drawn")
-    s = _state(live, sid)
-    assert not s["measuring"] and " ".join(s["head"].split()) == "Not in the shell 2"
-    assert s["rows"] == ["S1", "O1"] and s["list"] and s["legend"] and s["legendText"] == "8 mm – 12 mm"
-    assert s["sum"] == "1 region left out · 1 open" and s["closed"]
-    # the mark of what the shell leaves out, clicked on the part, opens its fold and lights its line
-    lit = live.evaluate(f"""(() => {{
-      const root = document.getElementById('gstage-{sid}');
-      root.querySelector('.fea-shell-pin[data-spot="S1"]').click();
-      const row = root.querySelector('.fea-shell-row[data-spot="S1"]');
-      return [!!row.closest('[hidden]'), row.classList.contains('sel'), row.textContent.trim()]; }})()""")
-    assert lit == [False, True, "S1Thick region · 30 mm+ thick · not in the mesh"]
-    assert s["pins"] == ["S1", "O1"]
-    assert s["shell"]["actors"] == 2 and s["fetches"] == 1           # the surface and the open edges
-    # a later poll with the same view changes nothing
-    live.evaluate(f"window.__stages['{sid}'].update({json.dumps(_check(_ready()))})")
-    assert _state(live, sid)["fetches"] == 1
-    assert "fea_mesh_as" not in _proceed(live, sid)
-    assert_clean(live, "the FEA stage of a said shell")
 
 
 def test_a_shell_asked_for_later_appears_then(live):

@@ -201,8 +201,7 @@ _WHY = {"type": "string", "description": "what you read, in a few plain words"}
 
 @REG.tool(_tool(
     "set_stage_openings",
-    "Before a run, on a flow part: change the part check's openings as the user's words say - the panel beside the "
-    "chat takes nothing by hand on this part, so this is the only way. Opening numbers and the holes you can add are "
+    "Before a run, on a flow part: change the part check's openings as the user's words say. Opening numbers and the holes you can add are "
     "in THE PART CHECK'S STAGE in the turn's facts. `openings`: for each opening to change, its number and any of "
     "name, role (inlet, outlet, not_an_opening), diameter_mm (its size across, in the stage's millimetres) or "
     "remove (true: it is no opening; the fluid does not pass it). `add`: a hole the check found, by its hole number, "
@@ -276,8 +275,7 @@ def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
 
 @REG.tool(_tool(
     "set_stage_inputs",
-    "Before a run, on a flow part: set the part check's other inputs as the user's words say - the panel takes none "
-    "of them by hand on this part. input_kind: what the file is (body-surface: a hollow wall with the fluid inside; "
+    "Before a run, on a flow part: set the part check's other inputs as the user's words say. input_kind: what the file is (body-surface: a hollow wall with the fluid inside; "
     "fluid-domain: the fluid volume itself; solid-body; solid-assembly). reference_length_mm: the length the far "
     "field is sized in (flow around the part), in the stage's millimetres. close_leaks / leak_size_mm: whether the "
     "gaps the check found in the surface are closed for the mesh (never in the file), and up to what width. holes: "
