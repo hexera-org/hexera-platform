@@ -19,9 +19,8 @@ def model():
     gmsh.finalize()
 
 
-def _remesh():
-    gmsh.model.mesh.clear()
-    gmsh.model.mesh.generate(2)
+def _remesh(what=None):
+    CROSS.again(gmsh, what)
 
 
 def test_two_triangles_on_each_other_across_an_edge_are_found_and_a_fold_open_by_a_degree_is_not():
@@ -43,7 +42,7 @@ def test_a_sound_surface_is_left_exactly_as_it_was(model):
     gmsh.option.setNumber("Mesh.MeshSizeMax", 3)
     gmsh.model.mesh.generate(2)
     before = gmsh.model.mesh.getNodes()[1].copy()
-    assert CROSS.mend(gmsh, lambda: pytest.fail("meshed again")) is None
+    assert CROSS.mend(gmsh, lambda _what: pytest.fail("meshed again")) is None
     assert np.array_equal(before, gmsh.model.mesh.getNodes()[1])
 
 
@@ -60,6 +59,35 @@ def test_a_thin_tube_meshed_too_coarsely_is_mended_and_fills(model):
     assert "no longer crosses" in got["words"]
     gmsh.model.mesh.generate(3)
     assert len(gmsh.model.mesh.getElementsByType(4)[0]) > 0
+
+
+def test_only_the_faces_that_cross_are_meshed_again_and_the_volumes_still_close(model):
+    """21 Dec: two big faces with no crossing took two minutes of every round. A box beside a thin tube keeps its own
+    triangles; the tube is mended; both fill."""
+    outer = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 20, 10)
+    inner = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 20, 9.9)
+    gmsh.model.occ.cut([(3, outer)], [(3, inner)])
+    box = gmsh.model.occ.addBox(200, 0, 0, 60, 60, 60)
+    gmsh.model.occ.synchronize()
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 6)
+    gmsh.model.mesh.generate(2)
+    mine = [abs(s) for _d, s in gmsh.model.getBoundary([(3, box)], oriented=False)]
+
+    def places():
+        X, T, own = CROSS.surface(gmsh)
+        return {s: np.round(X[T[own == s]], 9).tolist() for s in mine}
+    before = places()
+    asked = []
+
+    def again(what):
+        asked.append(what)
+        CROSS.again(gmsh, what)
+    got = CROSS.mend(gmsh, again, SIZES.background_now())
+    assert got["left"] == 0 and asked and all(w for w in asked)
+    assert not {s for w in asked for d, s in w if d == 2} & set(mine)
+    assert places() == before
+    gmsh.model.mesh.generate(3)
+    assert all(len(gmsh.model.mesh.getElementsByType(4, v)[0]) for _d, v in gmsh.model.getEntities(3))
 
 
 def test_twin_triangles_go_in_pairs_with_the_segments_they_leave_bare(model):
@@ -91,9 +119,9 @@ def test_faces_that_no_size_separates_are_said_with_the_place_and_the_rounds_are
     gmsh.model.mesh.generate(2)
     calls = []
 
-    def again():
+    def again(what):
         calls.append(1)
-        _remesh()
+        _remesh(what)
 
     got = CROSS.mend(gmsh, again)
     assert got["left"] > 0 and len(calls) <= CROSS.MAX_ROUNDS
@@ -271,7 +299,7 @@ def test_a_mend_that_would_need_too_many_triangles_is_not_begun(model, monkeypat
     monkeypatch.setattr(CROSS, "FREE_TRIANGLES", 0)
     monkeypatch.setattr(CROSS.Spots, "triangles", lambda self, X, T, own, walls: 1e9)
     calls = []
-    got = CROSS.mend(gmsh, lambda: calls.append(1))
+    got = CROSS.mend(gmsh, lambda _what: calls.append(1))
     assert not calls and got["left"] > 0 and got["rounds"] == 0
 
 
@@ -289,7 +317,7 @@ def test_crossings_that_multiply_end_the_mend_and_it_is_undone(model, monkeypatc
     monkeypatch.setattr(CROSS, "find", lambda g: {**one, "count": next(counts)})
     monkeypatch.setattr(CROSS, "drop_twins", lambda g, tips=True: 0)
     calls = []
-    got = CROSS.mend(gmsh, lambda: calls.append(1), base)
+    got = CROSS.mend(gmsh, lambda _what: calls.append(1), base)
     assert len(calls) == 2 and got["left"] == 10 and got["rounds"] == 0     # one finer round, then as it was
 
 
@@ -304,7 +332,7 @@ def test_no_finer_round_when_told_so(model):
     gmsh.model.occ.synchronize()
     gmsh.model.mesh.generate(2)
     calls = []
-    got = CROSS.mend(gmsh, lambda: calls.append(1), finer=False)
+    got = CROSS.mend(gmsh, lambda _what: calls.append(1), finer=False)
     assert not calls and got["left"] > 0
 
 

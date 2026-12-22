@@ -423,6 +423,24 @@ def _is(row: dict[str, Any] | None, card_id: str, revision: int) -> bool:
     return row is not None and str(row.get("id")) == str(card_id) and int(row.get("revision") or 0) == int(revision)
 
 
+async def _keep_route(session_id: uuid.UUID, *, session_repo: Any, db_factory: Callable[[], Any]) -> bool:
+    """THE ROUTE THE CARD'S PLAN STANDS ON, kept on the conversation before the press reads it: Opus set it in the turn
+    that made the plan (route_set.keep, in_turn), and it is otherwise kept only once a page collects that turn's reply -
+    the card can be pressed before that. True when it was kept now. Never raises: the press says what it lacks."""
+    from meshpipeline.agents.intake import message as msg
+    from meshpipeline.engineer.ws_tools import route_set as RS
+    try:
+        row = await asyncio.to_thread(RS.pending, str(session_id))
+        if row is None or not row.get("in_turn") or not row.get("opus", True):
+            return False
+        kept = await msg.keep_route_set(session_id, row, session_repo=session_repo, db_factory=db_factory)
+        await asyncio.to_thread(RS.settled, str(session_id), row, RS.DONE if kept is not None else RS.FAILED)
+        return kept is not None
+    except Exception:  # noqa: BLE001
+        logger.warning("card press: the route Opus set was not kept - session=%s", session_id, exc_info=True)
+        return False
+
+
 async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: int, *, organization_id: str = "",
                 plan: str = "", session_repo: Any, db_factory: Callable[[], Any],
                 send_change: Callable[..., Awaitable[Any]] | None = None) -> Pressed:
@@ -445,6 +463,9 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         lacks = await missing(session, row, db_factory=db_factory)
         if lacks:
             return await refused(lacks)
+        if (row or {}).get("kind") == "plan" and await _keep_route(session_id, session_repo=session_repo,
+                                                                  db_factory=db_factory):
+            session = await held()
     from meshpipeline.agents.intake import message as msg
     got, row = await msg.under_session_lock(session_id, lambda: CR.claim(str(session_id), str(card_id), int(revision)),
                                             session_repo=session_repo, db_factory=db_factory)

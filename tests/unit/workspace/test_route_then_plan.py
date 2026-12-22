@@ -263,3 +263,23 @@ async def test_a_message_queued_behind_the_purpose_starts_on_its_route_and_is_ne
     assert EC.early_route(world.row) == EC.EARLY_FEA and world.queued == []
     assert not any(ASKS_PURPOSE in t for t in _opus_said(world))
     assert _card(world)["kind"] == "plan"
+
+
+# ------------------------------------------------- (d) Proceed pressed before any page collected the reply
+async def test_proceed_pressed_before_the_reply_is_collected_keeps_the_route_opus_set(world, monkeypatch):
+    from meshpipeline.application import card_press as CP
+    await _say(world, PURPOSE)
+    await _work(world)
+    card = _card(world)
+    assert card["can_approve"] and EC.early_route(world.row) == EC.EARLY_UNSAID   # (the card is up, nobody polled)
+    seen = []
+
+    async def start(ask, session, row):
+        seen.append(EC.early_route(session))
+        return {"job_id": "j1"}
+    monkeypatch.setitem(CP._STARTS, "plan", start)
+    monkeypatch.setattr(CP, "missing", AsyncMock(return_value=""))
+    got = await CP.press(world.sid, "alice", card["id"], card["revision"], session_repo=world.repo,
+                         db_factory=chat.get_db)
+    assert got.ok and seen == [EC.EARLY_FEA]
+    assert RS.pending(str(world.sid)) is None                     # (settled: the poll that comes later applies it no more)

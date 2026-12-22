@@ -305,6 +305,16 @@ def _wall_size(gmsh, a: int, b: int, places: np.ndarray, floor: float) -> float 
     return float(np.sqrt(8.0 * SAG_SHARE * gap[ok] / bend[ok]).min())
 
 
+#: a triangle or segment is meshed again when it is this much coarser than the size asked there
+STALE = 1.2
+#: with more than this share of the surface's triangles to make again, keeping the rest saves nothing
+WHOLE_SHARE = 0.5
+
+
+def _area(P: np.ndarray) -> np.ndarray:
+    return 0.5 * np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
+
+
 class Spots:
     """The finer sizes asked at the crossings, as gmsh's own Ball fields under the size field the route set: each spot
     its size inside a ball, growing away from it at GROWTH."""
@@ -349,14 +359,48 @@ class Spots:
         """How many triangles the surface X, T would have at the sizes asked: each triangle's area over that of an
         equilateral one of the size asked there (one triangle where it is already as fine)."""
         P = X[T]
-        area = 0.5 * np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
-        mid = P.mean(axis=1)
-        size = np.full(len(T), np.inf)
-        for f, h in walls.size.items():
-            size[own == f] = h
+        size = self.asked(P.mean(axis=1), own, walls)
+        return float(np.maximum(_area(P) / (0.433 * size ** 2), 1.0).sum())
+
+    def asked(self, at: np.ndarray, own: np.ndarray | None, walls: Walls) -> np.ndarray:
+        """The size asked at each point (on face `own`), infinite where nothing finer is asked."""
+        size = np.full(len(at), np.inf)
+        if own is not None:
+            for f, h in walls.size.items():
+                size[own == f] = h
         for c, r, h in self.balls():
-            size = np.minimum(size, h + GROWTH * np.maximum(np.linalg.norm(mid - c, axis=1) - r, 0.0))
-        return float(np.maximum(area / (0.433 * size ** 2), 1.0).sum())
+            size = np.minimum(size, h + GROWTH * np.maximum(np.linalg.norm(at - c, axis=1) - r, 0.0))
+        return size
+
+    def stale(self, gmsh, X: np.ndarray, T: np.ndarray, own: np.ndarray, walls: Walls,
+              crossing: set[int]) -> list[tuple[int, int]] | None:
+        """What must be meshed again at the sizes asked: the faces that cross or hold a triangle coarser than asked, the curves
+        with such a segment, and every face on such a curve (faces first, as gmsh clears them). None: that is most of the surface, so all
+        of it."""
+        P = X[T]
+        coarse = np.sqrt(_area(P) / 0.433) > STALE * self.asked(P.mean(axis=1), own, walls)
+        faces = set(np.unique(own[coarse]).tolist()) | crossing
+        curves: set[int] = set()
+        for _d, c in gmsh.model.getEntities(1):
+            on = {int(f) for f in gmsh.model.getAdjacencies(1, c)[0]}
+            _t, xyz, _u = gmsh.model.mesh.getNodes(1, c, includeBoundary=True)
+            if not on or len(xyz) < 6:
+                continue
+            tags = {int(t): k for k, t in enumerate(_t)}
+            p = np.asarray(xyz, dtype=float).reshape(-1, 3)
+            _e, _n, nodes = gmsh.model.mesh.getElements(1, c)
+            if not len(nodes):
+                continue
+            s = p[[[tags[int(a)], tags[int(b)]] for a, b in np.asarray(nodes[0]).reshape(-1, 2)]]
+            mid = s.mean(axis=1)
+            want = self.asked(mid, None, walls)
+            wall = min((walls.size[f] for f in on if f in walls.size), default=np.inf)
+            if np.any(np.linalg.norm(s[:, 1] - s[:, 0], axis=1) > STALE * np.minimum(want, wall)):
+                curves.add(int(c))
+                faces |= on
+        if np.isin(own, sorted(faces)).mean() > WHOLE_SHARE:
+            return None
+        return [(2, f) for f in sorted(faces)] + [(1, c) for c in sorted(curves)]
 
     def ask(self, gmsh, base: int | None, far: float, walls: Walls) -> None:
         """The balls, the walls' sizes and the route's own field `base`, the smallest of them, as the mesh's sizes."""
@@ -374,9 +418,51 @@ class Spots:
         f.setAsBackgroundMesh(top)
 
 
+def again(gmsh, what: list[tuple[int, int]] | None) -> None:
+    """The faces and curves of `what` meshed again (Spots.stale), every other face put back triangle for triangle; the
+    whole surface when None. (gmsh drops the mesh of every face when it meshes a curve, so the kept ones are held here
+    meanwhile.)"""
+    if not what:
+        gmsh.model.mesh.clear()
+        gmsh.model.mesh.generate(2)
+        return
+    mesh = gmsh.model.mesh
+    redo = {f for d, f in what if d == 2}
+    kept = [(f, mesh.getNodes(2, f, False, True), mesh.getElements(2, f))
+            for _d, f in gmsh.model.getEntities(2) if f not in redo]
+    was = {name: gmsh.option.getNumber(name) for name in ("Mesh.MeshOnlyEmpty", "Mesh.Renumber")}
+    mesh.clear(what)
+    try:
+        gmsh.option.setNumber("Mesh.MeshOnlyEmpty", 1)
+        gmsh.option.setNumber("Mesh.Renumber", 0)           # (the kept triangles name their curves' nodes)
+        mesh.generate(1)
+        mesh.clear(gmsh.model.getEntities(2))
+        nxt = int(max(mesh.getMaxNodeTag(), max((int(n[0].max()) for _f, n, _e in kept if len(n[0])), default=0))) + 1
+        for f, (tags, xyz, uv), (types, _els, nodes) in kept:
+            new = np.arange(nxt, nxt + len(tags), dtype=np.int64)
+            nxt += len(tags)
+            if len(tags):
+                mesh.addNodes(2, f, new, xyz, uv)
+            order = np.argsort(tags)
+            old = np.asarray(tags, dtype=np.int64)[order]
+            for et, on in zip(types, nodes, strict=True):
+                on = np.asarray(on, dtype=np.int64)
+                if len(old):
+                    at = np.minimum(np.searchsorted(old, on), len(old) - 1)
+                    on = np.where(old[at] == on, new[order][at], on)
+                mesh.addElementsByType(f, int(et), [], on)
+        mesh.generate(2)
+    finally:
+        for name, value in was.items():
+            gmsh.option.setNumber(name, value)
+    mesh.renumberNodes()
+    mesh.renumberElements()
+
+
 def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str, Any] | None:
-    """The surface mesh made free of crossings, or as near as the rounds allow. `remesh()` makes the surface again from
-    nothing (the route's own way); `base` is the size field the route set (None: it set none). None when nothing crossed; else {"rounds", "first", "left", "words"}."""
+    """The surface mesh made free of crossings, or as near as the rounds allow. `remesh(what)` makes the faces and curves
+    named again at the sizes in force, everything when None (21 Dec: four small faces of an assembly crossed, and two
+    minutes went on its beam's two big ones every round; the four alone take about a second); `base` is the size field the route set (None: it set none). None when nothing crossed; else {"rounds", "first", "left", "words"}."""
     got = find(gmsh)
     if not got["count"]:
         return None
@@ -393,7 +479,7 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str,
         # (the walls first, on their own: most of the other crossings beside them go with them)
         return bool(walls.add(gmsh, got).any()) or spots.add(got["at"], got["edge"])
 
-    rounds, best = 0, got["count"]
+    rounds, best, local = 0, got["count"], False
     stuck = begun = 0
     edge = float(got["edge"].max()) if got["count"] else 0.0
     while finer and got["count"] and rounds < MAX_ROUNDS and stuck < 2 and finer_sizes():
@@ -405,8 +491,11 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str,
         if ahead > max(MAX_TIMES * begun, FREE_TRIANGLES):
             break
         # (the finer sizes stay for the volume, which grows away from the finer faces at the same rate)
+        # (twins taken out are put back by the full mesh; a face that lost some cannot be kept)
+        what = None if twins else spots.stale(gmsh, X, T, own, walls, {int(f) for k in got["pairs"] for f in k})
         spots.ask(gmsh, base, diag, walls)
-        remesh()
+        remesh(what)
+        local = local or what is not None
         rounds += 1
         twins = drop_twins(gmsh, tips=False)
         got = find(gmsh)
@@ -421,8 +510,13 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str,
     if rounds and base is not None and got["count"] > first["count"]:
         # (a pipe fitting's faces cross in the CAD itself: finer triangles only crossed more often, 712 -> 4,061)
         gmsh.model.mesh.field.setAsBackgroundMesh(base)
-        remesh()
+        remesh(None)
         twins, rounds = drop_twins(gmsh), 0
+        got = find(gmsh)
+    elif got["count"] and local:
+        # (the faces mended one patch at a time did not come free: the whole surface once, at the sizes asked by now)
+        remesh(None)
+        twins = drop_twins(gmsh, tips=False)
         got = find(gmsh)
     if got["count"]:
         # (the last of a sharp tip, by now as short as the finest size: left out, rather than fail the volume)
