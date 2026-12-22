@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/chat_extras_view.py",
   "files": 30,
-  "fingerprint": "51298468dbc48760",
+  "fingerprint": "7a32e8d14c28e20e",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -13,7 +13,7 @@
     "src/meshpipeline/contracts/workspace.py": "1837efe2a75af7b400a0042a235dbf88fd8ca850773418c7482940a2a732fdb2",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
     "src/meshpipeline/engineer/acceptance.py": "e26d0860a4ff95af2b3df3dbb613f6083dcf59312c6a55b9d2f5044e7bae69e5",
-    "src/meshpipeline/engineer/cad_gap.py": "747cd5db2fdbdfed7da4b438ebe373d10fff9f28795bea44986f5f9862a9ebb5",
+    "src/meshpipeline/engineer/cad_gap.py": "40aa936f3c06f471f793e6535ccaafd9ce1006c39ba64c502919b1be6b23dafb",
     "src/meshpipeline/engineer/catalog.py": "17a5ed81b461182dd7e1fdeb65392842b93b6ec4ab1229e078ab53f5779e4e83",
     "src/meshpipeline/engineer/checker.py": "c0a243511c4f45814e9a6d5bf28868d2d320ccde2618022c89ae64862b9a9723",
     "src/meshpipeline/engineer/controls.py": "08cfdf34ff7bf2cbf1acb408099ce989b0926ace1b23676a612a46b015f3c742",

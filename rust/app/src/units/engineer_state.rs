@@ -125,7 +125,7 @@ fn text_or_empty(v: Option<&Value>) -> Result<Option<String>, String> {
 }
 
 /// `engineer_chat.owed`: the newest message's pointer with its slot read in, and the plan the conversation holds.
-async fn owed(sid: &str) -> Result<Value, String> {
+pub(super) async fn owed(sid: &str) -> Result<Value, String> {
     let Some(pointer) = read_dict(sid, "owed.json").await else {
         return Ok(Value::Null);
     };

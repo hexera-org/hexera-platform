@@ -1,0 +1,68 @@
+{
+  "unit": "src/meshpipeline/application/card_form_save.py",
+  "files": 5,
+  "fingerprint": "6853765d9adb510d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/card_form_edit.py": "9c14e2ffedb34f6b8868c7ff26feadcf61be09040018de67a096509cf9812ff5",
+    "src/meshpipeline/application/card_form_save.py": "a6051975c4387e102e308ba1b03546f5a9c912292ce0a8de27d1a5096b846740",
+    "src/meshpipeline/application/card_rules.py": "875402448c487a24843bbc8d3757b8c32ca3aac47ec6ff53ae923dda2e2782e8"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 969,
+  "cases_hash": "eef405e6d0209219",
+  "coverage": {
+    "lines": 30,
+    "reached": 30,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/card_form_save.py",
+        "lines": 30,
+        "reached": 30,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 969,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/card_form_edit.py",
+    "src/meshpipeline/application/card_rules.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/card-form-save-rs",
+      "--messages",
+      "--inputs",
+      "rust/card-form-save-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

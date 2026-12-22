@@ -1,0 +1,456 @@
+#!/usr/bin/env bash
+# The chat card through the front door: `GET /api/v1/chat/card/{session_id}` (api/v1/chat_card.read_card,
+# application/card_press.current). Before each ask the part is written at random:
+#   - the session's columns the ownership check and the card read (purpose, dimensionality, input_kind, messages,
+#     intake_gate, intake_patches - drawn from rust/engineer-owner-rs/inputs.jsonl - its upload, run, notes and unit);
+#   - the stored front card, the part reading's marker, the wake and asked records, the part check's facts, the stage's
+#     confirmation, and the newest message's slot (drawn from the ports' own inputs, times moved around now);
+# with missing, cut-off and non-dict records among them. The same part is asked of the Python API alone and of the
+# Rust front door: status and body must be the same bytes (the reading's `seconds` may differ by the time between the
+# two asks, at most 1). A part no Opus path owns is Python's (its card sync writes); the tally says how many the Rust
+# answered itself. Then the card's repair choice, `POST .../repair` (chat_card.choose_repair): on the card and revision
+# in front (now and then an older one, or a body pydantic refuses), asked of each side from the same stored card (put
+# back between the two): status and body, the card each one keeps (byte for byte, its `at` aside) and what each pushes
+# on the part's channel must be the same. Then the card's Save, `POST .../save` (chat_card.save_card): a stored card and
+# a Save drawn from rust/card-form-save-rs/inputs.jsonl (now and then with an int written -0 or a dict shaped like the
+# ports' markers beside an op, a Save log Rust cannot read, or a body pydantic refuses), asked of each side from the
+# same stored card and Save log: answers, the card and the log each one keeps (the time and the Save's random id
+# aside) and the pushes must be the same. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they
+# agree.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
+LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
+set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
+export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/card-view-fallbacks.log" ROOT
+wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
+for port in 18100 18200; do
+  for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
+  echo "port $port is already in use: stop that server first" >&2; exit 2
+done
+
+"$ROOT/rust/tools/db_reset.sh"
+rm -f "$FALLBACKS"
+cd "$ROOT"
+"$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/cv-python.log" 2>&1 & PY=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "$ROOT/rust/app/target/debug/run_api" >"$LOGS/cv-rust.log" 2>&1 & RS=$!
+# the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
+trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
+
+"$ROOT/.venv/bin/python" -I - <<'EOF'
+import asyncio, io, json, os, random, sys, time, urllib.error, urllib.request, uuid
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
+import asyncpg
+import redis
+from minio import Minio
+store = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
+              secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
+BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
+ROOT = os.environ["ROOT"]
+OWN = [f"0a5e0000-0000-4000-8000-00000000000{i}" for i in range(1, 5)]
+OTHERS = ["0b5e0000-0000-4000-8000-000000000001", "0a5e0000-0000-4000-8000-0000000000ff", "not-a-uuid",
+          "0A5E0000-0000-4000-8000-000000000001"]
+ORG = "0a000000-0000-4000-8000-000000000001"
+SOURCES = [f"0a90e000-0000-4000-8000-00000000000{i}" for i in range(1, 7)] + ["0a90e000-0000-4000-8000-0000000000ec"]
+JOBS = [f"0a10b000-0000-4000-8000-0000000000{i:02d}" for i in range(1, 12)]
+UNITS = [f"0a61e000-0000-4000-8000-00000000000{i}" for i in range(1, 4)] + ["0a61e000-0000-4000-8000-0000000000aa",
+                                                                         "0a61e000-0000-4000-8000-0000000000ab"]
+THEN = 1766300060.75  # the inputs' own "now"
+r = random.Random(int(os.environ.get("SEED", "17")))
+
+
+def drawn(path, fn, at):
+    out = []
+    for line in open(os.path.join(ROOT, "rust", path)):
+        d = json.loads(line)
+        if d.get("fn") == fn and len(d.get("args", [])) > at:
+            out.append(d["args"][at])
+    return out
+
+
+SESSIONS = [s for s in drawn("engineer-owner-rs/inputs.jsonl", "owns_data", 0) if isinstance(s, dict)]
+CARDS = [c for c in drawn("card-rules-rs/inputs.jsonl", "as_front", 1) + drawn("card-view-rs/inputs.jsonl", "live_card", 0)
+         + drawn("card-rules-rs/inputs.jsonl", "shown", 0) if isinstance(c, dict)]
+MARKERS = drawn("card-view-rs/inputs.jsonl", "reading_state", 0) + drawn("card-view-rs/inputs.jsonl", "asked_wait", 1)
+WAKES = drawn("card-view-rs/inputs.jsonl", "wake_key", 0)
+ASKED = drawn("card-view-rs/inputs.jsonl", "asked_wait", 0)
+FACTS = drawn("fea-check-rs/inputs.jsonl", "problem_codes", 0)
+NOTES = drawn("user-notes-rs/inputs.jsonl", "clean", 0)
+SAVES = [(d["args"][0], d["args"][1], d["args"][2], d["args"][3]) for d in
+         (json.loads(line) for line in open(os.path.join(ROOT, "rust", "card-form-save-rs", "inputs.jsonl")))
+         if d.get("fn") == "save_step" and len(d.get("args", [])) >= 4 and isinstance(d["args"][0], dict)]
+
+
+def fits(cards, markers):
+    """The drawn cards and markers the page model takes (most of them), and a few it refuses: a card the model refuses
+    is a 500 on both sides, and only a few of those are worth asking."""
+    from meshpipeline.api.v1.chat_card import PartReading
+    from meshpipeline.application.card_rules import as_front
+    from meshpipeline.application.card_view import live_card, reading_state, reading_view
+    from meshpipeline.contracts.workspace import LiveCard
+
+    def ok(make, model):
+        try:
+            got = make()
+            if got is not None:
+                model.model_validate(got)
+            return True
+        except Exception:  # noqa: BLE001 - refused
+            return False
+
+    good = [c for c in cards if ok(lambda: live_card(as_front("s", c), [], "", (False, "")), LiveCard)]
+    bad = [c for c in cards if c not in good]
+    now = time.time()
+    fine = [m for m in markers if ok(lambda: reading_view(moved(m, now), reading_state(moved(m, now)), now, known=True,
+                                                          key=None) if reading_state(moved(m, now)) else None, PartReading)]
+    return good + bad[: max(1, len(good) // 20)], fine + [m for m in markers if m not in fine][:2]
+
+
+def moved(v, now):
+    """The inputs' times moved to around now (the same distance from the inputs' own now)."""
+    if isinstance(v, float) and 1.7e9 < v < 1.9e9:
+        return now - (THEN - v)
+    if isinstance(v, dict):
+        return {k: moved(x, now) for k, x in v.items()}
+    if isinstance(v, list):
+        return [moved(x, now) for x in v]
+    return v
+
+
+sys.path.insert(0, os.path.join(ROOT, "src"))
+CARDS, MARKERS = fits(CARDS, MARKERS)
+print(f"drawing from {len(SESSIONS)} sessions, {len(CARDS)} cards, {len(MARKERS)} markers, {len(FACTS)} facts, "
+      f"{len(NOTES)} notes")
+
+
+def key(sid, name):
+    return f"sessions/{sid}/engineer/{name}"
+
+
+def put(k, value):
+    raw = value if isinstance(value, bytes) else json.dumps(value).encode("utf-8", "surrogatepass")
+    store.put_object(BUCKET, k, io.BytesIO(raw), len(raw))
+
+
+def drop(k):
+    try:
+        store.remove_object(BUCKET, k)
+    except Exception:  # noqa: BLE001 - not there
+        pass
+
+
+def keep(k, value):
+    """Written as is, cut off, not a dict, or not there."""
+    pick = r.random()
+    if value is None or pick < 0.1:
+        return drop(k)
+    if pick < 0.14:
+        return put(k, json.dumps(value).encode()[:-2])
+    if pick < 0.17:
+        return put(k, r.choice([b"[1, 2]", b"null", b'"text"', b"{not json"]))
+    put(k, value)
+
+
+def ask(port, sid):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/card/{sid}", method="GET",
+                                 headers={"X-User-Id": "recorder-user"})
+    try:
+        res = urllib.request.urlopen(req, timeout=60)
+    except urllib.error.HTTPError as e:
+        res = e
+    return res.status, res.headers.get("Content-Type"), res.read()
+
+
+def get(k):
+    try:
+        return store.get_object(BUCKET, k).read()
+    except Exception:  # noqa: BLE001 - not there
+        return None
+
+
+def restore(k, raw):
+    if raw is None:
+        drop(k)
+    else:
+        put(k, raw)
+
+
+PUSH = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
+
+
+def repair_body(sid):
+    """The card the page saw (now and then an older revision or another card), and a choice; now and then a body
+    pydantic refuses or converts (Python's to answer)."""
+    try:
+        row = json.loads(get(key(sid, "front_card.json")) or b"null")
+    except ValueError:
+        row = None
+    row = row if isinstance(row, dict) else {}
+    cid = row.get("id") if isinstance(row.get("id"), str) and r.random() < 0.8 else r.choice(["c_other", "c_3f9a1b2c4d5e"])
+    rev = row.get("revision") if isinstance(row.get("revision"), int) and r.random() < 0.75 else r.choice([1, 2, 3, 9])
+    body = {"id": cid, "revision": rev, "choice": r.choice(["direct", "repair"])}
+    pick = r.random()
+    if pick < 0.03:
+        body["revision"] = r.choice([0, -1, "3", 2.0, True, 10 ** 20])
+    elif pick < 0.06:
+        body["id"] = r.choice(["", "x" * 65, 5, None, "\u00e9" * 64])
+    elif pick < 0.08:
+        body["choice"] = r.choice(["maybe", "Direct", None])
+    elif pick < 0.1:
+        body.pop(r.choice(["id", "revision", "choice"]))
+    elif pick < 0.12:
+        body["extra"] = 1
+    return json.dumps(body).encode(), ("text/plain" if r.random() < 0.02 else "application/json")
+
+
+def post_repair(port, sid, body, ctype):
+    """(status, content type, body), the card kept after, and what was pushed on the part's channel."""
+    try:
+        canon = str(uuid.UUID(sid))
+    except ValueError:
+        canon = sid
+    sub = PUSH.pubsub()
+    sub.subscribe(f"chat:{canon}:live")
+    sub.get_message(timeout=1.0)  # the subscription's own confirmation
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/card/{sid}/repair", data=body, method="POST",
+                                 headers={"X-User-Id": "recorder-user", "Content-Type": ctype})
+    try:
+        res = urllib.request.urlopen(req, timeout=60)
+    except urllib.error.HTTPError as e:
+        res = e
+    answer = (res.status, res.headers.get("Content-Type"), res.read())
+    pushed, deadline = [], time.time() + 0.4
+    while time.time() < deadline:
+        m = sub.get_message(timeout=0.1)
+        if m and m.get("type") == "message":
+            pushed.append(m["data"])
+    sub.close()
+    return answer, kept_of(get(key(canon, "front_card.json"))), pushed
+
+
+def kept_of(raw):
+    """A kept record as compared, byte for byte: only the write's time and the Save's random id blanked."""
+    import re
+    if raw is None:
+        return None
+    return re.sub(rb'"at": -?[0-9][0-9.e+-]*', b'"at": *', re.sub(rb"cs_[0-9a-f]{12}", b"cs_*", raw))
+
+
+def save_body(sid):
+    """A stored card and the Save a page could send on it (drawn from rust/card-form-save-rs/inputs.jsonl): the card
+    put in front, its id and revision mostly the ones it shows; now and then a body pydantic refuses or converts."""
+    row, cid, rev, ops = r.choice(SAVES)
+    row = moved(row, time.time())
+    if r.random() < 0.7:
+        row = {**row, "state": "waiting"}
+    put(key(sid, "front_card.json"), row)
+    pick = r.random()
+    if pick < 0.3:
+        put(key(sid, "card_changes.json"), {"changes": [{"id": "cs_000000000001", "card_id": row.get("id"), "at": 1.0}]})
+    elif pick < 0.36:  # a log Python took that Rust cannot read (a key holding half of a surrogate pair)
+        put(key(sid, "card_changes.json"), b'{"changes": [{"id": "cs_000000000002", "\\ud800": 1}]}')
+    elif pick < 0.4:
+        put(key(sid, "card_changes.json"), r.choice([b'{"changes": 5}', b"[1]", b"{cut"]))
+    else:
+        drop(key(sid, "card_changes.json"))
+    if r.random() < 0.7:
+        cid, rev = row.get("id"), row.get("revision")
+    body = {"id": cid, "revision": rev, "ops": ops}
+    if isinstance(ops, list) and ops and isinstance(ops[0], dict) and r.random() < 0.15:
+        # what a client may send beside an op: an int written -0, dicts shaped like the ports' markers
+        ops = [dict(ops[0], **r.choice([{"n": "__NEG0__"}, {"x": {"$codepoints": [104]}}, {"v": {"$int": "5"}},
+                                         {"w": {"$num": "NaN"}}, {"t": {"$tuple": [1, 2]}}])), *ops[1:]]
+        body["ops"] = ops
+    pick = r.random()
+    if pick < 0.03:
+        body["ops"] = r.choice([[], ["x"], [{}] * 41, {"op": "set"}])
+    elif pick < 0.05:
+        body["revision"] = r.choice([0, "2", 1.0])
+    return json.dumps(body).encode().replace(b'"__NEG0__"', b"-0"), "application/json"
+
+
+def post_save(port, sid, body, ctype):
+    """(status, content type, body), the card and the log kept after, and what was pushed on the part's channel."""
+    canon = str(uuid.UUID(sid))
+    sub = PUSH.pubsub()
+    sub.subscribe(f"chat:{canon}:live")
+    sub.get_message(timeout=1.0)
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/card/{sid}/save", data=body, method="POST",
+                                 headers={"X-User-Id": "recorder-user", "Content-Type": ctype})
+    try:
+        res = urllib.request.urlopen(req, timeout=60)
+    except urllib.error.HTTPError as e:
+        res = e
+    answer = (res.status, res.headers.get("Content-Type"), res.read())
+    pushed, deadline = [], time.time() + 0.4
+    while time.time() < deadline:
+        m = sub.get_message(timeout=0.1)
+        if m and m.get("type") == "message":
+            pushed.append(m["data"])
+    sub.close()
+    return answer, kept_of(get(key(canon, "front_card.json"))), kept_of(get(key(canon, "card_changes.json"))), pushed
+
+
+def same(py, rs):
+    if py == rs:
+        return True, False
+    if py[:2] != rs[:2]:
+        return False, False
+    try:
+        a, b = json.loads(py[2]), json.loads(rs[2])
+    except ValueError:
+        return False, False
+    ra, rb = (a or {}).get("part_reading"), (b or {}).get("part_reading")
+    if isinstance(ra, dict) and isinstance(rb, dict) and isinstance(ra.get("seconds"), (int, float)) \
+            and isinstance(rb.get("seconds"), (int, float)) and abs(ra["seconds"] - rb["seconds"]) <= 1:
+        ra["seconds"] = rb["seconds"]
+        return a == b, True
+    return False, False
+
+
+async def seed_rows(db):
+    # an upload Opus has no path for (a whole thermal model), and two units the interpretation model reads
+    await db.execute("INSERT INTO geometry_sources (id, owner_id, organization_id, original_filename, suffix_hint, object_key, "
+                     "sha256, size_bytes, created_at) VALUES ($1, 'recorder-user', $2, 'Board.ecxml', '.ecxml', "
+                     "'sources/x/Board.ecxml', repeat('e', 64), 1024, now())", uuid.UUID(SOURCES[-1]), uuid.UUID(ORG))
+    for iid, unit, basis in ((UNITS[3], "mm", "file_declared"), (UNITS[4], "in", "user_confirmed")):
+        await db.execute("INSERT INTO geometry_interpretations (id, owner_id, geometry_source_id, unit, scale_to_metres, "
+                         "basis, evidence, created_at, organization_id) VALUES ($1, 'recorder-user', $2, $3, 0.001, $4, "
+                         "'', now(), $5)", uuid.UUID(iid), uuid.UUID(SOURCES[0]), unit, basis, uuid.UUID(ORG))
+
+
+async def seed(db, sid):
+    now = time.time()
+    s = r.choice(SESSIONS)
+    j = lambda v: None if v is None else json.dumps(v)
+    await db.execute(
+        "UPDATE chat_sessions SET purpose = $2, dimensionality = $3, input_kind = $4, messages = $5::jsonb, "
+        "intake_gate = $6::jsonb, intake_patches = $7::jsonb, geometry_source_id = $8, job_id = $9, user_notes = $10::jsonb, "
+        "geometry_interpretation_id = $11 WHERE id = $1", uuid.UUID(sid),
+        s.get("purpose") if isinstance(s.get("purpose"), str) else None,
+        s.get("dimensionality") if isinstance(s.get("dimensionality"), str) else None,
+        s.get("input_kind") if isinstance(s.get("input_kind"), str) else None,
+        json.dumps(s.get("messages") if isinstance(s.get("messages"), list) else []),
+        j(s.get("intake_gate")), j(s.get("intake_patches")),
+        uuid.UUID(r.choice(SOURCES)) if r.random() < 0.85 else None,
+        uuid.UUID(r.choice(JOBS)) if r.random() < 0.4 else None,
+        j(r.choice(NOTES)) if r.random() < 0.6 else None,
+        uuid.UUID(r.choice(UNITS)) if r.random() < 0.5 else None)
+    card = moved(r.choice(CARDS), now)
+    if r.random() < 0.6:  # a card waiting for its Proceed, whose repair choice the page can change
+        card = {**card, "state": "waiting", **({"kind": "plan"} if r.random() < 0.5 else {})}
+    keep(key(sid, "front_card.json"), card if r.random() < 0.85 else None)
+    keep(key(sid, "preread.json"), moved(r.choice(MARKERS), now) if r.random() < 0.7 else None)
+    keep(key(sid, "wake.json"), moved(r.choice(WAKES), now) if r.random() < 0.5 else None)
+    keep(key(sid, "preread-asked.json"), moved(r.choice(ASKED), now) if r.random() < 0.5 else None)
+    keep(f"sessions/{sid}/geometry_check/scout.json",
+         {"status": "done", "facts": r.choice(FACTS)} if r.random() < 0.7 else None)
+    keep(f"sessions/{sid}/geometry_check/confirmed.json",
+         {"fea_mesh_as": r.choice(["shell", "mixed", "solid", None]),
+          **({"fea_mesh_as_picked": r.choice(["shell", "shell+solid", "solid", ""])} if r.random() < 0.5 else {})}
+         if r.random() < 0.5 else None)
+    newest = r.choice(["k1", "k2"])
+    keep(key(sid, "owed.json"), {"key": newest, "since": now - r.choice([1, 30, 600, 7200]), "asked": [newest]}
+         if r.random() < 0.6 else None)
+    keep(key(sid, f"reply/{newest}.json"),
+         {"key": newest, "status": r.choice(["queued", "thinking", "done", "failed"]), "at": now - r.choice([1, 30, 7200])}
+         if r.random() < 0.6 else None)
+
+
+async def main():
+    e = os.environ
+    db = await asyncpg.connect(host=e.get("POSTGRES_HOST", "localhost"), port=int(e.get("POSTGRES_PORT", "5432")),
+                               user=e.get("POSTGRES_USER", "meshpipeline"), password=e.get("POSTGRES_PASSWORD", ""),
+                               database=e.get("POSTGRES_DB", "meshpipeline"))
+    await seed_rows(db)
+    bad, asked, seen, timed, tally = 0, 0, {}, 0, {}
+    repaired, rseen, rtally, saves, stally = 0, {}, {}, 0, {}
+    for rnd in range(int(os.environ.get("ROUNDS", "120"))):
+        sids = OWN + ([r.choice(OTHERS)] if rnd % 6 == 0 else [])
+        for sid in sids:
+            if sid in OWN:
+                await seed(db, sid)
+            py = await asyncio.to_thread(ask, 18100, sid)
+            rs = await asyncio.to_thread(ask, 18200, sid)
+            asked += 1
+            seen[py[0]] = seen.get(py[0], 0) + 1
+            ok, near = same(py, rs)
+            if py[0] == 200:
+                body = json.loads(py[2])
+                card, reading = body.get("card"), body.get("part_reading")
+                for name, on in (("card", card), ("missing", card and card.get("missing")),
+                                 ("hint", card and (card.get("repair") or {}).get("suggested")),
+                                 ("reading", reading), ("reading done", reading and reading.get("state") != "running"),
+                                 ("woke", reading and reading.get("reply_key"))):
+                    if on:
+                        tally[name] = tally.get(name, 0) + 1
+            if os.environ.get("REPAIR", "1") != "1":
+                continue
+            try:
+                canon = str(uuid.UUID(sid))
+            except ValueError:
+                canon = sid
+            fk = key(canon, "front_card.json")
+            before = get(fk)
+            body, ctype = repair_body(canon)
+            py = await asyncio.to_thread(post_repair, 18100, sid, body, ctype)
+            restore(fk, before)
+            fb = os.environ["FALLBACKS"]
+            lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
+            had = lines()
+            rs = await asyncio.to_thread(post_repair, 18200, sid, body, ctype)
+            if lines() == had:  # answered by Rust itself
+                k = f"Rust answered {rs[0][0]}"
+                rtally[k] = rtally.get(k, 0) + 1
+            repaired += 1
+            rseen[py[0][0]] = rseen.get(py[0][0], 0) + 1
+            ok = same(py[0], rs[0])[0] and py[1:] == rs[1:]
+            if py[2]:
+                rtally["taken and pushed"] = rtally.get("taken and pushed", 0) + 1
+            if py[0][0] == 409:
+                why = "refused: " + str(json.loads(py[0][2])["detail"]["message"])[:40]
+                rtally[why] = rtally.get(why, 0) + 1
+            if not ok:
+                bad += 1
+                if bad < 10:
+                    print("REPAIR DIFF", rnd, sid, body, "\n  python", py, "\n  rust  ", rs)
+            if sid not in OWN:
+                continue
+            body, ctype = save_body(canon)
+            before = (get(fk), get(key(canon, "card_changes.json")))
+            py = await asyncio.to_thread(post_save, 18100, sid, body, ctype)
+            restore(fk, before[0])
+            restore(key(canon, "card_changes.json"), before[1])
+            had = lines()
+            rs = await asyncio.to_thread(post_save, 18200, sid, body, ctype)
+            k = f"Rust answered {rs[0][0]}" if lines() == had else f"Python answered {py[0][0]}"
+            stally[k] = stally.get(k, 0) + 1
+            if py[0][0] in (409, 422):
+                detail = json.loads(py[0][2]).get("detail")
+                why = f"{py[0][0]}: " + (str(detail.get("message"))[:40] if isinstance(detail, dict) else "body refused")
+                stally[why] = stally.get(why, 0) + 1
+            saves += 1
+            if not (same(py[0], rs[0])[0] and py[1:] == rs[1:]):
+                bad += 1
+                if bad < 10:
+                    print("SAVE DIFF", rnd, sid, body[:300], "\n  python", py, "\n  rust  ", rs)
+            timed += near
+            if not ok:
+                bad += 1
+                if bad < 10:
+                    print("DIFF", rnd, sid, "\n  python", py, "\n  rust  ", rs)
+    await db.close()
+    fb = os.environ["FALLBACKS"]
+    left = [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/chat/card/" in l
+            and "/repair" not in l and "/save" not in l]
+    print(f"asked {asked}, statuses {seen}, differ {bad}, reading seconds a second apart {timed}, "
+          f"left to Python {len(left)}, answered by Rust {asked - len(left)}; answers held {tally}")
+    rleft = [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/repair" in l]
+    print(f"repairs asked {repaired}, statuses {rseen}, left to Python {len(rleft)}, {rtally}")
+    print(f"saves asked {saves}: {stally}")
+    return 1 if bad else 0
+
+
+sys.exit(asyncio.run(main()))
+EOF

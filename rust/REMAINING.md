@@ -1,18 +1,16 @@
 # What is left before the lift
 
 The Python app serves 123 routes (enumerated through FastAPI's effective routers, as rust/tools/gen_python_routes.py
-does). On 2026-12-22, 106 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
-each unit's row says). The 17 left:
+does). On 2026-12-22, 112 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
+each unit's row says). The 11 left:
 
-- the chat card: `GET /api/v1/chat/card/{session_id}`, `POST .../approve`, `POST .../repair`, `POST .../save`
-  (pure parts: card-form-edit-rs done; card_rules.py and card_view.py split, their crates waiting on the shared
-  Python-runtime helpers in turn-rs, see HANDOFF's debt note);
-- `GET /api/v1/chat/history/{session_id}`, `GET /api/v1/chat/engineer/{session_id}/{key}`, `POST .../stop`
-  (chat_extras, engineer_chat: being ported);
+- the chat card's Proceed, `POST /api/v1/chat/card/{session_id}/approve` (it starts runs, studies and changes); its GET,
+  repair and save are in Rust since 2026-12-22 (on a part Opus owns);
+- `GET /api/v1/chat/history/{session_id}`, `GET /api/v1/chat/engineer/{session_id}/{key}` (chat_extras,
+  engineer_chat; `POST .../stop` is in Rust since 2026-12-22);
 - `GET /api/v1/geometry/{session_id}/check/parts` (part_matches: being ported; plan_reply.answer_owed asks the model),
   `POST /api/v1/geometry/{session_id}/check/confirm` (geometry_confirmation: being ported);
 - `POST /api/v1/simulation/{job_id}/dispute`;
-- the WebSockets `/api/v1/ws/{job_id}/stream` and `/api/v1/ws/chat/{session_id}/stream` (spliced to Python today);
 - settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`.
 
 The sections below are the older per-blocker notes (2026-12-21); where they list a route not in the list above, that

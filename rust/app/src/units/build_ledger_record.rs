@@ -27,7 +27,7 @@ mod build_views;
 #[path = "contract.rs"]
 pub(super) mod contract;
 #[path = "studies.rs"]
-mod studies;
+pub(super) mod studies;
 use super::version_service::py_eq;
 use crate::auth::{self, Credential};
 use crate::python_api::{self, json_dumps as respond};

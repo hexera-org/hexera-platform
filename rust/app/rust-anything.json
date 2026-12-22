@@ -216,6 +216,18 @@
         "GET /api/v1/ws/chat/{session_id}/stream"
       ],
       "switch": "RUST_ANYTHING_UNIT_TRACE_POLICY"
+    },
+    {
+      "name": "card-view",
+      "crate": "card-view-rs",
+      "path": "../card-view-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/chat/card/{session_id}",
+        "POST /api/v1/chat/card/{session_id}/repair",
+        "POST /api/v1/chat/card/{session_id}/save"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CARD_VIEW"
     }
   ],
   "kind": "http",

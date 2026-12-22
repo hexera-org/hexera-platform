@@ -24,6 +24,22 @@ pub enum Ty {
     Obj(Shape),
     OptObj(Shape),
     List(Shape),
+    /// `list[Shape] | None`
+    OptList(Shape),
+    /// `int | float | str | bool` (a card form's value) in smart mode
+    Scalar,
+    /// `Scalar | None`
+    OptScalar,
+    /// `int | str | None` (a live card's `ref`)
+    OptIntOrStr,
+    /// `list[str | dict] | None` (a setting's `where`)
+    OptWhere,
+    /// `dict[str, Scalar | list[Scalar | None] | None]` (a form's `saved`)
+    Saved,
+    /// `Literal[1]`
+    One,
+    /// `list[list[str]]` (a card's rows)
+    ListListStr,
 }
 
 /// A shape's fields: (dumped name, type, default when absent; `None` = required). A field named
@@ -41,11 +57,21 @@ fn mapping(v: &Value) -> Option<&Map<String, Value>> {
     }
 }
 
-/// `int | float` in smart mode: an int stays an int, a float a float, a bool or numeric string is
-/// coerced; anything else is refused.
+/// An int past 64 bits, or a NaN or an infinity, as it crosses from a port or the store (`{"$int": ..}`,
+/// `{"$num": ..}`): the int, or the float, pydantic keeps.
+fn marked_number(v: &Value) -> bool {
+    matches!(
+        crate::stored_json::marked(v),
+        Some(crate::stored_json::Marked::Int(_) | crate::stored_json::Marked::NonFinite(_))
+    )
+}
+
+/// `int | float` in smart mode: an int stays an int (of any size), a float a float (NaN and the infinities
+/// too), a bool or numeric string is coerced; anything else is refused.
 pub fn number(v: &Value) -> Option<Value> {
     match v {
         Value::Number(_) => Some(v.clone()),
+        Value::Object(_) if marked_number(v) => Some(v.clone()),
         Value::Bool(b) => Some(json!(i64::from(*b))),
         Value::String(s) => {
             let t = s.trim();
@@ -63,6 +89,14 @@ pub fn number(v: &Value) -> Option<Value> {
 fn integer(v: &Value) -> Option<Value> {
     match v {
         Value::Number(n) if n.is_i64() || n.is_u64() => Some(v.clone()),
+        Value::Object(_)
+            if matches!(
+                crate::stored_json::marked(v),
+                Some(crate::stored_json::Marked::Int(_))
+            ) =>
+        {
+            Some(v.clone())
+        }
         Value::Number(n) => n
             .as_f64()
             .filter(|f| f.fract() == 0.0 && f.is_finite())
@@ -97,6 +131,12 @@ fn boolean(v: &Value) -> Option<Value> {
     }
 }
 
+/// `int | float | str | bool` in smart mode: a value of exactly one member's type is kept as it is (a JSON value always
+/// is one); a list, a dict or null is refused.
+fn scalar(v: &Value) -> Option<Value> {
+    (matches!(v, Value::Number(_) | Value::String(_) | Value::Bool(_)) || marked_number(v)).then(|| v.clone())
+}
+
 /// One value of a field of type `ty`, validated and dumped.
 pub fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
     let bad = || invalid(field);
@@ -107,9 +147,57 @@ pub fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
             .ok_or_else(bad)
     };
     match (ty, v) {
-        (Ty::OptStr | Ty::OptInt | Ty::OptNumber | Ty::OptLit(_) | Ty::OptObj(_), Value::Null) => {
-            Ok(Value::Null)
+        (
+            Ty::OptStr
+            | Ty::OptInt
+            | Ty::OptNumber
+            | Ty::OptLit(_)
+            | Ty::OptObj(_)
+            | Ty::OptList(_)
+            | Ty::OptScalar
+            | Ty::OptIntOrStr
+            | Ty::OptWhere,
+            Value::Null,
+        ) => Ok(Value::Null),
+        (Ty::Scalar | Ty::OptScalar, _) => scalar(v).ok_or_else(bad),
+        // an int stays an int and a str a str (exact first); then lax int (a bool, an integral float)
+        (Ty::OptIntOrStr, Value::String(_)) => Ok(v.clone()),
+        (Ty::OptIntOrStr, _) => integer(v).ok_or_else(bad),
+        (Ty::OptWhere, Value::Array(items)) => {
+            if items.iter().all(|i| i.is_string() || i.is_object()) {
+                Ok(v.clone())
+            } else {
+                Err(bad())
+            }
         }
+        (Ty::Saved, Value::Object(m)) => {
+            let mut out = Map::new();
+            for (k, x) in m {
+                let x = match x {
+                    Value::Null => Value::Null,
+                    Value::Array(items)
+                        if items.iter().all(|i| i.is_null() || scalar(i).is_some()) =>
+                    {
+                        x.clone()
+                    }
+                    _ => scalar(x).ok_or_else(|| invalid(&format!("{field}.{k}")))?,
+                };
+                out.insert(k.clone(), x);
+            }
+            Ok(Value::Object(out))
+        }
+        (Ty::ListListStr, Value::Array(rows)) => {
+            let ok = |r: &Value| {
+                r.as_array()
+                    .is_some_and(|cells| cells.iter().all(Value::is_string))
+            };
+            if rows.iter().all(ok) {
+                Ok(v.clone())
+            } else {
+                Err(bad())
+            }
+        }
+        (Ty::One, _) => integer(v).filter(|i| *i == json!(1)).ok_or_else(bad),
         (Ty::Str | Ty::OptStr, Value::String(_)) => Ok(v.clone()),
         (Ty::Int | Ty::OptInt, _) => integer(v).ok_or_else(bad),
         (Ty::Number | Ty::OptNumber, _) => number(v).ok_or_else(bad),
@@ -120,6 +208,7 @@ pub fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
             for (k, x) in m {
                 let x = match x {
                     Value::Number(_) | Value::String(_) => x.clone(),
+                    Value::Object(_) if marked_number(x) => x.clone(),
                     Value::Bool(_) => number(x).ok_or_else(|| invalid(&format!("{field}.{k}")))?,
                     _ => return Err(invalid(&format!("{field}.{k}"))),
                 };
@@ -135,7 +224,7 @@ pub fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
             }
         }
         (Ty::Obj(shape) | Ty::OptObj(shape), _) => shaped(v, shape, field),
-        (Ty::List(shape), Value::Array(items)) => Ok(Value::Array(
+        (Ty::List(shape) | Ty::OptList(shape), Value::Array(items)) => Ok(Value::Array(
             items
                 .iter()
                 .map(|i| shaped(i, shape, field))
@@ -300,4 +389,138 @@ pub const STUDY: Shape = &[
     ("rounds", Ty::List(ROUND), Some(empty_list)),
     ("started_at", Ty::OptStr, Some(null)),
     ("ended_at", Ty::OptStr, Some(null)),
+];
+
+// ------------------------------------------------------------------------------------------------- the live card
+const CARD_STARTED: Shape = &[
+    ("job_id", Ty::OptStr, Some(null)),
+    ("study_id", Ty::OptStr, Some(null)),
+];
+fn direct() -> Value {
+    json!("direct")
+}
+fn fals() -> Value {
+    json!(false)
+}
+fn tru() -> Value {
+    json!(true)
+}
+fn proceed() -> Value {
+    json!("Proceed")
+}
+fn one() -> Value {
+    json!(1)
+}
+fn card_repair() -> Value {
+    json!({ "choice": "direct", "suggested": false, "why": "", "locked": false })
+}
+const CARD_REPAIR: Shape = &[
+    ("choice", Ty::Lit(&["direct", "repair"]), Some(direct)),
+    ("suggested", Ty::Bool, Some(fals)),
+    ("why", Ty::Str, Some(empty_str)),
+    ("locked", Ty::Bool, Some(fals)),
+];
+const FORM_OPS: &[&str] = &["<=", ">=", "<", ">", "==", "~"];
+const FORM_RANGE: Shape = &[
+    ("gt", Ty::OptNumber, Some(null)),
+    ("min", Ty::OptNumber, Some(null)),
+    ("lt", Ty::OptNumber, Some(null)),
+    ("max", Ty::OptNumber, Some(null)),
+    ("whole", Ty::Bool, Some(fals)),
+];
+const FORM_CHOICE: Shape = &[("value", Ty::Scalar, None), ("label", Ty::Str, None)];
+const FORM_GOAL: Shape = &[
+    ("analysis", Ty::OptLit(&["fea", "cfd"]), Some(null)),
+    ("text", Ty::Str, Some(empty_str)),
+    ("aim", Ty::OptObj(AIM), Some(null)),
+];
+const FORM_SETTING: Shape = &[
+    ("id", Ty::Str, None),
+    ("stage", Ty::Str, None),
+    ("key", Ty::Str, None),
+    ("label", Ty::Str, None),
+    ("value", Ty::OptScalar, None),
+    ("unit", Ty::Str, Some(empty_str)),
+    ("editable", Ty::Bool, Some(fals)),
+    ("allowed", Ty::OptList(FORM_CHOICE), Some(null)),
+    ("range", Ty::OptObj(FORM_RANGE), Some(null)),
+    ("where", Ty::OptWhere, Some(null)),
+    ("place", Ty::Str, Some(empty_str)),
+    ("removable", Ty::Bool, Some(fals)),
+];
+const FORM_LIMIT: Shape = &[
+    ("id", Ty::Str, None),
+    ("metric", Ty::Str, None),
+    ("label", Ty::Str, None),
+    ("op", Ty::Lit(FORM_OPS), None),
+    ("value", Ty::Number, None),
+    ("unit", Ty::Str, Some(empty_str)),
+    ("removable", Ty::Bool, Some(tru)),
+];
+const FORM_LIMIT_CHOICE: Shape = &[
+    ("metric", Ty::Str, None),
+    ("label", Ty::Str, None),
+    ("op", Ty::Lit(FORM_OPS), None),
+    ("unit", Ty::Str, Some(empty_str)),
+    ("range", Ty::OptObj(FORM_RANGE), Some(null)),
+];
+const FORM_VARIABLE: Shape = &[
+    ("id", Ty::Str, None),
+    ("name", Ty::Str, None),
+    ("label", Ty::Str, None),
+    ("from", Ty::Number, None),
+    ("to", Ty::Number, None),
+    ("count", Ty::OptInt, Some(null)),
+    ("unit", Ty::Str, Some(empty_str)),
+    ("editable", Ty::Bool, Some(fals)),
+];
+const FORM_OUTPUT: Shape = &[
+    ("id", Ty::Str, None),
+    ("format", Ty::Str, None),
+    ("label", Ty::Str, None),
+    ("ticked", Ty::Bool, None),
+    ("editable", Ty::Bool, Some(fals)),
+];
+const CARD_FORM: Shape = &[
+    ("version", Ty::One, Some(one)),
+    ("revision", Ty::OptInt, Some(null)),
+    ("goal", Ty::OptObj(FORM_GOAL), Some(null)),
+    ("settings", Ty::List(FORM_SETTING), Some(empty_list)),
+    ("limits", Ty::List(FORM_LIMIT), Some(empty_list)),
+    (
+        "limit_choices",
+        Ty::List(FORM_LIMIT_CHOICE),
+        Some(empty_list),
+    ),
+    ("add_local_size", Ty::Bool, Some(fals)),
+    ("variables", Ty::List(FORM_VARIABLE), Some(empty_list)),
+    ("outputs", Ty::List(FORM_OUTPUT), Some(empty_list)),
+    ("saved", Ty::Saved, Some(empty_map)),
+];
+/// `contracts/workspace.LiveCard`.
+pub const LIVE_CARD: Shape = &[
+    ("id", Ty::Str, None),
+    ("revision", Ty::Int, None),
+    (
+        "kind",
+        Ty::Lit(&["plan", "family", "study", "version", "change"]),
+        None,
+    ),
+    ("ref", Ty::OptIntOrStr, Some(null)),
+    ("title", Ty::Str, None),
+    ("rows", Ty::ListListStr, Some(empty_list)),
+    ("state", Ty::Lit(&["waiting", "approved"]), None),
+    ("can_approve", Ty::Bool, None),
+    ("missing", Ty::Str, Some(empty_str)),
+    ("button", Ty::Str, Some(proceed)),
+    ("started", Ty::OptObj(CARD_STARTED), Some(null)),
+    ("repair", Ty::Obj(CARD_REPAIR), Some(card_repair)),
+    ("form", Ty::OptObj(CARD_FORM), Some(null)),
+];
+/// `api/v1/chat_card.PartReading`.
+pub const PART_READING: Shape = &[
+    ("state", Ty::Lit(&["running", "done", "failed"]), None),
+    ("why", Ty::Str, Some(empty_str)),
+    ("seconds", Ty::OptNumber, Some(null)),
+    ("reply_key", Ty::OptStr, Some(null)),
 ];

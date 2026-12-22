@@ -48,8 +48,8 @@ fn limits_for(plan: &str) -> Result<[i64; 4], String> {
         0,
     ];
     let over: [Option<i64>; 4] = match py_compat::strip(plan).to_lowercase().as_str() {
-        "starter" => [Some(50), Some(3), None, Some(1_000)],
-        "team" => [Some(500), Some(10), Some(600), Some(10_000)],
+        "starter" => [Some(50), Some(3), None, Some(1_500)],
+        "team" => [Some(500), Some(10), Some(600), Some(4_500)],
         "enterprise" => [Some(10_000), Some(50), Some(3_000), Some(100_000)],
         _ => [None; 4],
     };

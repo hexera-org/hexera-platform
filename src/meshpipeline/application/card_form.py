@@ -59,12 +59,17 @@ from meshpipeline.application.card_form_edit import (
     setting_id,
     study_form,
 )
+from meshpipeline.application.card_form_save import (  # noqa: F401 - LOG, MAX_LOG imported back for callers
+    LOG,
+    MAX_LOG,
+    log_of,
+    log_record,
+    save_step,
+)
 
 logger = logging.getLogger(__name__)
 
-#: the saved-changes log, beside the card record
-LOG = "card_changes.json"
-MAX_LOG = 60
+#: the saved-changes log, beside the card record: LOG, MAX_LOG (card_form_save)
 #: what Opus is told of the user's Saves, kept in its record until its next turn reads it
 SAID = "card_saved"
 
@@ -72,13 +77,7 @@ SAID = "card_saved"
 # --------------------------------------------------------------------------------------------- the saved log
 def _log(session_id: str) -> list[dict[str, Any]]:
     from meshpipeline.application import card_rule as CR
-    got = CR._read(str(session_id), LOG) or {}
-    return [c for c in got.get("changes") or [] if isinstance(c, dict) and c.get("id")]
-
-
-def _write_log(session_id: str, changes: list[dict[str, Any]]) -> bool:
-    from meshpipeline.application import card_rule as CR
-    return CR._write(str(session_id), {"changes": changes[-MAX_LOG:]}, LOG)
+    return log_of(CR._read(str(session_id), LOG))
 
 
 def changes(session_id: str) -> list[dict[str, Any]]:
@@ -101,27 +100,11 @@ def save(session_id: str, card_id: str, revision: int, ops: Any) -> tuple[str, d
     from meshpipeline.application import card_rule as CR
     sid = str(session_id)
     row = CR.front(sid)
-    if row is None or row.get("state") == CR.WITHDRAWN:
-        return CR.NONE, None, None, ""
-    if str(row.get("id")) != str(card_id) or int(row.get("revision") or 0) != int(revision or 0):
-        return CR.OLD, row, None, ""
-    if row.get("state") == CR.STARTING:
-        return CR.BUSY, row, None, ""
-    if row.get("state") != CR.WAITING:
-        return CR.OLD, row, None, ""
-    try:
-        form, said, ops = edit_form(row.get("form") or {}, ops, kind=str(row.get("kind")))
-    except RowErrors as exc:
-        return "refused", row, None, exc.rows
-    except EditError as exc:
-        return "refused", row, None, str(exc)
-    now = time.time()
-    change = {"id": f"cs_{uuid.uuid4().hex[:12]}", "card_id": str(row["id"]), "kind": row.get("kind"),
-              "from_revision": int(row.get("revision") or 1), "revision": int(row.get("revision") or 1) + 1,
-              "title": str(row.get("title") or ""), "at": now, "ops": ops, "said": said}
-    # (the record has not taken it yet: the next plan Opus's turn puts up is always written - card_rule.put_up)
-    new = {**row, "revision": change["revision"], "at": now, "form": form, "finger": f"saved:{change['id']}"}
-    if not _write_log(sid, [*_log(sid), change]):
+    got = save_step(row, card_id, revision, ops, log=CR._read(sid, LOG), now=time.time(), change_id=uuid.uuid4().hex[:12])
+    if got["got"] != CR.OK:
+        return got["got"], got["row"], None, got["why"]
+    new, change = got["new"], got["change"]
+    if not CR._write(sid, got["log"], LOG):
         return CR.BUSY, row, None, ""
     if not CR._write(sid, new):
         return CR.BUSY, row, None, ""

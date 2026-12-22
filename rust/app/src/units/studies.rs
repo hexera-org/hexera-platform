@@ -157,7 +157,7 @@ fn list_of(v: Option<&Value>) -> Value {
 }
 
 /// `study_service.list_studies`: each study as `_study_dict` makes it, through the Study model.
-pub(super) async fn list(sid: uuid::Uuid) -> Result<Value, String> {
+pub(in crate::units) async fn list(sid: uuid::Uuid) -> Result<Value, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let col = |e: sqlx::Error| e.to_string();
     let studies = sqlx::query(

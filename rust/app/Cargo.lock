@@ -339,6 +339,71 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
+name = "card-form-edit-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "card-form-save-rs"
+version = "0.1.0"
+dependencies = [
+ "card-form-edit-rs",
+ "card-rules-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "card-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "card-view-rs"
+version = "0.1.0"
+dependencies = [
+ "card-rules-rs",
+ "display-names-rs",
+ "engine-text-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "cc"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -382,6 +447,20 @@ dependencies = [
  "mimalloc",
  "num-bigint",
  "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "chat-push-payloads-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "mimalloc",
  "pyo3",
  "serde",
  "serde_json",
@@ -618,6 +697,25 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "engineer-owner-rs"
+version = "0.1.0"
+dependencies = [
+ "card-rules-rs",
+ "card-view-rs",
+ "display-names-rs",
+ "engineer-state-rs",
+ "ground-plane-rs",
+ "intake-formats-rs",
+ "mimalloc",
+ "purpose-map-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
  "vocabulary-rs",
 ]
 
@@ -2201,11 +2299,16 @@ dependencies = [
  "build-ledger-data-rs",
  "build-ledger-record-rs",
  "build-slots-rs",
+ "card-form-save-rs",
+ "card-rules-rs",
+ "card-view-rs",
  "chat-extras-view-rs",
+ "chat-push-payloads-rs",
  "chrono",
  "decision-record-rs",
  "delivery-manifest-rs",
  "edge-health-rs",
+ "engineer-owner-rs",
  "engineer-state-rs",
  "event-wire-rs",
  "fea-check-rs",
@@ -2243,6 +2346,7 @@ dependencies = [
  "triage-rs",
  "turn-rs",
  "upload-rs",
+ "user-notes-rs",
  "uuid",
  "version-service-rs",
  "view-shape-rs",
@@ -3211,6 +3315,27 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+]
+
+[[package]]
+name = "user-notes-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "patch-names-rs",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "vocabulary-rs",
 ]
 
 [[package]]
