@@ -341,7 +341,11 @@ async def seed(db, sid):
     if r.random() < 0.6:  # a card waiting for its Proceed, whose repair choice the page can change
         card = {**card, "state": "waiting", **({"kind": "plan"} if r.random() < 0.5 else {})}
     keep(key(sid, "front_card.json"), card if r.random() < 0.85 else None)
-    keep(key(sid, "preread.json"), moved(r.choice(MARKERS), now) if r.random() < 0.7 else None)
+    marker = moved(r.choice(MARKERS), now)
+    if isinstance(marker, dict) and r.random() < 0.2:  # a reading the user stopped (reading_stop.stop)
+        marker = {**marker, "state": r.choice(["failed", marker.get("state")]), "why": "You stopped reading this part.",
+                  "stopped": r.choice([True, 1, "yes", False])}
+    keep(key(sid, "preread.json"), marker if r.random() < 0.7 else None)
     keep(key(sid, "wake.json"), moved(r.choice(WAKES), now) if r.random() < 0.5 else None)
     keep(key(sid, "preread-asked.json"), moved(r.choice(ASKED), now) if r.random() < 0.5 else None)
     keep(f"sessions/{sid}/geometry_check/scout.json",

@@ -282,7 +282,12 @@ async fn part_reading(sid: &str) -> Result<Value, String> {
     let m = m.unwrap_or(Value::Null);
     let at = now();
     let (mut known, mut woke) = (json!(true), Value::Null);
+    // (stopped by the user: no turn is woken)
+    let stopped = stored_json::dict(&m)
+        .and_then(|d| d.get("stopped"))
+        .is_some_and(vocabulary_rs::port::truthy);
     if state != json!("running")
+        && !stopped
         && let Ok(Some((k, w))) = woken(sid, &m, at).await
     {
         (known, woke) = (k, w);

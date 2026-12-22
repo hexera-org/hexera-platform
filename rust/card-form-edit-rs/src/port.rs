@@ -40,7 +40,16 @@ refinement.through_thickness|Sizes|Elements through thin walls|auto_refinement|e
 layers.count|Layers|Layers|layers|count||min0
 layers.first|Layers|First layer|layers|first_mm|mm|gt0
 layers.growth|Layers|Layer growth|layers|growth||gt1
-layers.total|Layers|Total height|layers|total_mm|mm|gt0";
+layers.total|Layers|Total height|layers|total_mm|mm|gt0
+flow.direction|Flow|Direction|flow|direction||
+ground|Flow|On the ground|ground|on||
+domain.upstream|Far field|Ahead|domain|upstream|mm|gt0
+domain.downstream|Far field|Behind|domain|downstream|mm|gt0
+domain.sides|Far field|Sides|domain|sides|mm|gt0
+domain.top|Far field|Above|domain|top|mm|gt0
+domain.bottom|Far field|Below|domain|bottom|mm|gt0";
+/// `_FLOWS`: the ways a flow can run.
+const FLOWS: [&str; 6] = ["+x", "-x", "+y", "-y", "+z", "-z"];
 const PLACED: &str = "size.local refinement refinement.points_per_circle refinement.through_thickness layers.count \
     layers.first layers.growth layers.total";
 /// `LIMITS`: metric|label|operator|unit (the ranges are in [`limit_range`]).
@@ -767,10 +776,19 @@ fn outputs(engine: &str, controls: &[Value]) -> R<Vec<Value>> {
     if !among(CFD_ENGINES, engine) {
         return Ok(Vec::new());
     }
+    let left = leave_out(&or_dict(last(controls, "exports", &Value::Null, true)?))?;
     let shown = |label: &'static str| label.split(" - ").next().unwrap_or_default();
     Ok(rows::<2>(CFD_EXPORTS)
-        .map(|[key, label]| json!({"format": key, "label": shown(label), "ticked": true, "editable": false}))
+        .map(|[key, label]| json!({"format": key, "label": shown(label), "ticked": !left.iter().any(|v| is(v, key)), "editable": true}))
         .collect())
+}
+
+/// `set(ex.get("leave_out") or [])`: the flow downloads an `exports` command leaves out.
+fn leave_out(ex: &Value) -> R<Vec<Value>> {
+    let v = get(ex, "leave_out")?;
+    let all = if truthy(&v) { iterate(&v)? } else { Vec::new() };
+    all.iter().try_for_each(hashable)?;
+    Ok(all)
 }
 
 /// `str(v or default)`.
@@ -942,6 +960,29 @@ fn plan(s: &Value, purpose: &str, facts: &Value) -> R<Value> {
                     let at = place_text(&wh, &names)?;
                     let v = pick(key == "layers.count", int_of(v)?, fv(v));
                     settings.push(placed(setting(key, &v, true)?, &wh, &at, false)?);
+                }
+            }
+        } else if is(&op, "flow")
+            && let Some(d) = get(c, "direction")?.as_str().filter(|d| FLOWS.contains(d))
+        {
+            let ways = FLOWS.map(|w| choice(json!(w), &w.replace('-', "−")));
+            settings.push(chosen(
+                setting("flow.direction", &json!(d), true)?,
+                ways.into(),
+            ));
+        } else if is(&op, "ground") && truthy(&get(c, "up")?) {
+            let on = found(c, "on")?.is_none_or(|v| truthy(&v));
+            let yes_no = vec![choice(json!(true), "Yes"), choice(json!(false), "No")];
+            settings.push(chosen(setting("ground", &json!(on), true)?, yes_no));
+        } else if is(&op, "domain") {
+            let unit = pick(is(&get(c, "unit")?, "lengths"), "body lengths", "mm");
+            for [key, _, _, _, field, _, _] in
+                rows::<7>(SETTINGS).filter(|r| r[0].starts_with("domain."))
+            {
+                if let Some(n) = num(&get(c, field)?)? {
+                    let mut row = setting(key, &fv(n), true)?;
+                    row["unit"] = json!(unit);
+                    settings.push(row);
                 }
             }
         }
@@ -1608,7 +1649,7 @@ fn set_action(ctl: &[Value], op: &Value, src: &Value) -> R<Vec<Value>> {
         _ => v,
     };
     set_pair(&mut c, field, v);
-    if range_of(rng).is_some() {
+    if range_of(rng).is_some() || key == "flow.direction" {
         sources_of(&mut c, |d| put(d, field, src.clone()))?;
     }
     if !pair(&c, "sources").is_some_and(|x| truthy(&x)) {
@@ -1675,6 +1716,19 @@ fn record_actions(s: &Value, op: &Value, change_id: &str) -> R<Vec<Value>> {
                 formats.push(lower(&text(&f)?));
             }
             let fmt = text(&get(op, "format")?)?;
+            let flow: Vec<&str> = rows::<2>(CFD_EXPORTS).map(|[k, _]| k).collect();
+            if flow.contains(&fmt.as_str()) {
+                // (a flow mesh's downloads are all made unless left out)
+                let left = leave_out(&ex)?;
+                let drop = !truthy(&get(op, "ticked")?);
+                if !drop && left.iter().all(|v| is(v, &fmt)) {
+                    return remove("exports", Value::Null);
+                }
+                let out = flow
+                    .into_iter()
+                    .filter(|k| pick(*k == fmt, drop, left.iter().any(|v| is(v, k))));
+                return add(json!({"op": "exports", "leave_out": out.collect::<Vec<_>>()}));
+            }
             formats.retain(|f| *f != fmt);
             if truthy(&get(op, "ticked")?) {
                 formats.push(fmt);
