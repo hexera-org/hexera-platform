@@ -635,6 +635,9 @@ pub async fn surface(p: &Principal, job: uuid::Uuid) -> Result<Result<Value, Ref
         }
         Some(s) => dict(s).ok_or("AttributeError: the surface is not a dict")?,
     };
+    // (main #635: the further colour-by measures are the workspace's /quality route's, never loaded whole here)
+    let stripped = quality_metrics_rs::port::surface_without_more(Value::Object(surface.clone()))?;
+    let surface = dict(&stripped).ok_or("AttributeError: the surface is not a dict")?;
     let mut out = Map::new();
     out.insert("job_id".into(), json!(job.hyphenated().to_string()));
     for (k, v) in surface {
@@ -811,6 +814,7 @@ pub fn offered(engine: &str, stored: impl Iterator<Item = Stored>) -> Result<Val
             out.push(json!({
                 "kind": kind,
                 "label": artifact_label(&s.kind, engine, &s.key),
+                "name": s.storage_key.rsplit('/').next().filter(|n| !n.is_empty()),
                 "bytes": s.size,
                 "url": signed_url(&s.storage_key, s.size)?,
             }));

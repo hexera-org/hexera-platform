@@ -62,7 +62,7 @@ put("jobs/0a10b000-0000-4000-8000-000000000007/repair_report.json", b"{not json"
 put("jobs/0a10b000-0000-4000-8000-000000000001/viewer.json", json.dumps({
     "engine": "snappy", "mesh_available": True,
     "surface": {"kind": "polymesh", "job_id": "from the payload", "points": [0.0, 1e-05, 2.5, 1e16, 1000000000000000.0],
-                "patches": [{"name": "inlet", "points_b64": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAAAA", "polys_b64": "BAAAAAAAAAABAAAAAgAAAAMAAAA="}, {"name": "wall", "positions_b64": "AAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AAAAAAAAgD8AAIA/"}, {"name": "bad", "positions_b64": "AACAPwAAAEAAAEBAAACAQA=="}, "not a patch"], "quality_fields": {"patches": {"inlet": {"non_ortho_b64": "AACAPg=="}, "wall": {"skewness_b64": "AAAAPwAAQD8="}}, "metrics": {"non_ortho": {"limit": 70}, "skewness": {"limit": 4.5}}},
+                "patches": [{"name": "inlet", "points_b64": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAAAA", "polys_b64": "BAAAAAAAAAABAAAAAgAAAAMAAAA="}, {"name": "wall", "positions_b64": "AAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AAAAAAAAgD8AAIA/"}, {"name": "bad", "positions_b64": "AACAPwAAAEAAAEBAAACAQA=="}, "not a patch"], "quality_fields": {"patches": {"inlet": {"non_ortho_b64": "AACAPg=="}, "wall": {"skewness_b64": "AAAAPwAAQD8="}}, "metrics": {"non_ortho": {"limit": 70}, "skewness": {"limit": 4.5}}, "more_fields": {"aspect": {"patches": {"inlet": "AACAPw=="}}}},
                 "place_index": {"a": 1}, "fields": {"quality": [0.25, 0.5]}},
     "review": {"verdict": "FAIL", "reasoning": "The $y^+$ estimate is high on the inlet: $k$-$\\omega$ needs $y^+ < 5$.",
                "axis_findings": [{"axis_key": "surface_staircasing_adequacy", "passed": False},
