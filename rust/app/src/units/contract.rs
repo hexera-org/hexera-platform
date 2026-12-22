@@ -134,7 +134,8 @@ fn boolean(v: &Value) -> Option<Value> {
 /// `int | float | str | bool` in smart mode: a value of exactly one member's type is kept as it is (a JSON value always
 /// is one); a list, a dict or null is refused.
 fn scalar(v: &Value) -> Option<Value> {
-    (matches!(v, Value::Number(_) | Value::String(_) | Value::Bool(_)) || marked_number(v)).then(|| v.clone())
+    (matches!(v, Value::Number(_) | Value::String(_) | Value::Bool(_)) || marked_number(v))
+        .then(|| v.clone())
 }
 
 /// One value of a field of type `ty`, validated and dumped.

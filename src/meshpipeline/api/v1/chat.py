@@ -12,6 +12,17 @@ from meshpipeline.agents.intake import message as msg
 from meshpipeline.agents.intake.agent import _extract_reply
 from meshpipeline.api.schemas.chat import AttachmentOut, ChatMessageIn, ChatResponse
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
+from meshpipeline.application.chat_history import (  # noqa: F401 - moved there; every caller reads them here
+    again_due,
+    history_body,
+    history_messages,
+    last_job_of,
+    open_again,
+    opus_brief,
+    owed_keys,
+    owed_result,
+)
+from meshpipeline.application.chat_history import waits as _waits
 from meshpipeline.application.intake_brief import build_brief
 from meshpipeline.errors import classify_api_failure, user_message_for
 from meshpipeline.persistence.session import get_db
@@ -40,11 +51,6 @@ async def _live_card(session) -> dict | None:
     except Exception:  # noqa: BLE001 - the page reads it again by itself (GET /chat/card)
         logger.warning("chat: the part's card was not read", exc_info=True)
         return None
-
-
-def _waits(card: dict | None) -> bool:
-    """Whether a single mesh plan waits for its Proceed and can be pressed now."""
-    return bool(card) and card["kind"] == "plan" and bool(card["can_approve"])
 
 
 async def _no_card_yet(session) -> bool:
@@ -85,9 +91,10 @@ async def _part_again(session_id, key: str, repo, owner_id: str, organization_id
     from meshpipeline.application import card_rule as CR
     from meshpipeline.application import engineer_chat as EC
     row = await asyncio.to_thread(CR.part_again, str(session_id), str(key))
-    if row is None or row.get("state") == CR.FAILED:
+    due = again_due(row)
+    if not due:
         return None
-    if row.get("state") != CR.DONE:
+    if due == "open":
         if await asyncio.to_thread(EC.superseded, str(session_id), str(key)):
             logger.info("chat: the part check is not opened again - a newer message has been answered since - "
                         "session=%s", session_id)
@@ -195,17 +202,10 @@ async def _stage_open_again(session_id, messages) -> bool:
     from meshpipeline.application import card_rule as CR
     try:
         row = await asyncio.to_thread(CR.part_again, str(session_id))
-        return bool(row) and row.get("state") == CR.DONE and not flow.latest_declaration(messages)
+        return open_again(row, flow.latest_declaration(messages))
     except Exception:  # noqa: BLE001 - unknown: the page watches the check as it always did
         logger.warning("chat history: the reopened part check was not read - session=%s", session_id, exc_info=True)
         return False
-
-
-#: OPUS'S BRIEF, whole (19 Dec): the console reads only the engineer flag on it (render/stage.js Stage.brief returns at
-#: once, approvedCard draws nothing; no title, purpose, engine, input, check rows, Proceed line or planner sizes are
-#: read) - Opus's plan is its own chat message and the one live card above the chat box
-def opus_brief() -> dict:
-    return {"mesh_plan": {"engineer": True}}
 
 
 async def _kept_wire(what: str, session) -> None:
@@ -283,53 +283,41 @@ async def get_chat_history(session_id: uuid.UUID, owner_id: str = Depends(owner_
         # (a reply that ended while no page watched is in the conversation now)
         async with get_db() as db:
             session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-    from meshpipeline.contracts.user_notes import for_browser, system_written
     card = await _live_card(session)
-    return {
-        "session_id": str(session_id),
-        # a turn the APPLICATION sent in the user's name (the stage's Proceed handing back to the
-        # intake) is never shown as the user's words: the "Confirmed" card already says it. An attached
-        # file's read text stays on the server (the file opens from its own route).
-        # (each Opus message with its turn's steps, cards and answered question, each user message with the context it
-        # was sent with, the cards shown outside a turn where they began: application/chat_extras, contract 8.8)
-        "messages": [for_browser(m) for m in await _decorated(session_id, session.messages)
-                     if not (isinstance(m, dict) and m.get("role") == "user"
-                             and system_written(m.get("content")))],
-        # the buttons under the last reply when it is an application question, so a reload draws them (never on a part
-        # Opus owns: Opus asks in its own words)
-        "choices": await _last_choices(session),
-        # THE PLAN CARD and the file, so a reload in the middle of the questionnaire draws what the page showed; once a
-        # run started, the card it was approved with (naming that run), so a reopened run keeps it in the conversation
-        "brief": await _history_brief(session, owner_id, card),
-        "geometry_filename": str(getattr(getattr(session, "geometry_source", None), "original_filename", "") or ""),
-        # THE PART'S ONE LIVE CARD, and whether a single mesh plan on it waits for its Proceed
-        "card": card,
-        "awaiting_confirmation": _waits(card),
-        "job_id": str(session.job_id) if session.job_id else None,
-        # THE CONVERSATION'S LATEST RUN, linked or not: job_id is released at the first message after a run ends (the
-        # session moves on), so a page that asks "is this run the conversation's latest?" reads this one (dev, 18 Dec)
-        "last_job_id": _last_job_id(session),
-        # the reply Opus is still writing to the user's last message, for the page to poll (None when nothing is owed)
-        "engineer_reply": owed_key,
-        # THE PART CHECK IS OPEN AGAIN (another analysis, or the openings marked again): the page opens its stage
-        "restage": await _stage_open_again(session_id, session.messages),
-        # WHETHER OPUS OWNS THE PART (engineer_chat.owns, the one check), so a reloaded page keeps it (console R1, wave
-        # 4): after a run the brief is None on Opus's part, and the page read ownership from nothing else
-        "opus": await asyncio.to_thread(EC.owns, session),
-    }
+    # a turn the APPLICATION sent in the user's name (the stage's Proceed handing back to the
+    # intake) is never shown as the user's words: the "Confirmed" card already says it. An attached
+    # file's read text stays on the server (the file opens from its own route).
+    # (each Opus message with its turn's steps, cards and answered question, each user message with the context it
+    # was sent with, the cards shown outside a turn where they began: application/chat_extras, contract 8.8)
+    messages = history_messages(await _decorated(session_id, session.messages))
+    # the buttons under the last reply when it is an application question, so a reload draws them (never on a part
+    # Opus owns: Opus asks in its own words)
+    choices = await _last_choices(session)
+    # THE PLAN CARD and the file, so a reload in the middle of the questionnaire draws what the page showed; once a
+    # run started, the card it was approved with (naming that run), so a reopened run keeps it in the conversation
+    brief = await _history_brief(session, owner_id, card)
+    filename = getattr(getattr(session, "geometry_source", None), "original_filename", "")
+    # THE PART'S ONE LIVE CARD, and whether a single mesh plan on it waits for its Proceed (history_body)
+    job_id = str(session.job_id) if session.job_id else None
+    # THE CONVERSATION'S LATEST RUN, linked or not: job_id is released at the first message after a run ends (the
+    # session moves on), so a page that asks "is this run the conversation's latest?" reads this one (dev, 18 Dec)
+    last_job_id = _last_job_id(session)
+    # (engineer_reply: the reply Opus is still writing to the user's last message, for the page to poll - None when
+    # nothing is owed)
+    # THE PART CHECK IS OPEN AGAIN (another analysis, or the openings marked again): the page opens its stage
+    restage = await _stage_open_again(session_id, session.messages)
+    # WHETHER OPUS OWNS THE PART (engineer_chat.owns, the one check), so a reloaded page keeps it (console R1, wave
+    # 4): after a run the brief is None on Opus's part, and the page read ownership from nothing else
+    opus = await asyncio.to_thread(EC.owns, session)
+    return history_body(str(session_id), messages, choices, brief, filename, card, job_id, last_job_id, owed_key,
+                        restage, opus)
 
 
 def _last_job_id(session) -> str | None:
     """The conversation's newest run: the one it is linked to, else the newest the conversation marks, else the one the
     plan's approval dispatched. None before any run."""
-    from meshpipeline.agents.intake import message as msg
-    if getattr(session, "job_id", None):
-        return str(session.job_id)
-    marked = msg._marked_runs(getattr(session, "messages", None) or [])
-    if marked:
-        return marked[-1]
-    got = msg._dispatched_job_id(dict(getattr(session, "intake_gate", None) or {}))
-    return str(got) if got else None
+    return last_job_of(getattr(session, "job_id", None), getattr(session, "messages", None),
+                       getattr(session, "intake_gate", None))
 
 
 async def _keep_owed(session_id, session_repo, owner_id: str = "", organization_id: str = "",
@@ -342,24 +330,19 @@ async def _keep_owed(session_id, session_repo, owner_id: str = "", organization_
 
     from meshpipeline.application import engineer_chat as EC
     try:
-        latest = str((await asyncio.to_thread(EC.owed, str(session_id)) or {}).get("key") or "")
-        have = {str(m.get("reply_key")) for m in messages or [] if isinstance(m, dict) and m.get("reply_key")}
-        keys = await asyncio.to_thread(EC.turn_keys, str(session_id))
-        keys = [k for k in keys if k != latest and k not in have] + ([latest] if latest else [])
+        owed = await asyncio.to_thread(EC.owed, str(session_id))
+        keys = owed_keys(owed, messages, await asyncio.to_thread(EC.turn_keys, str(session_id)))
         if not keys:
             return None, False
-        kept, going = False, []
+        collected = []
         for key in keys:
             res = await EC.collect(session_id, key, session_repo=session_repo, db_factory=get_db)
             status = str(res.get("status") or "")
             if status == "done" and owner_id:
                 await _after_reply(session_id, key, session_repo, owner_id, organization_id)
-            kept = kept or status in ("done", "failed", "stopped")
-            if status in ("queued", "thinking"):
-                going.append((status, key))
+            collected.append([key, status])
         # (the turn being answered now, else the next to be: the page's one mark goes under that message)
-        running = next((k for st, k in going if st == "thinking"), None)
-        return (running or (going[0][1] if going else None)), kept
+        return owed_result(collected)
     except Exception:  # noqa: BLE001
         logger.warning("chat: the owed reply was not kept - session=%s", session_id, exc_info=True)
         return None, False

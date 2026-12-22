@@ -228,6 +228,16 @@
         "POST /api/v1/chat/card/{session_id}/save"
       ],
       "switch": "RUST_ANYTHING_UNIT_CARD_VIEW"
+    },
+    {
+      "name": "chat-history",
+      "crate": "chat-history-rs",
+      "path": "../chat-history-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/chat/history/{session_id}"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CHAT_HISTORY"
     }
   ],
   "kind": "http",

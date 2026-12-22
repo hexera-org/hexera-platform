@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.application.chat_history import pending_of
 from meshpipeline.engineer import ws_registry as REG
 from meshpipeline.engineer.tools import _tool
 
@@ -96,10 +97,7 @@ def keep(session_id: str, key: str, *, analysis: str, opus: bool, said: str, why
 
 def pending(session_id: str, key: str | None = None) -> dict[str, Any] | None:
     """The route Opus set and the API has not applied yet (of turn `key` when given); None when there is none."""
-    row = _read(session_id)
-    if not row or row.get("state") != ASKED or not row.get("key"):
-        return None
-    return row if key is None or str(row.get("key")) == str(key) else None
+    return pending_of(_read(session_id), key)
 
 
 def settled(session_id: str, row: dict[str, Any], state: str) -> None:

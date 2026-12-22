@@ -1,0 +1,76 @@
+{
+  "unit": "src/meshpipeline/application/chat_history.py",
+  "files": 9,
+  "fingerprint": "46c4960d149d384a",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/message_runs.py": "6c1dc622d34258f9875067222e5c38e6b2161d4b193aa1c7d6e1447f810fdeca",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/chat_history.py": "a3571f0acccd4b032f9ea769299834a0d888147efdd85ef283d0c5403080fa1f",
+    "src/meshpipeline/application/engineer_state.py": "3650eabe8c0a49e3109ed53611376c05514637b54176fff013b665ea9964c9da",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 3682,
+  "cases_hash": "172b39e63a186cba",
+  "coverage": {
+    "lines": 117,
+    "reached": 117,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/chat_history.py",
+        "lines": 117,
+        "reached": 117,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 3682,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/message_runs.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/engineer_state.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/user_notes.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/chat-history-rs",
+      "--messages",
+      "--inputs",
+      "rust/chat-history-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -455,6 +455,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat-history-rs"
+version = "0.1.0"
+dependencies = [
+ "engineer-state-rs",
+ "ground-plane-rs",
+ "message-runs-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "chat-push-payloads-rs"
 version = "0.1.0"
 dependencies = [
@@ -858,6 +874,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "flow-conditions-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "flow-kind-rs"
 version = "0.1.0"
 dependencies = [
@@ -865,6 +897,26 @@ dependencies = [
  "ground-plane-rs",
  "measured-setup-rs",
  "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "flow-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "flow-conditions-rs",
+ "flow-kind-rs",
+ "geometry-declaration-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "purpose-map-rs",
  "pyo3",
  "said-kind-rs",
  "serde",
@@ -1546,6 +1598,21 @@ dependencies = [
  "serde_json",
  "turn-rs",
  "unicode-general-category",
+]
+
+[[package]]
+name = "message-runs-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -2303,17 +2370,20 @@ dependencies = [
  "card-rules-rs",
  "card-view-rs",
  "chat-extras-view-rs",
+ "chat-history-rs",
  "chat-push-payloads-rs",
  "chrono",
  "decision-record-rs",
  "delivery-manifest-rs",
  "edge-health-rs",
+ "engine-text-rs",
  "engineer-owner-rs",
  "engineer-state-rs",
  "event-wire-rs",
  "fea-check-rs",
  "final-result-rs",
  "flate2",
+ "flow-rs",
  "futures-util",
  "getrandom 0.3.4",
  "hmac",

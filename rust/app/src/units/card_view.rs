@@ -21,11 +21,11 @@ use crate::storage::ReadError;
 use crate::stored_json;
 
 /// The session's row as the card reads it.
-struct Session {
+pub(super) struct Session {
     /// `engineer_chat.session_fields`: the columns the ownership check reads.
-    fields: Value,
+    pub(super) fields: Value,
     source_id: Option<uuid::Uuid>,
-    job_id: Option<uuid::Uuid>,
+    pub(super) job_id: Option<uuid::Uuid>,
     notes: Value,
     interpretation: Option<uuid::Uuid>,
     owner_id: String,
@@ -33,12 +33,12 @@ struct Session {
 }
 
 /// What the ownership check reads besides the session: its upload and the stage's stored choice.
-struct Owner {
-    source: Option<Value>,
+pub(super) struct Owner {
+    pub(super) source: Option<Value>,
     choice: String,
     settled: bool,
     /// `engineer_chat.owns`, None when it could not be read as data (Python's to answer)
-    opus: Option<bool>,
+    pub(super) opus: Option<bool>,
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
@@ -110,7 +110,7 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
     Ok(Some((session, owner)))
 }
 
-fn not_found() -> Response {
+pub(super) fn not_found() -> Response {
     respond(
         StatusCode::NOT_FOUND,
         &json!({ "detail": "Session not found" }),
@@ -118,7 +118,7 @@ fn not_found() -> Response {
 }
 
 /// `SessionRepository.get_for_owner`: the caller's own session (its tenant's scope).
-async fn owned(p: &auth::Principal, sid: uuid::Uuid) -> Result<bool, String> {
+pub(super) async fn owned(p: &auth::Principal, sid: uuid::Uuid) -> Result<bool, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let (where_, arg) = scope("chat_sessions", p);
     sqlx::query(&format!(
@@ -134,7 +134,7 @@ async fn owned(p: &auth::Principal, sid: uuid::Uuid) -> Result<bool, String> {
 
 /// The session's row with the columns the card reads, whoever owns it (the caller's scope is read after counting).
 /// JSON columns are read as their text and parsed as the driver's `json.loads` parses them.
-async fn session_of(sid: uuid::Uuid) -> Result<Option<Session>, String> {
+pub(super) async fn session_of(sid: uuid::Uuid) -> Result<Option<Session>, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let row = sqlx::query(
         "SELECT job_id, purpose, dimensionality, input_kind, messages::text AS messages, \
@@ -183,7 +183,7 @@ async fn session_of(sid: uuid::Uuid) -> Result<Option<Session>, String> {
 }
 
 /// The upload (`engineer_chat.source_fields`) and the stage's stored choice (`shell_check._stored_choice`).
-async fn owner_of(session: &Session, sid: &str) -> Result<Owner, String> {
+pub(super) async fn owner_of(session: &Session, sid: &str) -> Result<Owner, String> {
     let source = match session.source_id {
         None => None,
         Some(id) => {
@@ -529,7 +529,7 @@ async fn running_study(sid: &str) -> String {
 
 /// `card_press.current`: the part's live card as `live_card` draws it (not yet through the `LiveCard` model: a 409
 /// carries it as it is), null with none.
-async fn current(session: &Session, sid: &str, owner: &Owner) -> Result<Value, String> {
+pub(super) async fn current(session: &Session, sid: &str, owner: &Owner) -> Result<Value, String> {
     let row = front(sid).await?;
     let row = (!row.is_null()).then_some(row);
     let (hint, extra) = match &row {

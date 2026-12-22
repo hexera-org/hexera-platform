@@ -239,3 +239,24 @@ pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
     }
     None
 }
+
+/// Give back the count `enforce` made for a request a unit hands to the original only after counting it (the original's
+/// middleware counts every request it receives: one request, one count). The request's buckets as `plan` names them
+/// now; every one with a ceiling was counted when `enforce` let the request through.
+pub async fn refund(plan: Option<Plan>) {
+    let Some(Plan { buckets, .. }) = plan else {
+        return;
+    };
+    let Some(s) = settings().ok() else { return };
+    let Some(client) = s.redis.as_ref() else {
+        return;
+    };
+    let Ok(mut conn) = client.get_multiplexed_async_connection().await else {
+        return;
+    };
+    for (key, ceiling) in buckets {
+        if ceiling > 0 {
+            let _: Result<i64, _> = redis::cmd("DECR").arg(&key).query_async(&mut conn).await;
+        }
+    }
+}

@@ -54,6 +54,7 @@ from meshpipeline.application.chat_extras_view import (  # noqa: F401 - moved th
     step_words,
     stop_keys,
 )
+from meshpipeline.application.chat_history import answer_asked
 
 logger = logging.getLogger(__name__)
 
@@ -244,8 +245,7 @@ def answered(session_id: str, key: str, rec: dict[str, Any] | None = None) -> di
 
 def _answer(session_id: str, key: str, rec: dict[str, Any]) -> Any:
     """The answer object of turn `key`, read only when its record asked a question (None otherwise)."""
-    asked = rec.get("asked")
-    if not isinstance(asked, dict) or not asked.get("question"):
+    if not answer_asked(rec):
         return None
     return _read(session_id, f"answer-{key}.json")
 

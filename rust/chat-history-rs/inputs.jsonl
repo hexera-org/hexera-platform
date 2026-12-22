@@ -1,0 +1,341 @@
+{"fn": "waits", "args": [null]}
+{"fn": "waits", "args": [{}]}
+{"fn": "waits", "args": [{"kind": "plan", "can_approve": true, "title": "Plan: 2 mm tets", "rows": [["Size", "2 mm"]]}]}
+{"fn": "waits", "args": [{"kind": "plan", "can_approve": false, "title": "Plan: 2 mm tets", "rows": [["Size", "2 mm"]]}]}
+{"fn": "waits", "args": [{"kind": "repair", "can_approve": true, "title": "Plan: 2 mm tets", "rows": [["Size", "2 mm"]]}]}
+{"fn": "waits", "args": [{"kind": "plan", "can_approve": 1}]}
+{"fn": "waits", "args": [{"kind": "plan"}]}
+{"fn": "waits", "args": [{"can_approve": true}]}
+{"fn": "waits", "args": [[1, 2]]}
+{"fn": "waits", "args": ["plan"]}
+{"fn": "waits", "args": [7]}
+{"fn": "waits", "args": [{"kind": "plan", "can_approve": []}]}
+{"fn": "waits", "args": [{"kind": "plan", "can_approve": {"$tuple": [1]}}]}
+{"fn": "waits", "args": [{"kind": {"$utf16": [72, 105, 32, 55357]}, "can_approve": true}]}
+{"fn": "waits", "args": [{"$tuple": ["plan"]}]}
+{"fn": "waits", "args": [true]}
+{"fn": "waits", "args": [{"$set": [1]}]}
+{"fn": "waits", "args": [{"$bytes": [112]}]}
+{"fn": "waits", "args": [{"kind": "plan", "can_approve": "yes"}]}
+{"fn": "opus_brief", "args": []}
+{"fn": "history_messages", "args": [[{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}]]}
+{"fn": "history_messages", "args": [[]]}
+{"fn": "history_messages", "args": [[{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}]]}
+{"fn": "history_messages", "args": [[{"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}]]}
+{"fn": "history_messages", "args": [[{"role": "user", "content": {"$utf16": [72, 105, 32, 55357]}}]]}
+{"fn": "history_messages", "args": [[{"role": "assistant", "content": {"$utf16": [55357, 32, 114, 101, 112, 108, 121]}, "reply_key": "t-c3e441"}]]}
+{"fn": "history_messages", "args": [["plain text", 3, null, [1]]]}
+{"fn": "history_messages", "args": [[{"role": "user", "content": null}]]}
+{"fn": "history_messages", "args": [[{"role": "user", "content": 5}]]}
+{"fn": "history_messages", "args": [[{"role": "user", "content": ["GEOMETRY CHECK (confirmed by the user):"]}]]}
+{"fn": "history_messages", "args": [{"$tuple": [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}]}]}
+{"fn": "history_messages", "args": ["ab"]}
+{"fn": "history_messages", "args": [null]}
+{"fn": "history_messages", "args": [4]}
+{"fn": "history_messages", "args": [{"role": "user"}]}
+{"fn": "history_messages", "args": [[{"$dict": [[1, "x"], ["role", "user"], ["content", "GEOMETRY CHECK (drawing your part): hi"]]}]]}
+{"fn": "history_messages", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user):"}]]}
+{"fn": "history_body", "args": ["sess-41c2", [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}], [], {"mesh_plan": {"engineer": true}}, "bracket_v2.step", {"kind": "plan", "can_approve": true, "title": "Plan: 2 mm tets", "rows": [["Size", "2 mm"]]}, null, "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4", "t-5d1c2e", false, true]}
+{"fn": "history_body", "args": ["sess-41c2", [], [{"label": "FEA", "value": "fea"}], null, null, null, "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4", "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4", null, true, false]}
+{"fn": "history_body", "args": ["sess-41c2", [], [], null, "", {"kind": "plan", "can_approve": false, "title": "Plan: 2 mm tets", "rows": [["Size", "2 mm"]]}, null, null, null, false, true]}
+{"fn": "history_body", "args": ["sess-41c2", [], [], null, {"$utf16": [72, 105, 32, 55357]}, null, null, null, null, false, true]}
+{"fn": "history_body", "args": ["sess-41c2", [], [], null, 0, null, null, null, null, false, true]}
+{"fn": "history_body", "args": ["sess-41c2", [], [], null, ["a", 1.5], null, null, null, null, false, true]}
+{"fn": "history_body", "args": ["sess-41c2", [], [], null, "x.stl", [1], null, null, null, false, true]}
+{"fn": "history_body", "args": ["sess-41c2", [], [], null, "x.stl", {"kind": "plan"}, null, null, null, false, true]}
+{"fn": "history_body", "args": [{"$tuple": [1]}, null, null, null, {"a": 1}, null, 7, 8.5, {"$utf16": [55357, 32, 114, 101, 112, 108, 121]}, 0, null]}
+{"fn": "last_job_of", "args": [null, [], null]}
+{"fn": "last_job_of", "args": [null, [], {}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": null}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "3F2A9C1E-4B7D-4E21-9A6F-0C8D2B51E7A4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "{3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4}"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "urn:uuid:3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "3f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "not-a-run"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": ""}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": 0}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": 12345}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": " f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "+f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "0x2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "0X_a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "3f2a_c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "_f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "3f2a9c1e4b7d4e219a6f0c8d2b51e7a_"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "００００００００００００００００００００００００００００００００"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "١١١١١١١١١١١١١١١١١١١١١١١١١١١١١١١١"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "ａａａａａａａａａａａａａａａａａａａａａａａａａａａａａａａａ"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "　f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "\u001cf2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "​f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "3f2a9c1e4b7d4e219a6f0c8d2b51e7a "}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "0x a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "{{3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4}}"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "uurn:uid:3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "0x__9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "3f2a__1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": {"$utf16": [72, 105, 32, 55357]}}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": ["x"]}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": {"a": 1}}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": true}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": "approved"}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": [1]}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": []}]}
+{"fn": "last_job_of", "args": [null, [], [["approval", {"job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}]]]}
+{"fn": "last_job_of", "args": [null, [], "ab"]}
+{"fn": "last_job_of", "args": [null, [], [1, 2]]}
+{"fn": "last_job_of", "args": [null, [], 5]}
+{"fn": "last_job_of", "args": [null, [], {"$dict": [[1, "x"], ["approval", {"job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}]]}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "-3f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "０００００００００００００００００００００００００００００００é"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "0x００００００００００００００００００００００００００００００"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"status": "invalidated", "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "+ 2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "+-2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": [null, [], {"approval": {"job_id": "urn:3f2a9c1e4b7d4e219a6f0c8d2b51e7a4"}}]}
+{"fn": "last_job_of", "args": ["3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4", [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], null]}
+{"fn": "last_job_of", "args": ["", [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], {"approval": {"job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}}]}
+{"fn": "last_job_of", "args": [null, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], {"approval": {"job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}}]}
+{"fn": "last_job_of", "args": [null, [{"role": "assistant", "content": "ok", "job_id": {"$utf16": [72, 105, 32, 55357]}}], null]}
+{"fn": "last_job_of", "args": [0, null, null]}
+{"fn": "last_job_of", "args": [17, null, null]}
+{"fn": "last_job_of", "args": [["x"], null, null]}
+{"fn": "last_job_of", "args": [null, 3, null]}
+{"fn": "last_job_of", "args": [null, [{"job_id": 4}, {"job_id": 4}, "x"], null]}
+{"fn": "last_job_of", "args": [null, "", {"approval": {"job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}}]}
+{"fn": "open_again", "args": [null, ""]}
+{"fn": "open_again", "args": [{}, ""]}
+{"fn": "open_again", "args": [{"state": "done", "key": "t-5d1c2e"}, ""]}
+{"fn": "open_again", "args": [{"state": "done", "key": "t-5d1c2e"}, "GEOMETRY CHECK (confirmed by the user): ok"]}
+{"fn": "open_again", "args": [{"state": "asked", "key": "t-5d1c2e"}, ""]}
+{"fn": "open_again", "args": [{"state": "failed"}, ""]}
+{"fn": "open_again", "args": [[1], ""]}
+{"fn": "open_again", "args": [{"state": "done"}, null]}
+{"fn": "open_again", "args": [{"state": "done"}, 0]}
+{"fn": "open_again", "args": [{"state": "done"}, [1]]}
+{"fn": "open_again", "args": ["done", ""]}
+{"fn": "open_again", "args": [{"state": {"$utf16": [72, 105, 32, 55357]}}, ""]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], ["t-5d1c2e", "t-9a07bf", "t-c3e441"]]}
+{"fn": "owed_keys", "args": [null, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], ["t-5d1c2e", "t-9a07bf"]]}
+{"fn": "owed_keys", "args": [{}, [], []]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [], ["t-c3e441"]]}
+{"fn": "owed_keys", "args": [{"key": ""}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], ["t-x"]]}
+{"fn": "owed_keys", "args": [{"key": 5}, [], [5, "5"]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], ["t-5d1c2e", [1]]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], ["t-c3e441", [1]]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], [{"a": 1}]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], [{"$set": [1]}]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], [{"$tuple": [1, [2]]}]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], [{"$tuple": [1, 2]}, 3.5, null]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, null, null]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, 3, []]}
+{"fn": "owed_keys", "args": [[1], [], []]}
+{"fn": "owed_keys", "args": ["k", [], []]}
+{"fn": "owed_keys", "args": [{"key": {"$utf16": [72, 105, 32, 55357]}}, [{"reply_key": {"$utf16": [72, 105, 32, 55357]}}], [{"$utf16": [72, 105, 32, 55357]}, "t-5d1c2e"]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"reply_key": 0}], ["0"]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"reply_key": 7}], ["7", 7]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, "abc", ["t-5d1c2e"]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], "t-5"]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"reply_key": [1, 2]}], ["[1, 2]"]]}
+{"fn": "owed_keys", "args": [{"key": "t-c3e441", "status": "thinking", "since": 1766400000.5}, [{"reply_key": {"a": {"$utf16": [72, 105, 32, 55357]}}}], ["t-5d1c2e"]]}
+{"fn": "owed_result", "args": [[]]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", "done"]]]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", "done"], ["t-9a07bf", "queued"], ["t-c3e441", "thinking"]]]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", "queued"], ["t-9a07bf", "queued"]]]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", "failed"], ["t-9a07bf", "stopped"]]]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", "gone"]]]}
+{"fn": "owed_result", "args": [[["", "thinking"], ["t-9a07bf", "queued"]]]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", "thinking"], ["t-9a07bf", "thinking"]]]}
+{"fn": "owed_result", "args": [[[1]]]}
+{"fn": "owed_result", "args": [[3]]}
+{"fn": "owed_result", "args": [[[1, 2, 3]]]}
+{"fn": "owed_result", "args": [["abc"]]}
+{"fn": "owed_result", "args": [["ab"]]}
+{"fn": "owed_result", "args": [[{"a": 1, "b": 2}]]}
+{"fn": "owed_result", "args": [[{"a": 1}]]}
+{"fn": "owed_result", "args": [[null]]}
+{"fn": "owed_result", "args": [null]}
+{"fn": "owed_result", "args": [4]}
+{"fn": "owed_result", "args": [{"$tuple": [["t-5d1c2e", "done"]]}]}
+{"fn": "owed_result", "args": [[{"$tuple": ["t-5d1c2e", "thinking"]}]]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", 5]]]}
+{"fn": "owed_result", "args": [[[null, "thinking"]]]}
+{"fn": "owed_result", "args": [[[{"$utf16": [72, 105, 32, 55357]}, "queued"]]]}
+{"fn": "owed_result", "args": ["x"]}
+{"fn": "owed_result", "args": [[["t-5d1c2e", "done"], ["t-9a07bf", ["queued"]]]]}
+{"fn": "owed_result", "args": [[[]]]}
+{"fn": "unasked_kept", "args": [[{"key": "t-5d1c2e", "status": "done", "reply": "Here is the plan for the bracket.", "at": 1766400000.0, "ended": 1766400100.0}, {"key": "t-9a07bf", "status": "stopped", "reply": "I was half way thro", "ended": 1766400200.0}, {"key": "t-c3e441", "status": "failed", "reply": "", "ended": 1766400300.0}, {"key": "t-0f0f0f", "status": "done", "reply": null}], [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}]]}
+{"fn": "unasked_kept", "args": [[{"key": "t-5d1c2e", "status": "done", "reply": "Here is the plan for the bracket.", "at": 1766400000.0, "ended": 1766400100.0}, {"key": "t-9a07bf", "status": "stopped", "reply": "I was half way thro", "ended": 1766400200.0}, {"key": "t-c3e441", "status": "failed", "reply": "", "ended": 1766400300.0}, {"key": "t-0f0f0f", "status": "done", "reply": null}], []]}
+{"fn": "unasked_kept", "args": [[], [{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}]]}
+{"fn": "unasked_kept", "args": [[{"key": "t-9a07bf", "status": "stopped", "reply": "I was half way thro", "ended": 1766400200.0}, {"key": "t-c3e441", "status": "failed", "reply": "", "ended": 1766400300.0}, {"key": "t-0f0f0f", "status": "done", "reply": null}], null]}
+{"fn": "unasked_kept", "args": [[{"key": "t-c3e441", "reply": 42}], []]}
+{"fn": "unasked_kept", "args": [[{"key": "t-c3e441", "reply": {"$utf16": [72, 105, 32, 55357]}, "status": "stopped"}], []]}
+{"fn": "unasked_kept", "args": [[{"reply": "x"}], []]}
+{"fn": "unasked_kept", "args": [[[1]], []]}
+{"fn": "unasked_kept", "args": [["k"], []]}
+{"fn": "unasked_kept", "args": [[null], []]}
+{"fn": "unasked_kept", "args": [[{"key": [1], "reply": "x"}], []]}
+{"fn": "unasked_kept", "args": [[{"key": 5, "reply": "x"}], [{"reply_key": 5}]]}
+{"fn": "unasked_kept", "args": [[{"key": "5", "reply": "x"}], [{"reply_key": 5}]]}
+{"fn": "unasked_kept", "args": [null, []]}
+{"fn": "unasked_kept", "args": [3, []]}
+{"fn": "unasked_kept", "args": [[{"key": "t-5d1c2e", "status": "done", "reply": "Here is the plan for the bracket.", "at": 1766400000.0, "ended": 1766400100.0}, {"key": "t-9a07bf", "status": "stopped", "reply": "I was half way thro", "ended": 1766400200.0}, {"key": "t-c3e441", "status": "failed", "reply": "", "ended": 1766400300.0}, {"key": "t-0f0f0f", "status": "done", "reply": null}], 4]}
+{"fn": "unasked_kept", "args": [[{"key": "t-5d1c2e", "reply": ["a"], "status": "stopped"}], []]}
+{"fn": "unasked_kept", "args": [[{"$dict": [["key", "t-5d1c2e"], [2, "y"], ["reply", "r"]]}], []]}
+{"fn": "unasked_kept", "args": [[{"key": "t-5d1c2e", "reply": "r", "status": {"$utf16": [72, 105, 32, 55357]}}], []]}
+{"fn": "reply_kept", "args": [[{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], "t-5d1c2e"]}
+{"fn": "reply_kept", "args": [[{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], "t-c3e441"]}
+{"fn": "reply_kept", "args": [[], "t-5d1c2e"]}
+{"fn": "reply_kept", "args": [null, "t-5d1c2e"]}
+{"fn": "reply_kept", "args": [[{"role": "user", "content": "Mesh  this bracket at 2 mm, please"}, {"role": "assistant", "content": "Here is the plan: 2 mm tets on the whole part.", "reply_key": "t-5d1c2e", "by": "mesh_engineer"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user):  the part is a solid, 1 body"}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part):  the part has 4 faces", "job_id": "3f2a9c1e-4b7d-4e21-9a6f-0c8d2b51e7a4"}, {"role": "user", "content": "  I confirmed the geometry check. Go on. "}, {"role": "user", "content": "the hole near  the  flange", "attachments": [{"name": "flange_notes.txt", "text": "torque 40 Nm on the flange", "size": 27}]}, {"role": "assistant", "content": "Stopped.", "reply_key": "t-9a07bf", "stopped": true, "job_id": "8c41d0a2-17e9-4f3b-b6c2-5a90e3f4d218"}], {"$utf16": [72, 105, 32, 55357]}]}
+{"fn": "reply_kept", "args": [[{"reply_key": {"$utf16": [72, 105, 32, 55357]}}], {"$utf16": [72, 105, 32, 55357]}]}
+{"fn": "reply_kept", "args": [3, "t-5d1c2e"]}
+{"fn": "reply_kept", "args": [[{"reply_key": 5}], 5]}
+{"fn": "reply_kept", "args": [[{"reply_key": 5}], 5.0]}
+{"fn": "reply_kept", "args": [[{"reply_key": 5}], "5"]}
+{"fn": "reply_kept", "args": [["x", null, [1]], "t-5d1c2e"]}
+{"fn": "reply_kept", "args": ["abc", "a"]}
+{"fn": "reply_kept", "args": [[{"reply_key": null}], null]}
+{"fn": "reply_kept", "args": [{"reply_key": "t-5d1c2e"}, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [{"key": "t-5d1c2e", "doing": "Looking at the part…"}, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [{"key": "t-9a07bf", "doing": "Weighing the engines…"}, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [{"key": "t-5d1c2e"}, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [{"key": "t-5d1c2e", "doing": null}, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [{"key": "t-5d1c2e", "doing": 3}, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [null, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [["t-5d1c2e"], "t-5d1c2e"]}
+{"fn": "doing_of", "args": ["x", "t-5d1c2e"]}
+{"fn": "doing_of", "args": [{"key": "t-5d1c2e", "doing": ["a", {"$utf16": [72, 105, 32, 55357]}]}, "t-5d1c2e"]}
+{"fn": "doing_of", "args": [{"key": {"$utf16": [72, 105, 32, 55357]}, "doing": {"$utf16": [55357, 32, 114, 101, 112, 108, 121]}}, {"$utf16": [72, 105, 32, 55357]}]}
+{"fn": "doing_of", "args": [{"key": 1, "doing": "x"}, true]}
+{"fn": "doing_of", "args": [{}, null]}
+{"fn": "doing_of", "args": [{"key": null, "doing": "x"}, null]}
+{"fn": "doing_of", "args": [{"key": "t-5d1c2e", "doing": {"step": "mesh"}}, "t-5d1c2e"]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, {"kind": "study round", "at": 1766400495.0}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, {"kind": "study round", "reply": "", "status": "thinking"}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, {"kind": "study round", "reply": "Round 2 is done.", "status": "done", "ended": 1766400500.0}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, {"kind": "route set", "reply": "On FEA now.", "status": "thinking", "began": 1766398500.0}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, {"key": "old", "plan": "x", "card": false, "reply": "r", "status": "done"}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"key": "t-5d1c2e", "status": "queued", "since": 1766400470.0}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"key": "t-5d1c2e", "status": "thinking", "since": 1766399600.0, "began": 1766400440.0}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"key": "t-5d1c2e", "status": "thinking", "since": 1766399600.0, "began": 1766400440.0}, null, 1766402500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"key": "t-5d1c2e", "status": "queued", "since": 1766400470.0}, null, 1766401700.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "queued"}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "queued"}, null, 1100.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "done", "reply": "Here it is.", "plan": "2 mm"}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "failed", "reply": ""}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "stopped", "reply": "Hal"}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": null}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": 3}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", [1], null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", "queued", null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, [1], 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, "x", 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", null, {"$dict": [[1, "a"], ["reply", "r"], ["status", "done"]]}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "thinking", "began": "soon"}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "thinking", "began": [1]}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "thinking", "since": "12.5"}, null, 1100.0]}
+{"fn": "collect_step", "args": [{"$utf16": [72, 105, 32, 55357]}, null, {"reply": {"$utf16": [55357, 32, 114, 101, 112, 108, 121]}, "status": "done"}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "thinking", "began": 1766400500.0}, null, 1766400500.0]}
+{"fn": "collect_step", "args": [5, null, {"reply": "r"}, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "queued", "since": 1766399480.0}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"status": "queued", "since": 1766399479.0}, null, 1766400500.0]}
+{"fn": "collect_step", "args": ["t-5d1c2e", {"$dict": [[2, "b"], ["status", "thinking"], ["since", 1.0]]}, null, 1766400500.0]}
+{"fn": "with_doing", "args": [{"status": "thinking"}, "Looking at the part…"]}
+{"fn": "with_doing", "args": [{"status": "queued"}, ""]}
+{"fn": "with_doing", "args": [{"status": "gone"}, null]}
+{"fn": "with_doing", "args": [{"status": "thinking", "doing": "old"}, "new"]}
+{"fn": "with_doing", "args": [{}, "x"]}
+{"fn": "with_doing", "args": [[1], "x"]}
+{"fn": "with_doing", "args": ["x", ""]}
+{"fn": "with_doing", "args": [null, "w"]}
+{"fn": "with_doing", "args": [{"status": "thinking"}, {"$utf16": [72, 105, 32, 55357]}]}
+{"fn": "with_doing", "args": [{"status": "thinking"}, 0]}
+{"fn": "with_doing", "args": [{"status": "thinking"}, ["a"]]}
+{"fn": "with_doing", "args": [{"$dict": [[1, "a"]]}, "w"]}
+{"fn": "ended_reply", "args": ["done", {"reply": "Here is the plan.", "plan": "2 mm tets"}]}
+{"fn": "ended_reply", "args": ["stopped", {"reply": ""}]}
+{"fn": "ended_reply", "args": ["stopped", {}]}
+{"fn": "ended_reply", "args": ["failed", {"reply": null}]}
+{"fn": "ended_reply", "args": ["failed", {"card": true}]}
+{"fn": "ended_reply", "args": ["failed", {"plan": "x"}]}
+{"fn": "ended_reply", "args": ["failed", {"status": "done", "proceed": true}]}
+{"fn": "ended_reply", "args": ["done", {"status": "done", "proceed": false}]}
+{"fn": "ended_reply", "args": ["failed", {"reply": "Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it stands."}]}
+{"fn": "ended_reply", "args": ["failed", [1]]}
+{"fn": "ended_reply", "args": ["done", "x"]}
+{"fn": "ended_reply", "args": ["stopped", {"reply": {"$utf16": [72, 105, 32, 55357]}}]}
+{"fn": "ended_reply", "args": [null, {}]}
+{"fn": "ended_reply", "args": [3, {"reply": 0}]}
+{"fn": "ended_reply", "args": ["failed", {"reply": ["a"]}]}
+{"fn": "ended_reply", "args": ["failed", {"card": [], "plan": "", "status": "done", "proceed": 1}]}
+{"fn": "planless_reply", "args": ["Opus could not answer", {}]}
+{"fn": "planless_reply", "args": ["x", {"card": true}]}
+{"fn": "planless_reply", "args": ["x", {"plan": "2 mm"}]}
+{"fn": "planless_reply", "args": ["x", null]}
+{"fn": "planless_reply", "args": ["x", [1]]}
+{"fn": "planless_reply", "args": ["x", {"status": "done", "proceed": true}]}
+{"fn": "planless_reply", "args": [{"$utf16": [72, 105, 32, 55357]}, {}]}
+{"fn": "planless_reply", "args": [{"$utf16": [72, 105, 32, 55357]}, {"card": 1}]}
+{"fn": "planless_reply", "args": [null, {"plan": "p"}]}
+{"fn": "planless_reply", "args": ["x", "plan"]}
+{"fn": "planless_reply", "args": [3, {"key": "t-5d1c2e", "plan": "", "card": true, "proceed": false, "at": 1766400500.0}]}
+{"fn": "collect_answer", "args": ["done", "Here it is.", {"plan": "2 mm tets"}, {"steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "plan", "title": "Plan"}], "answered": null}]}
+{"fn": "collect_answer", "args": ["stopped", "Stopped.", {}, {"steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "plan", "title": "Plan"}], "answered": null}]}
+{"fn": "collect_answer", "args": ["failed", "No.", {"corrected": true}, {"steps": [], "cards": [], "answered": null}]}
+{"fn": "collect_answer", "args": ["thinking", "x", {}, {}]}
+{"fn": "collect_answer", "args": ["done", "x", {"plan": null, "corrected": 0}, {"status": "odd", "reply": "y"}]}
+{"fn": "collect_answer", "args": ["stopped", "x", {}, {"stopped": false, "plan": 3}]}
+{"fn": "collect_answer", "args": ["done", "x", [1], {}]}
+{"fn": "collect_answer", "args": ["done", "x", {}, [1]]}
+{"fn": "collect_answer", "args": ["done", "x", {}, null]}
+{"fn": "collect_answer", "args": [null, null, {}, {}]}
+{"fn": "collect_answer", "args": [{"$utf16": [72, 105, 32, 55357]}, {"$utf16": [55357, 32, 114, 101, 112, 108, 121]}, {"plan": {"$utf16": [72, 105, 32, 55357]}}, {"k": {"$utf16": [72, 105, 32, 55357]}}]}
+{"fn": "collect_answer", "args": ["done", "x", {}, {"$dict": [[1, "one"], ["status", "z"]]}]}
+{"fn": "collect_answer", "args": ["done", "x", {"corrected": "yes"}, {"corrected": false}]}
+{"fn": "collect_answer", "args": ["done", "x", "p", {}]}
+{"fn": "answer_asked", "args": [{}]}
+{"fn": "answer_asked", "args": [{"asked": {"question": "Which face is the inlet?", "choices": ["Face 3", "Face 7"]}}]}
+{"fn": "answer_asked", "args": [{"asked": {"question": ""}}]}
+{"fn": "answer_asked", "args": [{"asked": null}]}
+{"fn": "answer_asked", "args": [{"asked": "Which face?"}]}
+{"fn": "answer_asked", "args": [{"asked": ["q"]}]}
+{"fn": "answer_asked", "args": [{"asked": {"question": null}}]}
+{"fn": "answer_asked", "args": [{"asked": {"question": {"$utf16": [72, 105, 32, 55357]}}}]}
+{"fn": "answer_asked", "args": [[1]]}
+{"fn": "answer_asked", "args": ["x"]}
+{"fn": "answer_asked", "args": [null]}
+{"fn": "answer_asked", "args": [{"asked": {"$dict": [[1, 2]]}}]}
+{"fn": "answer_asked", "args": [{"asked": {"$tuple": ["q"]}}]}
+{"fn": "answer_asked", "args": [{"asked": {"question": 0}}]}
+{"fn": "again_due", "args": [null]}
+{"fn": "again_due", "args": [{}]}
+{"fn": "again_due", "args": [{"state": "done", "key": "t-5d1c2e"}]}
+{"fn": "again_due", "args": [{"state": "failed", "key": "t-5d1c2e"}]}
+{"fn": "again_due", "args": [{"state": "asked", "key": "t-5d1c2e", "said": "actually it is CFD", "analysis": "external_cfd"}]}
+{"fn": "again_due", "args": [{"state": null}]}
+{"fn": "again_due", "args": [[1]]}
+{"fn": "again_due", "args": ["x"]}
+{"fn": "again_due", "args": [{"state": {"$utf16": [72, 105, 32, 55357]}}]}
+{"fn": "again_due", "args": [0]}
+{"fn": "pending_of", "args": [null, null]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, null]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "t-5d1c2e"]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "t-9a07bf"]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "done", "analysis": "fea", "opus": true, "at": 1766400500.0}, "t-5d1c2e"]}
+{"fn": "pending_of", "args": [{"key": "", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "t-5d1c2e"]}
+{"fn": "pending_of", "args": [{"key": 5, "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "5"]}
+{"fn": "pending_of", "args": [{"key": 5, "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, 5]}
+{"fn": "pending_of", "args": [{}, null]}
+{"fn": "pending_of", "args": [[1], null]}
+{"fn": "pending_of", "args": ["x", "t-5d1c2e"]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, {"$utf16": [72, 105, 32, 55357]}]}
+{"fn": "pending_of", "args": [{"key": {"$utf16": [72, 105, 32, 55357]}, "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, {"$utf16": [72, 105, 32, 55357]}]}
+{"fn": "pending_of", "args": [{"key": [1], "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "[1]"]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": {"$utf16": [72, 105, 32, 55357]}, "analysis": "fea", "opus": true, "at": 1766400500.0}, null]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}]}
+{"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}], "kwargs": {"key": "t-5d1c2e"}}

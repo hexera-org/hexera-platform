@@ -22,6 +22,18 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.application.chat_history import (  # noqa: F401 - moved there; every caller reads them here
+    NO_ANSWER,
+    NO_PLAN_YET,
+    STOPPED_WORD,
+    collect_answer,
+    collect_step,
+    doing_of,
+    ended_reply,
+    planless_reply,
+    unasked_kept,
+    with_doing,
+)
 from meshpipeline.application.engineer_owner import (  # noqa: F401 - moved there; every caller reads them here
     EARLY_CFD,
     EARLY_FEA,
@@ -91,12 +103,6 @@ PART_NOT_READ_TEXT = ("[Nobody typed this, and the user does not see it. The par
                       "was being read. Tell them in one plain sentence, say what you can still do from the geometry "
                       "check's facts or what file would work, and answer anything they sent since that is still "
                       "open. Never mention this note or any message they did not write.]")
-#: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed). A plain
-#: notice of the code's, never in Opus's first person (wave 4 decision 2)
-NO_ANSWER = ("Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it "
-             "stands.")
-#: the same before any plan was given: there is nothing to press Proceed on
-NO_PLAN_YET = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again."
 
 
 # --------------------------------------------------------------------------------------------------- which session
@@ -479,7 +485,7 @@ def doing_now(session_id: str, key: str) -> str:
         got = json.loads(get_object_store().get_bytes(object_key=_doing_key(session_id)))
     except Exception:  # noqa: BLE001 - nothing said yet
         return ""
-    return str(got.get("doing") or "") if isinstance(got, dict) and got.get("key") == key else ""
+    return doing_of(got, key)
 
 
 def _write_doing(session_id: str, key: str, words: str) -> None:
@@ -846,14 +852,11 @@ async def keep_unasked(session_id, *, session_repo, db_factory, messages=None) -
     done = await asyncio.to_thread(CX.unasked_done, str(session_id))
     if not done:
         return 0
-    have = {str(m.get("reply_key")) for m in messages or [] if isinstance(m, dict) and m.get("reply_key")}
     kept = 0
-    for row in done:
-        if row["key"] in have or not row.get("reply"):
-            continue
-        if await msg.keep_reply_once(session_id, str(row["reply"]), key=row["key"], by="mesh_engineer",
+    for row in unasked_kept(done, messages):
+        if await msg.keep_reply_once(session_id, row["reply"], key=row["key"], by="mesh_engineer",
                                      session_repo=session_repo, db_factory=db_factory,
-                                     **({"extra": {"stopped": True}} if row.get("status") == STOPPED else {})):
+                                     **({"extra": row["extra"]} if row["extra"] else {})):
             kept += 1
     return kept
 
@@ -905,10 +908,6 @@ async def followup(session_id, key: str, *, messages, db_factory) -> dict | str 
     return "waiting"
 
 
-#: the kept message of a turn stopped before it wrote anything
-STOPPED_WORD = "Stopped."
-
-
 async def collect(session_id, key: str, *, session_repo, db_factory) -> dict:
     """The reply owed to message `key`, from its own slot: {"status": "queued"} until the worker takes it,
     {"status": "thinking", "doing"?} while the engineer works; once it ended (done, failed or stopped) the reply is
@@ -917,38 +916,22 @@ async def collect(session_id, key: str, *, session_repo, db_factory) -> dict:
     from meshpipeline.application import chat_extras as CX
     sid = str(session_id)
     got = await asyncio.to_thread(slot, sid, str(key))
-    if got is None:
-        un = await asyncio.to_thread(CX.unasked, sid, key)
-        if un is None:
-            return {"status": "gone"}
-        if not un.get("reply"):
-            # (a turn nobody typed, still working: its status line as for any other)
-            words = await asyncio.to_thread(doing_now, sid, key)
-            return {"status": RUNNING, **({"doing": words} if words else {})}
-        got = {**un, "key": key, "plan": "", "card": True}
-    status = str(got.get("status") or "")
-    if status in GOING:
-        if overdue(got):
-            status, got = "failed", {**got, "reply": NO_ANSWER}
-        else:
-            # (with what it is doing now, in the tool's own plain words: the page's status line)
-            words = await asyncio.to_thread(doing_now, sid, key) if status == RUNNING else ""
-            return {"status": status, **({"doing": words} if words else {})}
-    stopped = status == STOPPED
-    reply = str(got.get("reply") or "") or (STOPPED_WORD if stopped else NO_ANSWER)
-    if reply == NO_ANSWER and not _has_card(got) and not _has_card(await asyncio.to_thread(_plan_row, sid)):
-        reply = NO_PLAN_YET
+    un = await asyncio.to_thread(CX.unasked, sid, key) if got is None else None
+    step = collect_step(key, got, un, time.time())
+    if "answer" in step:
+        # (with what it is doing now, in the tool's own plain words: the page's status line)
+        words = await asyncio.to_thread(doing_now, sid, key) if step["doing"] else ""
+        return with_doing(step["answer"], words)
+    status, got = step["status"], step["row"]
+    said = ended_reply(status, got)
+    reply = said["reply"]
+    if said["plan"]:
+        reply = planless_reply(reply, await asyncio.to_thread(_plan_row, sid))
     from meshpipeline.agents.intake import message as msg
     await msg.keep_reply_once(session_id, reply, key=key, by="mesh_engineer", session_repo=session_repo,
-                              db_factory=db_factory, **({"extra": {"stopped": True}} if stopped else {}))
+                              db_factory=db_factory, **({"extra": {"stopped": True}} if said["stopped"] else {}))
     extras = await asyncio.to_thread(CX.for_reply, sid, key)
-    return {"status": status if status in (DONE, STOPPED) else "failed", "reply": reply,
-            "plan": str(got.get("plan") or ""),
-            # (the turn's steps, cards and answered question: the page draws them now, as a reload would)
-            **extras,
-            **({"stopped": True} if stopped else {}),
-            # (the words that streamed were not the words kept: the page replaces the bubble and says so)
-            **({"corrected": True} if got.get("corrected") else {})}
+    return collect_answer(status, reply, got, extras)
 
 
 # ------------------------------------------------------------------------------------------------ the worker side

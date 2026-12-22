@@ -33,6 +33,10 @@ from meshpipeline.agents.intake.message_words import plan_line as _plan_line
 from meshpipeline.agents.intake.message_words import route_said as _route_said
 from meshpipeline.agents.intake.message_words import words_owed_an_answer as _words_owed_an_answer
 from meshpipeline.agents.intake.plan_talk import PRESS_PROCEED
+from meshpipeline.application.chat_history import (  # noqa: F401 - moved there; every caller reads them here
+    _dispatched_job_id,
+    reply_kept,
+)
 from meshpipeline.application.final_result import GO_AGAIN
 from meshpipeline.pipeline import opus_run as _opus_run
 
@@ -212,20 +216,6 @@ class _LastRun:
     def previous(self) -> PreviousRun:
         return PreviousRun(job_id=str(self.job_id), status=self.status, outcome=self.outcome,
                            engine=self.engine, purpose=self.purpose, earlier_job_id=self.earlier_job_id)
-
-
-def _dispatched_job_id(gate: dict) -> uuid.UUID | None:
-    """The job the gate's approval snapshot dispatched, if it ever did. Only the approval
-    transaction writes `job_id` onto a snapshot (agents/intake/approval.py), and a later
-    invalidation keeps it, so its presence - not the status - is the record that a run was made.
-    A fresh snapshot from a new submission carries none."""
-    raw = (gate.get("approval") or {}).get("job_id")
-    if not raw:
-        return None
-    try:
-        return uuid.UUID(str(raw))
-    except ValueError:
-        return None
 
 
 def _outcome_of(job) -> str:
@@ -1615,8 +1605,7 @@ async def keep_reply_once(session_id, reply: str, *, key: str, by: str, session_
     (a stopped turn's {"stopped": True}). True when it was kept now."""
     async with db_factory() as db:
         locked = await session_repo.get_for_update(db, session_id)
-        if locked is None or any(isinstance(m, dict) and m.get("reply_key") == key
-                                 for m in getattr(locked, "messages", None) or []):
+        if locked is None or reply_kept(getattr(locked, "messages", None), key):
             return False
         await session_repo.append_message(db, session_id, "assistant", reply,
                                           extra={**(extra or {}), "reply_key": key, "by": by})
