@@ -819,7 +819,7 @@ def first_pick_line(fr: FinalResult) -> str:
     """CHAT-N7: the run started on its measured first pick, not the engine the plan named - said once, in the run's
     own words (pipeline/engine_select.engine_first_pick). '' when it did not. Pure."""
     ladder = fr.engine_ladder if isinstance(fr.engine_ladder, Mapping) else {}
-    moved = ladder.get("first_pick") if isinstance(ladder.get("first_pick"), Mapping) else {}
+    moved = _moved if isinstance(_moved := ladder.get("first_pick"), Mapping) else {}
     return str(moved.get("words") or "").strip()
 
 
@@ -1710,7 +1710,7 @@ def measured_verdict_caveat(outcome: RunOutcome) -> dict | None:
     # the API's review_asks read this, so the result screen, the run box and the chat say the same count
     tally = _asks_of_manifest(outcome.manifest)
     unmet = outcome.opus_unmet if isinstance(outcome.opus_unmet, Mapping) else {}
-    opus_asks = unmet.get("asks") if isinstance(unmet.get("asks"), Mapping) else {}
+    opus_asks = _opus_asks if isinstance(_opus_asks := unmet.get("asks"), Mapping) else {}
     if int(opus_asks.get("total") or 0):
         # ON OPUS'S DELIVERY the asks are the ones its own message counts (engineer/session._not_met: its checklist's lines
         # the user asked for, and what its checker found otherwise than asked), whatever another tally of the run says: the
@@ -2668,7 +2668,7 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
             return "delivered_with_concerns"
         if verdict == ReviewVerdict.passed.value:
             return "passed_with_notes" if WRAPPED_SURFACE in kinds else "passed"
-        repair = fr.get("repair") if isinstance(fr.get("repair"), Mapping) else {}
+        repair = _repair if isinstance(_repair := fr.get("repair"), Mapping) else {}
         if repair.get("choice") == "standalone":
             return None                 # a repaired CAD file, no mesh: no mesh review applies
         # A DELIVERED MESH WITH NO VERDICT AND NO MEASURED DECISION (console R2, server half): nobody's review is on

@@ -36,8 +36,8 @@ def place(builds: Iterable[dict], studies: Iterable[Mapping[str, Any]],
     rows = [dict(b) for b in builds]
     by_id = {str(s.get("id")): s for s in studies or []}
     for r in rows:
-        for k in FIELDS:
-            r.setdefault(k, None)
+        for field in FIELDS:
+            r.setdefault(field, None)
     in_study: dict[str, list[dict]] = {}
     for r in rows:
         if r.get("study_id"):
@@ -125,16 +125,16 @@ def _cap(s: Any) -> str:
 def _slots(rows: list[Mapping[str, Any]], kind: str) -> list[tuple[str, list[Mapping[str, Any]]]]:
     """picker.js slotsOf: a family's or study's meshes, [(name, tries oldest first)], the slot's mesh the last try."""
     ordered = sorted(rows, key=lambda r: r["number"])
-    placed = [r for r in ordered if _int(r.get("slot")) is not None]
+    placed = [(slot, r) for r in ordered if (slot := _int(r.get("slot"))) is not None]
     by_slot: dict[int, list[Mapping[str, Any]]] = {}
     if not placed:
         for i, r in enumerate(ordered):
             by_slot[i] = [r]
     else:
-        for r in placed:
-            by_slot.setdefault(_int(r["slot"]), []).append(r)
+        for slot, r in placed:
+            by_slot.setdefault(slot, []).append(r)
         if kind != "family":
-            nxt = max(_int(r["slot"]) for r in placed) + 1
+            nxt = max(slot for slot, _ in placed) + 1
             for r in ordered:
                 if _int(r.get("slot")) is None:
                     by_slot[nxt] = [r]

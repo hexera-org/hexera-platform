@@ -10,7 +10,7 @@ import os
 import uuid
 from collections.abc import Mapping, MutableMapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.agents.intake.settings as icfg
@@ -891,7 +891,8 @@ async def _run_async(req: JobRequest) -> dict:
             make_pipeline_state,
             pin_selected_engine,
         )
-        initial_state: PipelineState = make_pipeline_state(
+        # (make_pipeline_state builds every field PipelineState declares, as a plain dict)
+        initial_state = cast(PipelineState, make_pipeline_state(
             job_id=job_id,
             domain=req.domain,
             user_id=owner_id,
@@ -927,7 +928,7 @@ async def _run_async(req: JobRequest) -> dict:
                                       "temperature": provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                                       "max_tokens": provcfg.SEARCH_SUMMARIZER_MAX_TOKENS},
             },
-        )
+        ))
 
         # THE USER'S ENGINE IS THE RUN'S ENGINE. Pinned into the state before the graph exists, so
         # node_engine_select honours it rather than deriving a candidate from the purpose. Placed
@@ -1182,13 +1183,13 @@ async def _run_async(req: JobRequest) -> dict:
         # terminal_finalize persists the refusal. This routes between them and owns neither.
         from meshpipeline.application import fenced_checkpointer as _fc
         from meshpipeline.application import pipeline_budget as _pb
-        _start = _pb.decide_start(ownership, _claimed.job_created_at)
-        _pipeline_deadline = _start.deadline_epoch
+        _budget_start = _pb.decide_start(ownership, _claimed.job_created_at)
+        _pipeline_deadline = _budget_start.deadline_epoch
         initial_state["pipeline_deadline_epoch"] = _pipeline_deadline
         # the generation every side effect namespaces on (workspace dir, artifact binding).
         initial_state["execution_generation"] = (
             ownership.execution_generation if ownership is not None else 0)
-        if _start.exhausted:
+        if _budget_start.exhausted:
             from meshpipeline.application.terminal_finalize import refuse_before_execution
             from meshpipeline.errors import FailureClass
             jlog.error("Pipeline budget exhausted before start - failing job_id=%s", job_id)
@@ -1196,7 +1197,7 @@ async def _run_async(req: JobRequest) -> dict:
                 AsyncSessionLocal, job_id=job_id, failure_class=FailureClass.INTERNAL,
                 dependency="pipeline",
                 detail="pipeline total budget exhausted before start",
-                user_message=_pb.EXHAUSTED_MESSAGE, reason=_start.reason,
+                user_message=_pb.EXHAUSTED_MESSAGE, reason=_budget_start.reason,
                 job_repo=job_repo, jlog=jlog, category="timed_out",
                 publish=lambda msg: _pub(job_id).closing(msg, _terminal_event_id(job_id)))
             await _worker_engine.dispose()

@@ -9,6 +9,7 @@ import dataclasses
 import json
 import logging
 import re
+from typing import Any
 
 from meshpipeline.contracts.true_size import RULE, SizeVerdict, judge, mm_words
 
@@ -56,7 +57,8 @@ def confirmed_size_mm(session_id: str, request_txt: str = "") -> list[float] | N
 def run_size_mm(session_id: str, scale_to_metres: float) -> list[float] | None:
     """The part's size as this run will stage it: the scout's measurement, read at `scale_to_metres`."""
     facts = (_stored(session_id, "scout.json").get("facts") or {})
-    size, scale = _three(facts.get("size_mm") or ()), facts.get("scale_to_m")
+    size = _three(facts.get("size_mm") or ())
+    scale: Any = facts.get("scale_to_m")            # (absent or not a number: the except below)
     try:
         k = float(scale_to_metres) / float(scale)
     except (TypeError, ValueError, ZeroDivisionError):

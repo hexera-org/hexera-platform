@@ -72,7 +72,9 @@ def _route_for(here: Path, session_id: str, owner_id: str, source: dict | None, 
         job = CE.job_for({"purpose": "internal_cfd" if inside else "external_cfd", **dict(flow or {}),
                           "engine": str(engine or CE.ROUTE_ENGINE)})
         # (no staged run here: an inside route finds the fluid itself under the worker's folder)
-        cls = partial(job.route, ws="", state=dict(flow) if flow else None, job_id="")
+        # ("": no staged base - the route's mesher reads `base or ""`, and a Path("") would be "."; CfdJob.route's `ws`
+        # is typed Path only)
+        cls = partial(job.route, ws="", state=dict(flow) if flow else None, job_id="")  # type: ignore[arg-type]
         name, check = job.route_name, CE.final_check
     elif purpose == "cfd":
         # (the talk builds nothing: the run plans each hex core case from the run's staged body and state)
@@ -164,7 +166,8 @@ def chat_part(here: Path, session_id: str, owner_id: str, source: dict | None, p
 
 def _file_facts(source: dict | None, facts: dict[str, Any]) -> dict[str, Any]:
     """What the upload itself says of the file: its name, its size, and its unit once one is in force."""
-    src, out = dict(source or {}), {}
+    src: dict[str, Any] = dict(source or {})
+    out: dict[str, Any] = {}
     if src.get("original_filename"):
         out["name"] = str(src["original_filename"])
     if src.get("size_bytes"):

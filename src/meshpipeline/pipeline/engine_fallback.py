@@ -552,10 +552,10 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         misses = [m for m in f.get("misses") or () if isinstance(m, Mapping)]
         if not misses:
             return None
-        said = "; ".join(f"opening '{m.get('name')}' was built at {_mm2(m.get('delivered_m2'))} against "
-                         f"the {_mm2(m.get('expected_m2'))} confirmed" for m in misses)
+        openings = "; ".join(f"opening '{m.get('name')}' was built at {_mm2(m.get('delivered_m2'))} against "
+                           f"the {_mm2(m.get('expected_m2'))} confirmed" for m in misses)
         elsewhere = all(m.get("bound_elsewhere") for m in misses)
-        return {"kind": GATE_CONCERN, "gate": gate, "words": said[0].upper() + said[1:] + (
+        return {"kind": GATE_CONCERN, "gate": gate, "words": openings[0].upper() + openings[1:] + (
                     ": the mesh's opening is another face than the one you confirmed (a smaller hole inside it, "
                     "or a face beside it)" if elsewhere else ""),
                 "way_on": "the opening's outline and size on the geometry stage decide the face it is built on"}
@@ -567,9 +567,9 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         keys = {str(k) for k in f.get("unmeasured_keys") or ()}
         if not keys or not keys <= SHAPE_CHECKS or "fatal" not in q or q.get("fatal") or not _num_of(q.get("cells")):
             return None     # NODE-1: deliverable_refusal words any other unmeasured plain row
-        said = ", ".join(str(x) for x in f.get("unmeasured") or ()) or "some cell-shape figures"
+        unmeasured = ", ".join(str(x) for x in f.get("unmeasured") or ()) or "some cell-shape figures"
         return {"kind": GATE_CONCERN, "gate": gate,
-                "words": (f"This mesh has no broken cells, but its {said} could not be measured, so it was not "
+                "words": (f"This mesh has no broken cells, but its {unmeasured} could not be measured, so it was not "
                           "checked against the cell-shape bar there"),
                 "way_on": "run your solver's own mesh check before you start"}
     if gate == "quality_floor":
@@ -829,8 +829,8 @@ def _upload_format(state: Mapping) -> str:
     from pathlib import PurePath
 
     from meshpipeline.contracts.intake_formats import format_for_suffix
-    geo = state.get("geometry") if isinstance(state.get("geometry"), Mapping) else {}
-    ref = geo.get("ref") if isinstance(geo.get("ref"), Mapping) else {}
+    geo = _geo if isinstance(_geo := state.get("geometry"), Mapping) else {}
+    ref = _ref if isinstance(_ref := geo.get("ref"), Mapping) else {}
     for name in (ref.get("original_filename"), ref.get("suffix_hint"), geo.get("local_path")):
         text = str(name or "").strip()
         if text:

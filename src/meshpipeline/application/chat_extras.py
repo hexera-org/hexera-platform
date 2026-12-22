@@ -227,7 +227,7 @@ def add_step(session_id: str, key: str, doing: str, tool: str = "") -> None:
     t.steps.append(words)
 
 
-def set_asked(session_id: str, question: str, choices: Any = None) -> None:
+def set_asked(session_id: str | None, question: str, choices: Any = None) -> None:
     t = current(session_id)
     q = " ".join(str(question or "").split())
     if t is None or not q:

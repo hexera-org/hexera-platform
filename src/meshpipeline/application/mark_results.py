@@ -39,7 +39,7 @@ def _latest_change(state: Mapping) -> str:
 
 def _marks(state: Mapping) -> list[tuple[dict, dict]]:
     from meshpipeline.contracts.user_notes import mark_of
-    got = [(dict(n), mark_of(n)) for n in state.get("user_notes") or () if isinstance(n, Mapping) and mark_of(n)]
+    got = [(dict(n), m) for n in state.get("user_notes") or () if isinstance(n, Mapping) and (m := mark_of(n))]
     if not got:
         return []
     latest = _latest_change(state) or got[-1][0].get("change_of")

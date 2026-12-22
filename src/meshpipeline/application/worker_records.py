@@ -17,7 +17,7 @@ import base64
 import json
 import logging
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -87,7 +87,7 @@ def keep_all_pictures(here: Path, study: Mapping[str, Any], build: int,
             continue
         lid = look_of(name)
         look = dict((looks or {}).get(lid) or {})
-        args = look.get("args") if isinstance(look.get("args"), Mapping) else {}
+        args = _args if isinstance(_args := look.get("args"), Mapping) else {}
         if not lid and "_review_" in f.stem:
             # (the views the review was shown of a build: "b2_review_1.png", "b2_review_1_3.png")
             look, args = {"tool": "review"}, {"build": f.stem.split("_review_", 1)[0]}
@@ -99,7 +99,7 @@ def keep_all_pictures(here: Path, study: Mapping[str, Any], build: int,
     return out
 
 
-def build_pictures(kept: list[Mapping[str, Any]]) -> list[dict[str, str]]:
+def build_pictures(kept: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
     """The build's own pictures (contract Build.pictures, the build card's): the ones the worker chose for the lead,
     in look order with its captions; with none chosen, its bad-element close-ups and single views."""
     chosen = [p for p in kept if p.get("chosen")]
@@ -139,7 +139,7 @@ def _try_row(bid: str, b: Mapping[str, Any], delivered: str | None) -> dict[str,
     return {k: v for k, v in row.items() if v not in (None, "")}
 
 
-def fixed_and_left(tries: list[Mapping[str, Any]]) -> tuple[list[str], list[str]]:
+def fixed_and_left(tries: Sequence[Mapping[str, Any]]) -> tuple[list[str], list[str]]:
     """What the worker's tries changed from its first good build to the kept one, and what the kept one still misses,
     in plain lines from the numbers alone."""
     kept = next((t for t in tries if t.get("kept")), None)

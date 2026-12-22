@@ -431,7 +431,9 @@ def _as_quality(state: Any, *, route: str) -> int:
     turned = 0
     try:
         notes = (state or {}).get("user_notes") if isinstance(state, Mapping) else None
-        for i, n in enumerate(notes or ()):
+        if not notes:
+            return turned
+        for i, n in enumerate(notes):
             if not (isinstance(n, Mapping) and isinstance(n.get("mark"), Mapping)):
                 continue
             a = n["mark"].get("ask")

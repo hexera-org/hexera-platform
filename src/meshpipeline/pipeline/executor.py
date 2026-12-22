@@ -899,12 +899,12 @@ async def _judge(state: PipelineState) -> dict:
                     # ON OPUS'S RUN the refusal goes back to Opus as measured (graph.node_engineer_refused) and Opus
                     # writes the words; a kept route keeps the check's own sentence
                     from meshpipeline.pipeline import opus_run as _opus_run
-                    _said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
-                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _said}
+                    _ts_said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
+                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _ts_said}
                     contract_failed = True
-                    executor_output += f"\n[TRUE_SIZE] {_said}"
+                    executor_output += f"\n[TRUE_SIZE] {_ts_said}"
                     logger.warning("Executor: true-size check REJECTED mesh (%s) - job_id=%s - %s", _tsv.status,
-                                   job_id, _said)
+                                   job_id, _ts_said)
                 if _tsv.wrong or _tsv.status == "match":
                     # ONE publication site for the size check, said whichever way it went (unmeasured: not said)
                     await _pub.acheck("The mesh is the size of your part", ok=not _tsv.wrong)

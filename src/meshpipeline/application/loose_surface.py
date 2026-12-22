@@ -95,7 +95,8 @@ def _solid_measures(record: dict, loose_names: set[str], fact: dict) -> None:
             thick.update(min_mm=best[0], face=best[1], **({"at_mm": best[2]} if best[2] is not None else {}))
     spots = record.get("hot_spots")
     if isinstance(spots, list):
-        kept, out = [], []
+        kept: list[Any] = []
+        out: list[Any] = []
         for h in spots:
             faces = [str(f) for f in (h or {}).get("faces") or []] if isinstance(h, Mapping) else []
             (out if faces and all(f in loose_names for f in faces) else kept).append(h)
@@ -201,7 +202,7 @@ def for_run(session_id: str) -> dict | None:
 def size_words(fact: Mapping | None) -> str:
     """UNIT-7 beside LOOSE-1: why a solid mesh is smaller than the part when most of the model was left out - never
     "check it is the part you meant" then."""
-    if not most_missing(fact):
+    if fact is None or not most_missing(fact):
         return ""
     return (f"It holds only the {int(fact.get('solids') or 0):,} solid{'s' if int(fact.get('solids') or 0) != 1 else ''}"
             f": {_pct(fact.get('area_share') or 0)} of the model's surface area is loose surfaces it left out.")

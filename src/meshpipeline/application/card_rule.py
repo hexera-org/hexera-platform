@@ -131,7 +131,9 @@ def _write(session_id: str, row: dict[str, Any], name: str = FRONT) -> bool:
 
 
 def _same(row: dict[str, Any] | None, kind: str, ref: Any) -> bool:
-    return bool(row) and row.get("kind") == kind and str(row.get("ref") or "") == str(ref or "")
+    if not row:
+        return False
+    return row.get("kind") == kind and str(row.get("ref") or "") == str(ref or "")
 
 
 def waiting(session_id: str, kind: str | None = None, ref: Any = None) -> bool:
@@ -179,8 +181,9 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
         if not any(_same(r, k, st.get("id")) for r in replaced):
             replaced.append({"kind": k, "ref": st.get("id"), "title": title(k, st.get("name") or "")})
     now = time.time()
-    row = {"id": prev["id"] if live else f"c_{uuid.uuid4().hex[:12]}",
-           "revision": int(prev.get("revision") or 1) + 1 if live else 1,
+    kept = prev if live else None                   # (live: prev is not None)
+    row = {"id": kept["id"] if kept is not None else f"c_{uuid.uuid4().hex[:12]}",
+           "revision": int(kept.get("revision") or 1) + 1 if kept is not None else 1,
            "kind": kind, "ref": ref, "title": card_title, "rows": rows, "finger": mark, "state": WAITING, "at": now,
            "turn": turn, "data": dict(data or {}), "form": dict(form) if form else None,
            "part": dict(part) if part else None,
@@ -345,7 +348,9 @@ def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, An
 def can_change(row: dict[str, Any] | None) -> bool:
     """Whether a started card can come back for the next run (again): a plan with its form. A study, a family, a version
     or a change is started from words again."""
-    return bool(row) and row.get("state") == APPROVED and row.get("kind") == "plan" and bool(row.get("form"))
+    if not row:
+        return False
+    return row.get("state") == APPROVED and row.get("kind") == "plan" and bool(row.get("form"))
 
 
 def again(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:

@@ -199,21 +199,21 @@ def _band(mid: float, limit: float | None, *, low: bool, best: float | None, pas
 def histogram_of(surface: Mapping | None, measure: str) -> dict[str, Any] | None:
     """ONE MEASURE'S HISTOGRAM from the delivered mesh's stored spread (render/quality_spread, RESULT-4: the same bars
     the viewer draws), low to high, each bar's band. None when the build has no spread of that measure."""
-    qf = (surface or {}).get("quality_fields") if isinstance((surface or {}).get("quality_fields"), Mapping) else {}
-    metrics = qf.get("metrics") if isinstance(qf.get("metrics"), Mapping) else {}
-    md = metrics.get(measure) if isinstance(metrics.get(measure), Mapping) else None
-    sp = (md or {}).get("spread") if isinstance((md or {}).get("spread"), Mapping) else None
+    qf = _qf if isinstance(_qf := (surface or {}).get("quality_fields"), Mapping) else {}
+    metrics = _metrics if isinstance(_metrics := qf.get("metrics"), Mapping) else {}
+    md = _md if isinstance(_md := metrics.get(measure), Mapping) else None
+    sp = _sp if isinstance(_sp := (md or {}).get("spread"), Mapping) else None
     if md is None or sp is None:
         return None
     edges, counts = list(sp.get("edges") or []), list(sp.get("counts") or [])
     past_counts = list(sp.get("past_counts") or [0] * len(counts))
     if len(edges) != len(counts) + 1:
         return None
-    limit = md.get("limit") if isinstance(md.get("limit"), (int, float)) and not isinstance(md.get("limit"), bool) \
+    limit = _limit if isinstance(_limit := md.get("limit"), (int, float)) and not isinstance(_limit, bool) \
         else None
     low = bool(md.get("low")) or (len(edges) > 1 and float(edges[0]) > float(edges[-1]))
-    best = md.get("best") if isinstance(md.get("best"), (int, float)) else None
-    bins = []
+    best = _best if isinstance(_best := md.get("best"), (int, float)) else None
+    bins: list[dict[str, Any]] = []
     for i, c in enumerate(counts):
         a, b = float(edges[i]), float(edges[i + 1])
         lo, hi = min(a, b), max(a, b)
