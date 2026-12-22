@@ -95,7 +95,12 @@ fn encoded_error(message: &str) -> Option<PyErr> {
     Python::attach(|py| {
         use pyo3::types::{PyList, PyString, PyType};
 
-        const IMPORTED_MODULES: &[&str] = &["hashlib", "json", "typing"];
+        const IMPORTED_MODULES: &[&str] = &[
+            "hashlib",
+            "json",
+            "meshpipeline.application.card_form_edit",
+            "typing",
+        ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
         /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
         /// through `json`): each imported module is imported, then `sys.modules` is read again. The
@@ -259,7 +264,12 @@ fn error(message: String) -> PyErr {
         return error;
     }
     use pyo3::exceptions as e;
-    const IMPORTED_MODULES: &[&str] = &["hashlib", "json", "typing"];
+    const IMPORTED_MODULES: &[&str] = &[
+        "hashlib",
+        "json",
+        "meshpipeline.application.card_form_edit",
+        "typing",
+    ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
     /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
     /// through `json`): each imported module is imported, then `sys.modules` is read again. The
@@ -531,6 +541,7 @@ fn repair_of_py(py: Python<'_>, row: Option<Bound<'_, PyAny>>) -> PyResult<Py<Py
 fn shown_inner(
     row: Option<Bound<'_, PyAny>>,
     missing: Option<Bound<'_, PyAny>>,
+    missing_row: Option<Bound<'_, PyAny>>,
     suggest: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let row: Option<serde_json::Value> = match &row {
@@ -541,24 +552,29 @@ fn shown_inner(
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
+    let missing_row: Option<serde_json::Value> = match &missing_row {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
     let suggest: Option<serde_json::Value> = match &suggest {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::shown(row, missing, suggest)?;
+    let out = port::shown(row, missing, missing_row, suggest)?;
     Ok(out)
 }
 
 /// `shown`.
 #[pyfunction]
-#[pyo3(name = "shown", signature = (row, *, missing=None, suggest=None))]
+#[pyo3(name = "shown", signature = (row, *, missing=None, missing_row=None, suggest=None))]
 fn shown_py(
     py: Python<'_>,
     row: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] missing: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] missing_row: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] suggest: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    shown_inner(row, missing, suggest)
+    shown_inner(row, missing, missing_row, suggest)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -767,6 +783,7 @@ fn put_row_inner(
     what: Option<Bound<'_, PyAny>>,
     now: Bound<'_, PyAny>,
     new_id: Bound<'_, PyAny>,
+    part: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let prev: Option<serde_json::Value> = match &prev {
         None => None,
@@ -799,15 +816,20 @@ fn put_row_inner(
     };
     let now: serde_json::Value = crate::pyconv::FromPy::from_py(&now)?;
     let new_id: serde_json::Value = crate::pyconv::FromPy::from_py(&new_id)?;
+    let part: Option<serde_json::Value> = match &part {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
     let out = port::put_row(
         prev, kind, r#ref, card_title, rows, mark, turn, data, form, repair, what, now, new_id,
+        part,
     )?;
     Ok(out)
 }
 
 /// `put_row`.
 #[pyfunction]
-#[pyo3(name = "put_row", signature = (prev, kind, r#ref, card_title, rows, mark, *, turn=None, data=None, form=None, repair=None, what=None, now, new_id))]
+#[pyo3(name = "put_row", signature = (prev, kind, r#ref, card_title, rows, mark, *, turn=None, data=None, form=None, repair=None, what=None, now, new_id, part=None))]
 fn put_row_py(
     py: Python<'_>,
     prev: Option<Bound<'_, PyAny>>,
@@ -823,9 +845,11 @@ fn put_row_py(
     #[pyo3(from_py_with = crate::pyconv::given)] what: Option<Bound<'_, PyAny>>,
     now: Bound<'_, PyAny>,
     new_id: Bound<'_, PyAny>,
+    part: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     put_row_inner(
         prev, kind, r#ref, card_title, rows, mark, turn, data, form, repair, what, now, new_id,
+        part,
     )
     .map_err(crate::error)
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
@@ -957,6 +981,64 @@ fn again_row_py(
     now: Bound<'_, PyAny>,
 ) -> PyResult<Py<PyAny>> {
     again_row_inner(row, why, job_id, now)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn hold_part_row_inner(
+    row: Option<Bound<'_, PyAny>>,
+    card_id: Bound<'_, PyAny>,
+    revision: Bound<'_, PyAny>,
+    part: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let row: Option<serde_json::Value> = match &row {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let card_id: serde_json::Value = crate::pyconv::FromPy::from_py(&card_id)?;
+    let revision: serde_json::Value = crate::pyconv::FromPy::from_py(&revision)?;
+    let part: serde_json::Value = crate::pyconv::FromPy::from_py(&part)?;
+    let out = port::hold_part_row(row, card_id, revision, part)?;
+    Ok(out)
+}
+
+/// `hold_part_row`.
+#[pyfunction]
+#[pyo3(name = "hold_part_row", signature = (row, card_id, revision, part))]
+fn hold_part_row_py(
+    py: Python<'_>,
+    row: Option<Bound<'_, PyAny>>,
+    card_id: Bound<'_, PyAny>,
+    revision: Bound<'_, PyAny>,
+    part: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    hold_part_row_inner(row, card_id, revision, part)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn over_row_inner(
+    row: Option<Bound<'_, PyAny>>,
+    why: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let row: Option<serde_json::Value> = match &row {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let why: serde_json::Value = crate::pyconv::FromPy::from_py(&why)?;
+    let out = port::over_row(row, why)?;
+    Ok(out)
+}
+
+/// `over_row`.
+#[pyfunction]
+#[pyo3(name = "over_row", signature = (row, why))]
+fn over_row_py(
+    py: Python<'_>,
+    row: Option<Bound<'_, PyAny>>,
+    why: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    over_row_inner(row, why)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -1191,6 +1273,8 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::withdrawn_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::repair_set_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::again_row_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::hold_part_row_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::over_row_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::claim_step_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::started_row_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::unstarted_py, m)?)?;

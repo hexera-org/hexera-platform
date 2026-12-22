@@ -1923,6 +1923,229 @@
 {"fn": "opus_route_data", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": {"$tuple": ["unsaid", {"route": "", "ask": "", "heat_in_solid": false, "topology": "", "analysis": "", "why": "nothing set by Opus yet"}]}, "post": true}
 {"fn": "opus_route_data", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": {"$tuple": ["unsaid", {"route": "", "ask": "", "heat_in_solid": false, "topology": "", "analysis": "", "why": "nothing set by Opus yet"}]}, "post": true}
 {"fn": "opus_route_data", "args": [[3, 1, 2]], "ok": {"$tuple": ["unsaid", {"route": "", "ask": "", "heat_in_solid": false, "topology": "", "analysis": "", "why": "nothing set by Opus yet"}]}, "post": true}
+{"fn": "set_route_of_data", "args": ["trailing."], "error": "KeyError: 'trailing.'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello world"], "error": "KeyError: 'hello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["emoji 👍🏽 mix"], "error": "KeyError: 'emoji 👍🏽 mix'", "post": true}
+{"fn": "set_route_of_data", "args": ["a..b"], "error": "KeyError: 'a..b'", "post": true}
+{"fn": "set_route_of_data", "args": ["{name} has {count} items"], "error": "KeyError: '{name} has {count} items'", "post": true}
+{"fn": "set_route_of_data", "args": ["İstanbul"], "error": "KeyError: 'İstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["trailing.hello"], "error": "KeyError: 'trailing.hello'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀c"], "error": "KeyError: 'a😀b😀c'", "post": true}
+{"fn": "set_route_of_data", "args": ["key_name-1"], "error": "KeyError: 'key_name-1'", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:c"], "error": "KeyError: 'a:b:c'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparated"], "error": "KeyError: 'tab\\tseparated'", "post": true}
+{"fn": "set_route_of_data", "args": ["a.b.ca😀b😀c"], "error": "KeyError: 'a.b.ca😀b😀c'", "post": true}
+{"fn": "set_route_of_data", "args": [".leading"], "error": "KeyError: '.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["  padded  "], "error": "KeyError: '  padded  '", "post": true}
+{"fn": "set_route_of_data", "args": ["a"], "error": "KeyError: 'a'", "post": true}
+{"fn": "set_route_of_data", "args": ["straße"], "error": "KeyError: 'straße'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparatedsrc/a/b.ts"], "error": "KeyError: 'tab\\tseparatedsrc/a/b.ts'", "post": true}
+{"fn": "set_route_of_data", "args": ["HELLOa:b:c"], "error": "KeyError: 'HELLOa:b:c'", "post": true}
+{"fn": "set_route_of_data", "args": ["straßestraße"], "error": "KeyError: 'straßestraße'", "post": true}
+{"fn": "set_route_of_data", "args": [""], "error": "KeyError: ''", "post": true}
+{"fn": "set_route_of_data", "args": [":"], "error": "KeyError: ':'", "post": true}
+{"fn": "set_route_of_data", "args": [".leadinghello"], "error": "KeyError: '.leadinghello'", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:c😀"], "error": "KeyError: 'a:b:c😀'", "post": true}
+{"fn": "set_route_of_data", "args": ["HELLO"], "error": "KeyError: 'HELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["ns:key.path"], "error": "KeyError: 'ns:key.path'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bom"], "error": "KeyError: '\\ufeffbom'", "post": true}
+{"fn": "set_route_of_data", "args": ["日本語のテキストİstanbul"], "error": "KeyError: '日本語のテキストİstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["src/a/b.ts"], "error": "KeyError: 'src/a/b.ts'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödéa"], "error": "KeyError: 'ünïcödéa'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello"], "error": "KeyError: 'hello'", "post": true}
+{"fn": "set_route_of_data", "args": ["a.b.c"], "error": "KeyError: 'a.b.c'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödé"], "error": "KeyError: 'ünïcödé'", "post": true}
+{"fn": "set_route_of_data", "args": ["line1\nline2"], "error": "KeyError: 'line1\\nline2'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparated😀"], "error": "KeyError: 'tab\\tseparated😀'", "post": true}
+{"fn": "set_route_of_data", "args": ["😀"], "error": "KeyError: '😀'", "post": true}
+{"fn": "set_route_of_data", "args": ["ab"], "error": "KeyError: 'ab'", "post": true}
+{"fn": "set_route_of_data", "args": ["é"], "error": "KeyError: 'é'", "post": true}
+{"fn": "set_route_of_data", "args": ["abchello"], "error": "KeyError: 'abchello'", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:cHello World"], "error": "KeyError: 'a:b:cHello World'", "post": true}
+{"fn": "set_route_of_data", "args": ["ΣΊΣΥΦΟΣ"], "error": "KeyError: 'ΣΊΣΥΦΟΣ'", "post": true}
+{"fn": "set_route_of_data", "args": ["abc"], "error": "KeyError: 'abc'", "post": true}
+{"fn": "set_route_of_data", "args": ["a.b.chello world"], "error": "KeyError: 'a.b.chello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["😀hello world"], "error": "KeyError: '😀hello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["  padded  ΣΊΣΥΦΟΣ"], "error": "KeyError: '  padded  ΣΊΣΥΦΟΣ'", "post": true}
+{"fn": "set_route_of_data", "args": ["trailing.src/a/b.ts"], "error": "KeyError: 'trailing.src/a/b.ts'", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello World"], "error": "KeyError: 'Hello World'", "post": true}
+{"fn": "set_route_of_data", "args": ["a..bab"], "error": "KeyError: 'a..bab'", "post": true}
+{"fn": "set_route_of_data", "args": ["./x/**/*.json"], "error": "KeyError: './x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["abcline1\nline2"], "error": "KeyError: 'abcline1\\nline2'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparatedhello"], "error": "KeyError: 'tab\\tseparatedhello'", "post": true}
+{"fn": "set_route_of_data", "args": ["日本語のテキスト"], "error": "KeyError: '日本語のテキスト'", "post": true}
+{"fn": "set_route_of_data", "args": ["./x/**/*.json.leading"], "error": "KeyError: './x/**/*.json.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["./x/**/*.jsonstraße"], "error": "KeyError: './x/**/*.jsonstraße'", "post": true}
+{"fn": "set_route_of_data", "args": ["line1\nline2:"], "error": "KeyError: 'line1\\nline2:'", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello Worldünïcödé"], "error": "KeyError: 'Hello Worldünïcödé'", "post": true}
+{"fn": "set_route_of_data", "args": ["a..ba😀b😀c"], "error": "KeyError: 'a..ba😀b😀c'", "post": true}
+{"fn": "set_route_of_data", "args": ["abchello world"], "error": "KeyError: 'abchello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["key_name-1a"], "error": "KeyError: 'key_name-1a'", "post": true}
+{"fn": "set_route_of_data", "args": ["a.b.c😀"], "error": "KeyError: 'a.b.c😀'", "post": true}
+{"fn": "set_route_of_data", "args": ["éa.b.c"], "error": "KeyError: 'éa.b.c'", "post": true}
+{"fn": "set_route_of_data", "args": ["İstanbula😀b😀c"], "error": "KeyError: 'İstanbula😀b😀c'", "post": true}
+{"fn": "set_route_of_data", "args": ["a..btrailing."], "error": "KeyError: 'a..btrailing.'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödéİstanbul"], "error": "KeyError: 'ünïcödéİstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:cemoji 👍🏽 mix"], "error": "KeyError: 'a:b:cemoji 👍🏽 mix'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödé.leading"], "error": "KeyError: 'ünïcödé.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["ns:key.pathünïcödé"], "error": "KeyError: 'ns:key.pathünïcödé'", "post": true}
+{"fn": "set_route_of_data", "args": ["helloHELLO"], "error": "KeyError: 'helloHELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["src/a/b.tsa:b:c"], "error": "KeyError: 'src/a/b.tsa:b:c'", "post": true}
+{"fn": "set_route_of_data", "args": ["{name} has {count} items./x/**/*.json"], "error": "KeyError: '{name} has {count} items./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["trailing.trailing."], "error": "KeyError: 'trailing.trailing.'", "post": true}
+{"fn": "set_route_of_data", "args": ["abca😀b😀c"], "error": "KeyError: 'abca😀b😀c'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparatedstraße"], "error": "KeyError: 'tab\\tseparatedstraße'", "post": true}
+{"fn": "set_route_of_data", "args": ["éa:b:c"], "error": "KeyError: 'éa:b:c'", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello Worldsrc/a/b.ts"], "error": "KeyError: 'Hello Worldsrc/a/b.ts'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödéa..b"], "error": "KeyError: 'ünïcödéa..b'", "post": true}
+{"fn": "set_route_of_data", "args": [":é"], "error": "KeyError: ':é'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀cHELLO"], "error": "KeyError: 'a😀b😀cHELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["emoji 👍🏽 mixa😀b😀c"], "error": "KeyError: 'emoji 👍🏽 mixa😀b😀c'", "post": true}
+{"fn": "set_route_of_data", "args": [":tab\tseparated"], "error": "KeyError: ':tab\\tseparated'", "post": true}
+{"fn": "set_route_of_data", "args": ["ΣΊΣΥΦΟΣhello"], "error": "KeyError: 'ΣΊΣΥΦΟΣhello'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bomΣΊΣΥΦΟΣ"], "error": "KeyError: '\\ufeffbomΣΊΣΥΦΟΣ'", "post": true}
+{"fn": "set_route_of_data", "args": ["{name} has {count} itemsé"], "error": "KeyError: '{name} has {count} itemsé'", "post": true}
+{"fn": "set_route_of_data", "args": ["ns:key.path{name} has {count} items"], "error": "KeyError: 'ns:key.path{name} has {count} items'", "post": true}
+{"fn": "set_route_of_data", "args": [".leadingİstanbul"], "error": "KeyError: '.leadingİstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bomé"], "error": "KeyError: '\\ufeffbomé'", "post": true}
+{"fn": "set_route_of_data", "args": ["ns:key.path:"], "error": "KeyError: 'ns:key.path:'", "post": true}
+{"fn": "set_route_of_data", "args": ["src/a/b.tsİstanbul"], "error": "KeyError: 'src/a/b.tsİstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["line1\nline2a.b.c"], "error": "KeyError: 'line1\\nline2a.b.c'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bomkey_name-1"], "error": "KeyError: '\\ufeffbomkey_name-1'", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello Worldhello world"], "error": "KeyError: 'Hello Worldhello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀chello world"], "error": "KeyError: 'a😀b😀chello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["trailing.a"], "error": "KeyError: 'trailing.a'", "post": true}
+{"fn": "set_route_of_data", "args": ["日本語のテキスト{name} has {count} items"], "error": "KeyError: '日本語のテキスト{name} has {count} items'", "post": true}
+{"fn": "set_route_of_data", "args": ["{name} has {count} itemsa:b:c"], "error": "KeyError: '{name} has {count} itemsa:b:c'", "post": true}
+{"fn": "set_route_of_data", "args": ["line1\nline2HELLO"], "error": "KeyError: 'line1\\nline2HELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödéΣΊΣΥΦΟΣ"], "error": "KeyError: 'ünïcödéΣΊΣΥΦΟΣ'", "post": true}
+{"fn": "set_route_of_data", "args": ["abcab"], "error": "KeyError: 'abcab'", "post": true}
+{"fn": "set_route_of_data", "args": ["日本語のテキスト😀"], "error": "KeyError: '日本語のテキスト😀'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀c﻿bom"], "error": "KeyError: 'a😀b😀c\\ufeffbom'", "post": true}
+{"fn": "set_route_of_data", "args": [":trailing."], "error": "KeyError: ':trailing.'", "post": true}
+{"fn": "set_route_of_data", "args": ["hellokey_name-1"], "error": "KeyError: 'hellokey_name-1'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello worldabc"], "error": "KeyError: 'hello worldabc'", "post": true}
+{"fn": "set_route_of_data", "args": [".leadingkey_name-1"], "error": "KeyError: '.leadingkey_name-1'", "post": true}
+{"fn": "set_route_of_data", "args": ["helloé"], "error": "KeyError: 'helloé'", "post": true}
+{"fn": "set_route_of_data", "args": [":ΣΊΣΥΦΟΣ"], "error": "KeyError: ':ΣΊΣΥΦΟΣ'", "post": true}
+{"fn": "set_route_of_data", "args": ["  padded  trailing."], "error": "KeyError: '  padded  trailing.'", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello World.leading"], "error": "KeyError: 'Hello World.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["ans:key.path"], "error": "KeyError: 'ans:key.path'", "post": true}
+{"fn": "set_route_of_data", "args": ["src/a/b.ts.leading"], "error": "KeyError: 'src/a/b.ts.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["a..b./x/**/*.json"], "error": "KeyError: 'a..b./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["abctrailing."], "error": "KeyError: 'abctrailing.'", "post": true}
+{"fn": "set_route_of_data", "args": [":a..b"], "error": "KeyError: ':a..b'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello world﻿bom"], "error": "KeyError: 'hello world\\ufeffbom'", "post": true}
+{"fn": "set_route_of_data", "args": ["ΣΊΣΥΦΟΣsrc/a/b.ts"], "error": "KeyError: 'ΣΊΣΥΦΟΣsrc/a/b.ts'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀cns:key.path"], "error": "KeyError: 'a😀b😀cns:key.path'", "post": true}
+{"fn": "set_route_of_data", "args": ["hellostraße"], "error": "KeyError: 'hellostraße'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödésrc/a/b.ts"], "error": "KeyError: 'ünïcödésrc/a/b.ts'", "post": true}
+{"fn": "set_route_of_data", "args": ["ns:key.path./x/**/*.json"], "error": "KeyError: 'ns:key.path./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödé./x/**/*.json"], "error": "KeyError: 'ünïcödé./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello Worldline1\nline2"], "error": "KeyError: 'Hello Worldline1\\nline2'", "post": true}
+{"fn": "set_route_of_data", "args": ["abHello World"], "error": "KeyError: 'abHello World'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀c./x/**/*.json"], "error": "KeyError: 'a😀b😀c./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["ΣΊΣΥΦΟΣİstanbul"], "error": "KeyError: 'ΣΊΣΥΦΟΣİstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödé{name} has {count} items"], "error": "KeyError: 'ünïcödé{name} has {count} items'", "post": true}
+{"fn": "set_route_of_data", "args": ["HELLOstraße"], "error": "KeyError: 'HELLOstraße'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello worldab"], "error": "KeyError: 'hello worldab'", "post": true}
+{"fn": "set_route_of_data", "args": ["a..b😀"], "error": "KeyError: 'a..b😀'", "post": true}
+{"fn": "set_route_of_data", "args": ["./x/**/*.json日本語のテキスト"], "error": "KeyError: './x/**/*.json日本語のテキスト'", "post": true}
+{"fn": "set_route_of_data", "args": ["é﻿bom"], "error": "KeyError: 'é\\ufeffbom'", "post": true}
+{"fn": "set_route_of_data", "args": ["İstanbula.b.c"], "error": "KeyError: 'İstanbula.b.c'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparatedhello world"], "error": "KeyError: 'tab\\tseparatedhello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["emoji 👍🏽 mix./x/**/*.json"], "error": "KeyError: 'emoji 👍🏽 mix./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["HELLOtab\tseparated"], "error": "KeyError: 'HELLOtab\\tseparated'", "post": true}
+{"fn": "set_route_of_data", "args": ["a.leading"], "error": "KeyError: 'a.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello worldns:key.path"], "error": "KeyError: 'hello worldns:key.path'", "post": true}
+{"fn": "set_route_of_data", "args": ["abca:b:c"], "error": "KeyError: 'abca:b:c'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello world.leading"], "error": "KeyError: 'hello world.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["éHello World"], "error": "KeyError: 'éHello World'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödéa.b.c"], "error": "KeyError: 'ünïcödéa.b.c'", "post": true}
+{"fn": "set_route_of_data", "args": ["a.b.cabc"], "error": "KeyError: 'a.b.cabc'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello./x/**/*.json"], "error": "KeyError: 'hello./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["line1\nline2abc"], "error": "KeyError: 'line1\\nline2abc'", "post": true}
+{"fn": "set_route_of_data", "args": ["a.b.chello"], "error": "KeyError: 'a.b.chello'", "post": true}
+{"fn": "set_route_of_data", "args": ["abca..b"], "error": "KeyError: 'abca..b'", "post": true}
+{"fn": "set_route_of_data", "args": ["abc😀"], "error": "KeyError: 'abc😀'", "post": true}
+{"fn": "set_route_of_data", "args": [":ns:key.path"], "error": "KeyError: ':ns:key.path'", "post": true}
+{"fn": "set_route_of_data", "args": ["{name} has {count} itemsab"], "error": "KeyError: '{name} has {count} itemsab'", "post": true}
+{"fn": "set_route_of_data", "args": ["emoji 👍🏽 mixünïcödé"], "error": "KeyError: 'emoji 👍🏽 mixünïcödé'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bomhello world"], "error": "KeyError: '\\ufeffbomhello world'", "post": true}
+{"fn": "set_route_of_data", "args": ["hellotab\tseparated"], "error": "KeyError: 'hellotab\\tseparated'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödéünïcödé"], "error": "KeyError: 'ünïcödéünïcödé'", "post": true}
+{"fn": "set_route_of_data", "args": ["abé"], "error": "KeyError: 'abé'", "post": true}
+{"fn": "set_route_of_data", "args": ["line1\nline2straße"], "error": "KeyError: 'line1\\nline2straße'", "post": true}
+{"fn": "set_route_of_data", "args": ["  padded  .leading"], "error": "KeyError: '  padded  .leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:chello"], "error": "KeyError: 'a:b:chello'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bomHELLO"], "error": "KeyError: '\\ufeffbomHELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["key_name-1é"], "error": "KeyError: 'key_name-1é'", "post": true}
+{"fn": "set_route_of_data", "args": ["src/a/b.tsHELLO"], "error": "KeyError: 'src/a/b.tsHELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["atab\tseparated"], "error": "KeyError: 'atab\\tseparated'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödé﻿bom"], "error": "KeyError: 'ünïcödé\\ufeffbom'", "post": true}
+{"fn": "set_route_of_data", "args": ["emoji 👍🏽 mixHello World"], "error": "KeyError: 'emoji 👍🏽 mixHello World'", "post": true}
+{"fn": "set_route_of_data", "args": [".leadingstraße"], "error": "KeyError: '.leadingstraße'", "post": true}
+{"fn": "set_route_of_data", "args": [".leadinga..b"], "error": "KeyError: '.leadinga..b'", "post": true}
+{"fn": "set_route_of_data", "args": ["trailing.abc"], "error": "KeyError: 'trailing.abc'", "post": true}
+{"fn": "set_route_of_data", "args": ["😀ΣΊΣΥΦΟΣ"], "error": "KeyError: '😀ΣΊΣΥΦΟΣ'", "post": true}
+{"fn": "set_route_of_data", "args": ["akey_name-1"], "error": "KeyError: 'akey_name-1'", "post": true}
+{"fn": "set_route_of_data", "args": ["ns:key.patha.b.c"], "error": "KeyError: 'ns:key.patha.b.c'", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:c  padded  "], "error": "KeyError: 'a:b:c  padded  '", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:cstraße"], "error": "KeyError: 'a:b:cstraße'", "post": true}
+{"fn": "set_route_of_data", "args": [":a.b.c"], "error": "KeyError: ':a.b.c'", "post": true}
+{"fn": "set_route_of_data", "args": [".leadingtab\tseparated"], "error": "KeyError: '.leadingtab\\tseparated'", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello World😀"], "error": "KeyError: 'Hello World😀'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bomünïcödé"], "error": "KeyError: '\\ufeffbomünïcödé'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀ca😀b😀c"], "error": "KeyError: 'a😀b😀ca😀b😀c'", "post": true}
+{"fn": "set_route_of_data", "args": ["a:b:c./x/**/*.json"], "error": "KeyError: 'a:b:c./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["ns:key.path.leading"], "error": "KeyError: 'ns:key.path.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["emoji 👍🏽 mixHELLO"], "error": "KeyError: 'emoji 👍🏽 mixHELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["HELLOkey_name-1"], "error": "KeyError: 'HELLOkey_name-1'", "post": true}
+{"fn": "set_route_of_data", "args": ["abc:"], "error": "KeyError: 'abc:'", "post": true}
+{"fn": "set_route_of_data", "args": ["{name} has {count} items:"], "error": "KeyError: '{name} has {count} items:'", "post": true}
+{"fn": "set_route_of_data", "args": ["straße.leading"], "error": "KeyError: 'straße.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["﻿bom:"], "error": "KeyError: '\\ufeffbom:'", "post": true}
+{"fn": "set_route_of_data", "args": ["key_name-1trailing."], "error": "KeyError: 'key_name-1trailing.'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparated./x/**/*.json"], "error": "KeyError: 'tab\\tseparated./x/**/*.json'", "post": true}
+{"fn": "set_route_of_data", "args": ["./x/**/*.jsontrailing."], "error": "KeyError: './x/**/*.jsontrailing.'", "post": true}
+{"fn": "set_route_of_data", "args": ["a..bİstanbul"], "error": "KeyError: 'a..bİstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["hellosrc/a/b.ts"], "error": "KeyError: 'hellosrc/a/b.ts'", "post": true}
+{"fn": "set_route_of_data", "args": ["😀  padded  "], "error": "KeyError: '😀  padded  '", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b😀cİstanbul"], "error": "KeyError: 'a😀b😀cİstanbul'", "post": true}
+{"fn": "set_route_of_data", "args": ["aline1\nline2"], "error": "KeyError: 'aline1\\nline2'", "post": true}
+{"fn": "set_route_of_data", "args": ["hello worlda..b"], "error": "KeyError: 'hello worlda..b'", "post": true}
+{"fn": "set_route_of_data", "args": ["a﻿bom"], "error": "KeyError: 'a\\ufeffbom'", "post": true}
+{"fn": "set_route_of_data", "args": ["emoji 👍🏽 mix  padded  "], "error": "KeyError: 'emoji 👍🏽 mix  padded  '", "post": true}
+{"fn": "set_route_of_data", "args": ["src/a/b.ts  padded  "], "error": "KeyError: 'src/a/b.ts  padded  '", "post": true}
+{"fn": "set_route_of_data", "args": ["İstanbula:b:c"], "error": "KeyError: 'İstanbula:b:c'", "post": true}
+{"fn": "set_route_of_data", "args": ["ünïcödé  padded  "], "error": "KeyError: 'ünïcödé  padded  '", "post": true}
+{"fn": "set_route_of_data", "args": ["Hello World﻿bom"], "error": "KeyError: 'Hello World\\ufeffbom'", "post": true}
+{"fn": "set_route_of_data", "args": ["ΣΊΣΥΦΟΣHELLO"], "error": "KeyError: 'ΣΊΣΥΦΟΣHELLO'", "post": true}
+{"fn": "set_route_of_data", "args": ["tab\tseparated.leading"], "error": "KeyError: 'tab\\tseparated.leading'", "post": true}
+{"fn": "set_route_of_data", "args": ["HELLO日本語のテキスト"], "error": "KeyError: 'HELLO日本語のテキスト'", "post": true}
+{"fn": "set_route_of_data", "args": ["héllo wörld"], "error": "KeyError: 'héllo wörld'", "post": true}
+{"fn": "set_route_of_data", "args": ["👍🏽 thumbs"], "error": "KeyError: '👍🏽 thumbs'", "post": true}
+{"fn": "set_route_of_data", "args": ["日本語"], "error": "KeyError: '日本語'", "post": true}
+{"fn": "set_route_of_data", "args": ["ılık ırmak"], "error": "KeyError: 'ılık ırmak'", "post": true}
+{"fn": "set_route_of_data", "args": ["👨‍👩‍👧 family"], "error": "KeyError: '👨\\u200d👩\\u200d👧 family'", "post": true}
+{"fn": "set_route_of_data", "args": ["a b"], "error": "KeyError: 'a\\xa0b'", "post": true}
+{"fn": "set_route_of_data", "args": ["a😀b"], "error": "KeyError: 'a😀b'", "post": true}
+{"fn": "set_route_of_data", "args": ["a²b x½ y①"], "error": "KeyError: 'a²b x½ y①'", "post": true}
+{"fn": "set_route_of_data", "args": ["aⅠb Ⅻ"], "error": "KeyError: 'aⅠb Ⅻ'", "post": true}
+{"fn": "set_route_of_data", "args": ["a𐐀b 𝐀bc"], "error": "KeyError: 'a𐐀b 𝐀bc'", "post": true}
+{"fn": "set_route_of_data", "args": ["कि ٣٤"], "error": "KeyError: 'कि ٣٤'", "post": true}
+{"fn": "set_route_of_data", "args": ["Iı İi"], "error": "KeyError: 'Iı İi'", "post": true}
+{"fn": "set_route_of_data", "args": ["K K k"], "error": "KeyError: 'K K k'", "post": true}
+{"fn": "set_route_of_data", "args": ["ſ s S"], "error": "KeyError: 'ſ s S'", "post": true}
+{"fn": "set_route_of_data", "args": ["x‍y 👨‍👩‍👧"], "error": "KeyError: 'x\\u200dy 👨\\u200d👩\\u200d👧'", "post": true}
+{"fn": "set_route_of_data", "args": ["a b c　d"], "error": "KeyError: 'a\\xa0b\\u2009c\\u3000d'", "post": true}
+{"fn": "set_route_of_data", "args": ["١٢٣ ٤٥"], "error": "KeyError: '١٢٣ ٤٥'", "post": true}
+{"fn": "set_route_of_data", "args": ["𝟘𝟙 ²³"], "error": "KeyError: '𝟘𝟙 ²³'", "post": true}
+{"fn": "set_route_of_data", "args": ["snake_case foo-bar o'neil"], "error": "KeyError: \"snake_case foo-bar o'neil\"", "post": true}
+{"fn": "set_route_of_data", "args": ["ǅungla Ǆ"], "error": "KeyError: 'ǅungla Ǆ'", "post": true}
+{"fn": "set_route_of_data", "args": ["one\r\ntwo threefour"], "error": "KeyError: 'one\\r\\ntwo\\u2028three\\x85four'", "post": true}
+{"fn": "set_route_of_data", "args": ["café café"], "error": "KeyError: 'café café'", "post": true}
+{"fn": "set_route_of_data", "args": ["ΣΑΣ σας ς"], "error": "KeyError: 'ΣΑΣ σας ς'", "post": true}
 {"fn": "fea_hold_text_data", "args": [["a", 1]], "kwargs": {"solid": true}, "error": "TypeError: meshpipeline.application.purpose_map.PurposeReading() argument after ** must be a mapping, not list", "post": true}
 {"fn": "fea_hold_text_data", "args": ["x"], "kwargs": {}, "error": "TypeError: meshpipeline.application.purpose_map.PurposeReading() argument after ** must be a mapping, not str", "post": true}
 {"fn": "fea_hold_text_data", "args": [null], "kwargs": {"solid": true}, "error": "TypeError: meshpipeline.application.purpose_map.PurposeReading() argument after ** must be a mapping, not NoneType", "post": true}
@@ -12650,3 +12873,29 @@
 {"fn": "own_choices", "args": ["A:B:C  PADDED "], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":10591,"file":"purpose-map-rs/inputs.jsonl"}}
 {"fn": "fea_hold_text_data", "args": [{"route": "FEA?", "heat_in_solid": false}], "kwargs": {"solid": false}, "ok": "checking your part. It goes on by itself once the check is done; anything it needs from you is asked here.", "post": true,"from":{"source":"inputs","line":10592,"file":"purpose-map-rs/inputs.jsonl"}}
 {"fn": "solid_fea_data", "args": [{"a": {"b": "c"}}, {"extra": {"keep": "v1"}, "value": 0}], "kwargs": {}, "error": "TypeError: PurposeReading.__init__() got an unexpected keyword argument 'a'", "post": true,"from":{"source":"inputs","line":10593,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["fea"], "kwargs": {}, "ok": {"$tuple": ["fea", {"route": "fea", "ask": "", "heat_in_solid": false, "topology": "", "analysis": "", "why": "Opus read it in the user's words"}]}, "post": true,"from":{"source":"inputs","line":10594,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["external_cfd"], "kwargs": {}, "ok": {"$tuple": ["cfd", {"route": "flow", "ask": "", "heat_in_solid": false, "topology": "external", "analysis": "", "why": "Opus read it in the user's words"}]}, "post": true,"from":{"source":"inputs","line":10595,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["internal_cfd"], "kwargs": {}, "ok": {"$tuple": ["cfd", {"route": "flow", "ask": "", "heat_in_solid": false, "topology": "internal", "analysis": "", "why": "Opus read it in the user's words"}]}, "post": true,"from":{"source":"inputs","line":10596,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["cfd"], "kwargs": {}, "ok": {"$tuple": ["unsaid", {"route": "flow", "ask": "", "heat_in_solid": false, "topology": "", "analysis": "", "why": "Opus read it in the user's words"}]}, "post": true,"from":{"source":"inputs","line":10597,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": [""], "kwargs": {}, "error": "KeyError: ''", "post": true,"from":{"source":"inputs","line":10598,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["FEA"], "kwargs": {}, "error": "KeyError: 'FEA'", "post": true,"from":{"source":"inputs","line":10599,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["Fea"], "kwargs": {}, "error": "KeyError: 'Fea'", "post": true,"from":{"source":"inputs","line":10600,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": [" fea"], "kwargs": {}, "error": "KeyError: ' fea'", "post": true,"from":{"source":"inputs","line":10601,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["fea "], "kwargs": {}, "error": "KeyError: 'fea '", "post": true,"from":{"source":"inputs","line":10602,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["structural"], "kwargs": {}, "error": "KeyError: 'structural'", "post": true,"from":{"source":"inputs","line":10603,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["external"], "kwargs": {}, "error": "KeyError: 'external'", "post": true,"from":{"source":"inputs","line":10604,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["internal"], "kwargs": {}, "error": "KeyError: 'internal'", "post": true,"from":{"source":"inputs","line":10605,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["flow"], "kwargs": {}, "error": "KeyError: 'flow'", "post": true,"from":{"source":"inputs","line":10606,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["cfd\n"], "kwargs": {}, "error": "KeyError: 'cfd\\n'", "post": true,"from":{"source":"inputs","line":10607,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["it's"], "kwargs": {}, "error": "KeyError: \"it's\"", "post": true,"from":{"source":"inputs","line":10608,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["say \"cfd\""], "kwargs": {}, "error": "KeyError: 'say \"cfd\"'", "post": true,"from":{"source":"inputs","line":10609,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["both ' and \""], "kwargs": {}, "error": "KeyError: 'both \\' and \"'", "post": true,"from":{"source":"inputs","line":10610,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["back\\slash"], "kwargs": {}, "error": "KeyError: 'back\\\\slash'", "post": true,"from":{"source":"inputs","line":10611,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["tab\there"], "kwargs": {}, "error": "KeyError: 'tab\\there'", "post": true,"from":{"source":"inputs","line":10612,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["é-cfd"], "kwargs": {}, "error": "KeyError: 'é-cfd'", "post": true,"from":{"source":"inputs","line":10613,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["ﬁ"], "kwargs": {}, "error": "KeyError: 'ﬁ'", "post": true,"from":{"source":"inputs","line":10614,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": [" "], "kwargs": {}, "error": "KeyError: '\\u2028'", "post": true,"from":{"source":"inputs","line":10615,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["\u0000"], "kwargs": {}, "error": "KeyError: '\\x00'", "post": true,"from":{"source":"inputs","line":10616,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": [" cfd"], "kwargs": {}, "error": "KeyError: '\\xa0cfd'", "post": true,"from":{"source":"inputs","line":10617,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["internal_cfd_v2"], "kwargs": {}, "error": "KeyError: 'internal_cfd_v2'", "post": true,"from":{"source":"inputs","line":10618,"file":"purpose-map-rs/inputs.jsonl"}}
+{"fn": "set_route_of_data", "args": ["🌀"], "kwargs": {}, "error": "KeyError: '🌀'", "post": true,"from":{"source":"inputs","line":10619,"file":"purpose-map-rs/inputs.jsonl"}}

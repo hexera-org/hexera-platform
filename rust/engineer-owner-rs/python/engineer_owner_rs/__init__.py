@@ -154,18 +154,19 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
+route_read_fields = _native.route_read_fields
+route_state_data = _native.route_state_data
 owns_data = _native.owns_data
 unknown_owner_data = _native.unknown_owner_data
 applies_data = _native.applies_data
 handed_off_data = _native.handed_off_data
 solid_path_data = _native.solid_path_data
 cfd_path_data = _native.cfd_path_data
-early_through_data = _native.early_through_data
+flow_through_data = _native.flow_through_data
 purpose_of_data = _native.purpose_of_data
 generic_upload = _native.generic_upload
 stage_says_solid = _native.stage_says_solid
 early_route_data = _native.early_route_data
-openings_due_data = _native.openings_due_data
 missing_of = _native.missing_of
 
-__all__ = ['owns_data', 'unknown_owner_data', 'applies_data', 'handed_off_data', 'solid_path_data', 'cfd_path_data', 'early_through_data', 'purpose_of_data', 'generic_upload', 'stage_says_solid', 'early_route_data', 'openings_due_data', 'missing_of']
+__all__ = ['route_read_fields', 'route_state_data', 'owns_data', 'unknown_owner_data', 'applies_data', 'handed_off_data', 'solid_path_data', 'cfd_path_data', 'flow_through_data', 'purpose_of_data', 'generic_upload', 'stage_says_solid', 'early_route_data', 'missing_of']

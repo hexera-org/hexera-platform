@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/engineer/numbers.py",
+  "files": 3,
+  "fingerprint": "dc3d66a2d8dcfebe",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/numbers.py": "38f4ab303033dbbf32d794e815e3767b5f2a8ba306be8949b15b11d800d1b13e"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1135,
+  "cases_hash": "e048c66521990102",
+  "coverage": {
+    "lines": 111,
+    "reached": 94,
+    "files": [
+      {
+        "file": "src/meshpipeline/engineer/numbers.py",
+        "lines": 111,
+        "reached": 94,
+        "missed": "106-122"
+      }
+    ]
+  },
+  "generated": 1135,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/engineer/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/numbers-rs",
+      "--messages",
+      "--inputs",
+      "rust/numbers-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

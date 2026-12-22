@@ -474,15 +474,9 @@ async fn fact(name: &str, session: &Session, sid: &str, owner: &Owner) -> Result
         // `engineer_chat.busy`: the newest message's slot still queued or being answered; unknown is nothing going
         "answering" => json!(busy(sid).await),
         "reading" => part_reading(sid).await?,
-        "openings" => json!(
-            engineer_owner_rs::port::openings_due_data(
-                session.fields.clone(),
-                owner.source.clone(),
-                json!(owner.choice),
-                json!([owner.choice, owner.settled]),
-            )
-            .unwrap_or(false)
-        ),
+        // (main #652's facts: read as engineer_chat.missed and card_part.lacks once this file follows main; until then
+        // OWNERS_READ_HERE is off and no request reaches here)
+        "missed" | "lacks" => return Err(format!("the {name} fact is not read here yet")),
         "run" => json!(run_going(session.job_id).await?),
         "study" => json!(running_study(sid).await),
         // `unit_clarification.needs_confirmation`
@@ -565,6 +559,9 @@ pub(super) async fn current(session: &Session, sid: &str, owner: &Owner) -> Resu
         extra,
         Some(lacks),
         Some(hint),
+        // (main #652's live rows and `due`: read once this file follows main; OWNERS_READ_HERE is off until then)
+        None,
+        None,
     )?))
 }
 
@@ -975,6 +972,10 @@ async fn form_save(
         kept,
         json!(now()),
         json!(change_id),
+        // (main #652's live rows, part size and holds: read once this file follows main; OWNERS_READ_HERE is off)
+        None,
+        None,
+        None,
     )?;
     let said = got
         .get("got")

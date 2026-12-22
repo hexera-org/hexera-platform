@@ -181,6 +181,7 @@ def with_route_set(messages, analysis, *, opus=_UNSET, dimensionality=_UNSET):
 
 two_d_set = _native.two_d_set
 opus_route_data = _native.opus_route_data
+set_route_of_data = _native.set_route_of_data
 own_choices = _native.own_choices
 coming_soon_note = _native.coming_soon_note
 fea_hold_text_data = _native.fea_hold_text_data
@@ -193,4 +194,4 @@ def fea_hold_text_data(reading, *, solid=_UNSET):
 
 solid_fea_data = _native.solid_fea_data
 
-__all__ = ['analysis_of', 'read_purpose_data', 'named_analysis_data', 'question_asked', 'general_question', 'with_analysis', 'set_analysis_line', 'reading_for_data', 'with_route_set', 'two_d_set', 'opus_route_data', 'own_choices', 'coming_soon_note', 'fea_hold_text_data', 'solid_fea_data']
+__all__ = ['analysis_of', 'read_purpose_data', 'named_analysis_data', 'question_asked', 'general_question', 'with_analysis', 'set_analysis_line', 'reading_for_data', 'with_route_set', 'two_d_set', 'opus_route_data', 'set_route_of_data', 'own_choices', 'coming_soon_note', 'fea_hold_text_data', 'solid_fea_data']

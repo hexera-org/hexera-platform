@@ -9,7 +9,7 @@
     {
       "name": "effective",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 107,
+      "line": 119,
       "params": [
         {
           "name": "controls",
@@ -27,7 +27,7 @@
     {
       "name": "place_words",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 137,
+      "line": 149,
       "params": [
         {
           "name": "where",
@@ -50,9 +50,57 @@
       "uses_instanceof": false
     },
     {
+      "name": "plan_line_off",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 216,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "controls",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "was",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_line",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 225,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "plan_form",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 224,
+      "line": 275,
       "params": [
         {
           "name": "s",
@@ -74,6 +122,56 @@
           "rest": false,
           "default": "None",
           "keyword_only": true
+        },
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "page_form",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 358,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_live",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 482,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rows",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
         }
       ],
       "returns": "Record<string, unknown>",
@@ -85,7 +183,7 @@
     {
       "name": "setting_id",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 313,
+      "line": 506,
       "params": [
         {
           "name": "key",
@@ -110,7 +208,7 @@
     {
       "name": "finish",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 321,
+      "line": 514,
       "params": [
         {
           "name": "form",
@@ -131,7 +229,7 @@
     {
       "name": "study_form",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 342,
+      "line": 535,
       "params": [
         {
           "name": "study",
@@ -157,7 +255,7 @@
     {
       "name": "family_form",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 370,
+      "line": 563,
       "params": [
         {
           "name": "pay",
@@ -175,7 +273,7 @@
     {
       "name": "edit_form",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 475,
+      "line": 668,
       "params": [
         {
           "name": "form",
@@ -195,6 +293,14 @@
           "optional": false,
           "rest": false,
           "keyword_only": true
+        },
+        {
+          "name": "part",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
         }
       ],
       "returns": "tuple",
@@ -206,7 +312,7 @@
     {
       "name": "actions",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 620,
+      "line": 927,
       "params": [
         {
           "name": "s",
@@ -236,7 +342,7 @@
     {
       "name": "edit_result",
       "file": "src/meshpipeline/application/card_form_edit.py",
-      "line": 684,
+      "line": 1000,
       "params": [
         {
           "name": "form",
@@ -255,6 +361,14 @@
           "ts_type": "string",
           "optional": false,
           "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "part",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
           "keyword_only": true
         }
       ],

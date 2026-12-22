@@ -1,11 +1,12 @@
 {
   "unit": "src/meshpipeline/application/card_rules.py",
-  "files": 3,
-  "fingerprint": "e50c214c5d61d053",
+  "files": 4,
+  "fingerprint": "a61f82b92b5c3e8b",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/card_rules.py": "875402448c487a24843bbc8d3757b8c32ca3aac47ec6ff53ae923dda2e2782e8"
+    "src/meshpipeline/application/card_form_edit.py": "48b9724a20f1d3c2d886ac66f5d64e2d10a2b10441cdb8eaeef080aa14e94192",
+    "src/meshpipeline/application/card_rules.py": "b948248d4318bcc417ae0d9747b0963211851c8ee43c98358b49da58d2565906"
   },
   "closure": 2,
   "loosened": {
@@ -24,28 +25,29 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 6219,
-  "cases_hash": "a0a70cb926e01f12",
+  "cases": 6830,
+  "cases_hash": "1da2251b6b2cfe42",
   "coverage": {
-    "lines": 192,
-    "reached": 192,
+    "lines": 206,
+    "reached": 206,
     "files": [
       {
         "file": "src/meshpipeline/application/card_rules.py",
-        "lines": 192,
-        "reached": 192,
+        "lines": 206,
+        "reached": 206,
         "missed": ""
       }
     ]
   },
-  "generated": 6219,
+  "generated": 6830,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
   "sources": true,
   "ran": [
     "src/meshpipeline/__init__.py",
-    "src/meshpipeline/application/__init__.py"
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/card_form_edit.py"
   ],
   "runtime": {
     "program": "python3",

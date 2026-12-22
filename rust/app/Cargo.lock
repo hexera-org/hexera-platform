@@ -452,10 +452,12 @@ dependencies = [
  "mimalloc",
  "num-bigint",
  "num-traits",
+ "numbers-rs",
  "pyo3",
  "serde",
  "serde_json",
  "turn-rs",
+ "user-notes-rs",
  "vocabulary-rs",
 ]
 
@@ -477,6 +479,7 @@ dependencies = [
 name = "card-rules-rs"
 version = "0.1.0"
 dependencies = [
+ "card-form-edit-rs",
  "display-names-rs",
  "ground-plane-rs",
  "mimalloc",
@@ -494,6 +497,7 @@ dependencies = [
 name = "card-view-rs"
 version = "0.1.0"
 dependencies = [
+ "card-form-edit-rs",
  "card-rules-rs",
  "display-names-rs",
  "engine-text-rs",
@@ -930,7 +934,6 @@ dependencies = [
  "card-rules-rs",
  "card-view-rs",
  "display-names-rs",
- "engineer-state-rs",
  "ground-plane-rs",
  "intake-formats-rs",
  "mimalloc",
@@ -1948,6 +1951,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "numbers-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2204,6 +2224,7 @@ dependencies = [
  "said-kind-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "vocabulary-rs",
 ]
 

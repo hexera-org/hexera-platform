@@ -307,33 +307,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "through_confirmed_data",
-      "file": "src/meshpipeline/application/engineer_state.py",
-      "line": 145,
-      "params": [
-        {
-          "name": "intake_patches",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "input_kind",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "followup_line",
       "file": "src/meshpipeline/application/engineer_state.py",
-      "line": 151,
+      "line": 145,
       "params": [
         {
           "name": "messages",
@@ -363,7 +339,7 @@
     {
       "name": "requirement_rows",
       "file": "src/meshpipeline/application/engineer_state.py",
-      "line": 204,
+      "line": 198,
       "params": [
         {
           "name": "controls",

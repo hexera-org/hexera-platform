@@ -16,11 +16,9 @@ use vocabulary_rs::port::truthy;
 
 type R<T> = Result<T, String>;
 
-/// said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed)
-pub const NO_ANSWER: &str = concat!(
-    "Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it ",
-    "stands."
-);
+/// said when a talk turn could not be answered: the card does not have that message, so its Proceed waits until Opus
+/// has read it
+pub const NO_ANSWER: &str = "Opus could not answer that just now. Send the message again.";
 /// the same before any plan was given: there is nothing to press Proceed on
 pub const NO_PLAN_YET: &str = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again.";
 /// the kept message of a turn stopped before it wrote anything

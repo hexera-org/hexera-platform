@@ -158,9 +158,7 @@ words_owed_an_answer = _native.words_owed_an_answer
 plan_line = _native.plan_line
 fea_words = _native.fea_words
 typed_purpose_answer = _native.typed_purpose_answer
-declared_analysis = _native.declared_analysis
-route_said = _native.route_said
 ours = _native.ours
 asks_since_run = _native.asks_since_run
 
-__all__ = ['words_owed_an_answer', 'plan_line', 'fea_words', 'typed_purpose_answer', 'declared_analysis', 'route_said', 'ours', 'asks_since_run']
+__all__ = ['words_owed_an_answer', 'plan_line', 'fea_words', 'typed_purpose_answer', 'ours', 'asks_since_run']

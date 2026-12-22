@@ -277,6 +277,24 @@
       "uses_instanceof": false
     },
     {
+      "name": "set_route_of_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 668,
+      "params": [
+        {
+          "name": "analysis",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "fea_hold_text_data",
       "file": "src/meshpipeline/application/purpose_map.py",
       "line": 674,

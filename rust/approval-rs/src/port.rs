@@ -222,51 +222,80 @@ pub fn create_at(
     }))
 }
 
-/// Port of `engineer_payload`: the payload of a plan made before the intake's plan step.
-pub fn engineer_payload(
-    route: String,
-    domain: String,
-    patches: Option<Value>,
-    through: bool,
-    input_kind: String,
-) -> Result<Value, String> {
+/// Port of `engineer_payload`: the payload of Opus's plan, from the card's revision alone (`run`).
+pub fn engineer_payload(run: Value, domain: String) -> Result<Value, String> {
     let domain = if domain.is_empty() {
         "the uploaded part"
     } else {
         &domain
     };
-    let (purpose, kind, engine) = match (route.as_str(), through) {
-        ("cfd", true) if input_kind.trim_matches(space).is_empty() => {
-            return Err(
-                "ValueError: flow through a part needs the input kind the part check confirmed"
-                    .into(),
-            );
-        }
-        ("cfd", true) => ("internal_cfd", input_kind.as_str(), "bodyfit"),
-        ("cfd", false) => ("external_cfd", "body-surface", "bodyfit"),
-        _ => ("structural", "solid-body", "gmsh"),
-    };
-    let flow = engine == "bodyfit";
-    // `list(patches or [])`, read only for a flow
-    let patches = patches.filter(|_| flow).unwrap_or_default();
-    let all = if truthy(&patches)? {
+    let analysis = str_or_empty(&get(&run, "analysis")?)?;
+    // `list(run.get("patches") or [])`
+    let patches = get(&run, "patches")?;
+    let patches = if truthy(&patches)? {
         uc::iterate(&patches)
+            .ok_or_else(|| format!("TypeError: '{}' object is not iterable", py_type(&patches)))?
     } else {
-        Some(Vec::new())
+        Vec::new()
     };
-    let patches =
-        all.ok_or_else(|| format!("TypeError: '{}' object is not iterable", py_type(&patches)))?;
+    let kind = str_or_empty(&get(&run, "input_kind")?)?;
     let mut out = json!({
         "domain": domain.chars().take(120).collect::<String>(), "request_txt": ENGINEER_REQUEST,
         "review_brief_txt": ENGINEER_BRIEF, "dimensionality": "3D", "mesh_fidelity": "standard",
-        "engine_source": "suggested_confirmed", "purpose": purpose, "input_kind": kind, "mesh_engine": engine,
-        "engine_params": {},
-        "patches": patches,
+        "engine_source": "suggested_confirmed",
     });
-    if flow {
-        out["requirements_strict"] = json!(false);
+    let flow = |out: &mut Value, kind: &str, patches: Vec<Value>| {
+        let rest = json!({"purpose": analysis, "input_kind": kind, "mesh_engine": "bodyfit",
+            "engine_params": {}, "patches": patches, "requirements_strict": false});
+        extend(out, rest);
+    };
+    match analysis.as_str() {
+        "internal_cfd" => {
+            let types = patches
+                .iter()
+                .map(|p| get(p, "type"))
+                .collect::<Result<Vec<_>, _>>()?;
+            let set = |t: &str| types.iter().any(|x| x.as_str() == Some(t));
+            if !(set("inlet") && set("outlet")) || kind.trim_matches(space).is_empty() {
+                return Err(
+                    "ValueError: flow through a part needs an inlet, an outlet and what the file is"
+                        .into(),
+                );
+            }
+            flow(&mut out, &kind, patches);
+        }
+        "external_cfd" => {
+            flow(
+                &mut out,
+                if kind.is_empty() {
+                    "body-surface"
+                } else {
+                    &kind
+                },
+                patches,
+            );
+            for key in ["flow_axis", "reference_length_m", "requested_extents"] {
+                let value = get(&run, key)?;
+                if truthy(&value)? {
+                    out[key] = value;
+                }
+            }
+        }
+        "fea" => extend(
+            &mut out,
+            json!({"purpose": "structural", "input_kind": "solid-body", "mesh_engine": "gmsh",
+                "engine_params": {}, "patches": []}),
+        ),
+        _ => return Err("ValueError: the plan does not say what the part is meshed for".into()),
     }
     Ok(out)
+}
+
+/// `{**out, **rest}` for two plain dicts.
+fn extend(out: &mut Value, rest: Value) {
+    if let (Some(out), Value::Object(rest)) = (out.as_object_mut(), rest) {
+        out.extend(rest);
+    }
 }
 
 /// Port of `is_live_at`.

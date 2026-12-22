@@ -100,11 +100,13 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "json",
             "math",
             "meshpipeline.application",
+            "meshpipeline.contracts.mesh_machine",
             "meshpipeline.engineer",
             "meshpipeline.engineer.controls",
             "meshpipeline.engineer.routes.gmsh_fea",
             "meshpipeline.engines",
             "meshpipeline.engines.bucket_files",
+            "meshpipeline.engines.cfd_exports",
             "pathlib",
             "re",
             "typing",
@@ -277,11 +279,13 @@ fn error(message: String) -> PyErr {
         "json",
         "math",
         "meshpipeline.application",
+        "meshpipeline.contracts.mesh_machine",
         "meshpipeline.engineer",
         "meshpipeline.engineer.controls",
         "meshpipeline.engineer.routes.gmsh_fea",
         "meshpipeline.engines",
         "meshpipeline.engines.bucket_files",
+        "meshpipeline.engines.cfd_exports",
         "pathlib",
         "re",
         "typing",
@@ -567,30 +571,115 @@ fn place_words_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn plan_line_off_inner(
+    text: Bound<'_, PyAny>,
+    controls: Bound<'_, PyAny>,
+    was: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
+    let controls: serde_json::Value = crate::pyconv::FromPy::from_py(&controls)?;
+    let was: serde_json::Value = crate::pyconv::FromPy::from_py(&was)?;
+    let out = port::plan_line_off(text, controls, was)?;
+    Ok(out)
+}
+
+/// `plan_line_off`.
+#[pyfunction]
+#[pyo3(name = "plan_line_off", signature = (text, controls, was))]
+fn plan_line_off_py(
+    py: Python<'_>,
+    text: Bound<'_, PyAny>,
+    controls: Bound<'_, PyAny>,
+    was: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    plan_line_off_inner(text, controls, was)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn plan_line_inner(s: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let s: serde_json::Value = crate::pyconv::FromPy::from_py(&s)?;
+    let out = port::plan_line(s)?;
+    Ok(out)
+}
+
+/// `plan_line`.
+#[pyfunction]
+#[pyo3(name = "plan_line", signature = (s))]
+fn plan_line_py(py: Python<'_>, s: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    plan_line_inner(s)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn plan_form_inner(
     s: Bound<'_, PyAny>,
     purpose: String,
     facts: Option<Bound<'_, PyAny>>,
+    flow: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let s: serde_json::Value = crate::pyconv::FromPy::from_py(&s)?;
     let facts: Option<serde_json::Value> = match &facts {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::plan_form(s, purpose, facts)?;
+    let flow: Option<serde_json::Value> = match &flow {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::plan_form(s, purpose, facts, flow)?;
     Ok(out)
 }
 
 /// `plan_form`.
 #[pyfunction]
-#[pyo3(name = "plan_form", signature = (s, *, purpose, facts=None))]
+#[pyo3(name = "plan_form", signature = (s, *, purpose, facts=None, flow=None))]
 fn plan_form_py(
     py: Python<'_>,
     s: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_purpose)] purpose: String,
     facts: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] flow: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    plan_form_inner(s, purpose, facts)
+    plan_form_inner(s, purpose, facts, flow)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn page_form_inner(form: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let form: serde_json::Value = crate::pyconv::FromPy::from_py(&form)?;
+    let out = port::page_form(form)?;
+    Ok(out)
+}
+
+/// `page_form`.
+#[pyfunction]
+#[pyo3(name = "page_form", signature = (form))]
+fn page_form_py(py: Python<'_>, form: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    page_form_inner(form)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn with_live_inner(
+    form: Bound<'_, PyAny>,
+    rows: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let form: serde_json::Value = crate::pyconv::FromPy::from_py(&form)?;
+    let rows: serde_json::Value = crate::pyconv::FromPy::from_py(&rows)?;
+    let out = port::with_live(form, rows)?;
+    Ok(out)
+}
+
+/// `with_live`.
+#[pyfunction]
+#[pyo3(name = "with_live", signature = (form, rows))]
+fn with_live_py(
+    py: Python<'_>,
+    form: Bound<'_, PyAny>,
+    rows: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    with_live_inner(form, rows)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -701,23 +790,29 @@ fn edit_form_inner(
     form: Bound<'_, PyAny>,
     ops: Bound<'_, PyAny>,
     kind: String,
+    part: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let form: serde_json::Value = crate::pyconv::FromPy::from_py(&form)?;
     let ops: serde_json::Value = crate::pyconv::FromPy::from_py(&ops)?;
-    let out = port::edit_form(form, ops, kind)?;
+    let part: Option<serde_json::Value> = match &part {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::edit_form(form, ops, kind, part)?;
     Ok(out)
 }
 
 /// `edit_form`.
 #[pyfunction]
-#[pyo3(name = "edit_form", signature = (form, ops, *, kind))]
+#[pyo3(name = "edit_form", signature = (form, ops, *, kind, part=None))]
 fn edit_form_py(
     py: Python<'_>,
     form: Bound<'_, PyAny>,
     ops: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_kind)] kind: String,
+    part: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    edit_form_inner(form, ops, kind)
+    edit_form_inner(form, ops, kind, part)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -751,23 +846,29 @@ fn edit_result_inner(
     form: Bound<'_, PyAny>,
     ops: Bound<'_, PyAny>,
     kind: String,
+    part: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let form: serde_json::Value = crate::pyconv::FromPy::from_py(&form)?;
     let ops: serde_json::Value = crate::pyconv::FromPy::from_py(&ops)?;
-    let out = port::edit_result(form, ops, kind)?;
+    let part: Option<serde_json::Value> = match &part {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::edit_result(form, ops, kind, part)?;
     Ok(out)
 }
 
 /// `edit_result`.
 #[pyfunction]
-#[pyo3(name = "edit_result", signature = (form, ops, *, kind))]
+#[pyo3(name = "edit_result", signature = (form, ops, *, kind, part=None))]
 fn edit_result_py(
     py: Python<'_>,
     form: Bound<'_, PyAny>,
     ops: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_kind)] kind: String,
+    part: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    edit_result_inner(form, ops, kind)
+    edit_result_inner(form, ops, kind, part)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -781,7 +882,11 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::effective_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::place_words_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::plan_line_off_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::plan_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plan_form_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::page_form_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::with_live_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::setting_id_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::finish_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::study_form_py, m)?)?;

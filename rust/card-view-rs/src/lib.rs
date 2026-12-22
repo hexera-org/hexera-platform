@@ -98,6 +98,8 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         const IMPORTED_MODULES: &[&str] = &[
             "meshpipeline.agents.intake",
             "meshpipeline.application",
+            "meshpipeline.application.card_form_edit",
+            "meshpipeline.application.card_part",
             "meshpipeline.contracts",
             "meshpipeline.contracts.engine_text",
             "typing",
@@ -268,6 +270,8 @@ fn error(message: String) -> PyErr {
     const IMPORTED_MODULES: &[&str] = &[
         "meshpipeline.agents.intake",
         "meshpipeline.application",
+        "meshpipeline.application.card_form_edit",
+        "meshpipeline.application.card_part",
         "meshpipeline.contracts",
         "meshpipeline.contracts.engine_text",
         "typing",
@@ -534,6 +538,8 @@ fn live_card_inner(
     extra: Bound<'_, PyAny>,
     missing: Option<Bound<'_, PyAny>>,
     hint: Option<Bound<'_, PyAny>>,
+    live: Option<Bound<'_, PyAny>>,
+    due: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let row: Option<serde_json::Value> = match &row {
         None => None,
@@ -548,21 +554,31 @@ fn live_card_inner(
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::live_card(row, extra, missing, hint)?;
+    let live: Option<serde_json::Value> = match &live {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let due: Option<serde_json::Value> = match &due {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::live_card(row, extra, missing, hint, live, due)?;
     Ok(out)
 }
 
 /// `live_card`.
 #[pyfunction]
-#[pyo3(name = "live_card", signature = (row, extra, missing=None, hint=None))]
+#[pyo3(name = "live_card", signature = (row, extra, missing=None, hint=None, live=None, due=None))]
 fn live_card_py(
     py: Python<'_>,
     row: Option<Bound<'_, PyAny>>,
     extra: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::pyconv::given)] missing: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] hint: Option<Bound<'_, PyAny>>,
+    live: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] due: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    live_card_inner(row, extra, missing, hint)
+    live_card_inner(row, extra, missing, hint, live, due)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }

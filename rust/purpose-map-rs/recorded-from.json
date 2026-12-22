@@ -28,21 +28,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 12652,
-  "cases_hash": "fe1c3766cc5ba347",
+  "cases": 12901,
+  "cases_hash": "21e5bdbacb9285d0",
   "coverage": {
     "lines": 341,
-    "reached": 328,
+    "reached": 333,
     "files": [
       {
         "file": "src/meshpipeline/application/purpose_map.py",
         "lines": 341,
-        "reached": 328,
-        "missed": "475-478, 480-482, 485, 641-643, 670-671"
+        "reached": 333,
+        "missed": "475-478, 480-482, 485"
       }
     ]
   },
-  "generated": 12652,
+  "generated": 12901,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

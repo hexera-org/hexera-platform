@@ -551,10 +551,6 @@ mod py_str {
         one(obj, "fingerprint")
     }
 
-    pub fn one_input_kind(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "input_kind")
-    }
-
     pub fn one_intent_fingerprint(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "intent_fingerprint")
     }
@@ -577,10 +573,6 @@ mod py_str {
 
     pub fn one_reason(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "reason")
-    }
-
-    pub fn one_route(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "route")
     }
 
     pub fn one_selection_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
@@ -729,32 +721,23 @@ fn create_at_py(
 }
 
 fn engineer_payload_inner(
-    route: String,
+    run: Bound<'_, PyAny>,
     domain: String,
-    patches: Option<Bound<'_, PyAny>>,
-    through: bool,
-    input_kind: String,
 ) -> Result<serde_json::Value, String> {
-    let patches: Option<serde_json::Value> = match &patches {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::engineer_payload(route, domain, patches, through, input_kind)?;
+    let run: serde_json::Value = crate::pyconv::FromPy::from_py(&run)?;
+    let out = port::engineer_payload(run, domain)?;
     Ok(out)
 }
 
 /// `engineer_payload`.
 #[pyfunction]
-#[pyo3(name = "engineer_payload", signature = (route, *, domain=String::from(""), patches=None, through=false, input_kind=String::from("")))]
+#[pyo3(name = "engineer_payload", signature = (run, *, domain=String::from("")))]
 fn engineer_payload_py(
     py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_route)] route: String,
+    run: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_domain)] domain: String,
-    patches: Option<Bound<'_, PyAny>>,
-    through: bool,
-    #[pyo3(from_py_with = crate::py_str::one_input_kind)] input_kind: String,
 ) -> PyResult<Py<PyAny>> {
-    engineer_payload_inner(route, domain, patches, through, input_kind)
+    engineer_payload_inner(run, domain)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }

@@ -73,7 +73,7 @@
         },
         {
           "name": "log",
-          "ts_type": "Record<string, unknown>[]",
+          "ts_type": "Record<string, unknown> | undefined",
           "optional": false,
           "rest": false,
           "keyword_only": true
@@ -90,6 +90,30 @@
           "ts_type": "string",
           "optional": false,
           "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "live",
+          "ts_type": "Record<string, unknown>[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "part",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "holds",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
           "keyword_only": true
         }
       ],

@@ -1,27 +1,27 @@
 //! The Rust port of `src/meshpipeline/application/engineer_owner.py`: who owns the part - Opus or an older route -
 //! and the order in which the card's Proceed is held back, given what engineer_chat.py and card_press.py read: the
 //! session's columns as a dict, the geometry source row's `suffix_hint` / `original_filename` (None: no upload), the
-//! stage's settled shell-or-solid choice and its `(mesh_as, settled)` pair. The helpers the original calls are read
-//! from their own ports (purpose-map-rs `opus_route_data`, intake-formats-rs, engineer-state-rs
-//! `through_confirmed_data`); `fea_driver.applies` and `cfd_engineer.applies` / `engineer_upload` on the state the
-//! original builds are spelled out here. Chat text may hold a lone surrogate (half an emoji): a value turned into
-//! text is carried through `turn_rs::port::carry`, and the messages go to purpose-map-rs as the bindings sent them.
+//! stage's settled shell-or-solid choice and its `(mesh_as, settled)` pair; the session's "analysis" is what the plan's
+//! one record says the part is meshed for. The helpers the original calls are read from their own ports (purpose-map-rs
+//! `opus_route_data` / `set_route_of_data`, intake-formats-rs); `fea_driver.applies`, `cfd_engineer.applies` /
+//! `engineer_upload` / `internal_flow` on the state the original builds and `plan_record.RUN_PURPOSE` are spelled out
+//! here. Chat text may hold a lone surrogate (half an emoji): a value turned into text is carried through
+//! `turn_rs::port::carry`, and the messages go to purpose-map-rs as the bindings sent them.
 
 #![forbid(unsafe_code)]
 
 use card_rules_rs::port::APPROVED;
 use card_view_rs::port::{
-    OPENINGS_FIRST, OPUS_ANSWERING, READING_FIRST, RUN_GOING, STUDY_GOING, UNIT_FIRST, UNIT_TO_OPUS,
+    OPUS_ANSWERING, OPUS_MISSED, READING_FIRST, RUN_GOING, STUDY_GOING, UNIT_FIRST, UNIT_TO_OPUS,
 };
 use display_names_rs::port::{lower, py_space};
-use engineer_state_rs::port::through_confirmed_data;
 use ground_plane_rs::port::{iterate, type_name};
 use intake_formats_rs::port::{accepts, generic_check, is_cad, is_surface};
-use purpose_map_rs::port::opus_route_data;
+use purpose_map_rs::port::{opus_route_data, set_route_of_data};
 use serde_json::{Value, json};
 use turn_rs::port::carry::{answer, unlone};
 use turn_rs::port::dicts::items_of;
-use turn_rs::port::{at, equal, lone, py_str};
+use turn_rs::port::{at, equal, lone, number, py_int, py_str};
 use vocabulary_rs::port::truthy;
 
 type R<T> = Result<T, String>;
@@ -35,6 +35,12 @@ const OPUS_CFD: &str = "cfd";
 const OPUS_NOT: &str = "off";
 const ROUTE_FLOW: &str = "flow";
 const MESH_SOLID: &str = "solid";
+/// `plan_record.RUN_PURPOSE`: the run's purpose of each analysis the record holds (a flow not said yet has none).
+const RUN_PURPOSE: [(&str, &str); 3] = [
+    ("fea", "structural"),
+    ("external_cfd", "external_cfd"),
+    ("internal_cfd", "internal_cfd"),
+];
 /// The stage's choices that are not a solid.
 const SHELL_KINDS: [&str; 2] = ["shell", "mixed"];
 
@@ -124,22 +130,56 @@ fn path_suffix(name: &str) -> &str {
 
 // ------------------------------------------------------------------------------------------------ the helpers read
 
-/// `pm.opus_route(list(session.get("messages") or []))`: (its kind, the reading's route, its topology).
-fn opus_route(session: &Value) -> R<(String, String, String)> {
-    // (purpose-map-rs reads a lone surrogate as its carried stand-in)
-    let got = opus_route_data(unlone(Value::Array(listed(&get(session, "messages")?)?))?)?;
+/// `route_read_data`: `pm.set_route_of` of the session's "analysis" once it is set, else
+/// `pm.opus_route(list(session.get("messages") or []))` - (its kind, the reading as its fields).
+fn route_read(session: &Value) -> R<(String, Value)> {
+    let to = text(&get(session, "analysis")?)?;
+    let got = if to.is_empty() {
+        // (purpose-map-rs reads a lone surrogate as its carried stand-in)
+        opus_route_data(unlone(Value::Array(listed(&get(session, "messages")?)?))?)?
+    } else {
+        set_route_of_data(to)?
+    };
     let pair = got
         .get("$tuple")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let field = |k: &str| {
-        pair.get(1)
-            .and_then(|r| r.get(k))
-            .map_or(Ok(String::new()), text)
-    };
     let kind = pair.first().map_or(Ok(String::new()), text)?;
-    Ok((kind, field("route")?, field("topology")?))
+    Ok((kind, pair.get(1).cloned().unwrap_or_default()))
+}
+
+/// A field of a reading (`reading.route`, `reading.topology`): a str.
+fn field(reading: &Value, key: &str) -> R<String> {
+    reading.get(key).map_or(Ok(String::new()), text)
+}
+
+/// Port of `route_read_fields`: what the part is meshed for, as `purpose_map.opus_route` says it - its kind and the
+/// reading as its fields.
+pub fn route_read_fields(session: Value) -> Result<Value, String> {
+    let (kind, reading) = route_read(&session).map_err(answer_err)?;
+    answer(Ok(json!({ "$tuple": [kind, reading] })))
+}
+
+/// `route_state_data`: the purpose and dimensionality the part is on - the record's, else the session's own columns.
+fn route_state(session: &Value) -> R<(Value, Value)> {
+    let to = text(&get(session, "analysis")?)?;
+    if let Some((_, purpose)) = RUN_PURPOSE.iter().find(|(key, _)| *key == to) {
+        return Ok((json!(purpose), json!("3D")));
+    }
+    let or_empty = |v: Value| if truthy(&v) { v } else { json!("") };
+    Ok((
+        or_empty(get(session, "purpose")?),
+        or_empty(get(session, "dimensionality")?),
+    ))
+}
+
+/// Port of `route_state_data`.
+pub fn route_state_data(session: Value) -> Result<Value, String> {
+    let got = route_state(&session).map(
+        |(purpose, dimensionality)| json!({"purpose": purpose, "dimensionality": dimensionality}),
+    );
+    answer(got)
 }
 
 /// `str(s.get(...) or "").strip().upper() == "2D"`.
@@ -208,7 +248,12 @@ fn owns(session: &Value, source: &Option<Value>, choice: &Value, settled: &Value
 }
 
 /// Port of `owns_data`.
-pub fn owns_data(session: Value, source: Option<Value>, choice: Value, settled: Value) -> R<bool> {
+pub fn owns_data(
+    session: Value,
+    source: Option<Value>,
+    choice: Value,
+    settled: Value,
+) -> Result<bool, String> {
     match owns(&session, &source, &choice, &settled) {
         Ok(mine) => Ok(mine),
         Err(_) => {
@@ -230,7 +275,7 @@ fn unknown_owner(session: &Value, source: &Option<Value>) -> bool {
 }
 
 /// Port of `unknown_owner_data`.
-pub fn unknown_owner_data(session: Value, source: Option<Value>) -> R<bool> {
+pub fn unknown_owner_data(session: Value, source: Option<Value>) -> Result<bool, String> {
     Ok(unknown_owner(&session, &source))
 }
 
@@ -258,12 +303,12 @@ pub fn applies_data(
     source: Option<Value>,
     choice: Value,
     settled: Value,
-) -> R<bool> {
+) -> Result<bool, String> {
     applies(&session, &source, &choice, &settled).map_err(answer_err)
 }
 
 fn handed_off(session: &Value, settled: &Value) -> R<bool> {
-    if opus_route(session)?.0 != OPUS_NOT {
+    if route_read(session)?.0 != OPUS_NOT {
         return Ok(false);
     }
     let (mesh_as, settled) = unpack2(settled)?;
@@ -271,7 +316,7 @@ fn handed_off(session: &Value, settled: &Value) -> R<bool> {
 }
 
 /// Port of `handed_off_data`.
-pub fn handed_off_data(session: Value, settled: Value) -> R<bool> {
+pub fn handed_off_data(session: Value, settled: Value) -> Result<bool, String> {
     handed_off(&session, &settled).map_err(answer_err)
 }
 
@@ -279,14 +324,13 @@ fn solid_path(session: &Value, choice: &Value) -> R<bool> {
     if session.is_null() || !truthy(&get(session, "id")?) {
         return Ok(false);
     }
-    let purpose = get(session, "purpose")?;
-    let dimensionality = get(session, "dimensionality")?;
+    let (purpose, dimensionality) = route_state(session)?;
     listed(&get(session, "intake_patches")?)?;
     Ok(fea_applies(&purpose, &dimensionality)? && stage_says(choice))
 }
 
 /// Port of `solid_path_data`.
-pub fn solid_path_data(session: Value, choice: Value) -> R<bool> {
+pub fn solid_path_data(session: Value, choice: Value) -> Result<bool, String> {
     solid_path(&session, &choice).map_err(answer_err)
 }
 
@@ -294,26 +338,31 @@ fn cfd_path(session: &Value, source: &Option<Value>) -> R<bool> {
     if session.is_null() || !truthy(&get(session, "id")?) {
         return Ok(false);
     }
-    let applies = cfd_applies(&get(session, "purpose")?, &get(session, "dimensionality")?)?;
+    let (purpose, dimensionality) = route_state(session)?;
+    let applies = cfd_applies(&purpose, &dimensionality)?;
     Ok(applies && engineer_upload(&reference(source)?)?)
 }
 
 /// Port of `cfd_path_data`.
-pub fn cfd_path_data(session: Value, source: Option<Value>) -> R<bool> {
+pub fn cfd_path_data(session: Value, source: Option<Value>) -> Result<bool, String> {
     cfd_path(&session, &source).map_err(answer_err)
 }
 
-fn early_through(session: &Value) -> R<bool> {
-    if session.is_null() || !stripped(&get(session, "purpose")?)?.is_empty() {
+/// Port of `flow_through_data`: the flow goes through the part - as it is set, else as the session's last plan was
+/// (`cfd_engineer.internal_flow` of its purpose alone). Never raises.
+pub fn flow_through_data(session: Value) -> Result<bool, String> {
+    if session.is_null() {
         return Ok(false);
     }
-    Ok(opus_route(session)
-        .is_ok_and(|(_, route, topology)| route == ROUTE_FLOW && topology == "internal"))
-}
-
-/// Port of `early_through_data`.
-pub fn early_through_data(session: Value) -> R<bool> {
-    early_through(&session).map_err(answer_err)
+    let through = || -> R<bool> {
+        let (_, reading) = route_read(&session)?;
+        let route = field(&reading, "route")?;
+        if !route.is_empty() {
+            return Ok(route == ROUTE_FLOW && field(&reading, "topology")? == "internal");
+        }
+        Ok(stripped(&get(&session, "purpose")?)? == "internal_cfd")
+    };
+    Ok(through().unwrap_or(false))
 }
 
 /// Port of `purpose_of_data`.
@@ -322,7 +371,7 @@ pub fn purpose_of_data(
     source: Option<Value>,
     choice: Value,
     settled: Value,
-) -> R<String> {
+) -> Result<String, String> {
     let early = early_route(&session, &source, &choice, &settled).unwrap_or(None);
     let cfd = match early {
         Some(early) => early == EARLY_CFD,
@@ -337,7 +386,7 @@ fn generic(source: &Option<Value>) -> R<bool> {
 }
 
 /// Port of `generic_upload`.
-pub fn generic_upload(source: Option<Value>) -> R<bool> {
+pub fn generic_upload(source: Option<Value>) -> Result<bool, String> {
     generic(&source).map_err(answer_err)
 }
 
@@ -346,7 +395,7 @@ fn stage_says(choice: &Value) -> bool {
 }
 
 /// Port of `stage_says_solid`.
-pub fn stage_says_solid(choice: Value) -> R<bool> {
+pub fn stage_says_solid(choice: Value) -> Result<bool, String> {
     Ok(stage_says(&choice))
 }
 
@@ -362,7 +411,8 @@ fn early_route(
     if source.is_none() || !generic(source)? || applies(session, source, choice, settled)? {
         return Ok(None);
     }
-    let (kind, route, _) = opus_route(session)?;
+    let (kind, reading) = route_read(session)?;
+    let route = field(&reading, "route")?;
     if kind == OPUS_NOT {
         return Ok(None);
     }
@@ -391,29 +441,9 @@ pub fn early_route_data(
     source: Option<Value>,
     choice: Value,
     settled: Value,
-) -> R<Option<String>> {
+) -> Result<Option<String>, String> {
     let got = early_route(&session, &source, &choice, &settled).map_err(answer_err)?;
     Ok(got.map(str::to_owned))
-}
-
-/// Port of `openings_due_data`.
-pub fn openings_due_data(
-    session: Value,
-    source: Option<Value>,
-    choice: Value,
-    settled: Value,
-) -> R<bool> {
-    let due = || -> R<bool> {
-        Ok(
-            early_route(&session, &source, &choice, &settled)? == Some(EARLY_CFD)
-                && early_through(&session)?
-                && !through_confirmed_data(
-                    get(&session, "intake_patches")?,
-                    get(&session, "input_kind")?,
-                )?,
-        )
-    };
-    Ok(due().unwrap_or(false))
 }
 
 // ------------------------------------------------------------------------------------------ what the card lacks
@@ -483,6 +513,20 @@ fn say(text: &str) -> R<Value> {
     Ok(json!({ "say": text }))
 }
 
+/// `a > x` for a float `x`: a number exactly by value (a bool is one), Python's TypeError for anything else.
+fn greater(a: &Value, x: f64) -> R<bool> {
+    match ty(a) {
+        "float" => Ok(number(a)? > x),
+        "int" | "bool" if x.is_nan() => Ok(false),
+        "int" | "bool" if x.is_infinite() => Ok(x < 0.0),
+        // (an int is above a float when it is above the float's floor)
+        "int" | "bool" => Ok(py_int(a)? > py_int(&json!(x.floor()))?),
+        kind => Err(format!(
+            "TypeError: '>' not supported between instances of '{kind}' and 'float'"
+        )),
+    }
+}
+
 fn decide(row: &Option<Value>, facts: &Value) -> R<Value> {
     macro_rules! read {
         ($key:literal) => {
@@ -500,16 +544,29 @@ fn decide(row: &Option<Value>, facts: &Value) -> R<Value> {
     }
     let kind = get(row, "kind")?;
     let opus = read!("opus");
-    if truthy(&opus) && truthy(&read!("answering")) {
-        return say(OPUS_ANSWERING);
+    if truthy(&opus) {
+        if truthy(&read!("answering")) {
+            return say(OPUS_ANSWERING);
+        }
+        let missed = read!("missed");
+        let at = get(row, "at")?;
+        let at = if truthy(&at) {
+            number(&unlone(at)?)?
+        } else {
+            0.0
+        };
+        if greater(&missed, at)? {
+            return say(OPUS_MISSED);
+        }
     }
     if among(&kind, &["plan", "study", "family"]) {
         let reading = read!("reading");
         if !reading.is_null() && equal(&item(&reading, "state")?, &json!("running")) {
             return say(READING_FIRST);
         }
-        if truthy(&read!("openings")) {
-            return say(OPENINGS_FIRST);
+        let lacks = read!("lacks");
+        if truthy(&lacks) {
+            return Ok(json!({ "say": lacks }));
         }
     }
     if !among(&kind, &["plan", "change"]) {
@@ -534,7 +591,7 @@ fn decide(row: &Option<Value>, facts: &Value) -> R<Value> {
 }
 
 /// Port of `missing_of`: `{"say": text}` once decided, `{"read": fact}` for the next fact it needs.
-pub fn missing_of(row: Option<Value>, facts: Value) -> R<Value> {
+pub fn missing_of(row: Option<Value>, facts: Value) -> Result<Value, String> {
     answer(decide(&row, &facts))
 }
 
@@ -595,7 +652,7 @@ mod tests {
             Ok(json!({"read": "opus"}))
         );
         let facts =
-            json!({"opus": false, "reading": null, "openings": false, "run": false, "study": "S"});
+            json!({"opus": false, "reading": null, "lacks": "", "run": false, "study": "S"});
         let said = missing_of(row, facts).unwrap();
         assert_eq!(said["say"], json!(STUDY_GOING.replace("{name}", "S")));
     }

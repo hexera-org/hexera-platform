@@ -1,16 +1,12 @@
 {
   "unit": "src/meshpipeline/agents/intake/message_runs.py",
-  "files": 14,
-  "fingerprint": "d9c45a87012ef336",
+  "files": 10,
+  "fingerprint": "ed095488ac60879d",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
-    "src/meshpipeline/agents/intake/approval.py": "45672016de20439008fcc3a70d884f8742b8f0ab7e1e981f3eda074f7cb91f73",
-    "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
-    "src/meshpipeline/agents/intake/message_runs.py": "6c1dc622d34258f9875067222e5c38e6b2161d4b193aa1c7d6e1447f810fdeca",
-    "src/meshpipeline/agents/intake/question.py": "33dc5d3680968aff46aab716022337f17b47ecf983d85fd57081959d5f3771b9",
-    "src/meshpipeline/agents/intake/vocabulary.py": "d0a230b9a0b4892d330ae7913ea1b78b615ed1f025fdba31b3a14e281e0e1d95",
+    "src/meshpipeline/agents/intake/message_runs.py": "98f6cd3c6675be3bb5b1cb9ffe0d838b8c3762abf600073c263e4487594cf207",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
@@ -35,21 +31,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 1143,
-  "cases_hash": "bedec114266d3304",
+  "cases": 1168,
+  "cases_hash": "e52653c21c814138",
   "coverage": {
-    "lines": 48,
-    "reached": 48,
+    "lines": 44,
+    "reached": 44,
     "files": [
       {
         "file": "src/meshpipeline/agents/intake/message_runs.py",
-        "lines": 48,
-        "reached": 48,
+        "lines": 44,
+        "reached": 44,
         "missed": ""
       }
     ]
   },
-  "generated": 1143,
+  "generated": 1168,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -58,10 +54,6 @@
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/agents/__init__.py",
     "src/meshpipeline/agents/intake/__init__.py",
-    "src/meshpipeline/agents/intake/approval.py",
-    "src/meshpipeline/agents/intake/consent.py",
-    "src/meshpipeline/agents/intake/question.py",
-    "src/meshpipeline/agents/intake/vocabulary.py",
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/user_notes.py",
     "src/meshpipeline/engineer/__init__.py",

@@ -124,24 +124,6 @@
       "is_generator": false,
       "type_params": [],
       "uses_instanceof": false
-    },
-    {
-      "name": "intake_submission",
-      "file": "src/meshpipeline/agents/intake/message_runs.py",
-      "line": 74,
-      "params": [
-        {
-          "name": "approval",
-          "ts_type": "dict | undefined",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
     }
   ],
   "classes": [],

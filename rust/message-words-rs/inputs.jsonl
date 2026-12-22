@@ -45,179 +45,63 @@
 {"fn": "words_owed_an_answer", "args": ["ok go"], "kwargs": {}}
 {"fn": "words_owed_an_answer", "args": ["continue please"], "kwargs": {}}
 {"fn": "fea_words", "args": [[]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[]], "kwargs": {}}
-{"fn": "route_said", "args": [[]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "I need a mesh of this bracket"}, {"role": "assistant", "content": "What are you meshing this for?"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "I need a mesh of this bracket"}, {"role": "assistant", "content": "What are you meshing this for?"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "I need a mesh of this bracket"}, {"role": "assistant", "content": "What are you meshing this for?"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "I need a mesh of this bracket"}, {"role": "assistant", "content": "What are you meshing this for?"}, {"role": "user", "content": "static stress under a bolt load"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "I need a mesh of this bracket"}, {"role": "assistant", "content": "What are you meshing this for?"}, {"role": "user", "content": "static stress under a bolt load"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "I need a mesh of this bracket"}, {"role": "assistant", "content": "What are you meshing this for?"}, {"role": "user", "content": "static stress under a bolt load"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them."}, {"role": "user", "content": "CFD, air flowing around the car at 30 m/s"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them."}, {"role": "user", "content": "CFD, air flowing around the car at 30 m/s"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them."}, {"role": "user", "content": "CFD, air flowing around the car at 30 m/s"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "  Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them.\n"}, {"role": "user", "content": "external aero"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "  Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them.\n"}, {"role": "user", "content": "external aero"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "  Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them.\n"}, {"role": "user", "content": "external aero"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "Is this about a fluid flowing through or around the part (CFD), or about the part's own strength, stress or vibration (FEA)?"}, {"role": "user", "content": "the fluid goes round the part"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "Is this about a fluid flowing through or around the part (CFD), or about the part's own strength, stress or vibration (FEA)?"}, {"role": "user", "content": "the fluid goes round the part"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "Is this about a fluid flowing through or around the part (CFD), or about the part's own strength, stress or vibration (FEA)?"}, {"role": "user", "content": "the fluid goes round the part"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "Thanks for the file.\n\nIs this about cooling something with air or liquid, or about heat moving through a solid part?"}, {"role": "user", "content": "cooling with air"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "Thanks for the file.\n\nIs this about cooling something with air or liquid, or about heat moving through a solid part?"}, {"role": "user", "content": "cooling with air"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "Thanks for the file.\n\nIs this about cooling something with air or liquid, or about heat moving through a solid part?"}, {"role": "user", "content": "cooling with air"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "Thanks.\nIs this about cooling something with air or liquid, or about heat moving through a solid part?"}, {"role": "user", "content": "cooling with air"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "Thanks.\nIs this about cooling something with air or liquid, or about heat moving through a solid part?"}, {"role": "user", "content": "cooling with air"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "Thanks.\nIs this about cooling something with air or liquid, or about heat moving through a solid part?"}, {"role": "user", "content": "cooling with air"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "Static stress"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "Static stress"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "Static stress"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "The plan: 2 mm tets.\n\nWhat will you analyze?"}, {"role": "user", "content": "Buckling (coming soon)"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "The plan: 2 mm tets.\n\nWhat will you analyze?"}, {"role": "user", "content": "Buckling (coming soon)"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "The plan: 2 mm tets.\n\nWhat will you analyze?"}, {"role": "user", "content": "Buckling (coming soon)"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "Check again"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "Check again"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "Check again"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it.  "}, {"role": "user", "content": "check  again"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it.  "}, {"role": "user", "content": "check  again"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it.  "}, {"role": "user", "content": "check  again"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "CARRY ON WITHOUT THE PART CHECK"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "CARRY ON WITHOUT THE PART CHECK"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "CARRY ON WITHOUT THE PART CHECK"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "carry on without it"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "carry on without it"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "carry on without it"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "check it once more please"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "check it once more please"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "check it once more please"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is a solid body (a car), input_kind body-surface; the fluid flows around it."}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part): done."}, {"role": "user", "content": "now do a stress analysis"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is a solid body (a car), input_kind body-surface; the fluid flows around it."}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part): done."}, {"role": "user", "content": "now do a stress analysis"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is a solid body (a car), input_kind body-surface; the fluid flows around it."}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part): done."}, {"role": "user", "content": "now do a stress analysis"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}, {"role": "user", "content": "make the mesh finer"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}, {"role": "user", "content": "make the mesh finer"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}, {"role": "user", "content": "make the mesh finer"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "Plan ready."}, {"role": "user", "content": "actually it is CFD"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "Plan ready."}, {"role": "user", "content": "actually it is CFD"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "Plan ready."}, {"role": "user", "content": "actually it is CFD"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the fluid volume itself, input_kind fluid-domain."}, {"role": "user", "content": "go"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the fluid volume itself, input_kind fluid-domain."}, {"role": "user", "content": "go"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the fluid volume itself, input_kind fluid-domain."}, {"role": "user", "content": "go"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the thermal model (server rack), input_kind solid-assembly, for a conjugate heat-transfer solve."}, {"role": "user", "content": "ok"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the thermal model (server rack), input_kind solid-assembly, for a conjugate heat-transfer solve."}, {"role": "user", "content": "ok"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the thermal model (server rack), input_kind solid-assembly, for a conjugate heat-transfer solve."}, {"role": "user", "content": "ok"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is a solid body (a car), input_kind body-surface; the fluid flows around it."}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is a solid body (a car), input_kind body-surface; the fluid flows around it."}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is a solid body (a car), input_kind body-surface; the fluid flows around it."}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "user", "content": "go on"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "user", "content": "go on"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "user", "content": "go on"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part): done."}, {"role": "user", "content": "ok"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part): done."}, {"role": "user", "content": "ok"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "GEOMETRY CHECK (drawing your part): done."}, {"role": "user", "content": "ok"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "  GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "  GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "  GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "I confirmed the geometry check. Go on."}, {"role": "assistant", "content": "Here is the plan."}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "I confirmed the geometry check. Go on."}, {"role": "assistant", "content": "Here is the plan."}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "I confirmed the geometry check. Go on."}, {"role": "assistant", "content": "Here is the plan."}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "What are you meshing this for?"}, "junk", null, {"role": "user", "content": "for CFD"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "What are you meshing this for?"}, "junk", null, {"role": "user", "content": "for CFD"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "What are you meshing this for?"}, "junk", null, {"role": "user", "content": "for CFD"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant"}, {"role": "user", "content": "x"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant"}, {"role": "user", "content": "x"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant"}, {"role": "user", "content": "x"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": 5}, {"role": "user", "content": "y"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": 5}, {"role": "user", "content": "y"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": 5}, {"role": "user", "content": "y"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": null}, {"role": "user", "content": "ok"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": null}, {"role": "user", "content": "ok"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": null}, {"role": "user", "content": "ok"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "Which hole? Click it on the part."}, {"role": "user", "content": "the left one"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "Which hole? Click it on the part."}, {"role": "user", "content": "the left one"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "Which hole? Click it on the part."}, {"role": "user", "content": "the left one"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "external_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "internal_cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "cfd", "dimensionality_set": "2D", "opus_off": true}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "mesh this part"}, {"role": "assistant", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "CFD please"}, {"role": "assistant", "content": "ok"}, {"role": "user", "content": "around it", "analysis_set": "external_cfd"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "CFD please"}, {"role": "assistant", "content": "ok"}, {"role": "user", "content": "around it", "analysis_set": "external_cfd"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "CFD please"}, {"role": "assistant", "content": "ok"}, {"role": "user", "content": "around it", "analysis_set": "external_cfd"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "FEA"}, {"role": "assistant", "content": "ok"}, {"role": "user", "content": "static", "analysis_set": "fea"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "FEA"}, {"role": "assistant", "content": "ok"}, {"role": "user", "content": "static", "analysis_set": "fea"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "FEA"}, {"role": "assistant", "content": "ok"}, {"role": "user", "content": "static", "analysis_set": "fea"}]], "kwargs": {}}
 {"fn": "typed_purpose_answer", "args": ["Check again", [{"role": "user", "content": "Check again"}]], "kwargs": {}}
 {"fn": "typed_purpose_answer", "args": ["for CFD", [{"role": "user", "content": "hi"}, {"role": "user", "content": "for CFD"}]], "kwargs": {}}
 {"fn": "typed_purpose_answer", "args": ["static stress", [{"role": "user", "content": "hi"}, {"role": "user", "content": "static stress"}]], "kwargs": {}}
@@ -834,32 +718,14 @@
 {"fn": "ours", "args": [null, [{"role": "assistant", "content": "The part check did not finish. Check it again, or carry on without it."}, {"role": "user", "content": "x"}]], "kwargs": {}}
 {"fn": "ours", "args": ["Check again", {"$utf16": [55357]}], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": "stress"}, {"role": "user", "content": {"$utf16": [55357]}}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": "stress"}, {"role": "user", "content": {"$utf16": [55357]}}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": "stress"}, {"role": "user", "content": {"$utf16": [55357]}}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": {"$utf16": [70, 69, 65, 55357]}}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": {"$utf16": [70, 69, 65, 55357]}}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": {"$utf16": [70, 69, 65, 55357]}}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": {"$utf16": [67, 70, 68, 32, 97, 114, 111, 117, 110, 100, 32, 116, 104, 101, 32, 99, 97, 114, 32, 55357]}}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": {"$utf16": [67, 70, 68, 32, 97, 114, 111, 117, 110, 100, 32, 116, 104, 101, 32, 99, 97, 114, 32, 55357]}}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": {"$utf16": [67, 70, 68, 32, 97, 114, 111, 117, 110, 100, 32, 116, 104, 101, 32, 99, 97, 114, 32, 55357]}}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": {"$utf16": [55357]}}, {"role": "assistant", "content": {"$utf16": [55357]}}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": {"$utf16": [55357]}}, {"role": "assistant", "content": {"$utf16": [55357]}}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": {"$utf16": [55357]}}, {"role": "assistant", "content": {"$utf16": [55357]}}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": {"$utf16": [71, 69, 79, 77, 69, 84, 82, 89, 32, 67, 72, 69, 67, 75, 32, 40, 99, 111, 110, 102, 105, 114, 109, 101, 100, 32, 98, 121, 32, 116, 104, 101, 32, 117, 115, 101, 114, 41, 58, 32, 116, 104, 101, 32, 102, 105, 108, 101, 32, 105, 115, 32, 97, 32, 115, 111, 108, 105, 100, 32, 98, 111, 100, 121, 32, 40, 97, 32, 99, 97, 114, 41, 44, 32, 105, 110, 112, 117, 116, 95, 107, 105, 110, 100, 32, 98, 111, 100, 121, 45, 115, 117, 114, 102, 97, 99, 101, 59, 32, 116, 104, 101, 32, 102, 108, 117, 105, 100, 32, 102, 108, 111, 119, 115, 32, 97, 114, 111, 117, 110, 100, 32, 105, 116, 46, 55357]}}, {"role": "user", "content": {"$utf16": [120, 55357]}}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": {"$utf16": [71, 69, 79, 77, 69, 84, 82, 89, 32, 67, 72, 69, 67, 75, 32, 40, 99, 111, 110, 102, 105, 114, 109, 101, 100, 32, 98, 121, 32, 116, 104, 101, 32, 117, 115, 101, 114, 41, 58, 32, 116, 104, 101, 32, 102, 105, 108, 101, 32, 105, 115, 32, 97, 32, 115, 111, 108, 105, 100, 32, 98, 111, 100, 121, 32, 40, 97, 32, 99, 97, 114, 41, 44, 32, 105, 110, 112, 117, 116, 95, 107, 105, 110, 100, 32, 98, 111, 100, 121, 45, 115, 117, 114, 102, 97, 99, 101, 59, 32, 116, 104, 101, 32, 102, 108, 117, 105, 100, 32, 102, 108, 111, 119, 115, 32, 97, 114, 111, 117, 110, 100, 32, 105, 116, 46, 55357]}}, {"role": "user", "content": {"$utf16": [120, 55357]}}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": {"$utf16": [71, 69, 79, 77, 69, 84, 82, 89, 32, 67, 72, 69, 67, 75, 32, 40, 99, 111, 110, 102, 105, 114, 109, 101, 100, 32, 98, 121, 32, 116, 104, 101, 32, 117, 115, 101, 114, 41, 58, 32, 116, 104, 101, 32, 102, 105, 108, 101, 32, 105, 115, 32, 97, 32, 115, 111, 108, 105, 100, 32, 98, 111, 100, 121, 32, 40, 97, 32, 99, 97, 114, 41, 44, 32, 105, 110, 112, 117, 116, 95, 107, 105, 110, 100, 32, 98, 111, 100, 121, 45, 115, 117, 114, 102, 97, 99, 101, 59, 32, 116, 104, 101, 32, 102, 108, 117, 105, 100, 32, 102, 108, 111, 119, 115, 32, 97, 114, 111, 117, 110, 100, 32, 105, 116, 46, 55357]}}, {"role": "user", "content": {"$utf16": [120, 55357]}}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": {"$utf16": [71, 69, 79, 77, 69, 84, 82, 89, 32, 67, 72, 69, 67, 75, 32, 40, 99, 111, 110, 102, 105, 114, 109, 101, 100, 32, 98, 121, 32, 116, 104, 101, 32, 117, 115, 101, 114, 41, 58, 32, 97, 32, 115, 111, 108, 105, 100, 32, 112, 97, 114, 116, 32, 102, 111, 114, 32, 115, 116, 114, 117, 99, 116, 117, 114, 97, 108, 32, 97, 110, 97, 108, 121, 115, 105, 115, 32, 40, 70, 69, 65, 41, 32, 40, 98, 114, 97, 99, 107, 101, 116, 32, 111, 110, 32, 112, 108, 97, 116, 101, 41, 44, 32, 105, 110, 112, 117, 116, 95, 107, 105, 110, 100, 32, 115, 111, 108, 105, 100, 45, 98, 111, 100, 121, 46, 32, 55357]}}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": {"$utf16": [71, 69, 79, 77, 69, 84, 82, 89, 32, 67, 72, 69, 67, 75, 32, 40, 99, 111, 110, 102, 105, 114, 109, 101, 100, 32, 98, 121, 32, 116, 104, 101, 32, 117, 115, 101, 114, 41, 58, 32, 97, 32, 115, 111, 108, 105, 100, 32, 112, 97, 114, 116, 32, 102, 111, 114, 32, 115, 116, 114, 117, 99, 116, 117, 114, 97, 108, 32, 97, 110, 97, 108, 121, 115, 105, 115, 32, 40, 70, 69, 65, 41, 32, 40, 98, 114, 97, 99, 107, 101, 116, 32, 111, 110, 32, 112, 108, 97, 116, 101, 41, 44, 32, 105, 110, 112, 117, 116, 95, 107, 105, 110, 100, 32, 115, 111, 108, 105, 100, 45, 98, 111, 100, 121, 46, 32, 55357]}}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": {"$utf16": [71, 69, 79, 77, 69, 84, 82, 89, 32, 67, 72, 69, 67, 75, 32, 40, 99, 111, 110, 102, 105, 114, 109, 101, 100, 32, 98, 121, 32, 116, 104, 101, 32, 117, 115, 101, 114, 41, 58, 32, 97, 32, 115, 111, 108, 105, 100, 32, 112, 97, 114, 116, 32, 102, 111, 114, 32, 115, 116, 114, 117, 99, 116, 117, 114, 97, 108, 32, 97, 110, 97, 108, 121, 115, 105, 115, 32, 40, 70, 69, 65, 41, 32, 40, 98, 114, 97, 99, 107, 101, 116, 32, 111, 110, 32, 112, 108, 97, 116, 101, 41, 44, 32, 105, 110, 112, 117, 116, 95, 107, 105, 110, 100, 32, 115, 111, 108, 105, 100, 45, 98, 111, 100, 121, 46, 32, 55357]}}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}, {"role": "user", "content": {"$utf16": [116, 104, 101, 110, 32, 55357]}}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}, {"role": "user", "content": {"$utf16": [116, 104, 101, 110, 32, 55357]}}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall; the fluid flows through it."}, {"role": "user", "content": {"$utf16": [116, 104, 101, 110, 32, 55357]}}]], "kwargs": {}}
 {"fn": "fea_words", "args": [[{"role": "user", "content": {"$utf16": [109, 101, 115, 104, 32, 55357]}, "analysis_set": "fea"}]], "kwargs": {}}
-{"fn": "route_said", "args": [[{"role": "user", "content": {"$utf16": [109, 101, 115, 104, 32, 55357]}, "analysis_set": "fea"}]], "kwargs": {}}
-{"fn": "declared_analysis", "args": [[{"role": "user", "content": {"$utf16": [109, 101, 115, 104, 32, 55357]}, "analysis_set": "fea"}]], "kwargs": {}}
 {"fn": "fea_words", "args": [{"$utf16": [55357]}], "kwargs": {}}
-{"fn": "route_said", "args": [{"$utf16": [55357]}], "kwargs": {}}
-{"fn": "declared_analysis", "args": [{"$utf16": [55357]}], "kwargs": {}}
 {"fn": "plan_line", "args": [[{"role": "user", "content": {"$utf16": [114, 101, 112, 97, 105, 114, 32, 116, 104, 105, 115, 32, 83, 84, 69, 80, 32, 55357]}}], {"payload": {"purpose": "repair", "request_txt": {"$utf16": [55357]}}}], "kwargs": {}}
 {"fn": "plan_line", "args": [[{"role": "user", "content": {"$utf16": [55357]}}], {"payload": {"purpose": "external_cfd", "mesh_engine": {"$utf16": [115, 110, 97, 112, 112, 121, 55357]}}}], "kwargs": {}}
 {"fn": "plan_line", "args": [{"$utf16": [55357]}, null], "kwargs": {}}
@@ -868,3 +734,562 @@
 {"fn": "asks_since_run", "args": [{"$utf16": [55357, 97, 98, 99]}], "kwargs": {}}
 {"fn": "words_owed_an_answer", "args": [[{"$utf16": [55357]}]], "kwargs": {}}
 {"fn": "typed_purpose_answer", "args": [["flow", {"$utf16": [55357]}], [{"role": "assistant", "content": "What are you meshing this for?"}, {"role": "user", "content": "x"}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], "x", {"a": {"b": "C"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["abc?", [0]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [": x", []], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, "x."]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["A", 1], 0]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2", [true, {"a": "b"}, {}]], "kwargs": {}}
+{"fn": "ours", "args": ["for a stress check", [{"role": "user", "content": "mesh this part"}, {"role": "ASSISTANT", "content": "What is it for?"}, {"role": "user", "content": "for a stress check", "analysis_set": "fea"}]], "kwargs": {}}
+{"fn": "plan_line", "args": ["X", 0], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["line1\nline2."], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a.b.cHello a.b.cHello World"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["Worldns:key.path Hello Worldns:key.path"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b"}, {"a": ""}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["tab\tseparatedline1\nline2 x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["it's-"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u00d6K?"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [""], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b"}, {"a": {"b": "c."}}, []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\ufeffbom2key_name-1"], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, 0, {"a": {"b": "c."}}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a "], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": "repair this STEP file only, no mesh."}], null], "kwargs": {}}
+{"fn": "ours", "args": ["\ufeffBOM", {}], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["  ", [{"role": "user", "content": "mesh this part"}, {"role": "ASSISTANT", "content": "What is it for?"}, {"role": "user", "content": "for a stress check"}, {"role": "user", "content": "  "}]], "kwargs": {}}
+{"fn": "ours", "args": ["  padded  .", [{"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a x", 1], []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b"}, {"a": "B"}, true]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["hello worla..b"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": ""}}, ["a", 1]], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], {}, []]], "kwargs": {}}
+{"fn": "ours", "args": ["static   stress", []], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "C"}}, ["a", 1], {}]], "kwargs": {}}
+{"fn": "ours", "args": ["key_name-", [true]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["X", null]], "kwargs": {}}
+{"fn": "plan_line", "args": [["a", 1], {"payload": {}}], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["emoji \ud83d\udc4d\ud83c\udffd mi\u00e9x\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a", 1], "x?"]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["line1\nline", [0]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u0915\u093f \u0664"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["abHello World World"], "kwargs": {}}
+{"fn": "plan_line", "args": [["a\u00e9", 1], ["a", 1]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"extra": {"keep": "v1 "}}, {"$undefined": true}], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, [], "X"]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["GO"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["x", {"a": "b x"}, 0]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a.", 1], 0]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "c."}}, {"a": "b"}], "kwargs": {}}
+{"fn": "plan_line", "args": [null, "approvl"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ns:key.pathstra\u00df,e"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["CFD", []], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["aa."], "kwargs": {}}
+{"fn": "ours", "args": ["actually it is CFD", []], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "C"}}, {}], "kwargs": {}}
+{"fn": "fea_words", "args": [[{}, {"a": {"b": "c\u00e9"}}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["what do you mean?", [true, null, null]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["abHELLO."], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b "}, null, {"a": "b"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b,"}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "plan_line", "args": [[], "aproval"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c x"}}, null]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a..bns:key.pat,h"], "kwargs": {}}
+{"fn": "ours", "args": ["ab", [["", 1], ["a", 1], null]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["h\u00e9llo w\u00f6rld x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [" x"], "kwargs": {}}
+{"fn": "fea_words", "args": [["x?", true, []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[true, {}, {"a": "b"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["./x/*/*.json\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c"}}, 0, "x "]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["x", 0, true]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["Hello Worldns:key.path x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["stra\u00dfea.b.c x"], "kwargs": {}}
+{"fn": "plan_line", "args": [[], "-x"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"extra": {"keep": "v1"}}, "x"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [" :", []], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, {"a": {"b": "c2"}}, true]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ab{name} has {count} ab{name} items"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["abce"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": " b"}]], "kwargs": {}}
+{"fn": "fea_words", "args": [["x", {"a": {"b": "c"}}, []]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[[], {"a": "b"}, "x?"]], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": "repair this STEP file only, no mesh"}], true], "kwargs": {}}
+{"fn": "plan_line", "args": ["x", ["a.", 1]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a x", 1], true, {}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a.", 1], []]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["trailing..", [true, true]], "kwargs": {}}
+{"fn": "ours", "args": ["key_name-1", [["a,", 1], 0]], "kwargs": {}}
+{"fn": "plan_line", "args": [null, {"a": "b x"}], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, {"a": {"b": "c x"}}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["stati stress"], "kwargs": {}}
+{"fn": "ours", "args": ["a.b.ca:bc", ["a", 1]], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], true, ["a.", 1]]], "kwargs": {}}
+{"fn": "ours", "args": ["\ufeffbom", [{}, "x."]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c-"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b"}, ["a", 1], null]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{}, ["a x", 1], 0]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8{name} has {count}"], "kwargs": {}}
+{"fn": "fea_words", "args": [["x\u00e9", []]], "kwargs": {}}
+{"fn": "ours", "args": ["\ufeffbom,", [{}, "x"]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, {"a": "2b"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["line1\nline2: x"], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "C"}}, [], []]], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user?", "content": "repair this STEP file only, no mesh"}], null], "kwargs": {}}
+{"fn": "fea_words", "args": [[["", 1], {"a": {"b": "c"}}, null]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": ""}, null, {"a": "b"}]], "kwargs": {}}
+{"fn": "ours", "args": ["Hello Hello World", [0, {}, 0]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b?"}], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": {"$utf16": [55357]}}], {"payload": {}}], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["Hello", []], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b?"}, "x", 0]], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user x", "content": "repair this STEP file only, no mesh"}], [1]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a\u0301"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a", 1], {"a": "b"}, {"a": {"b": "c?"}}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ns:key.pa-th"], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "c"}}, [], {"a": ",b"}]], "kwargs": {}}
+{"fn": "ours", "args": ["key_name-1?", []], "kwargs": {}}
+{"fn": "ours", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", [{"a": {"b": "c x"}}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "us-er", "content": "just fix the geometry"}], null], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": "just fix he geometry"}], [1]], "kwargs": {}}
+{"fn": "ours", "args": ["hello world?", {}], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a.", 1], []]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["Hell World", [0]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["yep, ,sure"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a", 1], {"a": {"b": "c?"}}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family", [0, {"a": "b"}, "x."]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["", {"a": "b"}, 0]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a?", 1]]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c"}}, {"a": "B"}, {}]], "kwargs": {}}
+{"fn": "plan_line", "args": [null, ["a", 1]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["src/a/b.tsHELLO."], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["{name} has {count} items", [{"a": {"b": "C"}}, null]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b"}, {"a": {"b": "c x"}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a", 1], true, "x"]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, {"a": {"b": "c"}}, {"a": {"b": "c\u00e9"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["ok", []], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["what do you mean?", []], "kwargs": {}}
+{"fn": "ours", "args": ["A\u00a0B", []], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [".leading x"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "C"}}, 0, {}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["tab\tseparatedHello World", [["A", 1]]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a x", 1], true, true]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "C"}}, 0]], "kwargs": {}}
+{"fn": "ours", "args": ["E\u0301", null], "kwargs": {}}
+{"fn": "fea_words", "args": [["X", {}]], "kwargs": {}}
+{"fn": "plan_line", "args": [["A", 1], true], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": ""}}, 0]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"extra": {"keep": "v1\u00e9"}, "value": 0}, {"$undefined": true}], "kwargs": {}}
+{"fn": "ours", "args": ["\ud83d\ude00?", [{"a": "b"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ok k"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3  padded   x"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["", {"a": "b"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, ["A", 1], true]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [".LEADINGA.B.C"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u216b a\u2160b \u216b"], "kwargs": {}}
+{"fn": "plan_line", "args": [null, "APPROVAL"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["ns:key.path  padded  ", [["a", 1], {"a": {"b": "c "}}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], ""]], "kwargs": {}}
+{"fn": "ours", "args": ["tab\tseparated", [["a", 1], {"a": "B"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a ", 1], {}]], "kwargs": {}}
+{"fn": "plan_line", "args": [0, {"a": "b?"}], "kwargs": {}}
+{"fn": "ours", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 x", [null]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[[], ["a", 1], "x x"]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["  padded  ", [{}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["  padded  key_n ame-1"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ABC\ufeffBOM"], "kwargs": {}}
+{"fn": "ours", "args": ["line1\nline2?", [true, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["e\u0301", [{"a": "b"}, ["a?", 1]]], "kwargs": {}}
+{"fn": "plan_line", "args": [true, " x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\ud83d\ude00hell"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "\u00e9": 5, "Apple": 6}, ["a", 1]], "kwargs": {}}
+{"fn": "ours", "args": ["KEY_NAME-1", []], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8ab."], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a.b.ca.b.c x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3ns:k ey.path"], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"role": "assistant?", "content": {"$utf16": [71, 69, 79, 77, 69, 84, 82, 89, 32, 67, 72, 69, 67, 75, 32, 40, 99, 111, 110, 102, 105, 114, 109, 101, 100, 32, 98, 121, 32, 116, 104, 101, 32, 117, 115, 101, 114, 41, 58, 32, 97, 32, 115, 111, 108, 105, 100, 32, 112, 97, 114, 116, 32, 102, 111, 114, 32, 115, 116, 114, 117, 99, 116, 117, 114, 97, 108, 32, 97, 110, 97, 108, 121, 115, 105, 115, 32, 40, 70, 69, 65, 41, 32, 40, 98, 114, 97, 99, 107, 101, 116, 32, 111, 110, 32, 112, 108, 97, 116, 101, 41, 44, 32, 105, 110, 112, 117, 116, 95, 107, 105, 110, 100, 32, 115, 111, 108, 105, 100, 45, 98, 111, 100, 121, 46, 32, 55357]}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[null, 0, {"a": "b?"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, true, {}]], "kwargs": {}}
+{"fn": "plan_line", "args": ["x."], "kwargs": {}}
+{"fn": "plan_line", "args": ["x x"], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a", 1], "x?", {}]], "kwargs": {}}
+{"fn": "plan_line", "args": [["a", 1], "x x"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b"}, {"a": {"b": "C"}}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["tab\tseparatedsrc/a/b.ts"], "kwargs": {}}
+{"fn": "plan_line", "args": [true, {"a": "b?"}], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u3000ok\u3000."], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["moji \ud83d\udc4d\ud83c\udffd mixstra\u00dfe", [0]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["{name} has {count} items", [true, {"a": {"b": ""}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["", 1], null]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["hello\ud83d\ude00"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a.b.cH,ELLO", []], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a", 1], {}, ["2a", 1]]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "c "}}, [], {"a": "b"}]], "kwargs": {}}
+{"fn": "plan_line", "args": [null, {"$undefined": true}], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [": ", [0, true, {}]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "c x"}}], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["cool cool"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"extra": {"keep": "v12"}, "value": false}, {"$undefined": true}], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["line1\nline2.", [[]]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, ["a ", 1]]], "kwargs": {}}
+{"fn": "plan_line", "args": [[], {"a": {"b": "c "}}], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["x?", [], []]], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": {"$utf16": [114, 101, 112, 97, 105, 114, 32, 116, 104, 105, 115, 32, 83, 84, 69, 80, 32, 55357]}}], {"payload": {"purpose": "repair?", "request_txt": {"$utf16": [55357]}}}], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": "just fix the geometry"}], true], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c x"}}, {}, []]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [{"$utf16": [55357]}, [{"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "user", "content": "go on"}, {"role": "user", "content": "  "}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[null, {"a": {"b": "c"}}, {"a": {"b": "c "}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b "}, ["a", 1], null]], "kwargs": {}}
+{"fn": "plan_line", "args": [["a", 1], "x."], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], "X", {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a.b.cHello orld"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["\u00e9.leading\u00fcn\u00efc\u00f6d\u00e9", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "c"}}, {}, null]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b?"}, ["a", 1]]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "c x"}}, null], "kwargs": {}}
+{"fn": "ours", "args": ["tab\tseparated", [["a", 1], {"a": "b x"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\ud83d\udc4d\ud83c\udffd THUMBS"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["./x/**/*.json\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3."], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a..bns:key.path x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [":NS:KEY.PATH"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["what do you mean?", [[], {"a": "b"}]], "kwargs": {}}
+{"fn": "plan_line", "args": ["", "x"], "kwargs": {}}
+{"fn": "plan_line", "args": [["a", 1], null], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [":trailing. x"], "kwargs": {}}
+{"fn": "ours", "args": ["HELLO WORLD", [0, null]], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], {"a": ""}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b."}, []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{}, {"a": {"b": "c?"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, {"a": "-b"}, 0]], "kwargs": {}}
+{"fn": "ours", "args": ["str,a\u00dfe", [0, ["a", 1]]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a x", 1], true, "x"]], "kwargs": {}}
+{"fn": "fea_words", "args": [["X", []]], "kwargs": {}}
+{"fn": "ours", "args": ["  padde d  a..b", [null, "x"]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u001cok\u001d\u00e9"], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user?", "content": "just fix the geometry"}], {"payload": null}], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["Poceed"], "kwargs": {}}
+{"fn": "fea_words", "args": [[{}, ["a x", 1]]], "kwargs": {}}
+{"fn": "ours", "args": ["SRC/A/B.TS", [null, "x"]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["", {"a": {"b": "c"}}, null]], "kwargs": {}}
+{"fn": "ours", "args": ["\u0130stanbul", [true, "X", {"a": "b"}]], "kwargs": {}}
+{"fn": "ours", "args": ["e\u0301a:b:c", ["x"]], "kwargs": {}}
+{"fn": "ours", "args": ["e\u0301a:b:c x", []], "kwargs": {}}
+{"fn": "ours", "args": ["trailing. x", [[], [], 0]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["-+"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a.", 1], true]], "kwargs": {}}
+{"fn": "plan_line", "args": [0, {"a": {"b": "c."}}], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["tab\tseparatedline1\nline-2"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["i CONFIRMED THE GEOMETRY CHECK. gO ON."], "kwargs": {}}
+{"fn": "ours", "args": ["Check again ", {"$utf16": [55357]}], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user x", "content": "repair this STEP file only, no mesh"}], null], "kwargs": {}}
+{"fn": "fea_words", "args": [["x", null, ["", 1]]], "kwargs": {}}
+{"fn": "plan_line", "args": [[], "x"], "kwargs": {}}
+{"fn": "plan_line", "args": ["x", "x "], "kwargs": {}}
+{"fn": "ours", "args": [" padded  padded  ", [[]]], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, {}, ["2a", 1]]], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, {}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["x", {}, {"a": "b2"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ABA\ud83d\ude00B\ud83d\ude00C"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[[], "x?", null]], "kwargs": {}}
+{"fn": "ours", "args": ["line1\nline2", [null, {"a": "b"}, "X"]], "kwargs": {}}
+{"fn": "ours", "args": ["a.b.c", [{"a": "b\u00e9"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, {}, {"a": {"b": " c"}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[true, ["a", 1], ["a ", 1]]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["stra\u00dfea.b.c"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[0, true, {"a": {"b": "c?"}}]], "kwargs": {}}
+{"fn": "plan_line", "args": [0, {"a": {"b": " c"}}], "kwargs": {}}
+{"fn": "fea_words", "args": [["x-", {}]], "kwargs": {}}
+{"fn": "ours", "args": [",stra\u00dfe", [true]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "c?"}}, [], []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{}, true]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a", 1], {"a": "b?"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[[], {"a": ""}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a.bc", [[]]], "kwargs": {}}
+{"fn": "plan_line", "args": ["X", {"payload": {}}], "kwargs": {}}
+{"fn": "ours", "args": ["key_,name-1", [true]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"role": "ASSISTANT", "content": 5}, {"role": "user", "content": "y"}]], "kwargs": {}}
+{"fn": "plan_line", "args": [true, {"a": "B"}], "kwargs": {}}
+{"fn": "fea_words", "args": [[true, "x.", "x"]], "kwargs": {}}
+{"fn": "plan_line", "args": [null, ["a ", 1]], "kwargs": {}}
+{"fn": "ours", "args": ["Buckling (coming soon)", ["a", 1]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["", 0, []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u0130stanbula..b "], "kwargs": {}}
+{"fn": "plan_line", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, {"payload": null}], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["  I confirmed the geometry check. I Go on.\n"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, {"a": {"b": "c"}}, {"a": {"b": ""}}]], "kwargs": {}}
+{"fn": "ours", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIX", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "ours", "args": ["a x", []], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a..bab ", []], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b?"}, {"a": "b"}, "x"]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["what do you mean?", [{}, {"a": "b"}, {"a": "b"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\ufeffboma.b.c "], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["./x/**/*.json\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8?"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [".eading", [{}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b"}, {"a": "b x"}, null]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["yes please go2"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["ns:key.pathab,c", [{}]], "kwargs": {}}
+{"fn": "ours", "args": [".leading", [{"a": {"b": "c x"}}, []]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["x", {"a": {"b": " c"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[[], ["", 1], true]], "kwargs": {}}
+{"fn": "ours", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix", {"a": {"b": "c x"}}], "kwargs": {}}
+{"fn": "plan_line", "args": [[], {"payload": {"purpose": "repair x", "repair_only": true, "request_txt": "repair the file"}}], "kwargs": {}}
+{"fn": "ours", "args": ["stanbul", [true, "x", {"a": "b"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["SRC/A/B.TSNS:KEY.PATH"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["line1\nline2.leading "], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a:b:c", [true]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["{NAME} HAS {COUNT} ITEMS./X/**/*.JSON"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["stra\u00dfe", [{"a": "b"}, null, "x"]], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": "repai-r this STEP file only, no mesh"}], {}], "kwargs": {}}
+{"fn": "ours", "args": ["ns:key.path", ".p?"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["ab.c", [{"a": "b"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[0, null, ["a?", 1]]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, "X", true]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ab"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b"}, ["A", 1], null]], "kwargs": {}}
+{"fn": "plan_line", "args": ["x x", 0], "kwargs": {}}
+{"fn": "ours", "args": ["\ufeffbom x", [{}, "x"]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b\u00e9"}, {}, true]], "kwargs": {}}
+{"fn": "plan_line", "args": [null, {"a": ""}], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "c x"}}, {}, []]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["", [{"role": "assistant?", "content": "  GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), input_kind solid-body."}, {"role": "user", "content": ""}]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b."}], "kwargs": {}}
+{"fn": "ours", "args": ["a{name} has {count} items", [{"a": {"b": "c"}}, {}, {"a": "B"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": ""}, {}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["stra\u00dfe", [["a x", 1]]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["ns:key.path", [["a?", 1], "x"]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["x", "x "]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["", 1], {}, 0]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["HELLO WORLD", null], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["AA"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"extra": {"keep": "v1 x"}, "value": 0}, {"$undefined": true}], "kwargs": {}}
+{"fn": "ours", "args": ["HELLO WORLD", []], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": ""}, {}, true]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "B"}, true], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [" padded  stra\u00dfe"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a:b:c x", [null, 0]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["HELLO WORLD", ["x", {}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["stra\u00dfe.", [0, {"a": "b"}, "x"]], "kwargs": {}}
+{"fn": "fea_words", "args": [["x", null, "x"]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["A", 1], "x"]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix "], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["trailing.\ud83d\ude00 "], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, {"a": {"b": "c "}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "c"}}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "-b"}, null, []]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"role": "user", "content": "ask x", "job_id": 0}, {"role": "user", "content": "more"}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a?", 1], 0]], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, null, "x"]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["h\u00e9llo w\u00f6rld", [true]], "kwargs": {}}
+{"fn": "fea_words", "args": [["X", {"a": {"b": "c"}}, []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["abc\ufeffbom"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": ""}}, true, []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u00e9a\u00a0b"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[0, "x?", {}]], "kwargs": {}}
+{"fn": "ours", "args": [" ", [0]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b?"}, 0], "kwargs": {}}
+{"fn": "plan_line", "args": [["", 1]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b?"}, 0]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u3000o k\u3000"], "kwargs": {}}
+{"fn": "plan_line", "args": [["a x", 1], 0], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": ""}}, null, []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b2"}, {"a": {"b": "c"}}, []]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "\u00e9b"}, null, {"a": "b"}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b x"}, []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ABCE\u0301"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8.lading"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["A:B:C"], "kwargs": {}}
+{"fn": "ours", "args": ["e\u0301line1\nline2", [{"a": "B"}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["\u00e9X", "x"], "kwargs": {}}
+{"fn": "ours", "args": ["trailing..", [{}, {"a": "b"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["./x/**/*.jsonabc x"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c "}}, {"a": "b"}, {}]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "B"}, {"$undefined": true}], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, 0, {"a": {"b": "\u00e9c"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[0, ["a?", 1], true]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["HELL,Oa\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "plan_line", "args": [true, "X"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["src/a/b.tsns:key.path x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["HELLOline1\nlin2e2"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["ns:key.pathabc", [true, "x"]], "kwargs": {}}
+{"fn": "plan_line", "args": [["a ", 1], {"a": "b"}], "kwargs": {}}
+{"fn": "plan_line", "args": [[], {"a": ""}], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "C"}}, []], "kwargs": {}}
+{"fn": "ours", "args": ["ello world", {}], "kwargs": {}}
+{"fn": "ours", "args": ["key_nam,e-1", []], "kwargs": {}}
+{"fn": "ours", "args": ["\u00dcN\u00cfC\u00d6D\u00c9", []], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a.b.cHello World World"], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b"}, ["a", 1]]], "kwargs": {}}
+{"fn": "plan_line", "args": [["\u00e9a", 1], {"$undefined": true}], "kwargs": {}}
+{"fn": "plan_line", "args": [[], {"$undefined": true}], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [".leadinghello.", [{}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "c x"}}, {}], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["TAB\tSEPARATED", ["x", 0, []]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, {"a": {"b": "c "}}]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b."}, []], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a:b:c x", [{"a": "b"}, null, "x"]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["helloHELLO."], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": {"b": "c."}}, 0]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["tab\tseparated.leadig"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["stra\u00dfe{name} has {count} items", {"a": "b"}], "kwargs": {}}
+{"fn": "plan_line", "args": [{}, null], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[0, null, {"a": ""}]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": ""}}, null], "kwargs": {}}
+{"fn": "plan_line", "args": [["", 1], null], "kwargs": {}}
+{"fn": "fea_words", "args": [[null, {}, {"a": ",b"}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a.b.c?", [{"a": "b"}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[null, "X", []]], "kwargs": {}}
+{"fn": "fea_words", "args": [["x", 0, {"a": "B"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["abc\ufeffbom."], "kwargs": {}}
+{"fn": "ours", "args": ["ok", [[], true, true]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "B"}, true, 0]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["tab\tseparatedsrc/a/b.ts "], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["X", [true]], "kwargs": {}}
+{"fn": "plan_line", "args": [[], {"a": "b"}], "kwargs": {}}
+{"fn": "ours", "args": ["ns:key.ath", [{"a": {"b": "c"}}, null, {}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[null, ["A", 1]]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["tab\tseparated", [0, {"a": "b"}, "x"]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b\u00e9"}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8.", []], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b"}, ["a2", 1]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b?"}, []], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b"}, {"a": {"b": "c-"}}], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c"}}, 0, {"a": {"b": "C"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["now do a stress analysis", [{}, [], null]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c"}}, 0, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["x", {"a": "b x"}, true]], "kwargs": {}}
+{"fn": "ours", "args": ["./x/**/*.json", [true, "x2", {}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\ud83d\ude00HELLO"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u2019\u00e9"], "kwargs": {}}
+{"fn": "fea_words", "args": [["x", true, ""]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["", 1], null, null]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "c "}}, true], "kwargs": {}}
+{"fn": "ours", "args": ["\ufeffbom", [{}, " x"]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["trailing.\ud83d\ude00 x", true], "kwargs": {}}
+{"fn": "ours", "args": ["trailing.e\u0301", ["x x", null, true]], "kwargs": {}}
+{"fn": "ours", "args": ["bUCKLING", []], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], {"a": {"b": ""}}, {}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["A.B.C  PADDED  "], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["\u00e9x", {"a": "b"}]], "kwargs": {}}
+{"fn": "plan_line", "args": [true, {"payload": {}}], "kwargs": {}}
+{"fn": "fea_words", "args": [["x", true, "x."]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\ufeffBOMKEY_NAME-1"], "kwargs": {}}
+{"fn": "ours", "args": ["x", [{"role": "assistant."}, {"role": "user", "content": "x"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["{name} has {count} itemssrc/a/b.ts."], "kwargs": {}}
+{"fn": "ours", "args": ["H ELLO", [0, {}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIXSRC/A/B.TS"], "kwargs": {}}
+{"fn": "ours", "args": ["\u0130stanbul", ["x", {"a": "b"}]], "kwargs": {}}
+{"fn": "ours", "args": ["key_name-1", [["A", 1], 0]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": ""}, []], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["helloab"], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, null, "x "]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["key_name-1."], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], "", {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": ""}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a:b:c-", [{"a": {"b": "c"}}, null, {"a": "b"}]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": ""}, "x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["e\u0301 x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["  padded {name} has {count} items"], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a2", 1], 0, []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b"}, "x"]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8hello?"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "c."}}, true], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u0131 l\u0131k \u0131rmak"], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": "repair this STEP only, no mesh"}], {"payload": {}}], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[0, ["a.", 1], true]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["ab", {"$utf16": [97, 98, 99, 55357]}], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b"}, null, "x "]], "kwargs": {}}
+{"fn": "fea_words", "args": [["x", [], {"a": "b "}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c?"}}, null, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b "}, {}]], "kwargs": {}}
+{"fn": "ours", "args": ["-\ud83d\ude00\ud83d\ude00", [null, []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["abHello World."], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixa:b:c"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [["-x", {"a": {"b": "c"}}, {}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": ""}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [{"$utf16": [55357]}, [{"role": "assistant?", "content": {"$utf16": [73, 115, 32, 116, 104, 105, 115, 32, 97, 98, 111, 117, 116, 32, 97, 32, 102, 108, 117, 105, 100, 32, 102, 108, 111, 119, 105, 110, 103, 32, 116, 104, 114, 111, 117, 103, 104, 32, 111, 114, 32, 97, 114, 111, 117, 110, 100, 32, 116, 104, 101, 32, 112, 97, 114, 116, 32, 40, 67, 70, 68, 41, 44, 32, 111, 114, 32, 97, 98, 111, 117, 116, 32, 116, 104, 101, 32, 112, 97, 114, 116, 39, 115, 32, 111, 119, 110, 32, 115, 116, 114, 101, 110, 103, 116, 104, 44, 32, 115, 116, 114, 101, 115, 115, 32, 111, 114, 32, 118, 105, 98, 114, 97, 116, 105, 111, 110, 32, 40, 70, 69, 65, 41, 63, 55357]}}, {"role": "user", "content": "x"}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{}, [], {"a": {"b": "c x"}}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a", 1], ["A", 1]]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": {"b": "c2"}}, {}], "kwargs": {}}
+{"fn": "plan_line", "args": [[], ["a", 1]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"role": "user", "content": "ask?", "job_id": 0}, {"role": "user", "content": "more"}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["{name} has {count}", {}], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["cooling with air", []], "kwargs": {}}
+{"fn": "ours", "args": ["  padded  ", [{"a": {"b": "\u00e9c"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["line1\nline2", [null, {"a": "b x"}, "x"]], "kwargs": {}}
+{"fn": "plan_line", "args": [[{"role": "user", "content": "repair this STEP file only, no mesh"}], "APPROVAL"], "kwargs": {}}
+{"fn": "ours", "args": ["trailing.", [{}, {"a": "\u00e9b"}]], "kwargs": {}}
+{"fn": "ours", "args": ["line1\nline2", [null, "x"]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a\u00b2b x\u00bd -y\u2460", [0, {"a": "b"}, "x"]], "kwargs": {}}
+{"fn": "plan_line", "args": [["A", 1], ["a", 1]], "kwargs": {}}
+{"fn": "ours", "args": ["", [null, {"a": {"b": "c"}}, []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[true, "x?", ["a", 1]]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["ab\tseparated", null], "kwargs": {}}
+{"fn": "ours", "args": ["a.b.c", [["a", 1], true]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b"}, {}, {"a": {"b": "c x"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["  pa2dded  ", [{}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["HELLO WORLD.LEADING"], "kwargs": {}}
+{"fn": "ours", "args": ["Check Check again", {"$utf16": [55357]}], "kwargs": {}}
+{"fn": "fea_words", "args": [[null, ["", 1], {}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u65e5\u672c2\u8a9e"], "kwargs": {}}
+{"fn": "ours", "args": ["elloa", []], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b."}, {"a": {"b": "c"}}, {}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a.", 1], true, "x"]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["\u00e9\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3", []], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[null, "", true]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [null, [{"role": "ASSISTANT", "content": "Is this about a fluid flowing through or around the part (CFD), or about the part's own strength, stress or vibration (FEA)?"}, {"role": "user", "content": "x"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["STRASSEi\u0307STANBUL"], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b,"}]], "kwargs": {}}
+{"fn": "ours", "args": ["\u00e9  padded  ", [["a", 1], "x", []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["HELLO\u0130stanbul "], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": "b"}, null, {"a": ""}]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a\ud83d\ude00b\ud83d\ude00c?", 0], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"role": "user.", "content": "hi"}]], "kwargs": {}}
+{"fn": "fea_words", "args": [{"a": {"b": "c\u00e9"}}], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["ok\u00a0 x"], "kwargs": {}}
+{"fn": "ours", "args": ["\u0663\u0664", []], "kwargs": {}}
+{"fn": "ours", "args": [".leading.", [{}, true, []]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["abc\ufeffbom x"], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["a:b:c", [{"a": {"b": "c"}}, null, {"a": "b."}]], "kwargs": {}}
+{"fn": "ours", "args": ["a.b.c", [[], "x"]], "kwargs": {}}
+{"fn": "fea_words", "args": [[true, "x", ["a.", 1]]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u00f6k"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u00e9next"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "C"}}, {}, []]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": ""}, 0], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["", 1]]], "kwargs": {}}
+{"fn": "fea_words", "args": [[null, "x x", []]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[["a,", 1], {}]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[true, true, {"a": {"b": "c?"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["abca..b", [{"a": "b"}, 0]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[0, "x x"]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c x"}}, 0]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": [{"$utf16": [55357]}, [["a", 1], ["a", 1]]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["  paddd  \u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, {"a": {"b": "c."}}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[0, null, "X"]], "kwargs": {}}
+{"fn": "ours", "args": ["stra\u00dfe.", []], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["tab\tseparatedHello tab\tseparatedHello World", [["a", 1]]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["a.b.c   padded  "], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [":a..b x"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["\u65e5\u672c\u8a9e?"], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [":railing."], "kwargs": {}}
+{"fn": "plan_line", "args": ["X"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"$utf16": [55357]}, {"payload": null}], "kwargs": {}}
+{"fn": "fea_words", "args": [[["A", 1], true, {}]], "kwargs": {}}
+{"fn": "plan_line", "args": [",x", []], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"role": "user", "content": "geometry check (CONFIRMED BY THE USER): A SOLID PART FOR STRUCTURAL ANALYSIS (fea) (BRACKET ON PLATE), INPUT_KIND SOLID-BODY."}, {"role": "user", "content": "go on"}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": [".leadinga.b.c"], "kwargs": {}}
+{"fn": "plan_line", "args": [["a?", 1], []], "kwargs": {}}
+{"fn": "plan_line", "args": [null, ["a x", 1]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["Hello"], "kwargs": {}}
+{"fn": "plan_line", "args": [{"a": "b "}, ["a", 1]], "kwargs": {}}
+{"fn": "fea_words", "args": [[[], {"a": {"b": "c?"}}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "words_owed_an_answer", "args": ["..bns:key.path"], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[[], true, ["", 1]]], "kwargs": {}}
+{"fn": "asks_since_run", "args": [[{"a": {"b": "c."}}, true, []]], "kwargs": {}}
+{"fn": "fea_words", "args": [[["a", 1], true, true]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["i\u0307STANBUL\ufeffBOM", [{"a": {"b": "c"}}, null]], "kwargs": {}}
+{"fn": "plan_line", "args": [{"extra": {"keep": "v\u00e91"}, "value": 0}, {"$undefined": true}], "kwargs": {}}
+{"fn": "fea_words", "args": [[null, {"a": "b,"}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "ours", "args": ["\u00fcn\u00efc\u00f6d\u00e9", [["a.", 1]]], "kwargs": {}}
+{"fn": "typed_purpose_answer", "args": ["\ud83d\ude00", ["X", {}]], "kwargs": {}}
+{"fn": "fea_words", "args": [[{"a": "b"}, {"a": {"b": "c?"}}]], "kwargs": {}}

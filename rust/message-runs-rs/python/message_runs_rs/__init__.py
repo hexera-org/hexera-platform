@@ -158,6 +158,5 @@ previous_run_state = _native.previous_run_state
 marked_runs = _native.marked_runs
 while_running_line = _native.while_running_line
 typed_at_plan_of = _native.typed_at_plan_of
-intake_submission = _native.intake_submission
 
-__all__ = ['previous_run_state', 'marked_runs', 'while_running_line', 'typed_at_plan_of', 'intake_submission']
+__all__ = ['previous_run_state', 'marked_runs', 'while_running_line', 'typed_at_plan_of']

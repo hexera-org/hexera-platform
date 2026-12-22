@@ -9,7 +9,7 @@
     {
       "name": "waits",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 46,
+      "line": 45,
       "params": [
         {
           "name": "card",
@@ -27,7 +27,7 @@
     {
       "name": "opus_brief",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 54,
+      "line": 53,
       "params": [],
       "returns": "dict",
       "is_async": false,
@@ -38,7 +38,7 @@
     {
       "name": "history_messages",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 58,
+      "line": 57,
       "params": [
         {
           "name": "messages",
@@ -56,7 +56,7 @@
     {
       "name": "history_body",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 67,
+      "line": 66,
       "params": [
         {
           "name": "session_id",
@@ -134,7 +134,7 @@
     {
       "name": "last_job_of",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 101,
+      "line": 100,
       "params": [
         {
           "name": "job_id",
@@ -164,7 +164,7 @@
     {
       "name": "open_again",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 113,
+      "line": 112,
       "params": [
         {
           "name": "row",
@@ -188,7 +188,7 @@
     {
       "name": "owed_keys",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 120,
+      "line": 119,
       "params": [
         {
           "name": "owed",
@@ -218,7 +218,7 @@
     {
       "name": "owed_result",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 128,
+      "line": 127,
       "params": [
         {
           "name": "collected",
@@ -236,7 +236,7 @@
     {
       "name": "unasked_kept",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 141,
+      "line": 140,
       "params": [
         {
           "name": "done",
@@ -260,7 +260,7 @@
     {
       "name": "reply_kept",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 154,
+      "line": 153,
       "params": [
         {
           "name": "messages",
@@ -284,7 +284,7 @@
     {
       "name": "doing_of",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 160,
+      "line": 159,
       "params": [
         {
           "name": "got",
@@ -308,7 +308,7 @@
     {
       "name": "collect_step",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 165,
+      "line": 164,
       "params": [
         {
           "name": "key",
@@ -344,7 +344,7 @@
     {
       "name": "with_doing",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 186,
+      "line": 185,
       "params": [
         {
           "name": "answer",
@@ -368,7 +368,7 @@
     {
       "name": "ended_reply",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 191,
+      "line": 190,
       "params": [
         {
           "name": "status",
@@ -392,7 +392,7 @@
     {
       "name": "planless_reply",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 199,
+      "line": 198,
       "params": [
         {
           "name": "reply",
@@ -416,7 +416,7 @@
     {
       "name": "collect_answer",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 204,
+      "line": 203,
       "params": [
         {
           "name": "status",
@@ -452,7 +452,7 @@
     {
       "name": "answer_asked",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 216,
+      "line": 215,
       "params": [
         {
           "name": "rec",
@@ -470,7 +470,7 @@
     {
       "name": "again_due",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 223,
+      "line": 222,
       "params": [
         {
           "name": "row",
@@ -488,7 +488,7 @@
     {
       "name": "pending_of",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 231,
+      "line": 230,
       "params": [
         {
           "name": "row",
@@ -513,7 +513,7 @@
     {
       "name": "again_answer",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 244,
+      "line": 243,
       "params": [
         {
           "name": "row",
@@ -531,7 +531,7 @@
     {
       "name": "after_reply_of",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 250,
+      "line": 249,
       "params": [
         {
           "name": "route",
@@ -555,7 +555,7 @@
     {
       "name": "with_more",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 256,
+      "line": 255,
       "params": [
         {
           "name": "got",
@@ -579,7 +579,7 @@
     {
       "name": "reply_ended",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 261,
+      "line": 260,
       "params": [
         {
           "name": "got",
@@ -597,7 +597,7 @@
     {
       "name": "reply_head",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 267,
+      "line": 266,
       "params": [
         {
           "name": "got",
@@ -627,7 +627,7 @@
     {
       "name": "followup_start",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 275,
+      "line": 274,
       "params": [
         {
           "name": "got",
@@ -651,7 +651,7 @@
     {
       "name": "followup_asked",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 292,
+      "line": 291,
       "params": [
         {
           "name": "opus",
@@ -675,7 +675,7 @@
     {
       "name": "followup_ended",
       "file": "src/meshpipeline/application/chat_history.py",
-      "line": 301,
+      "line": 300,
       "params": [
         {
           "name": "status",

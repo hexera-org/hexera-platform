@@ -492,6 +492,9 @@ fn save_step_inner(
     log: Option<Bound<'_, PyAny>>,
     now: Bound<'_, PyAny>,
     change_id: Bound<'_, PyAny>,
+    live: Option<Bound<'_, PyAny>>,
+    part: Option<Bound<'_, PyAny>>,
+    holds: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let row: Option<serde_json::Value> = match &row {
         None => None,
@@ -506,13 +509,27 @@ fn save_step_inner(
     };
     let now: serde_json::Value = crate::pyconv::FromPy::from_py(&now)?;
     let change_id: serde_json::Value = crate::pyconv::FromPy::from_py(&change_id)?;
-    let out = port::save_step(row, card_id, revision, ops, log, now, change_id)?;
+    let live: Option<serde_json::Value> = match &live {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let part: Option<serde_json::Value> = match &part {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let holds: Option<serde_json::Value> = match &holds {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::save_step(
+        row, card_id, revision, ops, log, now, change_id, live, part, holds,
+    )?;
     Ok(out)
 }
 
 /// `save_step`.
 #[pyfunction]
-#[pyo3(name = "save_step", signature = (row, card_id, revision, ops, *, log, now, change_id))]
+#[pyo3(name = "save_step", signature = (row, card_id, revision, ops, *, log, now, change_id, live=None, part=None, holds=None))]
 fn save_step_py(
     py: Python<'_>,
     row: Option<Bound<'_, PyAny>>,
@@ -522,10 +539,15 @@ fn save_step_py(
     log: Option<Bound<'_, PyAny>>,
     now: Bound<'_, PyAny>,
     change_id: Bound<'_, PyAny>,
+    live: Option<Bound<'_, PyAny>>,
+    part: Option<Bound<'_, PyAny>>,
+    holds: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    save_step_inner(row, card_id, revision, ops, log, now, change_id)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+    save_step_inner(
+        row, card_id, revision, ops, log, now, change_id, live, part, holds,
+    )
+    .map_err(crate::error)
+    .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 #[cfg(feature = "python-module")]

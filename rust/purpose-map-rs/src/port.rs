@@ -12,6 +12,7 @@ use ground_plane_rs::port::{dict, iterate, type_name};
 use mesh_as_table_rs::port::{SHELL_WORDS, SOLID_WORDS, mesh_as};
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::{Map, Value, json};
+use turn_rs::port::py_str;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 const FLOW_ROUTE: &str = "flow";
@@ -712,14 +713,38 @@ pub fn opus_route_data(messages: Value) -> Result<Value, String> {
     };
     let route = if holds(&message, OPUS_OFF) {
         "off"
-    } else if reading.route == FEA_ROUTE {
+    } else {
+        kind(&reading)
+    };
+    Ok(json!({ "$tuple": [route, reading.data()] }))
+}
+
+/// `_kind`: Opus's FEA solid, a flow with its kind set, or the purpose still open.
+fn kind(reading: &Reading) -> &'static str {
+    if reading.route == FEA_ROUTE {
         "fea"
     } else if reading.route == FLOW_ROUTE && !reading.topology.is_empty() {
         "cfd"
     } else {
         "unsaid"
+    }
+}
+
+/// Port of `set_route_of_data`: `opus_route`'s answer for the analysis on the plan's record, its reading as its fields.
+pub fn set_route_of_data(analysis: String) -> Result<Value, String> {
+    let Some((_, route, topology, _)) = SET_ANALYSES.into_iter().find(|(key, ..)| *key == analysis)
+    else {
+        // `KeyError(analysis)`: its repr, as the repr of a one-item list shows it
+        let listed = py_str(&json!([analysis]))?;
+        return Err(format!("KeyError: {}", &listed[1..listed.len() - 1]));
     };
-    Ok(json!({ "$tuple": [route, reading.data()] }))
+    let reading = Reading {
+        route,
+        topology: topology.to_owned(),
+        why: "Opus read it in the user's words".to_owned(),
+        ..Reading::default()
+    };
+    Ok(json!({ "$tuple": [kind(&reading), reading.data()] }))
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -20,6 +20,7 @@ ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 mesh-as-table-rs = { path = "../mesh-as-table-rs", default-features = false }
 said-kind-rs = { path = "../said-kind-rs", default-features = false }
 flow-kind-rs = { path = "../flow-kind-rs", default-features = false }
+turn-rs = { path = "../turn-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

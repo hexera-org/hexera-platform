@@ -22,7 +22,6 @@ user-notes-rs = { path = "../user-notes-rs", default-features = false }
 purpose-map-rs = { path = "../purpose-map-rs", default-features = false }
 plan-talk-rs = { path = "../plan-talk-rs", default-features = false }
 flow-rs = { path = "../flow-rs", default-features = false }
-geometry-declaration-rs = { path = "../geometry-declaration-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

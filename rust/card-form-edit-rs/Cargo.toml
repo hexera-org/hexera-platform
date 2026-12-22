@@ -21,6 +21,8 @@ vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 display-names-rs = { path = "../display-names-rs", default-features = false }
+numbers-rs = { path = "../numbers-rs", default-features = false }
+user-notes-rs = { path = "../user-notes-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

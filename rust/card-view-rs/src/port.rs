@@ -22,14 +22,15 @@ use vocabulary_rs::port::truthy;
 pub const RUN_GOING: &str = "This part's mesh is still being made. Proceed opens when it ends.";
 pub const STUDY_GOING: &str = "The study “{name}” is still building. Proceed opens when it ends.";
 pub const OPUS_ANSWERING: &str = "Opus is still reading your last message. The card may change.";
+pub const OPUS_MISSED: &str =
+    "Opus did not get to your last message, so the card doesn't have it. Send it again.";
 pub const SAVE_WHILE_OPUS: &str =
     "Opus is still answering. Save when it has, so its plan does not go over your changes.";
 pub const SAVE_ROWS: &str = "Some values can't work. They are said on their rows.";
-pub const OPENINGS_FIRST: &str = concat!(
-    "The inlet and outlet are not set yet: tell Opus in the chat which openings they are. ",
-    "Proceed opens when they are set."
-);
-pub const UNIT_FIRST: &str = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check.";
+pub const NOT_REPLANNED: &str = "It is saved, but Opus could not be asked for the new plan just now. Say anything in the chat to get it.";
+pub const PART_NOT_KEPT: &str =
+    "The part's settings could not be saved just now. Nothing changed. Save again.";
+pub const UNIT_FIRST: &str = "The file's unit is not settled yet (mm, cm, m or inches). Tell Hexera in the chat which it is.";
 pub const UNIT_TO_OPUS: &str =
     "The file's unit is not settled yet (mm, cm, m or inches): tell Opus in the chat which it is.";
 pub const OLD_CARD: &str =
@@ -167,18 +168,60 @@ pub fn live_card(
     extra: Value,
     missing: Option<Value>,
     hint: Option<Value>,
+    live: Option<Value>,
+    due: Option<Value>,
 ) -> Result<Value, String> {
-    let no = json!({"$tuple": [false, ""]});
+    let (no, none) = (json!({"$tuple": [false, ""]}), json!({"$tuple": ["", ""]}));
     go((|| {
         let (mut row, extra) = (arg(row)?, unlone(extra)?);
+        let (mut missing, hint) = (arg_or(missing, json!(""))?, arg_or(hint, no)?);
+        let (live, due, mut there) = (arg(live)?, arg_or(due, none)?, json!(""));
         if !row.is_null() && is(&get(&row, "kind")?, "plan") {
             let rows = get(&row, "rows")?;
             let mut all = star(&Some(rows).filter(truthy).unwrap_or(json!([])))?;
             all.extend(star(&extra)?);
             row = card_rules_rs::port::with(&row, &[], vec![("rows", Value::Array(all))])?;
+            if truthy(&live) {
+                let form = card_form_edit_rs::port::live(&subscript(&row, &json!("form"))?, &live)?;
+                row = card_rules_rs::port::with(&row, &[], vec![("form", form)])?;
+                // (what is missing is set on the card itself when it has the row for it)
+                let mine = [star(&due)?, vec![missing.clone()]].concat();
+                for c in [
+                    mine,
+                    [UNIT_TO_OPUS, UNIT, SET_UNIT].map(|w| json!(w)).to_vec(),
+                ] {
+                    let [lack, key, words] = three(c)?;
+                    if truthy(&lack) && equal(&missing, &lack) && editable(&live, &key)? {
+                        (missing, there) = (words, key);
+                    }
+                }
+            }
         }
-        shown_card(&row, &arg_or(missing, json!(""))?, &arg_or(hint, no)?)
+        shown_card(&row, &missing, &there, &hint)
     })())
+}
+
+/// application/card_part: the unit's row, and what is said when the card has it to set.
+const UNIT: &str = "part.unit";
+const SET_UNIT: &str = "Choose the file's unit. Proceed opens then.";
+
+/// `lack, key, words = c`.
+fn three(c: Vec<Value>) -> R<[Value; 3]> {
+    let n = c.len();
+    <[Value; 3]>::try_from(c).map_err(|_| match n {
+        n if n > 3 => "ValueError: too many values to unpack (expected 3)".to_owned(),
+        n => format!("ValueError: not enough values to unpack (expected 3, got {n})"),
+    })
+}
+
+/// `any(r["key"] == key and r.get("editable") for r in live)`.
+fn editable(live: &Value, key: &Value) -> R<bool> {
+    for r in star(live)? {
+        if equal(&subscript(&r, &json!("key"))?, key) && truthy(&get(&r, "editable")?) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Port of `plan_step` (`src/meshpipeline/application/card_view.py:103`).
@@ -507,7 +550,12 @@ pub fn busy_after(row: Option<Value>, card_id: Value, revision: Value) -> Result
 /// Port of `answer_of` (`src/meshpipeline/application/card_view.py:229`).
 pub fn answer_of(row: Value, what: Value) -> Result<Value, String> {
     go((|| {
-        let card = shown_card(&unlone(row)?, &json!(""), &json!({"$tuple": [false, ""]}))?;
+        let card = shown_card(
+            &unlone(row)?,
+            &json!(""),
+            &json!(""),
+            &json!({"$tuple": [false, ""]}),
+        )?;
         let w = unlone(what)?;
         let reply = text_or(&get(&w, "reply")?)?;
         let (job, study, change) = (

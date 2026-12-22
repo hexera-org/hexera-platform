@@ -1,14 +1,14 @@
 //! The Rust port of `src/meshpipeline/agents/intake/message_runs.py`: the runs and the plan one chat message sees, as
-//! values - the runs the conversation marks, an ended run as the intake turn is told it, whether a plan is the older
-//! intake's submission, the line said while a run goes, and whether the user typed a requirement once the plan stood.
+//! values - the runs the conversation marks, an ended run as the intake turn is told it, the line said while a run
+//! goes, and whether the user typed a requirement once the plan stood.
 
 #![forbid(unsafe_code)]
 
 use ground_plane_rs::port::type_name;
 use num_bigint::BigInt;
 use serde_json::{Map, Value, json};
-use turn_rs::port::dicts::{dict_value, items_of, marker};
-use turn_rs::port::{at, at_or, is_mapping, items, lone, py_int, py_str};
+use turn_rs::port::carry::{call, relone, unlone};
+use turn_rs::port::{at, at_or, is_mapping, items, py_int, py_str};
 use user_notes_rs::port::{own_notes_plain as own_notes, system_written_plain as system_written};
 use vocabulary_rs::port::truthy;
 
@@ -19,64 +19,8 @@ const REOPEN_WHILE_RUNNING: &str = concat!(
 );
 /// `engines/fea_engineer.NEXT_STEP` (not ported yet).
 const NEXT_STEP: &str = "Opus reads your next message here and puts its plan on the part's card; the card's Proceed builds it."; // recorded-literal: fea_engineer.NEXT_STEP, a constant the original imports from an unported module
-/// `agents/intake/approval.ENGINEER_REQUEST` (approval-rs keeps it private, and its closure is full).
-const ENGINEER_REQUEST: &str = "The mesh the AI mesh engineer planned with the user in the chat, as on the card the user pressed Proceed on. The engineer builds that plan from its own record of the conversation."; // recorded-literal: approval.ENGINEER_REQUEST, a constant the original imports
 const SOURCE_CHAT: &str = "chat";
 const SOURCE_CONSOLE: &str = "console";
-
-/// A lone surrogate (a message cut mid-emoji) travels inside the port as U+10F800+k, as card-form-edit-rs carries it.
-const LONE: u32 = 0x10F800;
-const SURROGATE: u32 = 0xD800;
-
-/// A value from the bindings with its lone-surrogate strs (`$utf16`, `$codepoints`) carried; a str holding a character
-/// of the carrying range itself is refused, since the port could not tell the two apart.
-fn unlone(v: Value) -> Result<Value, String> {
-    let own = |s: String| match s.chars().any(|c| u32::from(c) >= LONE) {
-        true => {
-            Err("ValueError: a str holding U+10F800..U+10FFFF is not read by this port".to_owned())
-        }
-        false => Ok(s),
-    };
-    if let Some(points) = lone(&v) {
-        let carry = |p: u32| match p {
-            SURROGATE..=0xDFFF => char::from_u32(p - SURROGATE + LONE),
-            _ => char::from_u32(p),
-        };
-        let carried: Option<String> = points.into_iter().map(carry).collect();
-        return carried
-            .map(Value::String)
-            .ok_or_else(|| "ValueError: not a code point".to_owned());
-    }
-    if let Some(pairs) = items_of(&v).filter(|_| marker(&v).is_some_and(|(k, _)| k == "$dict")) {
-        let pairs: Result<Vec<_>, String> = pairs
-            .into_iter()
-            .map(|(k, x)| Ok((unlone(k)?, unlone(x)?)))
-            .collect();
-        return Ok(dict_value(pairs?));
-    }
-    Ok(match v {
-        Value::String(s) => Value::String(own(s)?),
-        Value::Array(a) => Value::Array(a.into_iter().map(unlone).collect::<Result<_, _>>()?),
-        Value::Object(m) => Value::Object(
-            m.into_iter()
-                .map(|(k, x)| Ok((own(k)?, unlone(x)?)))
-                .collect::<Result<_, String>>()?,
-        ),
-        other => other,
-    })
-}
-
-/// A str for the bindings: a carried lone surrogate back as Python's own (`$codepoints`).
-fn lone_text(s: String) -> Value {
-    if !s.chars().any(|c| u32::from(c) >= LONE) {
-        return Value::String(s);
-    }
-    let point = |c: char| match u32::from(c) {
-        n if n >= LONE => n - LONE + SURROGATE,
-        n => n,
-    };
-    json!({ "$codepoints": s.chars().map(point).collect::<Vec<u32>>() })
-}
 
 /// Port of `previous_run_state`: `PreviousRun.as_state` over the run's fields.
 pub fn previous_run_state(
@@ -110,6 +54,7 @@ pub fn previous_run_state(
 
 /// Port of `marked_runs`: the run ids the conversation's messages carry, once each, in order.
 pub fn marked_runs(messages: Value) -> Result<Vec<Value>, String> {
+    let _call = call();
     let mut out: Vec<String> = Vec::new();
     for m in items(&unlone(messages)?)? {
         let raw = if is_mapping(&m) {
@@ -124,7 +69,7 @@ pub fn marked_runs(messages: Value) -> Result<Vec<Value>, String> {
             }
         }
     }
-    Ok(out.into_iter().map(lone_text).collect())
+    Ok(out.into_iter().map(|id| relone(json!(id))).collect())
 }
 
 /// Port of `while_running_line`.
@@ -160,6 +105,7 @@ pub fn typed_at_plan_of(
     messages: Value,
     user_notes: Value,
 ) -> Result<bool, String> {
+    let _call = call();
     let (intake_gate, messages, user_notes) =
         (unlone(intake_gate)?, unlone(messages)?, unlone(user_notes)?);
     let mut approval = at_or(&intake_gate, "approval")?;
@@ -199,12 +145,6 @@ pub fn typed_at_plan_of(
     Ok(false)
 }
 
-/// Port of `intake_submission`: a payload the older intake submitted, not the engineer's routing payload.
-pub fn intake_submission(approval: Option<Value>) -> Result<bool, String> {
-    let payload = at_or(&unlone(approval.unwrap_or_default())?, "payload")?;
-    Ok(is_mapping(&payload) && at(&payload, "request_txt")? != ENGINEER_REQUEST)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -241,13 +181,14 @@ mod tests {
     }
 
     #[test]
-    fn the_engineers_payload_is_no_submission() {
-        assert!(
-            !intake_submission(Some(json!({"payload": {"request_txt": ENGINEER_REQUEST}})))
-                .unwrap()
-        );
-        assert!(intake_submission(Some(json!({"payload": {"request_txt": "mesh it"}}))).unwrap());
-        assert!(!intake_submission(None).unwrap());
+    fn a_chat_note_counts_only_after_the_plan() {
+        let said =
+            json!([{"role": "user", "content": "mesh it"}, {"role": "user", "content": "finer"}]);
+        let note = |turn: i64| json!([{"text": "finer", "source": "chat", "turn": turn}]);
+        let gate = |count: Value| json!({"approval": {"proposal_msg_count": count}});
+        assert!(typed_at_plan_of(gate(json!(1)), said.clone(), note(2)).unwrap());
+        assert!(!typed_at_plan_of(gate(json!(1)), said.clone(), note(1)).unwrap());
+        assert!(typed_at_plan_of(gate(json!("x")), said, note(1)).unwrap());
     }
 
     #[test]

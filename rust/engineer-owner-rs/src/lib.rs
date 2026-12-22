@@ -96,11 +96,12 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         use pyo3::types::{PyList, PyString, PyType};
 
         const IMPORTED_MODULES: &[&str] = &[
+            "dataclasses",
             "logging",
             "meshpipeline.application",
             "meshpipeline.application.card_rules",
             "meshpipeline.application.card_view",
-            "meshpipeline.application.engineer_state",
+            "meshpipeline.application.plan_record",
             "meshpipeline.contracts.intake_formats",
             "meshpipeline.engines",
             "types",
@@ -270,11 +271,12 @@ fn error(message: String) -> PyErr {
     }
     use pyo3::exceptions as e;
     const IMPORTED_MODULES: &[&str] = &[
+        "dataclasses",
         "logging",
         "meshpipeline.application",
         "meshpipeline.application.card_rules",
         "meshpipeline.application.card_view",
-        "meshpipeline.application.engineer_state",
+        "meshpipeline.application.plan_record",
         "meshpipeline.contracts.intake_formats",
         "meshpipeline.engines",
         "types",
@@ -463,6 +465,36 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
         .unbind()
 }
 
+fn route_read_fields_inner(session: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let session: serde_json::Value = crate::pyconv::FromPy::from_py(&session)?;
+    let out = port::route_read_fields(session)?;
+    Ok(out)
+}
+
+/// `route_read_fields`.
+#[pyfunction]
+#[pyo3(name = "route_read_fields", signature = (session))]
+fn route_read_fields_py(py: Python<'_>, session: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    route_read_fields_inner(session)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn route_state_data_inner(session: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let session: serde_json::Value = crate::pyconv::FromPy::from_py(&session)?;
+    let out = port::route_state_data(session)?;
+    Ok(out)
+}
+
+/// `route_state_data`.
+#[pyfunction]
+#[pyo3(name = "route_state_data", signature = (session))]
+fn route_state_data_py(py: Python<'_>, session: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    route_state_data_inner(session)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn owns_data_inner(
     session: Bound<'_, PyAny>,
     source: Option<Bound<'_, PyAny>>,
@@ -598,17 +630,17 @@ fn cfd_path_data_py(session: Bound<'_, PyAny>, source: Option<Bound<'_, PyAny>>)
     cfd_path_data_inner(session, source).map_err(crate::error)
 }
 
-fn early_through_data_inner(session: Bound<'_, PyAny>) -> Result<bool, String> {
+fn flow_through_data_inner(session: Bound<'_, PyAny>) -> Result<bool, String> {
     let session: serde_json::Value = crate::pyconv::FromPy::from_py(&session)?;
-    let out = port::early_through_data(session)?;
+    let out = port::flow_through_data(session)?;
     Ok(out)
 }
 
-/// `early_through_data`.
+/// `flow_through_data`.
 #[pyfunction]
-#[pyo3(name = "early_through_data", signature = (session))]
-fn early_through_data_py(session: Bound<'_, PyAny>) -> PyResult<bool> {
-    early_through_data_inner(session).map_err(crate::error)
+#[pyo3(name = "flow_through_data", signature = (session))]
+fn flow_through_data_py(session: Bound<'_, PyAny>) -> PyResult<bool> {
+    flow_through_data_inner(session).map_err(crate::error)
 }
 
 fn purpose_of_data_inner(
@@ -698,35 +730,6 @@ fn early_route_data_py(
     early_route_data_inner(session, source, choice, settled).map_err(crate::error)
 }
 
-fn openings_due_data_inner(
-    session: Bound<'_, PyAny>,
-    source: Option<Bound<'_, PyAny>>,
-    choice: Bound<'_, PyAny>,
-    settled: Bound<'_, PyAny>,
-) -> Result<bool, String> {
-    let session: serde_json::Value = crate::pyconv::FromPy::from_py(&session)?;
-    let source: Option<serde_json::Value> = match &source {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let choice: serde_json::Value = crate::pyconv::FromPy::from_py(&choice)?;
-    let settled: serde_json::Value = crate::pyconv::FromPy::from_py(&settled)?;
-    let out = port::openings_due_data(session, source, choice, settled)?;
-    Ok(out)
-}
-
-/// `openings_due_data`.
-#[pyfunction]
-#[pyo3(name = "openings_due_data", signature = (session, source, choice, settled))]
-fn openings_due_data_py(
-    session: Bound<'_, PyAny>,
-    source: Option<Bound<'_, PyAny>>,
-    choice: Bound<'_, PyAny>,
-    settled: Bound<'_, PyAny>,
-) -> PyResult<bool> {
-    openings_due_data_inner(session, source, choice, settled).map_err(crate::error)
-}
-
 fn missing_of_inner(
     row: Option<Bound<'_, PyAny>>,
     facts: Bound<'_, PyAny>,
@@ -760,18 +763,19 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::route_read_fields_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::route_state_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::owns_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::unknown_owner_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::applies_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::handed_off_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::solid_path_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::cfd_path_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::early_through_data_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::flow_through_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::purpose_of_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::generic_upload_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::stage_says_solid_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::early_route_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::openings_due_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::missing_of_py, m)?)?;
     Ok(())
 }

@@ -238,19 +238,6 @@
 {"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, {"asked": "xy"}]}
 {"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, {"asked": [0, 1, "k1", null]}]}
 {"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, []]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet", "name": "in"}, {"type": "outlet", "name": "out"}], "step"]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "wall"}], "step"]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], ""]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], "  "]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], null]}
-{"fn": "through_confirmed_data", "args": [null, "stl"]}
-{"fn": "through_confirmed_data", "args": [[], "stl"]}
-{"fn": "through_confirmed_data", "args": [["inlet", "outlet"], "stl"]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}, {"type": null}], "\u001c"]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], 5]}
-{"fn": "through_confirmed_data", "args": [5, "x"]}
-{"fn": "through_confirmed_data", "args": [{"type": "inlet"}, "x"]}
-{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], "　cad　"]}
 {"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "5b1d6c3e-0000-4000-8000-000000000001", "m1-aa"]}
 {"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "5b1d6c3e-0000-4000-8000-000000000001", "m2-bb"]}
 {"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "5b1d6c3e-0000-4000-8000-000000000001", "m3-cc"]}
@@ -292,3 +279,138 @@
 {"fn": "requirement_rows", "args": [5, "fea"]}
 {"fn": "requirement_rows", "args": [[{"op": "refine", "where": [[{"$utf16": [55357]}]], "sources": {"from": "user", "quote": [{"$utf16": [55357]}]}}]]}
 {"fn": "requirement_rows", "args": [[{"op": "size", "where": ["F12", [{"$utf16": [55357]}, "F13"]], "size_mm": 0.5, "sources": {"size_mm": {"from": "user", "quote": {"said": {"$utf16": [55357]}}}}}]]}
+{"fn": "superseded_of", "args": [{"a": "B"}, "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[{"a": "b"}, ["a", 1]], "abc"], "kwargs": {}}
+{"fn": "latest_of", "args": [{"a": {"b": "c"}}, 0, []], "kwargs": {}}
+{"fn": "latest_of", "args": [["a", 1], {}, 0], "kwargs": {}}
+{"fn": "requirement_rows", "args": ["ac", "fea"], "kwargs": {}}
+{"fn": "latest_of", "args": [null, {"a": {"b": "c "}}, {}], "kwargs": {}}
+{"fn": "followup_line", "args": [true, "hello", "\u0130stanbul"], "kwargs": {}}
+{"fn": "unworded", "args": [[true, null, 0], [["A", 1], true]], "kwargs": {}}
+{"fn": "overdue_at", "args": ["x ", 2147483648.0], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[{"op": "size?", "where": {"name": "Inlet ring"}, "sources": {"size_mm": {"from": "user", "quote": "1 mm at the inlet"}}}], "cfd"], "kwargs": {}}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "K1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}, {"asked": "xy"}], "kwargs": {}}
+{"fn": "going_at", "args": ["x\u00e9", 0.0], "kwargs": {}}
+{"fn": "turns_of", "args": [["a x", 1]], "kwargs": {}}
+{"fn": "image_rows", "args": [{"a": "B"}], "kwargs": {}}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, true, {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "running_key_of", "args": [{}, 10], "kwargs": {}}
+{"fn": "latest_of", "args": [{}, null, ["a ", 1]], "kwargs": {}}
+{"fn": "requirement_rows", "args": [{"$undefined": true}, "a."], "kwargs": {}}
+{"fn": "latest_of", "args": [[], [], "x"], "kwargs": {}}
+{"fn": "latest_of", "args": [[], null, true], "kwargs": {}}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, true, {"key": "k2", "plan": "Same turn", "card": true, "proceed": false, "at": 1766300000.5}], "kwargs": {}}
+{"fn": "requirement_rows", "args": [{"$undefined": true}, "  PADDED  hello"], "kwargs": {}}
+{"fn": "turn_keys_of", "args": [["a x", 1], []], "kwargs": {}}
+{"fn": "unworded", "args": [["x,", []], [["a", 1]]], "kwargs": {}}
+{"fn": "has_card", "args": ["x "], "kwargs": {}}
+{"fn": "unworded", "args": [[0, null, ["a ", 1]], [null]], "kwargs": {}}
+{"fn": "going_at", "args": [["a x", 1], 100.0], "kwargs": {}}
+{"fn": "going_at", "args": [null, 3], "kwargs": {}}
+{"fn": "card_state_of", "args": [{"a": "b"}, -7.5], "kwargs": {}}
+{"fn": "running_key_of", "args": [{"turns": [], "running": "k7"}, 0.5], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[{"a": "b"}, ["a", 1]], "TAB\tSEPARATED\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2"], "kwargs": {}}
+{"fn": "going_at", "args": ["x", 10], "kwargs": {}}
+{"fn": "card_state_of", "args": [{"a": "b."}, 1000000.0], "kwargs": {}}
+{"fn": "requirement_rows", "args": [{"$undefined": true}, "a\ud83d\ude00b\ud83d\ude00c x"], "kwargs": {}}
+{"fn": "running_key_of", "args": [[], 2], "kwargs": {}}
+{"fn": "slot_of", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIX", {"$undefined": true}, 0], "kwargs": {}}
+{"fn": "unworded", "args": [{"$undefined": true}, [",a", 1]], "kwargs": {}}
+{"fn": "unworded", "args": [[0, 0], [["a", 1], {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "latest_of", "args": [{"a": "b "}, 0, {}], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[null], "a:b:c"], "kwargs": {}}
+{"fn": "overdue_at", "args": [true, 1e+21], "kwargs": {}}
+{"fn": "slot_of", "args": ["\ufeffbom\u0130stanbul", {"$undefined": true}, {"$undefined": true}], "kwargs": {}}
+{"fn": "latest_of", "args": [["a", 1], null, 0], "kwargs": {}}
+{"fn": "requirement_rows", "args": [{}, "a:b:c x"], "kwargs": {}}
+{"fn": "turn_keys_of", "args": ["x?", 0], "kwargs": {}}
+{"fn": "overdue_at", "args": ["X", 1.0], "kwargs": {}}
+{"fn": "overdue_at", "args": [{"a": {"b": "c x"}}, 2.0], "kwargs": {}}
+{"fn": "latest_of", "args": [{"a": {"b": "c "}}, {"$undefined": true}, []], "kwargs": {}}
+{"fn": "followup_line", "args": [[], "a", "Hello World\ud83d\ude00"], "kwargs": {}}
+{"fn": "last_answered_of", "args": [{"turns": "AB"}], "kwargs": {}}
+{"fn": "unworded", "args": [[0, ["a", 1]], [{"a": {"b": "c"}}, ["a", 1], {}]], "kwargs": {}}
+{"fn": "unworded", "args": [["x", [], "x"], null], "kwargs": {}}
+{"fn": "requirement_rows", "args": [["x", {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ab"], "kwargs": {}}
+{"fn": "followup_line", "args": [true, "Hello World x", "a.b.c"], "kwargs": {}}
+{"fn": "slot_of", "args": ["a\ud83d\ude00b\ud83d\ude00c{name} has {count} items", {"$undefined": true}, []], "kwargs": {}}
+{"fn": "turn_keys_of", "args": [{"turns": [5]}, ["a", 1]], "kwargs": {}}
+{"fn": "slot_of", "args": ["./x/**/*.json ", true, {"$undefined": true}], "kwargs": {}}
+{"fn": "superseded_of", "args": [true, "A..B\ufeffBOM"], "kwargs": {}}
+{"fn": "slot_of", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixa.b.c", {"a": {"b": "c"}}, {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "followup_line", "args": [{"a": ""}, "a:b:c", "key_name-1"], "kwargs": {}}
+{"fn": "unworded", "args": [[null], [["a?", 1]]], "kwargs": {}}
+{"fn": "turns_of", "args": ["x "], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[{"a": "b2"}, {}], {"$undefined": true}], "kwargs": {}}
+{"fn": "card_state_of", "args": ["x.", 0.0], "kwargs": {}}
+{"fn": "has_card", "args": [{"status": "thinking x"}], "kwargs": {}}
+{"fn": "has_card", "args": [{"status": ["dne"], "proceed": true}], "kwargs": {}}
+{"fn": "card_state_of", "args": ["x.", 1766300000.5], "kwargs": {}}
+{"fn": "running_key_of", "args": [{"a": {"b": "c x"}}, -7.5], "kwargs": {}}
+{"fn": "card_state_of", "args": ["x.", 2], "kwargs": {}}
+{"fn": "followup_line", "args": ["x", "\ud83d\ude00", "a..b"], "kwargs": {}}
+{"fn": "superseded_of", "args": [0, "line1\nlin2"], "kwargs": {}}
+{"fn": "last_answered_of", "args": [{"turns": [{"kind": " x"}]}], "kwargs": {}}
+{"fn": "followup_line", "args": [{}, "src/a/b.ts", "a:b:c?"], "kwargs": {}}
+{"fn": "latest_of", "args": [null, null, []], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[["a?", 1]], "hello world"], "kwargs": {}}
+{"fn": "superseded_of", "args": [{"a": "b"}, "{name} has items"], "kwargs": {}}
+{"fn": "followup_line", "args": [{"a": "b"}, "ns:key.path", "TAB\tSEPARATED"], "kwargs": {}}
+{"fn": "image_rows", "args": ["-"], "kwargs": {}}
+{"fn": "slot_of", "args": ["a\u00b2b x\u00bd y,\u2460", {"a": "b"}, "x"], "kwargs": {}}
+{"fn": "running_key_of", "args": [{"turns": [], "running": {"key": 7, "at": "x"}}, 3.0], "kwargs": {}}
+{"fn": "superseded_of", "args": [{}, "a.b.c"], "kwargs": {}}
+{"fn": "turns_of", "args": [""], "kwargs": {}}
+{"fn": "image_rows", "args": [[{"id": "att2", "kind": "file ", "mime": "application/pdf", "name": "spec.pdf"}, {"id": "att3", "kind": "image", "mime": "image/jpeg"}]], "kwargs": {}}
+{"fn": "image_rows", "args": [{"kind": "image?"}], "kwargs": {}}
+{"fn": "image_rows", "args": ["a\u00e9bc"], "kwargs": {}}
+{"fn": "followup_line", "args": ["x", "x", "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3."], "kwargs": {}}
+{"fn": "image_rows", "args": [[{"id": "att2", "kind": "file", "mime": "application/pd", "name": "spec.pdf"}, {"id": "att3", "kind": "image", "mime": "image/jpeg"}]], "kwargs": {}}
+{"fn": "image_rows", "args": [{"extra": {"keep": "v1 x"}, "value": false}], "kwargs": {}}
+{"fn": "card_state_of", "args": [{"a": "B"}, 0.0], "kwargs": {}}
+{"fn": "requirement_rows", "args": [["x x", ["a", 1], {"a": {"b": "c"}}], "line1\nline2"], "kwargs": {}}
+{"fn": "image_rows", "args": [{"extra": {"keep": "v1?"}, "value": null}], "kwargs": {}}
+{"fn": "card_state_of", "args": [{"a": {"b": "c\u00e9"}}, 10.0], "kwargs": {}}
+{"fn": "superseded_of", "args": [{"a": {"b": ""}}, "e\u0301"], "kwargs": {}}
+{"fn": "superseded_of", "args": [{"a": {"b": "c"}}, "A"], "kwargs": {}}
+{"fn": "slot_of", "args": ["A\u00b2B X\u00bd Y\u2460", {"a": "b"}, "x"], "kwargs": {}}
+{"fn": "followup_line", "args": ["x", "\u65e5 \u672c\u8a9e", "trailing."], "kwargs": {}}
+{"fn": "followup_line", "args": [null, ":?", "Hello Worlda:b:c"], "kwargs": {}}
+{"fn": "has_card", "args": [{"status": "faied", "proceed": true}], "kwargs": {}}
+{"fn": "turn_keys_of", "args": [0, {"asked": "xy"}], "kwargs": {}}
+{"fn": "turns_of", "args": [["a ", 1]], "kwargs": {}}
+{"fn": "turns_of", "args": [{"a": ""}], "kwargs": {}}
+{"fn": "unworded", "args": [[{}, null, ["a x", 1]], {"$undefined": true}], "kwargs": {}}
+{"fn": "has_card", "args": [{"plan": "Tet mesh 2 m"}], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[], ",\ud83d\ude00"], "kwargs": {}}
+{"fn": "slot_of", "args": ["key_name-1", {"$undefined": true}, {"a": {"b": "c "}}], "kwargs": {}}
+{"fn": "has_card", "args": ["2done"], "kwargs": {}}
+{"fn": "requirement_rows", "args": [{"$undefined": true}, "ns:key.path\ud83d\ude00?"], "kwargs": {}}
+{"fn": "unworded", "args": [[], [{"a": "b "}, {"a": {"b": "c"}}]], "kwargs": {}}
+{"fn": "superseded_of", "args": [["a", 1], "a..  padded  "], "kwargs": {}}
+{"fn": "requirement_rows", "args": [{"$undefined": true}, "\u0915\u093f \u0664"], "kwargs": {}}
+{"fn": "unworded", "args": [[], [{}, {"a": {"b": "c."}}, {"a": "b"}]], "kwargs": {}}
+{"fn": "last_answered_of", "args": [["a ", 1]], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[{"a": {"b": "\u00e9c"}}, {"a": {"b": "c"}}], "./x/**/*.json"], "kwargs": {}}
+{"fn": "image_rows", "args": [{"extra": {"keep": "v1 x"}}], "kwargs": {}}
+{"fn": "followup_line", "args": ["x", "trailing.", "\u0130stanbul?"], "kwargs": {}}
+{"fn": "turn_keys_of", "args": [true, ["", 1]], "kwargs": {}}
+{"fn": "overdue_at", "args": [{"a": "B"}, 1000], "kwargs": {}}
+{"fn": "slot_of", "args": ["a", {"$undefined": true}, ["a", 1]], "kwargs": {}}
+{"fn": "turn_keys_of", "args": [0, {"asked": [0, 1, "k1", null]}], "kwargs": {}}
+{"fn": "turn_keys_of", "args": [null, ["a?", 1]], "kwargs": {}}
+{"fn": "slot_of", "args": ["e\u0301", true, {"$undefined": true}], "kwargs": {}}
+{"fn": "followup_line", "args": ["x", ":", ":"], "kwargs": {}}
+{"fn": "followup_line", "args": [{"a": {"b": "c"}}, "tab\tseparated", "hello world"], "kwargs": {}}
+{"fn": "has_card", "args": [{"status": "DONE", "proceed": false}], "kwargs": {}}
+{"fn": "superseded_of", "args": [[], "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?"], "kwargs": {}}
+{"fn": "unworded", "args": [[], [true, 0, "x"]], "kwargs": {}}
+{"fn": "slot_of", "args": ["a\u00a0b", {"a": "b"}, "x "], "kwargs": {}}
+{"fn": "slot_of", "args": ["a,:b:c", {"$undefined": true}, 0], "kwargs": {}}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, 0, {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "unworded", "args": [[0, {}, true], [[], null]], "kwargs": {}}
+{"fn": "unworded", "args": [["A", 1], true], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[], "a..b"], "kwargs": {}}
+{"fn": "last_answered_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "st2udy round", "began": 3}, {"key": "k3", "began": 4}], "running": null}], "kwargs": {}}
+{"fn": "latest_of", "args": [{"a": "b?"}, null, true], "kwargs": {}}
+{"fn": "requirement_rows", "args": [[{"a": {"b": "c"}}, "x"], "sra\u00dfe"], "kwargs": {}}

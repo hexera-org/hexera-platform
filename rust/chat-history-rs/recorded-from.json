@@ -1,15 +1,15 @@
 {
   "unit": "src/meshpipeline/application/chat_history.py",
   "files": 18,
-  "fingerprint": "dbbe35d740c77596",
+  "fingerprint": "f54139e8ff24a505",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
-    "src/meshpipeline/agents/intake/message_runs.py": "6c1dc622d34258f9875067222e5c38e6b2161d4b193aa1c7d6e1447f810fdeca",
+    "src/meshpipeline/agents/intake/message_runs.py": "98f6cd3c6675be3bb5b1cb9ffe0d838b8c3762abf600073c263e4487594cf207",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/chat_history.py": "f3964dcadad01a11028c1f94a2da22bff7728d744913f24f8a7e6c280c7c2803",
-    "src/meshpipeline/application/engineer_state.py": "3650eabe8c0a49e3109ed53611376c05514637b54176fff013b665ea9964c9da",
+    "src/meshpipeline/application/chat_history.py": "598c762ed857adb1f50cfd148caad04c8b0ccc780e7a90bb6ffbf799f4865d8a",
+    "src/meshpipeline/application/engineer_state.py": "67732a0f880527325887df7641854fcfb669aef6f4e0feea236eb8ddf98a5a0e",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
     "src/meshpipeline/contracts/engine_text.py": "ba6568ee3120ef0f5208adf61370390da74cfc60cb30b8c87538419716638334",
@@ -39,8 +39,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 4751,
-  "cases_hash": "8856d4bd2c86550c",
+  "cases": 4753,
+  "cases_hash": "ee679e77c4af12ec",
   "coverage": {
     "lines": 154,
     "reached": 154,
@@ -53,7 +53,7 @@
       }
     ]
   },
-  "generated": 4751,
+  "generated": 4753,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

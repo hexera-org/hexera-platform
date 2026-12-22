@@ -162,8 +162,8 @@ _UNSET = object()
 _native_save_step = save_step
 
 
-def save_step(row, card_id, revision, ops, *, log, now, change_id):
-    return _native_save_step(**{k: v for k, v in (('row', row), ('card_id', card_id), ('revision', revision), ('ops', ops), ('log', log), ('now', now), ('change_id', change_id), ) if v is not _UNSET})
+def save_step(row, card_id, revision, ops, *, log, now, change_id, live=_UNSET, part=_UNSET, holds=_UNSET):
+    return _native_save_step(**{k: v for k, v in (('row', row), ('card_id', card_id), ('revision', revision), ('ops', ops), ('log', log), ('now', now), ('change_id', change_id), ('live', live), ('part', part), ('holds', holds), ) if v is not _UNSET})
 
 
 

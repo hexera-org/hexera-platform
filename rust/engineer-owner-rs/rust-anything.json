@@ -127,9 +127,45 @@
       "uses_instanceof": false
     },
     {
+      "name": "route_read_fields",
+      "file": "src/meshpipeline/application/engineer_owner.py",
+      "line": 112,
+      "params": [
+        {
+          "name": "session",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "route_state_data",
+      "file": "src/meshpipeline/application/engineer_owner.py",
+      "line": 120,
+      "params": [
+        {
+          "name": "session",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "solid_path_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 103,
+      "line": 130,
       "params": [
         {
           "name": "session",
@@ -153,7 +189,7 @@
     {
       "name": "cfd_path_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 114,
+      "line": 140,
       "params": [
         {
           "name": "session",
@@ -175,9 +211,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "early_through_data",
+      "name": "flow_through_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 124,
+      "line": 149,
       "params": [
         {
           "name": "session",
@@ -195,7 +231,7 @@
     {
       "name": "purpose_of_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 137,
+      "line": 165,
       "params": [
         {
           "name": "session",
@@ -231,7 +267,7 @@
     {
       "name": "generic_upload",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 149,
+      "line": 177,
       "params": [
         {
           "name": "source",
@@ -249,7 +285,7 @@
     {
       "name": "stage_says_solid",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 157,
+      "line": 185,
       "params": [
         {
           "name": "choice",
@@ -267,7 +303,7 @@
     {
       "name": "early_route_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 163,
+      "line": 191,
       "params": [
         {
           "name": "session",
@@ -301,45 +337,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "openings_due_data",
-      "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 188,
-      "params": [
-        {
-          "name": "session",
-          "ts_type": "dict",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "source",
-          "ts_type": "dict | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "choice",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "settled",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "missing_of",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 206,
+      "line": 224,
       "params": [
         {
           "name": "row",
@@ -362,7 +362,14 @@
     }
   ],
   "classes": [],
-  "js_only": [],
+  "js_only": [
+    {
+      "name": "route_read_data",
+      "file": "src/meshpipeline/application/engineer_owner.py",
+      "line": 103,
+      "reason": "returns an instance of `PurposeReading`, which would cross as plain data, not as the class (route_read_fields is ported)"
+    }
+  ],
   "messages": true,
   "end_state": "replace"
 }

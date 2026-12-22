@@ -693,6 +693,23 @@ fn opus_route_data_py(py: Python<'_>, messages: Bound<'_, PyAny>) -> PyResult<Py
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn set_route_of_data_inner(analysis: String) -> Result<serde_json::Value, String> {
+    let out = port::set_route_of_data(analysis)?;
+    Ok(out)
+}
+
+/// `set_route_of_data`.
+#[pyfunction]
+#[pyo3(name = "set_route_of_data", signature = (analysis))]
+fn set_route_of_data_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_analysis)] analysis: String,
+) -> PyResult<Py<PyAny>> {
+    set_route_of_data_inner(analysis)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn own_choices_inner(reply: String) -> Result<Option<Vec<serde_json::Value>>, String> {
     let out = port::own_choices(reply)?;
     Ok(out)
@@ -778,6 +795,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::with_route_set_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::two_d_set_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::opus_route_data_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::set_route_of_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::own_choices_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::coming_soon_note_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::fea_hold_text_data_py, m)?)?;

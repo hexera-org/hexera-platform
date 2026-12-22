@@ -1,13 +1,13 @@
 {
   "unit": "src/meshpipeline/agents/intake/approval.py",
   "files": 68,
-  "fingerprint": "293e8ffe16cc87ae",
+  "fingerprint": "e99d06cf1f1e28db",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
     "src/meshpipeline/agents/intake/admission_token.py": "51140afb5496946435fbf10e167b655da02f50a2b13b306a11801010b5fd6cf9",
-    "src/meshpipeline/agents/intake/approval.py": "45672016de20439008fcc3a70d884f8742b8f0ab7e1e981f3eda074f7cb91f73",
+    "src/meshpipeline/agents/intake/approval.py": "df86ea2cb4b915349d8580b5cccae5f2492278cbb36c5b77ba22c141512195f5",
     "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
     "src/meshpipeline/agents/intake/engine_selection.py": "8c1c62f65dc82b0804efe96928adca1517d35352774b893a1e4b4a1745ad3da0",
     "src/meshpipeline/agents/intake/question.py": "33dc5d3680968aff46aab716022337f17b47ecf983d85fd57081959d5f3771b9",
@@ -69,7 +69,7 @@
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/cad_repair.py": "b17e7d2e88f7b6535302d65df2230fb007fd6123c672fe461f0b9a987b3bfe1d",
     "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d",
-    "src/meshpipeline/settings/inventory.py": "462526cd258afe746bf0d03735b470ae0ca116b970d69659c3981cb0ad00b0ba",
+    "src/meshpipeline/settings/inventory.py": "dfe756c22bc7f0211ba636e45c1c1e91c962268366489a104071a683369bf809",
     "src/meshpipeline/settings/runtime.py": "2f00e0e0e911339dbed7950e0db32896e060dc65392339e540b3f1418cbc15a2"
   },
   "closure": 2,
@@ -89,21 +89,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 11352,
-  "cases_hash": "3ee01f626451ba36",
+  "cases": 11377,
+  "cases_hash": "2233ebce0aa86551",
   "coverage": {
-    "lines": 546,
-    "reached": 297,
+    "lines": 550,
+    "reached": 300,
     "files": [
       {
         "file": "src/meshpipeline/agents/intake/approval.py",
-        "lines": 546,
-        "reached": 297,
-        "missed": "91-95, 165-182, 186, 196, 206, 209-216, 219, 231, 260, 289, 415-416, 429-430, 445-461, 480-485, 490-496, 498-502, 506-509, 511-512, 518-521, 527-529, 534-538, 542-547, 551-556, 562, 564-566, 569-572, 575-577, 595-597, 599-600, 604, 607-608, 612-624, 627-633, 637-638, 642-643, 645, 649-651, 653-654, 731-734, 736-737, 744-747, 749-754, 784, 786-802, 809, 813-815, 818-819, 821-825, 828-830, 833-848, 850-858, 861-867, 871-880, 885-887"
+        "lines": 550,
+        "reached": 300,
+        "missed": "91-95, 171-188, 192, 202, 212, 215-222, 225, 237, 266, 295, 421-422, 435-436, 451-467, 486-491, 496-502, 504-508, 512-515, 517-518, 524-527, 533-535, 540-544, 548-553, 557-562, 568, 570-572, 575-578, 581-583, 601-603, 605-606, 612-613, 616-617, 621-633, 636-642, 646-647, 651-652, 654, 658-660, 662-663, 740-743, 745-746, 753-756, 758-763, 793, 795-811, 818, 822-824, 827-828, 830-834, 837-839, 842-857, 859-867, 870-876, 880-889, 894-896"
       }
     ]
   },
-  "generated": 11352,
+  "generated": 11377,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

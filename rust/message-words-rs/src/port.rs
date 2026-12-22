@@ -1,16 +1,15 @@
 //! The Rust port of `src/meshpipeline/agents/intake/message_words.py`: the words of one chat message, read as values -
-//! whether they are owed an answer while the part is drawn, the plan step's line, the route and analysis the
-//! conversation holds, a typed answer to the purpose question, a turn that is ours, and the asks since the last run.
+//! whether they are owed an answer while the part is drawn, the plan step's line, whether the conversation is on the
+//! FEA route, a typed answer to the purpose question, a turn that is ours, and the asks since the last run.
 
 #![forbid(unsafe_code)]
 
 use std::sync::OnceLock;
 
-use flow_rs::port::{asks_something, is_upload_greeting, latest_declaration, stage_continue};
-use geometry_declaration_rs::port::fea_declared;
+use flow_rs::port::{asks_something, is_upload_greeting, stage_continue};
 use ground_plane_rs::port::{iterate, type_name};
 use plan_talk_rs::port::words_of;
-use purpose_map_rs::port::{opus_route_data, own_choices, reading_for_data};
+use purpose_map_rs::port::{own_choices, reading_for_data};
 use said_kind_rs::port::Words;
 use serde_json::{Value, json};
 use turn_rs::port::carry::{call, relone, unlone};
@@ -24,9 +23,8 @@ use vocabulary_rs::port::truthy;
 const ACKS: [&str; 12] = [
     "ok", "okay", "k", "yes", "yep", "sure", "fine", "cool", "go", "proceed", "continue", "next",
 ];
-/// `purpose_map.ROUTE_FEA`, `purpose_map.ROUTE_FLOW`.
+/// `purpose_map.ROUTE_FEA`.
 const ROUTE_FEA: &str = "fea";
-const ROUTE_FLOW: &str = "flow";
 /// `plan_go._PLAIN_GO`.
 const PLAIN_GO: &str = concat!(
     r"^(?:go|go go|go ahead|go on|lets go|let s go|proceed|start|start it|start the mesh|",
@@ -130,35 +128,6 @@ pub fn typed_purpose_answer(content: Value, messages: Value) -> Result<bool, Str
     Ok(asked.ends_with("What are you meshing this for?")
         || is_upload_greeting(json!(asked))?
         || question()?)
-}
-
-/// Port of `declared_analysis`.
-pub fn declared_analysis(messages: Value) -> Result<String, String> {
-    let _call = call();
-    let messages = unlone(messages)?;
-    if fea_declared(Some(messages.clone()))? {
-        return Ok("fea".to_owned());
-    }
-    let said = latest_declaration(messages)?;
-    Ok(if said.contains("the fluid flows around it") {
-        "external_cfd"
-    } else if said.contains("the fluid flows through it") {
-        "internal_cfd"
-    } else {
-        "cfd"
-    }
-    .to_owned())
-}
-
-/// Port of `route_said`.
-pub fn route_said(messages: Value) -> Result<String, String> {
-    let _call = call();
-    let set = opus_route_data(unlone(messages)?)?;
-    let route = &set["$tuple"][1]["route"];
-    Ok(match route.as_str() {
-        Some(r @ (ROUTE_FEA | ROUTE_FLOW)) => r.to_owned(),
-        _ => String::new(),
-    })
 }
 
 /// `purpose_map.choices_for`: the buttons under an application question, by its exact words.
@@ -271,7 +240,8 @@ mod tests {
     }
 
     #[test]
-    fn the_analysis_follows_the_declaration() {
-        assert_eq!(declared_analysis(json!([])).unwrap(), "cfd");
+    fn an_empty_conversation_is_on_no_route_and_asks_nothing() {
+        assert!(!fea_words(json!([])).unwrap());
+        assert!(asks_since_run(json!([])).unwrap().is_empty());
     }
 }

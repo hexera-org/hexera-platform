@@ -285,19 +285,6 @@ fn last_answered(line: &Value) -> R<Value> {
     Ok(last)
 }
 
-fn through_confirmed(patches: &Value, input_kind: &Value) -> R<bool> {
-    let mut kinds = Vec::new();
-    for p in items(patches)? {
-        if is_mapping(&p) {
-            kinds.push(text_or_empty(&at(&p, "type")?)?);
-        }
-    }
-    let both = ["inlet", "outlet"]
-        .iter()
-        .all(|k| kinds.iter().any(|x| x == k));
-    Ok(both && has_words(&text_or_empty(input_kind)?))
-}
-
 fn followup(messages: &Value, job: &Value, note: &Value) -> R<Value> {
     for m in items(messages)?.iter().rev() {
         if !is_mapping(m) || !equal(&at(m, "role")?, &json!("assistant")) {
@@ -562,12 +549,6 @@ pub fn turn_keys_of(line: Value, pointer: Option<Value>) -> Result<Value, String
 /// Port of `last_answered_of` (`src/meshpipeline/application/engineer_state.py:139`).
 pub fn last_answered_of(line: Value) -> Result<Value, String> {
     answer(unlone(line).and_then(|l| last_answered(&l)))
-}
-
-/// Port of `through_confirmed_data` (`src/meshpipeline/application/engineer_state.py:145`).
-pub fn through_confirmed_data(intake_patches: Value, input_kind: Value) -> Result<bool, String> {
-    let got = (|| through_confirmed(&unlone(intake_patches)?, &unlone(input_kind)?))();
-    answer(got.map(Value::Bool)).map(|v| v == Value::Bool(true))
 }
 
 /// Port of `followup_line` (`src/meshpipeline/application/engineer_state.py:151`).

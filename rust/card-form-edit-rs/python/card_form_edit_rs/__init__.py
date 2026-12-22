@@ -156,16 +156,20 @@ def _method(name, positions, names, json_result):
 
 effective = _native.effective
 place_words = _native.place_words
+plan_line_off = _native.plan_line_off
+plan_line = _native.plan_line
 plan_form = _native.plan_form
 
 _UNSET = object()
 _native_plan_form = plan_form
 
 
-def plan_form(s, *, purpose, facts=_UNSET):
-    return _native_plan_form(**{k: v for k, v in (('s', s), ('purpose', purpose), ('facts', facts), ) if v is not _UNSET})
+def plan_form(s, *, purpose, facts=_UNSET, flow=_UNSET):
+    return _native_plan_form(**{k: v for k, v in (('s', s), ('purpose', purpose), ('facts', facts), ('flow', flow), ) if v is not _UNSET})
 
 
+page_form = _native.page_form
+with_live = _native.with_live
 setting_id = _native.setting_id
 finish = _effects(_native.finish, ((0, 'form'), ))
 study_form = _native.study_form
@@ -181,8 +185,8 @@ edit_form = _native.edit_form
 _native_edit_form = edit_form
 
 
-def edit_form(form, ops, *, kind):
-    return _native_edit_form(**{k: v for k, v in (('form', form), ('ops', ops), ('kind', kind), ) if v is not _UNSET})
+def edit_form(form, ops, *, kind, part=_UNSET):
+    return _native_edit_form(**{k: v for k, v in (('form', form), ('ops', ops), ('kind', kind), ('part', part), ) if v is not _UNSET})
 
 
 actions = _native.actions
@@ -190,9 +194,9 @@ edit_result = _native.edit_result
 _native_edit_result = edit_result
 
 
-def edit_result(form, ops, *, kind):
-    return _native_edit_result(**{k: v for k, v in (('form', form), ('ops', ops), ('kind', kind), ) if v is not _UNSET})
+def edit_result(form, ops, *, kind, part=_UNSET):
+    return _native_edit_result(**{k: v for k, v in (('form', form), ('ops', ops), ('kind', kind), ('part', part), ) if v is not _UNSET})
 
 
 
-__all__ = ['effective', 'place_words', 'plan_form', 'setting_id', 'finish', 'study_form', 'family_form', 'edit_form', 'actions', 'edit_result']
+__all__ = ['effective', 'place_words', 'plan_line_off', 'plan_line', 'plan_form', 'page_form', 'with_live', 'setting_id', 'finish', 'study_form', 'family_form', 'edit_form', 'actions', 'edit_result']

@@ -171,8 +171,8 @@ engineer_payload = _native.engineer_payload
 _native_engineer_payload = engineer_payload
 
 
-def engineer_payload(route, *, domain=_UNSET, patches=_UNSET, through=_UNSET, input_kind=_UNSET):
-    return _native_engineer_payload(**{k: v for k, v in (('route', route), ('domain', domain), ('patches', patches), ('through', through), ('input_kind', input_kind), ) if v is not _UNSET})
+def engineer_payload(run, *, domain=_UNSET):
+    return _native_engineer_payload(**{k: v for k, v in (('run', run), ('domain', domain), ) if v is not _UNSET})
 
 
 is_live_at = _native.is_live_at

@@ -1,6 +1,6 @@
 //! The port's table of engineer/mesher_speed.json's quality rows (what `default_mesher` reads) is the file's.
 
-use card_form_edit_rs::port::SEED_QUALITY;
+use card_form_edit_rs::port::seed_quality;
 
 #[test]
 fn the_seed_table_is_the_files() {
@@ -24,7 +24,7 @@ fn the_seed_table_is_the_files() {
             )
         })
         .collect();
-    let ours: Vec<(String, [f64; 3], [f64; 3])> = SEED_QUALITY
+    let ours: Vec<(String, [f64; 3], [f64; 3])> = seed_quality()
         .iter()
         .map(|(c, d, h)| ((*c).to_owned(), *d, *h))
         .collect();

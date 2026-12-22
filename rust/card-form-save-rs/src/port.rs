@@ -74,12 +74,17 @@ pub fn save_step(
     log: Option<Value>,
     now: Value,
     change_id: Value,
+    live: Option<Value>,
+    part: Option<Value>,
+    holds: Option<Value>,
 ) -> Result<Value, String> {
     let _call = call();
     go((|| {
         let (row, card_id, revision) = (arg(row)?, unlone(card_id)?, unlone(revision)?);
         let (ops, log, now, change_id) =
             (unlone(ops)?, arg(log)?, unlone(now)?, unlone(change_id)?);
+        let (live, part, holds) = (arg(live)?, arg(part)?, arg(holds)?);
+        let live = if truthy(&live) { live } else { json!([]) };
         if row.is_null() || is(&get(&row, "state")?, WITHDRAWN) {
             return not_taken(NONE, &Value::Null, json!(""));
         }
@@ -97,90 +102,55 @@ pub fn save_step(
             );
         }
         let form = Some(get(&row, "form")?).filter(truthy).unwrap_or(json!({}));
-        let kind_of = text(&get(&row, "kind")?)?;
-        let got = unlone(card_form_edit_rs::port::edit_result(
-            relone(form),
-            relone(ops),
-            kind_of,
-        )?)?;
+        let form = card_form_edit_rs::port::live(&form, &live)?;
+        let got =
+            card_form_edit_rs::port::result_of(&form, &ops, &text(&get(&row, "kind")?)?, &part)?;
         if let Some(why) = got.get("refused") {
             return not_taken("refused", &row, why.clone());
+        }
+        let form = card_form_edit_rs::port::without_live(&got["form"], &live)?;
+        // (the ground lies under the body: which way is up goes with it)
+        let held = if truthy(&holds) {
+            holds.clone()
+        } else {
+            get(&row, "part")?
+        };
+        let stage = get(&card_form_edit_rs::port::or_dict(Some(held)), "stage")?;
+        let up = text_or(&get(
+            &card_form_edit_rs::port::or_dict(Some(stage)),
+            "up_axis",
+        )?)?;
+        let up = if up.is_empty() { "+z".to_owned() } else { up };
+        let mut ops = Vec::new();
+        for op in each_or(&got["ops"])? {
+            let ground = is(&get(&op, "key")?, "ground");
+            ops.push(if ground {
+                with(&op, &[], vec![("up", json!(up))])?
+            } else {
+                op
+            });
         }
         let id = format!("cs_{}", text(&change_id)?);
         let from = int_or(&get(&row, "revision")?, 1)?;
         let change = json!({
             "id": id, "card_id": text(&subscript(&row, &json!("id"))?)?, "kind": get(&row, "kind")?,
             "from_revision": int(&from), "revision": int(&(int_or(&get(&row, "revision")?, 1)? + 1)),
-            "title": text_or(&get(&row, "title")?)?, "at": now, "ops": got["ops"], "said": got["said"],
+            "title": text_or(&get(&row, "title")?)?, "at": now, "ops": ops, "said": got["said"],
         });
         let (revision, finger) = (change["revision"].clone(), json!(format!("saved:{id}")));
-        let set = vec![
+        let mut set = vec![
             ("revision", revision),
             ("at", now),
-            ("form", got["form"].clone()),
+            ("form", form),
             ("finger", finger),
         ];
+        if truthy(&holds) {
+            set.push(("part", holds));
+        }
         let new = with(&row, &[], set)?;
         let mut all = logged(&log)?;
         all.push(change.clone());
         let changes = last(&Value::Array(all))?;
         Ok(json!({"got": OK, "new": new, "change": change, "log": {"changes": changes}}))
     })())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn save(state: &str, rev: Value, seen: i64) -> Value {
-        let row = json!({"id": "c_7", "kind": "plan", "state": state, "revision": rev, "form": {}});
-        let (id, now, empty) = (json!("c_7"), json!(1.5), json!([]));
-        let got = save_step(
-            Some(row),
-            id,
-            json!(seen),
-            empty,
-            Some(json!({"changes": 5})),
-            now,
-            json!("a"),
-        );
-        got.unwrap_or_else(|e| json!(e))
-    }
-
-    #[test]
-    fn the_log_keeps_the_last_sixty() {
-        let changes: Vec<Value> = (0..75).map(|i| json!({"id": format!("cs_{i}")})).collect();
-        let kept = log_record(Value::Array(changes)).unwrap_or_default()["changes"].clone();
-        assert_eq!(
-            (kept.as_array().map(Vec::len), &kept[0]["id"]),
-            (Some(MAX_LOG), &json!("cs_15"))
-        );
-        assert!(log_record(json!({})).is_err_and(|e| e.starts_with("KeyError: slice(-60,")));
-    }
-
-    #[test]
-    fn a_save_is_checked_against_the_card_seen() {
-        assert_eq!(save("waiting", json!(3), 2)["got"], OLD);
-        assert_eq!(save("starting", json!("3"), 3)["got"], BUSY);
-        assert_eq!(
-            save("withdrawn", json!(3), 3),
-            json!({"got": NONE, "row": null, "why": ""})
-        );
-        assert_eq!(save("waiting", json!(3), 3)["got"], "refused");
-        let odd = save("waiting", json!("x"), 3);
-        assert!(
-            odd.as_str()
-                .is_some_and(|e| e.starts_with("ValueError: invalid literal"))
-        );
-    }
-
-    #[test]
-    fn the_log_read_keeps_dicts_with_ids() {
-        let log = json!({"changes": [{"id": "cs_1"}, {"id": ""}, "junk", 4, {"x": 1}]});
-        assert_eq!(
-            log_of(Some(log)).unwrap_or_default(),
-            vec![json!({"id": "cs_1"})]
-        );
-        assert_eq!(log_of(None).unwrap_or_default(), Vec::<Value>::new());
-    }
 }

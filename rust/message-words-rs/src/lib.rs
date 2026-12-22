@@ -98,7 +98,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         const IMPORTED_MODULES: &[&str] = &[
             "meshpipeline.agents.intake",
             "meshpipeline.application",
-            "meshpipeline.application.geometry_confirmation",
             "meshpipeline.application.geometry_hold",
             "meshpipeline.application.purpose_map",
             "meshpipeline.contracts.user_notes",
@@ -269,7 +268,6 @@ fn error(message: String) -> PyErr {
     const IMPORTED_MODULES: &[&str] = &[
         "meshpipeline.agents.intake",
         "meshpipeline.application",
-        "meshpipeline.application.geometry_confirmation",
         "meshpipeline.application.geometry_hold",
         "meshpipeline.application.purpose_map",
         "meshpipeline.contracts.user_notes",
@@ -529,32 +527,6 @@ fn typed_purpose_answer_py(
     typed_purpose_answer_inner(content, messages).map_err(crate::error)
 }
 
-fn declared_analysis_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::declared_analysis(messages)?;
-    Ok(out)
-}
-
-/// `declared_analysis`.
-#[pyfunction]
-#[pyo3(name = "declared_analysis", signature = (messages))]
-fn declared_analysis_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
-    declared_analysis_inner(messages).map_err(crate::error)
-}
-
-fn route_said_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::route_said(messages)?;
-    Ok(out)
-}
-
-/// `route_said`.
-#[pyfunction]
-#[pyo3(name = "route_said", signature = (messages))]
-fn route_said_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
-    route_said_inner(messages).map_err(crate::error)
-}
-
 fn ours_inner(content: Bound<'_, PyAny>, messages: Bound<'_, PyAny>) -> Result<bool, String> {
     let content: serde_json::Value = crate::pyconv::FromPy::from_py(&content)?;
     let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
@@ -595,8 +567,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::plan_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::fea_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::typed_purpose_answer_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::declared_analysis_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::route_said_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::ours_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::asks_since_run_py, m)?)?;
     Ok(())

@@ -92,45 +92,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "declared_analysis",
-      "file": "src/meshpipeline/agents/intake/message_words.py",
-      "line": 53,
-      "params": [
-        {
-          "name": "messages",
-          "ts_type": "unknown[]",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "route_said",
-      "file": "src/meshpipeline/agents/intake/message_words.py",
-      "line": 64,
-      "params": [
-        {
-          "name": "messages",
-          "ts_type": "unknown[]",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "ours",
       "file": "src/meshpipeline/agents/intake/message_words.py",
-      "line": 73,
+      "line": 53,
       "params": [
         {
           "name": "content",
@@ -154,7 +118,7 @@
     {
       "name": "asks_since_run",
       "file": "src/meshpipeline/agents/intake/message_words.py",
-      "line": 85,
+      "line": 65,
       "params": [
         {
           "name": "messages",

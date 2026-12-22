@@ -1,0 +1,81 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engineer/numbers.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "numbers-rs",
+  "exports": [
+    {
+      "name": "numbers_in",
+      "file": "src/meshpipeline/engineer/numbers.py",
+      "line": 36,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "derived",
+      "file": "src/meshpipeline/engineer/numbers.py",
+      "line": 125,
+      "params": [
+        {
+          "name": "pairs",
+          "ts_type": "tuple[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unknown",
+      "file": "src/meshpipeline/engineer/numbers.py",
+      "line": 134,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "allowed",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "values",
+      "file": "src/meshpipeline/engineer/numbers.py",
+      "line": 104,
+      "reason": "generator: returns a lazy iterator"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

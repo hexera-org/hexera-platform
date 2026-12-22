@@ -97,7 +97,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
 
         const IMPORTED_MODULES: &[&str] = &[
             "collections.abc",
-            "meshpipeline.agents.intake",
             "meshpipeline.contracts.user_notes",
             "meshpipeline.engines.fea_engineer",
             "typing",
@@ -267,7 +266,6 @@ fn error(message: String) -> PyErr {
     use pyo3::exceptions as e;
     const IMPORTED_MODULES: &[&str] = &[
         "collections.abc",
-        "meshpipeline.agents.intake",
         "meshpipeline.contracts.user_notes",
         "meshpipeline.engines.fea_engineer",
         "typing",
@@ -577,22 +575,6 @@ fn typed_at_plan_of_py(
     typed_at_plan_of_inner(intake_gate, messages, user_notes).map_err(crate::error)
 }
 
-fn intake_submission_inner(approval: Option<Bound<'_, PyAny>>) -> Result<bool, String> {
-    let approval: Option<serde_json::Value> = match &approval {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::intake_submission(approval)?;
-    Ok(out)
-}
-
-/// `intake_submission`.
-#[pyfunction]
-#[pyo3(name = "intake_submission", signature = (approval))]
-fn intake_submission_py(approval: Option<Bound<'_, PyAny>>) -> PyResult<bool> {
-    intake_submission_inner(approval).map_err(crate::error)
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -604,6 +586,5 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::marked_runs_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::while_running_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::typed_at_plan_of_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::intake_submission_py, m)?)?;
     Ok(())
 }

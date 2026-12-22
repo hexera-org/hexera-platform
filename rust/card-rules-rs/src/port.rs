@@ -7,13 +7,14 @@
 
 #![forbid(unsafe_code)]
 
+use card_form_edit_rs::port::or_dict;
 use display_names_rs::port::{lower, title_case};
 use ground_plane_rs::port::type_name;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use turn_rs::port::carry::unlone;
 use turn_rs::port::dicts::{dict_value, hashable, iterate, py_dict};
-use turn_rs::port::{at_or, dumps_sorted, equal};
+use turn_rs::port::{at_or, dumps_sorted, equal, py_int};
 use vocabulary_rs::port::truthy;
 
 pub use user_notes_rs::port::py::*;
@@ -150,8 +151,8 @@ fn same(row: &Value, kind: &Value, r#ref: &Value) -> R<bool> {
         && text_or(&get(row, "ref")?)? == text_or(r#ref)?)
 }
 
-/// `shown(row, missing=, suggest=)`.
-pub fn shown_card(row: &Value, missing: &Value, suggest: &Value) -> R<Value> {
+/// `shown(row, missing=, missing_row=, suggest=)`.
+pub fn shown_card(row: &Value, missing: &Value, missing_row: &Value, suggest: &Value) -> R<Value> {
     if row.is_null() || is(&get(row, "state")?, WITHDRAWN) {
         return Ok(Value::Null);
     }
@@ -186,13 +187,19 @@ pub fn shown_card(row: &Value, missing: &Value, suggest: &Value) -> R<Value> {
     let missing_now = if approved { json!("") } else { missing.clone() };
     let mut p = spread(
         &json!({"id": id, "revision": revision.clone(), "kind": kind, "ref": r#ref, "title": title, "rows": rows,
-        "state": state, "can_approve": !approved && !truthy(missing), "missing": missing_now, "button": BUTTON,
-        "started": started, "repair": repair}),
+        "state": state, "can_approve": !approved && !truthy(missing), "missing": missing_now}),
     )?;
+    if truthy(missing_row) && !approved {
+        p.push((json!("missing_row"), missing_row.clone()));
+    }
+    p.extend(spread(
+        &json!({"button": BUTTON, "started": started, "repair": repair}),
+    )?);
     if truthy(&get(row, "form")?) {
+        let form = card_form_edit_rs::port::page(&subscript(row, &json!("form"))?)?;
         p.push((
             json!("form"),
-            with(&get(row, "form")?, &[], vec![("revision", revision)])?,
+            with(&form, &[], vec![("revision", revision)])?,
         ));
     }
     Ok(dict_value(p))
@@ -299,9 +306,9 @@ fn replaced(prev: &Value, kind: &Value, r#ref: &Value) -> R<Value> {
     Ok(if gone { json!([prev]) } else { json!([]) })
 }
 
-/// `put_row(prev, kind, ref, card_title, rows, mark, turn=, data=, form=, repair=, what=, now=, new_id=)`; `a` holds
-/// the arguments after `prev` in that order.
-fn row_put(prev: &Value, a: [Value; 12]) -> R<Value> {
+/// `put_row(prev, kind, ref, card_title, rows, mark, turn=, data=, form=, repair=, what=, now=, new_id=, part=)`; `a`
+/// holds the arguments after `prev` in that order.
+fn row_put(prev: &Value, a: [Value; 13]) -> R<Value> {
     let [
         kind,
         r#ref,
@@ -315,6 +322,7 @@ fn row_put(prev: &Value, a: [Value; 12]) -> R<Value> {
         what,
         now,
         new_id,
+        part,
     ] = a;
     let live = !prev.is_null() && among(prev, "state", &[WAITING, WITHDRAWN])?;
     let id = match live {
@@ -327,11 +335,7 @@ fn row_put(prev: &Value, a: [Value; 12]) -> R<Value> {
     };
     let revision = if live { next_revision(prev)? } else { json!(1) };
     let data = dict_value(py_dict(&Some(data))?);
-    let form = if truthy(&form) {
-        dict_value(py_dict(&Some(form))?)
-    } else {
-        Value::Null
-    };
+    let (form, part) = (dict_or_none(form)?, dict_or_none(part)?);
     let repair = match (repair.is_null(), live) {
         (false, _) => repair_value(&json!({ "repair": repair }))?,
         (true, true) => repair_value(prev)?,
@@ -347,8 +351,17 @@ fn row_put(prev: &Value, a: [Value; 12]) -> R<Value> {
     Ok(
         json!({"id": id, "revision": revision, "kind": kind, "ref": r#ref, "title": title, "rows": rows,
               "finger": mark, "state": WAITING, "at": now, "turn": turn, "data": data, "form": form,
-              "repair": repair, "last_plan": last_plan}),
+              "part": part, "repair": repair, "last_plan": last_plan}),
     )
+}
+
+/// `dict(v) if v else None`.
+fn dict_or_none(v: Value) -> R<Value> {
+    Ok(if truthy(&v) {
+        dict_value(py_dict(&Some(v))?)
+    } else {
+        Value::Null
+    })
 }
 
 /// `(found, row, keep)` as Python's tuple.
@@ -419,7 +432,33 @@ fn back_again(row: &Value, why: &Value, job_id: &Value, now: Value) -> R<Value> 
         ("at", now),
         ("repair", repair),
     ];
-    with(row, &["started", "approved_at", "pressed_at"], set)
+    with(
+        row,
+        &["started", "approved_at", "pressed_at", "repair_next"],
+        set,
+    )
+}
+
+/// `hold_part_row(row, card_id, revision, part)`: the waiting card holding `part`, at its next revision when it held one.
+fn holding(row: &Value, card_id: &Value, revision: &Value, part: Value) -> R<Value> {
+    if row.is_null()
+        || !is(&get(row, "state")?, WAITING)
+        || !equal(&get(row, "id")?, card_id)
+        || int_or(&get(row, "revision")?, 0)? != py_int(revision)?
+    {
+        return Ok(Value::Null);
+    }
+    let held = truthy(&get(&or_dict(Some(get(row, "part")?)), "analysis")?);
+    let revision = turn_rs::port::int(&(py_int(revision)? + i32::from(held)));
+    with(row, &[], vec![("part", part), ("revision", revision)])
+}
+
+/// `over_row(row, why)`: the started card keeping the repair its run is to end with.
+fn over(row: &Value, why: &Value) -> R<Value> {
+    if row.is_null() || !is(&get(row, "state")?, APPROVED) || locked_kind(&get(row, "kind")?)? {
+        return Ok(Value::Null);
+    }
+    with(row, &[], vec![("repair_next", json!(text_or(why)?))])
 }
 
 /// `claim_step(row, card_id, revision, now)`.
@@ -635,15 +674,17 @@ pub fn repair_of(row: Option<Value>) -> Result<Value, String> {
 pub fn shown(
     row: Option<Value>,
     missing: Option<Value>,
+    missing_row: Option<Value>,
     suggest: Option<Value>,
 ) -> Result<Value, String> {
     let no = json!({"$tuple": [false, ""]});
     go((|| {
-        shown_card(
-            &arg(row)?,
-            &arg_or(missing, json!(""))?,
-            &arg_or(suggest, no)?,
-        )
+        let (row, missing, missing_row) = (
+            arg(row)?,
+            arg_or(missing, json!(""))?,
+            arg_or(missing_row, json!(""))?,
+        );
+        shown_card(&row, &missing, &missing_row, &arg_or(suggest, no)?)
     })())
 }
 
@@ -717,6 +758,7 @@ pub fn put_row(
     what: Option<Value>,
     now: Value,
     new_id: Value,
+    part: Option<Value>,
 ) -> Result<Value, String> {
     let (turn, what) = (turn.or(Some(json!(""))), what.or(Some(json!(""))));
     let all = [
@@ -733,7 +775,7 @@ pub fn put_row(
     ];
     go((|| {
         let mut a = all.into_iter().map(arg).collect::<R<Vec<_>>>()?;
-        a.extend([now, unlone(new_id)?]);
+        a.extend([now, unlone(new_id)?, arg(part)?]);
         row_put(&arg(prev)?, a.try_into().map_err(|_| String::new())?)
     })())
 }
@@ -804,6 +846,28 @@ pub fn again_row(
     go((|| {
         back_again(&arg(row)?, &unlone(why)?, &arg_or(job_id, json!(""))?, now)
     })())
+}
+
+/// Port of `hold_part_row` (`src/meshpipeline/application/card_rules.py:252`).
+pub fn hold_part_row(
+    row: Option<Value>,
+    card_id: Value,
+    revision: Value,
+    part: Value,
+) -> Result<Value, String> {
+    go((|| {
+        holding(
+            &arg(row)?,
+            &unlone(card_id)?,
+            &unlone(revision)?,
+            unlone(part)?,
+        )
+    })())
+}
+
+/// Port of `over_row` (`src/meshpipeline/application/card_rules.py:262`).
+pub fn over_row(row: Option<Value>, why: Value) -> Result<Value, String> {
+    go((|| over(&arg(row)?, &unlone(why)?))())
 }
 
 /// Port of `claim_step` (`src/meshpipeline/application/card_rules.py:246`).

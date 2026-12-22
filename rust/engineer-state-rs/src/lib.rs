@@ -676,26 +676,6 @@ fn last_answered_of_py(py: Python<'_>, line: Bound<'_, PyAny>) -> PyResult<Py<Py
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn through_confirmed_data_inner(
-    intake_patches: Bound<'_, PyAny>,
-    input_kind: Bound<'_, PyAny>,
-) -> Result<bool, String> {
-    let intake_patches: serde_json::Value = crate::pyconv::FromPy::from_py(&intake_patches)?;
-    let input_kind: serde_json::Value = crate::pyconv::FromPy::from_py(&input_kind)?;
-    let out = port::through_confirmed_data(intake_patches, input_kind)?;
-    Ok(out)
-}
-
-/// `through_confirmed_data`.
-#[pyfunction]
-#[pyo3(name = "through_confirmed_data", signature = (intake_patches, input_kind))]
-fn through_confirmed_data_py(
-    intake_patches: Bound<'_, PyAny>,
-    input_kind: Bound<'_, PyAny>,
-) -> PyResult<bool> {
-    through_confirmed_data_inner(intake_patches, input_kind).map_err(crate::error)
-}
-
 fn followup_line_inner(
     messages: Bound<'_, PyAny>,
     job: Bound<'_, PyAny>,
@@ -771,7 +751,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::running_key_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::turn_keys_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::last_answered_of_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::through_confirmed_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::followup_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::requirement_rows_py, m)?)?;
     Ok(())

@@ -167,8 +167,7 @@ turns_of = _native.turns_of
 running_key_of = _native.running_key_of
 turn_keys_of = _native.turn_keys_of
 last_answered_of = _native.last_answered_of
-through_confirmed_data = _native.through_confirmed_data
 followup_line = _native.followup_line
 requirement_rows = _native.requirement_rows
 
-__all__ = ['unworded', 'has_card', 'image_rows', 'overdue_at', 'going_at', 'slot_of', 'latest_of', 'superseded_of', 'card_state_of', 'turns_of', 'running_key_of', 'turn_keys_of', 'last_answered_of', 'through_confirmed_data', 'followup_line', 'requirement_rows']
+__all__ = ['unworded', 'has_card', 'image_rows', 'overdue_at', 'going_at', 'slot_of', 'latest_of', 'superseded_of', 'card_state_of', 'turns_of', 'running_key_of', 'turn_keys_of', 'last_answered_of', 'followup_line', 'requirement_rows']

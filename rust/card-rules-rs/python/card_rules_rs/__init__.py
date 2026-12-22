@@ -162,8 +162,8 @@ _UNSET = object()
 _native_shown = shown
 
 
-def shown(row, *, missing=_UNSET, suggest=_UNSET):
-    return _native_shown(**{k: v for k, v in (('row', row), ('missing', missing), ('suggest', suggest), ) if v is not _UNSET})
+def shown(row, *, missing=_UNSET, missing_row=_UNSET, suggest=_UNSET):
+    return _native_shown(**{k: v for k, v in (('row', row), ('missing', missing), ('missing_row', missing_row), ('suggest', suggest), ) if v is not _UNSET})
 
 
 finger_of = _native.finger_of
@@ -177,8 +177,8 @@ put_row = _native.put_row
 _native_put_row = put_row
 
 
-def put_row(prev, kind, ref, card_title, rows, mark, *, turn=_UNSET, data=_UNSET, form=_UNSET, repair=_UNSET, what=_UNSET, now, new_id):
-    return _native_put_row(**{k: v for k, v in (('prev', prev), ('kind', kind), ('ref', ref), ('card_title', card_title), ('rows', rows), ('mark', mark), ('turn', turn), ('data', data), ('form', form), ('repair', repair), ('what', what), ('now', now), ('new_id', new_id), ) if v is not _UNSET})
+def put_row(prev, kind, ref, card_title, rows, mark, *, turn=_UNSET, data=_UNSET, form=_UNSET, repair=_UNSET, what=_UNSET, now, new_id, part=_UNSET):
+    return _native_put_row(**{k: v for k, v in (('prev', prev), ('kind', kind), ('ref', ref), ('card_title', card_title), ('rows', rows), ('mark', mark), ('turn', turn), ('data', data), ('form', form), ('repair', repair), ('what', what), ('now', now), ('new_id', new_id), ('part', part), ) if v is not _UNSET})
 
 
 replaced_push = _native.replaced_push
@@ -200,6 +200,8 @@ def again_row(row, why, *, job_id=_UNSET, now):
     return _native_again_row(**{k: v for k, v in (('row', row), ('why', why), ('job_id', job_id), ('now', now), ) if v is not _UNSET})
 
 
+hold_part_row = _native.hold_part_row
+over_row = _native.over_row
 claim_step = _native.claim_step
 started_row = _native.started_row
 unstarted = _native.unstarted
@@ -209,4 +211,4 @@ typed_out = _native.typed_out
 said_refusal = _native.said_refusal
 again_asked = _native.again_asked
 
-__all__ = ['title', 'repair_of', 'shown', 'finger_of', 'as_front', 'waits', 'put_rows', 'put_same', 'put_refresh', 'put_replaced', 'put_row', 'replaced_push', 'changed_push', 'withdrawn', 'repair_set', 'again_row', 'claim_step', 'started_row', 'unstarted', 'said_of', 'gaps_fact', 'typed_out', 'said_refusal', 'again_asked']
+__all__ = ['title', 'repair_of', 'shown', 'finger_of', 'as_front', 'waits', 'put_rows', 'put_same', 'put_refresh', 'put_replaced', 'put_row', 'replaced_push', 'changed_push', 'withdrawn', 'repair_set', 'again_row', 'hold_part_row', 'over_row', 'claim_step', 'started_row', 'unstarted', 'said_of', 'gaps_fact', 'typed_out', 'said_refusal', 'again_asked']

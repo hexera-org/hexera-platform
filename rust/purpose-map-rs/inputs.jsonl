@@ -10591,3 +10591,29 @@
 {"fn": "own_choices", "args": ["A:B:C  PADDED "], "kwargs": {}}
 {"fn": "fea_hold_text_data", "args": [{"route": "FEA?", "heat_in_solid": false}], "kwargs": {"solid": false}}
 {"fn": "solid_fea_data", "args": [{"a": {"b": "c"}}, {"extra": {"keep": "v1"}, "value": 0}], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["fea"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["external_cfd"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["internal_cfd"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["cfd"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": [""], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["FEA"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["Fea"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": [" fea"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["fea "], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["structural"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["external"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["internal"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["flow"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["cfd\n"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["it's"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["say \"cfd\""], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["both ' and \""], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["back\\slash"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["tab\there"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["é-cfd"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["ﬁ"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": [" "], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["\u0000"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": [" cfd"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["internal_cfd_v2"], "kwargs": {}}
+{"fn": "set_route_of_data", "args": ["🌀"], "kwargs": {}}

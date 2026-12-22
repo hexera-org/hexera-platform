@@ -109,6 +109,14 @@ def route_read_data(session: dict) -> tuple[str, Any]:
     return pm.set_route_of(to) if to else pm.opus_route(list(session.get("messages") or []))
 
 
+def route_read_fields(session: dict) -> tuple[str, dict]:
+    """route_read_data with the reading as its fields, as purpose_map.opus_route_data gives them (rust/engineer-owner-rs
+    ports this: a PurposeReading would cross as plain data, not as the class)."""
+    from dataclasses import asdict
+    kind, reading = route_read_data(session)
+    return kind, asdict(reading)
+
+
 def route_state_data(session: dict) -> dict:
     """engineer_chat._route_state as data: the purpose and dimensionality the part is on - the record's once it is set
     (Opus meshes solids and 3D flows), else the session's own columns, as its last plan wrote them."""
@@ -265,4 +273,5 @@ def missing_of(row: dict | None, facts: dict) -> dict:
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FACTS", "applies_data", "cfd_path_data", "early_route_data",
            "flow_through_data", "generic_upload", "handed_off_data", "missing_of", "owns_data", "purpose_of_data",
-           "route_read_data", "route_state_data", "solid_path_data", "stage_says_solid", "unknown_owner_data"]
+           "route_read_data", "route_read_fields", "route_state_data", "solid_path_data", "stage_says_solid",
+           "unknown_owner_data"]
