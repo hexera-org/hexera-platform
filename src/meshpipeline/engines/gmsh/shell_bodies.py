@@ -123,6 +123,35 @@ def write_bodies(brep: Path | str, record: dict, parts: list[tuple[str, list[int
     return out
 
 
+def bolted(brep: Path | str, record: dict) -> list:
+    """The holes of the whole mid-surface that line up with a hole in another body (shell_structured.THROUGH), read in a
+    process of its own; none when they cannot be read (each body's own bolt holes are still found)."""
+    from meshpipeline.engines.gmsh import shell_features as SF
+    from meshpipeline.engines.gmsh import shell_quadqs as SQQ
+    from meshpipeline.engines.gmsh import shell_structured as ST
+
+    owners = [str(o) for o in record.get("surface_faces") or []]
+    body_of_mid = {str(m.get("id")): str(m.get("body") or "") for m in record.get("mids") or []}
+
+    def read() -> list:
+        import gmsh
+
+        gmsh.initialize(["-noenv"], readConfigFiles=False)
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.importShapes(str(brep), highestDimOnly=False)
+        gmsh.model.occ.synchronize()
+        tag_of = {int(t): k for k, (_d, t) in enumerate(sorted(gmsh.model.getEntities(2)))}
+        if len(tag_of) != len(owners):
+            return []
+        return ST.through_holes(gmsh, tag_of, {k: body_of_mid.get(owners[k], "") for k in tag_of.values()})
+
+    try:
+        return SQQ._forked(read, SF.PLAN_S)
+    except Exception as exc:  # noqa: BLE001 - as said above
+        logger.info("shell mesh: the holes that line up between bodies were not read (%s)", exc)
+        return []
+
+
 def _area(rec: dict) -> float:
     return float(sum(float(m.get("area_mm2") or 0.0) for m in rec.get("mids") or []) or 1.0)
 
@@ -299,14 +328,17 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
     n_w = BP.workers(len(bodies), BP.MIN_ELEMENTS, worker_mb=BODY_WORKER_MB)
     shares = time_shares([len(ks) for _b, ks in parts], n_w)
     jobs = [(p, r, a, s_) for (p, r), a, s_ in zip(bodies, aims, shares, strict=True)]
+    through = bolted(brep, record)
     if PROG.active():
         PROG.step("shell_faces", f"Meshing the {len(jobs)} bodies side by side")
     logger.info("shell mesh: %d bodies meshed apart on %d core(s) (SHMESH-21k)", len(jobs), n_w)
 
     def one(job):
         from meshpipeline.engines.gmsh import shell_adapter as SA
+        from meshpipeline.engines.gmsh import shell_structured as ST
 
         path, rec, aim, share = job
+        ST.THROUGH[:] = through
         _IN_BODY[0] = True
         if share is not None:
             SA.MESH_DEADLINE_S = share      # (this child's own: the body's share of the whole's limit)
@@ -324,6 +356,7 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
             return ("error", f"{type(exc).__name__}: {exc}", None, got_log, SPOT.STATE["tries"][n0:])
         finally:
             _IN_BODY[0] = False
+            ST.THROUGH.clear()
 
     got = BP.fork_map(one, jobs, n_w)
     for g in got:           # (a body meshed in a child of its own hands back what was tried on it)

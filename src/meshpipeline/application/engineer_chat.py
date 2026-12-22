@@ -309,6 +309,40 @@ def turn_route(session) -> str | None:
         return None
 
 
+#: what the app has to tell Opus on its next turn: a fact measured after its last one (tell_next)
+TOLD_NEXT = "told-next.json"
+
+
+def tell_next(session_id: str, words: str) -> None:
+    """A FACT OPUS COULD NOT READ IN ITS LAST TURN, because it came after it (a file the delivered download went out
+    without): kept, and told once, in its next turn's facts (told_next). Never the user's words. Never raises."""
+    from meshpipeline.artifact_keys import engineer_chat_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    if not session_id or not words:
+        return
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / TOLD_NEXT
+            p.write_text(json.dumps({"words": words}), encoding="utf-8")
+            get_object_store().upload_file(local_path=p, object_key=engineer_chat_key(str(session_id), TOLD_NEXT),
+                                           content_type="application/json")
+    except Exception:  # noqa: BLE001 - it is in the run's own lines and the log as well
+        logger.warning("engineer chat: a fact for the next turn was not kept - session=%s", session_id, exc_info=True)
+
+
+def told_next(session_id: str) -> str:
+    """What tell_next kept, taken: it is told once. '' with nothing kept. Never raises."""
+    from meshpipeline.artifact_keys import engineer_chat_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    words = str((_read_json(session_id, TOLD_NEXT) or {}).get("words") or "")
+    if words:
+        try:
+            get_object_store().delete_object(object_key=engineer_chat_key(str(session_id), TOLD_NEXT))
+        except Exception:  # noqa: BLE001 - told again next turn
+            logger.warning("engineer chat: the fact told was not taken away - session=%s", session_id, exc_info=True)
+    return words
+
+
 def mark_early(session_id: str, route: str | None) -> None:
     """The route this turn is asked on, kept for the turn (None: the plan step or after it). Never raises. Every turn
     marks it as it is asked (ask): a turn never reads the route an earlier turn was asked on."""
@@ -1543,6 +1577,8 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
         # THE FACES THE USER NAMED WITH A ROLE (19 Dec): told once, and again when they change; Opus places them
         facts += FE.named_said(list(named))
         session.s["named_told"] = list(named)
+    if not running and (after := await asyncio.to_thread(told_next, session_id)):
+        facts += "\n" + after
     if not running and str(part.reading.get("state") or "done") == "done":
         # THE USER'S SAVES ON THE CARD (Areen, 21 Dec: Save, then Proceed) go into the record before Opus reads it:
         # their commands are set (source from card), and this turn's context says what was saved (card_form.take; the

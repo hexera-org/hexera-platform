@@ -842,13 +842,27 @@ def _square_of(gmsh, curves: list[int]) -> tuple[np.ndarray, float, np.ndarray] 
     return P.mean(axis=0), 0.5 * min(sides), n
 
 
-def bolt_holes(gmsh, tag_of: dict[int, int], bodies: dict[int, str] | None = None
+#: the holes that line up with one in another part (centre, radius, (kind, words)), read on the whole surface before its
+#: bodies are meshed apart (shell_bodies): a body by itself cannot see the plate its bolt goes on through
+THROUGH: list[tuple[np.ndarray, float, tuple[str, str]]] = []
+
+
+def through_holes(gmsh, tag_of: dict[int, int], bodies: dict[int, str]) -> list[tuple[np.ndarray, float, tuple[str, str]]]:
+    """bolt_holes' "through" holes of a whole surface, by place: what THROUGH holds."""
+    at: dict[tuple[int, int], tuple[np.ndarray, float]] = {}
+    got = bolt_holes(gmsh, tag_of, bodies, at)
+    return [(*at[k], v) for k, v in sorted(got.items()) if v[0] == "through" and k in at]
+
+
+def bolt_holes(gmsh, tag_of: dict[int, int], bodies: dict[int, str] | None = None,
+               at: dict[tuple[int, int], tuple[np.ndarray, float]] | None = None
                ) -> dict[tuple[int, int], tuple[str, str]]:
     """SHMESH-51: which round holes of the flat faces carry load, and why: {(surface, its loop's index): (kind, words)}
     - kind "through" (its axis lines up with a hole of about its size in another face, at most BOLT_REACH diameters
     away: a bolt through both), "pattern" (one of two or more alike holes in one plane of its part: on a circle, in a
     row, or a group), "joined" (its plate meets another plate: an edge it shares with a third face, a flat face out of
-    its plane, or another part's face). `bodies`: sewn face -> its part. Holes another face shares are not counted."""
+    its plane, or another part's face). `bodies`: sewn face -> its part. Holes another face shares are not counted.
+    `at` takes each hole's (centre, radius)."""
     holes: list[dict] = []
     squares: list[dict] = []        # (SHMESH-51o7: the four-sided holes the square plan takes)
     faces_of: dict[int, set[int]] = {}
@@ -877,6 +891,13 @@ def bolt_holes(gmsh, tag_of: dict[int, int], bodies: dict[int, str] | None = Non
         faces_of[t] = {c for cl in loops for c in cl}
     out: dict[tuple[int, int], tuple[str, str]] = {}
     cos_ax = math.cos(math.radians(BOLT_AXIS_DEG))
+    for a in holes + squares:
+        if at is not None:
+            at[(a["t"], a["j"])] = (a["c"], a["r"])
+        for centre, radius, said in THROUGH:
+            if (float(np.linalg.norm(centre - a["c"])) <= BOLT_AXIS_OFF * a["r"]
+                    and abs(radius - a["r"]) <= BOLT_ALIKE * max(radius, a["r"])):
+                out[(a["t"], a["j"])] = said
     for a in holes:
         for b in holes:
             if b["t"] == a["t"] or abs(float(a["n"] @ b["n"])) < cos_ax:

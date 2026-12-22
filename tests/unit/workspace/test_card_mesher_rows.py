@@ -168,22 +168,20 @@ def test_the_record_takes_a_count_over_the_base_size_and_a_base_size_over_a_coun
 # ------------------------------------------------------------------------------------- the run's own mesher
 @pytest.mark.parametrize("flow", ["external", "internal"])
 @pytest.mark.parametrize("asked", [True, False], ids=["the_user_s", "opus_s_choice"])
-def test_the_run_builds_on_the_mesher_on_the_card_whoever_set_it(live, tmp_path, flow, asked):
+def test_the_run_builds_on_the_mesher_on_the_card_whoever_set_it(live, monkeypatch, flow, asked):
     """Opus's mesher, then each other one saved on the card with no message after it (22 Dec: both were built on the hex
     core), and back: the run starts on that mesher's route, and its session takes the Save and refuses none."""
-    import json
-
+    from meshpipeline.engineer import record as REC
     from meshpipeline.engines import cfd_engineer as CE
-    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
     sid, state = str(SID), {"session_id": str(SID), "purpose": f"{flow}_cfd"}
     first = "snappy"
     s = {"engine": first, "engine_as_asked": asked, "controls": [dict(FULL[0])], "said": ["x"], "looks": [], "next_control": 9}
 
+    monkeypatch.setattr(REC, "read_session", lambda _sid, _into, **_k: s)
+
     def run():
-        ws = tmp_path / f"run{len(list(tmp_path.iterdir()))}"
-        (ws / ENGINEER_DIR).mkdir(parents=True)
-        (ws / ENGINEER_DIR / "session.json").write_text(json.dumps(s))
-        return CE.on_the_card(ws, state) or CE.ROUTE_ENGINE
+        return CE.start_engine(state["purpose"], None, CE.ROUTE_ENGINE, "suggested_confirmed",
+                               card=CE.card_engine(sid, state))[0]
     CR.put_up(sid, "plan", None, "Single mesh", rows=[["Plan", "x"]], what="p",
               form=CF.plan_form(s, purpose="cfd", flow=flow))
     assert run() == first
