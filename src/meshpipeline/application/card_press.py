@@ -33,6 +33,8 @@ STUDY_GOING = "The study “{name}” is still building. Proceed opens when it e
 OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
 #: its turn failed: the card is older than what the user last said, so it starts nothing
 OPUS_MISSED = "Opus did not get to your last message, so the card doesn't have it. Send it again."
+#: the plan on it is from an older version that can't be read now (application/card_older)
+OLDER_PLAN = "This plan is from an older version. Ask Opus in the chat to plan it again."
 #: why a Save was not taken, in plain words
 SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
 SAVE_ROWS = "Some values can't work. They are said on their rows."
@@ -158,6 +160,8 @@ async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Calla
     if row is None or row.get("state") == CR.APPROVED:
         return ""
     sid, kind = str(session.id), row.get("kind")
+    if row.get("unread"):
+        return OLDER_PLAN
     try:
         unread = await asyncio.to_thread(_unread, sid, row) if await asyncio.to_thread(_opus, session) else ""
         if unread:
