@@ -9,11 +9,14 @@
 #   - the stored check (`scout.json`: named CFD round a body and through a part, FEA solids and assemblies, surface
 #     files, thermal models, a check not named yet, a quick preview held a while - now and then with the full reading
 #     landing during the wait), the background mid-surface's status (measuring, ready, unreadable, none) and an earlier
-#     confirmation (an amend's);
+#     confirmation (an amend's) and the plan's one record beside it (`opus_stage.json`: an FEA solid, a flow around
+#     the part or through it, CFD not said yet, an older record that says its flow alone, an unreadable one, none) -
+#     what the ownership check, the stage's route and an Opus flow part's early answer read;
 #   - the organisation's `repair_auto_accept_allowed`;
 # and a `ConfirmIn` body drawn from the confirmation ports' own inputs (confirm-scale-rs, confirmation-words-rs) and
 # varied: flows, openings named alike, units on the box, scales, typed lengths, repair choices, amend, leak sizes, a
-# kind or flow left out, bodies pydantic refuses or converts, and an opening name the database refuses (the stored copy
+# kind or flow left out, the user's edits on the part (`opening_edits`: roles, names, removals, an opening added; none;
+# ones pydantic refuses), bodies pydantic refuses or converts, and an opening name the database refuses (the stored copy
 # taken back). The same request is asked of the Python API alone and of the Rust front door, the part put back between
 # the two: status and body must be the same bytes (a held preview's seconds may differ by one), and so must what each
 # side leaves: the session's columns (and whether updated_at moved), the interpretations it recorded, every object
@@ -264,6 +267,20 @@ def a_body():
         b["flow"], b["input_kind"], b["unit"] = "internal", "fluid-domain", r.choice([None, "mm", "cm"])
     elif pick < 0.13:
         b["extra_field"] = 1
+    if r.random() < 0.3:
+        # what the user changed on the part itself (an Opus flow part's page sends them; stage_inputs.user_openings)
+        b["opening_edits"] = r.choice([
+            [], [],
+            [{"id": 1, "role": "inlet"}, {"id": 2, "name": " Outlet A ", "role": "outlet"}],
+            [{"id": 3, "gone": True}],
+            [{"id": 1, "name": "fan", "role": "not_an_opening"}, {"id": 2, "role": "inlet", "name": None}],
+            [{"id": 9, "add": {"centroid_mm": [12.5, 0, 40], "normal": [0, 0, 1], "shape": "circle", "diameter_mm": 18,
+                               "kind": "hole", "colour": "red"}, "role": "outlet", "name": "vent"}],
+            [{"id": 0, "role": "inlet"}],
+            [{"id": 4, "add": {"diameter_mm": 5}}],
+            [{"id": 1, "role": "sideways"}],
+            None, "inlet",
+        ])
     raw = json.dumps(b).encode("utf-8", "surrogatepass")
     return raw, ("text/plain" if r.random() < 0.01 else "application/json")
 
@@ -318,6 +335,14 @@ def a_case(sid, now):
         "interp": r.choice([None, None, "mm", "mm", "m", "in"]) if r.random() < 0.95 else "bad", "gate_pick": gate_pick,
         "check": check, "full": full, "shell": shell, "earlier": earlier, "allowed": r.random() < 0.5,
         "body": a_body(),
+        "plan": r.choice([None, None, {}, {"analysis": "fea", "flow": "", "said": "a stress check", "why": "", "at": now},
+                          {"analysis": "external_cfd", "flow": "external", "said": "air round it", "why": "", "at": now},
+                          {"analysis": "internal_cfd", "flow": "internal", "said": "water through it", "why": "",
+                           "at": now},
+                          {"analysis": "internal_cfd", "flow": "internal", "at": now,
+                           "inputs": {"openings": {"1": {"by": "user", "role": "inlet"}}, "added": []}},
+                          {"analysis": "cfd", "flow": ""}, {"flow": "internal"}, {"flow": "external"},
+                          {"analysis": "sideways"}, b"{cut", [1]]),
     }
 
 
@@ -367,6 +392,8 @@ async def apply(db, case, interps, now):
             else {**case["shell"], "written_at": now - 5})
     if case["earlier"] is not None:
         put(gc + "confirmed.json", case["earlier"])
+    if case["plan"] is not None:
+        put(gc + "opus_stage.json", case["plan"])
 
 
 SEEDED = []
@@ -543,6 +570,8 @@ async def main():
                 tally["mid-surface stopped"] = tally.get("mid-surface stopped", 0) + 1
             if pa[0] == 500 and case["earlier"] is not None:
                 tally["500 with an earlier copy"] = tally.get("500 with an earlier copy", 0) + 1
+            if b'"opening_edits": [{' in body:
+                tally[f"edits on the part: {k}"] = tally.get(f"edits on the part: {k}", 0) + 1
             if b"\\u0000" in body:
                 tally[f"a name jsonb refuses: {k}"] = tally.get(f"a name jsonb refuses: {k}", 0) + 1
             ok, close = same_answer(*((a[0], a[1], afresh(a[2])) for a in (pa, ra)))

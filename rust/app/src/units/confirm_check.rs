@@ -2,18 +2,21 @@
 //! part check, recorded. Rust serves the SILENT confirm, on a part Opus owns (engineer_chat.owns, read as card_view
 //! reads it): the stored copy (`confirmed.json`), the session's input kind and patches and, when the unit box corrected
 //! it, the unit (a user-confirmed interpretation bound to the session, a live run proposal withdrawn), all in one
-//! transaction whose failure takes the stored copy back. Nothing joins the conversation and no turn runs.
+//! transaction whose failure takes the stored copy back. Nothing joins the conversation and no turn runs. On Opus's
+//! part whose stage is neither FEA nor thermal (a flow part, or one whose purpose is still open) the plan record holds what the part is meshed for and its openings: the confirm
+//! then records the unit the box corrected, alone, and answers.
 //!
 //! Every decision is a port (confirm-scale-rs, confirmation-openings/-holds/-records/-words-rs, fea-check-rs,
-//! engineer-owner-rs, purpose-map-rs, geometry-units-rs, approval-rs); this file reads and writes.
+//! engineer-owner-rs, geometry-units-rs, approval-rs); this file reads and writes.
 //!
 //! Python's, decided from reads before anything is written: a part no Opus path owns (the older route runs a chat
 //! turn, starts the shell check and asks the unit in the chat), an upload whose converter fixed the unit (ECXML:
 //! `ensure_fixed_unit` writes first), a body pydantic refuses or converts (its 422 lists every error), an FEA part
 //! that is a surface file or whose surface reading is still to come (the shell settle reads the meshing standard and
 //! the workspace spec), a check not named yet that `served_for_opus` would draw again, a form re-read in the unit that
-//! pydantic would convert or refuse, and any read or port that raises (Python answers the same request whole). The
-//! hand-overs made after the request was counted give the count back.
+//! pydantic would convert or refuse, a form carrying the user's edits on the part (`stage_inputs.user_openings` draws
+//! the stage again: `geometry_check.restage`, not ported), and any read or port that raises (Python answers the same
+//! request whole). The hand-overs made after the request was counted give the count back.
 
 use std::collections::HashMap;
 
@@ -53,10 +56,8 @@ fn refusal(status: StatusCode, text: &str) -> Response {
 const DISPATCHED: &str = "This session has already been dispatched";
 const REPAIR_BYPASS_NOT_ALLOWED: &str = "Your organisation does not allow repairs to be accepted without review. Its \
 owner can allow it in the settings, or leave \"auto-accept repairs\" off.";
-const UNIT_FIRST: &str = "The file's unit is not settled yet: choose millimetres, centimetres, metres or inches in the \
-unit box. The sizes cannot be confirmed in a unit nobody has named.";
-const SAY_WHAT: &str =
-    "Say what the file is (input_kind) and whether the fluid flows through it or around it (flow).";
+const UNIT_FIRST: &str = "The file's unit is not settled yet: tell Hexera in the chat whether it is millimetres, \
+centimetres, metres or inches. The sizes cannot be confirmed in a unit nobody has named.";
 /// `unit_change.WITHDRAWN_REASON`.
 const WITHDRAWN_REASON: &str = "the file's unit changed after the run was proposed";
 /// `contracts/geometry_fields.UP_AXES`.
@@ -79,6 +80,8 @@ enum Ty {
     Strs,
     FloatDict,
     Openings,
+    /// `list[OpeningEdit]`: only an empty one is read here.
+    Edits,
 }
 
 /// (name, type, takes `null`, default when left out; `None` = required)
@@ -116,6 +119,7 @@ const CONFIRM_IN: &[Spec] = &[
         Some(null),
     ),
     ("openings", Ty::Openings, false, Some(none_yet)),
+    ("opening_edits", Ty::Edits, false, Some(none_yet)),
     ("seed_point_mm", Ty::Floats, true, Some(null)),
     ("size_mm", Ty::Floats, true, Some(null)),
     ("part", Ty::Str(0, Some(80)), false, Some(empty)),
@@ -260,6 +264,14 @@ fn field(ty: Ty, nullable: bool, v: &Value, name: &str) -> Option<Value> {
                 out.push(Value::Object(model(OPENING, o.as_object()?)?));
             }
             Value::Array(out)
+        }
+        Ty::Edits => {
+            // (an edit on the part is kept by `stage_inputs.user_openings`, which draws the stage again -
+            // `geometry_check.restage`, not ported: a form that carries one is Python's)
+            if !v.as_array()?.is_empty() {
+                return None;
+            }
+            json!([])
         }
     };
     Some(got)
@@ -497,14 +509,13 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
     }
 }
 
+/// Whether the confirm is served here (it follows main #650-#652: no `set_flow` override, the early answer on Opus's
+/// flow part, main's UNIT_FIRST).
+const CONFIRM_READ_HERE: bool = true;
+
 /// The part, read before counting: none when there is no such session; Err when the request is Python's - the part is
 /// not Opus's, its upload's converter fixed the unit (`gh.ensure_fixed_unit` writes first), or a column holds a shape
 /// this glue does not read as Python does.
-/// Whether the confirm is served here: off until this file follows main #650-#652 (no `set_flow` override; the early
-/// answer for an Opus flow part's opening edits, `stage_inputs.user_openings` and `gh.record_unit`; main's UNIT_FIRST
-/// and UNIT_FIXED texts). Python's meanwhile.
-const CONFIRM_READ_HERE: bool = false;
-
 async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner)>, ()> {
     if !CONFIRM_READ_HERE {
         return Err(());
@@ -581,11 +592,6 @@ async fn confirm(
     if form["repair_goal"] == json!("off") && bypass {
         form["repair_auto_accept"] = json!(false);
     }
-    // Opus's flow, never the page's
-    let flow = set_flow(&session.fields["messages"]);
-    if !flow.is_empty() && form["flow"] != json!(flow) {
-        form["flow"] = json!(flow);
-    }
     if form["flow"] == json!("external") && truthy(&form["openings"]) {
         form["openings"] = json!([]);
     }
@@ -600,9 +606,12 @@ async fn confirm(
     let interpretation = interpretation(p, session).await.map_err(Stop::Python)?;
     form["unit_fixed"] = json!(false);
     form["unit_fixed_reason"] = json!("");
-    let settled = settle(sid_text, form, interpretation, renamed, session, owner).await?;
+    let (ready, cancel) =
+        match settle(sid_text, form, interpretation, renamed, session, owner).await? {
+            Settled::Flow(unit) => return flow_unit(p, sid, unit).await,
+            Settled::Record(ready, cancel) => (*ready, cancel),
+        };
     // nothing is written before here: the mid-surface stops when an FEA part was settled solid
-    let (ready, cancel) = settled;
     if cancel {
         cancel_quietly(sid_text).await;
     }
@@ -613,9 +622,16 @@ async fn confirm(
     write(p, sid, sid_text, ready, session).await
 }
 
+/// What the steps after the unit's read settled, nothing written yet.
+enum Settled {
+    /// The confirmation to record, or the answer that ends it after the mid-surface stopped; whether it stops.
+    Record(Box<Result<Ready, Response>>, bool),
+    /// Opus's flow part: the unit the box corrected, to record alone (None: nothing to record).
+    Flow(Option<String>),
+}
+
 /// Steps 9-20: the stored check, the hold, the stage's fields, the unit, the form re-read in it, the words and the
-/// patches - read and decided, nothing written. (ready or the answer that ends it after the mid-surface stopped,
-/// whether the mid-surface stops).
+/// patches - read and decided, nothing written.
 async fn settle(
     sid: &str,
     mut form: Form,
@@ -623,7 +639,7 @@ async fn settle(
     renamed: Value,
     session: &Session,
     owner: &Owner,
-) -> R<(Result<Ready, Response>, bool)> {
+) -> R<Settled> {
     let messages = session.fields["messages"].clone();
     let mut check = scout(sid).await?;
     let opus = json!(opus_stage(session, owner));
@@ -664,6 +680,9 @@ async fn settle(
         ""
     };
     form["check_mode"] = json!(check_mode);
+    if check_mode.is_empty() {
+        return flow_part(&form, interpretation.as_ref());
+    }
     let mut cancel = false;
     if check_mode == "fea" {
         let facts = or(get(&check, "facts")?, json!({}));
@@ -743,14 +762,42 @@ async fn settle(
             check.clone(),
         ))?;
         update(&mut form, &fields)?;
-    } else if form["input_kind"].is_null() || form["flow"].is_null() {
-        return Err(Stop::Answer(refusal(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            SAY_WHAT,
-        )));
     }
     let settled = settle_words(sid, form, interpretation, renamed, &check).await?;
-    Ok((settled, cancel))
+    Ok(Settled::Record(Box::new(settled), cancel))
+}
+
+/// OPUS'S FLOW PART: what it is meshed for and its openings are the plan record's; the form says the unit (and the
+/// edits on the part, Python's: see `Ty::Edits`). No unit anywhere is a 409; a unit the box changed is recorded.
+fn flow_part(form: &Form, interpretation: Option<&Value>) -> R<Settled> {
+    // `str(interpretation.get("unit")) if interpretation else None`
+    let now = match interpretation {
+        Some(i) if truthy(i) => Some(python(turn_rs::port::py_str(&get(i, "unit")?))?),
+        _ => None,
+    };
+    let unit = form["unit"].as_str().filter(|u| !u.is_empty());
+    if unit.is_none() && now.is_none() {
+        return Err(Stop::Answer(refusal(StatusCode::CONFLICT, UNIT_FIRST)));
+    }
+    Ok(Settled::Flow(
+        unit.filter(|u| Some(*u) != now.as_deref())
+            .map(str::to_owned),
+    ))
+}
+
+/// Opus's flow part, answered: the corrected unit recorded in one transaction (`get_for_owner`, `gh.record_unit`, the
+/// commit), nothing stored, no patches.
+async fn flow_unit(p: &auth::Principal, sid: uuid::Uuid, unit: Option<String>) -> R<Response> {
+    if let Some(unit) = unit
+        && let Err(failed) = transaction(p, sid, Some(&unit), None).await
+    {
+        return Ok(match failed {
+            Failed::NotFound => card_view::not_found(),
+            Failed::Error(e) => python_api::server_error("confirm_check", e),
+        });
+    }
+    let out = json!({ "ok": true, "message": "", "patches": [], "next": null });
+    Ok(python_api::json(StatusCode::OK, &out))
 }
 
 /// `model_copy(update=fields)`: each field replaced where it stands.
@@ -918,32 +965,6 @@ async fn stored_up_axis(sid: &str) -> R<Value> {
         Some(a) if UP_AXES.contains(&a) => axis,
         _ => Value::Null,
     })
-}
-
-/// `engineer_chat.set_flow`: the flow Opus set with its set_route, "" when none. Never fails.
-fn set_flow(messages: &Value) -> String {
-    let list = if truthy(messages) {
-        messages.clone()
-    } else {
-        json!([])
-    };
-    let Ok(got) = purpose_map_rs::port::opus_route_data(list) else {
-        return String::new();
-    };
-    let reading = items(&got).get(1).cloned().unwrap_or(Value::Null);
-    let Some(m) = stored_json::dict(&reading) else {
-        return String::new();
-    };
-    if m.get("route") != Some(&json!("flow")) {
-        return String::new();
-    }
-    let topology =
-        turn_rs::port::py_str(m.get("topology").unwrap_or(&Value::Null)).unwrap_or_default();
-    if matches!(topology.as_str(), "internal" | "external") {
-        topology
-    } else {
-        String::new()
-    }
 }
 
 /// `fea_check.opus_stage`: the route the ownership check stands on, "" while the purpose is open. Never fails.
@@ -1127,7 +1148,8 @@ async fn write(
     if let Err(e) = storage::put_bytes(&object_key, ours.clone(), OCTETS).await {
         return Ok(python_api::server_error("confirm_check", e));
     }
-    match transaction(p, sid, &ready).await {
+    let columns = (&ready.form["input_kind"], &ready.patches);
+    match transaction(p, sid, ready.corrected.as_deref(), Some(columns)).await {
         Ok(()) => {}
         Err(failed) => {
             take_back(&object_key, &ours, earlier).await;
@@ -1188,9 +1210,15 @@ fn column(r: &sqlx::postgres::PgRow, name: &str) -> Result<Value, String> {
     }
 }
 
-/// The session's columns written in one transaction (`get_for_owner`, `gh.record_unit`, the input kind and patches,
-/// the commit): an UPDATE only of what changed, as SQLAlchemy's flush writes it.
-async fn transaction(p: &auth::Principal, sid: uuid::Uuid, ready: &Ready) -> Result<(), Failed> {
+/// The session's columns written in one transaction (`get_for_owner`, `gh.record_unit` when the unit was `corrected`,
+/// the input kind and patches when `columns` are given, the commit): an UPDATE only of what changed, as SQLAlchemy's
+/// flush writes it.
+async fn transaction(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    corrected: Option<&str>,
+    columns: Option<(&Value, &Value)>,
+) -> Result<(), Failed> {
     let err = |e: String| Failed::Error(e);
     let pool = crate::db::pool().ok_or_else(|| err("database settings unreadable".into()))?;
     let mut tx = pool.begin().await.map_err(|e| err(e.to_string()))?;
@@ -1224,7 +1252,7 @@ async fn transaction(p: &auth::Principal, sid: uuid::Uuid, ready: &Ready) -> Res
     };
     let mut interpretation = loaded.interpretation;
     let mut gate = loaded.gate.clone();
-    if let Some(unit) = &ready.corrected {
+    if let Some(unit) = corrected {
         interpretation = Some(
             record_unit(&mut tx, p, loaded.source, unit)
                 .await
@@ -1234,20 +1262,20 @@ async fn transaction(p: &auth::Principal, sid: uuid::Uuid, ready: &Ready) -> Res
             gate = withdrawn;
         }
     }
-    let input_kind = ready.form["input_kind"].clone();
     // (SQLAlchemy compares each attribute set with the value loaded, as Python's `==`)
     let mut sets: Vec<String> = Vec::new();
     let mut texts: Vec<Option<String>> = Vec::new();
-    let changed_kind = !turn_rs::port::equal(&input_kind, &loaded.input_kind);
-    if changed_kind {
-        texts.push(input_kind.as_str().map(str::to_owned));
-        sets.push(format!("input_kind = ${}", texts.len() + 1));
-    }
-    if !turn_rs::port::equal(&ready.patches, &loaded.patches) {
-        texts.push(Some(
-            stored_json::dumps(&stored_json::from_port(ready.patches.clone())),
-        ));
-        sets.push(format!("intake_patches = ${}::jsonb", texts.len() + 1));
+    if let Some((input_kind, patches)) = columns {
+        if !turn_rs::port::equal(input_kind, &loaded.input_kind) {
+            texts.push(input_kind.as_str().map(str::to_owned));
+            sets.push(format!("input_kind = ${}", texts.len() + 1));
+        }
+        if !turn_rs::port::equal(patches, &loaded.patches) {
+            texts.push(Some(stored_json::dumps(&stored_json::from_port(
+                patches.clone(),
+            ))));
+            sets.push(format!("intake_patches = ${}::jsonb", texts.len() + 1));
+        }
     }
     if !turn_rs::port::equal(&gate, &loaded.gate) {
         texts.push(if gate.is_null() {
