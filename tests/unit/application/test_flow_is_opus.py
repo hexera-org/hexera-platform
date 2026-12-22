@@ -1,5 +1,5 @@
-"""The flow Opus set stands on the part check: the check's own guess from the shape never does (Areen, 22 Dec: a
-propeller planned as external flow was shown with an inlet and six outlets)."""
+"""What the part is meshed for is on one record, written by Opus's tools or the card; the check's own guess from the shape is
+never it (Areen, 22 Dec: a propeller planned as external flow was shown with an inlet and six outlets)."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -8,42 +8,32 @@ import pytest
 
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_check as GC
+from meshpipeline.application import plan_record as PLAN
 from meshpipeline.application import purpose_map as pm
 
-
-def _session(analysis):
-    line = pm.SET_ANALYSES[analysis][2]
-    return SimpleNamespace(messages=[{"role": "user", "content": line}])
+SID = "aaaa1111-2222-4222-b222-dddddddddddd"
 
 
-@pytest.mark.parametrize("route,flow", [("internal", "internal"), ("external", "external"), (None, "")])
-def test_the_flow_is_the_one_opus_set(monkeypatch, route, flow):
-    reading = SimpleNamespace(route=pm.ROUTE_FLOW, topology=route)
-    monkeypatch.setattr(pm, "opus_route", lambda m: ("", reading))
-    assert EC.set_flow(SimpleNamespace(messages=[])) == flow
+@pytest.mark.parametrize("to", list(PLAN.ANALYSES))
+def test_the_record_is_the_route_whatever_the_messages_carry(to):
+    row = SimpleNamespace(id=SID, messages=pm.with_route_set([{"role": "user", "content": "x"}], "internal_cfd"))
+    assert PLAN.set_analysis(SID, to, said="x", why="y")
+    kind, reading = EC.route_read(row)
+    assert (reading.route, reading.topology) == pm.SET_ANALYSES[to][:2]
+    assert PLAN.flow(PLAN.read(SID)) == PLAN.ANALYSES[to][1] and kind == pm.set_route_of(to)[0]
 
 
-def test_a_part_that_is_no_flow_sets_none(monkeypatch):
-    monkeypatch.setattr(pm, "opus_route", lambda m: ("", SimpleNamespace(route="fea", topology="external")))
-    assert EC.set_flow(SimpleNamespace(messages=[])) == ""
+def test_another_analysis_starts_with_nothing_set_and_the_same_one_keeps_it():
+    PLAN.set_analysis(SID, PLAN.EXTERNAL)
+    GC.keep_opus_stage(SID, {**PLAN.read(SID), "flow_axis": "+x", "inputs": {"reference_length_mm": 5}})
+    assert PLAN.set_analysis(SID, PLAN.EXTERNAL)["flow_axis"] == "+x"
+    assert not {"flow_axis", "inputs"} & set(PLAN.set_analysis(SID, PLAN.INTERNAL))
+    assert PLAN.clear(SID) and PLAN.analysis(PLAN.read(SID)) == ""
 
 
-@pytest.mark.parametrize("was", [{}, {"flow": "internal"}])
-def test_the_stage_is_drawn_again_with_opus_flow(monkeypatch, was):
-    kept, drawn = [], []
-    monkeypatch.setattr(GC, "read_opus_stage", lambda sid: dict(was))
-    monkeypatch.setattr(GC, "keep_opus_stage", lambda sid, s: kept.append(s) or True)
-    monkeypatch.setattr(GC, "restage", lambda sid: drawn.append(sid) or {})
-    stored = {"status": GC.STATUS_READY, "named": True, "opus_stage": was, "vision": {"openings": []},
-              "facts": {"a": 1}}
-    stored["vision"] = {"kind": "body"}
-    assert GC.sync_opus_stage("s", True, stored, "external") is True
-    assert kept[-1]["flow"] == "external" and drawn == ["s"]
-
-
-def test_nothing_moves_when_it_already_says_so(monkeypatch):
-    now = {"flow": "external", "flow_axis": "+x"}
+@pytest.mark.parametrize("now", [{}, {"flow": "external", "flow_axis": "+x"}])
+def test_a_read_of_the_check_never_changes_what_is_set(monkeypatch, now):
     monkeypatch.setattr(GC, "read_opus_stage", lambda sid: dict(now))
     monkeypatch.setattr(GC, "keep_opus_stage", lambda *a: pytest.fail("kept again"))
     stored = {"status": GC.STATUS_READY, "named": True, "opus_stage": now, "vision": {"kind": "body"}}
-    assert GC.sync_opus_stage("s", True, stored, "external") is False
+    assert GC.sync_opus_stage("s", True, stored) is False

@@ -314,11 +314,17 @@ def _confirming(monkeypatch, session, interpretation: dict | None, recorded: lis
     monkeypatch.setattr(chatmod, "chat_message", _turn)
 
 
+def KEPT(flow: str = "internal_cfd") -> list:
+    """A 2D flow Opus handed on: a kept route's part, whose confirmation is stored (on Opus's own part the plan's record is
+    the one place and a confirm stores none: the last test here)."""
+    return kept_part.opus_off_2d([{"role": "user", "content": "a 2D section of it"}], flow)
+
+
 async def test_a_unit_corrected_on_the_stage_is_recorded_and_the_sizes_re_read(served, monkeypatch):
     """A STEP file that says millimetres for a blade drawn in metres: the user picks metres in the
     box beside the sizes, the unit is recorded as theirs, and the declaration carries the sizes
     in true millimetres - 117,000 of them - before the intake reads it."""
-    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     session = (await route._owned_session(SID, "alice", "org-1"))
     recorded: list = []
     declared_mm = {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm", "scale_to_metres": 0.001,
@@ -346,7 +352,7 @@ async def test_an_opening_added_on_an_open_end_confirms_with_its_centre_size_and
     carries its measured centre and size, exactly as a proposed opening's does, and the stored
     confirmation keeps which way its mouth faces - a direction, so a change of unit re-reads the
     centre and the size and leaves it alone. A direction that is no direction is dropped."""
-    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     session = (await route._owned_session(SID, "alice", "org-1"))
     _confirming(monkeypatch, session, {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm",
                                        "scale_to_metres": 0.001, "basis": "file_declared", "evidence": "SI_UNIT"}, [])
@@ -371,7 +377,7 @@ async def test_openings_that_share_a_name_are_named_apart_not_refused(served, mo
     """The intake soak: the check named five discarded stickers "not_an_opening", and Proceed was
     refused ("Every opening needs its own name") until the user renamed stickers they were throwing
     away. Discarded stickers are not compared; real openings that collide are numbered."""
-    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     session = (await route._owned_session(SID, "alice", "org-1"))
     _confirming(monkeypatch, session, {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm",
                                        "scale_to_metres": 0.001, "basis": "file_declared", "evidence": "SI_UNIT"}, [])
@@ -390,7 +396,7 @@ async def test_a_form_that_does_not_say_which_way_is_up_confirms_what_the_check_
     what is recorded, and the ground it stands on is not laid on its roof - it is meshed free in
     the flow, and the intake is told why."""
     scouted = dict(_scouted(), proposal={"openings": [], "up_axis": "-z"})
-    store = served({"scout.json": scouted}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": scouted}, geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     session = await route._owned_session(SID, "alice", "org-1")
     _confirming(monkeypatch, session, {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm",
                                        "scale_to_metres": 0.001, "basis": "file_declared", "evidence": "SI_UNIT"}, [])
@@ -409,7 +415,7 @@ async def test_a_confirmation_whose_transaction_fails_takes_its_stored_copy_back
     """The stored copy goes first, the session's transaction second. A transaction that fails
     leaves no copy behind: the next read would otherwise report a confirmation that never
     landed, and the console would stop waiting for one."""
-    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     session = await route._owned_session(SID, "alice", "org-1")
     declared_mm = {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm", "scale_to_metres": 0.001,
                    "basis": "file_declared", "evidence": "SI_UNIT"}
@@ -426,7 +432,7 @@ async def test_a_failed_confirmation_puts_the_earlier_ones_copy_back(served, mon
     the read stop reporting the confirmation and let the hold catch the chat again."""
     first = {"confirmed_at": 1.0, "owner_id": "alice", "message": "the first confirmation", "patches": []}
     store = served({"scout.json": _scouted(), "confirmed.json": first},
-                   geometry_interpretation_id=uuid.uuid4(), messages=[])
+                   geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     earlier = store.objects[_key("confirmed.json")]
     session = await route._owned_session(SID, "alice", "org-1")
     declared_mm = {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm", "scale_to_metres": 0.001,
@@ -442,7 +448,7 @@ async def test_a_failed_confirmation_puts_the_earlier_ones_copy_back(served, mon
 
 async def test_a_copy_another_confirmation_wrote_since_is_left_alone(served, monkeypatch):
     """Two confirmations close together: the one that fails takes back only its own copy."""
-    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     theirs = json.dumps({"confirmed_at": 2.0, "message": "the other confirmation"}).encode()
 
     async def _overtaken():
@@ -468,7 +474,7 @@ async def test_the_hold_read_from_the_store_lets_go_of_a_failed_check_and_a_scou
     # never a wait: the chat says the check did not finish, with Check again (geometry_hold.CHECK_FAILED_LINE)
     assert gh.hold_applies(str(SID)) == "failed"
     served({"scout.json": _scouted(), "naming.json": {"requested_at": time.time(), "purpose_text": "a pipe"}},
-           geometry_interpretation_id=uuid.uuid4(), messages=[])
+           geometry_interpretation_id=uuid.uuid4(), messages=KEPT())
     assert gh.hold_applies(str(SID)) == "wait"
     session = await route._owned_session(SID, "alice", "org-1")
     declared_mm = {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm", "scale_to_metres": 0.001,
@@ -528,3 +534,31 @@ async def test_through_a_part_with_no_inside_is_asked_about_not_meshed(served, m
     out = await route.confirm_check(SID, route.ConfirmIn(input_kind="solid-body", flow="external", openings=[],
                                                          scale_to_m=0.001, unit="mm"), "alice", "org-1")
     assert out["patches"] == []
+
+
+async def test_on_opus_s_part_a_confirm_stores_no_second_copy_and_a_change_on_the_part_joins_the_plan(served, monkeypatch):
+    from meshpipeline.application import plan_record as PLAN
+    from meshpipeline.engineer.ws_tools import stage_inputs as SI
+    ends = [{"id": k, "role": r, "shape": "circle", "normal": [0, 0, n], "centroid_mm": [20, 20, z], "diameter_mm": 40.0}
+            for k, r, n, z in ((1, "inlet", -1, 0), (2, "outlet", 1, 200))]
+    facts = {"body_kind": "bar", "flow": "internal", "input_kind": "body-surface", "size_mm": [40.0, 40.0, 200.0],
+             "scale_to_m": 0.001, "openings": ends}
+    record = {"analysis": PLAN.INTERNAL, "flow": "internal"}
+    vision = {"part": "a pipe", "openings": [], "confidence": 0.8}
+    store = served({"scout.json": {"status": "ready", "named": True, "written_at": 1.0, "facts": facts, "vision": vision,
+                                   "proposal": gc._proposal(json.loads(json.dumps(facts)), dict(vision), words="", opus=record),
+                                   "opus_stage": record, "snapshots": []}, gc.OPUS_STAGE: record},
+                   geometry_interpretation_id=uuid.uuid4(), messages=[])
+    session = await route._owned_session(SID, "alice", "org-1")
+    _confirming(monkeypatch, session, {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm",
+                                       "scale_to_metres": 0.001, "basis": "file_declared", "evidence": "SI_UNIT"}, [])
+    # (a page drawn before Opus set the flow still says "around": nothing of it is taken)
+    body = {"input_kind": "solid-body", "flow": "external", "flow_axis": "+x", "scale_to_m": 0.001, "unit": "mm"}
+    await route.confirm_check(SID, route.ConfirmIn(**body), "alice", "org-1")
+    before = json.loads(store.objects[_key(gc.OPUS_STAGE)])
+    assert _key("confirmed.json") not in store.objects and before == record and not session.intake_patches
+    await route.confirm_check(SID, route.ConfirmIn(**body, opening_edits=[{"id": 1, "role": "outlet"}]), "alice", "org-1")
+    now = json.loads(store.objects[_key(gc.OPUS_STAGE)])
+    assert now["analysis"] == PLAN.INTERNAL and now[SI.INPUTS]["openings"]["1"]["role"] == "outlet"
+    assert now[SI.INPUTS]["openings"]["1"]["at"]["centroid_mm"] == [20, 20, 0]
+    assert _key("confirmed.json") not in store.objects and not session.intake_patches

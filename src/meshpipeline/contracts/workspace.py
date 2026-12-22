@@ -411,6 +411,8 @@ class FormGoal(_Shape):
     analysis: Literal["fea", "cfd"] | None = None
     text: str = ""
     aim: Aim | None = None
+    # a flow mesh: round the part, or through it
+    flow: Literal["external", "internal"] | None = None
 
 
 class FormSetting(_Shape):
@@ -430,6 +432,8 @@ class FormSetting(_Shape):
     place: str = ""
     # a local size can be taken off the card
     removable: bool = False
+    # a value in body lengths: what one is in mm for a flow along x, y or z, so the page says the distance itself
+    lengths_mm: dict[Literal["x", "y", "z"], Number] | None = None
 
 
 class FormLimit(_Shape):
@@ -483,6 +487,8 @@ class CardForm(_Shape):
     limits: list[FormLimit] = PField(default_factory=list)
     # the limits + Add limit offers (the ones not on the card yet)
     limit_choices: list[FormLimitChoice] = PField(default_factory=list)
+    # what was set that the mesher does nothing with, in one line ("" with nothing): its rows are not on the card
+    left_out: str = ""
     # local sizes can be added (faces picked on the part)
     add_local_size: bool = False
     variables: list[FormVariable] = PField(default_factory=list)
@@ -503,6 +509,8 @@ class LiveCard(_Shape):
     can_approve: bool
     # the one thing missing before Proceed, in plain words; "" when it can be pressed
     missing: str = ""
+    # the settings row (its key) that gives it, when the card itself does: the page keeps the card open for it
+    missing_row: str = ""
     button: str = "Proceed"
     started: CardStarted | None = None
     # mesh the CAD as it is or repair it first (POST /chat/card/{sid}/repair); Proceed sends what this says

@@ -314,12 +314,6 @@ def _take_back(store, object_key: str, *, ours: bytes, earlier: bytes | None, se
         logger.warning("geometry check: could not take back the stored confirmation - session_id=%s", session_id)
 
 
-def _set_flow(session) -> str:
-    """The flow Opus set for this part (engineer_chat.set_flow), "" when none."""
-    from meshpipeline.application.engineer_chat import set_flow
-    return set_flow(session)
-
-
 async def _opus_reads(session) -> bool:
     """A PART OPUS OWNS (engineer_chat.owns, the one check, from the upload on; clean-out 20 Dec). Opus reads every word
     the user says and plans its own mesh, so on such a part the stage serves none of the older route's readings: no
@@ -420,8 +414,7 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         await _kept_wire("the older stage's readings and rule card (api/v1/geometry.get_check)", session)
     if session.job_id is None:
         from meshpipeline.application.geometry_check import sync_opus_stage
-        if await asyncio.to_thread(sync_opus_stage, str(session_id), _owned, stored,
-                                   _set_flow(session) if _owned else ""):
+        if await asyncio.to_thread(sync_opus_stage, str(session_id), _owned, stored):
             stored = await asyncio.to_thread(_read_json, check_object_key(str(session_id), "scout.json")) or stored
     async with get_db() as db:
         interpretation = await gh.interpretation_payload(db, session, owner_id, organization_id)
@@ -1056,25 +1049,6 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     # A BODY IN A FLOW HAS NO OPENINGS, whatever rows came with it: the check keeps the openings a part
     # read as a body would have if the fluid flowed through it (so a flip to "through" has some), and
     # a client that confirms "around" with them still in hand must not store them as the body's ports
-    if silent and (flow := _set_flow(session)) and body.flow != flow:
-        # (Opus's flow, never the page's: a page drawn before Opus set it still holds the check's guess)
-        body = body.model_copy(update={"flow": flow})
-    if silent and body.flow == "internal":
-        # THE STAGE'S OPENINGS ARE THE ANSWER on Opus's part: the check's, the user's changes over them, Opus's later ones
-        # over those - never a page's rows drawn before one of them landed
-        from meshpipeline.engineer.ws_tools import stage_inputs as SI
-        try:
-            _stands = await asyncio.to_thread(SI.user_openings, str(session_id),
-                                              [e.model_dump(exclude_none=True) for e in body.opening_edits], body.scale_to_m)
-        except RuntimeError as exc:
-            raise HTTPException(503, "The change did not reach the server. Try it again.") from exc
-        if _stands is not None:
-            body = body.model_copy(update={"openings": [ConfirmedOpening(**{k: v for k, v in o.items()
-                                                                            if k in ConfirmedOpening.model_fields})
-                                                        for o in ({**o, "name": o.get("name") or f"opening_{o.get('id')}",
-                                                                   "role": o.get("role") or "not_an_opening"}
-                                                                  for o in _stands)]})
-    body = body.model_copy(update={"opening_edits": []})
     if body.flow == "external" and body.openings:
         body = body.model_copy(update={"openings": []})
     named_apart = distinct_opening_names(body.openings)
@@ -1139,6 +1113,31 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     body = body.model_copy(update={
         "check_mode": THERMAL_CHECK if _stored_check.get("check_mode") == THERMAL_CHECK
         else fea_check.STAGE_FEA if _fea else ""})
+    if silent and not body.check_mode:
+        # OPUS'S FLOW PART: what it is meshed for and its openings are on the plan's one record (application/plan_record),
+        # set by Opus or on the card; a page says here the unit and what the user changed on the part itself, which join
+        # that record (over Opus's reading), and no second copy is stored
+        _now = str(interpretation.get("unit")) if interpretation else None
+        if not body.unit and _now is None:
+            raise HTTPException(409, UNIT_FIRST)
+        if body.unit and body.unit != _now:
+            async with get_db() as db:
+                session = await SessionRepository().get_for_owner(db, session_id, owner_id,
+                                                                  organization_id=organization_id)
+                if session is None:
+                    raise HTTPException(404, "Session not found")
+                await gh.record_unit(db, session, owner_id, organization_id, body.unit)
+                await db.commit()
+        if body.opening_edits:
+            from meshpipeline.application.card_rule import push_changed
+            from meshpipeline.engineer.ws_tools.stage_inputs import user_openings
+            try:
+                await asyncio.to_thread(user_openings, str(session_id),
+                                        [e.model_dump(exclude_none=True) for e in body.opening_edits], body.scale_to_m)
+            except RuntimeError as exc:
+                raise HTTPException(503, "The change did not reach the server. Try it again.") from exc
+            await asyncio.to_thread(push_changed, str(session_id))       # (the card that waits shows it)
+        return {"ok": True, "message": "", "patches": [], "next": None}
     if body.check_mode == fea_check.STAGE_FEA:
         facts = _stored_check.get("facts") or {}
         _live = fea_check.check_live(_stored_check)
@@ -1238,7 +1237,7 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         # fewer than two openings on it, is asked about here - one plain question, with flowing
         # around it the one-click way out - never a job that can only fail. Off Opus's part only: there the
         # measured inside and openings are Opus's to read (the turn's part facts), and its card holds Proceed until
-        # the inlet and outlet are known (card_press OPENINGS_FIRST) - no fixed question, no 409 dead end
+        # the inlet and outlet are known (card_part.lacks) - no fixed question, no 409 dead end
         from meshpipeline.application.geometry_confirmation import flow_question
         _facts = _stored_check.get("facts") or {}
         question = flow_question(_facts.get("inside"), body.openings, _facts.get("surface"))

@@ -45,6 +45,31 @@ DOMAIN_SIDES = ("upstream", "downstream", "sides", "top", "bottom")
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
 
 
+def base_size(c: dict[str, Any]) -> bool:
+    """Whether a command is the base size: one size on the whole part."""
+    return c.get("op") == "size" and c.get("where") == ["all"]
+
+
+def _users(c: dict[str, Any]) -> bool:
+    """Whether the user gave this command's numbers, in words or on the card."""
+    return any(isinstance(s, dict) and s.get("from") in ("user", FROM_CARD) for s in (c.get("sources") or {}).values())
+
+
+def one_size(controls: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """A BASE SIZE AND AN ELEMENT COUNT SET THE SAME THING, so only one is in force, on every mesher: (the commands with
+    the other gone, the ones that went). The base size wins, unless the count is the user's and the size is not; when
+    the user gave both, the one they gave last."""
+    size = next((i for i in range(len(controls) - 1, -1, -1) if base_size(controls[i])), None)
+    count = next((i for i in range(len(controls) - 1, -1, -1) if controls[i].get("op") == "count_target"), None)
+    if size is None or count is None:
+        return controls, []
+    count_wins = _users(controls[count]) and (not _users(controls[size]) or count > size)
+
+    def out(c: dict[str, Any]) -> bool:
+        return base_size(c) if count_wins else c.get("op") == "count_target"
+    return [c for c in controls if not out(c)], [c for c in controls if out(c)]
+
+
 def cells_need_ok() -> int:
     """The count past which a count target needs the user's OK: the cells built without asking, read where it lives
     (settings/policy.CELL_BUILD_WITHOUT_ASKING), never copied (clean-out wave 3, end_to_end R11)."""

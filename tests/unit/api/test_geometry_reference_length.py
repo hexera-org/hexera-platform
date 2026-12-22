@@ -161,7 +161,9 @@ def confirming(monkeypatch):
         return SimpleNamespace(model_dump=lambda mode="json": {"reply": "next"})
     monkeypatch.setattr(chatmod, "chat_message", _turn)
 
-    def _with(scout: dict):
+    def _with(scout: dict, *, kept: bool = True):
+        # (a kept route's part - a 2D flow Opus handed on - unless said: on Opus's own a confirm stores no copy)
+        session.messages = kept_part.opus_off_2d([{"role": "user", "content": "a 2D section"}], "external_cfd") if kept else []
         store = _Store({"scout.json": scout})
         monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
         return store
@@ -228,12 +230,11 @@ async def test_a_body_confirmed_around_stores_no_openings_even_when_the_rows_cam
 
 
 @pytest.mark.asyncio
-async def test_an_amendment_replaces_the_answer_in_place_and_runs_no_chat_turn(confirming, monkeypatch):
-    """The stage's information tab sends a change made after the confirmation again, with `amend`: the stored
-    copy is replaced, and nothing is moved on a second time. On Opus's part both are silent bookkeeping (chat flow,
-    20 Dec): no declaration joins the conversation, no turn runs, nothing is asked of Opus."""
+async def test_on_opus_s_part_a_confirm_and_an_amendment_store_no_copy_and_say_nothing(confirming, monkeypatch):
+    """Bookkeeping only (chat flow, 20 Dec): no declaration joins the conversation, no turn runs, nothing is asked of
+    Opus; and what the page sent is kept nowhere - the plan's one record is what a run is made from."""
     from meshpipeline.api.v1 import chat as chatmod
-    store = confirming(_scout())
+    store = confirming(_scout(), kept=False)
     session = await route._owned_session(SID, "alice", "org-1")
     assert EC.owns(session) and not session.intake_gate               # Opus's part, before the plan step
     sent = []
@@ -256,9 +257,8 @@ async def test_an_amendment_replaces_the_answer_in_place_and_runs_no_chat_turn(c
     monkeypatch.setattr(chatmod, "chat_message", _turn)
     out = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in", reference_length_mm=18621.0,
                                                    amend=True), "alice", "org-1")
-    assert out["amended"] is True and out["next"] is None and turns == []
-    assert _recorded(store)["reference_length_mm"] == 18621.0
-    assert "Reference length: 18621 mm" in _recorded(store)["message"]
+    assert out["message"] == "" and out["next"] is None and turns == []
+    assert not [k for k in store.objects if k.endswith("confirmed.json")]
     # no declaration in the conversation, before or after the amend
     assert session.messages[-1] == {"role": "user", "content": "and later words"}
     assert sum("Reference length" in m["content"] for m in session.messages) == 0

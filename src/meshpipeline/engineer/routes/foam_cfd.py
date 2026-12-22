@@ -150,7 +150,7 @@ class FoamCfd(GmshCfd):
     def _stage(self, case: Path, job: dict[str, Any]) -> str:
         """The run's staged inputs into this build's case, with no reading of the user's words left in them (the
         engineer's commands only); '' when staged, else why not."""
-        from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only
+        from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only, flow_round
         base = Path(self.base) if self.base else None
         if base is not None and base.is_dir():
             for f in base.iterdir():
@@ -163,6 +163,7 @@ class FoamCfd(GmshCfd):
             from meshpipeline.cad.stl_io import write_stl_binary
             a = np.load(Path(job["scene"]).with_suffix(".npz"))
             write_stl_binary(case / SURFACE, a["X"][a["T"]] * 1e-3)
+        flow_round(case, self.state)
         commands_only(case, None)
         return ""
 
@@ -186,7 +187,7 @@ class FoamCfd(GmshCfd):
         got = get_engine(self.name).configure_mesh(
             case, geometry_file=SURFACE, strategy=strategy, wall_patch=wall,
             contract_patches=contract_patches(case), args={"domain_min": dmin, "domain_max": dmax},
-            cell_budget=int(polcfg.CELL_HARD_LIMIT), surface=surface)
+            cell_budget=int(strategy.pop("_cells", 0) or polcfg.CELL_HARD_LIMIT), surface=surface)
         return got, {"engine": self.name, "strategy": strategy, "wall": wall, "domain_min": dmin, "domain_max": dmax}
 
     def fix(self, run_dir: Path, case: Path, controls: list[dict[str, Any]], got: dict[str, Any],
@@ -623,6 +624,11 @@ class CfMeshCfd(FoamCfd):
                 self._wall_row = (applied[-1], cell)
         if features:
             s["features"] = features
+        count = next((c for c in reversed(controls) if c.get("op") == "count_target" and c.get("elements")), None)
+        if count is not None:
+            s["_cells"] = int(float(count["elements"]))
+            _rows(applied, count, True, f"cfMesh's plan is held to about {s['_cells']:,} cells (its own estimate; the "
+                                        "built count is measured)")
         for c in controls:
             if c.get("op") != "layers":
                 continue
@@ -940,10 +946,6 @@ class CfMeshInside(_Inside, CfMeshCfd):
             if c.get("op") == "layers" and not _whole_wall(c.get("where"), scene):
                 _rows(applied, c, False, "inside a part the layers grow on the whole wetted wall, not on chosen faces "
                                          "only: set them on the wall (count 0 for none)")
-            elif c.get("op") == "count_target" and c.get("elements"):
-                s["_cells"] = int(float(c["elements"]))
-                _rows(applied, c, True, f"cfMesh's plan is held to about {s['_cells']:,} cells (its own estimate; the "
-                                        "built count is measured)")
         return s
 
     def write_inside(self, case, rec, wall, srcs, strategy) -> dict[str, Any]:

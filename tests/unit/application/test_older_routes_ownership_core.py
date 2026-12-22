@@ -96,7 +96,7 @@ def test_with_nothing_set_by_opus_every_upload_is_opus_s_with_the_route_open(sto
     row = _session([words], ref=ref)
     assert EC.owns(row) is True
     assert EC.early_route(row) == EC.EARLY_UNSAID           # (Opus reads the words and sets the route itself)
-    assert EC.early_through(row) is False                   # (no word pattern reads through or around)
+    assert EC.flow_through(row) is False                   # (no word pattern reads through or around)
     assert EC.purpose_of(row) == "fea" and EC.flow_of(row) == {}
 
 
@@ -118,7 +118,7 @@ def test_a_shell_word_in_a_note_never_takes_the_part_off_opus(store):
 ])
 def test_the_route_opus_set_is_the_route(store, analysis, ref, want, through):
     row = _set(_session(["here is my part, please mesh it"], ref=ref), analysis)
-    assert EC.owns(row) and EC.early_route(row) == want and EC.early_through(row) is through
+    assert EC.owns(row) and EC.early_route(row) == want and EC.flow_through(row) is through
     assert EC.purpose_of(row) == ("fea" if analysis == "fea" else "cfd" if want == EC.EARLY_CFD else "fea")
     if through:
         assert EC.flow_of(row)["flow_topology"] == "internal"
@@ -130,7 +130,7 @@ def test_words_after_opus_set_the_route_never_change_it_by_rule(store):
     assert EC.early_route(row) == EC.EARLY_FEA and EC.owns(row)
     row = _set(_session(["the water flowing through this pipe"], ref=STL), "internal_cfd")
     row.messages.append({"role": "user", "content": "actually the air flows around it"})
-    assert EC.early_through(row) is True                    # (until Opus sets it again: it reads that message)
+    assert EC.flow_through(row) is True                    # (until Opus sets it again: it reads that message)
 
 
 # ------------------------------------------------------------------------------------------ the kept routes

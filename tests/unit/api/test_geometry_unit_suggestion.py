@@ -175,7 +175,8 @@ async def test_a_unit_changed_on_the_stage_withdraws_a_live_proposal_in_the_same
     from meshpipeline.persistence.repositories import session_repository as srmod
 
     live = {"id": "snap", "status": ap.AWAITING, "expires_at": time.time() + 600}
-    session, store = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, messages=[], intake_gate={"approval": live})
+    session, store = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, messages=kept_part.opus_off_2d(
+        [{"role": "user", "content": "air around it, a 2D section"}], "external_cfd"), intake_gate={"approval": live})
     written: list = []
 
     class _Interps:

@@ -128,7 +128,7 @@ def test_the_reopen_tool_takes_a_failed_check(monkeypatch):
     kept: list = []
     monkeypatch.setattr(CR, "ask_part_again", lambda sid, key, **kw: kept.append((key, kw)) or True)
     got = T.reopen_part_check(SimpleNamespace(session_id=SID, t={}), {"said": "check it again", "why": "the check"})
-    assert got.get("opens") is True and kept and kept[0][1]["analysis"] == ""
+    assert got.get("opens") is True and kept and "analysis" not in kept[0][1]
     monkeypatch.setattr(gh, "retry_step_now", lambda sid: None)
     assert "refused" in T.reopen_part_check(SimpleNamespace(session_id=SID, t={}), {"said": "x", "why": "y"})
 
@@ -145,21 +145,6 @@ async def test_the_naming_waits_for_the_route_opus_part_is_on(monkeypatch):
     world.session.messages = pm.with_route_set(world.session.messages, "fea")   # Opus's set_route
     out = await _accept(world, "ok")
     assert out.queued_naming and world.queued
-
-
-# ------------------------------------------------------------------- R6 / R19: Opus's reopen keeps no line of ours
-@pytest.mark.asyncio
-async def test_opus_reopen_after_the_stage_keeps_no_hold_line(monkeypatch):
-    from test_standard_questionnaire import FEA_DECL, with_declaration
-    world = _world(monkeypatch, "bracket.step")
-    await _accept(world, "stress analysis of this bracket")
-    world.session.messages = with_declaration(world.session.messages, FEA_DECL)   # the stage's Proceed
-    world.confirmed = True
-    n = len(world.session.messages)
-    state, line = await msg.reopen_part_check(SID, "alice", said="actually it's CFD through it",
-                                              analysis="internal_cfd", session_repo=world.repo, db_factory=world.db)
-    assert state == msg.PART_REOPENED and line == "" and world.restaged == 1
-    assert [m for m in world.session.messages[n:] if m.get("role") == "assistant"] == []
 
 
 # ---------------------------------------------------------------- R12 / R4: Opus's set_unit over a stated unit
@@ -223,7 +208,8 @@ async def test_the_press_on_opus_part_keeps_no_asks_by_rule(monkeypatch):
     async def _never(*a, **k):
         raise AssertionError("the press read the user's words on Opus's part")
     monkeypatch.setattr(msg, "keep_asks_since_run", _never)
-    why, held = await msg.arm_for_press(SID, "alice", session_repo=world.repo, db_factory=world.db)
+    why, held = await msg.arm_for_press(SID, "alice", session_repo=world.repo, db_factory=world.db,
+                                        plan={"analysis": "fea"})
     assert why == "" and held is not None
     assert world.session.intake_gate["approval"]["status"] == ap.AWAITING
 
@@ -256,4 +242,4 @@ def test_the_plan_verifies_whatever_was_typed_since_and_carries_no_engine_choice
                      canonical={}, fingerprint="fp", payload={"mesh_engine": "gmsh"}, summary="s",
                      proposal_revision="r", proposal_msg_count=1)
     assert ap.verify(snap, owner_id="alice", session_id=str(SID), selection=sel) == (True, "")   # (no message count)
-    assert ap.engineer_payload("fea")["engine_params"] == {}
+    assert ap.engineer_payload({"analysis": "fea"})["engine_params"] == {}

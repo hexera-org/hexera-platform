@@ -263,6 +263,9 @@ def test_a_registry_tool_called_from_the_chat_sees_the_real_session_id(tmp_path,
             self.session_id, self.role, self.t, self.brief, self.s = session_id, "lead", {}, None, {"scene_from": 1}
             self.part_reading = {"state": "done"}
 
+        def on_flow(self, flow):
+            self.s["flow"] = flow
+
         async def talk(self, words, *, context=None, **k):
             self.t["context"] = context
             seen["result"] = reg.tools["show"]["fn"](self, {"window": "builds"})

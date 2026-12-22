@@ -1,0 +1,314 @@
+# Responsibility: Verify the part's own rows on the plan's card (22 Dec: everything configurable is on the card): the unit,
+#   what the file is, the flow round or through, the reference length and the openings, read from the part check's stage;
+#   the direction and the far field with their defaults for a flow round the part and none for one through it; a Save of
+#   them kept on the stage and confirmed; a change of the flow or the unit planned again by Opus with nothing started;
+#   and the plan's line on the card never saying another number than its commands.
+# Boundaries: the harness is test_study_lead_proceed_route's (the real card record, Save and route; Opus's turn recorded),
+#   over the in-memory object store; the stage is drawn by the real check (geometry_check.restage).
+# ruff: noqa: F811 - the fixtures `live` and `route` are imported from the harness
+from __future__ import annotations
+
+import copy
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from meshpipeline.api.v1 import chat_card
+from meshpipeline.application import card_form as CF
+from meshpipeline.application import card_part as CARD
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import engineer_part
+from meshpipeline.application import geometry_check as gc
+from meshpipeline.application import plan_record as PLAN
+from meshpipeline.contracts.workspace import CardForm, LiveCard
+from meshpipeline.engineer.ws_tools import card_saved
+from meshpipeline.engines import far_field as FF
+
+from .test_live_card_rule import live  # noqa: F401
+from .test_study_lead_proceed_route import SID, route  # noqa: F401
+
+PIPE = {"body_kind": "bar", "flow": "internal", "input_kind": "body-surface", "size_mm": [40.0, 40.0, 200.0],
+        "scale_to_m": 0.001,
+        "openings": [{"id": 1, "role": "inlet", "shape": "circle", "normal": [0, 0, -1], "centroid_mm": [20, 20, 0],
+                      "diameter_mm": 40.0},
+                     {"id": 2, "role": "outlet", "shape": "circle", "normal": [0, 0, 1], "centroid_mm": [20, 20, 200],
+                      "diameter_mm": 40.0}]}
+CAR = {"body_kind": "single_solid", "input_kind": "solid-body", "flow": "external",
+       "size_mm": [1054.6, 428.8, 343.42], "scale_to_m": 0.001, "unit": "mm", "notes": [], "openings": [],
+       "up_evidence": {"axis": "+z", "confidence": 0.8, "reason": "feet"}, "reading": {"read": True}}
+VISION = {"part": "a part", "openings": [], "confidence": 0.8}
+SIDES = ["domain.upstream", "domain.downstream", "domain.sides", "domain.top"]
+
+
+def _s(controls=(), plan="Hexahedra round the part.", **kw) -> dict:
+    return {"engine": "bodyfit", "controls": [dict(c) for c in controls], "card_plan": plan, "plan_to_build": True,
+            "said": [], "builds": {}, **kw}
+
+
+def _rows(card: dict) -> dict:
+    return {r["id"]: r["value"] for r in card["form"]["settings"]}
+
+
+@pytest.fixture
+def part(live, monkeypatch):
+    """The live card of a flow part, Opus's from the upload: `part(facts, controls)` puts its plan up."""
+    from meshpipeline.agents.intake import message as msg
+    unit = {"unit": "mm"}
+    monkeypatch.setattr(engineer_part, "bound_unit", lambda sid: dict(unit) if unit["unit"] else None)
+    monkeypatch.setattr(CP, "_opus", lambda session: True)
+    async def set_messages(db, sid, kept):
+        live.repo.row.messages = kept
+
+    async def change_unit(sid, want, **kw):
+        unit["unit"] = want.value
+        return {"change": SimpleNamespace(reread=True)}
+    live.repo.set_messages = set_messages
+    monkeypatch.setattr(msg, "engineer_unit_change", change_unit)
+
+    def store_json(name, v):
+        gc._store_json(gc.check_object_key(str(SID), name), v)
+
+    async def up(facts, controls=(), opus=None, **kw):
+        facts, to = copy.deepcopy(facts), PLAN.OF_FLOW[facts["flow"]]
+        opus = {"analysis": to, "flow": facts["flow"], **(opus or {})}
+        if facts["flow"] == "internal" and "inputs" not in opus:
+            opus["inputs"] = {"openings": {str(o["id"]): {"role": o["role"]} for o in facts["openings"]}}
+        store_json(gc.OPUS_STAGE, opus)
+        store_json("scout.json", {
+            "status": "ready", "named": True, "written_at": 1.0, "facts": facts, "vision": dict(VISION),
+            "proposal": gc._proposal(facts, dict(VISION), words="", opus=opus), "purpose_text": "", "opus_stage": opus,
+            "snapshots": []})
+        row = live.repo.row
+        row.purpose, row.intake_gate, row.request_txt = "", {}, ""
+        row.messages = [{"role": "user", "content": "Mesh this."}]
+        EC._plan_card(str(SID), SimpleNamespace(s=_s(controls, flow=facts["flow"], **kw), t={}, purpose="cfd",
+                                                dir="/nowhere"), 0.0)
+        return await live.card()
+
+    async def save(card, ops):
+        return await chat_card.save_card(SID, chat_card.SaveIn(id=card["id"], revision=card["revision"], ops=ops),
+                                         owner_id="alice", organization_id="")
+    return SimpleNamespace(up=up, save=save, unit=unit, live=live,
+                           stage=lambda: gc.read_check(str(SID))["proposal"])
+
+
+def _set(key, value, *where):
+    return {"op": "set", "key": key, "value": value, **({"where": list(where)} if where else {})}
+
+
+# ------------------------------------------------------------------------------------------------------ the rows
+async def test_a_body_in_a_flow_has_its_part_rows_first_and_its_direction_and_far_field_last(part):
+    card = await part.up(CAR)
+    LiveCard.model_validate(card)
+    form = card["form"]
+    keys = [r["key"] for r in form["settings"]]
+    assert keys == ["part.unit", "part.flow", "part.reference", "mesher", "flow.direction", "ground", *SIDES]
+    got = _rows(card)
+    assert (got["part.unit"], got["part.flow"], got["ground"]) == ("mm", "external", part.stage()["grounded"])
+    assert got["part.reference"] == pytest.approx(part.stage()["reference_length_mm"], rel=1e-5)
+    want = FF.DEFAULT_MARGINS
+    assert [got[k] for k in SIDES] == [want["up"], want["down"], want["side"], want["vert"]]
+    assert {r["unit"] for r in form["settings"] if r["key"] in SIDES} == {"body lengths"}
+    assert all(r["editable"] for r in form["settings"]) and got.items() <= form["saved"].items()
+    # (read as the card is drawn: the card's record keeps the plan's own rows alone)
+    assert [r["key"] for r in CR.front(str(SID))["form"]["settings"]] == ["mesher"]
+
+
+async def test_a_flow_through_the_part_has_its_openings_and_no_far_field(part):
+    card = await part.up(PIPE)
+    assert [r["key"] for r in card["form"]["settings"]] == [
+        "part.unit", "part.file", "part.flow", "part.opening", "part.opening", "mesher"]
+    openings = [r for r in card["form"]["settings"] if r["key"] == "part.opening"]
+    assert [(r["where"], r["value"]) for r in openings] == [(["1"], "inlet"), (["2"], "outlet")]
+    assert all(r["label"] and r["stage"] == "Openings" for r in openings)
+
+
+def test_a_disc_facing_the_flow_has_the_open_rotor_margins_and_a_long_body_flows_along_its_length():
+    form = {"settings": [{"key": "mesher", "value": "bodyfit"}]}
+    disc = CARD.default_rows(form, {"flow": "external", "flow_axis": "+z", "size_mm": [1400.0, 1400.0, 113.0]})
+    assert [r["value"] for r in disc if r["key"] != "ground"] == ["+z", *(FF.FLAT_MARGINS[k] for k in ("up", "down", "side", "vert"))]
+    long = CARD.default_rows(form, {"flow": "external", "flow_axis": "unknown", "size_mm": [50.0, 900.0, 60.0]})
+    assert long[0]["value"] == "+y"
+    assert CARD.default_rows(form, {"flow": "internal", "size_mm": [1.0, 1.0, 1.0]}) == []
+
+
+async def test_what_opus_set_stands_and_only_the_sides_it_left_get_a_default_in_its_unit(part):
+    src = {"from": "user", "quote": "2 m"}
+    card = await part.up(CAR, [{"id": "C1", "op": "flow", "direction": "-x", "sources": {"direction": src}},
+                               {"id": "C2", "op": "domain", "upstream": 2000, "unit": "mm", "sources": {"upstream": src}}])
+    rows = {r["key"]: r for r in card["form"]["settings"]}
+    assert rows["flow.direction"]["value"] == "-x" and rows["domain.upstream"]["value"] == 2000
+    assert {rows[k]["unit"] for k in SIDES} == {"mm"}
+    assert rows["domain.downstream"]["value"] == pytest.approx(FF.DEFAULT_MARGINS["down"] * 1054.6, rel=1e-3)
+    assert [k for k in rows if k.startswith("domain.")] == SIDES
+
+
+# ------------------------------------------------------------------------------------------------------ the Save
+async def test_a_default_side_that_is_changed_becomes_a_command_in_body_lengths_and_the_rest_stay_defaults(part):
+    from .test_card_form import Record, _record
+    card = await part.up(CAR)
+    got = (await part.save(card, [_set("domain.downstream", 30), _set("flow.direction", "+y")])).card.model_dump()
+    assert _rows(got)["domain.downstream"] == 30 and _rows(got)["flow.direction"] == "+y"
+    assert _rows(got)["domain.upstream"] == FF.DEFAULT_MARGINS["up"]
+    s = _record([], engine="bodyfit")
+    CF.take(Record(s, "cfd"), str(SID))
+    by = {c["op"]: c for c in s["controls"]}
+    assert by["domain"]["downstream"] == 30 and by["domain"]["unit"] == "lengths" and "upstream" not in by["domain"]
+    assert by["flow"]["direction"] == "+y"
+    assert part.live.asked == [] and part.live.jobs == []
+
+
+async def test_an_opening_closed_on_the_card_stays_on_it_so_it_can_be_opened_again(part):
+    card = await part.up(PIPE)
+    got = (await part.save(card, [_set("part.opening", "not_an_opening", "2")])).card.model_dump()
+    assert _rows(got)["part.opening@2"] == "not_an_opening"
+    again = (await part.save(got, [_set("part.opening", "outlet", "2")])).card.model_dump()
+    assert _rows(again)["part.opening@2"] == "outlet"
+
+
+# ---------------------------------------------------------------------------------------- the line and the rows agree
+def _layers(n):
+    return {"id": "C1", "op": "layers", "where": ["all"], "count": n, "first_mm": 0.02}
+
+
+def test_a_line_kept_while_its_commands_changed_is_not_shown():
+    s = _s([_layers(5)], plan="Hexahedra with 5 layers on the wall.", card_plan_controls=[_layers(5)])
+    assert CF.plan_form(s, purpose="cfd")["goal"]["text"] == s["card_plan"]
+    s["controls"] = [_layers(7)]
+    assert CF.plan_form(s, purpose="cfd")["goal"]["text"] == ""
+    # (a size that went is found the same way; one that did not change is not)
+    size = {"id": "C2", "op": "size", "where": ["all"], "size_mm": 2.5}
+    s = _s([{**size, "size_mm": 2.0}], plan="Cells of 2.5 mm.", card_plan_controls=[size])
+    assert CF.plan_line(s) == "" and CF.plan_line({**s, "controls": [size]}) == "Cells of 2.5 mm."
+
+
+def test_a_save_that_changes_a_number_the_line_says_drops_the_line():
+    form = CF.plan_form(_s([_layers(5)], plan="Hexahedra with 5 layers."), purpose="cfd")
+    new, _said, _ops = CF.edit_form(form, [_set("layers.count", 7, "all")], kind="plan")
+    CardForm.model_validate(CF.page_form(new))
+    assert new["goal"]["text"] == ""
+    kept, _said, _ops = CF.edit_form(form, [_set("layers.first", 0.03, "all")], kind="plan")
+    assert kept["goal"]["text"] == "Hexahedra with 5 layers."
+
+
+@pytest.mark.parametrize(("plan", "was", "off"), [
+    ("", [_layers(5)], "5 is not set any more"),                              # (kept while its commands changed)
+    ("", [_layers(7)], ""),
+    ("Hexahedra, 7 layers, at least 3 cell layers across the gap.", [_layers(5)], ""),      # (Opus wrote it just now)
+])
+def test_opus_is_sent_back_once_when_its_line_was_kept_over_a_change(plan, was, off):
+    s = _s([_layers(7)], plan="Hexahedra with 5 layers.", card_plan_controls=was)
+    session = SimpleNamespace(s=s, t={"reply_plan": plan})
+    got = card_saved.plan_line_agrees(session, "Here is the plan.")
+    assert (off in got["refused"]) if off else got is None
+    assert card_saved.plan_line_agrees(session, "Here is the plan.") is None
+
+
+def test_no_words_of_opus_s_line_are_read_for_a_count():
+    s = _s([_layers(7)], plan="7 layers on the wall, at least 3 cell layers across the gap.", card_plan_controls=[_layers(7)])
+    assert CF.plan_line(s) == s["card_plan"]
+
+
+# ------------------------------------------------------------------------------------ the part's rows, saved and run
+async def _run(part) -> dict:
+    row = CR.front(str(SID))
+    return CARD.run_of(row["form"], row["part"])
+
+
+async def test_after_a_run_the_part_can_be_meshed_for_something_else_in_the_unit_it_was_meshed_in(part):
+    await part.up(CAR)
+    row = CR.front(str(SID))
+    rows = CARD.live_rows(SimpleNamespace(id=SID, job_id="j1"), row["form"], row["part"])
+    assert [r["key"] for r in rows if not r["editable"]] == ["part.unit"]
+
+
+async def test_the_reference_length_typed_on_the_card_is_the_run_s_and_the_far_field_is_measured_in_it(part):
+    card = await part.up(CAR)
+    assert "reference_length_m" not in await _run(part)          # (measured: the mesher measures it, as the card shows it)
+    got = (await part.save(card, [_set("part.reference", 500)])).card.model_dump()
+    assert got["id"] == card["id"] and got["revision"] > card["revision"] and _rows(got)["part.reference"] == 500
+    run = await _run(part)
+    assert run["reference_length_m"] == 0.5 and run["requested_extents"]["upstream"] == _rows(got)["domain.upstream"]
+    assert run["record"]["reference_length_typed"] and run["record"]["reference_length_mm"] == 500
+    # (Opus is told on its next turn; it is asked nothing and nothing starts)
+    assert CF.changes(str(SID))[-1]["said"] and part.live.asked == [] and part.live.jobs == []
+
+
+async def test_the_ground_on_the_card_is_the_run_s_ground(part):
+    card = await part.up(CAR, opus={"grounded": False, "grounded_said": "in free air"})
+    assert (await _run(part))["patches"] == []
+    got = (await part.save(card, [_set("ground", True)])).card.model_dump()
+    assert _rows(got)["ground"] is True
+    run = await _run(part)
+    assert run["patches"] == [{"name": "ground", "type": "wall"}] and run["record"]["grounded"] is True
+
+
+async def test_what_the_file_is_and_its_openings_reach_the_run_from_the_card(part):
+    facts = copy.deepcopy(PIPE)
+    facts["openings"][1]["role"] = "inlet"
+    card = await part.up(facts)
+    assert not card["can_approve"] and "outlet" in card["missing"] and card["missing_row"] == "part.opening"
+    got = (await part.save(card, [_set("part.opening", "outlet", "2"), _set("part.file", "fluid-domain")])).card.model_dump()
+    assert _rows(got)["part.opening@2"] == "outlet" and got["missing"] != card["missing"]
+    run = await _run(part)
+    assert run["input_kind"] == "fluid-domain" and [p["type"] for p in run["patches"]] == ["inlet", "outlet", "wall"]
+    assert run["patches"][1]["near_mm"] == [20, 20, 200]
+
+
+async def test_a_change_of_the_flow_stays_on_the_card_and_waits_for_the_plan_opus_is_asked_for(part):
+    card = await part.up(CAR, opus={"flow_axis": "+x", "flow_axis_said": "nose at -x"})
+    got = (await part.save(card, [_set("part.flow", "internal")])).card
+    record = PLAN.read(str(SID))
+    assert PLAN.analysis(record) == PLAN.INTERNAL and "flow_axis" not in record
+    assert got.id == card["id"] and not got.can_approve and "flow around the part" in got.missing
+    (ask,) = part.live.asked
+    assert ask["kind"] == CARD.REPLAN_KIND and "Flow: Around the part \u2192 Through the part" in ask["text"]
+    assert part.live.jobs == [] and len(part.live.repo.row.messages) == 1          # (nothing typed for the user)
+
+
+async def test_a_change_of_the_unit_is_planned_again_and_is_saved_alone(part):
+    card = await part.up(CAR)
+    with pytest.raises(HTTPException) as no:
+        await part.save(card, [_set("part.unit", "in"), _set("part.reference", 500)])
+    assert no.value.status_code == 422 and no.value.detail["rows"] == [
+        {"op": 1, "id": "part.reference", "why": CARD.UNIT_ALONE}]
+    assert part.unit["unit"] == "mm"
+    got = await part.save(card, [_set("part.unit", "in")])
+    assert got.card is None and part.unit["unit"] == "in"
+    assert "Unit: Millimetres \u2192 Inches" in part.live.asked[0]["text"] and part.live.jobs == []
+
+
+async def test_when_opus_cannot_be_asked_the_old_plan_still_cannot_start_and_the_user_is_told(part, monkeypatch):
+    card = await part.up(CAR)
+    monkeypatch.setattr(EC, "ask", lambda *a, **k: "")
+    with pytest.raises(HTTPException) as no:
+        await part.save(card, [_set("part.flow", "internal")])
+    assert no.value.status_code == 409 and no.value.detail["message"] == CP.NOT_REPLANNED
+    assert not no.value.detail["card"]["can_approve"]
+
+
+async def test_one_bad_row_keeps_nothing_of_the_save(part):
+    card = await part.up(CAR)
+    was = PLAN.read(str(SID))
+    with pytest.raises(HTTPException) as no:
+        await part.save(card, [_set("ground", True), _set("part.reference", -1)])
+    assert [(r["id"], r["why"]) for r in no.value.detail["rows"]] == [
+        ("part.reference", "Reference length must be above 0.")]
+    assert PLAN.read(str(SID)) == was and CF.changes(str(SID)) == []
+
+
+async def test_a_message_opus_never_got_to_holds_proceed_until_the_card_has_it(part, monkeypatch):
+    card = await part.up(CAR)
+    assert card["can_approve"]
+    now = {"key": "k", "status": "failed", "since": CR.front(str(SID))["at"] + 5}
+    monkeypatch.setattr(EC, "owed", lambda sid: dict(now))
+    late = await part.live.card()
+    assert not late["can_approve"] and late["missing"] == CP.OPUS_MISSED
+    with pytest.raises(HTTPException) as no:
+        await part.live.press()
+    assert no.value.status_code == 409 and part.live.jobs == []
+    now["since"] -= 10                      # (the card came after it: a later turn's plan, or a Save)
+    assert (await part.live.card())["can_approve"]

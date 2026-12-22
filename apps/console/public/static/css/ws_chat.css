@@ -160,6 +160,7 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-c3{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 0}
 .lc-c3>.lc-num{flex:none}
 .lc-c3>.lc-sel{flex:0 1 auto;min-width:0}
+.lc-changed>.lc-c3>.lc-sel{flex:none}
 .lc-op{color:var(--text-muted);font-variant-numeric:tabular-nums}
 .lc-val{color:var(--text);font-variant-numeric:tabular-nums}
 .lc-place{flex:0 1 auto;min-width:5ch;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border:1px solid var(--border);
@@ -167,8 +168,13 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-hint{margin:-2px 0 4px;color:var(--text-faint);font-size:var(--fs-sm)}
 /* an edited row: a quiet bar at its left and the saved value struck before the new one */
 .lc-r.lc-changed{background:var(--hover);box-shadow:inset 2px 0 0 var(--text-muted)}
-.lc-was{flex:none;color:var(--text-faint);text-decoration:line-through;font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* (the old value gives way, never the field) */
+.lc-was{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);text-decoration:line-through;font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
 .lc-was:empty{display:none}
+.lc-mm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* (beside the old value there is no room for it: its own line, whole) */
+.lc-changed>.lc-c3:has(>.lc-mm:not(:empty)){flex-wrap:wrap;row-gap:1px}
+.lc-changed>.lc-c3>.lc-mm{flex:0 0 100%}
 /* a value that can't work: its row says why, in the server's words (red is a failure, nowhere else on the card) */
 .lc-r.lc-bad{box-shadow:inset 2px 0 0 var(--danger)}
 .lc-r.lc-bad .lc-num{border-color:var(--danger)}
@@ -180,6 +186,7 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-num:focus-within,.lc-sel:focus-within{border-color:var(--border-bright)}
 .lc-num input{width:8ch;min-width:0;height:100%;padding:0 4px 0 8px;border:0;background:none;color:var(--text-bright);
   font:inherit;font-variant-numeric:tabular-nums;text-align:right;outline:none}
+.lc-changed .lc-num input{width:6ch}
 .lc-unit{color:var(--text-faint)}
 .lc-sel select,.lc-add select{height:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 26px 0 9px;border:0;background:transparent;color:var(--text);font:inherit;
   appearance:none;cursor:pointer;outline:none;

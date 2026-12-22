@@ -27,7 +27,7 @@ from meshpipeline.application import card_rule as CR
 from meshpipeline.application import chat_attachments as CA
 from meshpipeline.application import chat_extras as CX
 from meshpipeline.application import engineer_chat as EC
-from meshpipeline.application import purpose_map as pm
+from meshpipeline.application import plan_record as PR
 from meshpipeline.application import shell_check
 from meshpipeline.contracts import geometry_check as seam
 from meshpipeline.engineer import ws_registry as WR
@@ -72,6 +72,14 @@ class _Engineer:
         self.part_reading = {"state": "done"}
         self.on_reply = None
 
+    def on_flow(self, flow):
+        self.s["flow"] = flow
+
+    def adopt(self, *, purpose, flow, **k):
+        self.purpose = purpose
+        self.on_flow(flow)
+        return {"job": purpose}
+
     async def talk(self, words, *, context=None, pressed="", **k):
         # (a turn nobody typed comes as `pressed`, never as the user's words - engineer/session.talk)
         assert not (words and pressed)
@@ -83,7 +91,7 @@ class _Engineer:
         reading = self.part_reading.get("state") == "running"
         nobody = words.startswith(CR.NOBODY_TYPED)
         if unsaid and SAID in words:
-            got = RS.set_route(self, {"said": SAID, "why": "static stress FEA", "analysis": "fea"})
+            got = await RS.set_route(self, {"said": SAID, "why": "static stress FEA", "analysis": "fea"})
             self.w.tool.append(got)
             unsaid = "in force now" not in str(got.get("says"))
         if unsaid:
@@ -205,7 +213,7 @@ async def test_the_purpose_on_a_part_already_read_is_one_reply_with_the_plan_and
     assert EC.slot(str(world.sid), key)["proceed"] is True
     # the API applies the route to the user's message, and no turn nobody typed follows: one reply, one card
     assert EC.early_route(world.row) == EC.EARLY_FEA and RS.pending(str(world.sid)) is None
-    assert [m for m in world.row.messages if m["role"] == "user"][-1][pm.ANALYSIS_SET] == "fea"
+    assert PR.analysis(PR.read(str(world.sid))) == "fea"
     assert world.queued == [] and _opus_said(world) == [got["reply"]]
 
 
@@ -271,7 +279,7 @@ async def test_proceed_pressed_before_the_reply_is_collected_keeps_the_route_opu
     await _say(world, PURPOSE)
     await _work(world)
     card = _card(world)
-    assert card["can_approve"] and EC.early_route(world.row) == EC.EARLY_UNSAID   # (the card is up, nobody polled)
+    assert card["can_approve"] and RS.pending(str(world.sid)) is not None      # (the card is up, nobody polled)
     seen = []
 
     async def start(ask, session, row):
@@ -282,4 +290,3 @@ async def test_proceed_pressed_before_the_reply_is_collected_keeps_the_route_opu
     got = await CP.press(world.sid, "alice", card["id"], card["revision"], session_repo=world.repo,
                          db_factory=chat.get_db)
     assert got.ok and seen == [EC.EARLY_FEA]
-    assert RS.pending(str(world.sid)) is None                     # (settled: the poll that comes later applies it no more)
