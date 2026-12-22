@@ -17,7 +17,7 @@ use axum::response::Response;
 use serde_json::{Map, Value, json};
 use sqlx::Row;
 
-use super::card_view::{self, Owner, Session};
+use super::card_view::{self, Card, Owner, Session};
 use super::projects::{to_python, unreachable_proxy};
 use crate::auth::{self, Credential};
 use crate::python_api;
@@ -63,7 +63,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
-    let Some((session, _)) = part else {
+    let Some((session, _, _)) = part else {
         return card_view::not_found();
     };
     match card_view::owned(&p, sid).await {
@@ -95,7 +95,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
 
 /// The session, when the part is Opus's and no owed turn's reply would set the part check or the route going; none when
 /// there is no such session; Err when the request is Python's.
-async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner)>, ()> {
+async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner, Card)>, ()> {
     if !card_view::CARD_READ_HERE {
         return Err(()); // (the history draws the card)
     }
@@ -108,6 +108,10 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
     if owner.opus != Some(true) {
         return Err(());
     }
+    // (reading the card would settle the plan's record or draw the part check again: Python's)
+    let card = card_view::card_of(&session, sid_text)
+        .await
+        .map_err(|_| ())?;
     // `_after_reply` for each owed turn: a reopen of the part check or a route set waiting for it is Python's (every
     // owed turn is looked at, whatever its reply's state: a superset of the ones collected as done)
     let keys = owed_keys(sid_text, &messages_of(&session))
@@ -118,7 +122,7 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
             return Err(());
         }
     }
-    Ok(Some((session, owner)))
+    Ok(Some((session, owner, card)))
 }
 
 /// Whether turn `key`'s reply, once collected, has something for `_after_reply` to do: the part check to open again
@@ -212,8 +216,12 @@ async fn history(
     if owner.opus != Some(true) {
         return Ok(None);
     }
+    // (read again: the replies kept may have set the route the record is settled from)
+    let Ok(read) = card_view::card_of(&session, sid_text).await else {
+        return Ok(None);
+    };
     let messages = messages_of(&session);
-    let card = match card_view::current(&session, sid_text, &owner).await {
+    let card = match card_view::current(&session, sid_text, &owner, &read).await {
         Ok(card) => card,
         Err(e) => {
             eprintln!("chat: the part's card was not read: {e}");
@@ -585,7 +593,12 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
     }
     let peeked = match card_view::session_of(sid).await {
         Ok(Some(session)) => match card_view::owner_of(&session, &sid_text).await {
-            Ok(owner) if owner.opus == Some(true) => Some(session),
+            Ok(owner)
+                if owner.opus == Some(true)
+                    && card_view::card_of(&session, &sid_text).await.is_ok() =>
+            {
+                Some(session)
+            }
             _ => return to_python(req).await,
         },
         Ok(None) => None,
@@ -695,7 +708,10 @@ async fn reply_of(
             if owner.opus != Some(true) {
                 return Ok(None);
             }
-            let card = match card_view::current(session, sid_text, &owner).await {
+            let Ok(read) = card_view::card_of(session, sid_text).await else {
+                return Ok(None);
+            };
+            let card = match card_view::current(session, sid_text, &owner, &read).await {
                 Ok(card) => (!card.is_null()).then_some(card),
                 Err(e) => {
                     eprintln!("chat: the part's card was not read: {e}");

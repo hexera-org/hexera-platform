@@ -40,6 +40,8 @@ pub enum Ty {
     One,
     /// `list[list[str]]` (a card's rows)
     ListListStr,
+    /// `dict[Literal["x", "y", "z"], int | float] | None` (a far-field row's lengths)
+    OptLengths,
 }
 
 /// A shape's fields: (dumped name, type, default when absent; `None` = required). A field named
@@ -157,7 +159,8 @@ pub fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
             | Ty::OptList(_)
             | Ty::OptScalar
             | Ty::OptIntOrStr
-            | Ty::OptWhere,
+            | Ty::OptWhere
+            | Ty::OptLengths,
             Value::Null,
         ) => Ok(Value::Null),
         (Ty::Scalar | Ty::OptScalar, _) => scalar(v).ok_or_else(bad),
@@ -214,6 +217,17 @@ pub fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
                     _ => return Err(invalid(&format!("{field}.{k}"))),
                 };
                 out.insert(k.clone(), x);
+            }
+            Ok(Value::Object(out))
+        }
+        (Ty::OptLengths, Value::Object(m)) => {
+            let mut out = Map::new();
+            for (k, x) in m {
+                let at = format!("{field}.{k}");
+                if !matches!(k.as_str(), "x" | "y" | "z") {
+                    return Err(invalid(&at));
+                }
+                out.insert(k.clone(), number(x).ok_or_else(|| invalid(&at))?);
             }
             Ok(Value::Object(out))
         }
@@ -434,6 +448,7 @@ const FORM_GOAL: Shape = &[
     ("analysis", Ty::OptLit(&["fea", "cfd"]), Some(null)),
     ("text", Ty::Str, Some(empty_str)),
     ("aim", Ty::OptObj(AIM), Some(null)),
+    ("flow", Ty::OptLit(&["external", "internal"]), Some(null)),
 ];
 const FORM_SETTING: Shape = &[
     ("id", Ty::Str, None),
@@ -448,6 +463,7 @@ const FORM_SETTING: Shape = &[
     ("where", Ty::OptWhere, Some(null)),
     ("place", Ty::Str, Some(empty_str)),
     ("removable", Ty::Bool, Some(fals)),
+    ("lengths_mm", Ty::OptLengths, Some(null)),
 ];
 const FORM_LIMIT: Shape = &[
     ("id", Ty::Str, None),
@@ -493,6 +509,7 @@ const CARD_FORM: Shape = &[
         Ty::List(FORM_LIMIT_CHOICE),
         Some(empty_list),
     ),
+    ("left_out", Ty::Str, Some(empty_str)),
     ("add_local_size", Ty::Bool, Some(fals)),
     ("variables", Ty::List(FORM_VARIABLE), Some(empty_list)),
     ("outputs", Ty::List(FORM_OUTPUT), Some(empty_list)),
@@ -513,6 +530,7 @@ pub const LIVE_CARD: Shape = &[
     ("state", Ty::Lit(&["waiting", "approved"]), None),
     ("can_approve", Ty::Bool, None),
     ("missing", Ty::Str, Some(empty_str)),
+    ("missing_row", Ty::Str, Some(empty_str)),
     ("button", Ty::Str, Some(proceed)),
     ("started", Ty::OptObj(CARD_STARTED), Some(null)),
     ("repair", Ty::Obj(CARD_REPAIR), Some(card_repair)),

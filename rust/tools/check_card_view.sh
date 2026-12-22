@@ -5,17 +5,25 @@
 #     intake_gate, intake_patches - drawn from rust/engineer-owner-rs/inputs.jsonl - its upload, run, notes and unit);
 #   - the stored front card, the part reading's marker, the wake and asked records, the part check's facts, the stage's
 #     confirmation, and the newest message's slot (drawn from the ports' own inputs, times moved around now);
-# with missing, cut-off and non-dict records among them. The same part is asked of the Python API alone and of the
-# Rust front door: status and body must be the same bytes (the reading's `seconds` may differ by the time between the
-# two asks, at most 1). A part no Opus path owns is Python's (its card sync writes); the tally says how many the Rust
-# answered itself. Then the card's repair choice, `POST .../repair` (chat_card.choose_repair): on the card and revision
+#   - main #650-#652's state: the plan's record (opus_stage.json: each analysis, one from before it kept the analysis,
+#     none), the part check's proposal for it (drawn from rust/card-part-rows-rs/inputs.jsonl, the record it was drawn
+#     for mostly the record kept, now and then another), plan cards holding a form and a part (the same inputs) and an
+#     "at", and the newest message's turn nobody typed (extras/unasked-{key}.json);
+# with missing, cut-off and non-dict records among them. Now and then the Python API reads the card once first, so the
+# card already holds the part as it is (no new revision). The same part is then asked of the Python API alone and of
+# the Rust front door, the card, the record and the check put back between the two: status and body must be the same
+# bytes (the reading's `seconds` may differ by the time between the two asks, at most 1), and so must the card each
+# one keeps (a waiting plan card holds the part at its next revision: card_rule.hold_part) and what each pushes. A
+# part no Opus path owns is Python's (its card sync writes), and so are a record to settle and a check to draw again;
+# the tally says how many the Rust answered itself. Then the card's repair choice, `POST .../repair` (chat_card.choose_repair): on the card and revision
 # in front (now and then an older one, or a body pydantic refuses), asked of each side from the same stored card (put
 # back between the two): status and body, the card each one keeps (byte for byte, its `at` aside) and what each pushes
 # on the part's channel must be the same. Then the card's Save, `POST .../save` (chat_card.save_card): a stored card and
 # a Save drawn from rust/card-form-save-rs/inputs.jsonl (now and then with an int written -0 or a dict shaped like the
 # ports' markers beside an op, a Save log Rust cannot read, or a body pydantic refuses), asked of each side from the
 # same stored card and Save log: answers, the card and the log each one keeps (the time and the Save's random id
-# aside) and the pushes must be the same. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they
+# aside) and the pushes must be the same; a Save that changes the unit or the flow is left out (it writes the session
+# row and asks Opus for a new plan, which this check does not put back). Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they
 # agree.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -77,9 +85,25 @@ WAKES = drawn("card-view-rs/inputs.jsonl", "wake_key", 0)
 ASKED = drawn("card-view-rs/inputs.jsonl", "asked_wait", 0)
 FACTS = drawn("fea-check-rs/inputs.jsonl", "problem_codes", 0)
 NOTES = drawn("user-notes-rs/inputs.jsonl", "clean", 0)
+LIVE = [(d["args"][1], d["args"][2]) for d in (json.loads(line) for line in open(os.path.join(ROOT, "rust",
+        "card-part-rows-rs", "inputs.jsonl"))) if d.get("fn") == "live_rows_of" and isinstance(d["args"][1], dict)
+        and isinstance(d["args"][2], dict) and d["args"][1].get("settings")]
+STAGES = [s for s in drawn("card-part-rows-rs/inputs.jsonl", "part_rows", 0) if isinstance(s, dict)]
+RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under load", "why": "FEA"},
+           {"analysis": "external_cfd", "flow": "external", "said": "air over it", "why": "flow around"},
+           {"analysis": "internal_cfd", "flow": "internal", "said": "water through it", "why": "flow through",
+            "inputs": {"input_kind": "body-surface", "openings": {"1": {"role": "inlet", "by": "user"}}}},
+           {"analysis": "cfd", "flow": "", "said": "a CFD mesh", "why": "not said"},
+           {"flow": "external"}, {"flow": "internal", "said": "kept before the analysis"}]
 SAVES = [(d["args"][0], d["args"][1], d["args"][2], d["args"][3]) for d in
          (json.loads(line) for line in open(os.path.join(ROOT, "rust", "card-form-save-rs", "inputs.jsonl")))
          if d.get("fn") == "save_step" and len(d.get("args", [])) >= 4 and isinstance(d["args"][0], dict)]
+
+
+def changes_part(ops):
+    """A Save that changes the part's unit or flow (on a waiting card: a unit change, a re-plan - left out here)."""
+    return any(isinstance(op, dict) and op.get("key") in ("part.unit", "part.flow") for op in
+               (ops if isinstance(ops, list) else []))
 
 
 def fits(cards, markers):
@@ -149,6 +173,8 @@ def keep(k, value):
         return put(k, json.dumps(value).encode()[:-2])
     if pick < 0.17:
         return put(k, r.choice([b"[1, 2]", b"null", b'"text"', b"{not json"]))
+    if pick < 0.19 and isinstance(value, dict):  # a record only Python's json.loads reads (a key holding half a pair)
+        return put(k, json.dumps({**value, "\ud800k": 1}).encode())
     put(k, value)
 
 
@@ -160,6 +186,25 @@ def ask(port, sid):
     except urllib.error.HTTPError as e:
         res = e
     return res.status, res.headers.get("Content-Type"), res.read()
+
+
+def read_card(port, sid):
+    """(status, content type, body), the card kept after, and what was pushed on the part's channel."""
+    try:
+        canon = str(uuid.UUID(sid))
+    except ValueError:
+        canon = sid
+    sub = PUSH.pubsub()
+    sub.subscribe(f"chat:{canon}:live")
+    sub.get_message(timeout=1.0)
+    answer = ask(port, sid)
+    pushed, deadline = [], time.time() + 0.4
+    while time.time() < deadline:
+        m = sub.get_message(timeout=0.1)
+        if m and m.get("type") == "message":
+            pushed.append(m["data"])
+    sub.close()
+    return answer, kept_of(get(key(canon, "front_card.json"))), pushed
 
 
 def get(k):
@@ -244,6 +289,9 @@ def save_body(sid):
     row = moved(row, time.time())
     if r.random() < 0.7:
         row = {**row, "state": "waiting"}
+    if changes_part(ops) and row.get("state") == "waiting":
+        row = {**row, "state": r.choice(["approved", "starting", "withdrawn"])}  # (the part's unit or flow on a card
+        #  that is not waiting: no unit change, no re-plan)
     put(key(sid, "front_card.json"), row)
     pick = r.random()
     if pick < 0.3:
@@ -340,7 +388,18 @@ async def seed(db, sid):
     card = moved(r.choice(CARDS), now)
     if r.random() < 0.6:  # a card waiting for its Proceed, whose repair choice the page can change
         card = {**card, "state": "waiting", **({"kind": "plan"} if r.random() < 0.5 else {})}
+    if card.get("kind") == "plan" and LIVE and r.random() < 0.6:  # Opus's plan card: its form and the part it holds
+        form, part = r.choice(LIVE)
+        card = {**card, "form": form, **({"part": part} if r.random() < 0.8 else {})}
+    if r.random() < 0.5:  # when its plan was put up (a message sent after it is not on it)
+        card = {**card, "at": now - r.choice([5, 60, 900, 7200])}
     keep(key(sid, "front_card.json"), card if r.random() < 0.85 else None)
+    # the plan's one record, and the part check drawn for it (or for another record: drawn again first)
+    record = r.choice(RECORDS[2:6] if r.random() < 0.5 else RECORDS)  # (mostly a record that says the analysis)
+    keep(f"sessions/{sid}/geometry_check/opus_stage.json", record)
+    flow = (record or {}).get("flow") or {"external_cfd": "external", "internal_cfd": "internal"}.get(
+        (record or {}).get("analysis"), "")
+    proposal = {**r.choice(STAGES), **({"flow": flow} if flow and r.random() < 0.9 else {})} if STAGES else {}
     marker = moved(r.choice(MARKERS), now)
     if isinstance(marker, dict) and r.random() < 0.2:  # a reading the user stopped (reading_stop.stop)
         marker = {**marker, "state": r.choice(["failed", marker.get("state")]), "why": "You stopped reading this part.",
@@ -349,7 +408,9 @@ async def seed(db, sid):
     keep(key(sid, "wake.json"), moved(r.choice(WAKES), now) if r.random() < 0.5 else None)
     keep(key(sid, "preread-asked.json"), moved(r.choice(ASKED), now) if r.random() < 0.5 else None)
     keep(f"sessions/{sid}/geometry_check/scout.json",
-         {"status": "done", "facts": r.choice(FACTS)} if r.random() < 0.7 else None)
+         {"status": "done", "facts": r.choice(FACTS),
+          **({"proposal": proposal, "opus_stage": record if r.random() < 0.85 else r.choice(RECORDS)}
+             if r.random() < (0.9 if flow else 0.5) else {})} if r.random() < (0.9 if flow else 0.7) else None)
     keep(f"sessions/{sid}/geometry_check/confirmed.json",
          {"fea_mesh_as": r.choice(["shell", "mixed", "solid", None]),
           **({"fea_mesh_as_picked": r.choice(["shell", "shell+solid", "solid", ""])} if r.random() < 0.5 else {})}
@@ -360,6 +421,8 @@ async def seed(db, sid):
     keep(key(sid, f"reply/{newest}.json"),
          {"key": newest, "status": r.choice(["queued", "thinking", "done", "failed"]), "at": now - r.choice([1, 30, 7200])}
          if r.random() < 0.6 else None)
+    # the newest turn's slot when nobody typed it (a part read, a study round): no message of the user's was missed
+    keep(key(sid, f"extras/unasked-{newest}.json"), {"status": "failed", "reply": ""} if r.random() < 0.2 else None)
 
 
 async def main():
@@ -375,8 +438,26 @@ async def main():
         for sid in sids:
             if sid in OWN:
                 await seed(db, sid)
-            py = await asyncio.to_thread(ask, 18100, sid)
-            rs = await asyncio.to_thread(ask, 18200, sid)
+                if r.random() < 0.4:  # read once already: the card holds the part as it is now
+                    await asyncio.to_thread(ask, 18100, sid)
+            try:
+                canon = str(uuid.UUID(sid))
+            except ValueError:
+                canon = sid
+            kept = [key(canon, "front_card.json"), f"sessions/{canon}/geometry_check/opus_stage.json",
+                    f"sessions/{canon}/geometry_check/scout.json"]
+            before = [get(k) for k in kept]
+            py = await asyncio.to_thread(read_card, 18100, sid)
+            for k, raw in zip(kept, before):
+                restore(k, raw)
+            rs = await asyncio.to_thread(read_card, 18200, sid)
+            if py[1:] != rs[1:]:
+                bad += 1
+                if bad < 10:
+                    print("KEPT DIFF", rnd, sid, "\n  python", py[1:], "\n  rust  ", rs[1:])
+            if py[1] != kept_of(before[0]):
+                tally["card held anew"] = tally.get("card held anew", 0) + 1
+            py, rs = py[0], rs[0]
             asked += 1
             seen[py[0]] = seen.get(py[0], 0) + 1
             ok, near = same(py, rs)
@@ -396,10 +477,11 @@ async def main():
             except ValueError:
                 canon = sid
             fk = key(canon, "front_card.json")
-            before = get(fk)
+            before = [get(k) for k in kept]
             body, ctype = repair_body(canon)
             py = await asyncio.to_thread(post_repair, 18100, sid, body, ctype)
-            restore(fk, before)
+            for k, raw in zip(kept, before):
+                restore(k, raw)
             fb = os.environ["FALLBACKS"]
             lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
             had = lines()
@@ -422,10 +504,11 @@ async def main():
             if sid not in OWN:
                 continue
             body, ctype = save_body(canon)
-            before = (get(fk), get(key(canon, "card_changes.json")))
+            logged = [*kept, key(canon, "card_changes.json")]
+            before = [get(k) for k in logged]
             py = await asyncio.to_thread(post_save, 18100, sid, body, ctype)
-            restore(fk, before[0])
-            restore(key(canon, "card_changes.json"), before[1])
+            for k, raw in zip(logged, before):
+                restore(k, raw)
             had = lines()
             rs = await asyncio.to_thread(post_save, 18200, sid, body, ctype)
             k = f"Rust answered {rs[0][0]}" if lines() == had else f"Python answered {py[0][0]}"

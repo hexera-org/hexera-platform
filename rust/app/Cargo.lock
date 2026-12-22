@@ -476,6 +476,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "card-part-rows-rs"
+version = "0.1.0"
+dependencies = [
+ "card-form-edit-rs",
+ "display-names-rs",
+ "geometry-fields-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "card-rules-rs"
 version = "0.1.0"
 dependencies = [
@@ -2730,7 +2747,9 @@ dependencies = [
  "build-ledger-data-rs",
  "build-ledger-record-rs",
  "build-slots-rs",
+ "card-form-edit-rs",
  "card-form-save-rs",
+ "card-part-rows-rs",
  "card-rules-rs",
  "card-view-rs",
  "chat-extras-view-rs",

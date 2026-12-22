@@ -72,6 +72,8 @@ engineer-owner-rs = { path = "../engineer-owner-rs", default-features = false }
 user-notes-rs = { path = "../user-notes-rs", default-features = false }
 chat-push-payloads-rs = { path = "../chat-push-payloads-rs", default-features = false }
 card-form-save-rs = { path = "../card-form-save-rs", default-features = false }
+card-form-edit-rs = { path = "../card-form-edit-rs", default-features = false }
+card-part-rows-rs = { path = "../card-part-rows-rs", default-features = false }
 chat-history-rs = { path = "../chat-history-rs", default-features = false }
 flow-rs = { path = "../flow-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }
