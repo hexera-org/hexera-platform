@@ -40,13 +40,19 @@ prov() { # wave wave_id n split  (the split's file count prices a normal wave: $
   # NOTE (lane C14): this store is FRESH, so plan_wave's slot claim here is local - it only shapes the provenance.
   # For the held-out wave the DURABLE, once-only claim of model-ledger/slot/held_out/1 is made by launch.sh against
   # the bucket before any VM exists, and the report verifies it (--markers-dir); the content written here is the same.
+  # The ledger package was renamed cad.repair_v4 -> cad.repair (#628, 2026-12-20); a BASE commit from before that
+  # still carries the old name, so try both. stderr is KEPT: a silent failure here used to hand run_arm an empty
+  # --plan-provenance, which every unit then refused with PlanProvenanceMismatch twenty seconds into the wave.
   sudo docker run --rm -v $T/code:/w:ro -v $T/splits:/eval/splits:ro -w /w -e PYTHONPATH=/w/src $IMG python -c "
 import sys,tempfile; sys.path.insert(0,'/w/devtools/validation/v4_eval')
 import evalspec as e, json
-from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+try:
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
+except ImportError:
+    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
 m=FileMarkerStore(tempfile.mkdtemp())
 nf=len(json.load(open('/eval/splits/$4.json'))['files'])
-print(json.dumps(e.plan_wave(e.wave('$1'),wave_id='$2',n_shards=$3,markers=m,n_files=nf).provenance(),sort_keys=True))" 2>/dev/null
+print(json.dumps(e.plan_wave(e.wave('$1'),wave_id='$2',n_shards=$3,markers=m,n_files=nf).provenance(),sort_keys=True))"
 }
 
 run_unit() { # group shard n split wave arms cap wave_type split_name
@@ -54,6 +60,9 @@ run_unit() { # group shard n split wave arms cap wave_type split_name
   local wid="snap-$LABEL-$group-$TS"
   local name="$VM_NAME.$group-$shard"
   local P; P=$(prov $wave $wid $n $split)
+  # An unusable provenance is the VM's fault, not the engine's: refuse here instead of letting the unit refuse.
+  case $P in \{*\}) ;; *) echo "plan provenance empty or not JSON for $group-$shard: $P" > $T/out/$name.log
+      echo 7 > $T/out/$name.rc; date -u +%FT%TZ > $T/out/$name.end; return 0;; esac
   local out=$T/out/$wid/shard-${shard}-of-${n}; mkdir -p $out; chmod 777 $out
   date -u +%FT%TZ > $T/out/$name.start
   # CRS v5 EVENT LOG: every unit streams repair_v5/events.py lines to <shard out>/events.jsonl (synced to the bucket
