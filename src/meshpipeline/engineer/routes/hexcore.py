@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMIT
 from meshpipeline.engineer import cfd_wall as CW
 from meshpipeline.engineer.routes import built_sizes as BS
@@ -100,8 +101,22 @@ class HexCore(GmshCfd):
 
     #: whether a build here can stop at a spot and go on from what it kept (a flow round a body)
     stops_at_spots = True
-    #: the module that says and fixes them (engineer/session.fix_spot)
+    #: the step that says and fixes them (engineer/session.fix_spot): the wall's own, and everything after it
     fixer: Any = SC
+
+    def fixer_of(self, stop: dict[str, Any]) -> Any:
+        return CW if stop.get("stage") == CW.STAGE else self.fixer
+
+    #: what Opus may choose with no stop to answer: that this part is wrapped
+    ahead: Any = (CW, {"wrap": CW.WRAP})
+
+    def unforeseen(self, run_dir: Path, build_id: str, why: str) -> None:
+        """A build that failed and named no stop: past a wall it still has, or at the wall."""
+        out = run_dir / "builds" / build_id
+        if any((out / "case" / f).is_file() for f in SC.WALLS):
+            SC.say(out, {"kind": "unforeseen", "why": why, "kept": ["wall"]}, run_dir / "scene" / "scene.json")
+        else:
+            CW.tell(run_dir, out, {"kind": "unforeseen", "why": why, "ways": ["repair", "wrap"]})
 
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2, *, base: str | Path = "",
                  state: Any = None, job_id: str = ""):
@@ -203,7 +218,8 @@ class HexCore(GmshCfd):
                    | {"bodyfit": {k: v for k, v in (ran.get("bodyfit") or {}).items() if k in self.native_keys}})
         if SC.of(controls) and fixing:
             res = _result(out)
-            res["applied"] = [r for r in res.get("applied") or [] if r.get("op") != SC.OP] \
+            res["applied"] = [r for r in res.get("applied") or []
+                              if r.get("id") not in {c.get("id") for c in SC.of(controls)}] \
                 + SC.fix_rows(controls, ran.get("bodyfit") or {})
             write_json(out / "result.json", res)
         again = (ran.get("bodyfit") or {}).get("same_as")
@@ -347,7 +363,7 @@ def _not_built_words(ran: dict[str, Any]) -> str:
         return f"it built only a mesh with no wall layers: {rec['spare'].get('words') or ''}".strip()
     if ran.get("stalled"):
         return "the mesher stopped making progress, so it was stopped"
-    return f"the hex core did not finish: {str(ran.get('log_tail') or '')[-400:]}"
+    return f"the hex core did not finish: {FX.ends(ran.get('log_tail'))}"
 
 
 # ---------------------------------------------------------------------------------------------------- child side
@@ -1174,6 +1190,8 @@ def _plan(job: dict[str, Any]) -> None:
             except ValueError:
                 ff = {}
             ffp.write_text(json.dumps({**(ff if isinstance(ff, dict) else {}), "flow_axis": flow}))
+        if CW.on_triangles(job, controls, ws / "input.stl", result["applied"]):
+            (ws / CAD_RECORD).unlink(missing_ok=True)       # (the wall is now those triangles, not the CAD's faces)
         wrap = ""
         if not (ws / CAD_RECORD).exists():
             from meshpipeline.engines.bodyfit.wrapped_run import REASON_STL

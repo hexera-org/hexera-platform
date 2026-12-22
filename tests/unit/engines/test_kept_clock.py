@@ -113,3 +113,13 @@ def test_an_attempt_from_a_process_with_other_threads_starts_clean(tmp_path):
     finally:
         stop.set()
         t.join()
+
+
+def test_the_attempts_meshes_plan_to_end_inside_its_own_limit(monkeypatch, tmp_path):
+    from meshpipeline.engines import mixed_run
+    from meshpipeline.engines.gmsh import shell_adapter as sa
+
+    monkeypatch.setattr(sa, "OWN_END", [None])
+    monkeypatch.setattr(sr.time, "time", lambda: 1000.0)
+    monkeypatch.setattr(mixed_run, "build", lambda *a, **k: sa.OWN_END[0])
+    assert sr._build_kept("part.step", tmp_path, 1.0, None, {}, None, 300.0)[0] == 1300.0

@@ -108,13 +108,16 @@ def _window(longest_quiet_s: float, fine: bool = False) -> float:
 #: THE ONE TABLE TO LOWER (WATCH-2): per stage kind, the longest quiet a healthy run showed (seconds) and whether the
 #: kind ticks finely. Each window is _window() of its row. When a line makes a stage tick finer, it measures its new
 #: longest healthy quiet (tools/gaps.py over healthy logs), writes it here and sets fine=True: its window becomes
-#: 3 x that, with the 300 s floor. Today's rows: the 4 Dec hex core sweep, where steps print only when they end.
+#: 3 x that, with the 300 s floor. The rows with no fine ticks: the 4 Dec hex core sweep, whose steps printed only when
+#: they ended. The hex core's own stages leave a mark at each new place in their code and pass gmsh's lines on as they
+#: come (signs_of_life.py, heard.py): their silences are what the builds of 22 Dec showed.
 LONGEST_HEALTHY_QUIET_S: dict[str, tuple[float, bool]] = {
     "cad_surface": (4040.0, False),   # child 'surface' 4,040 s; parent tessellation 819 s, inside-space wrap 949 s
     "wrap": (1861.5, False),          # child 'wrap' tail 1,862 s; steps: smallest gap 1,802, wrap 1,726, gate 1,289
-    "plan": (1502.3, False),          # child 'iP' 1,502 s, 'P' 694 s, 'P1' 467 s
-    "fill": (707.2, False),           # child 'iA' 707 s, 'A' 301 s
-    "layers": (261.2, False),         # child 'iBprobe' 261 s, 'iB' 225 s, 'B' 202 s
+    "plan": (15.0, True),              # children 'P', 'iP', 'iP1': 15 s at 6.4 M cells, 5 s from 0.1 to 1.3 M
+    "fill": (5.0, True),               # children 'A', 'A2' at 1.3 M cells
+    "layers": (5.0, True),            # child 'iB' at 0.6 M cells
+    "cubes": (261.2, False),          # snappyHexMesh: the layer stages' row of 4 Dec
     "check": (211.3, False),          # parent gates: layer stack 211 s, CAD check 185 s
     # the wall stage's own kinds (cad/alpha_wrap/watched.py): the wrap program that prints its progress (version 3+),
     # the surface re-mesher with its passes printed, the wall's in-process loops ticked per move or round
@@ -126,7 +129,8 @@ LONGEST_HEALTHY_QUIET_S: dict[str, tuple[float, bool]] = {
 _MEASURED_WORDS: dict[str, tuple[str, float | None]] = {
     "cad_surface": ("surface preparation from your CAD", None),
     "wrap": ("wrapping of the part", None),
-    "plan": ("cell planning", 1073.0),
+    "plan": ("growth of the wall layers and the cell fill", 1073.0),
+    "cubes": ("cutting of the cubes", 2205.0),
     "fill": ("cell fill", 16262.0),
     "layers": ("wall layer growth", 2205.0),
     "check": ("mesh check", None),
@@ -243,6 +247,8 @@ class Watch:
         self.started = clock()
         self.last_token_at = self.started
         self.last_token = ""
+        #: the longest silence between two tokens so far, and the token before it: what the windows are measured from
+        self.longest_quiet: tuple[float, str] = (0.0, "")
         self.done: float | None = None
         self._pace: deque[tuple[float, float]] = deque()      # (time, done) on each counted token
         self._verdict = Verdict.ok
@@ -270,6 +276,8 @@ class Watch:
         self._token(self._clock(), what)
 
     def _token(self, now: float, what: str) -> None:
+        if now - self.last_token_at > self.longest_quiet[0]:
+            self.longest_quiet = (now - self.last_token_at, self.last_token)
         self.last_token_at = now
         self.last_token = what
 

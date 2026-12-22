@@ -220,6 +220,8 @@ def _apply(p: dict[str, Any], inputs: dict[str, Any], scale: Any = None) -> None
             o["role"] = e["role"]
         if e.get("by") == USER:
             o["set_by"] = USER
+        if e.get("gone") and e.get("moved"):
+            o["moved"] = True                   # (it is an opening elsewhere: this place is nothing to set)
         if put := _placed(e["put"], scale) if isinstance(e.get("put"), dict) else None:
             across = o.get("across_mm") or _across(o)            # (the hole's own, which it is found again by)
             if put.keys() & set(_SIZES):
@@ -401,7 +403,7 @@ def user_openings(sid: str, changes: list[dict[str, Any]], scale: float | None, 
                 e["put"] = {"place": c["put"], **({"scale_to_m": mine} if mine else {})}
                 e.pop("diameter_mm", None)
             if c.get("gone"):
-                e.update(role=CLOSED, gone=True)
+                e.update(role=CLOSED, gone=True, moved=bool(c.get("moved")))
         keep_places(edits, added, {str(o.get("id")): o for o in before},
                     [h for h in p.get("holes") or [] if isinstance(h, dict)], mine)
         inputs = {**held, "openings": edits, "added": added, "at": round(time.time(), 1)}
@@ -454,8 +456,9 @@ def run_openings(sid: str, before: list[dict[str, Any]], after: list[dict[str, A
             same = {**new, "type": ""} == {**q, "type": ""}
             changes.append({"id": oid, "role": new["type"], **({} if same else {"put": place(new, at)})})
             continue
-        changes.append({"id": oid, "gone": True})
-        if new is not None and new.get("near_mm"):
+        elsewhere = new is not None and bool(new.get("near_mm"))
+        changes.append({"id": oid, "gone": True, "moved": elsewhere})
+        if elsewhere:
             changes.append(placed(new, new["near_mm"], new["type"]))
     changes += [placed(q, q["near_mm"], q["type"]) for name, q in now.items() if name not in was and q.get("near_mm")]
     changes += [placed({k: v for k, v in c.items() if k != "name"}, c["at_mm"], CLOSED) for c in close]
@@ -567,7 +570,7 @@ def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
         if e.get("remove") is True:
             cur["role"] = CLOSED
             if any(int(a["id"]) == oid for a in added):
-                cur["gone"] = True
+                cur.update(gone=True, moved=False)
         said_words.append(f"opening {oid}")
     rows = {str(o.get("id")): o for o in p.get("openings") or [] if isinstance(o, dict)}
     if args.get("as_suggested") is True:

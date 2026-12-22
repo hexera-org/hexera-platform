@@ -351,8 +351,15 @@ HANDED_ON = ("the job is no longer this worker's to run (taken over, or its leas
              "remote run is left to finish for the job's next owner to collect")
 
 
-def abandonment_reason() -> str | None:
-    """Why the run waiting on a remote mesh should give it up now - None to keep waiting.
+def watched() -> bool:
+    """Whether a give-up watch is bound here: a job's own run has one, a chat answer has none."""
+    return _abandon_watch.get() is not None
+
+
+def abandonment_reason(*, fresh: bool = False) -> str | None:
+    """Why the job's run should give up now - None to keep going. Asked by everything that spends on the
+    job: the wait on a remote mesh, every program run on the worker, every model call and every build.
+    `fresh`: ask again now, not at most once per recheck period (before something new is started).
 
     Never raises. A watch that cannot answer reads as "keep waiting": a wrong "keep waiting" costs
     what it always did (the run waits out its deadline and the fence refuses the result), while a
@@ -361,7 +368,7 @@ def abandonment_reason() -> str | None:
     if check is None:
         return None
     try:
-        reason = check()
+        reason = getattr(check, "fresh", check)() if fresh else check()
     except Exception as exc:  # noqa: BLE001 - see the docstring: an unanswerable watch is a no
         logger.warning("the mesh abandonment watch failed (%s) - still waiting on the run",
                        type(exc).__name__)

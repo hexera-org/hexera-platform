@@ -30,11 +30,13 @@ FACE_WAYS = ("remesh", "script", "repair", "wrap")
 WAYS = {"faces": FACE_WAYS, "crossing": FACE_WAYS, "folded": FACE_WAYS, "open_edges": FACE_WAYS,
         "died": ("remesh", "repair", "wrap"), "slow": ("remesh", "repair", "wrap"),
         "join": ("repair", "wrap"), "touching": ("repair", "wrap"), "not_closed": ("repair", "wrap"),
-        "triangles": ("repair", "wrap")}
+        "triangles": ("repair", "wrap"),
+        # (inside a part, with no fluid made: the staging tried the wrap from the inside itself before it stopped)
+        "no_fluid": ("repair",)}
 #: the wrap's own reason for each kind (wrapped_run.reason_of, alpha_wrap/words.why_wrapped)
 REASONS = {"faces": "faces", "crossing": "crossing", "folded": "folded", "open_edges": "not_closed",
            "died": "wall_died", "slow": "wall_slow", "join": "join", "touching": "folded",
-           "not_closed": "not_closed", "triangles": "stl"}
+           "not_closed": "not_closed", "triangles": "stl", "no_fluid": "not_closed"}
 #: gmsh's 2D meshers a face can be given
 MESHERS = {"meshadapt": 1, "delaunay": 5, "frontal": 6}
 #: a face of the wall is the picked one when this share of its own points lie on the picked place...

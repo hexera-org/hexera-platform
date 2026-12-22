@@ -30,6 +30,7 @@ import numpy as np
 from meshpipeline.engines.bodyfit import wall_spot as WS
 from meshpipeline.engines.bodyfit.heard import heard
 from meshpipeline.engines.mesher_stage import note as note_stage
+from meshpipeline.engines.signs_of_life import leave_marks
 
 SURFACE_STL = "bodyfit_surface.stl"
 NOT_CLOSED = 3
@@ -4101,6 +4102,8 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
             gmsh.model.addPhysicalGroup(2, [fc[up], fc[down], *sides], name=spec["far_name"])
         gmsh.model.addPhysicalGroup(3, [vfl, *layer_vols], name="fluid")
         t = time.monotonic()
+        if SF.driven(spec):
+            SF.note_fill_surface(ws, *_wall_mesh(gmsh, None), rec)
         if stack is None and (route in LAST_RUNG_ROUTES or SF.driven(spec)):
             # LAD-cfd-tmp60: the last rung's fill records where gmsh stopped, so the wall can be mended there
             _generate_named(gmsh, rec)
@@ -4153,6 +4156,7 @@ def main(argv: list[str]) -> int:
     rec: dict = {"stage": stage}
     t0 = time.monotonic()
     rc = FAILED
+    leave_marks(ws, stage)
     try:
         if stage == "surface":
             cad = json.loads((ws / "bodyfit_cad.json").read_text())

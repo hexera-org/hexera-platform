@@ -19,6 +19,7 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -551,6 +552,19 @@ def missed(session_id: str) -> float:
             return 0.0
         return float(row.get("since") or 0.0)
     except Exception:  # noqa: BLE001 - unknown: nothing missed
+        return 0.0
+
+
+def stopped_on(session_id: str) -> float:
+    """When the newest message was sent, if the user stopped Opus while it was answering it: what it asked may be on no
+    plan. 0 otherwise, or when nobody typed it. Never raises."""
+    from meshpipeline.application import chat_extras as CX
+    try:
+        row = owed(str(session_id)) or {}
+        if str(row.get("status") or "") != STOPPED or CX.unasked(str(session_id), str(row.get("key") or "")) is not None:
+            return 0.0
+        return float(row.get("since") or 0.0)
+    except Exception:  # noqa: BLE001 - unknown: nothing to say
         return 0.0
 
 
@@ -1372,6 +1386,21 @@ def requirement_rows(controls: list[dict] | None, purpose: str = "fea") -> list[
     return list(rows.values())
 
 
+def plan_record(session_id: str) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
+    """The plan as Opus's record holds it (engineer/session's s) and the part's facts, read outside a turn; None with no
+    record."""
+    from meshpipeline.engineer import record as REC
+    with tempfile.TemporaryDirectory(prefix="engineer-plan-") as tmp:
+        try:
+            if not REC.restore(str(session_id), Path(tmp)):
+                return None
+            s = json.loads((Path(tmp) / "session.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            logger.warning("engineer chat: the plan's record was not read - session=%s", session_id, exc_info=True)
+            return None
+        return (s, _scene_facts(SimpleNamespace(dir=tmp))) if isinstance(s, dict) else None
+
+
 def _scene_facts(session: Any) -> dict[str, Any] | None:
     """The part's facts as the session plans on them (scene/scene.json), None when it has none yet."""
     try:
@@ -1549,5 +1578,5 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OWED", "PART_READ_KIND",
            "OVERDUE_S", "RETRY_WORDS", "STOPPED", "UNSAID_LINE", "WAKE", "applies", "ask", "busy", "collect",
-           "early_route", "flow_set", "flow_through", "handed_off", "keep_unasked", "mark_early", "owed", "owns", "purpose_unsaid", "requirement_rows",
+           "early_route", "flow_set", "flow_through", "handed_off", "keep_unasked", "mark_early", "owed", "owns", "plan_record", "purpose_unsaid", "requirement_rows",
            "route_read", "run_talk", "running_key", "slot", "solid_path", "superseded", "turn_keys", "turn_route", "wake_reading"]

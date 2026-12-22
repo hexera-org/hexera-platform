@@ -29,6 +29,8 @@ DRIVEN, FIXES, RESUME = "spots", "spot_fixes", "spot_resume"
 KEPT = "spot_kept.json"
 #: the columns the last build stood on the wall: where each stands (mm) and its share of the full stack's height
 COLUMNS = "spot_columns.npz"
+#: in KEPT: gmsh's own extrusion was tried on this wall and its layers came out broken
+GROWN_BROKEN = "grown_layers_broken"
 #: the columns as built before any fix, kept for the next build; the surface a stopped fill was given
 STACK, FILL_SURFACE = "spot_stack.npz", "spot_fill_surface.npz"
 STACK_ARRAYS = ("V", "T", "D", "s", "H", "layered", "bands", "table", "own", "ratio_edges")
@@ -113,7 +115,7 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
         prepare()
     core = record.get("hexcore") or {}
     (ws / KEPT).write_text(json.dumps({"surface": record.get("surface"), "cut_for": cut, "hexcore": core,
-                                      "wrap": record.get("wrap")}, default=float))
+                                      "wrap": record.get("wrap"), GROWN_BROKEN: bool(kept.get(GROWN_BROKEN))}, default=float))
     fill = str((fixes(spec, "fill_with") or [{}])[-1].get("fill") or "")
     if core and not core.get("ok") and core.get("why") != HX.WHY_RULE and fill != "tetrahedra":
         return _stop(ws, spec, record, "cubes", str(core.get("why") or "the cubes could not be built"),
@@ -124,6 +126,7 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
         route = _collapse(ws, spec)
     filler = HX.CUBES if spec.get(HX.SPEC_KEY) and fill != "tetrahedra" and route not in ("iA", "iB") else HX.TETS
     shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
+    (ws / FILL_SURFACE).unlink(missing_ok=True)
     r = route_fn(ws, route, spec, bashrc=bashrc, threads=threads, filler=filler)
     r.update(filler=filler, filler_why=HX.WHY_CUBES if filler == HX.CUBES else HX.WHY_RULE,
              filler_words="" if filler == HX.CUBES or not core.get("ok") else
@@ -134,12 +137,16 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
                               for r in stage.get("spot_layers") or []]
     if "mesh_ok" in r and not r.get("fatal"):
         log_lines.append(f"[bodyfit] route {route}: " + ("mesh OK" if r.get("mesh_ok") else "checks missed"))
+        (ws / FILL_SURFACE).unlink(missing_ok=True)
         return r
     if "mesh_ok" in r:
         return _broken_cells(ws, spec, record, r, log_lines)
     why = str(r.get("why") or "it stopped")
     if r.get("stopped"):
-        return _stop(ws, spec, record, "memory" if r["stopped"] == "memory" else "quiet", why, [], log_lines)
+        got = {} if r["stopped"] == "memory" else _silent_fill(ws, spec)
+        return _stop(ws, spec, record, "memory" if r["stopped"] == "memory" else "fill" if got else "quiet", why,
+                     got.get("fill_points_mm") or [], log_lines, crossings=got.get("stop_crossings"),
+                     **{k: (got.get("fill_place") or {}).get(k) for k in ("suspected", "found_by")})
     if why.startswith("hex core: "):
         return _stop(ws, spec, record, "join", why[len("hex core: "):], join_places(ws), log_lines)
     if r.get("p_stitch_cells") or r.get("p_stitch_room_gb") or stage.get("p_memory_room_gb", 1e9) < stage.get(
@@ -231,10 +238,11 @@ def keep_stack(ws: Path, spec: dict, stack, rec: dict) -> None:
 
 # ------------------------------------------------------------------------------------------- a stop with no place named
 def note_fill_surface(ws: Path, X: np.ndarray, T: np.ndarray, rec: dict) -> None:
-    """The surface the fill was given (mm), kept beside a stop: the pictures of the spot are drawn from it."""
+    """The surface the fill is given (mm), written before it starts: a stop's place is looked for on it when the fill
+    itself never came back to say one, and the pictures of the spot are drawn from it."""
     try:
         used, inv = np.unique(np.asarray(T, np.int64), return_inverse=True)
-        np.savez_compressed(ws / FILL_SURFACE, X=np.asarray(X, float)[used], T=inv.reshape(-1, 3))
+        np.savez(ws / FILL_SURFACE, X=np.asarray(X, float)[used], T=inv.reshape(-1, 3))
     except (OSError, ValueError, IndexError) as exc:
         rec["fill_surface_why"] = f"{type(exc).__name__}: {str(exc)[:120]}"
 
@@ -327,6 +335,19 @@ def name_a_place(ws: Path, spec: dict, rec: dict, X: np.ndarray, T: np.ndarray) 
         rec["fill_place"] = {"found_by": by, "points": len(pts), "suspected": by == SUSPECT}
 
 
+def _silent_fill(ws: Path, spec: dict) -> dict:
+    """Where a fill that was stopped for its silence most likely stood: the places name_a_place finds on the surface it
+    was given (written as it started). {} when the step had not come to the fill yet."""
+    try:
+        with np.load(ws / FILL_SURFACE) as z:
+            X, T = z["X"], z["T"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    rec: dict = {"fill": True}
+    name_a_place(ws, spec, rec, X, T)
+    return rec
+
+
 def _heights_at(ws: Path, pts: Any, wall_mm: float) -> list[float]:
     """The layers' height at each place as a share of the full stack: the tallest column within a wall cell of it (0: no
     layers there). The nearest alone read 0 where the ones beside it stood up and crossed (22 Dec)."""
@@ -371,6 +392,8 @@ def _broken_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) 
             inside = {"in_the_layers": int((~fill).sum()), "in_the_fill": int(fill.sum())}
         except (OSError, ValueError):
             inside = {}
+    if r.get("route") in ("A", "A2") and inside.get("in_the_layers"):
+        (ws / KEPT).write_text(json.dumps({**_kept(ws), GROWN_BROKEN: True}, default=float))
     return _stop(ws, spec, record, "cells", "the mesh has " + ", ".join(map(str, r.get("fatal") or [])), places * MM,
                  log_lines, checks={k: v for k, v in counts.items() if v}, **inside)
 
@@ -405,10 +428,11 @@ def join_places(ws: Path) -> list[list[float]]:
 def _collapse(ws: Path, spec: dict) -> str:
     """The engineer's thinner layers for gmsh's own extrusion, each place with its own reach and height (route A2,
     bodyfit_mesh._collapse). That extrusion has one count of layers for the whole wall and none of its columns can be
-    left out: fewer layers or none at a place are the column builder's (route P), and the fix says so."""
+    left out: fewer layers or none at a place are the column builder's (route P), and so is any fix once the extrusion's
+    own layers came out broken - it does not see its columns cross, whatever their height. The fix says so."""
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     got = [f for f in fixes(spec, "layers") if f.get("places")]
-    if any(f.get("count") or any(float(x[4]) < BM.MIN_SCALE for x in f["places"]) for f in got):
+    if _kept(ws).get(GROWN_BROKEN) or any(f.get("count") or any(float(x[4]) < BM.MIN_SCALE for x in f["places"]) for f in got):
         return "P"
     (ws / BM.COLLAPSE_FILE).write_text(json.dumps({"fixes": [
         {"id": f.get("id"), "places_mm": [[*map(float, x[:3]), reach(spec, x), float(x[4])] for x in f["places"]]}

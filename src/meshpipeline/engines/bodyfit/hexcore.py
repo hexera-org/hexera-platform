@@ -356,10 +356,11 @@ def choose(spec: Mapping, patch_kinds: Sequence[str] = ()) -> tuple[bool, str]:
 #: with the same core of cubes as external flow, cut short of the whole closed fluid wall (the wall and every
 #: opening's cap, so the castellation cannot leak out of an opening), in a box round the fluid (its bounds + one
 #: coarsest cube) from the point inside the fluid; the band of tetrahedra is the volume between the layer top (and the
-#: caps) and the cubes' join, the join loops its holes. Behind this switch until the lab has measured it on real parts
-#: (the plan's "internal_cubes" turns it on for one run)
+#: caps) and the cubes' join, the join loops its holes. The hex core's own way since 22 Dec (on two manifolds the same
+#: angles and skewness as tetrahedra alone in the same time, 5-19% fewer cells, 26-42% of the fluid hexahedra); the
+#: engineer's choice of tetrahedra turns it off for a build (the plan's "internal_cubes")
 RULE_INSIDE = "INT-tmp22"
-INTERNAL_CUBES = False
+INTERNAL_CUBES = True
 #: the core's own box patch inside (it must end empty: a face left on it means the castellation leaked out)
 BOX_PATCH = "hexcore_box"
 #: INT-tmp22: kept groups of cubes cut off from each other (one per wide chamber) are all kept when they have at least

@@ -1,0 +1,520 @@
+{
+  "id": "c_3f9a1c2b7d10",
+  "revision": 4,
+  "kind": "plan",
+  "ref": null,
+  "title": "Single mesh",
+  "rows": [
+    [
+      "Plan",
+      "Quadratic tetrahedra for the bracket's stress run: 2.5 mm overall, 0.8 mm at the bolt holes, worst shape at least 0.2."
+    ],
+    [
+      "Expected cells",
+      "about 410,000 (likely 360,000 to 470,000)"
+    ]
+  ],
+  "state": "waiting",
+  "can_approve": true,
+  "missing": "",
+  "button": "Proceed",
+  "started": null,
+  "repair": {
+    "choice": "direct",
+    "suggested": false,
+    "why": "",
+    "locked": false
+  },
+  "form": {
+    "version": 1,
+    "revision": 4,
+    "goal": {
+      "analysis": "fea",
+      "text": "Fine at the grip."
+    },
+    "settings": [
+      {
+        "id": "mesher",
+        "stage": "Mesher",
+        "key": "mesher",
+        "label": "Mesher",
+        "value": "gmsh",
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": "gmsh",
+            "label": "gmsh"
+          },
+          {
+            "value": "shell",
+            "label": "the shell mesher"
+          }
+        ]
+      },
+      {
+        "id": "volume_mesher",
+        "stage": "Mesher",
+        "key": "volume_mesher",
+        "label": "Volume mesher",
+        "value": "hxt",
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": "delaunay",
+            "label": "Delaunay"
+          },
+          {
+            "value": "frontal",
+            "label": "Frontal"
+          },
+          {
+            "value": "hxt",
+            "label": "HXT"
+          }
+        ]
+      },
+      {
+        "id": "elements.kind",
+        "stage": "Elements",
+        "key": "elements.kind",
+        "label": "Element type",
+        "value": "tetrahedra",
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": "tetrahedra",
+            "label": "Tetrahedra"
+          },
+          {
+            "value": "hexahedra",
+            "label": "Hexahedra"
+          },
+          {
+            "value": "hexahedra_by_splitting",
+            "label": "Hexahedra by splitting"
+          }
+        ]
+      },
+      {
+        "id": "elements.order",
+        "stage": "Elements",
+        "key": "elements.order",
+        "label": "Order",
+        "value": 2,
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": 1,
+            "label": "Linear"
+          },
+          {
+            "value": 2,
+            "label": "Quadratic"
+          }
+        ]
+      },
+      {
+        "id": "size.base",
+        "stage": "Sizes",
+        "key": "size.base",
+        "label": "Base size",
+        "value": 3,
+        "unit": "mm",
+        "editable": true,
+        "range": {
+          "gt": 0
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": "graded_size",
+        "label": "Fine zones",
+        "says": "grip, F3",
+        "items": [
+          {
+            "id": "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}]",
+            "place": "grip",
+            "where": [
+              "F1"
+            ],
+            "rows": [
+              {
+                "id": "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}].near_mm",
+                "stage": "Fine zones",
+                "key": "graded_size.near_mm",
+                "label": "Size there",
+                "value": 0.5,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              },
+              {
+                "id": "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}].far_mm",
+                "stage": "Fine zones",
+                "key": "graded_size.far_mm",
+                "label": "Size away",
+                "value": 3,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              },
+              {
+                "id": "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}].over_mm",
+                "stage": "Fine zones",
+                "key": "graded_size.over_mm",
+                "label": "Reach",
+                "value": 10,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              }
+            ],
+            "removable": true
+          },
+          {
+            "id": "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}]",
+            "place": "F3",
+            "where": [
+              "F3"
+            ],
+            "rows": [
+              {
+                "id": "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}].near_mm",
+                "stage": "Fine zones",
+                "key": "graded_size.near_mm",
+                "label": "Size there",
+                "value": 0.8,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              },
+              {
+                "id": "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}].far_mm",
+                "stage": "Fine zones",
+                "key": "graded_size.far_mm",
+                "label": "Size away",
+                "value": 3,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              },
+              {
+                "id": "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}].over_mm",
+                "stage": "Fine zones",
+                "key": "graded_size.over_mm",
+                "label": "Reach",
+                "value": 6,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              }
+            ],
+            "removable": true
+          }
+        ],
+        "others": [],
+        "add": ""
+      },
+      {
+        "id": "group",
+        "label": "Named groups",
+        "says": "grip · F1",
+        "items": [
+          {
+            "id": "group:[\"group\", {\"name\": \"grip\"}]",
+            "place": "F1",
+            "where": [
+              "F1"
+            ],
+            "rows": [
+              {
+                "id": "group:[\"group\", {\"name\": \"grip\"}].name",
+                "stage": "Named groups",
+                "key": "group.name",
+                "label": "Name",
+                "value": "grip",
+                "unit": "",
+                "editable": true
+              }
+            ],
+            "removable": true
+          }
+        ],
+        "others": [],
+        "add": ""
+      },
+      {
+        "id": "joints",
+        "label": "Joints",
+        "says": "Bonded where parts meet",
+        "items": [
+          {
+            "id": "joints:*",
+            "place": "",
+            "where": [],
+            "rows": [
+              {
+                "id": "joints:*.how",
+                "stage": "Joints",
+                "key": "joints.how",
+                "label": "Every pair that meets",
+                "value": "bonded",
+                "unit": "",
+                "editable": true,
+                "allowed": [
+                  {
+                    "value": "bonded",
+                    "label": "Bonded"
+                  },
+                  {
+                    "value": "contact",
+                    "label": "Contact"
+                  },
+                  {
+                    "value": "tie",
+                    "label": "Tied"
+                  }
+                ]
+              },
+              {
+                "id": "joints:*.gap_mm",
+                "stage": "Joints",
+                "key": "joints.gap_mm",
+                "label": "Gap closed",
+                "value": null,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              }
+            ],
+            "removable": false
+          }
+        ],
+        "others": [
+          {
+            "id": "joints:P1+P2",
+            "place": "",
+            "where": [
+              "P1",
+              "P2"
+            ],
+            "rows": [
+              {
+                "id": "joints:P1+P2.how",
+                "stage": "Joints",
+                "key": "joints.how",
+                "label": "Plate + Bolt",
+                "value": "bonded",
+                "unit": "",
+                "editable": true,
+                "allowed": [
+                  {
+                    "value": "bonded",
+                    "label": "Bonded"
+                  },
+                  {
+                    "value": "contact",
+                    "label": "Contact"
+                  },
+                  {
+                    "value": "tie",
+                    "label": "Tied"
+                  }
+                ]
+              },
+              {
+                "id": "joints:P1+P2.gap_mm",
+                "stage": "Joints",
+                "key": "joints.gap_mm",
+                "label": "Gap closed",
+                "value": null,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              }
+            ],
+            "removable": false
+          },
+          {
+            "id": "joints:P2+P3",
+            "place": "",
+            "where": [
+              "P2",
+              "P3"
+            ],
+            "rows": [
+              {
+                "id": "joints:P2+P3.how",
+                "stage": "Joints",
+                "key": "joints.how",
+                "label": "Bolt + Clip",
+                "value": "bonded",
+                "unit": "",
+                "editable": true,
+                "allowed": [
+                  {
+                    "value": "bonded",
+                    "label": "Bonded"
+                  },
+                  {
+                    "value": "contact",
+                    "label": "Contact"
+                  },
+                  {
+                    "value": "tie",
+                    "label": "Tied"
+                  }
+                ]
+              },
+              {
+                "id": "joints:P2+P3.gap_mm",
+                "stage": "Joints",
+                "key": "joints.gap_mm",
+                "label": "Gap closed",
+                "value": null,
+                "unit": "mm",
+                "editable": true,
+                "range": {
+                  "gt": 0
+                }
+              }
+            ],
+            "removable": false
+          }
+        ],
+        "add": "One pair"
+      }
+    ],
+    "limits": [],
+    "limit_choices": [
+      {
+        "metric": "min_quality",
+        "label": "Min element shape",
+        "op": ">=",
+        "unit": "",
+        "range": {
+          "gt": 0,
+          "max": 1
+        }
+      },
+      {
+        "metric": "max_aspect_ratio",
+        "label": "Max aspect ratio",
+        "op": "<=",
+        "unit": "",
+        "range": {
+          "min": 1
+        }
+      },
+      {
+        "metric": "max_growth",
+        "label": "Max size ratio",
+        "op": "<=",
+        "unit": "",
+        "range": {
+          "gt": 1
+        }
+      },
+      {
+        "metric": "elements",
+        "label": "Elements",
+        "op": "~",
+        "unit": "",
+        "range": {
+          "min": 1,
+          "whole": true
+        }
+      }
+    ],
+    "left_out": "",
+    "add_local_size": true,
+    "variables": [],
+    "outputs": [
+      {
+        "id": "output:inp",
+        "format": "inp",
+        "label": "Abaqus / CalculiX .inp",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:bdf",
+        "format": "bdf",
+        "label": "Nastran .bdf",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:cdb",
+        "format": "cdb",
+        "label": "Ansys .cdb",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:msh",
+        "format": "msh",
+        "label": "gmsh .msh",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:unv",
+        "format": "unv",
+        "label": "I-DEAS universal .unv",
+        "ticked": false,
+        "editable": true
+      }
+    ],
+    "saved": {
+      "mesher": "gmsh",
+      "volume_mesher": "hxt",
+      "elements.kind": "tetrahedra",
+      "elements.order": 2,
+      "size.base": 3,
+      "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}]": true,
+      "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}]": true,
+      "group:[\"group\", {\"name\": \"grip\"}]": true,
+      "joints:*": true,
+      "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}].near_mm": 0.5,
+      "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}].far_mm": 3,
+      "graded_size:[\"graded_size\", {\"from\": [\"F1\"]}].over_mm": 10,
+      "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}].near_mm": 0.8,
+      "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}].far_mm": 3,
+      "graded_size:[\"graded_size\", {\"from\": [\"F3\"]}].over_mm": 6,
+      "group:[\"group\", {\"name\": \"grip\"}].name": "grip",
+      "joints:*.how": "bonded",
+      "joints:*.gap_mm": null,
+      "joints:P1+P2.how": "bonded",
+      "joints:P1+P2.gap_mm": null,
+      "joints:P2+P3.how": "bonded",
+      "joints:P2+P3.gap_mm": null,
+      "output:inp": true,
+      "output:bdf": true,
+      "output:cdb": true,
+      "output:msh": true,
+      "output:unv": false
+    }
+  }
+}

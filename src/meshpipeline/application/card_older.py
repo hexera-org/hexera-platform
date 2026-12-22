@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from meshpipeline.application import card_details as DETAILS
 from meshpipeline.application import card_form as CF
 
 logger = logging.getLogger(__name__)
@@ -89,12 +90,20 @@ def _plan(was: dict[str, Any]) -> dict[str, Any]:
            "settings": settings, "limits": limits, "variables": [],
            "places": {**{CF._where_key(r["where"]): r.get("place") or "" for r in settings if r.get("where")},
                       **{str(k): str(v) for k, v in _dict(was.get("places")).items()}},
+           # (None: from before the card held them. They are taken from the plan's record as the card is read, card_press)
+           "commands": None if was.get("commands") is None else DETAILS.read(was["commands"]), "about": _about(was.get("about")),
            "order": [str(x) for x in _list(was.get("order"))], "outputs": _outputs(engine, was.get("outputs")),
            "other": {"settings": _rows([r for r in _dicts(other.get("settings")) if isinstance(r.get("key"), str)], goal,
                                        aside), "limits": _limits(other.get("limits"), aside)}}
     if said:
         got["earlier"] = list(dict.fromkeys(said))
     return CF._fit(got)
+
+
+def _about(was: Any) -> dict[str, Any]:
+    was = _dict(was)
+    return {**{k: {str(a): str(b) for a, b in _dict(was.get(k)).items()} for k in ("parts", "names")},
+            "meets": [[str(x) for x in p] for p in _list(was.get("meets")) if isinstance(p, list) and len(p) == 2]}
 
 
 def _rows(was: list[dict[str, Any]], goal: dict[str, Any], said: list[str]) -> list[dict[str, Any]]:

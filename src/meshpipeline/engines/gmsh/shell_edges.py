@@ -43,13 +43,9 @@ def _diag(gmsh) -> float:
     return math.dist((x0, y0, z0), (x1, y1, z1))
 
 
-def _short(gmsh, tol: float) -> int:
-    n = 0
-    for _d, c in gmsh.model.getEntities(1):
-        length = float(gmsh.model.occ.getMass(1, c))
-        if 0.0 < length < tol:
-            n += 1
-    return n
+def _lengths(gmsh) -> list[float]:
+    """Every edge's length, shortest first (a closed-up one of no length is none)."""
+    return sorted(x for x in (float(gmsh.model.occ.getMass(1, c)) for _d, c in gmsh.model.getEntities(1)) if x > 0.0)
 
 
 def _faces(gmsh) -> tuple[int, float]:
@@ -64,50 +60,58 @@ def _plain(gmsh, brep: Path, name: str) -> None:
     gmsh.model.occ.synchronize()
 
 
+def _merged(gmsh, brep: Path, name: str, tol: float) -> tuple[int, float, list[float]] | None:
+    """The surface read again with every edge under `tol` merged: (its faces, their area, its edges' lengths); None when
+    gmsh cannot read it so (a narrow face whose outline no longer closes: "Could not fix wire")."""
+    was = {k: gmsh.option.getNumber(k) for k in ("Geometry.OCCFixSmallEdges", "Geometry.Tolerance")}
+    gmsh.model.remove()
+    gmsh.model.add(name)
+    try:
+        gmsh.option.setNumber("Geometry.OCCFixSmallEdges", 1)
+        gmsh.option.setNumber("Geometry.Tolerance", tol)
+        gmsh.model.occ.importShapes(str(brep), highestDimOnly=False)
+        gmsh.model.occ.synchronize()
+        return (*_faces(gmsh), _lengths(gmsh))
+    except Exception as exc:  # noqa: BLE001 - not at this length
+        logger.info("shell mesh: not read with its edges under %.3g merged (%s)", tol, str(exc)[:200])
+        return None
+    finally:
+        for k, v in was.items():
+            gmsh.option.setNumber(k, v)
+
+
 def read(gmsh, brep: Path | str, floor: float, *, under: float = 0.0) -> dict | None:
     """Import `brep` into the current gmsh model (as importShapes(highestDimOnly=False) + synchronize). When an edge
     is shorter than cut_off(floor, diagonal) - `floor` in model units - it is read again with gmsh's small-edge fix
-    at that cut-off, kept only when the faces are as many and their area moved under AREA_SHARE. Returns
-    {"edges": merged, "cut_off": model units} when edges were merged, else None (the plain read stands). `under`
-    (model units): merge every edge shorter than this instead, as Opus asked at a spot (engines/shell_spot)."""
+    at that cut-off, kept only when the faces are as many and their area moved under AREA_SHARE. Where they are not - one
+    narrow face whose outline the merge opens is enough - the shorter half of those edges is merged instead, and so on
+    down; with none merged the surface is read again whole as it is. Returns {"edges": merged, "cut_off": model units}
+    when edges were merged, else None (the plain read stands). `under` (model units): merge every edge shorter than this
+    instead, as Opus asked at a spot (engines/shell_spot)."""
     brep = Path(brep)
     gmsh.model.occ.importShapes(str(brep), highestDimOnly=False)
     gmsh.model.occ.synchronize()
-    try:
-        tol = float(under) or cut_off(float(floor), _diag(gmsh))
-        n0 = _short(gmsh, tol) if tol > 0 else 0
-        if not n0:
-            return None
-        faces0, area0 = _faces(gmsh)
-        name = gmsh.model.getCurrent()
-        was = {k: gmsh.option.getNumber(k) for k in ("Geometry.OCCFixSmallEdges", "Geometry.Tolerance")}
-        gmsh.model.remove()
-        gmsh.model.add(name)
-        try:
-            gmsh.option.setNumber("Geometry.OCCFixSmallEdges", 1)
-            gmsh.option.setNumber("Geometry.Tolerance", tol)
-            gmsh.model.occ.importShapes(str(brep), highestDimOnly=False)
-            gmsh.model.occ.synchronize()
-        finally:
-            for k, v in was.items():
-                gmsh.option.setNumber(k, v)
-        faces1, area1 = _faces(gmsh)
-        n1 = _short(gmsh, tol)
-        if faces1 != faces0 or abs(area1 - area0) > AREA_SHARE * max(area0, 1e-300) or n1 >= n0:
-            logger.info("shell mesh: short mid-surface edges not merged (faces %d -> %d, area moved %.2g, short "
-                        "edges %d -> %d); read as it was", faces0, faces1, abs(area1 - area0) / max(area0, 1e-300),
-                        n0, n1)
-            _plain(gmsh, brep, name)
-            return None
-        return {"edges": n0 - n1, "cut_off": tol}
-    except Exception as exc:  # noqa: BLE001 - the mid-surface as read
-        logger.warning("shell mesh: short mid-surface edges not checked (%s)", str(exc)[:200])
-        try:
-            if not gmsh.model.getEntities(2):
-                _plain(gmsh, brep, gmsh.model.getCurrent())
-        except Exception:  # noqa: BLE001
-            pass
+    tol = float(under) or cut_off(float(floor), _diag(gmsh))
+    short = [x for x in _lengths(gmsh) if x < tol] if tol > 0 else []
+    if not short:
         return None
+    faces0, area0 = _faces(gmsh)
+    name = gmsh.model.getCurrent()
+    while short:
+        got = _merged(gmsh, brep, name, tol)
+        if got is not None:
+            faces1, area1, left = got
+            n1 = sum(1 for x in left if x < tol)
+            if faces1 == faces0 and abs(area1 - area0) <= AREA_SHARE * max(area0, 1e-300) and n1 < len(short):
+                return {"edges": len(short) - n1, "cut_off": tol}
+            logger.info("shell mesh: short mid-surface edges under %.3g not merged (faces %d -> %d, area moved %.2g, "
+                        "short edges %d -> %d)", tol, faces0, faces1, abs(area1 - area0) / max(area0, 1e-300),
+                        len(short), n1)
+        half = len(short) // 2
+        tol = 0.5 * (short[half - 1] + short[half]) if half else 0.0
+        short = [x for x in short if x < tol]
+    _plain(gmsh, brep, name)
+    return None
 
 
 __all__ = ["AREA_SHARE", "DIAG_SHARE", "FLOOR_SHARE", "WORDS", "cut_off", "read"]

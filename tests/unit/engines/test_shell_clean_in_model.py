@@ -181,6 +181,8 @@ def test_a_round_hole_of_a_curved_face_is_found_and_its_ring_drawn_on_the_face(g
     assert len(ws) == 1 and ws[0].curved, skipped
     drawn = ST.imprint(gm, ws, tag_of)
     assert drawn and drawn[0].annulus in tag_of
+    # (the points the ring was drawn through are gone: every point left ends a curve)
+    assert all(len(gm.model.getAdjacencies(0, p)[0]) for _d, p in gm.model.getEntities(0))
     # the annulus lies on the cylinder: its nodes, once meshed, are on the radius 60
     gm.option.setNumber("Mesh.MeshSizeMax", 2.0)
     ST.set_counts(gm, drawn)

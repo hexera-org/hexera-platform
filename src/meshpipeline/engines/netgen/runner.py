@@ -176,6 +176,14 @@ def _census_against(ws: Path, walls: list[str], layers: int) -> dict:
                                                     for v in per.values()) / area, 2)}
 
 
+def _unclosed(ws: Path) -> int:
+    from meshpipeline.engines.netgen.netgen_mesh import unclosed
+    try:
+        return unclosed(ws)
+    except (OSError, ValueError):       # (no staged surface to read: nothing is said of it)
+        return 0
+
+
 def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
     """The uniform run seam: to the mesh executor (the mesh image runs _run_netgen_local, where
     Netgen and OpenFOAM are)."""
@@ -258,13 +266,20 @@ def _run_netgen_local(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                 why = f"checkMesh: {q.get('fatal')}"
             entry["why"] = why
             rc = 1
+        if rc == 3 or oom is not None or timed_out:
+            pass
+        elif not entry.get("ok") and (n := _unclosed(ws)):
+            # (it can end by its own exit on such a surface, with no word: what is not closed cannot be filled by any rung)
+            entry["why"] = (f"{entry.get('why') or f'it ended by itself (exit {rc})'}: {n} edges of its surface do not join "
+                            "exactly two triangles, so it encloses no one space")
+            rc = 3
         record["rungs"].append(entry)
         log_lines.append(f"[netgen] rung {k} ({rung.get('name')}): {entry.get('why') or 'failed'}")
         if timed_out or oom is not None:
             break
         if rc == 3:
-            # the surface itself could not be named (an opening's rim is no edge at any edge angle
-            # tried): every rung meshes the same surface, so none is started
+            # the surface itself is not one that can be meshed (an opening's rim is no edge at any edge
+            # angle tried, or it is not closed): every rung meshes the same surface, so none is started
             break
         shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
     timing["netgen_s"] = round(sum(r.get("mesh_s", 0) for r in record["rungs"]), 1)

@@ -266,3 +266,63 @@ def test_a_valve_body_a_drain_is_closed_and_an_added_place_is_sent_as_measured(s
     st.session.job_id = None
     screenshot(live, "ports_valve_refused.png")
     live.console_errors_ok = True
+
+
+#: the page after a run of this part: its mesh in the part's place, its plan's record in the chat, the card's requests
+#: answered as api/v1/chat_card.py does (window.__card is the server's)
+AFTER_A_RUN = """(async () => {
+  const st = await import('/static/js/core/state.js'), json = (x) => new Response(JSON.stringify(x), {status: 200});
+  st.set.sessionId('__S__'); st.set.opus(true); st.set.jobId('run-1');
+  window.__card = __OVER__; window.__changes = [];
+  const before = window.fetch;
+  window.fetch = async (u, o) => {
+    const m = /\\/chat\\/card\\/[^/]+(\\/change)?$/.exec(String(u));
+    if (!m) return before(u, o);
+    if (m[1]) { window.__changes.push(JSON.parse(o.body)); window.__card = __AGAIN__; }
+    return json({card: window.__card, part_reading: null}); };
+  const box = document.getElementById('gstage-__S__'), mesh = document.createElement('div');
+  mesh.className = 'viewer'; mesh.id = 'viewer-run-1'; box.parentElement.appendChild(mesh); box.hidden = true;
+  (await import('/static/js/shell/composer.js')).noteCard(window.__card);
+})()"""
+
+
+def test_after_a_run_the_part_comes_back_and_its_openings_are_changed_for_the_next_one(stage, live):
+    from meshpipeline.application import card_form as CF
+    from meshpipeline.application import card_rule as CR
+    st = stage("pipe")
+    first = st.patches()
+    plan = {"id": "c_1", "revision": 3, "kind": "plan", "title": "Single mesh", "rows": [], "state": CR.APPROVED,
+            "started": {"job_id": "run-1"}, "at": 1.0,
+            "form": CF.plan_form({"engine": "bodyfit", "card_plan": "Hexahedra.", "controls": []}, purpose="cfd", flow="internal")}
+    again = {**{k: v for k, v in plan.items() if k != "started"}, "id": "c_2", "revision": 1, "state": CR.WAITING}
+    live.evaluate(AFTER_A_RUN.replace("__OVER__", json.dumps(CR.shown(plan, changeable=True)))
+                  .replace("__AGAIN__", json.dumps(CR.shown(again))).replace("__S__", S))
+    live.settle(0.4)
+    here = f"document.getElementById('gstage-{S}').checkVisibility()"
+    assert not st.ev(here) and not st.ev("document.querySelector('#live-card')?.checkVisibility() || false")
+    # Change, on the record of what ran: the same plan waits again and the part is back
+    live.evaluate("document.querySelector('#cc .lc-record .lc-link').click()")
+    live.wait_for(f"{here} && document.querySelector('#live-card')?.checkVisibility()", what="the part and the card")
+    live.settle(0.6)
+    assert st.ev("window.__changes") == [{"id": "c_1", "revision": 3}]
+    assert st.ev("document.querySelector('#live-card .lc-part').hidden"), "the part is on screen: nothing to show"
+    # its openings are changed as before the first run, for the next one
+    st.press_sticker(1)
+    st.press(".gc-port [data-v=outlet]")
+    assert st.serve()
+    live.press("Escape", code="Escape", vk=27)
+    st.press_sticker(2)
+    st.press(".gc-port [data-v=inlet]")
+    assert st.serve()
+    live.press("Escape", code="Escape", vk=27)
+    now = st.patches()
+    assert sorted(first.values()) == sorted(now.values()) == ["inlet", "outlet"] and now != first, (first, now)
+    assert "is now the outlet" in st.told()
+    # the run's mesh opened again: the card offers the part, one click away
+    live.evaluate(f"""document.getElementById('viewer-run-1').hidden = false;
+      document.getElementById('gstage-{S}').hidden = true""")
+    live.wait_for("!document.querySelector('#live-card .lc-part').hidden", what="Show the part")
+    screenshot(live, "ports_after_a_run.png")
+    live.evaluate("document.querySelector('#live-card .lc-part').click()")
+    live.wait_for(f"{here} && document.querySelector('#live-card .lc-part').hidden", what="the part again")
+    assert not live.page_errors, live.page_errors

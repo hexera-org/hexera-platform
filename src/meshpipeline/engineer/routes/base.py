@@ -106,9 +106,17 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
     has changed for `stall_s` (exit code STALLED). Returns (exit code, seconds, last lines of its log).
     `reader` (engines/mesher_log.GmshLogReader): read on every poll - the mesher's stage and count go to the run box,
     and a build with a pace of its own is stopped only once it is also quiet past its own STOP_MULTIPLE (a slow part
-    gets longer than `stall_s`, never less)."""
+    gets longer than `stall_s`, never less).
+    Its job is asked about before it starts and at every poll (contracts/mesh_execution.abandonment_reason): once the
+    job was cancelled or handed on, the program and everything it started is stopped (JobGivenUp)."""
+    from meshpipeline.contracts.execution_guard import JobGivenUp
+    from meshpipeline.contracts.mesh_execution import abandonment_reason
+    from meshpipeline.engines.progress_watch import kill_group
     t0 = time.monotonic()
     log.parent.mkdir(parents=True, exist_ok=True)
+    gone = abandonment_reason()
+    if gone:
+        raise JobGivenUp(log.stem, gone)
     with open(log, "w", encoding="utf-8") as fh:
         proc = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT, cwd=cwd, env=env,
                                 start_new_session=(os.name != "nt"))
@@ -119,6 +127,10 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
                 break
             except subprocess.TimeoutExpired:
                 pass
+            gone = abandonment_reason()
+            if gone:
+                kill_group(proc)
+                raise JobGivenUp(log.stem, gone)
             now = _progress(log, watch)
             if reader is not None:
                 try:

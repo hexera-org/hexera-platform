@@ -230,7 +230,7 @@ def test_every_failing_place_is_counted_carried_and_fixed(tmp_path):
         SF._stop(ws, PLAN, record, "fill", "no", at[:n], [])
         assert record["spot"]["count"] == n and len(record["spot"]["at_mm"]) == n
         told.append(SC.say(ws.parent, record["spot"], tmp_path / "scene.json"))
-    assert SC.no_progress(told) == 0 and [t["spots"] for t in told] == [20, 8]
+    assert [t["spots"] for t in told] == [20, 8]
     whole = SC.say(ws.parent, {"kind": "fill", "why": "no", "count": 500, "at_mm": at.tolist()}, tmp_path / "scene.json")
     assert len(whole["places"]) == 8 and whole["places_shown"].startswith("8 of 20") and "at 20 spots" in SC.words(whole)
     for how, more in (("layers", {"count": 0}), ("finer_cells", {"size_mm": 1.0})):

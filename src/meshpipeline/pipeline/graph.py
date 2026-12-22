@@ -866,7 +866,7 @@ async def _logged_node(name: str, fn, state):
             out = await fn(state)
     except BaseException as exc:
         # a graph interrupt (a pause for a person) or a cancellation is not a crash
-        paused = type(exc).__name__ in ("GraphInterrupt", "NodeInterrupt", "CancelledError")
+        paused = type(exc).__name__ in ("GraphInterrupt", "NodeInterrupt", "CancelledError", "JobGivenUp")
         run_log.record(job_id, "node", "node_interrupted" if paused else "node_error",
                        severity="WARNING" if paused else "ERROR", node=name,
                        wall_s=round(time.monotonic() - t0, 3), **run_log.exception_fields(exc))

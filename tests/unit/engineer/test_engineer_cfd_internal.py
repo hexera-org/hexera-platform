@@ -193,18 +193,21 @@ def test_the_talks_route_is_the_internal_one_for_a_flow_through_a_part(tmp_path)
 
 
 def test_hexahedra_inside_a_part_turn_the_cube_fill_on_and_say_what_it_does(tmp_path, monkeypatch):
-    # 19 Dec, lab: Opus promised a hexahedral core inside the T-pipe; the fill was all tetrahedra. Now the default
-    # is said as it is, and hexahedra switch on the cubes in the passages with room (INT-tmp22 + 23)
+    # 19 Dec, lab: Opus promised a hexahedral core inside the T-pipe; the fill was all tetrahedra. Now hexahedra stand
+    # in the passages with room by default (INT-tmp22 + 23), and tetrahedra asked for turn them off
     from meshpipeline.engines.bodyfit import hexcore as HX
     applied: list = []
     cmd = HI.commands([{"id": "e1", "op": "elements", "kind": "hexahedra"}], {}, tmp_path / "none.npz", applied)
-    assert cmd["cubes"] is True and applied[-1]["done"] and "4 cubes across" in applied[-1]["note"]
+    assert cmd["cubes"] is True and applied[-1]["done"] and "4 hexahedra across" in applied[-1]["note"]
+    applied = []
+    cmd = HI.commands([{"id": "e3", "op": "elements", "kind": "tetrahedra"}], {}, tmp_path / "none.npz", applied)
+    assert cmd["cubes"] is False and applied[-1]["done"]
     applied = []
     cmd = HI.commands([{"id": "e2", "op": "elements", "kind": "polyhedra"}], {}, tmp_path / "none.npz", applied)
     assert "cubes" not in cmd and applied[-1]["done"] is False
     route = HI.HexCoreInternal.__new__(HI.HexCoreInternal)
-    assert "NO cube core unless you set elements kind hexahedra" in route.job_words()
-    assert HX.internal_cubes_on({"internal_cubes": True}) and not HX.internal_cubes_on({})
+    assert "Set elements kind tetrahedra for a fluid with no hexahedra" in route.job_words()
+    assert HX.internal_cubes_on({}) and not HX.internal_cubes_on({"internal_cubes": False})
 
 
 def test_a_failed_checkmesh_names_its_check_to_opus(tmp_path):

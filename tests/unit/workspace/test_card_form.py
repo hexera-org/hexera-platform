@@ -202,8 +202,9 @@ async def test_opus_plan_puts_its_form_on_the_card(live):
     assert form["saved"]["size.base"] == 2.5 and form["saved"]["size.local@F12,F13"] == 0.8
     assert form["saved"]["limit:min_quality"] == 0.2 and form["saved"]["output:unv"] is False
     assert set(form["saved"]) == {r["id"] for r in form["settings"]} | {lim["id"] for lim in form["limits"]} | {
-        o["id"] for o in form["outputs"]}
+        o["id"] for o in form["outputs"]} | {x["id"] for d in form["details"] for i in d["items"] for x in (i, *i["rows"])}
     said = CR.said_to_opus(str(SID))
+    assert "Named groups: bolt_holes \u00b7 F12, F13" in said
     assert "Save them" in said and "Base size: 2.5 mm" in said and "Min element shape >= 0.2" in said
 
 

@@ -56,6 +56,7 @@ async def _run_engine_driver(driver, attempt: BuilderAttempt, state, *, job_id: 
                              publish: ExecutionEventPublisher,
                              timeout_s: int) -> tuple[bool, str, str]:
     from meshpipeline.application import execution_fence as fence
+    from meshpipeline.contracts.execution_guard import JobGivenUp
 
     run = BuilderDriverRun(
         job_id=job_id, engine=attempt.engine, mode=attempt.mode,
@@ -77,6 +78,9 @@ async def _run_engine_driver(driver, attempt: BuilderAttempt, state, *, job_id: 
         # CANCELLED. No authoritative record - the same rule the canonical loop follows. The driver
         # did not fail; the run was torn down, and `builder_driver_raised` would be a false account
         # of why this attempt ended.
+        raise
+    except JobGivenUp:
+        # The job was cancelled or handed on: the same rule.
         raise
     except BaseException:
         run.finish(exit=LoopExit.executor_failed, failure_marker="builder_driver_raised")

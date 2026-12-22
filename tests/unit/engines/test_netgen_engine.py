@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -215,3 +216,32 @@ def test_near_coincident_corners_are_welded_and_collapsed_triangles_dropped():
     assert len(tris) == 2 and labels.tolist() == [0, 1]
     assert info["merged_corners"] >= 2 and info["dropped"] == 2
     assert np.array_equal(tris[1][2], tris[0][2])                       # one point now
+
+
+@pytest.mark.parametrize("ended", ["said why", "said nothing"])
+def test_a_surface_that_is_not_closed_starts_no_other_rung(tmp_path: Path, monkeypatch, ended):
+    from tests.unit.engineer.test_surface_fix import _box
+
+    from meshpipeline.cad.stl_io import write_stl_solids
+    from meshpipeline.engines.netgen import runner as R
+
+    runs: list[str] = []
+
+    def run(argv, **kw):
+        runs.append(argv[-1])
+        if ended == "said why":
+            (tmp_path / f"netgen_rung{argv[-1]}.json").write_text(json.dumps({"ok": False, "why": "no volume"}))
+        return SimpleNamespace(returncode=2 if ended == "said why" else -11)
+    monkeypatch.setattr(R, "run_guarded", run)
+    monkeypatch.setattr(R, "available", lambda: True)
+    C = _box() * 1e-3
+    # a second sheet standing on the box: its foot's edges join three triangles
+    sheet = np.array([[C[0][0], C[0][1], C[0].mean(axis=0) + [0, 0, -1e-3]]])
+    for tris, rungs in ((C, 2), (np.concatenate([C, sheet]), 1)):
+        runs.clear()
+        (tmp_path / "netgen_spec.json").write_text(json.dumps({"rungs": [{"name": "a"}, {"name": "b"}]}))
+        write_stl_solids(tmp_path / "fluid_boundary.stl", {"wall": [tuple(map(tuple, t)) for t in tris]})
+        got = R._run_netgen_local(tmp_path, timeout=10_000)
+        assert len(runs) == rungs and got["rc"] != 0, got
+    assert "do not join exactly two" in got["log_tail"] and got["netgen"]["rungs"][0]["why"].startswith(
+        "no volume" if ended == "said why" else "it ended by itself")

@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import gmsh_prep as PREP
 from meshpipeline.engineer import reread as RR
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea
@@ -105,8 +106,8 @@ def _session(cad, tmp_path):
 def test_neither_tool_opens_before_a_build_failed(pair, tmp_path):
     s = _session(pair, tmp_path)
     s.s["engine"] = "gmsh"
-    for got in (s._t_read_cad_again({"bond": False}, None), s._t_write_mesh_script({"code": "pass"}, None)):
-        assert "has failed" in got["refused"]
+    assert "has failed" in s._t_read_cad_again({"bond": False}, None)["refused"]
+    assert "did not stop" in s._t_fix_spot({"how": "script", "code": "pass", "why": "x"}, None)["refused"]
     s.s["builds"]["b1"] = {"ok": True, "engine": "gmsh"}
     assert "has failed" in s._t_read_cad_again({"bond": False}, None)["refused"]
     # (a mesh with elements inside out is no mesh: a folding chair's came from how its parts were joined, 22 Dec)
@@ -114,7 +115,7 @@ def test_neither_tool_opens_before_a_build_failed(pair, tmp_path):
     assert s._last_resort_blocked() == ""
     s.s["builds"]["b1"] = {"ok": False, "engine": "gmsh"}
     s.s["engine"] = "snappy"
-    assert "FEA solid route" in s._t_write_mesh_script({"code": "pass"}, None)["refused"]
+    assert "FEA solid route" in s._t_read_cad_again({"bond": False}, None)["refused"]
 
 
 def test_after_a_failed_build_the_cad_is_read_again_and_a_script_replaces_the_last(pair, tmp_path):
@@ -127,12 +128,13 @@ def test_after_a_failed_build_the_cad_is_read_again_and_a_script_replaces_the_la
     assert s._route().reading == {"bond": False}
     assert s.scene.facts["loaded"]["bonded"] is False
     s.t = {"warnings": []}
+    FX.unforeseen(s.dir / "builds" / "b1", "it failed")
     if not picture_jail.available()[0]:
-        assert "lock a script down" in s._t_write_mesh_script({"code": "pass"}, None)["refused"]
+        assert "lock a script down" in s._t_fix_spot({"how": "script", "code": "pass", "why": "x"}, None)["refused"]
         return
-    s._t_write_mesh_script({"code": "one = 1"}, None)
-    s._t_write_mesh_script({"code": "two = 2", "why": "the pin first"}, None)
+    s._t_fix_spot({"how": "script", "code": "one = 1", "why": "x"}, None)
+    s._t_fix_spot({"how": "script", "code": "two = 2", "why": "the pin first"}, None)
     scripts = [c for c in s.s["controls"] if c["op"] == "script"]
     assert [c["code"] for c in scripts] == ["two = 2"]
-    assert "refused" in s._t_write_mesh_script({"code": ""}, None)
+    assert "refused" in s._t_fix_spot({"how": "script", "code": "", "why": "x"}, None)
     assert [c["code"] for c in s.s["controls"] if c["op"] == "script"] == ["two = 2"]

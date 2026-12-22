@@ -522,6 +522,23 @@ def test_no_requirement_leaves_no_trace_in_the_record(tmp_path, plate):
     assert sf.records_differ(sf.steady_record(rec), sf.steady_record(rec_b)) == []
 
 
+def test_a_missed_size_is_given_a_reason_only_where_the_mesh_bears_it_out(monkeypatch):
+    # a 200 x 100 mm plate asked 20 mm came out at 17.3 mm, 14.7 mm away from its edges; its flat measured 59.6 mm
+    # across, where three elements of 19.9 mm fit - it was told finer than asked for want of room, never as a miss
+    monkeypatch.setattr(SR, "flat_width", lambda mesh: 59.64)
+    monkeypatch.setattr(SR, "_edge_stats", lambda mesh: (np.array([17.3, 17.3, 14.7]),) * 2)
+    monkeypatch.setattr(SR, "flat_elements", lambda mesh: np.array([False, False, True]))
+    assert SR._narrow_flats({}, 20.0, 17.3, None, False) is None
+    # the elements away from the edges at the size asked: those beside them are what made it finer
+    monkeypatch.setattr(SR, "_edge_stats", lambda mesh: (np.array([15.0, 15.0, 19.8]),) * 2)
+    got = SR._narrow_flats({}, 20.0, 15.0, None, False)
+    assert got["met"] is None and "finer by design" in got["delivered"]
+    # one element across is 30 mm, two are 15 mm: the part's own width
+    monkeypatch.setattr(SR, "flat_width", lambda mesh: 30.0)
+    got = SR._narrow_flats({}, 20.0, 15.0, None)
+    assert got["met"] is None and "30 mm across, and a whole number of elements has to fit" in got["delivered"]
+
+
 def test_the_global_size_sets_the_shells_size_field(tmp_path, plate):
     rules = _run(_copy(plate, tmp_path / "rules"))
     fine = _run(_copy(plate, tmp_path / "fine"), criteria(0.4))          # 4 mm

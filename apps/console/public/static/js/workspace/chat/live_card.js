@@ -28,6 +28,9 @@ export const REPAIR = {
 /** A limit's operator as a person reads it (the form's FormOp). */
 const OP_WORDS = { "<=": "≤", ">=": "≥", "<": "<", ">": ">", "==": "=", "~": "about" };
 
+/** Everything else the plan holds (the form's `details`): the commands of every closed line, and every row there is. */
+const itemsOf = (f) => (f.details || []).flatMap((d) => [...d.items, ...(d.others || [])]);
+const settingsOf = (f) => [...(f.settings || []), ...itemsOf(f).flatMap((i) => i.rows)];
 const rowsOf = (card) => ((card && card.rows) || []).filter((r) => Array.isArray(r) && r.length);
 const isTable = (rows) => rows.some((r) => r.length > 2);
 
@@ -115,6 +118,7 @@ export function changedIds(card, ed) {
     else if (ed.edits.has(id) && !sameValue(ed.edits.get(id), saved[id])) out.push(id);
   };
   for (const r of f.settings || []) look(r.id);
+  for (const i of itemsOf(f)) if (ed.removed.has(i.id)) out.push(i.id); else i.rows.forEach((r) => look(r.id));
   for (const l of f.limits || []) look(l.id);
   for (const a of ed.added) out.push(`limit:${a.metric}`);
   for (const o of f.outputs || []) look(o.id);
@@ -132,6 +136,11 @@ export function saveOf(card, ed) {
     if (ed.removed.has(r.id)) push({ op: "remove_local_size", where: r.where || [] }, r.id);
     else if (ed.edits.has(r.id) && !sameValue(ed.edits.get(r.id), saved[r.id]))
       push({ op: "set", key: r.key, ...where, value: value(ed.edits.get(r.id), r) }, r.id);
+  }
+  for (const i of itemsOf(f)) {
+    if (ed.removed.has(i.id)) push({ op: "remove_detail", id: i.id }, i.id);
+    else for (const r of i.rows) if (ed.edits.has(r.id) && !sameValue(ed.edits.get(r.id), saved[r.id]))
+      push({ op: "set_detail", id: r.id, value: value(ed.edits.get(r.id), r) }, r.id);
   }
   for (const l of f.limits || []) {
     if (ed.removed.has(l.id)) push({ op: "remove_limit", metric: l.metric }, l.id);
@@ -162,11 +171,13 @@ export function carryEdits(prev, next, ed) {
 
 /* ------------------------------------------------------------------ the slot */
 /** The slot in its place above the chat box. host() -> the chat box's bar. deps: { press(card) -> a promise of "" when
- *  it started, else of the one plain line that says why not; save({repair, ops}) -> a promise of {ok, line, rows} }.
+ *  it started, else of the one plain line that says why not; save({repair, ops}) -> a promise of {ok, line, rows};
+ *  part: {away(), show()} the plan's part, when a mesh has its place on screen }.
  *  Returns { show({card, part_reading}), turn(state), clear(), el(), card(), mode() }. */
 export function createLiveCard(host, deps) {
   let card = null, reading = null, folded = false, line = "", sending = false, working = false, saving = false;
   let ed = newEdits(), bad = new Map(), el = null;
+  const more = new Set();                                  // (the closed lines opened, and the places picked under one)
 
   /* what the slot shows now: one thing at a time */
   function mode() {
@@ -189,7 +200,7 @@ export function createLiveCard(host, deps) {
       : n ? (n === 1 ? "Fix one value" : `Fix ${n} values`) : changed.length ? "Changed" : go ? "Waits for Proceed" : card.missing_row ? "Waits for you" : "";
     const foot = n ? (n === 1 ? "One value can't work. Nothing was saved." : `${n} values can't work. Nothing was saved.`)
       : changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}, not saved`
-        : line || (card.missing_row && card.missing) || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
+        : line || (card.missing_row && card.missing) || card.note || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
     // (Save waits while Opus answers: that turn ends by putting its plan on the card - application/card_press)
     return { changed, go, word, foot, canSave: changed.length > 0 && !saving && !sending && !working };
   }
@@ -198,11 +209,12 @@ export function createLiveCard(host, deps) {
   const removeBtn = (id, what) => `<button type="button" class="lc-x" data-remove="${esc(id)}" aria-label="Remove ${esc(what)}">${X}</button>`;
   const why = (id) => (bad.has(id) ? `<p class="lc-why" role="alert">${esc(bad.get(id))}</p>` : "");
 
-  function numberField(id, now, unit, label, editable) {
+  function numberField(id, now, unit, label, editable, row = null) {
     if (!editable) return `<span class="lc-val">${esc(valueWords(now, unit))}</span>`;
     const shown = typeof now === "number" ? fmt(now) : String(now ?? "");
-    return `<span class="lc-num"><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-edit="${esc(id)}"`
-      + ` value="${esc(shown)}" aria-label="${esc(label)}">${unit ? `<span class="lc-unit">${esc(unit)}</span>` : ""}</span>`;
+    const text = !!row && !row.range;                      // (a name or a formula, not a number)
+    return `<span class="lc-num${text ? " lc-text" : ""}"><input type="text" inputmode="${text ? "text" : "decimal"}" autocomplete="off" spellcheck="false" data-edit="${esc(id)}"`
+      + ` value="${esc(shown)}"${row && row.value === null ? ` placeholder="Automatic"` : ""} aria-label="${esc(label)}">${unit ? `<span class="lc-unit">${esc(unit)}</span>` : ""}</span>`;
   }
 
   function choiceField(id, row, now, label) {
@@ -212,17 +224,35 @@ export function createLiveCard(host, deps) {
   }
 
   // (a stage is named on its first row only)
-  function settingRow(r, i, all) {
+  function settingRow(r, i, all, off = r.removable ? r.id : "") {
     const saved = (card.form.saved || {})[r.id], now = ed.edits.has(r.id) ? ed.edits.get(r.id) : saved;
     const place = r.place && r.place !== "Whole part" ? r.place : "";
     const label = `${r.label}${place ? ` · ${place}` : ""}`;
-    const field = r.allowed ? choiceField(r.id, r, now, label) : numberField(r.id, now, r.unit, label, r.editable);
+    const field = r.allowed ? choiceField(r.id, r, now, label) : numberField(r.id, now, r.unit, label, r.editable, r);
     return rowHtml(r.id, `<span class="lc-c1">${i && all[i - 1].stage === r.stage ? "" : esc(r.stage)}</span><span class="lc-c2">${esc(r.label)}</span>`
       + `<span class="lc-c3">${place ? `<span class="lc-place" title="${esc((r.where || []).join(", "))}">${esc(place)}</span>` : ""}`
       + `<span class="lc-was"></span>${field}${r.lengths_mm ? `<span class="lc-mm" data-mm="${esc(r.id)}"></span>` : ""}</span>`
-      + (r.removable ? removeBtn(r.id, label) : "<span></span>"), r.allowed ? choiceLabel(r, saved)
+      + (off ? removeBtn(off, label) : "<span></span>"), r.allowed ? choiceLabel(r, saved)
       : valueWords(saved, String(r.unit || "").length > 3 ? "" : r.unit));      // (a long unit is beside the field already)
   }
+
+  // everything else the plan holds: a closed line for each kind, its rows under it when it is opened (or changed)
+  function moreRows(d) {
+    const own = (i) => more.has(i.id) || i.rows.some((r) => ed.edits.has(r.id));
+    const items = [...d.items.filter((i) => !ed.removed.has(i.id)), ...(d.others || []).filter(own)];
+    const open = more.has(d.id) || items.some((i) => bad.has(i.id) || i.rows.some((r) => bad.has(r.id) || ed.edits.has(r.id)))
+      || d.items.some((i) => ed.removed.has(i.id));
+    const head = `<button type="button" class="lc-r lc-more" data-more="${esc(d.id)}" aria-expanded="${open}"><span class="lc-c1"></span>`
+      + `<span class="lc-c2">${esc(d.label)}</span><span class="lc-c3"><span class="lc-says-more" title="${esc(d.says)}">${open ? "" : esc(d.says)}</span></span>${CHEV}</button>`;
+    if (!open) return head;
+    return head + `<div class="lc-in">` + items.map((i) => {
+      const of = i.rows.length ? i.rows : [{ id: `${i.id}.`, label: i.place, value: "", editable: false }];
+      return of.map((r, n) => settingRow({ ...r, stage: "", place: n || !i.rows.length ? "" : i.place, where: i.where }, 0, of, n ? "" : i.removable ? i.id : "")).join("");
+    }).join("") + addOne(d, (d.others || []).filter((i) => !own(i))) + "</div>";
+  }
+
+  const addOne = (d, left) => (left.length ? `<span class="lc-add"><select data-add-one="${esc(d.id)}" aria-label="${esc(d.add)}"><option value="" selected>+ ${esc(d.add)}</option>`
+    + left.map((i) => `<option value="${esc(i.id)}">${esc(i.place || i.rows[0].label)}</option>`).join("") + "</select></span>" : "");
 
   // a distance in body lengths, said in mm beside it, for the way the flow runs on the card now
   function mmWords(r) {
@@ -277,7 +307,7 @@ export function createLiveCard(host, deps) {
       REPAIR[rp.choice || "direct"].label) + (note ? `<p class="lc-hint">${esc(note)}</p>` : ""));
     }
     rows.push(...(f.settings || []).filter((r) => !ed.removed.has(r.id)).map((r, i, all) => settingRow(r, i, all)
-      + (r.key === "mesher" && f.left_out ? `<p class="lc-hint lc-left">${esc(f.left_out)}</p>` : "")));
+      + (r.key === "mesher" && f.left_out ? `<p class="lc-hint lc-left">${esc(f.left_out)}</p>` : "")), ...(f.details || []).map(moreRows));
     out += section("Settings", `<div class="lc-r lc-colh"><span>Stage</span><span>Setting</span><span>Value</span><span></span></div>`,
       rows.join(""));
     // the limits, and + Add limit with the ones the card offers
@@ -308,11 +338,15 @@ export function createLiveCard(host, deps) {
     return out;
   }
 
+  // (a plan after a run: the run's mesh is where the part was, and the openings are changed on the part)
+  const partAway = () => card.kind === "plan" && !!card.form && !!deps.part && deps.part.away();
+
   function cardHtml() {
     const st = status(), sub = subLine(card);
     return `<div class="lc-top"><button type="button" class="lc-name" aria-expanded="${!folded}">`
       + `<span class="lc-title">${esc(card.title)}</span>${sub ? `<span class="lc-sub">· ${esc(sub)}</span>` : ""}</button>`
       + `<span class="lc-state" aria-live="polite">${esc(st.word)}</span>`
+      + `<button type="button" class="lc-link lc-part"${partAway() ? "" : " hidden"}>Show the part</button>`
       + `<button type="button" class="lc-min" aria-label="${folded ? "Open the card" : "Minimize the card"}" title="${folded ? "Open" : "Minimize"}">${CHEV}</button></div>`
       // minimized: one slim bar, so the chat above it can be read; a click anywhere on it opens the card again
       + (folded ? "" : `<div class="lc-body">${formHtml()}</div>`
@@ -340,6 +374,7 @@ export function createLiveCard(host, deps) {
     for (const m of el.querySelectorAll("[data-mm]"))
       m.textContent = mmWords((card.form.settings || []).find((x) => x.id === m.dataset.mm) || {});
     el.querySelector(".lc-state").textContent = st.word;
+    el.querySelector(".lc-part").hidden = !partAway();
     if (folded) return;                                    // (the bar alone: no line, no buttons)
     el.querySelector(".lc-says").textContent = st.foot;
     el.querySelector(".lc-save").disabled = !st.canSave;
@@ -368,7 +403,7 @@ export function createLiveCard(host, deps) {
     }
     // the field in hand keeps its caret across a draw
     const held = el.contains(document.activeElement) ? document.activeElement : null;
-    const key = held ? ["data-edit", "data-pick", "data-tick", "data-repair", "data-add-limit"].map((a) => held.hasAttribute(a)
+    const key = held ? ["data-more", "data-edit", "data-pick", "data-tick", "data-repair", "data-add-limit", "data-add-one"].map((a) => held.hasAttribute(a)
       ? `[${a}${held.getAttribute(a) ? `="${CSS.escape(held.getAttribute(a))}"` : ""}]` : "").find(Boolean)
       || (held.classList[0] ? `.${held.classList[0]}` : "") : "";
     const caret = held && typeof held.selectionStart === "number" ? [held.selectionStart, held.selectionEnd] : null;
@@ -412,7 +447,7 @@ export function createLiveCard(host, deps) {
     if (!card || !t || !t.dataset) return;
     const f = card.form || {};
     if (t.hasAttribute("data-pick")) {
-      const row = (f.settings || []).find((r) => r.id === t.dataset.pick);
+      const row = settingsOf(f).find((r) => r.id === t.dataset.pick);
       if (row && row.allowed && row.allowed[Number(t.value)]) ed.edits.set(row.id, row.allowed[Number(t.value)].value);
       bad.delete(t.dataset.pick);
     } else if (t.hasAttribute("data-tick")) {
@@ -420,6 +455,13 @@ export function createLiveCard(host, deps) {
       bad.delete(t.dataset.tick);
     } else if (t.hasAttribute("data-repair")) {
       ed.repair = REPAIR[t.value] ? t.value : null;
+    } else if (t.hasAttribute("data-add-one")) {
+      if (!t.value) return;
+      more.add(t.value);
+      draw();
+      const pick = el && el.querySelector(`[data-pick^="${CSS.escape(t.value)}."]`);
+      if (pick) pick.focus();
+      return;
     } else if (t.hasAttribute("data-add-limit")) {
       if (!t.value) return;
       ed.added.push({ metric: t.value, raw: "" });
@@ -444,6 +486,7 @@ export function createLiveCard(host, deps) {
   function onClick(ev) {
     const b = ev.target && ev.target.closest && ev.target.closest("button");
     if (!card || mode() !== "card") return;
+    if (b && b.classList.contains("lc-part")) { deps.part.show(); refresh(); return; }
     if (folded || (b && (b.classList.contains("lc-name") || b.classList.contains("lc-min")))) {
       folded = !folded;
       draw();
@@ -452,6 +495,12 @@ export function createLiveCard(host, deps) {
       return;
     }
     if (!b) return;
+    if (b.dataset.more) {
+      // (one with a change in it stays open: the change is in sight until it is saved)
+      if (b.getAttribute("aria-expanded") === "true") more.delete(b.dataset.more); else more.add(b.dataset.more);
+      draw();
+      return;
+    }
     if (b.dataset.remove) {
       const id = b.dataset.remove, i = ed.added.findIndex((a) => `limit:${a.metric}` === id);
       if (i >= 0) ed.added.splice(i, 1); else { ed.removed.add(id); ed.edits.delete(id); }
@@ -510,7 +559,7 @@ export function createLiveCard(host, deps) {
       // a push that comes late (an older revision of the same card) changes nothing
       if (next && card && next.id === card.id && Number(next.revision) < Number(card.revision)) { draw(); return; }
       const same = !!(next && card && next.id === card.id);
-      if (!same) { ed = newEdits(); bad = new Map(); line = ""; folded = false; }
+      if (!same) { ed = newEdits(); bad = new Map(); line = ""; folded = false; more.clear(); }
       else if (Number(next.revision) !== Number(card.revision)) {
         ed = carryEdits(card, next, ed);
         const ids = new Set(changedIds(next, ed));
@@ -531,6 +580,8 @@ export function createLiveCard(host, deps) {
       card = null; reading = null; line = ""; folded = false; sending = false; saving = false; ed = newEdits(); bad = new Map();
       draw();
     },
+    /** What is on the screen beside the card changed: only the way back to the part depends on it. */
+    look() { if (el && mode() === "card") el.querySelector(".lc-part").hidden = !partAway(); },
     el: () => el,
     card: () => card,
     mode,
@@ -553,7 +604,7 @@ export function recordOf(card, except = null) {
 /** THE SAME CARD IN THE CONVERSATION: the record of what was approved, closed, "Approved" at its right; or a card Opus
  *  shows with nothing to approve (a finished family's table), open. Its only button is the link to what it names.
  *  A card that waited or was replaced in the chat (before there was one slot) says nothing any more.
- *  deps.link(card) -> {text, open()} or null. */
+ *  deps.link(card, el) -> {text, open()} or null, asked each time it is drawn (el.lcDraw() draws it again). */
 export function drawRecord(el, card, deps = {}) {
   const approved = card.state === "approved";
   if (card.state === "waiting" || card.state === "replaced" || (card.buttons || []).includes("proceed")) {
@@ -562,23 +613,25 @@ export function drawRecord(el, card, deps = {}) {
   }
   if (approved && recordOf(card, el)) { el.classList.add("lc-gone"); return; }
   el.classList.remove("lc-gone");
-  const link = deps.link ? deps.link(card) : null;
+  const link = () => (deps.link ? deps.link(card, el) : null);
   el.classList.add("lc-record");
   if (approved) { el.dataset.cardState = "approved"; el.dataset.cardSays = says(card); }
   const choice = approved && card.repair && REPAIR[card.repair.choice] ? REPAIR[card.repair.choice].label : "";
   const paint = (open) => {
+    const at = link();
     el.classList.toggle("lc-open", open);
     el.innerHTML = `<div class="lc-bar">${headHtml(card, open, approved ? TICK : "")}`
       + (approved ? `<span class="lc-state">${choice ? `${esc(choice)} · ` : ""}Approved</span>` : "")
-      + (link ? `<button type="button" class="lc-link">${esc(link.text)}</button>` : "") + "</div>"
+      + (at ? `<button type="button" class="lc-link">${esc(at.text)}</button>` : "") + "</div>"
       + (open ? `<div class="lc-plan">${planHtml(card)}</div>` : "");
   };
   paint(!approved);
+  el.lcDraw = () => paint(el.classList.contains("lc-open"));
   el.onclick = (ev) => {
     const b = ev.target && ev.target.closest && ev.target.closest("button");
     if (!b) return;
     ev.stopPropagation();
-    if (b.classList.contains("lc-link")) link.open();
+    if (b.classList.contains("lc-link")) { const at = link(); if (at) at.open(); }
     else paint(!el.classList.contains("lc-open"));
   };
 }

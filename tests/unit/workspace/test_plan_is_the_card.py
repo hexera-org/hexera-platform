@@ -11,14 +11,17 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from tests.unit.engineer.recorded import Recorded, checker_passes, reply
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.api.v1 import chat_card
 from meshpipeline.application import card_part as CARD
+from meshpipeline.application import card_press as CP
 from meshpipeline.application import card_rule as CR
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import engineer_part
@@ -314,6 +317,113 @@ async def test_the_openings_opus_put_a_run_on_are_the_next_card_s_and_never_over
     assert [h["diameter_mm"] for h in shut] == [3.0]
 
 
+# -------------------------------------------------------------------------------- the next run, from the last one's card
+@pytest.fixture
+def run(chat, monkeypatch):
+    """The press's run as the database has it: go(status) makes the session hold it, going or over."""
+    from meshpipeline.persistence.repositories.job_repository import JobRepository
+
+    from .test_study_lead_proceed_route import JOB
+    now = {"status": ""}
+
+    async def job(self, db, job_id):
+        return SimpleNamespace(id=job_id, status=now["status"], final_result=None, started_at=1.0)
+    monkeypatch.setattr(JobRepository, "get_internal", job)
+
+    def go(status):
+        now["status"] = status
+        if status in ("queued", "running"):
+            chat.row.job_id = JOB
+        chat.live.jobs.clear()
+    return go
+
+
+async def _change(card):
+    return (await chat_card.change_card(SID, chat_card.ChangeIn(id=card["id"], revision=card["revision"]),
+                                        owner_id="alice", organization_id="")).card
+
+
+@pytest.mark.parametrize("ended", ["success", "failed", "cancelled"])
+async def test_after_a_run_its_card_and_the_openings_on_the_part_are_changed_for_the_next_one(chat, run, ended, tmp_path):
+    """The run's own card, once its run is over: Change makes the same plan wait again, with what the run put right on
+    the openings; an opening changed, added and taken away on the part and a row changed on the card are the next run."""
+    from meshpipeline.engineer.ws_tools import stage_inputs as SI
+    chat.check(_facts("internal"))
+    await chat.say(THROUGH, *through())
+    first = _ports(await chat.press())
+    run("running")
+    going = await chat.card()
+    assert going["state"] == "approved" and not going["can_change"]
+    with pytest.raises(HTTPException) as no:
+        await _change(going)
+    assert no.value.status_code == 409 and no.value.detail["message"] == CP.RUN_GOING
+    assert CR.front(str(SID))["state"] == CR.APPROVED and chat.row.job_id
+
+    run(ended)
+    over = await chat.card()
+    assert over["state"] == "approved" and over["can_change"]
+    said = len(chat.row.messages)
+    back = await _change(over)
+    assert back.state == "waiting" and back.id != over["id"] and back.can_approve and not back.can_change
+    assert back.form.saved == LiveCard.model_validate(over).form.saved
+    assert (await _change(over)).id == back.id                      # (a second click finds it back already)
+    assert chat.row.job_id is None and not chat.live.jobs and len(chat.row.messages) == said
+
+    # on the part: one taken away, one turned round, one added; on the card: a row
+    inlet, outlet = (next(p for p in first.values() if p["type"] == t) for t in ("inlet", "outlet"))
+    ids = {tuple(o["centroid_mm"]): o["id"] for o in _facts("internal")["openings"]}
+    SI.user_openings(str(SID), [
+        {"id": ids[tuple(inlet["near_mm"])], "gone": True}, {"id": ids[tuple(outlet["near_mm"])], "role": "inlet"},
+        {"id": 9, "role": "outlet", "add": {"shape": "circle", "centroid_mm": [0.0, 20.0, 60.0], "normal": [0, 1, 0],
+                                            "diameter_mm": 6.0}}], 0.001)
+    mesher = next(r for r in (await chat.card())["form"]["settings"] if r["key"] == "mesher")
+    other = next(a["value"] for a in mesher["allowed"] if a["value"] != mesher["value"])
+    await chat.save([{"op": "set", "key": "mesher", "value": other}])
+    ports = _ports(await chat.press())
+    from meshpipeline.engines import cfd_engineer as CE
+    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
+    (tmp_path / "run" / ENGINEER_DIR).mkdir(parents=True)
+    (tmp_path / "run" / ENGINEER_DIR / "session.json").write_text(json.dumps({"engine": mesher["value"]}))
+    assert CE.on_the_card(tmp_path / "run", {"session_id": str(SID), "purpose": "internal_cfd"}) == other
+    assert {tuple(p["near_mm"]): p["type"] for p in ports.values()} == {
+        tuple(outlet["near_mm"]): "inlet", (0.0, 20.0, 60.0): "outlet"}
+
+
+async def test_a_message_opus_was_stopped_on_is_said_before_the_card_starts_without_it(chat, monkeypatch):
+    """The user stopped Opus on their newest message: the card says it may not have it, a press that never saw that starts
+    nothing, and the user's Proceed on the card that says it starts it. A Save or a plan after it leaves nothing to say."""
+    chat.check(_facts("internal"))
+    await chat.say(THROUGH, *through())
+    assert (await chat.card())["note"] == ""
+    at = CR.front(str(SID))["at"]
+    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k2", "status": EC.STOPPED, "since": at + 5.0})
+    card = await chat.card()
+    assert card["note"] == CP.OPUS_STOPPED and card["can_approve"] and not card["missing"]
+    with pytest.raises(HTTPException) as no:
+        await chat.live.press()
+    assert no.value.detail["message"] == CP.OPUS_STOPPED and not chat.live.jobs
+    assert no.value.detail["card"]["note"] == CP.OPUS_STOPPED and CR.front(str(SID))["state"] == CR.WAITING
+    await chat_card.approve_card(SID, chat_card.PressIn(id=card["id"], revision=card["revision"], noted=True),
+                                 owner_id="alice", organization_id="", plan="free")
+    assert chat.live.jobs
+    # (nobody typed the stopped turn: nothing of the user's is missing)
+    from meshpipeline.application import chat_extras as CX
+    monkeypatch.setattr(CX, "unasked", lambda sid, key: {"key": key})
+    assert EC.stopped_on(str(SID)) == 0.0
+
+
+async def test_a_save_after_the_stopped_message_leaves_nothing_to_say(chat, monkeypatch):
+    chat.check(_facts("internal"))
+    await chat.say(THROUGH, *through())
+    at = CR.front(str(SID))["at"]
+    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k2", "status": EC.STOPPED, "since": at + 0.001})
+    assert (await chat.card())["note"] == CP.OPUS_STOPPED
+    row = next(r for r in (await chat.card())["form"]["settings"] if r["key"] == "part.opening")
+    got = await chat.save([{"op": "set", "key": "part.opening", "where": row["where"],
+                            "value": "outlet" if row["value"] == "inlet" else "inlet"}])
+    assert got.card.note == ""
+
+
 async def test_a_session_from_before_the_record_keeps_what_it_was_confirmed_with(chat):
     from meshpipeline.application import purpose_map as pm
     chat.check(_facts("external"))
@@ -337,3 +447,47 @@ async def test_the_older_intake_s_plan_is_never_what_opus_s_card_starts(chat):
     chat.row.intake_patches, chat.row.input_kind = [{"name": "inlet", "type": "inlet"}], "fluid-domain"
     is_around(await chat.card(), await chat.press())
     assert chat.row.intake_patches == [] and chat.row.input_kind == "body-surface"
+
+
+async def test_openings_the_tool_corrects_in_a_run_are_the_next_card_s_and_run_s(chat, run, tube, tmp_path):
+    """The run's own staging and Opus's fix_openings themselves, no part of them stood in for: the check measured the
+    far end in the wrong place, the run's fluid is not found there, Opus moves it, and the next card has it moved."""
+    import shutil
+
+    from tests._geometry_support import interpretation_ref, source_ref
+
+    from meshpipeline.agents.builder import attempt as A
+    from meshpipeline.contracts.geometry_source import MaterializedGeometry
+    from meshpipeline.contracts.geometry_units import LengthUnit
+    from meshpipeline.engineer.ws_tools import openings as O
+    far = [0.0, 0.0, LENGTH]
+    facts = _facts("internal")
+    facts["openings"][1]["centroid_mm"] = [0.0, 0.0, LENGTH + 400]
+    facts["holes"] = [{"shape": "circle", "diameter_mm": 2 * R_IN, "normal": [0, 0, 1], "centroid_mm": far}]
+    chat.check(facts)
+    await chat.say(THROUGH, *through())
+    payload = await chat.press()
+    run("running")
+    outlet = next(p["name"] for p in payload["patches"] if p["type"] == "outlet")
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    file = Path(shutil.copy(tube, tmp_path / "tube.step"))
+    ref = source_ref(filename=file.name, local_file=file)
+    geo = MaterializedGeometry(ref=ref, local_path=file, interpretation=interpretation_ref(
+        geometry_source_id=ref.source_id, unit=LengthUnit.millimetre))
+    state = {"purpose": payload["purpose"], "input_kind": payload["input_kind"], "intake_patches": payload["patches"],
+             "engine": "bodyfit", "flow_topology": "internal", "geometry": geo.to_state(), "engine_params": {}}
+    A._stage_surface(geo, ws, "bodyfit")
+    A._stage_declared(ws, geo, state, "bodyfit")
+    going = SimpleNamespace(base=str(ws), state=state, job_id="", staged_record="")
+    opus = SimpleNamespace(session_id=str(SID), t={"mode": "build"}, _route=lambda: going, _look_id=lambda *a: "L1")
+    got = await O.fix_openings(opus, {"change": [{"name": outlet, "at_mm": far}], "why": "the outlet is the open far end"})
+    got = got[0] if isinstance(got, tuple) else got
+    assert got["ok"], got
+
+    run("failed")
+    back = await _change(await chat.card())
+    rows = [(r.label, r.value) for r in back.form.settings if r.key == "part.opening"]
+    assert back.can_approve and sorted(v for _label, v in rows) == ["inlet", "outlet"], rows
+    after = _ports(await chat.press())
+    assert after[outlet]["near_mm"] == far and len(after) == 2

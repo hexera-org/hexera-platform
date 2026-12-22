@@ -183,7 +183,7 @@ export function onContext(fn) { _contextFns.add(fn); return () => _contextFns.de
 
 /* ------------------------------------------------------------------ the chat */
 
-// {press(context, tell), save(edits), card(), controlsHost()} from composer.js. No package sends words in the user's
+// {press(context, tell), save(edits), change(), part, card(), controlsHost()} from composer.js. No package sends words in the user's
 // name: a card's Proceed is a press (chat.press), never a typed "Proceed" (lead decision 1, wave 8)
 let _chat = null;
 const _turnFns = new Set();
@@ -200,6 +200,10 @@ export const chat = {
   /** The live card's Save: {repair, ops} - the user's edits, as the same card's next revision; a press waits for it.
    *  Resolves to {ok, line, rows} (rows: [{op, id, why}], each value that can't work, said on its own row). */
   save(edits) { return _chat && _chat.save ? _chat.save(edits || {}) : Promise.resolve({ ok: false, line: "That did not save. Save again.", rows: [] }); },
+  /** The started card's Change, once its run is over: the same plan waits again for the next run, its part on screen. */
+  change() { return _chat && _chat.change ? _chat.change() : Promise.resolve(); },
+  /** The part of the plan that waits: away() whether a mesh has its place on screen, show() brings it back. */
+  part: { away: () => !!(_chat && _chat.part && _chat.part.away()), show: () => { if (_chat && _chat.part) _chat.part.show(); } },
   /** What the slot above the chat box shows now: {card, part_reading} as the composer last had them. */
   card() { return _chat && _chat.card ? _chat.card() : { card: null, part_reading: null }; },
   /** fn() just before the composer sends a typed message. A notice only: it gets no words and cannot stop the send. */

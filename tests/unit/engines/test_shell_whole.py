@@ -41,7 +41,8 @@ def _lone(tmp_path, a) -> object:
 
 def test_a_surface_of_one_face_is_filled_over_its_own_edges(tmp_path):
     spot, _face_, mesh = _lone(tmp_path, {"how": "fill", "size_mm": 5.0, "why": "nothing else holds"})
-    assert "size_mm" in S.wrong({"how": "fill"}, spot)
+    assert "size_mm" in S.wrong({"how": "close"}, spot)
+    assert S.own({"how": "close", "size_mm": 5.0, "why": "x"}, spot)["size_mm"] == 5.0
     assert len(mesh.trias) == 2 * (50 + 30) / 5 - 2 and not len(mesh.quads)
     assert W._areas(mesh.xyz, mesh.trias).sum() == pytest.approx(1500.0)
     assert set(mesh.groups) == {"Mid_1", "Part_1"} and (mesh.wall == 2.0).all()
@@ -87,7 +88,7 @@ def test_a_part_with_no_mid_surface_is_meshed_from_its_metal_by_a_script(tmp_pat
     rec = R.run(tmp_path / "ws", _plate(tmp_path), mm_per_unit=1.0)
     assert rec["made"], rec.get("why")
     assert rec["quads"] >= 60 and rec["walls_mm"] == [2.0] and rec["parts"]
-    said = [t["came_back"] for t in asked[-1][1]]
+    said = [t["then"] for t in asked[-1][1]]
     assert "off the middle of its 2 mm wall" in said[0] and "walls are missing" in said[1]
     assert "not inside the metal" in said[2] and "no surface of its own" in said[3]
     assert [f["how"] for f in rec["spots"]] == ["script"] * 5

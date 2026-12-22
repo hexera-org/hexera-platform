@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pytest
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer.routes import hexcore_spot as SC
 from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
 from meshpipeline.engines.bodyfit import hexcore as HX
@@ -149,6 +150,53 @@ def test_each_stage_is_named(case, entry, stage, core_ok, kind):
     assert got is None and rec["spot"]["kind"] == kind and rec["spot"]["why"] and len(calls) == (1 if core_ok else 0)
 
 
+def _silent(ws, spec, surface):
+    """A route whose step was stopped for its silence, before its fill had started or in the middle of it."""
+    record: dict = {"routes": [], "surface": {"triangles": 1}}
+
+    def route(_ws, route, _spec, **_k):
+        if surface is not None:
+            SF.note_fill_surface(ws, *surface, {})
+        return {"route": route, "why": "The cell fill made no progress for 5 minutes, so this route was stopped",
+                "stopped": "stall"}
+
+    def prepare():
+        record["hexcore"] = {"ok": False, "why": HX.WHY_RULE}
+    assert SF.run(ws, spec, record, route_fn=route, prepare=prepare, bashrc="", threads=1, log_lines=[]) is None
+    return record["spot"]
+
+
+def test_a_fill_that_went_silent_reaches_opus_as_a_fill_with_a_place(case):
+    # 22 Dec, the live manifold: a filler that says nothing had no place and no kind of its own - only "quiet"
+    root, ws, scene = case
+    V, T, _tri = _box()
+    near = V * 0.5 + [12.0, 12.0, 48.3]              # a second box, 0.3 mm over the first one's top
+    far = (V - 24.0) * 6.0 + 24.0                    # and the box round the air
+    spot = _silent(ws, dict(PLAN), (np.vstack([far, V, near]), np.vstack([T, T + len(V), T + 2 * len(V)])))
+    assert spot["kind"] == "fill" and spot["suspected"] and "5 minutes" in spot["why"]
+    at = np.asarray(spot["at_mm"])
+    assert len(at) and (np.abs(at[:, 2] - 48.15) < 1.0).any()          # where the two walls all but touch
+    assert SC.say(root / "builds" / "b1", spot, scene)["places_known"]
+    # a step that went silent before its fill is what it was: a quiet step, and no place is made up
+    assert _silent(ws, dict(PLAN), None)["kind"] == "quiet"
+
+
+def test_layers_gmsh_grew_broken_are_built_by_columns_after_a_fix(case):
+    _root, ws, _scene = case
+    spec = {**PLAN, SF.DRIVEN: True, SF.RESUME: True,
+            SF.FIXES: [{"id": "C1", "how": "layers", "count": 0, "places": [[0, 0, 0, 1.0, 0.5]]}]}
+    (ws / SF.KEPT).write_text("{}")
+    assert SF._collapse(ws, spec) == "A2"
+    (ws / SF.KEPT).write_text(json.dumps({SF.GROWN_BROKEN: True}))
+    assert SF._collapse(ws, spec) == "P"
+
+
+def test_broken_cells_are_said_to_be_in_the_layers_or_in_the_fill():
+    said = SC.words({"kind": "cells", "why": "the mesh has open cells", "in_the_layers": 52, "in_the_fill": 1,
+                     "places": [], "spots": 13})
+    assert "52 of the broken ones in the wall layers, which no other filler changes, 1 in the fill" in said
+
+
 def test_the_next_build_goes_on_from_the_wall_and_the_cubes(case):
     root, ws, scene = case
     _run(ws, dict(PLAN), {"why": "gmsh stopped: HXT 3D mesh failed"}, {"fill_threads": 1})
@@ -181,13 +229,13 @@ def test_the_engineer_alone_leaves_the_cubes_or_changes_the_filler(case):
         assert calls == [want]
 
 
-def test_a_fix_is_checked_and_no_progress_is_counted():
+def test_a_fix_is_checked_and_the_same_stop_is_known():
     assert not SC.problems({"how": "layers", "count": 0}) and SC.problems({"how": "layers"})
     assert SC.problems({"how": "layers", "count": 1, "height": 0.5}) and SC.problems({"how": "finer_cells"})
     assert SC.problems({"how": "fill_with", "fill": "magic"}) and SC.problems({"how": "layers", "count": 0, "at_mm": [[1]]})
     a = {"kind": "fill", "faces": ["F1"], "count": 4}
-    assert SC.no_progress([a, a, a]) == 2 and SC.no_progress([a, {**a, "count": 2}]) == 0
-    assert SC.no_progress([a, {**a, "faces": ["F2"]}]) == 0
+    assert FX.same_stop(a, a) and not FX.same_stop(a, {**a, "count": 2})
+    assert not FX.same_stop(a, {**a, "faces": ["F2"]})
 
 
 @pytest.mark.skipif(not picture_jail.available()[0], reason="no jail on this machine")
@@ -196,7 +244,10 @@ def test_a_script_sets_the_heights_there(case):
     spot = _spot(root, scene)
     spot["all_mm"] = spot["at_mm"]
     rows, why = SC.script_rows("HEIGHTS = [[*p, 5.0, 0.25] for p in SPOT['at_mm']] if len(NODES) else []", ws, spot)
-    assert not why and rows == [[24.0, 24.0, 0.0, 5.0, 0.25]]
+    assert not why and rows == {"HEIGHTS": [[24.0, 24.0, 0.0, 5.0, 0.25]], "SIZES": []}
+    rows, why = SC.script_rows("SIZES = [[*p, 5.0, 0.7] for p in SPOT['at_mm']]", ws, spot)
+    assert not why and rows["SIZES"] == [[24.0, 24.0, 0.0, 5.0, 0.7]] and not rows["HEIGHTS"]
+    assert SC.script_rows("pass", ws, spot)[1]
     assert SC.script_rows("HEIGHTS = [[0, 0, 0, 1, 7]]", ws, spot)[1]
     assert "stopped" in SC.script_rows("raise ValueError('no')", ws, spot)[1]
 

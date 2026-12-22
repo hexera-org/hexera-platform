@@ -935,9 +935,9 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
         plan["sharp_edges"] = False
     if cmd.get("edge_scale"):
         plan["edge_scale"] = float(cmd["edge_scale"])
-    if cmd.get("cubes"):
-        # INT-tmp22, ASKED BY THE ENGINEER: cubes in the passages with room for them (internal_run.cubes_inside)
-        plan["internal_cubes"] = True
+    if cmd.get("cubes") is not None:
+        # INT-tmp22, THE ENGINEER'S CHOICE: hexahedra in the passages with room for them (internal_run.cubes_inside), or none
+        plan["internal_cubes"] = bool(cmd["cubes"])
     if fluid.get("spaces"):
         # INS-53 / LAD-cfd-25: separate spaces, each with its own inlet and outlet - meshed one by one, side by side
         plan["spaces"] = fluid["spaces"]

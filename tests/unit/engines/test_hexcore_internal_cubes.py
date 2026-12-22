@@ -36,9 +36,9 @@ def test_the_narrow_words_say_the_width_and_what_cubes_need():
         assert not any(t in w.lower() for t in ("gmsh", "snappy", "openfoam", "int-tmp"))
 
 
-def test_the_switch_is_off_unless_the_plan_turns_it_on():
-    assert HX.INTERNAL_CUBES is False
-    assert not HX.internal_cubes_on({})
+def test_hexahedra_are_the_way_inside_unless_the_plan_turns_them_off():
+    assert HX.INTERNAL_CUBES is True
+    assert HX.internal_cubes_on({})
     assert HX.internal_cubes_on({"internal_cubes": True})
     assert not HX.internal_cubes_on({"internal_cubes": False})
 

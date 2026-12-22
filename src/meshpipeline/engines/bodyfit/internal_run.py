@@ -654,7 +654,8 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
     timing["surface_s"] = surf.get("seconds")
     if rc_s == 0 and on_hand is None and (again := R.same_mesh(ws, spec, record, surf)):
         return again
-    if rc_s == 0 and on_hand is None and gate_changed_wall(surf):
+    if rc_s == 0 and on_hand is None and not driven and gate_changed_wall(surf):
+        # (Opus drives: a wall no filler can fill stops the fill itself, with its place - not a trial fill before each)
         # CFDREQ-61: a wall the gate pass made finer that no 3D filler can fill goes back to the plan's sizes (147264:
         # HXT, Delaunay and the frontal filler all stopped on the finer wall, the planned one filled)
         rc_s, surf = _undo_gate_if_unfillable(ws, spec, surf, record, threads=threads)

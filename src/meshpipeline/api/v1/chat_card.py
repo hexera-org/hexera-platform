@@ -42,6 +42,13 @@ class PressIn(BaseModel):
     """The card the user saw when they pressed: its id and its revision."""
     id: str = Field(min_length=1, max_length=64)
     revision: int = Field(ge=1)
+    noted: bool = False            # the card's note was on screen
+
+
+class ChangeIn(BaseModel):
+    """The started card to change for the next run: its id and its revision."""
+    id: str = Field(min_length=1, max_length=64)
+    revision: int = Field(ge=1)
 
 
 class RepairIn(BaseModel):
@@ -53,7 +60,7 @@ class RepairIn(BaseModel):
 
 class SaveIn(BaseModel):
     """The card's Save: the user's edits as ops against the card and revision they saw (application/card_form: set,
-    add_limit, remove_limit, add_local_size, remove_local_size, tick_output)."""
+    add_limit, remove_limit, add_local_size, remove_local_size, set_detail, remove_detail, tick_output)."""
     id: str = Field(min_length=1, max_length=64)
     revision: int = Field(ge=1)
     ops: list[dict[str, Any]] = Field(min_length=1, max_length=40)
@@ -96,13 +103,31 @@ async def approve_card(session_id: uuid.UUID, body: PressIn, owner_id: str = Dep
     from meshpipeline.application import card_press as CP
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
     got = await CP.press(session_id, owner_id, body.id, body.revision, organization_id=organization_id,
-                         plan=plan if isinstance(plan, str) else "", session_repo=SessionRepository(),
+                         plan=plan if isinstance(plan, str) else "", noted=body.noted,
+                         session_repo=SessionRepository(),
                          db_factory=get_db, send_change=_pressed_change)
     if not got.found:
         raise HTTPException(404, "Session not found")
     if not got.ok:
         raise HTTPException(409, {"message": got.reply, "card": got.card})
     return PressOut(card=got.card, reply=got.reply, job_id=got.job_id, study_id=got.study_id, change_of=got.change_of)
+
+
+@router.post("/card/{session_id}/change", response_model=CardOut,
+             description="A started card's Change, once its run is over: the same plan waits again as a new card, to be "
+                         "changed on the card and on the part for the next run. Starts nothing. 409 with the reason and "
+                         "the card as it is now while the run is going or when the card is no longer the one in front.")
+async def change_card(session_id: uuid.UUID, body: ChangeIn, owner_id: str = Depends(owner_dep),
+                      organization_id: str = Depends(org_dep)) -> CardOut:
+    from meshpipeline.application import card_press as CP
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    got = await CP.change_again(session_id, owner_id, body.id, body.revision, organization_id=organization_id,
+                                session_repo=SessionRepository(), db_factory=get_db)
+    if not got.found:
+        raise HTTPException(404, "Session not found")
+    if not got.ok:
+        raise HTTPException(409, {"message": got.reply, "card": got.card})
+    return await _out(session_id, got.card)
 
 
 @router.post("/card/{session_id}/repair", response_model=CardOut,

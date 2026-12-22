@@ -34,6 +34,8 @@ from meshpipeline.engines.bodyfit.solvability import check_solvability  # noqa: 
 from meshpipeline.engines.bodyfit.staging import stage_cad
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.mesher_stage import note as note_stage
+from meshpipeline.engines.signs_of_life import FILE as LIFE
+from meshpipeline.engines.signs_of_life import note_silence
 from meshpipeline.render.review_artifacts import build_review_msh  # noqa: F401
 from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
 
@@ -121,7 +123,7 @@ STAGE_KIND = {"surface": "cad_surface", "isurface": "cad_surface", "icore": "cad
 INNER_WATCHED = {"wrap": "_wrap"}
 #: INT-tmp48: the OpenFOAM tools by what they do (a tool with no measured healthy log gets the longest window,
 #: progress_watch "mesher"), and the step in plain words for the user's sentence
-FOAM_KIND = {"snappyHexMesh": ("layers", "wall layer growth")}
+FOAM_KIND = {"snappyHexMesh": ("cubes", "cutting of the cubes")}
 FOAM_PLAIN = {"gmshToFoam": "conversion of the mesh", "mergeMeshes": "joining of the meshes",
               "stitchMesh": "joining of the cubes and the tetrahedra", "blockMesh": "cube block",
               "subsetMesh": "cut of the cubes", "decomposePar": "split of the mesh across the cores",
@@ -273,7 +275,8 @@ def stage_outputs(ws: Path, stage: str) -> list[Path]:
     """INT-tmp48: what a native stage writes as it goes (its tokens beside its log lines): its mesh file, its record
     and the polyMesh a layer route writes itself."""
     inner = [ws / INNER_WATCHED[stage]] if stage in INNER_WATCHED else []      # the inner program's log and skins
-    return [ws / f"bodyfit_{stage}.msh", ws / f"bodyfit_{stage}.json", ws / "constant" / "polyMesh", *inner]
+    return [ws / f"bodyfit_{stage}.msh", ws / f"bodyfit_{stage}.json", ws / "constant" / "polyMesh", ws / LIFE,
+            *inner]
 
 
 def _stage(ws: Path, stage: str, *, threads: int, extra: tuple[str, ...] = (), module: str = MODULE,
@@ -293,6 +296,9 @@ def _stage(ws: Path, stage: str, *, threads: int, extra: tuple[str, ...] = (), m
                     env=scrubbed_subprocess_env({"OMP_NUM_THREADS": str(threads)}), log_path=ws / LOG_FILE,
                     outputs=stage_outputs(ws, stage), window_s=PW.LONGEST_WINDOW_S if inner else window_s,
                     idle=not inner)
+    quiet = float(getattr(proc, "quiet_s", 0.0)), str(getattr(proc, "quiet_after", ""))
+    logger.info("[bodyfit] stage %s ended; its longest silence was %.0f s (after: %s)", stage, *quiet)
+    note_silence(ws, stage, *quiet)
     try:
         rec = json.loads((ws / f"bodyfit_{stage}.json").read_text())
     except (OSError, ValueError):

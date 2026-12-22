@@ -397,10 +397,14 @@ def kept_ahead(extract_s: float, budget_s: float) -> str:
     return ""
 
 
-def _build_kept(step, out: Path, mm_per_unit: float, requirements: dict | None, record: dict, target: dict | None):
+def _build_kept(step, out: Path, mm_per_unit: float, requirements: dict | None, record: dict, target: dict | None,
+                budget_s: float | None = None):
+    """The attempt itself, in its child: its meshes planned to end inside `budget_s` from now, as its watch holds it."""
     from meshpipeline.engines import mixed_run as mr
     from meshpipeline.engines import shell_spot as SPOT
+    from meshpipeline.engines.gmsh import shell_adapter as sa
 
+    sa.OWN_END[0] = None if budget_s is None else time.time() + float(budget_s)
     SPOT.begin(None)        # (a second try beside the shell: Opus is asked about the shell alone)
     sub: dict = {}
     joined = mr.build(step, out, mm_per_unit=mm_per_unit, rec=sub, requirements=requirements, record=record,
@@ -763,7 +767,8 @@ def _kept_start(ws: Path, out: Path, step, record: dict, rec: dict, *, mm_per_un
         import functools
 
         # a partial of a module function, so it can be handed to a clean process (MIXED-28)
-        h = _fork(functools.partial(_build_kept, step, own, mm_per_unit, requirements, record, target))
+        h = _fork(functools.partial(_build_kept, step, own, mm_per_unit, requirements, record, target,
+                                    budget))
     except Exception as exc:  # noqa: BLE001 - the shell is still made, without its thick regions, said
         _kept_not(rec, exc)
         return None

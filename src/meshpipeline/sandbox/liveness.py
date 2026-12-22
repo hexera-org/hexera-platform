@@ -19,6 +19,7 @@ simply absent and the output sign works as before.
 from __future__ import annotations
 
 import os
+import signal
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -133,6 +134,16 @@ def descendants(root_pid: int) -> list[int]:
         out.append(pid)
         stack.extend(children.get(pid, ()))
     return out
+
+
+def end_tree(root_pid: int) -> None:
+    """End `root_pid` and every process below it, one by one: for a child that is not the leader of a group of its own
+    (a group kill would take its caller with it)."""
+    for pid in (*descendants(root_pid), int(root_pid)):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            pass
 
 
 def sample_tree(root_pid: int, *, exclude: Iterable[int] = ()) -> TreeSample | None:
