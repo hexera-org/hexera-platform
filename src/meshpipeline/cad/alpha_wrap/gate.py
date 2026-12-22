@@ -536,7 +536,7 @@ def checks(V: np.ndarray, F: np.ndarray, *, several: bool = False) -> dict:
     # WALL-tmp37: a triangle folded flat onto its neighbour, or a needle - the filler stops on them as on a crossing,
     # and neither crossing test sees them (vehicle, 5 Dec: 7 places, the fill failed 3 of 3)
     from meshpipeline.cad.alpha_wrap import folds as FO
-    fo = FO.census(V, F) if len(F) else {"flat_folds": 0, "needles": 0, "fold_spots": []}
+    fo: dict = FO.census(V, F) if len(F) else {"flat_folds": 0, "needles": 0, "fold_spots": []}
     sound = op == 0 and sh == 0 and count_ok and inward == 0 and float(vol.sum()) > 0 and len(c) == 0
     return {
             # WALL-join1: closed, one way out, no crossing - only flat folds or needles may keep it from passing

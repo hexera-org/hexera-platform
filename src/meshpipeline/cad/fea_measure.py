@@ -31,6 +31,7 @@ from __future__ import annotations
 import logging
 import math
 import time
+from typing import Any
 
 import numpy as np
 
@@ -809,6 +810,7 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
     notes: list[str] = []
     pairs = pairs if pairs is not None else ff.edge_pairs(s)
     complete = True
+    thick: dict[str, Any]
     if not walls:
         # SURF-19: a sheet has no wall to measure through (a shell's thickness is the shell's own): no rays are cast
         thick = {"per_label": {}, "min": None, "rays": 0}
@@ -913,6 +915,7 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
                         else ff.components(len(s.tris), pairs.tri_a, pairs.tri_b))
             tri_order = np.argsort(s.label, kind="stable")
             label_start = np.searchsorted(s.label[tri_order], np.arange(len(s.names) + 1))
+        assert body_tri is not None and tri_order is not None and label_start is not None  # set just above
         mine = np.concatenate([tri_order[label_start[k]:label_start[k + 1]] for k in sorted(labels)
                                if 0 <= int(k) < len(s.names)] or [np.zeros(0, dtype=np.int64)])
         if not len(mine):

@@ -7002,7 +7002,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         return {"walls": [[names[pairs[i].a], names[pairs[i].b]] for i in which],
                 "cad_faces": sorted({names[k] for i in which for k in (pairs[i].a, pairs[i].b)}),
                 "parts": sorted({body_names[body_of[k]] for k in ks}),
-                "at_mm": [[round(float(v) * mm, 4) for v in 0.5 * sum(_box(faces[k]))] for k in ks],
+                "at_mm": [[round(float(v) * mm, 4) for v in 0.5 * np.add(*_box(faces[k]))] for k in ks],
                 "area_mm2": round(_area(faces[ks[0]]) * mm * mm, 4) if ks else None,
                 "wall_mm": [round(float(pairs[i].thickness), 4) for i in which]}
 
@@ -7017,9 +7017,9 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         lost: list = []
         made_mids = fork_map(make_mid, walled, what="mid-faces", n_workers=1 if _PLACED[0] else None, failed=lost)
         if lost:
-            for _i, exc in lost:
-                if isinstance(exc, OutOfBudget):
-                    raise exc
+            for _i, err in lost:
+                if isinstance(err, OutOfBudget):
+                    raise err
             raise WallsFailed(f"the mid-face of {len(lost)} wall(s) could not be made ({_join_failure(lost[0][1])})",
                               walls_at([i for i, _exc in lost])) from lost[0][1]
         _at(None)
@@ -7858,7 +7858,8 @@ class _Quiet:
 
     def __init__(self, path: str, limit_s: float, quiet: bool):
         self.path, self.limit, self.quiet = path, float(limit_s), quiet
-        self.since, self.seen = time.monotonic(), None
+        self.since = time.monotonic()
+        self.seen: int | None = None
 
     def over(self) -> bool:
         if self.quiet:
@@ -8001,6 +8002,7 @@ def run_warm(entry: str, kwargs: dict, deadline_s: float, *, quiet: bool = False
     beat = os.path.join(tmp, "beat")
     with open(args, "w") as fh:
         json.dump({**kwargs, "_import_path": [p for p in sys.path if p], "_beat": beat}, fh)
+    assert proc.stdin is not None                       # (started with stdin=PIPE)
     try:
         proc.stdin.write(f"{args}\t{res}\n")
         proc.stdin.flush()

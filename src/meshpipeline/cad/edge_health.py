@@ -324,8 +324,10 @@ def with_check_places(payload: dict, validity: Mapping | None, skip: Iterable[st
     Pure."""
     skip = frozenset(str(c) for c in skip)
     spots: list[dict] = []
-    scale = payload.get("place_scale")
-    if not isinstance(scale, (int, float)) or not math.isfinite(scale) or scale <= 0:
+    raw_scale = payload.get("place_scale")
+    scale = (float(raw_scale) if isinstance(raw_scale, (int, float)) and math.isfinite(raw_scale) and raw_scale > 0
+             else 0.0)
+    if scale <= 0:
         validity = None                                   # the places cannot be put in metres: none drawn
     for r in (validity or {}).get("reasons") or ():
         if not isinstance(r, Mapping) or str(r.get("code") or "") in DRAWN_AS_EDGES | skip:

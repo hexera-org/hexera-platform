@@ -587,7 +587,7 @@ def record(shape, *, mm_per_unit: float, names: list[str] | None = None) -> dict
     diag = float(np.linalg.norm(hi - lo)) or 1.0
     vols = [_props(s, True) for s in parts]
     total = sum(v for v, _c in vols) or 1.0
-    out_parts = []
+    out_parts: list[dict[str, Any]] = []
     for p, (s, (v, c)) in enumerate(zip(parts, vols, strict=True), start=1):
         a, b = _box(s)
         name = readable_body_name((names or [])[p - 1] if names and p - 1 < len(names) else "")
@@ -622,8 +622,8 @@ def record(shape, *, mm_per_unit: float, names: list[str] | None = None) -> dict
     rec["free_parts"] = [p["id"] for p in out_parts if p["id"] not in joined]
     if rec["free_parts"]:
         one = len(rec["free_parts"]) == 1
-        said = _said_parts(rec["free_parts"], {q["id"]: q.get("name") or "" for q in out_parts})
-        notes.append(f"{said} touch{'es' if one else ''} no other part: in the mesh "
+        who = _said_parts(rec["free_parts"], {q["id"]: q.get("name") or "" for q in out_parts})
+        notes.append(f"{who} touch{'es' if one else ''} no other part: in the mesh "
                      f"{'it is a separate piece' if one else 'each is a separate piece'}, held only by the supports "
                      "you set in your solver.")
     n_over = sum(1 for i in interfaces if i["kind"] == "overlap")
@@ -901,8 +901,8 @@ def stage(shape, connection: str, out_dir: Path | str, *, names: list[str] | Non
     free = [part_id(p) for p in range(1, len(parts) + 1) if part_id(p) not in joined]
     if free:
         one = len(free) == 1
-        said = _said_parts(free, {part_id(p): name_of(p) for p in range(1, len(parts) + 1)})
-        notes.append(f"{said} touch{'es' if one else ''} no other part{' it is joined to' if off else ''}: "
+        who = _said_parts(free, {part_id(p): name_of(p) for p in range(1, len(parts) + 1)})
+        notes.append(f"{who} touch{'es' if one else ''} no other part{' it is joined to' if off else ''}: "
                      f"in the mesh {'it is a separate piece' if one else 'each is a separate piece'}, held only by "
                      "the supports you set in your solver.")
     over = [i for i in interfaces if i["kind"] == "overlap"]

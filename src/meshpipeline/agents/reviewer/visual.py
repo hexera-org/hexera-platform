@@ -10,7 +10,7 @@ import os
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import meshpipeline.agents.reviewer.settings as rcfg
 from meshpipeline.agents.reviewer.context import build_review_prompt
@@ -872,7 +872,8 @@ def is_blank_picture(image_b64: str) -> bool:
         from PIL import Image
         im = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
         im.load()
-        lo, hi = im.convert("L").getextrema()
+        # a single-band ("L") image's extrema are one (min, max) pair, never the per-band tuple of tuples
+        lo, hi = cast("tuple[float, float]", im.convert("L").getextrema())
         return int(hi) - int(lo) <= BLANK_SPREAD
     except Exception:  # noqa: BLE001 - not an image we can read: kept
         return False
@@ -885,7 +886,7 @@ def compact_picture(image_b64: str) -> str:
     import io
     try:
         from PIL import Image
-        im = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
+        im: Image.Image = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
         im.load()
         im = im.convert("RGB")
         out = ""
@@ -918,7 +919,7 @@ def compact_user_picture(image_b64: str) -> str:
         return image_b64
     try:
         from PIL import Image
-        im = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
+        im: Image.Image = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
         im.load()
         im = im.convert("RGBA")
         out = ""

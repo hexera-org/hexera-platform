@@ -214,8 +214,8 @@ def _admission_message(rejection, engine: str, purpose: str, dim: str) -> str:
                 if any_server else f" No implemented engine can mesh {_vocab.to_display(_vocab.PURPOSE, purpose)} yet.")
     elif rejection.code == "dimensionality_unsupported":
         any_supporter = any(
-            (get_spec(n).input_contract and dim in get_spec(n).input_contract.dimensionalities)
-            for n in engine_names())
+            ic is not None and dim in ic.dimensionalities
+            for ic in (get_spec(n).input_contract for n in engine_names()))
         msg += (" To proceed, change the engine or the dimensionality; an implemented engine meshes "
                 "this dimensionality."
                 if any_supporter else f" No implemented engine meshes {dim} yet.")

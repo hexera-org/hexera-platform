@@ -89,7 +89,7 @@ def weld_measured(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
     open edges and adds no edge shared by more than two triangles."""
     pts = np.asarray(tris, dtype=float).reshape(-1, 3)
     if not len(pts):
-        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
+        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64), {"cracks_closed": 0, "reach": 0.0}
     info = {"cracks_closed": 0, "reach": 0.0}
     xyz, inverse = np.unique(pts, axis=0, return_inverse=True)
     f = _no_degenerate(np.asarray(inverse, dtype=np.int64).reshape(-1, 3))
