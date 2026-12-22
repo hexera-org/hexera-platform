@@ -194,7 +194,7 @@ asks for a shell or mid-surface mesh: then choose "shell" and their words go to 
 A CFD JOB (the header says CFD: the air round a body, an OpenFOAM case on the hex core - hexahedra filling the air, \
 prism layers on the body's wall, a thin band of tetrahedra between): settle in the plan, from the user's words or \
 as your stated proposal, the fluid and its speed, the wall treatment (wall functions, a first-cell y+ estimate of about 30-100, or \
-a resolved wall, a y+ estimate of about 1), the flow direction (set_flow), the wall cell size, the layers and a refinement box \
+a resolved wall, a y+ estimate of about 1), the flow direction (set_flow), the far field round a body (set_domain, so the user sees it on the card and can change it), the wall cell size, the layers and a refinement box \
 where the flow needs one (a wake behind the body). Work out the first layer height from y+, the speed, the fluid and \
 the body's length (a flat-plate estimate) and say it as a target. The engines connected for this job are the ones \
 look_engines marks connected, each with what it does with anything left unset; a typed engine is the user's and \

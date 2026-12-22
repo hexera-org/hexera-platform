@@ -224,6 +224,9 @@ def install_adapters() -> None:
     # where a waiting check stands in its queue, for the console's line ("queued behind 2 other checks")
     from meshpipeline.adapters.pipeline_execution.geometry_running import queue_state as _geometry_queue_state
     geometry_check.set_queue_reader(_geometry_queue_state)
+    # the user stops a part's reading: its tasks at work are ended on the worker that has them
+    from meshpipeline.adapters.pipeline_execution.stop_reading import stop_reading as _stop_reading
+    geometry_check.set_reading_stopper(_stop_reading)
     # NOTE-17: the face map the check kept, for a run to re-check the faces the user picked (cad/face_map)
     from meshpipeline.application.face_pick import current as _face_map_of
     geometry_check.set_face_map_reader(_face_map_of)

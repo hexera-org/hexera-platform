@@ -145,9 +145,47 @@ def test_a_flow_mesh_form_has_its_layers_its_cells_said_and_its_downloads():
     assert _row(form, "elements.kind")["editable"] is False         # (a flow mesh's shapes come with its engine)
     from meshpipeline.engineer.controls import QUALITY_LIMITS
     assert [c["metric"] for c in form["limit_choices"]] == [*QUALITY_LIMITS, "elements"]
-    assert all(o["ticked"] and not o["editable"] for o in form["outputs"]) and form["outputs"]
+    assert all(o["ticked"] and o["editable"] for o in form["outputs"]) and form["outputs"]
     assert {c["value"] for c in _row(form, "mesher")["allowed"]} == {
         n for n, e in CAT.ENGINES.items() if "cfd" in e["purposes"]}
+
+
+def test_the_flow_the_far_field_and_the_files_of_a_cfd_plan_are_changed_on_the_card(live, tmp_path):
+    """Areen, 22 Dec: the direction and the far field were greyed boxes on the part's panel, and the files' ticks took no
+    click. They are the card's own rows, saved and built like the rest."""
+    from meshpipeline.engines import cfd_exports as CX
+    user = {"from": "user", "quote": "2.5 mm"}
+    s = _record([{"id": "C1", "op": "flow", "direction": "-x", "sources": {"direction": user}},
+                 {"id": "C2", "op": "domain", "upstream": 10, "downstream": 20, "unit": "lengths",
+                  "sources": {"upstream": user, "downstream": user}},
+                 {"id": "C3", "op": "ground", "up": "+z", "on": True, "sources": {"up": user}}], engine="bodyfit")
+    form = CF.plan_form(s, purpose="cfd")
+    CardForm.model_validate(form)
+    assert [(r["key"], r["value"], r["unit"]) for r in form["settings"][1:]] == [
+        ("flow.direction", "-x", ""), ("domain.upstream", 10, "body lengths"),
+        ("domain.downstream", 20, "body lengths"), ("ground", True, "")]
+    _new, _said, ops = CF.edit_form(form, [
+        {"op": "set", "key": "flow.direction", "value": "+x"}, {"op": "set", "key": "domain.downstream", "value": 15},
+        {"op": "set", "key": "ground", "value": False},
+        {"op": "tick_output", "format": "export_fluent", "ticked": False}], kind="plan")
+    rec = Record(s, "cfd")
+    for op in ops:
+        for what, c in CF.actions(s, op, "cs_1"):
+            assert what == "add"
+            s["card_changes"] = {"cs_1": {}}
+            assert not rec._checker().review(c)[0], (c, rec._checker().review(c))
+            CF._remove(s, c["op"], None)
+            s["controls"].append(c)
+    after = CF.plan_form(s, purpose="cfd")
+    assert {r["key"]: r["value"] for r in after["settings"][1:]} == {
+        "flow.direction": "+x", "domain.upstream": 10, "domain.downstream": 15, "ground": False}
+    assert [(o["format"], o["ticked"]) for o in after["outputs"]] == [
+        ("export_openfoam_case", True), ("export_fluent", False), ("export_ensight", True)]
+    # the build leaves that file out, and a later build that wants it again makes it
+    CX.ask(tmp_path, s["controls"])
+    assert CX.skipped(tmp_path) == {CX.FLUENT_ZIP}
+    CX.ask(tmp_path, [])
+    assert CX.skipped(tmp_path) == set()
 
 
 def test_the_shell_route_shows_its_mesher_alone():

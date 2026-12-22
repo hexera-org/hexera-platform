@@ -405,6 +405,9 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
    *  proposal. Failed: the naming gave up, or never answered - the measuring step's labels stand (the chat's live
    *  line offers the naming again). Positions and sizes are the code's and do not move. */
   function update(d2) {
+    try { followCheck(d2); } finally { if (d2 && opusPart) chatOnly(form, true); }     // (its facts, said as they now are)
+  }
+  function followCheck(d2) {
     if (!d2) return;
     if (typeof d2.opus === "boolean" && d2.opus !== opusPart) { opusPart = d2.opus; chatOnly(form, opusPart); }
     if (scene && d2.preview !== "running") scene.loadHealth();    // VIEW-1: stored with the full reading
