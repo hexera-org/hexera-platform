@@ -344,7 +344,7 @@ async def _change(card):
 
 
 @pytest.mark.parametrize("ended", ["success", "failed", "cancelled"])
-async def test_after_a_run_its_card_and_the_openings_on_the_part_are_changed_for_the_next_one(chat, run, ended, tmp_path):
+async def test_after_a_run_its_card_and_the_openings_on_the_part_are_changed_for_the_next_one(chat, run, ended, monkeypatch):
     """The run's own card, once its run is over: Change makes the same plan wait again, with what the run put right on
     the openings; an opening changed, added and taken away on the part and a row changed on the card are the next run."""
     from meshpipeline.engineer.ws_tools import stage_inputs as SI
@@ -380,11 +380,10 @@ async def test_after_a_run_its_card_and_the_openings_on_the_part_are_changed_for
     other = next(a["value"] for a in mesher["allowed"] if a["value"] != mesher["value"])
     await chat.save([{"op": "set", "key": "mesher", "value": other}])
     ports = _ports(await chat.press())
+    from meshpipeline.engineer import record as REC
     from meshpipeline.engines import cfd_engineer as CE
-    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
-    (tmp_path / "run" / ENGINEER_DIR).mkdir(parents=True)
-    (tmp_path / "run" / ENGINEER_DIR / "session.json").write_text(json.dumps({"engine": mesher["value"]}))
-    assert CE.on_the_card(tmp_path / "run", {"session_id": str(SID), "purpose": "internal_cfd"}) == other
+    monkeypatch.setattr(REC, "read_session", lambda sid, into, **_k: {"engine": mesher["value"]})
+    assert CE.card_engine(str(SID), {"purpose": "internal_cfd"}) == other
     assert {tuple(p["near_mm"]): p["type"] for p in ports.values()} == {
         tuple(outlet["near_mm"]): "inlet", (0.0, 20.0, 60.0): "outlet"}
 
