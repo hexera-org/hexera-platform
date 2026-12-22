@@ -78,6 +78,7 @@ run_unit() { # group shard n split wave arms cap wave_type split_name
     -v $T/code:/w:ro -v $T/splits:/eval/splits:ro \
     -v $T/inputs:/eval/inputs:ro -v $out:/eval/out -v $T/ledger:/eval/ledger -w /w -e PYTHONPATH=/w/src \
     -e CRS_V4_PANEL_THREADS=${PANEL_THREADS:-1} \
+    ${PRODUCT_TIMEOUT_S:+-e CRS_PRODUCT_TIMEOUT_S=$PRODUCT_TIMEOUT_S} \
     -e CRS_V5_EVENT_LOG=/eval/out/events.jsonl -e CRS_V5_RUN_ID=$wid -e CRS_V5_SHARD=$group-$shard/$n \
     -e CRS_V5_VM=$VM_NAME -e CRS_V5_COMMIT=$COMMIT \
     --label crs_run_id=$wid --label crs_shard=$group-$shard --label crs_vm=$VM_NAME \
