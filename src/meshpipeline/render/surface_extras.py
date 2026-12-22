@@ -439,7 +439,7 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
             for n, ids in wall_ids.items():
                 heights[n] = h[at:at + len(ids)]
                 at += len(ids)
-            _put(fields, "first_layer_mm", {n: v * k_mm for n, v in heights.items()}, "mm")
+            _put(fields, "first_layer_mm", {n: v * k_mm for n, v in heights.items()}, unit="mm")
             PS.add(fields, "first_layer_mm", h, scale=k_mm, noun="wall face", where="wall")
             if visc and visc > 0:
                 yp = {n: y_plus_of_height(v * k_mm * 1e-3, visc) for n, v in heights.items()}

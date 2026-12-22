@@ -145,16 +145,18 @@ def _save_session(session_id: str, state: dict[str, Any]) -> None:
 
 
 # ------------------------------------------------------------------------------------------------------- words
+#: millimetres, as the labels below say it
+MM = "mm"
 #: how the card and the turn input name a field (contract 8.3 Field labels); a key not here is said from its own name
 LABELS = {
     "cells": ("Cells", ""), "nodes": ("Nodes", ""), "worst_shape": ("Worst shape", ""),
-    "under_floor": ("Elements under the floor", ""), "base_size_mm": ("Base size", "mm"), "growth": ("Growth", ""),
-    "layers": ("Layers", ""), "first_layer_mm": ("First layer", "mm"), "size_min_mm": ("Smallest element", "mm"),
-    "size_median_mm": ("Median element", "mm"), "size_max_mm": ("Largest element", "mm"),
+    "under_floor": ("Elements under the floor", ""), "base_size_mm": ("Base size", MM), "growth": ("Growth", ""),
+    "layers": ("Layers", ""), "first_layer_mm": ("First layer", MM), "size_min_mm": ("Smallest element", MM),
+    "size_median_mm": ("Median element", MM), "size_max_mm": ("Largest element", MM),
     "layer_cover_pct": ("Layer cover", "%"), "y_plus_est_max": ("y+ estimate", ""),
-    "cad_gap_max_mm": ("Distance to the CAD", "mm"), "cells_across_min": ("Cells across thin walls", ""),
+    "cad_gap_max_mm": ("Distance to the CAD", MM), "cells_across_min": ("Cells across thin walls", ""),
 }
-_UNITS = (("_mm", "mm"), ("_pct", "%"), ("_s", "s"), ("_deg", "°"))
+_UNITS = (("_mm", MM), ("_pct", "%"), ("_s", "s"), ("_deg", "°"))
 _OP_WORDS = {"<=": "≤", ">=": "≥", "<": "<", ">": ">", "==": "="}
 
 

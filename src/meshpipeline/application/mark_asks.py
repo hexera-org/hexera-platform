@@ -59,6 +59,8 @@ METRICS = {
 
 _UNITS_MM = {"mm": 1.0, "millimet": 1.0, "cm": 10.0, "centimet": 10.0, "m": 1000.0, "met": 1000.0, "um": 1e-3,
              "µm": 1e-3, "micron": 1e-3, "in": 25.4, "inch": 25.4, '"': 25.4}
+#: unit keys matched only as the whole word, never as a prefix of a longer one
+_WHOLE_WORD_ONLY = frozenset({"m", "in"})
 _NUM = r"(\d+(?:[.,]\d+)?)"
 _SIZE = re.compile(_NUM + r"\s*(mm|millimet\w*|cm|centimet\w*|µm|um|micron\w*|inch(?:es)?|in\b|m\b|met(?:er|re)s?\b)",
                    re.I)
@@ -199,7 +201,7 @@ def _mm(value: str, unit: str) -> float | None:
         return None
     u = unit.lower().rstrip("s")
     for key, k in _UNITS_MM.items():
-        if u == key or u.startswith(key) and key not in ("m", "in"):
+        if u == key or u.startswith(key) and key not in _WHOLE_WORD_ONLY:
             return v * k
     return None
 

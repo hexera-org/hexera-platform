@@ -1982,13 +1982,13 @@ def _fine(job: dict[str, Any]) -> None:
     import gmsh
     import numpy as np
     from OCP.BRep import BRep_Builder, BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS, TopoDS_Shape
 
+    from meshpipeline.cad.occ_box import incremental_mesh
     from meshpipeline.engineer import gmsh_facts as GF
 
     out = Path(job["out"])
@@ -2007,7 +2007,7 @@ def _fine(job: dict[str, Any]) -> None:
         BRepTools.Read_s(shape, str(brep), BRep_Builder())
     finally:
         brep.unlink(missing_ok=True)
-    BRepMesh_IncrementalMesh(shape, diag * FINE_SAG, False, 2.0 * np.pi / FINE_POINTS_PER_CIRCLE, True)
+    incremental_mesh(shape, diag * FINE_SAG, 2.0 * np.pi / FINE_POINTS_PER_CIRCLE, parallel=True)
     X: list[Any] = []
     T: list[Any] = []
     at = 0

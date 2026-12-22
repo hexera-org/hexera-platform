@@ -50,10 +50,11 @@ _KINDS = {4: ("CTETRA", 4), 7: ("CPYRAM", 5)}
 def _frame_extents(solid, origin, e1, e2, d, defl: float) -> list[tuple[object, np.ndarray, np.ndarray]]:
     """(face, lowest corner, highest corner) of every face in the frame (e1, e2, d) from `origin`."""
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
-    BRepMesh_IncrementalMesh(solid, float(defl), False, 0.3, False)
+    from meshpipeline.cad.occ_box import incremental_mesh
+
+    incremental_mesh(solid, float(defl), 0.3, parallel=False)
     out = []
     for f in pp.faces_of(solid):
         loc = TopLoc_Location()

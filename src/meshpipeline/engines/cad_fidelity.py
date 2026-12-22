@@ -570,14 +570,15 @@ def brep_volume(path: Path) -> float | None:
 
 def _brep_drawn(shape, deflection: float) -> Surface:
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
+
+    from meshpipeline.cad.occ_box import incremental_mesh
     BRepTools.Clean_s(shape)              # a triangulation stored in the file is never taken for this one
-    BRepMesh_IncrementalMesh(shape, float(deflection), False, BREP_ANGLE, True)
+    incremental_mesh(shape, float(deflection), BREP_ANGLE, parallel=True)
     pts, tris, off = [], [], 0
     ex = TopExp_Explorer(shape, TopAbs_FACE)
     while ex.More():

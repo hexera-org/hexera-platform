@@ -3868,10 +3868,11 @@ def _skin_triangle_boxes(solid, deflection: float) -> np.ndarray | None:
     each grown by THICK_RUN_GROW deflections and its face's tolerance. None when a face has no box."""
     from OCP.BRep import BRep_Tool
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+
+    from meshpipeline.cad.occ_box import incremental_mesh
 
     copy = BRepBuilderAPI_Copy(solid, True, False).Shape()
-    BRepMesh_IncrementalMesh(copy, deflection, False, 0.5, False)
+    incremental_mesh(copy, deflection, 0.5, parallel=False)
     boxes = []
     for f in _faces(copy):
         grow = THICK_RUN_GROW * deflection + BRep_Tool.Tolerance_s(f)
