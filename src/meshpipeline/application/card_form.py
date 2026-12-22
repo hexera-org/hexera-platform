@@ -281,7 +281,9 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
     """The files the build writes: the FEA route's decks and mesh always, an extra solver file when ticked; a flow mesh's
     downloads. None known for any other route."""
     from pathlib import Path
-    if engine == "gmsh":
+
+    from meshpipeline.engines.registry import builds_fea_solid
+    if builds_fea_solid(engine):
         from meshpipeline.engineer.controls import EXPORT_FORMATS, EXPORTS_BUILT
         from meshpipeline.engines.bucket_files import DECKS, FEA_MESH
         fixed = [Path(f).suffix.lstrip(".") for f in (*DECKS, FEA_MESH)]

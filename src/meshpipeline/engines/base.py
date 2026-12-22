@@ -446,6 +446,10 @@ class EngineSpec:
     #: refuses a rework that breaks this before a rebuild is spent (registry.engines_reworking_a_kept_base). Empty =
     #: the session checks nothing first; the route itself says why a rework cannot run.
     reworks_kept_base_for: tuple[str, ...] = ()
+    #: THE ENGINEER'S FEA SOLID ROUTE: this engine's engineer route builds the tetrahedral structural solid with the FEA
+    #: sizer - its solver decks are fixed downloads, a mesh family count-tests and scales its automatic sizes on it, and
+    #: its last-resort tools and rework cell room apply (registry.builds_fea_solid). False = none of these.
+    fea_solid_route: bool = False
 
     def forms_for(self, flow: str) -> tuple[str, ...] | None:
         """The geometry forms this bundle consumes for `flow`, or None when it is not designed

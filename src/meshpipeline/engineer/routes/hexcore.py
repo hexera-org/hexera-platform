@@ -63,13 +63,15 @@ def plan_state(state: Any) -> dict[str, Any]:
     return out
 
 
-def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bodyfit") -> dict[str, Any]:
+def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str | None = None) -> dict[str, Any]:
     """One planned case meshed by `engine` where the CFD mesher runs: the mesh machine when the run has one (a pass of
     its own, and off its wall to a bigger machine as the platform's driver does), else here (the lab, the tests) - by
-    the mesh image's own local runner."""
+    the mesh image's own local runner. No `engine`: the hex core's own case, run here by its runner alone."""
     from meshpipeline.contracts.mesh_execution import mesh_executor_bound, note_native_pass
+    own = engine is None
+    engine = engine or HexCore.name
     if not mesh_executor_bound():
-        if engine == "bodyfit":
+        if own:
             from meshpipeline.engines.bodyfit.runner import _run_bodyfit_local
             return dict(_run_bodyfit_local(ws) or {})
         from meshpipeline.contracts.native_time import wall_for
@@ -532,9 +534,9 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                                     "within": list(c.get("within") or [])}
                 done("the formula, sampled (the hex core takes no formula itself)")
         elif op == "domain":
-            far = c.get("far_cell_mm")
-            if far:
-                plan["far_m"] = max(float(far) * m, float(plan.get("wall_m") or 0.0))
+            far_cell = c.get("far_cell_mm")
+            if far_cell:
+                plan["far_m"] = max(float(far_cell) * m, float(plan.get("wall_m") or 0.0))
             words, split_ok = _domain_words(plan, c), True
             if c.get("split_box"):
                 split_ok = bool(plan.get("box_patches"))
@@ -1216,7 +1218,7 @@ def _plan(job: dict[str, Any]) -> None:
             return
         sides = {k: v for k, v in (dom or {}).items() if k in ("upstream", "downstream", "sides", "top", "bottom")
                  and v}
-        if sides:
+        if sides and dom is not None:
             # THE ENGINEER'S BOX: its margins in the planner's unit (the body's length along the flow), then planned
             # again so the box, the wake and the estimate all follow
             ruler = float(plan.get("ruler_m") or 0.0)
@@ -1301,7 +1303,7 @@ def _write_marks(plan: dict[str, Any], scene_npz: Path, scene: dict[str, Any] | 
             pts = CP._samples(t, h)
         return np.round(pts, 9).tolist()
     taken: set[str] = set()
-    marks = []
+    marks: list[dict[str, Any]] = []
     for s in reversed(asks):
         faces = [f for f in s["faces"] if f not in taken]
         taken.update(faces)
@@ -2019,8 +2021,9 @@ def build_choices(out: Path, q: dict[str, Any]) -> dict[str, Any]:
         native = json.loads((out / "native.json").read_text()).get("bodyfit") or {}
     except (OSError, ValueError, AttributeError):
         native = {}
-    bf = q.get("bodyfit") if isinstance(q.get("bodyfit"), dict) else {}
-    pick = native.get("pick") if isinstance(native.get("pick"), dict) else {}
+    bf_got, pick_got = q.get("bodyfit"), native.get("pick")
+    bf: dict[str, Any] = bf_got if isinstance(bf_got, dict) else {}
+    pick: dict[str, Any] = pick_got if isinstance(pick_got, dict) else {}
     told: dict[str, Any] = {}
     route = pick.get("route") or bf.get("route")
     if route:
