@@ -103,6 +103,8 @@ def fix_solid(solid) -> tuple[Any, int]:
 #: HOW THE CAD IS READ, and what Opus may change after a build failed (Areen, 21 Dec: "yes build both"): the exact scale
 #: to millimetres or gmsh's own; the mesher's preparation (short edges merged, zero-thickness skins left out) or the
 #: part as drawn; the parts joined into one conformal model or each on its own; OpenCascade's healing or not
+#: the reading's `scaling` that leaves the unit to gmsh's own (a way of reading the CAD, not an engine choice)
+GMSH_SCALING = "gmsh"
 READING: dict[str, Any] = {"scaling": "exact", "prepare": True, "bond": True, "heal": False}
 
 

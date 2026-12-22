@@ -392,8 +392,9 @@ def _under_floor(rec: dict[str, Any]) -> int | None:
     if q.get("under_limit") is not None:
         return int(q["under_limit"])
     rows = [m.get("under_floor") for m in rec.get("final_check") or [] if isinstance(m, dict)]
-    if rows and all(r is not None for r in rows):
-        return int(sum(int(r) for r in rows))
+    counted = [r for r in rows if r is not None]
+    if rows and len(counted) == len(rows):
+        return int(sum(int(r) for r in counted))
     return 0 if rec.get("final_check") == [] else None
 
 
@@ -424,9 +425,9 @@ def _check_miss(misses: list[dict[str, Any]]) -> float:
     total = 0.0
     for m in misses or []:
         try:
-            got, floor = float(m.get("measured")), float(m.get("floor"))
+            got, floor = float(m["measured"]), float(m["floor"])
             gap = (floor - got) / abs(floor) if floor else 1.0
-        except (TypeError, ValueError):
+        except (KeyError, TypeError, ValueError):   # (a missing number reads as no number)
             gap = 1.0
         total += max(0.01, min(1.0, gap))
     return round(total, 4)
@@ -653,7 +654,7 @@ class EngineerSession:
     # ------------------------------------------------------------------------------------------------------ setup
     def _route(self, engine: str | None = None):
         route = self.routes.get(engine or self.s["engine"])
-        if hasattr(route, "reading"):
+        if route is not None and hasattr(route, "reading"):
             route.reading = dict(self.s.get("reading") or {})
         return route
 
@@ -1025,7 +1026,8 @@ class EngineerSession:
         self._chat_from = len(self.s["chat"])
         if notes:
             # the messages sent during the last run are this turn's input: already in the chat, said as they were
-            shown, urls = [], []
+            shown: list[str] = []
+            urls: list[str] = []
             self.take_in(notes, "next build")
         else:
             t_pics = time.monotonic()
@@ -1824,7 +1826,8 @@ class EngineerSession:
                    for b in self.s["builds"].values())
 
     def _last_resort_blocked(self) -> str:
-        if self.s["engine"] != "gmsh":
+        from meshpipeline.engines.registry import builds_fea_solid
+        if not builds_fea_solid(self.s["engine"]):
             return "this is for the FEA solid route on gmsh"
         if not self._failed_build():
             return "no build of this part has failed or left inverted elements: build with the commands first"
@@ -1934,8 +1937,8 @@ class EngineerSession:
         why = str(res.error or "it failed and gave no reason")
         fix = next((c for c in controls[-1:] if c.get("asked") and c.get("base")), None)
         was = self._spot_of(fix["base"]) if fix else None
-        if was is not None and self._spot_of(bid) is None and not any(r.get("done") for r in res.applied or []
-                                                                      if r.get("id") == fix["id"]):
+        if fix is not None and was is not None and self._spot_of(bid) is None \
+                and not any(r.get("done") for r in res.applied or [] if r.get("id") == fix["id"]):
             FX.write(self.dir / "builds" / bid, {**was, "kind": "fix", "why": why})
         if fix and (self._spot_of(bid) or {}).get("kind") == "fix":
             self.s["controls"] = [c for c in self.s["controls"] if c.get("id") != fix["id"]]
@@ -2603,7 +2606,8 @@ class EngineerSession:
         most cells the build may have, so a local change is sized to fit, said (19 Dec lab plate: a 0.05 mm re-mesh
         asked gmsh for millions of elements on a 2,365-cell level and hung 20 minutes). The commands kept in the record
         are as Opus set them."""
-        if route is not None and str(getattr(route, "name", "")) != "gmsh":
+        from meshpipeline.engines.registry import builds_fea_solid
+        if route is not None and not builds_fea_solid(getattr(route, "name", "")):
             return controls
         most = self.most_cells()
         return [dict(c, args={**(c.get("args") or {}), "most_elements": most}) if c.get("op") == "rework" else c
@@ -2628,7 +2632,7 @@ class EngineerSession:
         new, old = off(rec), off(best)
         if new is None or old is None or new <= band or new <= old:
             return []
-        n = int((rec.get("numbers") or {}).get("elements"))
+        n = int((rec.get("numbers") or {}).get("elements") or 0)
         return [f"{n:,} cells, more than {band:.1%} off this family level's planned {int(planned):,}: "
                 "it would break the family's step. Report the fix instead; the lead puts it on every level"]
 
@@ -2663,7 +2667,7 @@ class EngineerSession:
             return False
         n_new = (rec.get("numbers") or {}).get("elements")
         n_old = (best.get("numbers") or {}).get("elements")
-        return bool(n_new and n_old) and float(n_new) <= float(n_old) * WORKER_FIX_CELL_ROOM
+        return bool(n_new and n_old and float(n_new) <= float(n_old) * WORKER_FIX_CELL_ROOM)
 
     async def _t_build(self, a, out):
         if not self.t["echo"]:
@@ -3265,7 +3269,8 @@ class EngineerSession:
         asked for too when the user, the card or the plan had set it."""
         b = self.s["builds"].get(str(bid or "")) or {}
         verdicts, measured, review = b.get("verdicts") or {}, b.get("measured") or {}, b.get("review") or {}
-        notes = review.get("notes") if isinstance(review.get("notes"), dict) else {}
+        notes_got = review.get("notes")
+        notes: dict[str, Any] = notes_got if isinstance(notes_got, dict) else {}
         lines = [ln for ln in self.t.get("lines") or [] if isinstance(ln, dict) and ln.get("id")]
         rows = [{"id": ln["id"], "what": str(ln.get("says") or ln["id"]), "asked": ACC.bar_words(ln),
                  "built": ACC.number_words(ln, measured.get(ln["id"])), "note": str(notes.get(ln["id"]) or "").strip(),

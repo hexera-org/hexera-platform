@@ -134,6 +134,13 @@ def engines_producing_topology(topo: str) -> list[str]:
     return _impl(ENGINE_CATALOG, topo)
 
 
+def builds_fea_solid(name: object) -> bool:
+    """Whether `name` is an engine whose engineer route builds the FEA solid (EngineSpec.fea_solid_route); False for
+    any name that is not an engine (a shell route, an empty name)."""
+    spec = ENGINE_CATALOG.get(str(name or ""))
+    return bool(spec is not None and spec.fea_solid_route)
+
+
 def engines_reworking_a_kept_base(purpose: str) -> list[str]:
     """The engines that rework an area inside the mesh they already built for this purpose
     (EngineSpec.reworks_kept_base_for)."""
