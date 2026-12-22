@@ -537,7 +537,8 @@ def render_image(scene, basis: dict[str, Any], *, mesh=None, highlight: list[str
             m = np.isin(c, list(hl_edges))
             cv.lines(a[m], b[m], EDGE_HIGHLIGHT, 3, tol * 3)
     # highlighted faces outlined (and ringed when small) so they show at any zoom; one not seen from here is said
-    seen_hl, hidden_hl = [], []
+    seen_hl: list[str] = []
+    hidden_hl: list[str] = []
     for s in sorted(hl_faces):
         (seen_hl if _outline(cv, {s}) else hidden_hl).append(f"F{s}")
     if hl_faces:
@@ -593,7 +594,7 @@ AXES = {"x": 0, "y": 1, "z": 2}
 
 
 def section_faces(points: np.ndarray, cells: list[np.ndarray], axis: int, at: float, *,
-                  keep_above: bool = False) -> dict[str, np.ndarray]:
+                  keep_above: bool = False) -> dict[str, Any]:
     """THE CUT THE USER SEES IN THE VIEWER (apps/console/public/static/js/viewer/section_volume.js), for any cell kinds: every cell whose centre
     is on the kept side of the plane stays whole; drawn are the faces of kept cells not shared with another kept cell -
     the part's skin, and the plane's own faces made of real element faces (`cut`). Faces come as triangles (a quad as

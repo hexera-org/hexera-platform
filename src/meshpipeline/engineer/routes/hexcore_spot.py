@@ -44,7 +44,7 @@ def problems(c: dict[str, Any]) -> list[str]:
         if not (isinstance(p, (list, tuple)) and len(p) == 3 and all(isinstance(v, (int, float)) for v in p)):
             out.append("at_mm: places as [x, y, z] in mm")
             break
-    if num("reach_mm") is not None and num("reach_mm") <= 0:
+    if (reach := num("reach_mm")) is not None and reach <= 0:
         out.append("reach_mm: above 0")
     if how == "layers":
         n, h = num("count"), num("height")

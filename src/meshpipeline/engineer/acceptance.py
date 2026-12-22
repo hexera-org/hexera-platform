@@ -241,7 +241,8 @@ def gap_tolerance(lines: list[dict[str, Any]]) -> tuple[float, str] | None:
                 return float(ln["at_most"]), str(ln.get("id"))
             if ln.get("target") is not None:
                 t = float(ln["target"])
-                tol = float(ln.get("tolerance_abs") if ln.get("tolerance_abs") is not None
+                tol_abs = ln.get("tolerance_abs")
+                tol = float(tol_abs if tol_abs is not None
                             else t * float(ln.get("tolerance_pct") or 0.0) / 100.0)
                 return t + tol, str(ln.get("id"))
         except (TypeError, ValueError):

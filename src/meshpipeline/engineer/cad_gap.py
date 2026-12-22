@@ -134,8 +134,10 @@ def nearest(points: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarra
     cid, sub, d2 = ref(0), ref(0), ref(0.0)
     out, which = np.empty(len(places)), np.empty(len(places), np.int64)
     for k, p in enumerate(places.tolist()):
-        find.FindClosestPoint(p, near, cell, cid, sub, d2)
-        out[k], which[k] = float(d2), int(cid)
+        # (vtk's stubs type these out-parameters as plain int/float and give `reference` no __float__; at run
+        # time vtk fills each reference and float() reads it)
+        find.FindClosestPoint(p, near, cell, cid, sub, d2)  # type: ignore[call-overload]
+        out[k], which[k] = float(d2), int(cid)  # type: ignore[arg-type]
     back = back.reshape(-1)
     return np.sqrt(out)[back], which[back]
 

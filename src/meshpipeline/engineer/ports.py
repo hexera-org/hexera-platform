@@ -23,8 +23,7 @@ def router_engineer(job_id: str = "", user_id: str = "") -> ModelPort:
     from meshpipeline.contracts import model_inference as llm
 
     async def call(messages: list[dict[str, Any]], tools: list[dict[str, Any]], effort: str = "") -> ModelRoundResult:
-        return await llm.call_planner_model(messages, tools=tools, job_id=job_id, user_id=user_id,
-                                            **({"effort": effort} if effort else {}))
+        return await llm.call_planner_model(messages, tools=tools, job_id=job_id, user_id=user_id, effort=effort)
 
     return call
 

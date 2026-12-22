@@ -92,7 +92,7 @@ def _gather(session, need_tris: bool = True) -> dict[str, Any]:
             tris = None if f is None else read_stl_triangles(f)
         if tris is None:
             return {"refused": "the part check kept no surface of the part to look at"}
-    lk = p.get("leaks") if isinstance(p.get("leaks"), dict) else {}
+    lk = leaks if isinstance((leaks := p.get("leaks")), dict) else {}
     close = 0.0 if lk.get("off") else float(lk.get("close_up_to_mm") or 0.0) / 1000.0
     return {"tris": tris, "openings": [o for o in p.get("openings") or [] if o.get("centroid_mm")], "holes": holes,
             "patches": _patches_of(p), "input_kind": str(p.get("input_kind") or ""), "close": close}
@@ -201,7 +201,7 @@ async def test_openings(session, args: dict[str, Any]) -> Any:
     return got, await asyncio.to_thread(_at_picture, g, got)
 
 
-test_openings.__test__ = False       # type: ignore[attr-defined]  # (not one of pytest's)
+test_openings.__test__ = False       # (not one of pytest's)
 
 
 def changed(g: dict[str, Any], args: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], str]:

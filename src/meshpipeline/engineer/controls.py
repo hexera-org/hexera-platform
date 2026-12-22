@@ -293,8 +293,8 @@ class Checker:
                 add(self.places(c.get("where"), "where"))
             for key in ("points_per_circle", "elements_through_thickness"):
                 if c.get(key) is not None:
-                    v = _num(c.get(key))
-                    if v is None or v < 1:
+                    count = _num(c.get(key))
+                    if count is None or count < 1:
                         add(f"{key} must be 1 or more")
                     else:
                         add(self.source(c, key))
@@ -457,8 +457,8 @@ class Checker:
                 add("unit: mm, or lengths (the body's length along the flow)")
             keys = [k for k in DOMAIN_SIDES if c.get(k) is not None]
             for k in keys:
-                v = _num(c.get(k))
-                if v is None or v <= 0:
+                side = _num(c.get(k))
+                if side is None or side <= 0:
                     add(f"{k} must be above 0")
                 else:
                     add(self.source(c, k))

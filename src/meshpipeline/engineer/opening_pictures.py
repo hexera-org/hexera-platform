@@ -105,7 +105,8 @@ def best_cut(marks: list[dict[str, Any]], box: list[float]) -> tuple[np.ndarray,
 
 
 def _sides(marks, box) -> list[str]:
-    left, out = [_unit(m.get("normal") or [0, 0, 1]) for m in marks], []
+    left = [_unit(m.get("normal") or [0, 0, 1]) for m in marks]
+    out: list[str] = []
     names = ["iso", "iso_back", *[n for n in NAMED_VIEWS if n not in ("iso", "iso_back")]]
     while len(out) < SIDES:
         seen = {n: sum(float(d @ _unit(NAMED_VIEWS[n][0])) > 0.25 for d in left) for n in names if n not in out}
@@ -159,7 +160,8 @@ def pictures(tris_mm, marks: list[dict[str, Any]], *, cut: dict[str, Any] | None
     box = [*X.min(axis=0), *X.max(axis=0)]
     diag = float(np.linalg.norm(np.subtract(box[3:], box[:3]))) or 1.0
     P0, P1 = _feature_lines(T)
-    out, info = [], []
+    out: list[bytes] = []
+    info: list[dict[str, Any]] = []
     for name in _sides(marks, box) if sides else []:
         img, seen = _draw(T, marks, view_basis(named_camera(name, box), box), diag, (P0, P1))
         out.append(img)
