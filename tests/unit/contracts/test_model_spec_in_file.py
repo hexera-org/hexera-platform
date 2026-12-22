@@ -10,7 +10,7 @@ import pytest
 from meshpipeline.agents.intake import brief_reader as BR
 from meshpipeline.agents.intake import model_spec_reader as R
 from meshpipeline.contracts import model_spec as MS
-from meshpipeline.contracts import spec_card as CARD
+from meshpipeline.contracts import spec_file as FILE  # where in_file and not_in_file read DECK_WRITTEN
 from meshpipeline.engines import body_treatment as BT
 
 
@@ -30,12 +30,12 @@ def _row(rows, key):
 
 @pytest.fixture
 def nothing_written(monkeypatch):
-    monkeypatch.setattr(CARD, "DECK_WRITTEN", frozenset())
+    monkeypatch.setattr(FILE, "DECK_WRITTEN", frozenset())
 
 
 @pytest.fixture
 def all_written(monkeypatch):
-    monkeypatch.setattr(CARD, "DECK_WRITTEN", frozenset({"bolts", "contact", "supports", "gravity", "forces", "loads", "analysis", "materials"}))
+    monkeypatch.setattr(FILE, "DECK_WRITTEN", frozenset({"bolts", "contact", "supports", "gravity", "forces", "loads", "analysis", "materials"}))
 
 
 def test_deck_rows_are_not_applied_while_the_file_holds_the_mesh_only(nothing_written):
