@@ -43,8 +43,10 @@ _EDGES = np.array([[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]])
 
 def node_sizes(xyz: np.ndarray, tets: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(each node's size, smoothed over its neighbours once; the unique edges as node pairs)."""
-    e = np.unique(np.sort(np.asarray(tets, dtype=np.int64)[:, _EDGES].reshape(-1, 2), axis=1), axis=0)
     n = len(xyz)
+    ends = np.asarray(tets, dtype=np.int64)[:, _EDGES].reshape(-1, 2)
+    k = np.unique(ends.min(axis=1) * n + ends.max(axis=1))      # (one number an edge: rows sorted whole took 12 s)
+    e = np.column_stack([k // max(n, 1), k % max(n, 1)])
     length = np.linalg.norm(xyz[e[:, 0]] - xyz[e[:, 1]], axis=1)
     count = np.bincount(e[:, 0], minlength=n) + np.bincount(e[:, 1], minlength=n)
     h = (np.bincount(e[:, 0], length, n) + np.bincount(e[:, 1], length, n)) / np.maximum(count, 1)
