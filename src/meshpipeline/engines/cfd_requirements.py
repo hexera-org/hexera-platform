@@ -3540,7 +3540,7 @@ def wf_truth_words(fl: Mapping, yp: float | None) -> str:
     if misses:
         said += "; missed: " + " and ".join(misses)
     if thin_part and at < Y_PLUS_WALL_SHARE:
-        said += ". Use a wall treatment that works at any y+, or ask for a resolved wall"
+        said += ". Use a wall treatment that works at any y+"
     return said
 
 

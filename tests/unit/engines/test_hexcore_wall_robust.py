@@ -810,6 +810,7 @@ def test_a_triangle_folded_flat_onto_its_neighbour_is_a_crossing():
 
 # ------------------------------------------------- WALL-tmp12: pieces inside the body are left out ----
 def test_a_piece_inside_another_is_left_out_and_said():
+    from meshpipeline.cad.alpha_wrap import enclosed as EN
     from meshpipeline.cad.alpha_wrap import gate as G
     Vo, Fo = _box(n=4)
     Vi, Fi = _box(n=2)
@@ -819,14 +820,14 @@ def test_a_piece_inside_another_is_left_out_and_said():
     F = np.vstack([Fo, Fi + len(Vo)])
     ck = G.checks(V, F, several=True)
     assert not ck["passes"] and ck["nested_pieces"] == 1
-    W, WF, kept, rec = G.drop_enclosed(V, F)
+    W, WF, kept, rec = EN.drop_enclosed(V, F)
     assert rec["rule"] == "WALL-tmp12" and rec["pieces_left_out"] == 1 and kept.sum() == len(Fo)
     assert len(W) == len(Vo) and G.checks(W, WF, several=True)["passes"]
-    assert G.enclosed_words(rec) == ("1 enclosed piece inside the body was left out of the wall; the flow cannot "
+    assert EN.enclosed_words(rec) == ("1 enclosed piece inside the body was left out of the wall; the flow cannot "
                                      "reach it.")
     # the same inner piece turned inward (a void's skin) is left out as well
     F2 = np.vstack([Fo, Fi[:, ::-1] + len(Vo)])
-    _W, _WF, _k, rec2 = G.drop_enclosed(V, F2)
+    _W, _WF, _k, rec2 = EN.drop_enclosed(V, F2)
     assert rec2["pieces_left_out"] == 1 and rec2["facing_inward"] == 1
 
 
@@ -1305,8 +1306,8 @@ def test_a_wrap_size_the_watch_finds_stuck_takes_the_next_planned_coarser_size_a
 
 
 def test_what_the_flow_reaches_has_one_home_and_one_width():
-    # WALL-tmp12 moved to cad/alpha_wrap/enclosed.py (the gate names it as before); the width that decides reach for a
-    # wrapped wall is the wrap's sealed gap - the smallest-gap step's when it held finer
+    # WALL-tmp12 lives in cad/alpha_wrap/enclosed.py (the gate counts nested pieces with it); the width that decides
+    # reach for a wrapped wall is the wrap's sealed gap - the smallest-gap step's when it held finer
     from meshpipeline.cad.alpha_wrap import enclosed as EN
     from meshpipeline.cad.alpha_wrap import gate as G
-    assert G.drop_enclosed is EN.drop_enclosed and G.nested_pieces is EN.nested_pieces
+    assert G.nested_pieces is EN.nested_pieces

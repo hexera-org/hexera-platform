@@ -33,14 +33,8 @@ import time
 
 import numpy as np
 
-# WALL-tmp12's pieces out of the flow's reach live in cad/alpha_wrap/enclosed.py (named here as before)
-from meshpipeline.cad.alpha_wrap.enclosed import (  # noqa: F401
-    RULE_ENCLOSED,
-    drop_enclosed,
-    enclosed_pieces,
-    enclosed_words,
-    nested_pieces,
-)
+# WALL-tmp12's pieces out of the flow's reach live in cad/alpha_wrap/enclosed.py (the gate counts nested pieces)
+from meshpipeline.cad.alpha_wrap.enclosed import nested_pieces
 
 RULE = "WRAP-5"
 QBAD = 0.1

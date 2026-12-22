@@ -1,9 +1,9 @@
-# Responsibility: Verify the flow route's labelled surface of a staged upload's named parts (engines/snappy/part_levels.surface_of): Part_k is the k-th non-empty solid in the file's order, in millimetres, as cad/part_words reads it.
+# Responsibility: Verify the kept 2D flow route's labelled surface of a staged upload's named parts (engines/flow_2d_parts.surface_of): Part_k is the k-th non-empty solid in the file's order, in millimetres, as cad/part_words reads it.
 # Boundaries: pure; no model, no mesher.
 from __future__ import annotations
 
 from meshpipeline.cad import part_words as PW
-from meshpipeline.engines.snappy import part_levels as PL
+from meshpipeline.engines import flow_2d_parts as PL
 
 TRI = [((0.0, 0.0, 0.0), (0.01, 0.0, 0.0), (0.0, 0.01, 0.0))]
 

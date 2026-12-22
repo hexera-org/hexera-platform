@@ -3,7 +3,7 @@
 # claim that the app did something it did not is checked (advice and textbook numbers never are), named once to the
 # model, and its corrected reply is said as written; only a failed or slow call says the plain sentence; small talk at the plan
 # step is read as small talk and answered by the model, never kept as a requirement or met with a route question; a
-# plain "go" starts with no model call; a question with a number in it is a question; a row the "Your model" card holds
+# plain "go" is read as a go with no model call (answered: press Proceed; a go in words starts nothing); a question with a number in it is a question; a row the "Your model" card holds
 # as not found yet is never said as set; a message during a run is answered by the model with no run id.
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 from tests.unit.agents.intake import kept_part
 
+from meshpipeline.agents.intake import approval as AP
 from meshpipeline.agents.intake import change_reply as CR
 from meshpipeline.agents.intake import message as M
 from meshpipeline.agents.intake import plan_go as PG
@@ -26,8 +27,7 @@ NOTE = {"text": "on everything ive selected here, mesh at 0.5mm", "faces": FACES
 CONVERSATION = [
     {"role": "assistant", "content": "Got your part. Say what you need, or click faces or bodies on it."},
     {"role": "user", "content": "FEA"},
-    {"role": "assistant", "content": "Here's the plan. Tell me any mesh requirements here, then say go or press "
-                                     "Proceed."},
+    {"role": "assistant", "content": AP.PROCEED_ASK},
     {"role": "user", "content": NOTE["text"], "faces": FACES},
 ]
 PART = {"bodies": [{"name": "exercise jion", "size_mm": [76.0, 74.0, 42.0], "typical_wall_mm": 3.0,
@@ -196,7 +196,7 @@ def test_an_extra_truth_check_is_named_once_like_the_guards():
 
 # the plan step's reading
 
-def test_a_plain_go_starts_with_no_model_call():
+def test_a_plain_go_is_read_as_a_go_with_no_model_call():
     stub = Stub(RuntimeError("never asked"))
     for text in ("go", "go ahead", "start it", "proceed"):
         got = asyncio.run(PG.read(text, ask_fn=stub))
@@ -248,7 +248,6 @@ def no_store(monkeypatch):
     monkeypatch.setattr(fea_check, "planned_sizes", lambda _sid, facts=None: {
         "known": True, "coarsest_mm": 11.5, "finest_mm": 0.442, "finest_where": "the fillets",
         "elements": "about 360k elements"})
-    monkeypatch.setattr(RW, "card_rows", lambda _s: [])
     monkeypatch.setattr(RW, "card_view", lambda _s: {"status": "none"})    # off the card's route
     monkeypatch.setattr(RW, "turn_spec", lambda _sid: None)       # no stored card: the run's own rule for a pick
     # (the plan given is the plan as it stands: whether it is current is tests/.../test_chat_llm12.py's)
@@ -297,7 +296,6 @@ def test_small_talk_falls_back_to_one_plain_line(no_store):
 
 def test_the_short_way_is_written_from_the_did_list_and_the_card(no_store, monkeypatch):
     card = [{"target": {"kind": "unplaced"}, "status": "applied", "quote": NOTE["text"]}]
-    monkeypatch.setattr(RW, "card_rows", lambda _s: card)
     monkeypatch.setattr(RW, "card_view", lambda _s: {"status": "ready", "rows": card})
     stub = Stub("I've set 0.5 mm on those 5 faces.", "That's not set yet - I couldn't tell which faces you meant.")
     RW_ask, RW._ask = RW._ask, stub

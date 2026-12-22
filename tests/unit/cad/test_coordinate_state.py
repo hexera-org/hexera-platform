@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.unit_evidence import OCC_OUTPUT_UNIT
 from meshpipeline.contracts.coordinate_state import (
+    OCC_OUTPUT_UNIT,
     CoordinateOrigin,
     from_occ_transfer,
     from_source_file,

@@ -364,11 +364,10 @@ def graph(case: str, *, live=False, number=1, mesh=True, cfd=False, repair=True,
 
 def case(name: str) -> dict:
     """One case's graph and every payload it names: {graph, files: {url: json | bytes}}."""
-    if name == "family":
-        return family()
     spec = {"thin_shell": (thin_shell, {}), "long_tube": (long_tube, {}), "assembly_9": (assembly_9, {}),
             "cfd_case": (wing, {"cfd": True}), "hex_core": (lambda: l_bracket(), {"quads": True}),
-            "running": (thin_shell, {"live": True})}[name]
+            "running": (thin_shell, {"live": True}),
+            "fine": (lambda: l_bracket(5.0), {})}[name]
     bodies = spec[0]()
     o = spec[1]
     files = {f"/fixture/{name}/skin.json": skin_payload(bodies),
@@ -391,34 +390,7 @@ def case(name: str) -> dict:
     return {"graph": g, "files": files}
 
 
-def family() -> dict:
-    """A family of three (coarse, medium, fine L-brackets), medium still running: the family's canvas (family_of) and
-    each member's own graph."""
-    files, members = {}, {}
-    runs = []
-    for k, (slot, cells, status) in enumerate((("Coarse", 0.6, "passed"), ("Medium", 1.0, "building"),
-                                                ("Fine", 1.6, "passed"))):
-        number = 11 + k
-        name = f"family_{number}"
-        bodies = l_bracket(cells, seed=20)
-        live = status == "building"
-        files[f"/fixture/{name}/skin.json"] = skin_payload(l_bracket(1.0, seed=20))
-        files[f"/fixture/{name}/edge-health.json"] = findings_payload(bodies)
-        if not live:
-            files[f"/fixture/{name}/surface.json"] = surface_payload(bodies, build=number)
-            files[f"/fixture/{name}/section.bin"] = section_bytes(bodies)
-        members[number] = graph(name, live=live, number=number, repair=False)
-        runs.append({"number": number, "status": status, "slot": k, "slot_name": slot})
-    fam_nodes = []
-    for nid in ("cad", "check", "repair", "surface", "volume", "quality", "review", "export"):
-        ns = [n for g in members.values() for n in g["nodes"] if n["id"] == nid]
-        fam_nodes.append({"id": nid, "kind": ns[0]["kind"], "label": ns[0]["label"],
-                          "finished": {"n": sum(n["status"] in ("done", "skipped") for n in ns), "of": 3}})
-    return {"graph": {"study": "fam1", "kind": "family", "of": 3, "nodes": fam_nodes, "runs": runs, "edges": []},
-            "members": members, "files": files}
-
-
-CASES = ("thin_shell", "long_tube", "assembly_9", "cfd_case", "hex_core", "running", "family")
+CASES = ("thin_shell", "long_tube", "assembly_9", "cfd_case", "hex_core", "running")
 
 
 # --------------------------------------------------------------------------------------- the ?mock=1 page's views
@@ -648,18 +620,12 @@ def add_light(graph_: dict, refs: dict) -> dict:
 def light_case(name: str) -> dict:
     """case(name) with every finished step's light views, made from the case's own volume."""
     c = case(name)
-    graphs = [(c["graph"], name)] if name != "family" else [(g, f"family_{k}") for k, g in c["members"].items()]
-    cells = {11: 0.6, 12: 1.0, 13: 1.6}
-    for g, key in graphs:
-        if g.get("live"):
-            continue
-        if name == "family":
-            bodies, o = l_bracket(cells[int(key.split("_")[1])], seed=20), {}
-        else:
-            spec = {"thin_shell": (thin_shell, {}), "long_tube": (long_tube, {}), "assembly_9": (assembly_9, {}),
-                    "cfd_case": (wing, {"domain": WING_DOMAIN}), "hex_core": (lambda: l_bracket(), {"quads": True})}
-            fn, o = spec[name]
-            bodies = fn()
+    g, key = c["graph"], name
+    if not g.get("live"):
+        spec = {"thin_shell": (thin_shell, {}), "long_tube": (long_tube, {}), "assembly_9": (assembly_9, {}),
+                "cfd_case": (wing, {"domain": WING_DOMAIN}), "hex_core": (lambda: l_bracket(), {"quads": True})}
+        fn, o = spec[name]
+        bodies = fn()
         made = light_payloads(bodies, quads=o.get("quads", False), domain=o.get("domain"))
         refs = {}
         for f, p in made.items():

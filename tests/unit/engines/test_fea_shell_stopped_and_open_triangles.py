@@ -88,14 +88,15 @@ def test_a_part_the_shell_route_stopped_on_is_told_to_opus_and_shell_is_refused(
     seen: dict = {}
 
     async def turn(self, words, **kw):
-        seen["words"] = words
+        # (the run's facts ride in the turn's fact slot, never on the user's words: wave 12 decision 1)
+        seen["words"], seen["facts"] = words, kw.get("pressed") or ""
         seen["set_engine"] = self._t_set_engine({"engine": "shell", "as_asked": True}, {})
         seen["stopped"] = self.shell_stopped
         self.t = {"best": None, "ending_by": "engineer"}
         return TurnOutcome(messages=["The shell route stopped on this part, so this run meshes it as a solid."])
     ok, _m, _o = _drive(bracket, _handed_back_state(), turn, monkeypatch)
     assert not ok
-    assert FE.SHELL_STOPPED_FACT.format(why=WHY) in seen["words"] and seen["stopped"] == WHY
+    assert FE.SHELL_STOPPED_FACT.format(why=WHY) in seen["facts"] and seen["stopped"] == WHY
     assert seen["set_engine"] == {"refused": f"the shell route already stopped on this part: {WHY}. This run is a "
                                              "solid: set_engine to a solid mesher and build, or tell the user plainly "
                                              "what happened"}
@@ -167,7 +168,8 @@ def test_an_open_triangle_file_is_opus_s_to_tell_never_a_fixed_stop(tmp_path, sa
     ending = "Your STL does not close, so no solid mesh can be built from it. Upload it closed, or as a STEP."
 
     async def turn(self, words, **kw):
-        seen["words"] = words
+        # (the run's facts ride in the turn's fact slot, never on the user's words: wave 12 decision 1)
+        seen["words"], seen["facts"] = words, kw.get("pressed") or ""
         route = self.routes["gmsh"]
         seen["build"] = route.build(self.dir, "b1", [])
         self.t = {"best": None, "ending_by": "engineer"}
@@ -175,8 +177,9 @@ def test_an_open_triangle_file_is_opus_s_to_tell_never_a_fixed_stop(tmp_path, sa
     ok, _m, _o = _drive(ws, _opus_state(), turn, monkeypatch)
     assert not ok
     # Opus was asked: the reason is its turn fact, no fixed words were said before it
-    assert "does NOT close into a solid" in seen["words"] and "too open to wrap" in seen["words"]
-    assert "set_engine shell" in seen["words"]
+    assert "does NOT close into a solid" in seen["facts"] and "too open to wrap" in seen["facts"]
+    assert "set_engine shell" in seen["facts"]
+    assert seen["words"] == "Mesh it as a shell."
     assert not [t for op, t in said if op == FE.OP_STOPPED]
     # every build says the same reason, nothing meshed
     assert not seen["build"].ok and "too open to wrap" in seen["build"].error

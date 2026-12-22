@@ -25,17 +25,21 @@ import { acceptMesh } from "./dispute.js";
 import { bindMeshPick } from "./mesh_pick.js";
 import { crinkle, polysOf, readSection } from "./section_volume.js";
 
-/** Where a boundary is, in plain words, from its name - never the name itself. */
-function placeWords(patch) {
-  const n = String(patch || "").toLowerCase();
-  if (/inlet|intake|inflow/.test(n)) return "the inlet";
-  if (/outlet|exhaust|outflow/.test(n)) return "the outlet";
-  if (/symm/.test(n)) return "the symmetry plane";
-  if (/far.?field|free.?stream|tunnel|domain|ground|floor|^sides?$|^top$|^bottom$/.test(n)) return "the outer boundary";
+/** Where a boundary is, in plain words, from what the delivered surface RECORDS of it - its boundary type and
+ *  whether it wraps the domain (each engine's polymesh_surface, snapgrid/viewer) - never from words in its name and
+ *  never the name itself (a road Opus names "floor" is a wall, not the outer boundary). A symmetry type is the
+ *  symmetry plane, a patch that wraps the domain the outer boundary, any other non-wall boundary ("patch": an inlet,
+ *  an outlet, a far field) an open boundary; a wall, or anything not recorded, is "the part". */
+export function placeWords(patch, patches = []) {
+  const rec = (Array.isArray(patches) ? patches : []).find((p) => p && p.name === patch) || {};
+  const type = String(rec.type || "");
+  if (type === "symmetryPlane" || type === "symmetry") return "the symmetry plane";
+  if (rec.encloses_domain === true) return "the outer boundary";
+  if (type === "patch") return "an open boundary";
   return "the part";
 }
-// a boundary named in plain words, as a line starts: "The part", "The inlet" - never "wall" or "walls_3"
-const placeLine = (patch) => { const w = placeWords(patch); return w.charAt(0).toUpperCase() + w.slice(1); };
+// a boundary named in plain words, as a line starts: "The part", "The symmetry plane" - never "wall" or "walls_3"
+const placeLine = (patch, patches) => { const w = placeWords(patch, patches); return w.charAt(0).toUpperCase() + w.slice(1); };
 import { VIEWER_FALLBACK } from "./config.js";
 // which conversation this run came from: the scope the way up is remembered against
 import { get as getState } from "../core/state.js";
@@ -1301,17 +1305,24 @@ function initViewer(job,surf,uiCfg){
       if(!got||!(hi>lo))return;
       M.size={label:'size',unit:' mm',sizeOnly:true,limit:Infinity,floor:lo,scale_to:hi,max:hi};
       avail.push('size');})();
-    const roleOf=en=>(((surf.patches||[]).find(p=>p.name===en.patch)||{}).type||'')+' '+en.patch;
-    const isIn=en=>/inlet|inflow/i.test(roleOf(en)),isOut=en=>/outlet|outflow|exit/i.test(roleOf(en));
+    /* A BOUNDARY'S ROLE as the delivered surface RECORDS it (the manifest's patch_types, served as the patch's type;
+       `encloses_domain` for one that wraps the rest) - never read from its name: on Opus's part a name is Opus's or the
+       user's ("exit_duct", "intake"), and a name says nothing the record does not. */
+    const recOf=en=>(surf.patches||[]).find(p=>p.name===en.patch)||{};
+    const roleOf=en=>{const r=recOf(en);return String(r.role||r.type||'').toLowerCase();};
+    // the recorded roles an opening may carry (render/surface_extras _OPENINGS: an export's own words for the same two)
+    const IN_ROLES=['inlet','inflow','velocity_inlet','velocity-inlet','mass_flow_inlet','mass-flow-inlet'],
+          OUT_ROLES=['outlet','outflow','pressure_outlet','pressure-outlet'];
+    const isIn=en=>IN_ROLES.includes(roleOf(en)),isOut=en=>OUT_ROLES.includes(roleOf(en));
 
     /* WHERE IT IS, in words a person would use, read from the drawn parts' own box and the up axis
        the viewer is using - nothing is guessed past what the case says. Ahead and behind are said
-       only when the case names an inlet and an outlet: between them the walls of an internal flow
+       only when the case records an inlet and an outlet: between them the walls of an internal flow
        read "inlet end" / "outlet end", and a body standing in the stream reads "front" (toward the
        inlet) / "rear". "tip" is the far end of something only a small share of the part reaches - a
        wing tip, a fin top, a probe's point. "upper" / "lower" are thirds along the up axis. */
     function placeFrame(vis){
-      const box=en=>/farfield|freestream|symmetry/i.test(roleOf(en));
+      const box=en=>recOf(en).encloses_domain===true||['farfield','freestream','symmetry','symmetryplane'].includes(roleOf(en));
       let ref=vis.filter(en=>!isIn(en)&&!isOut(en)&&!box(en));if(!ref.length)ref=vis;
       const tot=ref.reduce((a,en)=>a+en.pts.length/3,0),step=Math.max(1,Math.floor(tot/20000)),P=[];
       ref.forEach(en=>{const n=en.pts.length/3;for(let i=0;i<n;i+=step)P.push([en.pts[i*3],en.pts[i*3+1],en.pts[i*3+2]]);});
@@ -1616,7 +1627,7 @@ function initViewer(job,surf,uiCfg){
       const pastOnly=S.list.some(a=>a.over>0),rows=pastOnly?S.list.filter(a=>a.over>0):S.list,all=pastOnly?(S.past||0):S.total;
       // ONE AREA, ONE NAME (the mock: "Spline, mid-length"): rows that would read alike say where along the parts shown
       // they sit - "near one end", "a third along", "mid-length", "two thirds along", "near the far end"
-      const said=a=>placeLine(a.patch)+'|'+(a.hint||''),seen={};rows.forEach(a=>{seen[said(a)]=(seen[said(a)]||0)+1;});
+      const said=a=>placeLine(a.patch,surf.patches)+'|'+(a.hint||''),seen={};rows.forEach(a=>{seen[said(a)]=(seen[said(a)]||0)+1;});
       let along=()=> '';
       if(rows.some(a=>seen[said(a)]>1)){const bb=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];
         shown().forEach(en=>{const q=en.pd.getBounds();for(let k=0;k<6;k+=2){bb[k]=Math.min(bb[k],q[k]);bb[k+1]=Math.max(bb[k+1],q[k+1]);}});
@@ -1630,7 +1641,7 @@ function initViewer(job,surf,uiCfg){
         +rows.map((a,k)=>`<button class="v-area" type="button" data-index="${a.index}" aria-pressed="${a.index===selArea}" `
             +`title="${esc(['Go to area '+(a.index+1),count(a)].filter(Boolean).join(': '))}">`
           +`<span class="ar-i">${k+1}</span>`
-          +`<span class="ar-p">${esc(placeLine(a.patch))}${where(a)?`<span class="ar-w"> · ${esc(where(a))}</span>`:''}</span>`
+          +`<span class="ar-p">${esc(placeLine(a.patch,surf.patches))}${where(a)?`<span class="ar-w"> · ${esc(where(a))}</span>`:''}</span>`
           +`<span class="ar-v">${esc(three3(m,a.worst))}</span></button>`).join('')
         +(all>rows.length?`<p class="ar-more">The ${rows.length} worst of ${all.toLocaleString('en-US')} areas</p>`:'')
         +`</div>`;}
@@ -2093,16 +2104,8 @@ function initViewer(job,surf,uiCfg){
       shield(ctl);host.appendChild(ctl);}
     if(CARD){areaSet=buildAreas(CARD);areaSig=CARD+'#'+shownSig();drawCard(CARD);}
 
-    /* CLICK TO EXPLAIN. A click on a coloured face says what its number is, whether it clears
-       the gate's bar, what the cell behind it is, and the likely reason - then offers to mark
-       the spot, which is the existing dispute path: the reviewer re-inspects there and the mesh
-       is rebuilt. The reason is a reading of the cell's shape and place, and says "likely". */
-    function why(cf,role){
-      const at=/inlet|outlet|port/i.test(role||'')?'at an opening, ':'';
-      if(cf>6)return at+'cells are split where a finer size meets a coarser one, and the split cells sit at an angle';
-      if(cf===5)return at+'a thin wall-layer cell squeezed where the surface bends';
-      if(cf===6)return at+'a cell bent while it was fitted to the curved surface here';
-      return at+'an oddly shaped cell';}
+    /* CLICK TO EXPLAIN. A click on a coloured face says what its numbers are and whether each clears the gate's bar -
+       the measured readings only: no cause is guessed from the cell's shape (a face count says nothing of why). */
     function probeActs(){
       probeEl.innerHTML+=`<div class="acts"><button class="v-btn" data-a="close">Close</button></div>`;
       probeEl.querySelector('[data-a=close]').onclick=hideProbe;
@@ -2110,7 +2113,6 @@ function initViewer(job,surf,uiCfg){
       host.appendChild(probeEl);}
     function showProbe(en,cid){
       hideProbe();
-      const role=((surf.patches||[]).find(p=>p.name===en.patch)||{}).type||'';
       const cf=en.cellFaces?en.cellFaces[cid]:null;
       const have=avail.filter(m=>en.q[m]&&Number.isFinite(en.q[m][cid]));
       const over=have.filter(m=>en.q[m][cid]>M[m].limit);
@@ -2118,9 +2120,8 @@ function initViewer(job,surf,uiCfg){
                  values:Object.fromEntries(have.map(m=>[m,flip(m,en.q[m][cid])]))};
       const rows=have.map(m=>probeRow(m,en.q[m][cid])).join('');
       probeEl=document.createElement('div');probeEl.className='v-probe';
-      probeEl.innerHTML=`<div class="pk">On ${esc(placeWords(en.patch))}</div>`
-        +`<div class="pr-rows">${rows}</div>`
-        +(over.length&&cf!=null?`<div class="why">likely: ${esc(why(cf,role))}</div>`:'');
+      probeEl.innerHTML=`<div class="pk">On ${esc(placeWords(en.patch,surf.patches))}</div>`
+        +`<div class="pr-rows">${rows}</div>`;
       probeActs();}
     // one reading: what it is, its value, and where it sits against the gate's bar
     function probeRow(m,v){const md=M[m],bad=v>md.limit;

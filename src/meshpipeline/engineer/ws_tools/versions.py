@@ -79,7 +79,6 @@ PROPOSE_FAMILY = _tool(
                                                               "with extend_family"},
      "base_as": {"type": "string", "enum": list(VS.ROLES),
                  "description": "which member the commands (or the base build) are (default medium)"},
-     "shell": {"type": "boolean", "description": "true for a shell mesh: the ratio then counts in 2D"},
      "name": {"type": "string", "description": "the part's name for the set, e.g. 'Wing'"},
      "as_set_said": {"type": "string", "description": "ONLY when the user asked for untouched, build-once meshes: "
                      "their own words from this message. Left out, every level is looked at and fixed"}},
@@ -201,8 +200,7 @@ async def propose_family(session: Any, args: dict) -> dict:
                                       ratio=float(args.get("ratio") or 0), commands=commands,
                                       keep=args.get("keep") or [], count=int(args.get("count") or 3),
                                       base_as=str(args.get("base_as") or "medium"), name=args.get("name"),
-                                      cells=args.get("cells"), shell=bool(args.get("shell")),
-                                      mode="as_set" if untouched else "fix")
+                                      cells=args.get("cells"), mode="as_set" if untouched else "fix")
     except (VS.VersionError, ValueError, TypeError) as e:
         return _refused(str(e))
     from meshpipeline.application import study_lead as LEAD

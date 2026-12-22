@@ -1,7 +1,7 @@
 # Responsibility: Verify the Pipeline view's states and wiring in a real browser (the spine itself is
 #   test_ws_pipeline_v3.py): with no part, no build, an unreadable builds list or graph it says so in plain words and
 #   draws no step; with no build asked for it opens the newest; it has no inputs; a quiet re-read that fails keeps what
-#   is on screen; a family's own row in the build picker opens the family's one spine, one of its meshes that mesh alone.
+#   is on screen; the tree holds every build, a family's meshes under it, and opens what is clicked.
 # Boundaries: the view module in the console page with the shipped build picker; the workspace api is stood in for by a
 #   recorder. The graphs are the mock seed's (test_ws_pipeline_v3).
 from __future__ import annotations
@@ -79,26 +79,86 @@ def test_a_quiet_re_read_that_fails_keeps_the_spine(live):
     assert words(live) == [None, len(GRAPH["nodes"])]
 
 
-def test_the_familys_own_row_opens_its_spine_and_a_mesh_row_that_mesh(live):
+def test_the_tree_holds_every_build_and_opens_what_is_clicked(live):
+    """Areen, 21 Dec: a file explorer beside the pipeline: the part, its builds, a family's meshes under it."""
     rows = [{"number": 2, "status": "passed"}] + [
         {"number": n, "status": s, "study_id": "st_41", "study_kind": "family", "slot": i, "slot_name": nm, "try": 1}
         for i, (n, s, nm) in enumerate([(14, "passed", "coarse"), (15, "building", "medium"), (16, "passed", "fine")])]
     setup(live, rows=rows, picker=True, study=STUDY, members=member_graphs())
-    assert live.evaluate("window.__view.state.build") == 16
-    assert live.evaluate("document.querySelector('#t-host .wpl-head .bp-btn').textContent") == "Build 2 \u00b7 Fine \u25be"
-    # the family's own row
-    live.evaluate("""(() => { document.querySelector('#t-host .wpl-head .bp-btn').click();
-      [...document.querySelectorAll('.bp-pop:not([hidden]) .bp-build .bp-name')].find((b) => b.textContent === 'Build 2').click();
-      return true; })()""")
-    live.wait_for("window.__view.state.family === 'st_41' && document.querySelector('#t-host .wpl-work.is-family')",
-                  what="the family's spine")
+    tree = """[...document.querySelectorAll('#t-host .wpl-row')].map((b) => [b.querySelector('.wpl-tn').textContent,
+      b.dataset.fold ? 'folder ' + b.getAttribute('aria-expanded') : b.dataset.role, b.getAttribute('aria-current')])"""
+    live.wait_for("document.querySelectorAll('#t-host .wpl-row').length === 5", what="the tree")
+    assert live.evaluate(tree) == [["Build 1", "ok", None], ["Build 2", "folder true", None], ["Coarse", "ok", None],
+                                   ["Medium", "busy", None], ["Fine", "ok", "true"]]
+    assert live.evaluate("document.querySelector('#t-host .wpl-tree-part').textContent") == "bracket_v4.step"
+    name = "document.querySelector('#t-host .wpl-sub').textContent"
+    assert live.evaluate(name) == "Build 2 \u00b7 Fine"
     assert ["study", "st_41"] in live.evaluate("window.__calls")
-    assert live.evaluate("document.querySelector('#t-host .wpl-head .bp-btn').textContent") == "Build 2 \u00b7 Family \u25be"
-    # one of its meshes: that mesh alone
-    live.evaluate("""(() => { document.querySelector('#t-host .wpl-head .bp-btn').click();
-      [...document.querySelectorAll('.bp-pop:not([hidden]) .bp-mesh .bp-name')].find((b) => b.textContent === 'Coarse').click();
-      return true; })()""")
-    live.wait_for("window.__view.state.build === 14 && !window.__view.state.family", what="Coarse alone")
-    assert not live.evaluate("document.querySelector('#t-host .wpl-work').classList.contains('is-family')")
-    live.evaluate("window.__view.unmount(); true")
-    assert_clean(live, "the family row and a mesh row")
+    # a mesh of the family, then a build of its own: one click each
+    live.evaluate("document.querySelector('#t-host .wpl-mesh[data-mesh=\"14\"]').click()")
+    live.wait_for("window.__view.state.build === 14", what="Coarse")
+    assert live.evaluate(name) == "Build 2 \u00b7 Coarse"
+    live.evaluate("document.querySelector('#t-host .wpl-mesh[data-mesh=\"2\"]').click()")
+    live.wait_for("window.__view.state.build === 2 && !window.__view.state.family", what="Build 1")
+    # the folder folds and opens, by a click and by the arrow keys
+    live.evaluate("document.querySelector('#t-host .wpl-folder').click()")
+    was = live.evaluate("document.querySelector('#t-host .wpl-folder').getAttribute('aria-expanded')")
+    key = """((k) => { const f = document.querySelector('#t-host .wpl-folder'); f.focus();
+      f.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+      return [document.querySelector('#t-host .wpl-folder').getAttribute('aria-expanded'), document.querySelectorAll('#t-host .wpl-row').length]; })"""
+    assert was == "true"
+    assert live.evaluate(key + "('ArrowLeft')") == ["false", 2] and live.evaluate(key + "('ArrowRight')") == ["true", 5]
+    # and the whole tree hides, giving its room to the pipeline
+    wide = "document.querySelector('#t-host .wpl-main').getBoundingClientRect().width"
+    before = live.evaluate(wide)
+    live.evaluate("document.querySelector('#t-host .wpl-tree-btn').click()")
+    assert live.evaluate(wide) > before + 150
+    live.evaluate("document.querySelector('#t-host .wpl-tree-btn').click(); window.__view.unmount(); true")
+    assert_clean(live, "the tree")
+
+
+def _nine():
+    """A study of nine: seven done (one of them failed at its volume mesh), one being made, one not started."""
+    import copy
+
+    from test_ws_pipeline_v3 import running_graph
+    members, runs = {}, []
+    for i in range(8):
+        n = 21 + i
+        g = {**(running_graph() if i == 7 else copy.deepcopy(GRAPH)), "build": n}
+        if i == 3:
+            g["status"] = "not_delivered"
+            at = next(k for k, x in enumerate(g["nodes"]) if x["id"] == "volume")
+            g["nodes"][at]["status"] = "failed"
+            g["nodes"] = g["nodes"][:at + 1]
+        members[str(n)] = g
+        runs.append({"number": n, "slot": i, "slot_name": None, "try": 1,
+                     "status": "building" if i == 7 else "not_delivered" if i == 3 else "passed"})
+    return {**copy.deepcopy(STUDY), "of": 9, "runs": runs}, members
+
+
+STRIP = """[...document.querySelectorAll('#t-host .wpl-tree ul ul .wpl-mesh')].map((b) => [b.querySelector('.wpl-tn').textContent,
+  b.dataset.role, b.getAttribute('aria-current')])"""
+
+
+def test_nine_meshes_are_a_folder_to_pick_from_and_one_whole_spine(live):
+    study, members = _nine()
+    rows = [{**r, "study_id": study["study"], "study_kind": "study"} for r in study["runs"]]
+    setup(live, rows=rows, study=study, members=members)
+    live.evaluate(f"window.__view.show({{ study: {json.dumps(study['study'])}, sid: {json.dumps(SID)} }})")
+    live.wait_for("document.querySelectorAll('#t-host .wpl-tree ul ul .wpl-mesh').length === 9", what="the row of nine")
+    got = live.evaluate(STRIP)
+    assert [g[0] for g in got] == [f"Mesh {i}" for i in range(1, 10)], got
+    assert [g[1] for g in got] == ["ok", "ok", "ok", "bad", "ok", "ok", "ok", "busy", "wait"], got
+    # the newest finished one is shown, whole
+    assert [g[0] for g in got if g[2] == "true"] == ["Mesh 7"], got
+    assert live.evaluate("document.querySelectorAll('#t-host .wpl-step').length") == len(GRAPH["nodes"])
+    assert live.evaluate("document.querySelector('#t-host .wpl-folder .wpl-tc').textContent") == "6/9"
+    # nothing runs past the pane, and another mesh is one click away
+    assert live.evaluate("""(() => { const p = document.querySelector('#t-host').getBoundingClientRect();
+      return [...document.querySelectorAll('#t-host .wpl-mesh')].every((b) => b.getBoundingClientRect().right <= p.right); })()""")
+    live.evaluate("document.querySelector('#t-host .wpl-mesh[data-mesh=\"24\"]').click()")
+    live.wait_for("window.__view.state.build === 24", what="Mesh 4")
+    assert [g[0] for g in live.evaluate(STRIP) if g[2] == "true"] == ["Mesh 4"]
+    assert live.evaluate("document.querySelectorAll('#t-host .wpl-step').length") == len(members["24"]["nodes"])
+    assert_clean(live, "nine meshes")

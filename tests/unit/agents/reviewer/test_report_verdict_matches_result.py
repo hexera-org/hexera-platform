@@ -98,3 +98,23 @@ def test_a_kept_review_that_concluded_is_not_marked(tmp_path):
     state = kept_flow(reviewer_verdict="PASS", reviewer_axis_findings=[], openfoam_workspace=str(tmp_path))
     out = asyncio.run(R.run_to_end(_Graph(RuntimeError("checkpoint write"), state), {}, {}, jlog=_LOG))
     assert not out.get("review_not_done") and not (tmp_path / NOT_REVIEWED_FILE).exists()
+
+
+# ------------------------------------------------------------------------------------------------ re-audit 12 R1
+def test_a_default_nobody_typed_is_never_you_asked_nor_an_ask_not_met(tmp_path, monkeypatch):
+    # reviewer_render R1 (re-audit 12): the flow conditions' proposed row (engines/cfd_requirements.with_conditions)
+    # read "You asked: ... (from your flow conditions)" and, missed, "Delivered, but 1 of 1 asks not met"
+    from meshpipeline.application import viewer_payload as VP
+    proposed = {"asked": "first cell under y+ 1 at the wall", "delivered": "y+ about 3", "met": False,
+                "from": "flow conditions", "proposed": True}
+    typed = {"asked": "cells under 2 million", "delivered": "about 1,000 cells", "met": True, "from": "notes"}
+    (tmp_path / "mesh_manifest.json").write_text(json.dumps(
+        {"mesh_mode": "cfmesh", "mesh_units": "m", "quality": {"cell_count": 1000, "mesh_units": "m", "criteria": [_ROW],
+                                            "requirements": {"rows": [proposed, typed]}}}))
+    monkeypatch.setattr(VP, "_build_surface_payload", lambda ws: _cfd()["surface"])
+    payload = VP.build_viewer_payload(tmp_path)
+    assert [r.get("proposed") for r in payload["asked"]["rows"]] == [True, None]
+    text = _text(mesh_report_html({**_cfd(), "asked": payload["asked"]}))
+    assert "You asked: First cell" not in text and "from your flow conditions" not in text
+    assert "Default: first cell under y+ 1 at the wall" in text and "You asked: Cells under 2 million" in text
+    assert "not met" not in text and "Passed" in text

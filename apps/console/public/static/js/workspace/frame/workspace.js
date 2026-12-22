@@ -41,16 +41,6 @@ export function frameContext(args = {}) {
 }
 reg._bindPart(() => ({ sid: ws.sid || getState.sessionId() || null, build: ws.shown }));
 
-/** Put words in the chat box for the user to send (the chat is the one place to type). */
-export function askInChat(text) {
-  const inp = $("chat-input");
-  if (!inp) return;
-  inp.value = text;
-  inp.dispatchEvent(new Event("input", { bubbles: true }));
-  inp.focus();
-  try { inp.setSelectionRange(text.length, text.length); } catch { /* not a text box */ }
-}
-
 /* the list the user sees: the records, and a study's new builds the pushes named before the records were read again */
 function allBuilds() {
   const have = new Set((ws.builds || []).map((b) => b.number));
@@ -346,7 +336,8 @@ function headerWithPicker(bh, b) {
   // the dropdown itself is kept over a redraw of the header (a list the user opened stays open)
   const kept = bh.querySelector(".bh-pick.bp");
   if (kept) kept.remove();
-  renderBuildHeader(bh, b, { onAsk: askInChat });
+  // "Tag as version" drafts its words in the chat box (draft: never over words the user has typed)
+  renderBuildHeader(bh, b, { onAsk: (text) => draft(text) });
   bh.__drawn = b;
   const host = bh.querySelector(".bh-pick");
   if (!host) return;
@@ -630,4 +621,4 @@ function start() {
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
 else start();
 
-globalThis._wsdbg = { frameContext, showBuild, fullBuild, state: () => ws, askInChat, refresh, load };
+globalThis._wsdbg = { frameContext, showBuild, fullBuild, state: () => ws, refresh, load };

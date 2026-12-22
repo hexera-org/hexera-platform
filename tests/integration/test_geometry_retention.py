@@ -10,12 +10,12 @@ from sqlalchemy import select, text
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.application.maintenance.geometry_retention import (
     SOURCE_REQUIRING_STATES,
-    TERMINAL_STATES,
     claim_expired_sources,
     finalize_purge,
     purge_expired_geometry_sources,
     retention_cutoff,
 )
+from meshpipeline.persistence.job_state import TERMINAL_STATES
 from meshpipeline.persistence.models import GeometrySource, JobStatus, SimulationJob
 
 pytestmark = pytest.mark.asyncio

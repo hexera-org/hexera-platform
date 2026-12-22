@@ -4296,6 +4296,34 @@ SIZE_HOLD_SHARE = 0.6
 SIZE_HOLD_ELEMENTS = 0.15
 
 
+#: SHMESH-mh3: THE CLEAN LAYOUT NEVER COMES OUT FAR COARSER THAN THE PLAN. The whole route's mesh is kept only when
+#: the faces whose median edge came out over SIZE_RISE_X times the first mesh's there (made at the plan's sizes) hold
+#: at most SIZE_RISE_AREA of the faces' area; past that the part keeps today's mesh, and the record says why
+#: (quality.structure.clean_free_whole.size_rise). Why: a face the quad mesher ran out of time on is meshed after it
+#: by Frontal-Delaunay, and on a 47,000 mm2 B-spline tube that mesh did not follow the sizes (1,400 elements whatever
+#: the factor, edges to 44 mm on a 2.2 mm plan) - kept, it replaced a 24,000-element first mesh. It showed only where a
+#: body had the time for the route: with the bodies meshed side by side (each body's share times the cores). 0: off
+SIZE_RISE_X = 2.0
+SIZE_RISE_AREA = 0.05
+RISE_WORDS = ("The clean quad layout came out far coarser than planned on {n} face(s) ({pct:.0f}% of the area); "
+              "the part keeps today's mesh at the planned size (SHMESH-mh3).")
+
+
+def _size_rise(gmsh, first: dict, clean: dict) -> tuple[float, list[int]]:
+    """SHMESH-mh3: (the share of the faces' area on faces the clean layout made over SIZE_RISE_X times the first mesh's
+    median edge there, those faces). Only faces meshed both times are judged (a face the route cut is new)."""
+    both = [t for t in first if t in clean and first[t][0] > 0]
+    area = {}
+    for t in both:
+        try:
+            area[t] = float(gmsh.model.occ.getMass(2, int(t)))
+        except Exception:  # noqa: BLE001, S112 - a face with no area to read is not judged
+            continue
+    total = sum(area.values()) or 1.0
+    coarse = [t for t in area if clean[t][0] > SIZE_RISE_X * first[t][0]]
+    return sum(area[t] for t in coarse) / total, coarse
+
+
 def _face_medians(gmsh, faces) -> dict[int, tuple[float, int]]:
     """SHMESH-139b: {face: (its median element edge now, model units; its elements)} for the meshed faces."""
     return {int(t): got for t in faces if (got := _median_edge(gmsh, [t], count=True))[1]}
@@ -5448,6 +5476,9 @@ def _guarded_path(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, l
                                                   correction=correction, requirements=requirements)
             st_ = applied.setdefault("quality", {}).setdefault("structure", {})
             st_["clean_free_whole"] = {"kept": False, **(refused.args[0] if refused.args else {})}
+            rise_ = (refused.args[0] if refused.args else {}).get("size_rise")
+            if rise_:
+                mesh.notes.append(RISE_WORDS.format(n=len(rise_["faces"]), pct=100 * float(rise_["area_share"])))
             return mesh, applied, past_n
     if not (STRUCTURED_GUARD and _structured_on(requirements)):
         return _mesh_path(brep, record, mm_per_unit=mm_per_unit, log=log, target=target, correction=correction,
@@ -6693,8 +6724,10 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
         if ALGO_SWITCH is not None:
             gmsh.option.setNumber("Mesh.AlgorithmSwitchOnFailure", ALGO_SWITCH)
         gmsh.model.add("shell")
-        gmsh.model.occ.importShapes(str(brep), highestDimOnly=False)
-        gmsh.model.occ.synchronize()
+        # SHMESH-mh1: edges far under the floor (microns: a boss skin's trace on a tube's mid-face) merged as read -
+        # gmsh's boundary recovery loops on them until the face is given up; measured, self-checked, said
+        from meshpipeline.engines.gmsh import shell_edges as SE
+        short_merged = SE.read(gmsh, Path(brep), size_floor / mm)
         surfaces = [t for _d, t in gmsh.model.getEntities(2)]
         t_whole = time.monotonic()
         if whole_clean:
@@ -7658,7 +7691,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                     low_w = (sizing or {}).get("low_mm")
                     # SHMESH-139b: the first mesh's median edge, made at the size typed, for the clean layout's check
                     typed_g = (sizing or {}).get("global_mm") if SIZE_HOLDS else None
-                    first_med = _face_medians(gmsh, clean_faces) if typed_g is not None else {}
+                    # (SHMESH-mh3: measured whatever was typed - the coarse side is checked on every part)
+                    first_all = _face_medians(gmsh, clean_faces) if SIZE_RISE_X else {}
+                    first_med = (first_all or _face_medians(gmsh, clean_faces)) if typed_g is not None else {}
                     slot_ann = {int(x["annulus"]) for x in slot_rings}
                     # (the rims' and narrow ends' first-mesh counts are soft: a strip's own rows win there)
                     # (SHMESH-179: a strip's pieces beside its holes' boxes are mapped by the cut step: kept out of the plan)
@@ -7774,6 +7809,20 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                                                            "share": round(share_f, 3), "faces": [
                                                                [int(t), round(first_med[t][0] * mm, 3),
                                                                 round(clean_med[t][0] * mm, 3)] for t in fine_f]}})
+                if first_all:
+                    # SHMESH-mh3: the clean layout never comes out far coarser than the first mesh (the plan's sizes)
+                    rise_med = _face_medians(gmsh, clean_faces)
+                    share_r, coarse_r = _size_rise(gmsh, first_all, rise_med)
+                    if share_r > SIZE_RISE_AREA:
+                        logger.info("shell mesh: the clean layout made %d face(s) over %gx the first mesh's edge, %.0f%% "
+                                    "of the area: today's mesh kept (SHMESH-mh3)", len(coarse_r), SIZE_RISE_X,
+                                    100 * share_r)
+                        raise _WholeRefused({"why": {"the clean layout came out far coarser than the first mesh: "
+                                                     "today's mesh kept": 1},
+                                             "size_rise": {"rule": "SHMESH-mh3", "area_share": round(share_r, 3),
+                                                           "faces": [[int(t), round(first_all[t][0] * mm, 3),
+                                                                      round(rise_med[t][0] * mm, 3)]
+                                                                     for t in coarse_r]}})
             elif SQQ.REGION:
                 low_c = (sizing or {}).get("low_mm")
                 high_c = (sizing or {}).get("high_mm")
@@ -9319,6 +9368,10 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
     if stepped:
         mesh.notes.append("Faces that held gmsh's surface mesher too long were meshed another way: "
                           + ", ".join(f"{n_} by {r_}" for r_, n_ in stepped.items()) + " (SHMESH-71).")
+    if short_merged:
+        quality["short_edges_merged"] = {"edges": int(short_merged["edges"]),
+                                         "cut_off_mm": float(short_merged["cut_off"]) * mm}
+        mesh.notes.append(SE.WORDS.format(n=int(short_merged["edges"]), mm=float(short_merged["cut_off"]) * mm))
     if slivers:
         mesh.notes.append(f"{slivers} sewn face(s) under a fifth of the floor across (CAD slivers) carry no "
                           "elements (SHMESH-12).")

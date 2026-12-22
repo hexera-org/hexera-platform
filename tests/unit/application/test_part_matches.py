@@ -221,8 +221,9 @@ def test_parts_words_are_short():
                                                                     "Feature_3": "a hole"}) == "3 areas"
 
 
-def test_the_flow_route_reads_with_the_snappy_consumer():
-    assert PM._route_ask(PM.ROUTE_CFD)[0] == "snappy_part_levels"
+def test_the_flow_route_reads_with_the_kept_2d_flow_consumer():
+    consumer, purpose = PM._route_ask(PM.ROUTE_CFD)
+    assert consumer == "flow_2d_parts" and "2D" in purpose and "snappy" not in purpose.lower()
 
 
 def test_the_reading_keeps_what_its_sizes_cost_and_the_card_shows_it(world, monkeypatch):

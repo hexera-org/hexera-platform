@@ -97,7 +97,6 @@ def _assert_recommendation_only(out, reply):
     assert not _gate(out).get("selection"), "no selection may be created"
     assert not _gate(out).get("admission"), "no admission token may be created"
     assert not out.get("request_txt") and not out.get("mesh_engine"), "nothing may be submitted"
-    assert out.get("dispatch_confirmed") is False
     assert "Shall I proceed with mesh generation" not in reply, "no confirmation-to-mesh prompt"
     assert "I'd mesh this with" not in reply, "a comparison must not present a selection"
 
@@ -253,7 +252,6 @@ def test_comparing_alternatives_leaves_an_existing_confirmed_selection_untouched
                           _resp(content="Only cfmesh is compatible.")])
     assert _gate(out)["selection"] == sel, "the confirmed selection must not change"
     assert _gate(out)["selection"]["engine"] == "cfmesh"
-    assert out.get("dispatch_confirmed") is False
     assert not out.get("mesh_engine")
 
 

@@ -200,7 +200,7 @@ count and first height (count 0 for "no layers here"); faces no group names get 
 them, else none ("layers only on these faces"). One growth rate per wall. Each group's layers are measured on the \
 built mesh (look_record: layer_groups, its median count and the % of its area with a layer): report those numbers. \
 THE LAYER TOP: every build says cfd.layer_top_jump - the air cell just over the layers against the last layer's \
-height. Over its aim (our own floor, <<LAYER_TOP_AIM>>x) but within warn_above: say it plainly in the report - the jump, what it \
+height. Over its aim (the product's own floor, <<LAYER_TOP_AIM>>x) but within warn_above: say it plainly in the report - the jump, what it \
 was eased from, and the stack the record gives to reach the aim with its cost in cells - so the user can ask for it. \
 Past its warn_above it is a miss you fix yourself, with one rebuild: a stack you chose gets the stack the \
 record says closes it (more layers, a faster growth or a thicker first layer, so its last layer ends nearer the cell \
@@ -294,8 +294,12 @@ def cells_without_asking() -> int:
 def turn_text(words: str, picks: list[dict] | None, camera_given: bool, before: dict | None, *,
               pressed: str = "") -> str:
     """The turn's input. `pressed`: what the user did with no words of theirs (a card's Proceed), told as a fact -
-    never as "The user says", so it can never be quoted as their words."""
+    never as "The user says", so it can never be quoted as their words. With words, `pressed` is what the app tells
+    with them (the faces they named, the run's facts): said after their words, marked as nobody's typing."""
+    pressed = pressed.strip() if words else pressed
     parts = [f"[Nobody typed this turn.] {pressed}" if pressed and not words else f"{TURN_LEAD}{words}"]
+    if pressed and words:
+        parts.append(f"[The app tells this with their message; they did not type it.] {pressed}")
     if picks:
         parts.append("They picked: " + json.dumps(picks))
     parts.append("Their camera is given: use camera 'user' to see what they see." if camera_given

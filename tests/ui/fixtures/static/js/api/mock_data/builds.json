@@ -10,6 +10,7 @@
     "status": "passed",
     "status_words": "Passed",
     "engine": "hexcore",
+    "engine_words": "Hex core (wall layers + cube core)",
     "started_by": "opus",
     "worker_mode": "fix",
     "started_at": "2026-12-17T14:02:11Z",

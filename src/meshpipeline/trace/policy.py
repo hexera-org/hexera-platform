@@ -13,7 +13,6 @@ from meshpipeline.trace.sanitizer import (
 
 SAFE: Final = "safe"
 RAW: Final = "raw"
-MODES: Final[frozenset[str]] = frozenset({SAFE, RAW})
 
 # Reasoning content is bounded harder than a generic string: it is prose, and a
 # page is not a log file.

@@ -1,6 +1,7 @@
 # Responsibility: Verify NOTE-18's go reading for "nope, nothing else. go": a no that only says nothing more is wanted,
-#       then a clear go, starts the run - the model's go is not held back by the negation guard, and the phrase reading
-#       starts it with no model - while "don't go yet", "nothing else to go on", "go finer", "no go" never start.
+#       then a clear go, is read as a go (answered: press Proceed - a go in words starts nothing, Areen 18 Dec) - the
+#       model's go is not held back by the negation guard, and the phrase reading reads it with no model - while
+#       "don't go yet", "nothing else to go on", "go finer", "no go" are never read as a go.
 from __future__ import annotations
 
 import asyncio
@@ -11,7 +12,7 @@ from meshpipeline.agents.intake import consent as C
 from meshpipeline.agents.intake import plan_go as PG
 from meshpipeline.agents.intake import plan_talk as PT
 
-LAST = "Got it. Anything else, or shall I start the mesh?"
+LAST = PT.ASK_LINE
 
 DONE_THEN_GO = [
     "nope, nothing else. go",                 # the one miss of 63 on the real model
@@ -43,9 +44,9 @@ def _read(text, ask_fn):
 
 
 @pytest.mark.parametrize("text", DONE_THEN_GO)
-def test_nothing_more_then_a_go_starts_the_run(text):
+def test_nothing_more_then_a_go_is_read_as_a_go(text):
     assert _read(text, _answers("go")).reading == PT.GO, text      # the model's go is no longer held back
-    assert _read(text, _fails).reading == PT.GO, text              # and the phrase reading starts it with no model
+    assert _read(text, _fails).reading == PT.GO, text              # and the phrase reading reads it with no model
 
 
 @pytest.mark.parametrize("text", NEVER_STARTS)

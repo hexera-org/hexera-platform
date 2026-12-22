@@ -199,7 +199,7 @@ def test_the_rule_sizing_never_runs_on_opus_s_part(store):
 
 
 def test_the_naming_measures_nothing_on_opus_s_part_and_measures_once_it_leaves_opus(store, monkeypatch):
-    """Areen, 21 Dec ("Dont include anything that'll slow it down"): on SIM1, 9 bodies, the naming's joins took ~30 s
+    """Areen, 21 Dec ("Dont include anything that'll slow it down"): on ASM9, 9 bodies, the naming's joins took ~30 s
     of the geometry slot Opus's own reading shares, for a record Opus's plan and build never read."""
     import inspect
 

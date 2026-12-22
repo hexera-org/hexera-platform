@@ -576,7 +576,6 @@ STATE_FIELDS: dict[str, str] = {
     "reviewer_result":       "reviewer raw result blob",
     "reviewer_verdict":      "PASS/FAIL verdict driving delivery vs retry",
     "reviewer_feedback":     "reviewer's targeted feedback for the next attempt",
-    "reviewer_patch_checks": "reviewer per-patch check results",
     "reviewer_axis_findings": "canonical typed LIST (F-8): one entry per composed rubric axis {axis_key, owner, passed, finding, evidence_ids, attempt}; classifier extracts failing axes where passed is False",
     "reviewer_rebuild_required": "reviewer judged the approach wrong -> builder rebuilds from scratch",
     "reviewer_tool_calls":   "accumulated reviewer tool-call records (capture + limits)",

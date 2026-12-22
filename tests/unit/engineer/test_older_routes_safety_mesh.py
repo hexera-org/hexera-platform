@@ -226,6 +226,9 @@ def test_a_cfd_session_takes_the_same_safety_path(tmp_path):
     eng = Recorded([
         reply(("set_flow", {"direction": "+x", "sources": {"direction": derived("along the chord")}}),
               ("set_size", {"where": ["all"], "size_mm": 8.0, "sources": {"size_mm": derived("the chord over 12")}}),
+              # (a shape command the plain mesh leaves out: a safety mesh with the very settings that just failed is
+              # never run - engineer/session._failed_before)
+              ("set_elements", {"kind": "tetrahedra", "order": 1}),
               ("set_layers", {"where": ["all"], "count": 5, "first_mm": 0.1, "growth": 1.2,
                               "sources": {"count": derived("5"), "first_mm": derived("0.1"),
                                           "growth": derived("1.2")}}),

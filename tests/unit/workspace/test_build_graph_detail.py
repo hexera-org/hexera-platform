@@ -26,7 +26,7 @@ def test_every_step_carries_its_own_detail_from_the_records():
     f = by["check"]["detail"]["findings"]
     assert f[0] == {"code": "open_edges", "severity": "error", "message": "2 edges are open", "count": 2,
                     "places": [{"at": [12.0, 4.0, 30.0]}]}
-    assert "places" not in f[1] and "units" not in by["check"]["detail"]
+    assert "places" not in f[1] and by["check"]["detail"]["units"] == "mm"
     # sizes asked per face group (with Opus's note) and measured per part
     surf = by["surface"]["detail"]
     assert [a["id"] for a in surf["asked"]] == ["C1", "C2"] and surf["asked"][1]["note"] == "the bolt holes"

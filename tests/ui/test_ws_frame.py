@@ -863,13 +863,13 @@ def test_the_part_panel_folds_like_the_result_panel(page, base_url):
 
 
 def _fea_check(bodies: int = 9) -> dict:
-    """An FEA assembly as the server serves it before its parts are measured (SIM1__1_.stp, live 21 Dec: 9 bodies,
+    """An FEA assembly as the server serves it before its parts are measured (assembly_9.stp, live 21 Dec: 9 bodies,
     the check clean, the assembly's record still to come): the server's own view (application/fea_check)."""
     from meshpipeline.application import fea_check
-    view = fea_check.fea_view({"solids": bodies, "source_format": "step", "file_name": "SIM1__1_.stp",
+    view = fea_check.fea_view({"solids": bodies, "source_format": "step", "file_name": "assembly_9.stp",
                                "validity": {"clean": True, "summary": "The geometry is clean."}})
     return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "proposal": {
-        "part": "SIM1", "input_kind": "body-surface", "size_mm": [1000.0, 500.0, 500.0], "unit": "mm",
+        "part": "ASM9", "input_kind": "body-surface", "size_mm": [1000.0, 500.0, 500.0], "unit": "mm",
         "unit_basis": "file_declared", "notes": [], "openings": [], "faces": [], "holes": []}, "fea": view}
 
 
@@ -918,7 +918,7 @@ _OVER = """((sid) => { const r = (e) => e.getBoundingClientRect();
 
 @pytest.mark.parametrize("w,h", [(1920, 1080), (1440, 900)])
 def test_the_part_panel_floats_over_the_render_as_on_the_mesh_view(page, base_url, w, h):
-    """Areen, live 21 Dec (SIM1__1_.stp, 9 bodies): on the CAD stage the panel sat in a column of its own, so the canvas
+    """Areen, live 21 Dec (assembly_9.stp, 9 bodies): on the CAD stage the panel sat in a column of its own, so the canvas
     stopped at it and a black slab stood behind the glass card. As on the mesh view (refit.css "the glass work area"):
     the canvas runs the whole work area, the panel is the floating glass card with the same margins, the toolbar sits in
     the middle of the open gap between the chat and the panel, the part is framed in that gap, and folding the panel
@@ -1178,7 +1178,7 @@ def test_a_waiting_or_replaced_card_never_stands_in_the_chat(page, base_url):
       await wait(300);
       const reloaded = { shown: shown(), proceed: proceed() };
       Stage._briefEl = null; Stage._briefSig = '';
-      Stage.brief({ purpose: 'structural', proceed_ask: 'Shall I proceed?', mesh_plan: { element: 'tet' }, checks: [] }, null, null);
+      Stage.brief({ purpose: 'structural', proceed_ask: "Here's the plan. Press Proceed on the card to start it.", mesh_plan: { element: 'tet' }, checks: [] }, null, null);
       await wait(100);
       return { waiting, replaced, reloaded, plan: proceed() + document.querySelectorAll('#cc .req-card .rc-go').length,
                bar: !!document.querySelector('#plan-bar, .plan-bar, .pb') };

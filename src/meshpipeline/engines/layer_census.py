@@ -1089,7 +1089,8 @@ def stated_layers(text: str) -> int:
 def _opus_case(ws: Path) -> bool:
     """The case is Opus's: its delivery mark (engines/cfd_engineer.is_engineer_cfd), or the run's request is the fixed
     engineer request every Opus run is dispatched with (agents/intake/approval.ENGINEER_REQUEST) - so the mark not
-    written yet at finalize still reads Opus's. Never raises."""
+    written yet at finalize still reads Opus's. An owner that cannot be read is Opus's (wave 5 decision 2, wave 12
+    decision 6): no regex reads the request of a case whose owner is unknown. Never raises."""
     try:
         from meshpipeline.engines.cfd_engineer import is_engineer_cfd
         if is_engineer_cfd(ws):
@@ -1097,8 +1098,8 @@ def _opus_case(ws: Path) -> bool:
         from meshpipeline.agents.intake.approval import ENGINEER_REQUEST
         from meshpipeline.engines.workspace_facts import read_request_txt
         return read_request_txt(ws).strip().startswith(ENGINEER_REQUEST)
-    except Exception:  # noqa: BLE001 - unknown: the kept route's reading
-        return False
+    except Exception:  # noqa: BLE001 - unknown: Opus's (no request words read)
+        return True
 
 
 def requested_layers_for(workspace) -> tuple[int, int, int]:

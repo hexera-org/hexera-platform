@@ -87,6 +87,21 @@ def test_the_panel_and_the_chat_round_a_figure_the_same_way(live):
     assert got["chat"] == "median 1.07 mm, growth 1.81", got
 
 
+def test_the_worst_element_names_its_measure_and_says_a_floor_only_when_the_server_sends_one(live):
+    # re-audit 11 console D8: the panel hardcoded a 0.1 floor when none came and named the figure "gmsh minSICN";
+    # the figure is the corner scaled Jacobian and the floor is the server's (FEA_SCALED_JACOBIAN_LIMIT)
+    got = live.evaluate("""(async () => {
+      const { keyNumbers } = await import('/static/js/viewer/result_panel.js');
+      const row = (panel) => keyNumbers({fea: {panel}}).find((r) => r.k === 'Worst element');
+      const sent = row({elements: 10, worst_shape: 0.05, under_floor: 3, floor: 0.2});
+      const none = row({elements: 10, worst_shape: 0.05, under_floor: 3});
+      return {sent: sent.sub, sentBad: sent.bad, none: none.sub, noneBad: none.bad, title: sent.title};
+    })()""")
+    assert got["sent"] == "1 is perfect · 3 under 0.20" and got["sentBad"] is True, got
+    assert got["none"] == "1 is perfect" and got["noneBad"] is False, got
+    assert "scaled Jacobian" in got["title"] and "minSICN" not in got["title"], got
+
+
 # --------------------------------------------------------------------- A. a finished run's conversation stays live
 def test_a_run_reopened_while_it_runs_takes_the_next_word_when_it_ends(live, base_url):
     # Areen's propeller run (15 Dec): a 14-minute run ended with the box locked on "Upload a new part", and only a

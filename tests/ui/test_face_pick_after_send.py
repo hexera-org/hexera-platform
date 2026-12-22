@@ -25,10 +25,12 @@ from conftest import TYPED, assert_clean
 from test_fea_stage_mesh_as import _check, _proceed
 from test_geometry_stage_open_ends import LENGTH, ORIGIN, R_IN, R_OUT, _skin, _tube
 
+from meshpipeline.agents.intake.approval import PROCEED_ASK
+
 pytestmark = pytest.mark.ui
 
 OX, OY, OZ = ORIGIN
-PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
+PLAN_LINE = PROCEED_ASK
 # a shell part's plan step (a kept route): its older plan card and parts checklist, `opus` false on its check - on
 # Opus's part neither is drawn (the brief carries mesh_plan.engineer)
 BRIEF = {"purpose": "structural", "mesh_as": "shell", "purpose_label": "Structural (FEA)", "engine": "gmsh", "engine_label": "Gmsh",

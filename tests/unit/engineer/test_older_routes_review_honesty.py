@@ -247,7 +247,12 @@ def test_steps_used_up_with_nothing_built_delivers_the_safety_mesh_labelled_not_
 
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
     route = _NothingPlannedBuilds(GmshFea(SP.two_blocks(tmp_path)))
-    eng = Recorded([_plan_and_build()] + [reply(("look_parts", {}))] * 3
+    # (Opus's plan carries a shape command the plain mesh leaves out: a safety mesh with the very settings that just
+    # failed is never run - engineer/session._failed_before)
+    plan = _plan_and_build()
+    plan = reply(("set_elements", {"kind": "tetrahedra", "order": 1}),
+                 *[(c.name, json.loads(c.arguments)) for c in plan.tool_calls])
+    eng = Recorded([plan] + [reply(("look_parts", {}))] * 3
                    + [reply(("report", {"message": "Nothing I planned built."}))])
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={"gmsh": route}, engineer=eng,
                           checker=checker_passes(), caps=S.Caps(rounds=3))

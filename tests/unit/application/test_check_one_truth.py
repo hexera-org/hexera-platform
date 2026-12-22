@@ -1,4 +1,4 @@
-# Responsibility: Verify ONE TRUTH about the clean check on an assembly (Areen, live 21 Dec, SIM1__1_.stp, 9 bodies: the
+# Responsibility: Verify ONE TRUTH about the clean check on an assembly (Areen, live 21 Dec, assembly_9.stp, 9 bodies: the
 #                 panel said "Check: Clean", the Health legend "4 other problems the check found" and Opus "the check
 #                 found overlapping bodies"). Closed solids of a CAD assembly passing into each other are its joins
 #                 (application/fea_check.assembly_codes), so the stage's line, the Health places (stored and served) and
@@ -77,7 +77,7 @@ def test_the_cards_repair_fact_says_no_overlapping_bodies_on_a_clean_assembly(mo
 
 
 def test_the_panel_the_legend_and_the_repair_fact_agree_on_sim1(monkeypatch):
-    """SIM1 as it was live: 9 bodies, the repair's inspection clean, cad/validity listing the parts' overlaps."""
+    """ASM9 as it was live: 9 bodies, the repair's inspection clean, cad/validity listing the parts' overlaps."""
     from meshpipeline.application import intake_cad_check as ICC
     facts = {**_facts(), ICC.FACT_KEY: {"clean": True, "count": 0, "summary": ICC.CLEAN_SUMMARY}}
     view = FC.fea_view(facts, opus=True)

@@ -392,19 +392,6 @@ def card_sets_nothing(session: Any, said: str) -> bool | None:
     return bool(did) and not any(i.get("status") in SETS for i in did)
 
 
-def card_rows(session: Any) -> list[dict]:
-    """The "Your model" card's rows as they stand (application/model_spec.view: no model call); [] when there is no
-    card or it cannot be read."""
-    try:
-        from meshpipeline.application import model_spec as SPEC
-        got = SPEC.view(session) or {}
-        rows = got.get("rows") or (got.get("view") or {}).get("rows") or []
-        return [dict(r) for r in rows if isinstance(r, Mapping)]
-    except Exception as exc:  # noqa: BLE001 - no card: nothing to downgrade by
-        logger.info("chat reply: the card could not be read (%s)", type(exc).__name__)
-        return []
-
-
 # #
 # the part's facts
 # #
@@ -566,23 +553,6 @@ def _check_facts(session_id: str) -> dict:
             if counts:
                 from meshpipeline.application.fea_check import hot_spot_words
                 out["stress_raisers_found"] = hot_spot_words(counts)
-        # PLAN-fea-46: THE OFFERS TO MESH OVER SMALL FEATURES, with their measured cost - said as the stage says them
-        # ("meshed at the size around them"; never removed), taken by a yes in words or the stage's button
-        from meshpipeline.application.fea_check import PLAN_FACT_KEY
-        from meshpipeline.engines import fea_feature_offers as FO
-        nxt = FO.next_run_offers(session_id, None, check.get("facts"))      # the plan the next run will mesh
-        offers = FO.chat_facts(nxt if nxt is not None else
-                               ((check.get("facts") or {}).get(PLAN_FACT_KEY) or {}).get("offers"))
-        if offers:
-            out["offers_to_mesh_over_small_features"] = {
-                "offers": offers,
-                "how_to_say_them": ("Say an offer in plain words: the features, about how much of the mesh they cost, "
-                                    "that they can be meshed at the size around them, and its trade_off in one short "
-                                    "sentence - every time you mention an offer or take a yes to one. Never recommend "
-                                    "an offer yourself: state the cost and the trade-off and let the user decide. "
-                                    "Never say a feature is removed or simplified away: it keeps its shape. The user takes one by saying yes to it in "
-                                    "words, or by the 'Use the coarser size' button under Mesh size; keeping them fine "
-                                    "is doing nothing. One is taken when the user's notes hold its ask on its faces.")}
         # CHAT-F3: THE PLAN'S OWN THINNEST WALL - a thin spot the panel's wall rays miss (exercise_jion: 1.68 mm on
         # Face_7 under a panel's 2 mm) is the thinnest wall said, with its face, its point and the planned count there
         from meshpipeline.application import mesh_lookup
@@ -2030,5 +2000,5 @@ async def while_running(conversation: Sequence[Any], text: str, *, fallback: str
 __all__ = ["AFTER_RUN_NEXT", "while_running", "CHAT_FALLBACK", "KEPT", "MODEL_NAME", "NOTHING", "NOT_PLACED",
            "NOT_POSSIBLE", "PLAN_NEXT", "SYSTEM_PROMPT", "RULE", "RUNNING_FALLBACK", "RUNNING_NEXT",
            "SET", "SOURCE_FALLBACK", "SOURCE_MODEL", "SOURCE_RETRY", "STATUSES", "WAITING", "brief",
-           "card_rows", "check", "compose_system", "did_from_plan_facts", "downgrade_by_card", "intake_next_step_block",
+           "check", "compose_system", "did_from_plan_facts", "downgrade_by_card", "intake_next_step_block",
            "item", "messages_for", "part_facts", "plan_numbers", "write"]

@@ -1,7 +1,6 @@
 // Responsibility: Say the workspace's numbers in plain words: a build's step times, a cell count, a status's
-//                 colour role, an engine's short name, a field's value with its unit.
+//                 colour role, a field's value with its unit.
 // Boundaries: pure functions of their arguments (and the clock passed in); no DOM, no network.
-import { engineLabel } from "../../core/run_format.js";
 
 /** A step's time as the run box says it: "48 s", "2 min 10 s", "6 min 02 s", "1 h 4 min". */
 export function stepTime(seconds) {
@@ -46,15 +45,6 @@ export function statusRole(status) {
 /** A build status's word: the server's own (`status_words`) when it sent one, else the table's. */
 export function statusWord(status, said = "") {
   return String(said || "") || (BUILD_STATUS[status] || [])[0] || String(status || "");
-}
-
-const ENGINE_SHORT = { hexcore: "hex core", bodyfit: "hex core", gmsh: "tets", gmsh_fea: "tets", ftetwild: "tets",
-                       netgen: "tets with layers", cfmesh: "hex-dominant", snappy: "hex-dominant",
-                       snappyhexmesh: "hex-dominant", polydual: "poly", poly: "poly" };
-/** An engine in two or three words for a header ("hex core"), never an id. */
-export function engineShort(engine) {
-  const t = String(engine || "").trim().toLowerCase();
-  return ENGINE_SHORT[t] || engineLabel(engine).toLowerCase();
 }
 
 /** A field's value with its unit: "4 mm", "1.2", "97.2 %", "3.4 M" for counts. */

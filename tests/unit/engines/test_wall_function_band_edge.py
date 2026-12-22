@@ -1,6 +1,8 @@
 """ENG-tmp8: the wall-function band's low edge has one tolerance, used by the plan and the built-mesh check alike."""
 from __future__ import annotations
 
+from tests.unit.engines.stored_conditions import stored
+
 from meshpipeline.contracts import flow_conditions as FC
 from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import mesh_requirements as MR
@@ -8,7 +10,7 @@ from meshpipeline.engines import mesh_requirements as MR
 
 def _ask(engine: str = "snappy") -> CR.Ask:
     text = ("Internal flow through the part, confirmed by the user on the geometry stage. "
-            + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
+            + stored("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
             + f" {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment.")
     sec = CR.with_conditions(MR.section("none"), {"request_txt": text, "intake_patches": [], "purpose": "internal_cfd"})
     return CR.Ask(MR.requirements_of(sec), engine)

@@ -107,7 +107,28 @@ def test_screenshots_family(live, base_url, size):
       window.__reg.openWindow('pipeline', {{study: 'st_41'}});
       return true;
     }})()""")
-    live.wait_for(f"{PANE}.querySelector('.wpl-work.is-family') && {PANE}.querySelectorAll('.wpl-famh span').length === 3",
-                  what="the family spine")
+    live.wait_for(f"{PANE}.querySelectorAll('.wpl-tree ul ul .wpl-mesh').length === 3",
+                  what="the family in the tree")
     _shoot(live, f"family_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline spine, family")
+
+
+@pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
+def test_screenshots_nine_meshes(live, base_url, size):
+    from test_ws_pipeline_view import _nine
+    study, members = _nine()
+    builds = [{**r, "study_id": "st_41", "study_kind": "study"} for r in study["runs"]]
+    _open(live, base_url, study=study, builds=builds, size=size)
+    live.evaluate(f"""(() => {{
+      const M = {json.dumps(members)}, was = window.fetch;
+      window.fetch = (u, ...a) => {{
+        const m = /\\/builds\\/(\\d+)\\/graph$/.exec(String(u && u.url || u));
+        return m && M[m[1]] ? Promise.resolve(new Response(JSON.stringify(M[m[1]]), {{status: 200,
+          headers: {{'content-type': 'application/json'}}}})) : was(u, ...a);
+      }};
+      window.__reg.openWindow('pipeline', {{study: 'st_41'}});
+      return true;
+    }})()""")
+    live.wait_for(f"{PANE}.querySelectorAll('.wpl-tree ul ul .wpl-mesh').length === 9", timeout=20, what="the row of nine")
+    _shoot(live, f"nine_{size[0]}x{size[1]}.png")
+    assert_clean(live, "nine meshes in the frame")

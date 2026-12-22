@@ -145,7 +145,7 @@ def test_the_repair_lane_reads_in_plain_words_with_a_count(live):
       ev({type:'repair_progress', stage:'repair', step:'done', problem_total:12, problems_fixed:10});
       seen.done = lane();
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'cfmesh', budget_s:600});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (even layer along the wall)', budget_s:600});
       seen.rows = [...document.querySelectorAll('#tl .tl-node')].map(n => n.querySelector('.nm').textContent);
       seen.cursor = cur;
       return seen;

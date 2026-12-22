@@ -72,7 +72,7 @@ def test_a_run_that_does_not_narrate_still_shows_the_mesher_stage(live):
     out = live.evaluate("(async () => {" + SETUP + """
       Stage.ensureProc();
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'snappy', budget_s:1800});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (cut and snapped to the wall)', budget_s:1800});
       ev({type:'mesh_stage', stage:'builder', key:'layers', label:'adding wall layers'});
       return line();
     })()""", timeout=60)
