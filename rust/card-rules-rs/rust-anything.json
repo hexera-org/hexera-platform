@@ -1,0 +1,749 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/card_rules.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "card-rules-rs",
+  "exports": [
+    {
+      "name": "title",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rest",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repair_of",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 69,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shown",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 83,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "missing",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "suggest",
+          "ts_type": "tuple",
+          "optional": true,
+          "rest": false,
+          "default": "(False, \"\")",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "finger_of",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 135,
+      "params": [
+        {
+          "name": "what",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "as_front",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 140,
+      "params": [
+        {
+          "name": "session_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "got",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "waits",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 152,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "ref",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "put_rows",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 157,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        }
+      ],
+      "returns": "string[][]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "put_same",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 162,
+      "params": [
+        {
+          "name": "prev",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mark",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "repair",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "put_refresh",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 168,
+      "params": [
+        {
+          "name": "prev",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "turn",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "data",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "put_replaced",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 175,
+      "params": [
+        {
+          "name": "prev",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ref",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "put_row",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 181,
+      "params": [
+        {
+          "name": "prev",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ref",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_title",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rows",
+          "ts_type": "string[][]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mark",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "turn",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "data",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "repair",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "what",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "new_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "replaced_push",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 195,
+      "params": [
+        {
+          "name": "card",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "changed_push",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 202,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "withdrawn",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 207,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repair_set",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 214,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "revision",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "choice",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "why",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "by",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"page\"",
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "again_row",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 235,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "why",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "job_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "claim_step",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 246,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "revision",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "started_row",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 261,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "what",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unstarted",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 268,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "said_of",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 275,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "gaps_fact",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 297,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "said",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "typed_out",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 313,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "said_refusal",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 318,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "said",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "again_asked",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 326,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "finger",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 59,
+      "reason": "takes `*args`"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}
