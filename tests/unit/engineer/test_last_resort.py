@@ -109,6 +109,9 @@ def test_neither_tool_opens_before_a_build_failed(pair, tmp_path):
         assert "has failed" in got["refused"]
     s.s["builds"]["b1"] = {"ok": True, "engine": "gmsh"}
     assert "has failed" in s._t_read_cad_again({"bond": False}, None)["refused"]
+    # (a mesh with elements inside out is no mesh: a folding chair's came from how its parts were joined, 22 Dec)
+    s.s["builds"]["b1"] = {"ok": True, "engine": "gmsh", "health": {"inverted": 2.0}}
+    assert s._last_resort_blocked() == ""
     s.s["builds"]["b1"] = {"ok": False, "engine": "gmsh"}
     s.s["engine"] = "snappy"
     assert "FEA solid route" in s._t_write_mesh_script({"code": "pass"}, None)["refused"]

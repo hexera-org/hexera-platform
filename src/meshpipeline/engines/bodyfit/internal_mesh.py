@@ -26,6 +26,7 @@ import numpy as np
 
 from meshpipeline.engines.bodyfit import internal_plan as _IP
 from meshpipeline.engines.bodyfit import wall_spot as WS
+from meshpipeline.engines.bodyfit.heard import heard
 
 MM = 1000.0
 FAILED = 4
@@ -238,9 +239,9 @@ def gate_reading(X: np.ndarray, Tw: np.ndarray) -> np.ndarray:
         surf = pv.PolyData(P, np.hstack([np.full((len(T), 1), 3), T]).ravel())
         cp, cf = PA.coarse_copy(surf, PA.MAX_MEASURE_POINTS)
         cf = PA.wind_like(cp, cf, P, T)
-        r = local_radius(cp, cf, None, diag * 1e-5, diag / 2.0, oriented=True)[cKDTree(cp).query(P)[1]]
+        r = local_radius(cp, cf, None, diag * 1e-5, diag / 2.0, oriented=True, own_passage=True)[cKDTree(cp).query(P)[1]]
     else:
-        r = local_radius(P, T, None, diag * 1e-5, diag / 2.0, oriented=True)
+        r = local_radius(P, T, None, diag * 1e-5, diag / 2.0, oriented=True, own_passage=True)
     across = 2.0 * np.asarray(r, float) / np.maximum(PA.mean_edge(P, PA.triangle_edges(T)), 1e-300)
     out = np.full(len(X), np.nan)
     out[used] = across
@@ -315,15 +316,16 @@ def gate_scaled_sizes(size_pts: np.ndarray, sizes: np.ndarray, nodes: np.ndarray
     return out, int((f < 1.0).sum())
 
 
-def gate_added_points(law, nodes: np.ndarray, across: np.ndarray, aim: float,
-                      floor: float = GATE_FLOOR) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def gate_added_points(law, nodes: np.ndarray, across: np.ndarray, aim: float, floor: float = GATE_FLOOR,
+                      scaled=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """CFDREQ-61: size points of their own at the wall nodes reading under `floor` cells across - where the plan has no
     size point near (a stretch of the fluid's wall its field did not sample: 184527, 168427 and 178394 read 8.0 across
     where the law had grown to 0.88 mm from points too far off for their scaling to reach). Each asks the size that
     puts `aim` cells across the passage the node reads (the law's size there x reading / aim, never under
     GATE_ADDED_MIN_FACTOR of
     it), held across that passage (its half-width, reading x size / 2), one per cell of that size.
-    (points, sizes, holds), in the units of `nodes`."""
+    (points, sizes, holds), in the units of `nodes`. `law` is the one the wall read was meshed with; a node `scaled`
+    (the law with the plan's own points scaled) already gives that size to needs no point of its own."""
     a = np.asarray(across, float)
     low = np.isfinite(a) & (a < float(floor))
     if not low.any():
@@ -333,6 +335,9 @@ def gate_added_points(law, nodes: np.ndarray, across: np.ndarray, aim: float,
     h = np.asarray(law.many(X), float)
     want = h * np.clip(a[low] / float(aim), GATE_ADDED_MIN_FACTOR, 1.0)
     hold = 0.5 * a[low] * h
+    if scaled is not None:
+        need = np.asarray(scaled.many(X), float) > (1.0 + 1e-6) * want
+        X, want, hold = X[need], want[need], hold[need]
     key = np.floor(X / np.maximum(want, 1e-12)[:, None]).astype(np.int64)
     _k, first = np.unique(key, axis=0, return_index=True)
     first = np.sort(first)
@@ -379,7 +384,11 @@ def size_law(ws: Path, spec: dict, lo: list[float] | None = None):
         return max(min(float(lc), law(x, y, z)), floor[0])
     # VER-mark7: the faces picked on the model keep their asked sizes whenever the wall is sized again
     from meshpipeline.engines.bodyfit import mark_sizing as MKS
-    return MKS.over(cb)
+    from meshpipeline.engines.bodyfit import size_field as SZ
+    one = MKS.over(cb)
+    if one is not cb or lo is not None:
+        return one                      # (the marks' sizes and the wall refit's moving floor are asked point by point)
+    return SZ.Law(cb, law.many)
 
 
 def _start(gmsh, *, volume: bool = False) -> None:
@@ -407,7 +416,11 @@ def _generate(gmsh, dim: int) -> None:
     """A mesh pass from the fixed seed, the first and every re-mesh alike (_start)."""
     from meshpipeline.engines import determinism as det
     gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
-    gmsh.model.mesh.generate(dim)
+    if dim < 3:
+        gmsh.model.mesh.generate(dim)
+        return
+    with heard(gmsh):
+        gmsh.model.mesh.generate(dim)
 
 
 def fluid_side(vols: list[int], shared: dict[int, list[int]], cap_faces: set[int], seed_vol: int | None) -> set[int]:
@@ -854,6 +867,7 @@ def surface(ws: Path, spec: dict, rec: dict) -> int:
             return float(e_law(*gmsh.model.getValue(1, c, [0.5 * (float(lo_[0]) + float(hi_[0]))])))
         edge_rows = ES.switched(ES.sharp_curves(gmsh, {s for s, r in role.items() if r == spec["wall_name"]}), spec)
         e_ids, rec["edges"] = ES.edge_fields(gmsh, edge_rows, h=hmax, floor=hmin, local=e_local,
+                                             scale=float(spec.get("edge_scale") or 1.0),
                                              rate=max(float(spec.get("size_growth") or IP.SIZE_GROWTH) - 1.0, 0.05))
         ES.set_background(gmsh, e_ids)
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", curvature_points(spec))
@@ -920,6 +934,10 @@ def surface(ws: Path, spec: dict, rec: dict) -> int:
         if marked:
             rec["marks"] = MKS.built(marked, MKS.triangles_of(gmsh, {s for m in marked for s in m.get("surfaces") or ()}),
                                      MKS.nodes(gmsh))
+        from meshpipeline.engines.bodyfit import size_rules as SR
+        SR.record(gmsh, MKS.triangles_of(gmsh, [s for s, r in role.items() if r == spec["wall_name"]]), MKS.nodes(gmsh), rec,
+                  h_mm=h_typ, points=curvature_points(spec), floor=lo, rate=float(rec["edges"]["band_rate"]), own=e_law.many,
+                  marked=marked or None)
         for n in names:
             tags = [s for s, r in role.items() if r == n]
             gmsh.model.addPhysicalGroup(2, tags, name=n)
@@ -978,12 +996,12 @@ def _gate_pass(gmsh, ws: Path, spec: dict, rec: dict, role: dict, caps: list, fl
             backup = size_file.read_text()
             (ws / SIZE_PLAN_FILE).write_text(backup)
             law = IP.SizeLaw(Ps * MM, new * MM, h_max, hold=hold * MM)
-            ap, ah, ahold = gate_added_points(law, X[wn], acr, aim)
+            plan_law = IP.SizeLaw(Ps * MM, Hs * MM, h_max, hold=hold * MM)
+            ap, ah, ahold = gate_added_points(plan_law, X[wn], acr, aim, scaled=law)
             # CFDREQ-61: THE WALL THE PASS WOULD MAKE, PREDICTED BEFORE IT IS MESHED: the wall's triangles go as
             # sum(area / size^2), so the count now times that sum's ratio (new law over the law as meshed) is the
             # count the re-mesh would give. Past the cell limit the added points are kept for the worst readings first,
             # as many as fit (170318: 125,287 points, a wall past the limit meshed and undone, 52 minutes)
-            plan_law = IP.SizeLaw(Ps * MM, Hs * MM, h_max, hold=hold * MM)
             sub = np.linspace(0, len(Tw) - 1, min(len(Tw), GATE_FIT_SAMPLE)).astype(np.int64)   # a fixed sample
             C = X[Tw[sub]].mean(axis=1)
             T3 = X[Tw[sub]]
@@ -1154,12 +1172,29 @@ def _gen3(gmsh, rec: dict, only: int = 0) -> None:
     raise RuntimeError("every 3D algorithm failed")
 
 
-def _volume_options(gmsh, spec: dict, ws: Path) -> None:
-    """The fill sized by CFDREQ-61's growth law (size_law), not by the boundary's sizes carried inward: from each wall
-    point's size it grows at the law's rate to the region's size."""
+def _sized_by(gmsh, law, spec: dict, rec: dict) -> None:
+    """The fill sized by `law`: as gmsh's own field (size_field), read by gmsh on every core, else as its callback on one
+    (gmsh asks a Python function for every point it tries, some ten for each it keeps: the tap manifold's fill spent nine
+    tenths of its time there, 22 Dec)."""
+    from meshpipeline.engines import determinism as det
+    from meshpipeline.engines.bodyfit import size_field as SZ
+    X = np.asarray(gmsh.model.mesh.getNodes()[1], float).reshape(-1, 3)
+    cells = int(spec.get("estimated_cells") or 0)
+    got = SZ.native(gmsh, law, X.min(axis=0), X.max(axis=0)) if len(X) else None
+    n = det.fill_threads(cells or None) if got else det.fill_threads(python_sizes=True)
+    gmsh.option.setNumber("General.NumThreads", n)
+    gmsh.option.setNumber("Mesh.MaxNumThreads3D", n)
+    rec["sizes_from"] = {"field": got, "threads": n} if got else {"callback": True, "threads": n}
+    if not got:
+        gmsh.model.mesh.setSizeCallback(law)
+
+
+def _volume_options(gmsh, spec: dict, ws: Path, rec: dict, law=None) -> None:
+    """The fill sized by CFDREQ-61's growth law (size_law; `law`: the route's own on top of it), not by the boundary's
+    sizes carried inward: from each wall point's size it grows at the law's rate to the region's size."""
     gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
-    gmsh.model.mesh.setSizeCallback(size_law(ws, spec))
+    _sized_by(gmsh, law if law is not None else size_law(ws, spec), spec, rec)
     gmsh.option.setNumber("Mesh.MeshSizeMax", float(spec["max_m"]) * MM)
     gmsh.option.setNumber("Mesh.MeshSizeMin", float(spec["min_m"]) * MM * 0.5)
     gmsh.option.setNumber("Mesh.Optimize", 1)
@@ -1171,11 +1206,6 @@ def _volume_options(gmsh, spec: dict, ws: Path) -> None:
 #: the wall cell), growing linearly to the wall cell within BAND_GRADE_CELLS wall cells. Before, the fill took the wall
 #: cell straight off the layer top: the cells over a thin stack stood 13-43 times its last layer
 RULE_TOP_BAND = "LAD-cfd-tmp9"
-#: ...on a wall of at most this many triangles: the band costs cells (lab: tee +62%, exhaust +24%) and gmsh's size
-#: callback is asked per point; on a large wall that time is past what the part took before (the external batch: an
-#: internal part of 395 k wall triangles went from 508 s and 4.55 M cells in route iP to about 1,050 s and 6.0 M, and the
-#: job past its 45 minutes). A larger wall keeps the fill's own law (the jump is measured and said as before)
-TOP_BAND_MAX_WALL_TRIANGLES = 150_000
 
 
 def top_band_law(base, tops: np.ndarray, wall: np.ndarray, last: np.ndarray, rec: dict | None = None):
@@ -1204,7 +1234,16 @@ def top_band_law(base, tops: np.ndarray, wall: np.ndarray, last: np.ndarray, rec
         if k >= len(h0):
             return h
         return min(h, float(h0[k] + (wall[k] - h0[k]) * min(1.0, d / reach[k])))
-    return cb
+
+    def many(X, within=0.0):
+        h = np.array(base.many(X, within), float)
+        d, k = tree.query(X, distance_upper_bound=far + within, workers=-1)
+        on = k < len(h0)
+        k, d = k[on], np.maximum(d[on] - within, 0.0)
+        h[on] = np.minimum(h[on], h0[k] + (wall[k] - h0[k]) * np.minimum(1.0, d / reach[k]))
+        return h
+    from meshpipeline.engines.bodyfit import size_field as SZ
+    return SZ.Law(cb, many if getattr(base, "many", None) else None)
 
 
 def _write(gmsh, ws: Path, route: str, rec: dict) -> None:
@@ -1231,7 +1270,7 @@ def route_b(ws: Path, spec: dict, rec: dict) -> int:
         vol = geo.addVolume([geo.addSurfaceLoop(surfs)])
         geo.synchronize()
         gmsh.model.addPhysicalGroup(3, [vol], name="fluid")
-        _volume_options(gmsh, spec, ws)
+        _volume_options(gmsh, spec, ws, rec)
         t = time.monotonic()
         from meshpipeline.engines.bodyfit import spot_fill as SF
         if SF.driven(spec):
@@ -1417,7 +1456,7 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
                 caps += [gmsh.model.geo.addSurfaceFilling([cl]) for cl in cls]
         core = gmsh.model.geo.addVolume([gmsh.model.geo.addSurfaceLoop([t[1] for t in top] + caps)])
         gmsh.model.geo.synchronize()
-        _volume_options(gmsh, spec, ws)
+        _volume_options(gmsh, spec, ws, rec)
         t = time.monotonic()
         _gen3(gmsh, rec)
         rec["volume_s"] = round(time.monotonic() - t, 1)
@@ -1730,7 +1769,15 @@ def join_size_law(base, join_xyz: np.ndarray, cube: float, rate: float, h_max: f
         if not np.isfinite(d):
             return h
         return min(h, float(cube) + float(rate) * float(d))
-    return cb
+
+    def many(X, within=0.0):
+        h = np.array(base.many(X, within), float)
+        d, _k = tree.query(X, distance_upper_bound=reach + within, workers=-1)
+        on = np.isfinite(d)
+        h[on] = np.minimum(h[on], float(cube) + float(rate) * np.maximum(d[on] - within, 0.0))
+        return h
+    from meshpipeline.engines.bodyfit import size_field as SZ
+    return SZ.Law(cb, many if getattr(base, "many", None) else None)
 
 
 def _add_join(gmsh, ws: Path, first_tag: int, rec: dict) -> tuple[list[int], np.ndarray, float]:
@@ -1810,14 +1857,10 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
         else:
             geo.addVolume([geo.addSurfaceLoop(tags)])
         geo.synchronize()
-        _volume_options(gmsh, spec, ws)
         law = size_law(ws, spec)
         live = stack.live_nodes()
         rec["top_band_wall_triangles"] = int(len(T))
-        if len(live) and len(T) > TOP_BAND_MAX_WALL_TRIANGLES:
-            rec["top_band_skipped"] = (f"wall of {len(T):,} triangles, over {TOP_BAND_MAX_WALL_TRIANGLES:,}: the fill "
-                                       "keeps its own law (time)")
-        elif len(live):
+        if len(live):
             # LAD-cfd-tmp9: the fill grows from the layer top as the hex core's band does
             ids = stack.column_ids()
             Hl = stack.heights(live)
@@ -1830,8 +1873,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             # INT-tmp22: the band grades from the cubes' edge at the join as from the layer top
             law = join_size_law(law, join_xyz, cube_mm, float(spec.get("size_growth") or _IP.SIZE_GROWTH) - 1.0,
                                 float(spec["max_m"]) * MM)
-        if len(live) or cubes:
-            gmsh.model.mesh.setSizeCallback(law)
+        _volume_options(gmsh, spec, ws, rec, law)
         gmsh.option.setNumber("Mesh.Algorithm3D", 1 if delaunay else 10)
         t0 = time.monotonic()
         if SF.driven(spec):
@@ -1859,7 +1901,8 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             best, steps = before, []
             for method in opts:
                 gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
-                gmsh.model.mesh.optimize(method)
+                with heard(gmsh):
+                    gmsh.model.mesh.optimize(method)
                 t2, x2, f2 = _fill_now(gmsh)
                 now = _worst_of(t2, x2, f2)
                 steps.append(round(now, 2))

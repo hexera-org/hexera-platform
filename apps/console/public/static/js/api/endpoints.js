@@ -11,7 +11,7 @@
  *
  * These return DATA and throw on failure. They render nothing.
  */
-import { apiFetch, headers, formHeaders } from "./client.js";
+import { apiFetch, headers, formHeaders, loadMesh } from "./client.js";
 
 async function readError(r) {
   const body = await r.json().catch(() => ({ detail: r.statusText }));
@@ -450,11 +450,9 @@ export async function getStudyGraph(sessionId, studyId) {
 }
 
 /** The delivered mesh surface - the structure the viewer renders. */
-export async function getSurface(jobId) {
-  const r = await fetch(`/api/v1/simulation/${jobId}/surface`, { headers: headers() });
-  if (!r.ok) throw new Error(`surface ${r.status}`);
-  return r.json();
-}
+export const getSurface = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/surface`);
+/** The elements inside an FEA solid, for Section (viewer/section_volume.js reads the bytes). */
+export const getSection = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/section.bin`, "bin");
 
 /** Build the stream URL. Only the ticket and the cursor go in the query string. */
 export function streamUrl(jobId, ticket, since) {

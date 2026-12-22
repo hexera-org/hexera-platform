@@ -227,12 +227,12 @@ def size_field(V: np.ndarray, F: np.ndarray, *, hmax: float, hmin: float, thin_f
     from meshpipeline.engines.bodyfit.edge_sizing import EDGE_DIV, EDGE_FLOOR_DIV
     sharp = ang > np.radians(SHARP_DEG)
     t_ad = np.minimum(lim[adj[:, 0]], lim[adj[:, 1]])
-    k = float(edge_scale) if 0.0 < float(edge_scale) < 1.0 else 1.0
-    s_edge = np.clip(np.minimum(k * hmax / EDGE_DIV, 0.5 * t_ad), max(hmin, k * hmax / EDGE_FLOOR_DIV), hmax)
+    k = min(float(edge_scale), EDGE_DIV) if float(edge_scale) > 0.0 else 1.0
+    s_edge = np.clip(np.minimum(k * hmax / EDGE_DIV, 0.5 * t_ad), max(hmin, min(k, 1.0) * hmax / EDGE_FLOOR_DIV), hmax)
     # between 30 and 40 degrees a skin edge kept its curvature size before (finer than the edge size there): the edge
     # size only caps it (a1 replaced it, and the lab aircraft and kp505 walls lost 10-15% of their fine triangles)
-    s_curv = k * 2.0 * np.sin(np.pi / CURV_N) * rad
-    if k < 1.0:
+    s_curv = min(k, 1.0) * 2.0 * np.sin(np.pi / CURV_N) * rad
+    if k != 1.0:
         rec["edge_scale"] = k
     s_ad = np.where(ang > np.radians(CRISP_DEG), s_edge, np.where(sharp, np.minimum(s_edge, s_curv), s_curv))
     sf_thin = sf.copy()

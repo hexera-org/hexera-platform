@@ -105,7 +105,7 @@ def _two_rounds(tmp_path, block, final):
     s1 = _session(tmp_path, eng)
     out = asyncio.run(s1.talk(ROUND1_WAKE))
     assert out.messages[-1] == "Round 1 is in: 2,104, 3,828 and 6,712 cells."
-    assert s1.t["number_refusals"] == 0
+    assert not s1.t.get("tries")
     s1.save()
     _round_two(led, held)
     assert 3 not in [b.number if hasattr(b, "number") else b["number"] for b in led.list_builds(led.PART)]
@@ -116,7 +116,7 @@ def _two_rounds(tmp_path, block, final):
 def test_round_one_counts_quoted_after_round_two_are_accepted(tmp_path, block):
     s2, out, _eng = _two_rounds(tmp_path, block, [reply(("reply", {"message": QUOTE, "about_run": "question"}))])
     assert out.messages[-1] == QUOTE                        # said as Opus wrote it
-    assert s2.t["number_refusals"] == 0 and not s2.t.get("unchecked_numbers")
+    assert not s2.t.get("tries") and not s2.t.get("unchecked_numbers")
 
 
 def test_round_one_counts_stay_when_the_conversation_does_not(tmp_path, block):
@@ -136,7 +136,7 @@ def test_round_one_counts_stay_when_the_conversation_does_not(tmp_path, block):
     s2 = _session(tmp_path, eng)
     out = asyncio.run(s2.talk(ROUND2_WAKE))
     assert out.messages[-1] == QUOTE
-    assert s2.t["number_refusals"] == 0
+    assert not s2.t.get("tries")
     assert 3 in s2.t["part_builds"]                         # the replaced level is still a build of the part
 
 
@@ -144,14 +144,14 @@ def test_a_replaced_level_by_its_number_is_not_refused_as_missing(tmp_path, bloc
     said = "Mesh 3, the fine level of round 1, came to 6,712 cells; it was replaced by #6 at 7,301."
     s2, out, _eng = _two_rounds(tmp_path, block, [reply(("reply", {"message": said, "about_run": "question"}))])
     assert out.messages[-1] == said
-    assert s2.t["number_refusals"] == 0
+    assert not s2.t.get("tries")
 
 
 def test_a_rebuilt_level_keeps_both_its_counts(tmp_path, block):
     said = "#1 was rebuilt in place: 2,104 cells before, 2,250 now."
     s2, out, _eng = _two_rounds(tmp_path, block, [reply(("reply", {"message": said, "about_run": "question"}))])
     assert out.messages[-1] == said
-    assert s2.t["number_refusals"] == 0
+    assert not s2.t.get("tries")
 
 
 def test_after_two_rounds_a_figure_in_no_data_is_still_refused(tmp_path, block):
@@ -160,5 +160,5 @@ def test_after_two_rounds_a_figure_in_no_data_is_still_refused(tmp_path, block):
         reply(("reply", {"message": wrong, "about_run": "question"})),
         reply(("reply", {"message": QUOTE, "about_run": "question"}))])
     refused = [json.loads(m["content"]) for m in s2.live if m.get("role") == "tool" and m.get("name") == "reply"]
-    assert refused[-2].get("numbers_not_found") == ["9,931"]
+    assert refused[-2]["refused"].startswith("9,931 is not in the record")
     assert out.messages[-1] == QUOTE

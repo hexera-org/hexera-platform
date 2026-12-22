@@ -50,6 +50,7 @@
 /* every slot is the picture's own box, so pictures, waiting slots and empty ones share one left edge */
 .wpl-pic.is-empty{border:1px dashed rgba(175,174,162,.14);border-radius:8px}
 .wpl-pic.is-none{visibility:hidden}
+.wpl-pic.is-failed{color:var(--text-faint);font-size:11px}
 /* a narrow pane with a step open gives the room to the step */
 @container (max-width:1120px){.wpl-body:has(.wpl-work.is-sel) .wpl-tree{display:none}}
 

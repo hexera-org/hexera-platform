@@ -394,17 +394,16 @@ class Spots:
         coarse = np.sqrt(_area(P) / 0.433) > STALE * self.asked(P.mean(axis=1), own, walls)
         faces = set(np.unique(own[coarse]).tolist()) | crossing
         curves: set[int] = set()
+        # (a segment's nodes are looked up in the whole mesh: a cusp closed by fea_cusp stands on another curve's, 22 Dec)
+        tags, xyz, _u = gmsh.model.mesh.getNodes()
+        p = np.zeros((int(max(tags, default=0)) + 1, 3))
+        p[np.asarray(tags, dtype=np.int64)] = np.asarray(xyz, dtype=float).reshape(-1, 3)
         for _d, c in gmsh.model.getEntities(1):
             on = {int(f) for f in gmsh.model.getAdjacencies(1, c)[0]}
-            _t, xyz, _u = gmsh.model.mesh.getNodes(1, c, includeBoundary=True)
-            if not on or len(xyz) < 6:
-                continue
-            tags = {int(t): k for k, t in enumerate(_t)}
-            p = np.asarray(xyz, dtype=float).reshape(-1, 3)
             _e, _n, nodes = gmsh.model.mesh.getElements(1, c)
-            if not len(nodes):
+            if not on or not len(nodes):
                 continue
-            s = p[[[tags[int(a)], tags[int(b)]] for a, b in np.asarray(nodes[0]).reshape(-1, 2)]]
+            s = p[np.asarray(nodes[0], dtype=np.int64).reshape(-1, 2)]
             mid = s.mean(axis=1)
             want = self.asked(mid, None, walls)
             wall = min((walls.size[f] for f in on if f in walls.size), default=np.inf)
@@ -431,15 +430,55 @@ class Spots:
         f.setAsBackgroundMesh(top)
 
 
+def lent(gmsh) -> dict[int, set[int]]:
+    """{curve: the other curves whose nodes its segments stand on}: a cusp closed by engines/gmsh/fea_cusp, whose split
+    line follows the edge beside it."""
+    owner: dict[int, int] = {}
+    own: dict[int, set[int]] = {}
+    for _d, c in gmsh.model.getEntities(1):
+        inside = gmsh.model.mesh.getNodes(1, c)[0]
+        own[c] = {int(n) for n in gmsh.model.mesh.getNodes(1, c, includeBoundary=True)[0]}
+        owner.update((int(n), c) for n in inside)
+    out: dict[int, set[int]] = {}
+    for c, mine in own.items():
+        for nodes in gmsh.model.mesh.getElements(1, c)[2]:
+            if other := {owner[n] for n in {int(n) for n in nodes} - mine if n in owner} - {c}:
+                out[c] = out.get(c, set()) | other
+    return out
+
+
+def _with_lent(gmsh, what: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """`what`, and with it both curves that share nodes and every face on them, once any of these is meshed again: half of
+    such a pair cannot be kept (the faces round it stand on the nodes the other half loses). They are then meshed as the
+    CAD draws them."""
+    faces, curves = ({t for d, t in what if d == k} for k in (2, 1))
+    left = [{c} | of for c, of in lent(gmsh).items()]
+    while True:
+        round_ = [{int(f) for c in pair for f in gmsh.model.getAdjacencies(1, c)[0]} for pair in left]
+        now = [k for k, pair in enumerate(left) if pair & curves or round_[k] & faces]
+        if not now:
+            break
+        for k in now:
+            curves |= left[k]
+            faces |= round_[k]
+        left = [pair for k, pair in enumerate(left) if k not in now]
+    return [(2, f) for f in sorted(faces)] + [(1, c) for c in sorted(curves)]
+
+
 def again(gmsh, what: list[tuple[int, int]] | None) -> None:
     """The faces and curves of `what` meshed again (Spots.stale), every other face put back triangle for triangle; the
     whole surface when None. (gmsh drops the mesh of every face when it meshes a curve, so the kept ones are held here
     meanwhile.)"""
+    from meshpipeline.engineer.gmsh_prep import counted_as_made, from_triangles, make_surface
     if not what:
-        gmsh.model.mesh.clear()
-        gmsh.model.mesh.generate(2)
+        # (the corner points of a part read from triangles are its mesh's own nodes: cleared, they are gone. gmsh makes
+        # those faces again as they are asked for)
+        if not from_triangles(gmsh):
+            gmsh.model.mesh.clear()
+        make_surface(gmsh)
         return
     mesh = gmsh.model.mesh
+    what = _with_lent(gmsh, what)
     redo = {f for d, f in what if d == 2}
     kept = [(f, mesh.getNodes(2, f, False, True), mesh.getElements(2, f))
             for _d, f in gmsh.model.getEntities(2) if f not in redo]
@@ -469,7 +508,8 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
         gmsh.model.setVisibility([(2, f) for f in sorted(redo)], 1)
         gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
-        mesh.generate(2)
+        with counted_as_made(gmsh):
+            mesh.generate(2)
     finally:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
         for name, value in was.items():

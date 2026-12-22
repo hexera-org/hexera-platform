@@ -1922,7 +1922,60 @@ OFFSET_REMAKE_SHARE = 1e-4
 OFFSET_REMAKE_SAMPLES = 3
 
 
+def redrawn_offset(face, tol: float):
+    """The face with its offset surface fitted by a B-spline on the same parameters, at most `tol` off, and its own
+    outline laid on it as it was; None when it cannot be. For the face ShapeCustom does not carry over: a cone's
+    offset, closed on itself by a seam, came out of it with a tolerance of 104 mm, and as an offset it could not be
+    fused with the walls beside it (lab_fr018: every join failed or was stopped, 18 edges left open)."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepLib import BRepLib
+    from OCP.GeomAbs import GeomAbs_C2
+    from OCP.GeomConvert import GeomConvert_ApproxSurface
+    from OCP.TopoDS import TopoDS
+
+    surf = BRep_Tool.Surface_s(face)
+    fit = GeomConvert_ApproxSurface(surf, float(tol), GeomAbs_C2, GeomAbs_C2, REDRAW_DEGREE, REDRAW_DEGREE,
+                                    REDRAW_SPANS, 0)
+    if not fit.HasResult() or fit.MaxError() > tol:
+        return None
+    new = _region_on(fit.Surface(), _curves_of_a(face, (0.0, 1.0, 0.0, 1.0)))
+    if new is None:
+        return None
+    BRepLib.BuildCurves3d_s(new)
+    got = _valid_faces(new)
+    if len(got) != 1 or _max_tol(got[0]) > max(10.0 * tol, _max_tol(face)):
+        return None
+    if abs(_area(got[0]) - _area(face)) > REDRAW_AREA * _area(face):
+        return None
+    return TopoDS.Face_s(got[0].Oriented(face.Orientation()))
+
+
+#: redrawn_offset: the fitted surface's highest degree and most spans each way, and how far its area may read from the
+#: offset's (the area of an offset closed by a seam is itself read only this well: three readings of one cone lay 0.25%
+#: apart; the surface itself is held to the tolerance asked for)
+REDRAW_DEGREE = 8
+REDRAW_SPANS = 60
+REDRAW_AREA = 5e-3
+
+
 def remade_offset(face, tol: float):
+    """The face, its offset surface re-made as a B-spline: as OpenCASCADE converts it, else redrawn (redrawn_offset);
+    None for any other surface, or when neither comes that close."""
+    from OCP.BRep import BRep_Tool
+    from OCP.Geom import Geom_OffsetSurface
+
+    if not isinstance(BRep_Tool.Surface_s(face), Geom_OffsetSurface):
+        return None
+    got = _converted_offset(face, tol)
+    if got is None:
+        try:
+            got = redrawn_offset(face, tol)
+        except Exception as exc:  # noqa: BLE001 - the offset stays
+            logger.debug("shell: an offset mid-face could not be redrawn (%s)", exc)
+    return got
+
+
+def _converted_offset(face, tol: float):
     """The face, its offset surface re-made as a B-spline, when every point read on it lies within `tol` (its own
     units) of the face; None for any other surface, or when it cannot be re-made that close."""
     from OCP.BRep import BRep_Tool
@@ -2320,13 +2373,14 @@ def touching_groups(boxes: list, reach: float) -> list[list[int]]:
 def _fuse(faces: list, fuzzy: float):
     from OCP.BOPAlgo import BOPAlgo_Builder
 
+    from meshpipeline.cad.shell_fuse import perform
+
     b = BOPAlgo_Builder()
     for f in faces:
         b.AddArgument(f)
     b.SetFuzzyValue(fuzzy)
-    b.SetRunParallel(False)
     b.SetNonDestructive(True)
-    b.Perform()
+    perform(b, len(faces))
     if b.HasErrors():
         raise ValueError("the mid-faces could not be sewn")
     images = []
@@ -2661,16 +2715,10 @@ def _bulk_past(p, d, n, t: float, solid: _Solid) -> bool:
     return False
 
 
-#: SHELL-33, EVERY OPEN EDGE IS OFFERED TO THE CLOSING PASSES: the record lists the first 50 open edges of a body
-#: (open_at_mm), and SHELL-13, SHELL-22 and SHELL-30 ran only when every open edge was listed - a body with more than
-#: 50 got none of them (a 9.525 mm plate whose 18 pocket floors the walls round found: 100 open edges, no pass run).
-#: The census now keeps every open edge for the joins under OPEN_ALL_KEY; the record still lists 50.
-OPEN_ALL_KEY = "_open_at_all_mm"
-
-
 def _open_points(census: dict) -> list:
-    """SHELL-33: every open edge's point (mm) a census read, for the closing passes."""
-    return census.get(OPEN_ALL_KEY, census.get("open_at_mm", []))
+    """SHELL-33: every open edge's point (mm) a census read, for the closing passes: all of them, never a first few (a
+    9.525 mm plate with 100 open edges had no pass run while only 50 were listed)."""
+    return census.get("open_at_mm", [])
 
 
 def edge_census(fused, owner_t: dict, solid: _Solid | None, *, scale: float, thick_faces: list | None = None,
@@ -2784,8 +2832,7 @@ def edge_census(fused, owner_t: dict, solid: _Solid | None, *, scale: float, thi
     return {"faces": int(fmap.Extent()), "edges": int(e2f.Extent()), "shared_edges": shared,
             "junction_edges": junction, "boundary_edges": boundary, "ends_in_wall_edges": in_wall, "below_floor_edges": below_floor,
             "solid_link_edges": len(links), "blend_link_edges": soft, "bulk_link_edges": bulk, "rim_edges": rim,
-            "open_edges": len(open_at), "open_at_mm": open_at[:50], "solid_link_at_mm": links[:50],
-            OPEN_ALL_KEY: open_at}
+            "open_edges": len(open_at), "open_at_mm": open_at, "solid_link_at_mm": links[:50]}
 
 
 # ------------------------------------------------------------------------------------- fidelity ----
@@ -3109,6 +3156,58 @@ def _max_tol(shape) -> float:
     return float(ShapeAnalysis_ShapeTolerance().Tolerance(shape, 1, TopAbs_SHAPE))
 
 
+def true_tolerances(face, wall: float):
+    """The face with each edge and corner at the gap it really has, when it carries a tolerance over JOIN_TOL_WALLS of
+    its wall; the face as it is otherwise, or when that face would not be valid. OpenCASCADE's Booleans can leave a
+    wild one: a cone adapter's mid-face came back with 60 mm on an edge whose curves lie 0.0000 mm apart, so every
+    face of the part "touched" it and each general fuse ran until it was stopped (22 Dec)."""
+    if _max_tol(face) <= JOIN_TOL_WALLS * wall:
+        return face
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.ShapeFix import ShapeFix_ShapeTolerance
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX
+    from OCP.TopExp import TopExp
+    from OCP.TopoDS import TopoDS
+
+    new = _faces(BRepBuilderAPI_Copy(face).Shape())[0]
+    surf = BRep_Tool.Surface_s(new)
+    corner: dict[int, float] = {}
+    corners = _map(new, TopAbs_VERTEX)
+    edges = _map(new, TopAbs_EDGE)
+    put = ShapeFix_ShapeTolerance()
+    floor = float(BRep_Tool.Tolerance_s(new))
+    for i in range(1, edges.Extent() + 1):
+        e = TopoDS.Edge_s(edges.FindKey(i))
+        if BRep_Tool.Degenerated_s(e):
+            continue
+        c = BRepAdaptor_Curve(e)
+        lo, hi = c.FirstParameter(), c.LastParameter()
+        gap = 0.0
+        for turned in ((e, e.Reversed()) if BRep_Tool.IsClosed_s(e, new) else (e,)):   # (a seam lies on both its sides)
+            flat = BRep_Tool.CurveOnSurface_s(TopoDS.Edge_s(turned), new, 0.0, 1.0)
+            for u in np.linspace(lo, hi, TOL_SAMPLES):
+                q = flat.Value(float(u))
+                gap = max(gap, surf.Value(q.X(), q.Y()).Distance(c.Value(float(u))))
+        tol = max(floor, TOL_SLACK * gap)
+        put.SetTolerance(e, tol, TopAbs_EDGE)
+        for v, u in ((TopExp.FirstVertex_s(e), lo), (TopExp.LastVertex_s(e), hi)):
+            k = corners.FindIndex(v)
+            corner[k] = max(corner.get(k, floor), tol, TOL_SLACK * BRep_Tool.Pnt_s(v).Distance(c.Value(u)))
+    for k, tol in corner.items():
+        if k > 0:
+            put.SetTolerance(corners.FindKey(k), tol, TopAbs_VERTEX)
+    good = _max_tol(new) < _max_tol(face) and BRepCheck_Analyzer(new).IsValid()
+    return new if good else face
+
+
+#: true_tolerances: the points an edge is measured at, and the room given over the largest gap read there
+TOL_SAMPLES = 65
+TOL_SLACK = 1.5
+
+
 def _clean_wire(wire, reach: float):
     """The offset outline, or the same outline rebuilt edge by edge from its 3D curves when OCC's 2D offset left
     it a wild tolerance (a hole's circle came back with a tolerance of 138 mm on a plate whose plane is placed at
@@ -3334,45 +3433,32 @@ def _inner_point(face):
     return np.array([q.X(), q.Y(), q.Z()])
 
 
+#: what a general join did to be made, in this process (its fuse mended, a grown patch left out), for the body's notes
+_JOIN_DID: list[str] = []
+
+
 def join_body(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float, fuzzy: float,
-              remake: bool = True, patch_alone: bool = True):
+              remake: bool = True, patch_alone: bool = True, bad: list | None = None):
     """SHELL-3 v2 for one body: (the fused shape, the kept faces, each kept face's mid-face index into `mine`,
     for each mid-face the extensions it kept as [(other mid index or None, area)])."""
-    from OCP.BOPAlgo import BOPAlgo_Builder
     from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
     from OCP.TopExp import TopExp
     from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
 
-    grown = []
-    for m in mine:
-        g = grow(m.original, 0.5 * t_max + GROW_WALLS * m.t,
-                 joined_edges(m, mine, fuzzy, curved_only=m.plane is not None), remake=remake,
-                 extend=remake or not m.remade)
-        grown.append(g)
-    b = BOPAlgo_Builder()
-    from OCP.BRep import BRep_Tool as _BT
+    from meshpipeline.cad import shell_fuse as SF
 
-    for m, g in zip(mine, grown, strict=True):
-        # a free-form mid-face's grown patch lies over the mid-face itself (its parameter box widened), on a surface
-        # the fuse does not merge with the mid-face's own: both in the fuse were the same wall twice (a twisted
-        # strap held 29% more metal than it has). The patch alone goes in; its pieces inside the mid-face are the
-        # mid-face's own (read by geometry below).
-        if patch_alone and g is not None and isinstance(_BT.Surface_s(m.original), FREE_FORM):
-            continue
-        b.AddArgument(m.original)
-    for g in grown:
-        for tile in (_faces(g) if g is not None else []):
-            b.AddArgument(tile)
-    # the faces of the part itself as ONE argument: they already meet edge to edge, and the general fuse does not
-    # intersect the faces of one argument with each other (a fan housing's skin against itself was most of its join)
-    if body_faces:
-        b.AddArgument(_compound(body_faces))
-    b.SetFuzzyValue(fuzzy)
-    b.SetRunParallel(False)
-    b.SetNonDestructive(True)
-    b.Perform()
-    if b.HasErrors():
-        raise ValueError("the grown mid-faces could not be fused")
+    grown, args, tile_of, own_out = _fuse_arguments(mine, body_faces, t_max=t_max, fuzzy=fuzzy, remake=remake,
+                                                    patch_alone=patch_alone)
+    instead = {k: mine[i].original for k, i in tile_of.items() if i in own_out}
+    b, _in, left_out, did = SF.mended_fuse(args, fuzzy, may_go=set(tile_of), instead=instead, bad=bad)
+    if did:
+        logger.info("shell: a general join was mended: %s", did)
+        _JOIN_DID.append(did)
+    for i in sorted({tile_of[k] for k in left_out}):
+        # (a tile left out is read as no source below; its other tiles stay)
+        gone = [args[k] for k in left_out if tile_of[k] == i]
+        rest = [t for t in _faces(grown[i]) if not any(t.IsSame(g) for g in gone)]
+        grown[i] = _compound(rest) if rest else None
     fused = b.Shape()
     fmap = _map(fused, TopAbs_FACE)
     n = fmap.Extent()
@@ -3520,6 +3606,41 @@ def join_body(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float
             others = sorted({o for ei in face_edges[k] for h in edge_faces[ei] for o in owners[h]} - {i})
             reached[i].append((others[0] if others else None, _area(TopoDS.Face_s(fmap.FindKey(k)))))
     return _compound(kept), kept, owner, reached
+
+
+def _fuse_arguments(mine: list[_Mid], body_faces: list, *, t_max: float, fuzzy: float, remake: bool,
+                    patch_alone: bool):
+    """What join_body fuses: (each mid-face's grown patch, the arguments, which mid-face each grown tile among them is
+    of, the mid-faces whose patch goes in alone). The same for the same mid-faces, in whatever process."""
+    grown = []
+    for m in mine:
+        g = grow(m.original, 0.5 * t_max + GROW_WALLS * m.t,
+                 joined_edges(m, mine, fuzzy, curved_only=m.plane is not None), remake=remake,
+                 extend=remake or not m.remade)
+        grown.append(g)
+    args: list = []
+    from OCP.BRep import BRep_Tool as _BT
+
+    own_out: set[int] = set()       # the mid-faces whose patch alone goes in
+    for i, (m, g) in enumerate(zip(mine, grown, strict=True)):
+        # a free-form mid-face's grown patch lies over the mid-face itself (its parameter box widened), on a surface
+        # the fuse does not merge with the mid-face's own: both in the fuse were the same wall twice (a twisted
+        # strap held 29% more metal than it has). The patch alone goes in; its pieces inside the mid-face are the
+        # mid-face's own (read by geometry below).
+        if patch_alone and g is not None and isinstance(_BT.Surface_s(m.original), FREE_FORM):
+            own_out.add(i)
+            continue
+        args.append(m.original)
+    tile_of: dict[int, int] = {}    # which mid-face each grown tile among the arguments is of
+    for i, g in enumerate(grown):
+        for tile in (_faces(g) if g is not None else []):
+            tile_of[len(args)] = i
+            args.append(tile)
+    # the faces of the part itself as ONE argument: they already meet edge to edge, and the general fuse does not
+    # intersect the faces of one argument with each other (a fan housing's skin against itself was most of its join)
+    if body_faces:
+        args.append(_compound(body_faces))
+    return grown, args, tile_of, own_out
 
 
 def _face_bodies(shape, faces_map) -> tuple[list[int], list]:
@@ -4093,29 +4214,19 @@ def unsound_faces(images: list[list]) -> int:
     return bad
 
 
-#: SHELL-11: one general join may take at most JOIN_DEADLINE_S seconds. OpenCASCADE's general fuse cannot be
-#: stopped from inside (no time budget reaches its Perform), and on a cone meeting a ring (fr018) it ran past 40
-#: minutes; no join of the training corpus comes near it. Where the system can fork, the join runs in a child
-#: process and is stopped at the deadline; the straight join then stands, and the record says so.
-#: SHELL-61 (TIME-1): the deadline is a GUARD, never a decision. At 300 s it decided: cen_s0094's join took 206 s
-#: and 299.1 s on two loaded lab machines and was stopped on a more loaded board run, so the part had two shells; it fired on five more
-#: board parts (r0031, r0228, r0527, s0084, fr018) whose joins take 191 to 474 s. At 1200 s only a join that never
-#: ends (fr018's cone into a ring: past 40 minutes) meets it - but then r0031, fr018 and s0084 took 1,933 to 2,593 s,
-#: past production's 1,800 s extraction deadline (meshed solid). Until the general join has a work budget (option 2),
-#: the stop stays at 300 s as deployed; each trip is said and recorded (engines/determinism.note_time_limit).
-JOIN_DEADLINE_S = 300.0
+#: SHELL-11: a general join is let run for as long as it moves. OpenCASCADE's general fuse says nothing while it runs and
+#: cannot be stopped from inside, so after JOIN_DEADLINE_S seconds (once) its pairs of faces are timed one by one beside
+#: it (shell_fuse.troubled_pairs): when every pair ends the fuse will, and it is waited for; one that never ends is what
+#: the join is then made again round. It is when to look, not when to stop: at a stop of 300 s cen_s0094 (206 s and 299 s
+#: on two machines) and five more parts had one shell or another by the machine's load, and at 1200 s the parts met the
+#: extraction's own stop. fr018's "never ends" (past 40 minutes) was a 60 mm tolerance on one face (true_tolerances).
+JOIN_DEADLINE_S = 60.0
 
-#: SHELL-18, THE EXTRACTION'S WORK BUDGET: an extraction plans its work against EXTRACT_BUDGET_S seconds. The stages
-#: before the joins check the clock as they go and give up, with the reason in words, when the budget is spent; a
-#: general join is started whenever it is called for and stopped at its own JOIN_DEADLINE_S (SHELL-61). Where the system can
-#: fork, the whole extraction also runs in a child stopped at EXTRACT_DEADLINE_S (one OpenCASCADE call cannot be
-#: stopped from inside). A part that runs out is meshed solid and told why - never a wait with no end. An
-#: open-hardware part ran past 30 minutes.
-#: SHELL-18c: the clock is the machine's, so the budget must sit far above any part that finishes: at 540 / 780 s,
-#: on a lab VM eight at once (as slow as a worker), five training parts that shell in 290-410 s on a laptop ran out
-#: and were thrown back solid whole; the old heads take up to 1244 s there (sh0105). Past the budget while joining, a
-#: body keeps its straight join (no check there).
-EXTRACT_BUDGET_S = 1500.0
+#: SHELL-18, NO CLOCK ENDS AN EXTRACTION THAT MOVES. Where the system can start a process it runs in its own (one
+#: OpenCASCADE call cannot be stopped from inside), stopped only when nothing has moved for EXTRACT_DEADLINE_S seconds: a
+#: piece of work made, a stage reached, a join found to be moving (fork_map.beat). EXTRACT_BUDGET_S is the work budget a
+#: caller may still give (0: none), read between the stages.
+EXTRACT_BUDGET_S = 0.0
 EXTRACT_DEADLINE_S = 1800.0
 #: BODY BY BODY AT THE BUDGET'S END: the bodies of a part of several that are still being joined when the work budget
 #: runs out are given back unshelled (verdict solid, "out_of_time"); every body joined by then keeps its shell. A
@@ -4135,7 +4246,7 @@ def out_of_time_words(late: list[str], done: int, minutes: float) -> str:
 def whole_part_out_of_time(limit_s: float) -> str:
     """The plain words for a part the extraction's deadline stopped whole."""
     took = f"{limit_s / 60.0:.0f} min" if limit_s >= 60.0 else f"{limit_s:.0f} s"
-    return f"the mid-surface ran out of time ({took}); meshing the part as solid instead"
+    return f"the mid-surface stood still for {took}; meshing the part as solid instead"
 #: SHELL-61 (TIME-1): a general join is started whenever it is called for and stopped only at its own JOIN_DEADLINE_S,
 #: never by what is left of the work budget (that made a loaded machine skip it or cut it sooner, and so make another
 #: shell); the same holds for the closing passes and the plate passes
@@ -4193,22 +4304,51 @@ def _join_failure(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 
+def _kill_tree(proc) -> None:
+    if proc.is_alive():
+        for pid in _descendants(proc.pid):
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass
+        proc.kill()
+    proc.join()
+
+
 def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float, fuzzy: float,
-                          remake: bool, patch_alone: bool, deadline_s: float | None = None):
-    """_join_general, run in a forked child stopped after `deadline_s` seconds (TimeoutError). The child hands back
+                          remake: bool, patch_alone: bool, deadline_s: float | None = None, said: list | None = None):
+    """_join_general, run in a forked child for as long as it moves (SHELL-11): after `deadline_s` seconds its pairs of
+    faces are timed one by one beside it; when each ends the fuse does too, and it is waited for; when one never ends the
+    join is made again round it (shell_fuse.mended_fuse; `said` takes what was done, in words). TimeoutError when it
+    stands still again. The child hands back
     the fused shape (a binary BRep file: every number exact), each mid-face's faces as indices into it with their orientation, and the
     extensions each mid-face kept. Without fork (not Linux), the join runs here, unbounded."""
     import multiprocessing as mp
-    import os
     import tempfile
 
+    from meshpipeline.cad import fork_map as FM
+
     limit = JOIN_DEADLINE_S if deadline_s is None else deadline_s
+    said = [] if said is None else said
     if "fork" not in mp.get_all_start_methods() or limit <= 0:
-        return _join_general(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
-                             patch_alone=patch_alone)
+        _JOIN_DID.clear()
+        got = _join_general(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake, patch_alone=patch_alone)
+        said += _JOIN_DID
+        return got
     from OCP.BinTools import BinTools
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopoDS import TopoDS, TopoDS_Shape
+
+    from meshpipeline.cad import shell_fuse as SF
+
+    bad: list = []
+    looked = False
+
+    def held_up() -> list:
+        """The pairs of faces that never end ([]: every pair ends, so the join moves)."""
+        _g, args, _t, _o = _fuse_arguments(mine, body_faces, t_max=t_max, fuzzy=fuzzy, remake=remake,
+                                           patch_alone=patch_alone)
+        return SF.troubled_pairs([_faces(x) for x in args], fuzzy, over=lambda: recv.poll(0) or not proc.is_alive())[1]
 
     with tempfile.TemporaryDirectory(prefix="shell_join_") as tmp:
         path = os.path.join(tmp, "fused.bin")
@@ -4216,29 +4356,44 @@ def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, 
 
         def child() -> None:
             try:
+                _JOIN_DID.clear()
                 fused, images = _join_general(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
-                                              patch_alone=patch_alone)
+                                              patch_alone=patch_alone, bad=bad)
                 BinTools.Write_s(fused, path)
                 fmap = _map(fused, TopAbs_FACE)
                 send.send(("ok", [[(fmap.FindIndex(f), int(f.Orientation())) for f in imgs] for imgs in images],
-                           [list(m.extended) for m in mine]))
+                           [list(m.extended) for m in mine], list(_JOIN_DID)))
             except BaseException as exc:  # noqa: BLE001 - told to the parent, which keeps the straight join
                 send.send(("error", f"{type(exc).__name__}: {exc}", None))
             finally:
                 send.close()
                 os._exit(0)
 
-        proc = mp.get_context("fork").Process(target=child, daemon=True)
+        proc = mp.get_context("fork").Process(target=child, daemon=False)    # (it may fork to mend its fuse)
         proc.start()
         send.close()
         try:
-            if not recv.poll(limit):
-                raise TimeoutError(f"the general join ran past {limit:.0f} s and was stopped")
-            status, images, extended = recv.recv()
+            while not recv.poll(limit):
+                stuck = [] if looked else held_up()
+                looked = True
+                FM.beat()
+                if not stuck:
+                    continue
+                if bad:
+                    raise TimeoutError(f"{len(stuck)} pair(s) of faces never end in the general join")
+                logger.warning("shell: a general join stood still at %d pair(s) of faces; made again round them", len(stuck))
+                said.append(f"the fuse stood still at {len(stuck)} pair(s) of faces and was made again round them")
+                _kill_tree(proc)
+                recv.close()
+                bad, looked = stuck, False
+                recv, send = mp.get_context("fork").Pipe(duplex=False)
+                proc = mp.get_context("fork").Process(target=child, daemon=False)
+                proc.start()
+                send.close()
+            status, images, extended, *did = recv.recv()
+            said += did[0] if did else []
         finally:
-            if proc.is_alive():
-                proc.kill()
-            proc.join()
+            _kill_tree(proc)
             recv.close()
         if status != "ok":
             raise ValueError(images)
@@ -5265,10 +5420,10 @@ def drop_slivers(fused, images: list[list], walls: list[float]):
 
 
 def _join_general(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float, fuzzy: float,
-                  remake: bool = True, patch_alone: bool = True):
+                  remake: bool = True, patch_alone: bool = True, bad: list | None = None):
     """The general join (join_body) and one more sew of what it kept: (fused shape, each mid-face's faces)."""
     fused, kept, owner_i, reached = join_body(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
-                                              patch_alone=patch_alone)
+                                              patch_alone=patch_alone, bad=bad)
     for i, m in enumerate(mine):
         for other, area in reached[i]:
             m.extended.append({"to": None if other is None else mine[other].k, "area": area})
@@ -6883,6 +7038,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         if got is None:
             continue
         for f in got:
+            f = true_tolerances(f, t_u)
             p.mids.append(len(mids))
             m = _Mid(len(mids), f, i, body_of[p.a], mean_u if fitted or flat_datum is not None else t_u)
             if fitted:
@@ -7197,6 +7353,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         join_key = (b, tuple(mid_ids), tuple(sorted(no_plate.items())),
                     tuple(roles[k]["role"] for k in range(len(faces)) if body_of[k] == b))
         pre = kept_joins.get(join_key) if kept_joins is not None else None
+        notes_before = len(notes)
         if pre is not None and all(x.IsSame(y) for x, y in zip(pre[0], mid_refs, strict=True)):
             fused, images, census, method, pre_notes, pre_state, _FUSE_FAILED[0] = pre[1]
             census = dict(census)
@@ -7204,7 +7361,6 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
             for m, st in zip(mine, pre_state, strict=True):
                 m.__dict__.update({k: (list(v) if isinstance(v, list) else v) for k, v in st.items()})
         else:
-            notes_before = len(notes)
             _FUSE_FAILED[0] = False
             _at("joining the walls of a body", {"parts": [body_names[b]], "walls": [
                 [names[pairs[m.pair].a], names[pairs[m.pair].b]] for m in mine][:40], "cad_faces": [], "at_mm": []})
@@ -7248,9 +7404,10 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                     deadline = JOIN_DEADLINE_S
                     for m in mine:
                         m.extended = []
+                    did: list[str] = []
                     try:
                         general = _join_general_bounded(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
-                                                        patch_alone=alone, deadline_s=deadline)
+                                                        patch_alone=alone, deadline_s=deadline, said=did)
                         census_g = census_of(*general)
                     except TimeoutError as exc:
                         notes.append(f"{body_names[b]}: {exc} (SHELL-11); the joins already made stand.")
@@ -7263,6 +7420,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                         notes.append(f"{body_names[b]}: a general join could not be made ({_join_failure(exc)}); the "
                                      "joins already made stand (SHELL-11).")
                         continue
+                    notes.extend(f"{body_names[b]}: a general join: {w} (SHELL-11)." for w in did)
                     # a join must keep every mid-face whole: one that dropped mid-faces (a cyclone funnel's whole
                     # surface once came back empty, and so with no open edge) is no join
                     kept = sum(_area(f) for imgs in general[1] for f in imgs)
@@ -7321,7 +7479,8 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
             census = census_of(fused, images, past=True)
         census["body"] = body_names[b]
         census["join"] = method
-        census.pop(OPEN_ALL_KEY, None)
+        if len(notes) > notes_before:
+            census["join_said"] = notes[notes_before:]      # (told to Opus with the walls that do not meet)
         seen_clock, _CLOCK_SEEN[0] = _CLOCK_SEEN[0], None
         return {"census": census, "images": images, "notes": notes, "mids": [dict(m.__dict__) for m in mine],
                 "clock": seen_clock or [], "pid": os.getpid()}
@@ -7500,7 +7659,7 @@ def extract_file(path: Path | str, out_dir: Path | str | None = None, *, mm_per_
                  slivers: bool = True, walls_out: list | None = None) -> dict:
     """Read a STEP, IGES or BREP file, extract its mid-surface, and (when `out_dir` is given) write
     shell.json and midsurface.brep there. SHELL-18: the work runs in a new Python process that reads the file itself,
-    stopped after `deadline_s` s (EXTRACT_DEADLINE_S; <= 0: here, unbounded); a part stopped is meshed solid, told
+    stopped when nothing moved for EXTRACT_DEADLINE_S, or after a `deadline_s` the caller gives (<= 0: here, unbounded); a part stopped is meshed solid, told
     why."""
     import tempfile
 
@@ -7515,7 +7674,8 @@ def extract_file(path: Path | str, out_dir: Path | str | None = None, *, mm_per_
         # (RE-READ: in the warm process when the caller keeps one - its re-reads use what it read before)
         run = run_warm if _WARM else run_bounded
         status, got = run(EXTRACT_ENTRY, {"path": str(path), "out_dir": str(out), "mm_per_unit": mm_per_unit,
-                                          "budget_s": budget_s, "plates": bool(plates), **more}, limit)
+                                          "budget_s": budget_s, "plates": bool(plates), **more}, limit,
+                          **({"quiet": True} if deadline_s is None else {}))
         if status == "ok" and isinstance(got, dict):
             return got
         from meshpipeline.cad.scout import read_cad
@@ -7569,7 +7729,9 @@ mod, fn = sys.argv[1].split(":")
 with open(sys.argv[2]) as fh:
     kw = json.load(fh)
 sys.path[:0] = [p for p in kw.pop("_import_path") if p not in sys.path]
+beat = kw.pop("_beat")
 try:
+    importlib.import_module("meshpipeline.cad.fork_map").BEAT[0] = beat
     out = {"status": "ok", "value": getattr(importlib.import_module(mod), fn)(**kw)}
 except BaseException as exc:
     out = {"status": "error", "value": type(exc).__name__ + ": " + str(exc)}
@@ -7690,7 +7852,26 @@ def child_environment() -> dict[str, str]:
     return {**os.environ, **SINGLE_THREAD_ENV}
 
 
-def run_bounded(entry: str, kwargs: dict, deadline_s: float) -> tuple[str, object]:
+class _Quiet:
+    """How long an extraction has stood still: the seconds since its processes last said they moved (fork_map.beat, a
+    file they touch), or since it was started. Without `quiet`, simply since it was started."""
+
+    def __init__(self, path: str, limit_s: float, quiet: bool):
+        self.path, self.limit, self.quiet = path, float(limit_s), quiet
+        self.since, self.seen = time.monotonic(), None
+
+    def over(self) -> bool:
+        if self.quiet:
+            try:
+                at = os.stat(self.path).st_mtime_ns
+            except OSError:
+                at = None
+            if at != self.seen:
+                self.seen, self.since = at, time.monotonic()
+        return time.monotonic() - self.since >= self.limit
+
+
+def run_bounded(entry: str, kwargs: dict, deadline_s: float, *, quiet: bool = False) -> tuple[str, object]:
     """SHELL-18d: `entry` ("module:function") called with `kwargs` (JSON) in a NEW Python process, stopped after
     `deadline_s` s with every process it forked (SHELL-18b). Returns ("ok", what it returned, through JSON),
     ("error", "Type: message") or ("timeout", None).
@@ -7698,21 +7879,25 @@ def run_bounded(entry: str, kwargs: dict, deadline_s: float) -> tuple[str, objec
     A new process, not a fork: a fork copies the caller's threads' locks but not its threads, and OpenCASCADE's
     thread pool, once a parallel call has started it, then waits in the child for workers that are not there (a test
     process that had meshed in parallel hung a 2 s extraction until the deadline, twice). The child reads the file
-    itself; it gets the caller's import path (in its arguments file)."""
-    import os
+    itself; it gets the caller's import path (in its arguments file). `quiet`: stopped only when nothing moved for
+    `deadline_s` s (_Quiet)."""
     import subprocess
     import sys
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="shell_run_") as tmp:
-        args, res = os.path.join(tmp, "args.json"), os.path.join(tmp, "result.json")
+        args, res, beat = (os.path.join(tmp, n) for n in ("args.json", "result.json", "beat"))
         with open(args, "w") as fh:
-            json.dump({**kwargs, "_import_path": [p for p in sys.path if p]}, fh)
+            json.dump({**kwargs, "_import_path": [p for p in sys.path if p], "_beat": beat}, fh)
         proc = subprocess.Popen([sys.executable, "-c", _CHILD, entry, args, res], stdin=subprocess.DEVNULL,
                                 env=child_environment())
-        try:
-            proc.wait(timeout=deadline_s)
-        except subprocess.TimeoutExpired:
+        still = _Quiet(beat, deadline_s, quiet)
+        while proc.poll() is None and not still.over():
+            try:
+                proc.wait(timeout=min(1.0, max(0.01, deadline_s)))
+            except subprocess.TimeoutExpired:
+                pass
+        if proc.poll() is None:
             for pid in _descendants(proc.pid):
                 try:
                     os.kill(pid, 9)
@@ -7741,11 +7926,12 @@ for line in sys.stdin:
     args, res = line.rstrip("\\n").split("\\t")
     with open(args) as fh:
         kw = json.load(fh)
-    path = kw.pop("_import_path")
+    path, beat = kw.pop("_import_path"), kw.pop("_beat")
     if first:
         sys.path[:0] = [p for p in path if p not in sys.path]
         first = False
     try:
+        importlib.import_module("meshpipeline.cad.fork_map").BEAT[0] = beat
         out = {"status": "ok", "value": getattr(importlib.import_module(mod), fn)(**kw)}
     except BaseException as exc:
         out = {"status": "error", "value": type(exc).__name__ + ": " + str(exc)}
@@ -7794,7 +7980,7 @@ def _warm_kill(proc) -> None:
     proc.wait()
 
 
-def run_warm(entry: str, kwargs: dict, deadline_s: float) -> tuple[str, object]:
+def run_warm(entry: str, kwargs: dict, deadline_s: float, *, quiet: bool = False) -> tuple[str, object]:
     """RE-READ: run_bounded's call, made in the warm process (started on the first call, kept for the next ones): the
     same answers, the same stop at `deadline_s` (the process and every process it forked; the next call starts a new
     one)."""
@@ -7807,25 +7993,26 @@ def run_warm(entry: str, kwargs: dict, deadline_s: float) -> tuple[str, object]:
         _warm_stop()
         _WARM["dir"] = tempfile.TemporaryDirectory(prefix="shell_warm_")
         proc = subprocess.Popen([sys.executable, "-c", _WARM_CHILD, entry], stdin=subprocess.PIPE,
-                                stdout=subprocess.DEVNULL, env=child_environment(), text=True)
+                                stdout=subprocess.DEVNULL, text=True, env=child_environment())
         _WARM.update(proc=proc, n=0)
     _WARM["n"] = _WARM.get("n", 0) + 1
     tmp = _WARM["dir"].name
     args, res = os.path.join(tmp, f"args{_WARM['n']}.json"), os.path.join(tmp, f"result{_WARM['n']}.json")
+    beat = os.path.join(tmp, "beat")
     with open(args, "w") as fh:
-        json.dump({**kwargs, "_import_path": [p for p in sys.path if p]}, fh)
+        json.dump({**kwargs, "_import_path": [p for p in sys.path if p], "_beat": beat}, fh)
     try:
         proc.stdin.write(f"{args}\t{res}\n")
         proc.stdin.flush()
     except OSError:
         _warm_stop()
         return "error", "ChildExit: the extraction process ended without a result"
-    end = time.monotonic() + float(deadline_s)
+    still = _Quiet(beat, deadline_s, quiet)
     while not os.path.exists(res):
         if proc.poll() is not None:
             _warm_stop()
             return "error", f"ChildExit: the extraction process ended ({proc.returncode}) without a result"
-        if time.monotonic() >= end:
+        if still.over():
             _warm_kill(proc)
             _warm_stop()
             return "timeout", None

@@ -44,6 +44,8 @@ RULE = "PLAN-cfd-10"
 SHARP_DEG = 30.0
 #: the edge cell against the wall cell, and the finest it may be made for a thin edge
 EDGE_DIV = 4.0
+#: the edge scale of a wall whose size was asked: its edges take that size too
+AS_THE_WALL = EDGE_DIV
 #: rulebook 146: 16, not 8 - the wall cell is now 4x the narrowest width (PLAN-cfd-9, was 2x), and an eighth of it
 #: made a thin trailing edge coarser with it (the NACA 0020's 1.11 -> 1.95 mm); a sixteenth keeps the edge where it was
 EDGE_FLOOR_DIV = 16.0
@@ -71,13 +73,14 @@ def switched(rows: list[dict], spec) -> list[dict]:
 def edge_size(h: float, width: float | None, floor: float, scale: float = 1.0) -> float:
     """PLAN-cfd-10: the wall cell at a sharp edge - h / EDGE_DIV, or half the local thickness `width` when that is
     smaller, never under max(floor, h / EDGE_FLOOR_DIV), never over h. ENG-tmp2: `scale` (an edge ask, under 1) makes
-    the edge cell and its h / EDGE_FLOOR_DIV stop that share of what they were."""
+    the edge cell and its h / EDGE_FLOOR_DIV stop that share of what they were; EDGE_DIV (AS_THE_WALL, a wall size asked)
+    gives the edges the wall cell itself, so only a thin edge is finer, for its own shape."""
     h = float(h)
-    k = min(1.0, max(float(scale), 1e-3))
+    k = min(EDGE_DIV, max(float(scale), 1e-3))
     s = k * h / EDGE_DIV
     if width is not None and math.isfinite(width) and width > 0.0:
         s = min(s, 0.5 * float(width))
-    lo = max(float(floor), k * h / EDGE_FLOOR_DIV)
+    lo = max(float(floor), min(k, 1.0) * h / EDGE_FLOOR_DIV)
     return float(min(h, max(lo, s)))
 
 
@@ -340,6 +343,11 @@ def size_step(size: float, lo: float) -> float:
     return float(max(float(lo), 2.0 ** (k / EDGE_BINS_PER_OCTAVE)))
 
 
+def _thin(r: dict, h: float, floor: float, scale: float) -> bool:
+    """Whether the edge's own thickness set its cell, not the wall cell's share."""
+    return edge_size(h, r.get("width"), floor, scale) < 0.999 * edge_size(h, None, floor, scale)
+
+
 def edge_fields(gmsh, rows: list[dict], *, h: float, floor: float, rate: float,
                 local=None, scale: float = 1.0) -> tuple[list[int], dict]:
     """PLAN-cfd-10: the gmsh fields for the sharp curves `rows` (sharp_curves): curves of one edge size share a
@@ -370,7 +378,8 @@ def edge_fields(gmsh, rows: list[dict], *, h: float, floor: float, rate: float,
         field.setNumbers(dist, "CurvesList", sorted(int(r["curve"]) for r in rs))
         field.setNumber(dist, "Sampling", n)
         ids.append(_threshold(gmsh, dist, he, hc, rate))
-        rec["groups"].append({"edge_cell": he, "wall_cell": hc, "curves": len(rs), "sampling": n,
+        rec["groups"].append({"edge_cell": he, "wall_cell": hc, "curves": len(rs), "on": sorted(int(r["curve"]) for r in rs),
+                              "thin": sorted(int(r["curve"]) for r in rs if _thin(r, hc, floor, scale)), "sampling": n,
                               "length": round(sum(float(r["length"]) for r in rs), 6)})
     return ids, rec
 

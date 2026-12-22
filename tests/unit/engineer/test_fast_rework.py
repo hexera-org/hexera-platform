@@ -240,13 +240,34 @@ def test_the_tools_on_a_cut_say_what_they_say_on_the_whole_mesh(built, monkeypat
     rows, _ = w.area({"point": [60, 6, 8], "radius_mm": 6})
     whole = LW._cut(w, rows, 1e4)
     assert whole[2] is None
-    a = LW.rework(w, None, "n_through_wall", rows, ask)
+    _w, a = LW.rework(w, None, "n_through_wall", rows, ask, GF.tet_measures)
     b = RT.apply_tool(whole[0], None, "n_through_wall", {**ask, "region": RT.Region(frozenset(rows.tolist()))})
     assert a.note.split(";")[0] == b.note.split(";")[0] and a.measured["cut"] < len(w.tags)
-    # a cut too narrow for the wall is made wider, never read as the wall's end
-    monkeypatch.setattr(LW, "REACH", 0.4)
-    c = LW.rework(w, None, "n_through_wall", rows, ask)
-    assert c.note.split(";")[0] == b.note.split(";")[0]
+    # a cut too narrow for the wall is never read as the wall's end, and holds all the surface on the area's corners
+    # (22 Dec: 0.4 of an edge wide it missed some of it, and the count came from 59 lines in place of 60)
+    for narrow in (0.4, 1e-6):
+        monkeypatch.setattr(LW, "REACH", narrow)
+        _w, c = LW.rework(w, None, "n_through_wall", rows, ask, GF.tet_measures)
+        assert c.note.split(";")[0] == b.note.split(";")[0] and c.measured["layers"] == b.measured["layers"]
+
+
+def test_a_line_that_leaves_the_cut_is_followed_through_the_rest_of_the_mesh(built):
+    """22 Dec: one line running the long way through a heat sink widened the cut until it was the whole mesh of 2
+    million elements, and every step after that cost the whole mesh."""
+    folder = built[1] / "builds" / "b1"
+    msh = MshFile.read(folder / "mesh.msh")
+    w = LW.Whole.of(msh, GF.each_of(folder, msh))
+    rows, _ = w.area({"point": [160, 6, 4], "radius_mm": 2})                 # the bar's end: 137 mm to the hole
+    mesh, mine, rim = LW._cut(w, rows, 10.0)
+    area = RT.Region(frozenset(np.searchsorted(mine, rows).tolist()))
+    with RT.inside(rim):
+        got = RT.wall_layers(mesh, area)
+        # the elements a size would be set on must be in the cut: there it is made wider
+        with pytest.raises(RT.PastTheRim):
+            RT.wall_layers(mesh, area, under=1e9)
+    whole = RT.wall_layers(LW._cut(w, rows, 1e4)[0], RT.Region(frozenset(rows.tolist())))
+    assert len(mine) < 0.2 * len(w.tags) and got["wall_m"] > 0.1
+    assert got == pytest.approx(whole, rel=1e-6)
 
 
 def test_a_change_past_the_cut_is_refused(built):

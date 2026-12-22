@@ -1711,9 +1711,10 @@ def measured_verdict_caveat(outcome: RunOutcome) -> dict | None:
     tally = _asks_of_manifest(outcome.manifest)
     unmet = outcome.opus_unmet if isinstance(outcome.opus_unmet, Mapping) else {}
     opus_asks = unmet.get("asks") if isinstance(unmet.get("asks"), Mapping) else {}
-    if not tally["total"] and int(opus_asks.get("total") or 0):
-        # ON OPUS'S DELIVERY the asks are its checklist's lines the user asked for, as its own checker judged them on
-        # the delivered mesh (wave 7 end_to_end R1): an ask it found not met makes the outcome "asks_not_met"
+    if int(opus_asks.get("total") or 0):
+        # ON OPUS'S DELIVERY the asks are the ones its own message counts (engineer/session._not_met: its checklist's lines
+        # the user asked for, and what its checker found otherwise than asked), whatever another tally of the run says: the
+        # card, the message and the record have one count (22 Dec). One not met makes the outcome "asks_not_met"
         tally = {"total": int(opus_asks["total"]), "missed": int(opus_asks.get("missed") or 0)}
     if tally["total"]:
         out["asks"] = tally

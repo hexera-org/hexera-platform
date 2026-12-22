@@ -22,6 +22,8 @@ def _session(broken: list[dict]) -> types.SimpleNamespace:
                                _ensure_scene=lambda: scene)
     ns._place_words = lambda where: EngineerSession._place_words(ns, where)
     ns._broken_place = lambda where: EngineerSession._broken_place(ns, where)
+    ns._not_met = lambda bid: EngineerSession._not_met(ns, bid)
+    ns._row_said = lambda r: EngineerSession._row_said(ns, r)
     return ns
 
 
@@ -60,6 +62,7 @@ def test_the_delivered_meshs_element_order_is_the_measured_one_never_a_default()
     def ns(numbers, controls=()):
         n = types.SimpleNamespace(s={"builds": {"b1": {"numbers": numbers, "controls": list(controls)}}},
                                   t={"lines": []}, _user_meshes=lambda also=None: {}, _median_moved=lambda bid: "")
+        n._not_met = lambda bid: EngineerSession._not_met(n, bid)
         return EngineerSession._delivering(n, "b1")
     assert ns({"elements": 10, "order": 1}, [{"op": "elements", "order": 2}])["element_order"] == 1
     assert ns({"elements": 10, "order": 2})["element_order"] == 2

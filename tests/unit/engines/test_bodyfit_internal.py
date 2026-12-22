@@ -169,12 +169,10 @@ def test_gmsh_stages_mesh_a_straight_pipe(tmp_path, monkeypatch):
     boundary = (tmp_path / "constant" / "polyMesh" / "boundary").read_text()
     for name in ("wall", "in", "out"):
         assert name in boundary
-    # LAD-cfd-tmp9: a small wall's fill grows from the layer top; past the wall size the band is left off, and said
-    assert rp["top_band_rule"] == IM.RULE_TOP_BAND and "top_band_skipped" not in rp
-    monkeypatch.setattr(IM, "TOP_BAND_MAX_WALL_TRIANGLES", 10)
-    assert IM.main([str(tmp_path), "iP", "2"]) == 0
-    rp = json.loads((tmp_path / "bodyfit_iP.json").read_text())
-    assert "over 10" in rp["top_band_skipped"] and "top_band_rule" not in rp
+    # LAD-cfd-tmp9: the fill grows from the layer top, on a wall of any size
+    assert rp["top_band_rule"] == IM.RULE_TOP_BAND
+    # the sizes are gmsh's own field, read on every core it fills with
+    assert rp["sizes_from"]["field"]["leaves"] > 0 and rp["sizes_from"]["threads"] >= 1
 
 
 def test_a_lid_frame_points_out_of_the_fluid():

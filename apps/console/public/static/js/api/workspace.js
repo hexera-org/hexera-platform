@@ -4,10 +4,11 @@
 // Boundaries: every call goes through the one HTTP boundary (api/client.js). Each returns the endpoint's JSON body
 //             exactly as the contract's "Returns" column says (listBuilds -> {builds: [...]}, getBuild -> a Build ...).
 //             A read the server cannot answer (not there yet, not this account's, offline) resolves to null, never an
-//             error the page has to catch: a screen then shows its empty or error state, not a broken frame.
+//             error the page has to catch: a screen then shows its empty or error state, not a broken frame. A mesh is
+//             the exception (buildSurface, gridSurface, a colour's values): it throws why, for the page to say.
 //             No other module calls fetch for workspace data. (The browser tests' demo part answers these same calls
 //             from tests/ui/fixtures; nothing of it ships.)
-import { apiFetch, headers } from "./client.js";
+import { apiFetch, headers, loadMesh } from "./client.js";
 import { getBuildGraph, getStudyGraph } from "./endpoints.js";
 
 const enc = encodeURIComponent;
@@ -30,14 +31,14 @@ export const listBuilds = (sid) => call(`${part(sid)}/builds`);
 /** GET /parts/{sid}/builds/{n} -> Build (all fields). */
 export const getBuild = (sid, n) => call(`${part(sid)}/builds/${enc(n)}`);
 /** GET /parts/{sid}/builds/{n}/surface -> today's viewer payload plus 8.6. */
-export const buildSurface = (sid, n) => call(`${part(sid)}/builds/${enc(n)}/surface`);
+export const buildSurface = (sid, n) => loadMesh(`${part(sid)}/builds/${enc(n)}/surface`);
 /** GET /parts/{sid}/builds/{n}/grid-surface -> the light payload (same shape, at most about 300 k faces). */
-export const gridSurface = (sid, n) => call(`${part(sid)}/builds/${enc(n)}/grid-surface`);
+export const gridSurface = (sid, n) => loadMesh(`${part(sid)}/builds/${enc(n)}/grid-surface`);
 /** GET /parts/{sid}/builds/{n}/quality[?metric=key] -> {job_id, build, metrics: [{key, label, unit, better, limit,
  *  range, family, noun, n_over, from, histogram}]}; with `metric`, also `field`: that measure's entry plus `patches`
  *  ({patch: {"<key>_b64", count}}, the heatmap's own layout), `hotspots`, `spread` and `counts`. */
 export const buildQuality = (sid, n, metric = null) =>
-  call(`${part(sid)}/builds/${enc(n)}/quality${metric ? `?metric=${enc(metric)}` : ""}`);
+  (metric ? loadMesh : call)(`${part(sid)}/builds/${enc(n)}/quality${metric ? `?metric=${enc(metric)}` : ""}`);
 /** GET /parts/{sid}/builds/{n}/outputs -> {outputs: [Output]}. */
 export const buildOutputs = (sid, n) => call(`${part(sid)}/builds/${enc(n)}/outputs`);
 /** GET /parts/{sid}/builds/{n}/details[?vs=a,b] -> what the Compare panel says about one selected mesh

@@ -24,6 +24,8 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
+from meshpipeline.application.held_payload import Held
+
 logger = logging.getLogger(__name__)
 
 #: the builds that delivered a mesh
@@ -137,11 +139,17 @@ def _store() -> Any:
     return get_object_store()
 
 
-def _read_json(key: str) -> dict | None:
+def _read_bytes(key: str) -> bytes | None:
     store = _store()
-    if not store.exists(object_key=key):
-        return None
-    got = json.loads(store.get_bytes(object_key=key))
+    return store.get_bytes(object_key=key) if store.exists(object_key=key) else None
+
+
+def _read_json(key: str) -> dict | None:
+    return _object(_read_bytes(key))
+
+
+def _object(raw: bytes | None) -> dict | None:
+    got = json.loads(raw) if raw is not None else None
     return got if isinstance(got, dict) else None
 
 
@@ -153,7 +161,22 @@ async def aviewer_payload(m: BuildMesh, *, wait_s: float | None = None) -> dict 
     if m.job_id:
         from meshpipeline.render.grid_payload import viewer_payload
         return await viewer_payload(m.job_id)
-    got = await asyncio.to_thread(_read_json, m.key(VIEW_FILE))
+    return await asyncio.to_thread(_object, await _study_view(m, wait_s=wait_s))
+
+
+async def aheld(m: BuildMesh, *, wait_s: float | None = None) -> Held | None:
+    """The same payload held once (application/held_payload), for a route that passes its meshes on."""
+    if m.job_id:
+        from meshpipeline.render.grid_payload import viewer_bytes
+        raw = await viewer_bytes(m.job_id)
+    else:
+        raw = await _study_view(m, wait_s=wait_s)
+    held = await asyncio.to_thread(Held, raw) if raw is not None else None
+    return held if held is not None and isinstance(held.data, dict) else None
+
+
+async def _study_view(m: BuildMesh, *, wait_s: float | None = None) -> bytes | None:
+    got = await asyncio.to_thread(_read_bytes, m.key(VIEW_FILE))
     if got is not None:
         _KNOWN.add(m.label)
         return got
@@ -167,7 +190,7 @@ async def aviewer_payload(m: BuildMesh, *, wait_s: float | None = None) -> dict 
         if time.monotonic() >= deadline:
             raise ViewBeingMade(m.label)
         await asyncio.sleep(REMAKE_POLL_S)
-        got = await asyncio.to_thread(_read_json, m.key(VIEW_FILE))
+        got = await asyncio.to_thread(_read_bytes, m.key(VIEW_FILE))
         if got is not None:
             _KNOWN.add(m.label)
             return got
@@ -185,10 +208,19 @@ async def astored_grid(m: BuildMesh, *, surface: Mapping | None = None, **kw: An
     from meshpipeline.render import grid_payload as G
     if m.job_id:
         return await G.stored_grid(m.job_id, surface=surface)
+    return await G.stored_grid_at(m.prefix, _loader(m, surface, **kw), label=m.label)
 
+
+async def agrid_held(m: BuildMesh, **kw: Any) -> Held | None:
+    """The same light grid held once, for the route that passes it on."""
+    from meshpipeline.render import grid_payload as G
+    return await G.grid_held_at(m.prefix, _loader(m, None, **kw), label=m.label)
+
+
+def _loader(m: BuildMesh, surface: Mapping | None, **kw: Any) -> Callable[[], Any]:
     async def load() -> Mapping | None:
         return surface if surface is not None else await asurface(m, **kw)
-    return await G.stored_grid_at(m.prefix, load, label=m.label)
+    return load
 
 
 def put_compare_picture(m: BuildMesh, name: str, png: bytes) -> None:
@@ -288,6 +320,6 @@ def prefetch_soon(builds: list[Any]) -> Future | None:
 
 
 __all__ = ["REMAKE_WAIT_S", "VIEW_FILE", "WITH_MESH", "BuildMesh", "ViewBeingMade", "ViewNotMade", "abuild_mesh",
-           "adelivered_ref", "ask_remake", "astored_grid", "asurface", "aviewer_payload", "get_compare_picture",
+           "adelivered_ref", "agrid_held", "aheld", "ask_remake", "astored_grid", "asurface", "aviewer_payload", "get_compare_picture",
            "has_view", "mesh_of", "newest_delivered", "of_label", "prefetch", "prefetch_soon", "put_compare_picture",
            "use_remaker"]

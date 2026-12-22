@@ -12,7 +12,7 @@
  * happened to live here.
  */
 import { esc, fmtBytes } from "../core/format.js";
-import { getSurface } from "../api/endpoints.js";
+import { getSection, getSurface } from "../api/endpoints.js";
 import { attachWorkspace } from "./ws_viewer.js";
 // a limit as every screen writes it ("limit 0.10", "limit 70°"): 07's shared rule
 import { fmtValue } from "../workspace/measures/ramp.js";
@@ -20,7 +20,7 @@ import { fmtValue } from "../workspace/measures/ramp.js";
 import { buildQuality } from "../api/workspace.js";
 // THE ONE SHAPE RAMP, shared with Compare (approved 21 Dec: amber up to the limit, red only past it)
 import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";
-import { headers } from "../api/client.js";
+import { headers, loadMesh, whyNot } from "../api/client.js";
 import { acceptMesh } from "./dispute.js";
 import { bindMeshPick } from "./mesh_pick.js";
 import { crinkle, polysOf, readSection } from "./section_volume.js";
@@ -100,6 +100,7 @@ function viewerToolsHtml(job,upAxis){
     ${optRow('Axes',segHtml('axes',[['on','On'],['off','Off']],'on','Axes'))}`;
   const section=`${optRow('Cut across',segHtml('cut-axis',[['x','X'],['y','Y'],['z','Z']],'x','Cut across'))}
     ${optRow('Where',`<input type="range" class="vo-range" id="v-cut-at-${job}" min="0" max="100" value="50" aria-label="Where the cut is">`)}
+    <p class="vo-note" id="v-cut-note-${job}" role="status" hidden></p>
     <div class="vo-foot"><button type="button" class="vo-pill" id="v-cut-on-${job}" aria-pressed="false">Section off</button>
       <button type="button" class="vo-pill" id="v-cut-flip-${job}">Flip</button></div>`;
   const parts=`<label class="vo-search">${ICONS.search}<input type="search" id="v-parts-q-${job}" placeholder="Find a part" aria-label="Find a part" autocomplete="off"></label>
@@ -143,6 +144,9 @@ const _checks={};
 /** The camera of the open view of `job`, or null. */
 export function viewCamera(job){const v=_views[job];return v?v.camera():null;}
 
+/** A file made on request did not come: the hint line says which, and why. */
+function notDownloaded(job,what,err){console.warn(what,err);
+  const line=document.getElementById('v-hint-'+job);if(line)line.textContent=`${what} could not be downloaded. ${whyNot(err)}`.trim();}
 export async function openViewer(job,anchorEl,opts){
   opts=opts||{};
   if(document.getElementById('viewer-'+job)){document.getElementById('viewer-'+job).scrollIntoView({behavior:'smooth'});return;}
@@ -211,20 +215,16 @@ export async function openViewer(job,anchorEl,opts){
     const k=_checks[job];if(!a||!k)return;
     e.preventDefault();e.stopImmediatePropagation();
     if(a.dataset.busy)return;a.dataset.busy='1';
-    try{const r=await fetch(`/api/v1/simulation/${job}/signoff.html?check=${encodeURIComponent(k)}`,{headers:headers()});
-      if(!r.ok)throw new Error('signoff '+r.status);
-      const url=URL.createObjectURL(await r.blob()),d=document.createElement('a');
+    try{const page=await loadMesh(`/api/v1/simulation/${job}/signoff.html?check=${encodeURIComponent(k)}`,'blob');
+      const url=URL.createObjectURL(page),d=document.createElement('a');
       d.href=url;d.download=`signoff_${String(job).slice(0,8)}_${k}.html`;document.body.appendChild(d);d.click();d.remove();
       setTimeout(()=>URL.revokeObjectURL(url),10000);}
-    catch(err){a.title="The report with this solver's table isn't available; choose Hexera limits under Check against to download it.";
-      console.warn('signoff report',err);}
+    catch(err){notDownloaded(job,"The report with this solver's table",err);}
     finally{delete a.dataset.busy;}},true);
   bindFreshDownloads(box);
   bindDownloadMenu(box);
-  bindResultPanel(box,job,{fetchReport:async j=>{
-    const r=await fetch(`/api/v1/simulation/${j}/report.html`,{headers:headers()});
-    if(!r.ok)throw new Error('report '+r.status);
-    return r.blob();}});
+  bindResultPanel(box,job,{fetchReport:j=>loadMesh(`/api/v1/simulation/${j}/report.html`,'blob')
+    .catch(err=>{notDownloaded(j,'The mesh report',err);throw err;})});
   // once the mesh is read: its key numbers, and for an FEA mesh its notes and its hot spots by kind
   const fillResult=(surf)=>{
     const keys=document.getElementById('v-keys-'+job);
@@ -375,11 +375,14 @@ export async function openViewer(job,anchorEl,opts){
       // to the SUCCESS path and are rendered by initViewer, which is where the copy that works
       // has always been.
       if(!box.isConnected)return;
-      const l=document.getElementById('v-load-'+job);
-      if(l)l.innerHTML='<div>The 3D view could not load</div>';
+      console.warn('the 3D view did not load',e);
+      const l=document.getElementById('v-load-'+job),gone=e.status===404&&!opts.loadSurface;
+      if(l){const wait=l.innerHTML;
+        l.innerHTML=`<div>The 3D view could not load</div>${whyNot(e)&&!gone?`<div>${esc(whyNot(e))}</div>`:''}<button type="button" class="vo-pill">Try again</button>`;
+        l.querySelector('button').onclick=()=>{l.innerHTML=wait;start();};}
       // PLAIN WORDS, never a status code; and with no view there is nothing to mark or pick on
       const vst=document.getElementById('v-status-'+job);
-      if(vst)vst.textContent=String(e.message).includes('404')
+      if(vst)vst.textContent=gone
         ? 'The 3D view could not load. This run may belong to another account.'
         : 'The 3D view could not load. The downloads have the full mesh.';}};
   const io=new IntersectionObserver(es=>{
@@ -1130,13 +1133,11 @@ function initViewer(job,surf,uiCfg){
     a.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 2h5l3 3v9H4z"/></svg><b>ParaView</b><span>.vtk</span>';
     a.onclick=async e=>{e.preventDefault();if(a.dataset.busy)return;a.dataset.busy='1';
       const lbl=a.querySelector('span'),was=lbl.textContent;lbl.textContent='building…';
-      try{const r=await fetch(`/api/v1/simulation/${job}/surface.vtk`,{headers:headers()});
-        if(!r.ok)throw new Error('export '+r.status);
-        const blob=await r.blob(),url=URL.createObjectURL(blob);
+      try{const blob=await loadMesh(`/api/v1/simulation/${job}/surface.vtk`,'blob'),url=URL.createObjectURL(blob);
         const dl=document.createElement('a');dl.href=url;dl.download=`mesh_quality_${String(job).slice(0,8)}.vtk`;
         document.body.appendChild(dl);dl.click();dl.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
         lbl.textContent=fmtBytes(blob.size);}
-      catch(err){lbl.textContent='export failed';console.warn('vtk export',err);}
+      catch(err){lbl.textContent='export failed';notDownloaded(job,'The ParaView file',err);}
       finally{delete a.dataset.busy;setTimeout(()=>{lbl.textContent=was;},4000);}};
     bar.insertBefore(a,bar.querySelector(':scope>.rp-report'));   // above the Mesh report (none: at the end)
     window._vdbg[job].vtk=()=>a;
@@ -2002,7 +2003,8 @@ function initViewer(job,surf,uiCfg){
        colours span its own range, nothing is red. */
     async function addMeasure(k){
       if(!WS.sid||WS.build==null)return false;
-      let f=null;try{const r=await buildQuality(WS.sid,WS.build,k);f=r&&r.field;}catch(e){console.warn('quality '+k,e);}
+      let f=null;try{const r=await buildQuality(WS.sid,WS.build,k);f=r&&r.field;}catch(e){console.warn('quality '+k,e);
+        hintEl.textContent=`${nameOf(k)} could not be loaded. ${whyNot(e)}`.trim();}
       if(!f||!f.patches||M[k])return !!M[k];
       const rg=f.range||{},u=f.unit||'',lim=Number.isFinite(f.limit)?f.limit:null;
       const side=f.past||(f.better==='high'?'below':f.better==='low'?'above':null);
@@ -2230,21 +2232,34 @@ function initViewer(job,surf,uiCfg){
        on the kept side stays whole, and the faces where kept elements meet cut-away ones fill the plane with real
        element shapes (edges drawn), so the elements across a wall can be counted; "Colour by" colours them. The
        elements are read once, the first time Section is turned on; until they are here, and for a surface-only
-       mesh (a shell, a surface), the surface is clipped as before. */
+       mesh (a shell, a surface), the surface is clipped as before - and of a solid, which then looks hollow, the
+       overlay says why. */
     const cut={on:false,axis:'x',at:0.5,flip:false,lines:[]};
     const cutOn=document.getElementById('v-cut-on-'+job),cutAt=document.getElementById('v-cut-at-'+job);
+    const cutNote=document.getElementById('v-cut-note-'+job);
     const CUT_LINE=themeRgb('--part-cut',[0.886,0.878,0.831]);
     let cutQueued=false;
     const VOL=!!(surf.section&&surf.section.volume);
-    const vs={state:VOL?'idle':'none',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0};
+    const HOLLOW=!VOL&&!!surf.fea&&!surf.fea.shell&&surf.is_mesh===true;      // a solid's skin with nothing in it to show
+    const vs={state:VOL?'idle':'none',why:'',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0};
     function loadVol(){if(vs.state!=='idle')return;vs.state='loading';
-      fetch(`/api/v1/simulation/${job}/section.bin`,{headers:headers()})
-        .then(r=>{if(!r.ok)throw new Error('section '+r.status);return r.arrayBuffer();})
-        .then(b=>{vs.vol=readSection(b);
+      getSection(job).then(b=>{vs.vol=readSection(b);
           // the elements' sizes come in the mesh's own unit: the colours and the legend are in mm
           const sz=vs.vol.values.size;if(sz&&units==='m')for(let i=0;i<sz.length;i++)sz[i]*=1000;
           vs.state='ready';applyCut();})
-        .catch(err=>{console.warn('section view: the elements could not be read',err);vs.state='none';applyCut();});}
+        .catch(err=>{console.warn('section view: the elements could not be read',err);
+          vs.state='failed';vs.why=whyNot(err);applyCut();});}
+    function sayCut(){
+      const words=!cut.on?'':vs.state==='loading'?'Loading the elements inside…'
+        :vs.state==='failed'?`The elements inside could not be loaded, so only the surface is cut. ${vs.why}`.trim()
+        :HOLLOW?'This mesh was stored without the elements inside, so only the surface is cut.':'';
+      cutNote.hidden=!words;
+      if(cutNote.dataset.said===words)return;
+      cutNote.dataset.said=words;cutNote.textContent=words;
+      if(vs.state!=='failed'||!words)return;
+      const b=document.createElement('button');b.type='button';b.className='vo-link';b.textContent='Try again';
+      b.onclick=()=>{vs.state='idle';applyCut();};
+      cutNote.append(' ',b);}
     function volActor(edges){const pd=vtk.Common.DataModel.vtkPolyData.newInstance();
       pd.getPoints().setData(vs.vol.pts,3);
       const mp=vtk.Rendering.Core.vtkMapper.newInstance();mp.setInputData(pd);
@@ -2309,6 +2324,7 @@ function initViewer(job,surf,uiCfg){
           ren.addActor(ac);cut.lines.push(ac);});}
       cutOn.setAttribute('aria-pressed',String(cut.on));
       cutOn.textContent=cut.on?'Section on':'Section off';
+      sayCut();
       rw.render();}
     // the slider moves many times a second: one cut per frame
     const queueCut=()=>{if(!cutQueued){cutQueued=true;requestAnimationFrame(applyCut);}};

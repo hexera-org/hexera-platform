@@ -166,6 +166,9 @@ PRICE_FACTOR = 3.0
 #: Rulebook 85: once gmsh says its 2D mesh is done no face is on (FACE_PHASES) - the wait after it is no face's.
 #: A watched child only: an unwatched one is held to the floor's limit
 FACE_HELD_FLOOR_S = 300.0
+#: With Opus to ask, a face past its price is asked about at once: no sooner than SPOT_HELD_FLOOR_S, nor than PRICE_FACTOR
+#: times the slowest face this mesh got past (slow is not stuck where the others were slow too), and counted in the
+#: seconds the mesher worked on it, not those a busy machine kept it waiting (_worked_s)
 SPOT_HELD_FLOOR_S = 60.0
 #: SHMESH-21h: A CLOCK NEVER STOPS A SHELL MESH THAT IS STILL MOVING (no artificial time limits). At its limit a watched
 #: shell mesh that showed progress within STALL_S - gmsh writing (its output grows) or our own steps moving (the
@@ -2248,7 +2251,10 @@ def _watch_read(d: Path, seen: dict) -> tuple[int, float] | None:
                 if seen.get("tag") is not None:
                     # (SHMESH-21e: the surfaces gmsh moved past - this mesh's measured progress)
                     seen.setdefault("done", set()).add(int(seen["tag"]))
-                seen.update(tag=int(m.group(1)), since=time.monotonic(), level=0, curves=set())
+                    took = time.monotonic() - float(seen["since"])
+                    seen["slowest"] = max(float(seen.get("slowest") or 0.0), _worked_s(seen, took))
+                seen.update(tag=int(m.group(1)), since=time.monotonic(), level=0, curves=set(),
+                            cpu_at=_cpu_s(seen.get("pid")))
             continue
         if FACE_PHASES and seen.get("tag") is not None and _NO_FACE_LINE.search(line):
             # SHMESH-21f: gmsh's 2D mesh is done, or a phase of the whole mesh began: no face is on any more. What
@@ -2932,10 +2938,18 @@ def _spot_said(record: dict, key: tuple, spot: dict, a: dict, surface: Path) -> 
     elif a["how"] == "redraw":
         _FACE_FATE["level"].append((key, FACE_LADDER.index("bspline") + 1))
     else:
-        _FACE_FATE["out"].append(key)
         face = SPOT.place_for("face") / "face.brep"
         if not SPOT.one_face(surface, key[0], key[1], face):
             raise ValueError("the face that stopped the mesher could not be cut from the surface")
+        if spot.get("only_face"):
+            # (the whole surface is this face: Opus's mesh of it is the shell)
+            from meshpipeline.engines import shell_whole as WHOLE
+            got = WHOLE.alone(face, record, spot, a)
+            if not isinstance(got, str):
+                raise WHOLE.Whole(got)
+            return _spot_said(record, key, spot, SPOT.ask({**spot, "why": f"the face is still not meshed: {got}"}, surface),
+                              surface)
+        _FACE_FATE["out"].append(key)
         _FACE_FATE["fill"].append((spot, a, face))
 
 
@@ -3019,7 +3033,7 @@ def _mesh_shell_child(brep, record, *, mm_per_unit, target, correction, requirem
     proc.start()
     send.close()
     t0 = time.monotonic()
-    seen: dict = {}
+    seen: dict = {"pid": proc.pid}
     try:
         while True:
             if watch_dir is not None:
@@ -3068,7 +3082,8 @@ def _mesh_shell_child(brep, record, *, mm_per_unit, target, correction, requirem
             deadline += _progress_take(Path(watch_dir), seen)
             tag, held = now
             if ((FACE_WATCH_S is not None and held > FACE_WATCH_S) or int(seen.get("level", 0)) >= FACE_WATCH_LEVEL
-                    or _face_stuck(Path(watch_dir), tag, held)):
+                    or _face_stuck(Path(watch_dir), tag, _worked_s(seen, held) if SPOT.on() else held,
+                                   float(seen.get("slowest") or 0.0))):
                 trip_ = _held_trip(Path(watch_dir), tag, held, seen)
                 if trip_ is None:
                     continue
@@ -3306,16 +3321,39 @@ def _clock_take(watch_dir: Path) -> float:
     return gain
 
 
-def _face_stuck(watch_dir: Path, tag: int, held: float) -> bool:
+def _worked_s(seen: dict, held: float) -> float:
+    """The seconds of `held` the mesher's process worked (its CPU time since the face began; `held` where it cannot be
+    read). One that does not work at all is not waited for past STALL_S."""
+    now = _cpu_s(seen.get("pid"))
+    if now is None or seen.get("cpu_at") is None:
+        return held
+    worked = min(held, now - float(seen["cpu_at"]))
+    return held if worked < 0.01 * held and held > STALL_S else worked
+
+
+def _cpu_s(pid) -> float | None:
+    """The CPU seconds a process has used, its children's with it."""
+    import os
+
+    try:
+        with open(f"/proc/{int(pid)}/stat") as fh:
+            row = fh.read().rsplit(")", 1)[1].split()
+        return sum(float(v) for v in row[11:15]) / os.sysconf("SC_CLK_TCK")
+    except (OSError, TypeError, ValueError, IndexError):
+        return None
+
+
+def _face_stuck(watch_dir: Path, tag: int, held: float, slowest: float = 0.0) -> bool:
     """SHMESH-21f: while the limit runs past MESH_DEADLINE_S, whether gmsh has been on surface `tag` longer than its own
     price (PRICE_FACTOR x its planned elements at the slowest rate known - MESH_RATE, or the planned elements a second
-    this run was measured to mesh at (_face_rate) - at least FACE_HELD_FLOOR_S)."""
+    this run was measured to mesh at (_face_rate) - at least FACE_HELD_FLOOR_S). `slowest`: the seconds of the slowest
+    face it got past in this mesh."""
     asked = SPOT.on()
     if not asked and (_CLOCK.get("allowed") is None
                       or float(_CLOCK["allowed"]) <= max(float(_CLOCK["base"]), MESH_DEADLINE_S)):
         return False
     # (with Opus to ask, a face past its price is asked about at once, never waited out to the run's limit)
-    floor = SPOT_HELD_FLOOR_S if asked else FACE_HELD_FLOOR_S
+    floor = max(SPOT_HELD_FLOOR_S, PRICE_FACTOR * slowest) if asked else FACE_HELD_FLOOR_S
     if held <= floor:
         return False
     try:

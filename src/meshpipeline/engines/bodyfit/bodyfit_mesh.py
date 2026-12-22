@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import sys
 import time
@@ -29,6 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from meshpipeline.engines.bodyfit import wall_spot as WS
+from meshpipeline.engines.bodyfit.heard import heard
 from meshpipeline.engines.mesher_stage import note as note_stage
 
 SURFACE_STL = "bodyfit_surface.stl"
@@ -2100,6 +2100,15 @@ def _wall_stop(gmsh, rec: dict, bare: list[int]) -> dict:
                    edges=int(rec.get("non_manifold_edges") or 0))
 
 
+def _sizes_read(gmsh, spec: dict, rec: dict, per: dict, X: np.ndarray, marked, *, floor: float) -> None:
+    """Which rule set the wall's cells where, and each face's cells, on the record (size_rules)."""
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
+    from meshpipeline.engines.bodyfit import size_rules as SR
+    points = spec.get("curvature_points")
+    SR.record(gmsh, per, X, rec, h_mm=float(spec["wall_m"]) * MM, points=24 if points is None else int(points), floor=floor,
+              rate=max(float((rec.get("edges") or {}).get("band_rate") or 0.0), ES.EDGE_RATE), marked=marked or None)
+
+
 def _checked_wall(gmsh, ws: Path, spec: dict, rec: dict, marked, bare: list[int]) -> int:
     """The wall mesh in the model checked (closed, no edge shared by three, no fold, no crossing), mended and written;
     the stage's exit code."""
@@ -2131,6 +2140,7 @@ def _checked_wall(gmsh, ws: Path, spec: dict, rec: dict, marked, bare: list[int]
     print("[surface] checking the wall for folds and crossings", flush=True)
     if _folded(gmsh, rec, None) or _crosses(gmsh, rec, None):
         return FOLDED
+    _sizes_read(gmsh, spec, rec, per, X, marked, floor=gmsh.option.getNumber("Mesh.MeshSizeMin"))
     _closed_cavities_left_out(gmsh, X, rec)
     Xw, Tw = _wall_mesh(gmsh, None)
     note_stage(ws, "wall_mend", "mending the wall")
@@ -2354,6 +2364,7 @@ def _surface_grounded(gmsh, ws: Path, spec: dict, rec: dict) -> int:
     if _folded(gmsh, rec, wall) or _crosses(gmsh, rec, wall):
         return FOLDED
     per = triangles()
+    _sizes_read(gmsh, spec, rec, {s: per[s] for s in wall}, X, marked, floor=size_min)
     # the points as the wall's STL keeps them (single precision), so the box's contact nodes are the wall's exactly
     X32 = X.astype(np.float32).astype(float)
     Tw = np.vstack([per[s] for s in wall])
@@ -3592,7 +3603,8 @@ def kept_fill(gmsh, stack, rec: dict, size: float) -> tuple[np.ndarray, np.ndarr
             continue
         t = time.monotonic()
         try:
-            gmsh.model.mesh.optimize(method)
+            with heard(gmsh):
+                gmsh.model.mesh.optimize(method)
         except Exception as exc:  # noqa: BLE001 - an optimiser that stops leaves the fill as it was
             out.append({"method": method or "gmsh", "stopped": str(exc)[:80]})
             continue
@@ -3901,99 +3913,62 @@ def _flat_spots_gmsh(gmsh, rec: dict) -> list[list[float]]:
 
 def _generate_named(gmsh, rec: dict) -> None:
     """LAD-cfd-tmp60: gmsh's 3-D mesh; when it stops, the points it named (its words, else the nodes it recorded) go to
-    rec["fill_points_mm"] before the stop is raised as before. gmsh's own words still reach the log."""
-    import tempfile
-    sys.stdout.flush()
-    sys.stderr.flush()
-    saved = os.dup(1), os.dup(2)
-    with tempfile.TemporaryFile() as cap:
-        os.dup2(cap.fileno(), 1)
-        os.dup2(cap.fileno(), 2)
-        try:
+    rec["fill_points_mm"] before the stop is raised as before. gmsh's own words reach the log as it says them (heard)."""
+    try:
+        with heard(gmsh) as words:
             gmsh.model.mesh.generate(3)
-        except Exception:
-            os.dup2(saved[0], 1)
-            os.dup2(saved[1], 2)
-            cap.seek(0)
-            said = _plc_points(cap.read().decode(errors="replace"))
-            nodes = [] if said else _error_nodes(gmsh)
-            flat = [] if said or nodes else _flat_spots_gmsh(gmsh, rec)
-            pts = said or nodes or flat
-            X = T = None
-            if not pts:
-                try:
-                    X, T = _wall_mesh(gmsh, None)
-                except Exception:  # noqa: BLE001 - nothing to look at; said as not found
-                    pass
-            place_stop(rec, pts, "gmsh's words" if said else RULE_ERROR_NODES if nodes else RULE_FLAT_SPOTS, X, T)
-            raise
-        finally:
-            os.dup2(saved[0], 1)
-            os.dup2(saved[1], 2)
-            os.close(saved[0])
-            os.close(saved[1])
-            cap.seek(0)
-            text = cap.read()
-            if text:
-                os.write(1, text)
+    except Exception:
+        said = _plc_points(words.text)
+        nodes = [] if said else _error_nodes(gmsh)
+        flat = [] if said or nodes else _flat_spots_gmsh(gmsh, rec)
+        pts = said or nodes or flat
+        X = T = None
+        if not pts:
+            try:
+                X, T = _wall_mesh(gmsh, None)
+            except Exception:  # noqa: BLE001 - nothing to look at; said as not found
+                pass
+        place_stop(rec, pts, "gmsh's words" if said else RULE_ERROR_NODES if nodes else RULE_FLAT_SPOTS, X, T)
+        raise
 
 
 def _generate_or_lower(gmsh, stack, rec: dict, tries: int) -> bool:
     """gmsh's 3-D mesh of route P's filler. True: made. False: gmsh stopped on a crossing of the filler surface at
-    points it named and the columns there were lowered (the caller fills again). gmsh's own words still reach the
-    log; any other stop is raised as before."""
-    import tempfile
-
+    points it named and the columns there were lowered (the caller fills again). gmsh's own words reach the log as it
+    says them (heard); any other stop is raised as before."""
     from meshpipeline.engines.bodyfit import prism_layers as PL
-    sys.stdout.flush()
-    sys.stderr.flush()
-    saved = os.dup(1), os.dup(2)
-    with tempfile.TemporaryFile() as cap:
-        os.dup2(cap.fileno(), 1)
-        os.dup2(cap.fileno(), 2)
-        try:
+    try:
+        with heard(gmsh) as words:
             gmsh.model.mesh.generate(3)
-            return True
-        except Exception as exc:
-            os.dup2(saved[0], 1)
-            os.dup2(saved[1], 2)
-            cap.seek(0)
-            said = _plc_points(cap.read().decode(errors="replace"))
-            nodes = [] if said else _error_nodes(gmsh)
-            pts = said or nodes or _flat_spots_filler(stack, rec)
-            by = "gmsh's words" if said else RULE_ERROR_NODES if nodes else RULE_FLAT_SPOTS
-            if not pts:
-                # (LAD-cfd-tmp76: nothing named and nothing flat on the filler: the stop is still placed when it can be;
-                # LAD-cfd-tmp79: the filler's own crossings, through a facet or flat on each other, last)
-                flat = _flat_spots_gmsh(gmsh, rec)
-                X = T = None
-                if not flat:
-                    try:
-                        X, T = stack.filler_surface()
-                    except Exception:  # noqa: BLE001 - nothing to look at; said as not found
-                        pass
-                place_stop(rec, flat, RULE_FLAT_SPOTS, X, T)
-                raise
-            if tries >= HXT_RETRIES:
-                place_stop(rec, pts, by)
-                raise
-            n = PL.lower_at(stack, pts, rec)
-            rec.setdefault("filler_hxt_retries", []).append(
-                {"points_mm": [[round(x, 4) for x in p] for p in pts[:4]], "columns_lowered": n, "why": str(exc)[:120],
-                 "found_by": by})
-            if not n:
-                place_stop(rec, pts, by)
-                raise
-            return False
-        finally:
-            os.dup2(saved[0], 1)
-            os.dup2(saved[1], 2)
-            os.close(saved[0])
-            os.close(saved[1])
-            cap.seek(0)
-            text = cap.read()
-            if text:
-                os.write(1, text)
+        return True
+    except Exception as exc:
+        said = _plc_points(words.text)
+        nodes = [] if said else _error_nodes(gmsh)
+        pts = said or nodes or _flat_spots_filler(stack, rec)
+        by = "gmsh's words" if said else RULE_ERROR_NODES if nodes else RULE_FLAT_SPOTS
+        if not pts:
+            # (LAD-cfd-tmp76: nothing named and nothing flat on the filler: the stop is still placed when it can be;
+            # LAD-cfd-tmp79: the filler's own crossings, through a facet or flat on each other, last)
+            flat = _flat_spots_gmsh(gmsh, rec)
+            X = T = None
+            if not flat:
+                try:
+                    X, T = stack.filler_surface()
+                except Exception:  # noqa: BLE001 - nothing to look at; said as not found
+                    pass
+            place_stop(rec, flat, RULE_FLAT_SPOTS, X, T)
+            raise
+        if tries >= HXT_RETRIES:
+            place_stop(rec, pts, by)
+            raise
+        n = PL.lower_at(stack, pts, rec)
+        rec.setdefault("filler_hxt_retries", []).append(
+            {"points_mm": [[round(x, 4) for x in p] for p in pts[:4]], "columns_lowered": n, "why": str(exc)[:120],
+             "found_by": by})
+        if not n:
+            place_stop(rec, pts, by)
+            raise
+        return False
 
 
 def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int = 0) -> int:
@@ -4104,7 +4079,9 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
         fill_sizes(gmsh, spec, inner, rec, graded=stack is not None)
         # HXT, except route P1: route P again with gmsh's Delaunay filler, for a fill HXT stopped on (the rotor,
         # lab 30 Nov: a memory fault inside HXT on the layer top)
-        gmsh.option.setNumber("Mesh.Algorithm3D", 1 if route in DELAUNAY_FILL_ROUTES else 10)
+        # (the filler the engineer chose holds on every way of growing the layers: gmsh's own, route A, has no name for it)
+        from meshpipeline.engines.bodyfit.spot_fill import filler
+        gmsh.option.setNumber("Mesh.Algorithm3D", 1 if route in DELAUNAY_FILL_ROUTES else filler(spec))
         gmsh.option.setNumber("Mesh.Optimize", 1)
         ax, sign = int(spec["flow_axis"]), int(spec.get("flow_sign") or 1)
         up, down = (ax, 0) if sign > 0 else (ax, 1), (ax, 1) if sign > 0 else (ax, 0)
@@ -4128,7 +4105,8 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
             # LAD-cfd-tmp60: the last rung's fill records where gmsh stopped, so the wall can be mended there
             _generate_named(gmsh, rec)
         elif stack is None:
-            gmsh.model.mesh.generate(3)
+            with heard(gmsh):
+                gmsh.model.mesh.generate(3)
         elif not _generate_or_lower(gmsh, stack, rec, tries):
             raise _FillAgain
         rec["volume_s"] = round(time.monotonic() - t, 1)

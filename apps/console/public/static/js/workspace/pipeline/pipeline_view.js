@@ -569,7 +569,8 @@ export function createPipelineView(deps) {
     const place = (slot, pic) => {
       if (!slot || !pic || !pic.el) return;
       slot.replaceChildren(pic.el);
-      slot.classList.remove("is-empty", "is-blank");
+      slot.classList.remove("is-empty", "is-blank", "is-failed");
+      slot.removeAttribute("title");
     };
     // each picture is drawn at its slot's own size (every slot is the same box, with a picture or without)
     const sizeOf = (sel) => {
@@ -593,7 +594,9 @@ export function createPipelineView(deps) {
     for (const node of due) if (map.get(node.id)) S.pics.set(node.id, { key: keyOf(node), pic: map.get(node.id) });
     for (const node of g.nodes) {
       if (!allowed(g, node)) continue;
-      if (map.has(node.id)) place(slotOf(node), map.get(node.id));
+      const slot = slotOf(node), failed = map.failed && map.failed.get(node.id);
+      if (map.has(node.id)) place(slot, map.get(node.id));
+      else if (slot && failed) { slot.textContent = "Not loaded"; slot.title = failed; slot.classList.add("is-failed"); }
     }
   }
 

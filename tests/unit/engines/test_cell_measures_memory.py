@@ -89,10 +89,39 @@ def test_cfmesh_s_padded_neighbour_list_is_read(tmp_path):
     assert np.allclose(fa["skewness"], fb["skewness"]) and np.allclose(fa["non_orthogonality"], fb["non_orthogonality"])
 
 
-def test_the_working_set_stays_under_its_bound_and_scales_to_the_job_limit(tmp_path):
+def test_blocks_on_every_core_give_the_same_figures_within_the_memory_share(tmp_path, monkeypatch):
+    from meshpipeline.engines import in_order as IO
+    _grid(tmp_path, (30, 20, 10), jitter=0.05)
+    monkeypatch.setattr(CM, "FACE_BLOCK", 1000)
+    monkeypatch.setattr(CM, "BLOCK_BYTES", 1500 * 1000)
+    monkeypatch.setattr(IO, "at_once", lambda *_a: 1)
+    one = CM.measure(tmp_path)
+    monkeypatch.setattr(IO, "at_once", lambda *_a: 8)
+    many = CM.measure(tmp_path)
+    assert one.keys() == many.keys() and all(np.array_equal(one[k], many[k]) for k in one)
+    monkeypatch.undo()
+    from meshpipeline.cad import fork_map
+    monkeypatch.setattr(fork_map, "limits", lambda: {"cpus": 16, "free_mb": 1000.0, "known": True})
+    assert IO.at_once(100 * 2 ** 20, 550 * 2 ** 20) == 5 and IO.at_once(100 * 2 ** 20, 1e12) == 10
+    assert IO.at_once(1.0, 1e12) == 16 and IO.at_once(1e12, -5.0) == 1
+
+
+def test_a_piece_that_fails_says_so_in_its_place(monkeypatch):
+    from meshpipeline.engines import in_order as IO
+    monkeypatch.setattr(IO, "at_once", lambda *_a: 4)
+    got = []
+    with pytest.raises(ZeroDivisionError):
+        for v in IO.in_order(lambda i: 6 // i, [3, 2, 1, 0, 1, 2], piece_bytes=1, room_bytes=9):
+            got.append(v)
+    assert got == [2, 3, 6]
+
+
+def test_the_working_set_stays_under_its_bound_and_scales_to_the_job_limit(tmp_path, monkeypatch):
     n = _grid(tmp_path, (100, 100, 100), jitter=0.05)
     c = CM.counts(tmp_path)
     assert c == {"points": 101 ** 3, "cells": n, "faces": c["faces"], "internal": c["internal"]}
+    from meshpipeline.engines import in_order as IO
+    monkeypatch.setattr(IO, "at_once", lambda *_a: 1)               # (one block at a time: the estimate's own case)
     tracemalloc.start()
     f = CM.measure(tmp_path)
     _cur, peak = tracemalloc.get_traced_memory()

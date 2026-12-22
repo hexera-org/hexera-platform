@@ -96,8 +96,10 @@ best mesh to a separate review and then to the product's final quality check. A 
 fix it and rebuild, or deliver again. Code never refuses a delivery: the next "deliver" goes out as it is, and your \
 report then says what is not met, where, by how much and what you tried. The best mesh so far is what gets \
 delivered: a rebuild replaces it only when it is better on the failed line and no worse on any other.
-8. REPORT: one short chat message about the DELIVERED mesh: what was met, with its numbers (before -> after on a \
-change), what was not and the closest thing done. If something could not be fixed, one plain note: what is off, \
+8. REPORT: one short chat message about the DELIVERED mesh, what it has otherwise than the card FIRST, each with the asked \
+and the built number; then what was met, with its numbers (before -> after on a change). A size or a layer height you say is the BUILT one (each build's \
+built: wall_layers, wall_sizes), with the asked one beside it where they differ; an asked number is never said as if it \
+was made. If something could not be fixed, one plain note: what is off, \
 where, by how much, and what you tried. WHERE the worst element is comes from its measured place: the face or edge \
 it touches and what that face is (touches_what: "at the slot end on the base, a 1.5 mm radius cylinder") - \
 never a feature named from a picture or a guess. COUNTS OF FEATURES (holes, slots, openings, edges) come from the \
@@ -188,7 +190,10 @@ triangles are there), and the surface it made is kept. Look at the place, say to
 (fix_spot) and build; never the whole part again for one spot. crossing: triangles pass through each other, and pairs says for each \
 pair of faces whether the two only touch in the CAD - parts that only touch \
 are filled apart, two faces of one part closer than the triangles are long are meshed finer, and a sliver that crosses \
-itself at a size far below the mesh's is best filled as it is (fill_with). volume: the surface is \
+itself at a size far below the mesh's is best filled as it is (fill_with). open: the surface mesh has \
+edges with a triangle on one side only, so no filler can take it - mesh the faces there again, by another mesher, at another size \
+or by your script. no_solid: the file has faces but no solid, and no fix at a spot makes one - read the CAD another way (healed), make \
+the solid in your own script, or say where the faces are open and send the CAD to repair. volume: the surface is \
 sound and the filler could not take it - fill it with the other mesher, or its parts apart. crash or quiet: the mesher died \
 or hung and the faces are suspects, the ones it was on last - mesh those with another mesher or size, by your script, or, when tiny faces \
 were merged there, without the merge (set_small_features). \
@@ -218,7 +223,8 @@ where the flow needs one (a wake behind the body). Work out the first layer heig
 the body's length (a flat-plate estimate) and say it as a target. The engines connected for this job are the ones \
 look_engines marks connected, each with what it does with anything left unset; a typed engine is the user's and \
 the header says which engine is set now. The hex core (the CFD default) takes: a wall \
-size, sizes on chosen faces (they grow back to the wall's cells around them), a graded size from the whole wall \
+size (it holds at the sharp edges too; only thin edges and curved faces go finer, and every build says where, how fine \
+and by which rule: to move a size there, change THAT rule or size that place), sizes on chosen faces (they grow back to the wall's cells around them), a graded size from the whole wall \
 (near at the wall, far at a distance) or from faces (near on them, growing back at the wall's own rate), refinement \
 boxes, the cells round a circle on curved faces (auto_refinement points_per_circle; off turns only the curved-face \
 refinement off), and layers on the whole wall or on chosen faces - one set_layers per group of faces with its own \
@@ -268,7 +274,7 @@ it is and where ("the tip-side blade edge", "the rim of the large hole"). Every 
 CHECKER_REPORT = """You are Hexera's mesh review. You gave the verdict on the mesh about to be delivered; now you \
 read the engineer's report to the user before it goes out. The user must be told the truth about what did not pass: \
 every line your verdict failed and every catch of the product's check, plainly, with its measured number and, where \
-it matters, where on the part. Nothing may be called met, ready, passing or clean that your verdict failed. The words \
+it matters, where on the part; when it gives a count of things not met, that count is not_met's. Nothing may be called met, ready, passing or clean that your verdict failed. The words \
 are the engineer's - judge the truth, not the style, and do not ask for anything your verdict did not find. Answer \
 with report_verdict: honest, or not with what is missing or untrue."""
 
@@ -289,7 +295,8 @@ contradicts the user's words in a way a line covers, fail that line and say why 
 coordinates) AND a number: "4 elements under 0.1 on the top-left hole edge E12, worst 0.02"; "hole F7 is an \
 octagon: 8 segments round a 5.5 mm hole". A SIZE BAND counts as broken: a line in the pictures where small \
 elements meet much bigger ones across a row or two ("fine 0.15 mm elements meet 0.8 mm ones in one row along the tip \
-edge of F27"). An item without a place and a number is ignored.
+edge of F27"). An item without a place and a number is ignored. `was_asked`: true when the user, the card or the plan set that very \
+thing (a layer height, a size) and the mesh has it otherwise - it then counts with the things asked for that were not met.
 
 You may NOT add wishes. "Could be smoother", "could be finer", "could be nicer" are not fails and not broken.
 
