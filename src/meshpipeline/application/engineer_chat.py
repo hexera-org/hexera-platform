@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import logging
 import shutil
@@ -21,6 +22,22 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.application.engineer_owner import (  # noqa: F401 - moved there; every caller reads them here
+    EARLY_CFD,
+    EARLY_FEA,
+    EARLY_UNSAID,
+    applies_data,
+    cfd_path_data,
+    early_route_data,
+    early_through_data,
+    generic_upload,
+    handed_off_data,
+    owns_data,
+    purpose_of_data,
+    solid_path_data,
+    stage_says_solid,
+    unknown_owner_data,
+)
 from meshpipeline.application.engineer_state import (  # noqa: F401 - moved there; every caller reads them here
     ANSWERED,
     DONE,
@@ -101,6 +118,8 @@ def owns(session) -> bool:
     end_to_end R2 - as geometry_check.read_opus_stage, upload.upload_greeting and final_result already decide it), so no
     word rule reads the user's words on a part whose owner could not be read; before any upload the older intake
     still answers (_unknown_owner)."""
+    # (THE SAME COMPOSITION AS engineer_owner.owns_data, over this module's functions - each reads its plain data and
+    # calls engineer_owner - so a caller that replaces one of them is read here too)
     try:
         if applies(session) or early_route(session) is not None:
             return True
@@ -114,17 +133,73 @@ def owns(session) -> bool:
         return mine
 
 
+#: THE SESSION'S COLUMNS the ownership check reads (application/engineer_owner takes them as a dict)
+SESSION_FIELDS = ("id", "job_id", "purpose", "dimensionality", "input_kind", "messages", "intake_gate",
+                  "intake_patches", "geometry_source_id")
+
+
+#: the session's id columns (UUIDs on ChatSession), given to engineer_owner as strings: only their truth and their text
+#: are read
+_ID_FIELDS = ("id", "job_id", "geometry_source_id")
+
+
+def session_fields(session) -> dict:
+    """The session's columns the ownership check reads, as engineer_owner takes them (None for a missing one; an id as
+    its string)."""
+    out = {name: getattr(session, name, None) for name in SESSION_FIELDS}
+    for name in _ID_FIELDS:
+        if out[name] is not None:
+            out[name] = str(out[name])
+    return out
+
+
+def source_fields(ref) -> dict | None:
+    """The geometry source row's fields the ownership check reads, None for no upload."""
+    if ref is None:
+        return None
+    return {"suffix_hint": getattr(ref, "suffix_hint", ""), "original_filename": getattr(ref, "original_filename", "")}
+
+
+def _source(session):
+    """The geometry source's fields (source_fields) as a read engineer_owner makes only where it reads the upload, at
+    most once per check. Raises where that read raises."""
+    return functools.cache(lambda: source_fields(getattr(session, "geometry_source", None)))
+
+
+def _stage_choice(session):
+    """shell_check.stage_choice for the session, None when it cannot be read (unknown is a solid, as the run reads it).
+    engineer_owner reads it only on a session with an id, where solid_path and early_route read it."""
+    try:
+        from meshpipeline.application import shell_check
+        return shell_check.stage_choice(str(session.id))
+    except Exception:  # noqa: BLE001 - unknown is the solid, as the run reads it
+        return None
+
+
+def _stage_settled(session):
+    """shell_check.stage_settled for the session: read only where engineer_owner.handed_off_data reads it (Opus said
+    the part is not its: purpose_map.opus_route OPUS_NOT). Raises where that read raises (handed_off: unknown raises)."""
+    from meshpipeline.application import shell_check
+    return shell_check.stage_settled(str(getattr(session, "id", "") or ""))
+
+
+def _facts(session) -> tuple:
+    """What the ownership check reads, as engineer_owner takes it: (session_fields, the geometry source's fields, the
+    stage's choice, the stage's settled pair) - the last three as reads engineer_owner makes only where it needs them,
+    each at most once per check (functools.cache; a read that raises is not kept, and raises again where read)."""
+    return (session_fields(session), _source(session), functools.cache(lambda: _stage_choice(session)),
+            functools.cache(lambda: _stage_settled(session)))
+
+
 def _unknown_owner(session) -> bool:
     """WHO OWNS A PART WHOSE OWNERSHIP COULD NOT BE READ (wave 5 decision 2): Opus, once the session has an upload -
     unless the file itself is one Opus has no path for (a whole thermal model). No upload yet: the older intake (False).
     Never raises."""
     try:
-        ref = getattr(session, "geometry_source", None)
-        if ref is None:
-            return session is not None and bool(getattr(session, "geometry_source_id", None))
-        return _generic_upload(ref)
-    except Exception:  # noqa: BLE001 - an upload whose row cannot be read: Opus's
+        fields = session_fields(session)
+    except Exception:  # noqa: BLE001 - a session whose row cannot be read: Opus's, as an upload whose row cannot be
         return True
+    return unknown_owner_data(fields, _source(session))
 
 
 def applies(session) -> bool:
@@ -132,12 +207,7 @@ def applies(session) -> bool:
     the step matters (who answers a turn), never to choose between Opus and an older route. An FEA solid session at the plan step or after a run: structural, a 3D solid (the stage's settled choice, not a
     shell or shell + solid), faces named with a role or not - the sessions engines/fea_engineer meshes. And every CFD
     session at the same steps - round a body or through a part, CAD or a triangle file (engines/cfd_engineer)."""
-    if not (solid_path(session) or cfd_path(session)) or handed_off(session):
-        return False
-    approval = (getattr(session, "intake_gate", None) or {}).get("approval") or {}
-    # no plan yet: the intake's questions still run. The same once the part check was opened again after the plan (the
-    # analysis or the openings changed): the old plan's route is over, and the part check speaks until the new plan
-    return bool(approval.get("payload")) and not approval.get("part_reopened")
+    return applies_data(*_facts(session))
 
 
 def handed_off(session) -> bool:
@@ -146,12 +216,7 @@ def handed_off(session) -> bool:
     kept route wrote afterwards never makes the part Opus's again through solid_path / cfd_path. Not handed off once the
     stage settled a solid (the shell could not be made: the part is meshed as a solid, by Opus), nor once a later
     message took the route back (purpose_map._opus_set). Unknown raises: owns reads that as its unknown owner."""
-    from meshpipeline.application import purpose_map as pm
-    if pm.opus_route(list(getattr(session, "messages", None) or []))[0] != pm.OPUS_NOT:
-        return False
-    from meshpipeline.application import shell_check
-    mesh_as, settled = shell_check.stage_settled(str(getattr(session, "id", "") or ""))
-    return not (settled and mesh_as == pm.MESH_SOLID)
+    return handed_off_data(session_fields(session), functools.cache(lambda: _stage_settled(session)))
 
 
 def solid_path(session) -> bool:
@@ -160,24 +225,13 @@ def solid_path(session) -> bool:
     (Opus places them: engines/fea_engineer.named_said). What the panel and the stage
     say on this path is the engineer's to say - no rule estimate or rule verdict beside it (live run 1, 15 Dec).
     Shell or solid is the stage's settled choice only (shell_check.stage_choice): no note is read by rule."""
-    if session is None or not getattr(session, "id", None):
-        return False
-    from meshpipeline.engines import fea_driver as FD
-    state = {"purpose": getattr(session, "purpose", None) or "",
-             "dimensionality": getattr(session, "dimensionality", None) or "",
-             "intake_patches": list(getattr(session, "intake_patches", None) or [])}
-    return FD.applies(state) and _stage_says_solid(session)
+    return solid_path_data(session_fields(session), functools.cache(lambda: _stage_choice(session)))
 
 
 def cfd_path(session) -> bool:
     """The AI mesh engineer's CFD: flow round a body or through a part, from CAD or from a triangle file (STL, OBJ,
     GLB, 3DM) - the sessions engines/cfd_engineer meshes. An ECXML thermal model keeps its own pipeline."""
-    if session is None or not getattr(session, "id", None):
-        return False
-    from meshpipeline.engines import cfd_engineer as CE
-    return CE.applies({"purpose": getattr(session, "purpose", None) or "",
-                       "dimensionality": getattr(session, "dimensionality", None) or ""}) \
-        and CE.engineer_upload(getattr(session, "geometry_source", None))
+    return cfd_path_data(session_fields(session), _source(session))
 
 
 def flow_of(session) -> dict:
@@ -194,14 +248,7 @@ def flow_of(session) -> dict:
 def early_through(session) -> bool:
     """Before the plan step, with no purpose written yet: the flow goes through the part (the early route's internal
     CFD) - as Opus set it (its set_route, purpose_map.opus_route); no word pattern reads it. Never raises."""
-    if session is None or str(getattr(session, "purpose", "") or "").strip():
-        return False
-    try:
-        from meshpipeline.application import purpose_map as pm
-        _kind, reading = pm.opus_route(list(getattr(session, "messages", None) or []))
-        return reading.route == pm.ROUTE_FLOW and reading.topology == "internal"
-    except Exception:  # noqa: BLE001 - unknown: round a body, as before
-        return False
+    return early_through_data(session_fields(session))
 
 
 def through_confirmed(session) -> bool:
@@ -213,6 +260,7 @@ def through_confirmed(session) -> bool:
 def purpose_of(session) -> str:
     """The engineer's job on this session: "cfd" on a CFD session (or, before the plan step, when Opus set a flow),
     else "fea"."""
+    # (the same composition as engineer_owner.purpose_of_data, over this module's functions)
     try:
         early = early_route(session)
     except Exception:  # noqa: BLE001 - unknown: the session's own route, as before
@@ -223,9 +271,8 @@ def purpose_of(session) -> str:
 
 
 # --------------------------------------------------------------------------------- Opus from the upload on (18 Dec)
-#: what the mesh is for on a session before its plan step, as Opus set it (set_route): an FEA solid, a flow round or
-#: through the part, or nothing set yet (Opus reads the words, sets the route, or asks what the mesh is for)
-EARLY_FEA, EARLY_CFD, EARLY_UNSAID = "fea", "cfd", ""
+#: (EARLY_FEA, EARLY_CFD, EARLY_UNSAID - what the mesh is for before the plan step, as Opus set it - are
+#: application/engineer_owner's, imported above)
 #: beside the record: the route the last turn was asked on, read by the turn itself (engineer/ws_tools/early_turn)
 EARLY = "early.json"
 #: what Opus is told while the user has not said what the mesh is for
@@ -238,19 +285,13 @@ UNSAID_LINE = ("\nWHAT THE MESH IS FOR IS NOT SET YET: no code reads it from the
 
 def _generic_upload(ref: Any) -> bool:
     """The upload is read by the generic part check (CAD or a triangle file): not a whole thermal model, nor a drawing."""
-    from meshpipeline.contracts.intake_formats import generic_check
-    return generic_check(str(getattr(ref, "suffix_hint", "") or ""), str(getattr(ref, "original_filename", "") or ""))
+    return generic_upload(source_fields(ref))
 
 
 def _stage_says_solid(session) -> bool:
     """The part check's stage left the part a solid (not a shell, nor shell + solid): its settled choice only
     (shell_check.stage_choice), never the user's notes read by rule; unknown is a solid."""
-    try:
-        from meshpipeline.application import shell_check
-        mesh_as = shell_check.stage_choice(str(session.id))
-    except Exception:  # noqa: BLE001 - unknown is the solid, as the run reads it
-        return True
-    return mesh_as not in ("shell", "mixed")
+    return stage_says_solid(_stage_choice(session))
 
 
 def early_route(session) -> str | None:
@@ -263,26 +304,7 @@ def early_route(session) -> str | None:
     The route is purpose_map.opus_route's: what Opus set with its set_route (engineer/ws_tools/route_set); no word
     table reads the user's words here (decision 3, 20 Dec). (Through a part the intake still asks for the openings on
     the part check - its stage turns are its own - and Proceed waits for them: card_press.OPENINGS_FIRST.)"""
-    if session is None or not getattr(session, "id", None) or getattr(session, "job_id", None):
-        return None
-    ref = getattr(session, "geometry_source", None)
-    if ref is None or not _generic_upload(ref) or applies(session):
-        return None
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.engines import cfd_engineer as CE
-    messages = list(getattr(session, "messages", None) or [])
-    # (THE LATEST ROUTE OPUS SET WINS: a session whose analysis changed after its check carries the old one in its
-    # purpose until the new plan is pressed)
-    kind, reading = pm.opus_route(messages)
-    if kind == pm.OPUS_NOT:
-        return None
-    if not reading.route and str(getattr(session, "purpose", "") or ""):
-        return EARLY_CFD if cfd_path(session) else EARLY_FEA if solid_path(session) else None
-    if kind == pm.OPUS_FEA:
-        return EARLY_FEA if _stage_says_solid(session) else None
-    if reading.route == pm.ROUTE_FLOW and not CE.engineer_upload(ref):
-        return None
-    return EARLY_CFD if kind == pm.OPUS_CFD else EARLY_UNSAID
+    return early_route_data(*_facts(session))
 
 
 def turn_route(session) -> str | None:

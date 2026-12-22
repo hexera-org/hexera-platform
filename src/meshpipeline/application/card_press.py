@@ -72,6 +72,7 @@ from meshpipeline.application.card_view import (  # noqa: F401 - imported back f
     unit_rows,
     wake_key,
 )
+from meshpipeline.application.engineer_owner import missing_of
 from meshpipeline.contracts import start_gate as GATE
 from meshpipeline.pipeline import opus_run as OR
 
@@ -164,34 +165,38 @@ def _opus_answering(session_id: str) -> bool:
 async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Callable[[], Any]) -> str:
     """THE ONE THING THE CARD STILL LACKS before its Proceed can start it, "" when nothing. Unknown facts hold
     nothing back: the press checks again under its lock."""
-    if row is None or row.get("state") == CR.APPROVED:
-        return ""
-    sid, kind = str(session.id), row.get("kind")
+    got = missing_of(row, {})           # (the order is application/engineer_owner.missing_of's; the reads are here)
+    if "say" in got:
+        return got["say"]
+    sid, facts = str(session.id), {}
     try:
-        if await asyncio.to_thread(_opus, session) and await asyncio.to_thread(_opus_answering, sid):
-            return OPUS_ANSWERING       # (what he typed last may change what is on the card, whatever its kind)
-        if kind in ("plan", "study", "family"):
-            # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
-            reading = await asyncio.to_thread(part_reading, sid)
-            if reading is not None and reading["state"] == "running":
-                return READING_FIRST
-            if await asyncio.to_thread(_openings_due, session):
-                return OPENINGS_FIRST
-        if kind not in ("plan", "change"):
-            return ""
-        if await _run_going(session, db_factory):
-            return RUN_GOING
-        from meshpipeline.application import study_lead as LEAD
-        going = await asyncio.to_thread(LEAD.running_study, sid)
-        if going:
-            return STUDY_GOING.format(name=going)
-        if kind == "plan":
-            from meshpipeline.agents.intake import unit_clarification as uc
-            if uc.needs_confirmation(session):
-                return UNIT_TO_OPUS if await asyncio.to_thread(_opus, session) else UNIT_FIRST
+        while "read" in got:
+            facts[got["read"]] = await _fact(got["read"], session, sid, db_factory)
+            got = missing_of(row, facts)
     except Exception:  # noqa: BLE001
         logger.warning("card press: what the card lacks was not read - session=%s", sid, exc_info=True)
-    return ""
+        return ""
+    return got["say"]
+
+
+async def _fact(name: str, session: Any, sid: str, db_factory: Callable[[], Any]) -> Any:
+    """One fact missing_of asks for (engineer_owner.FACTS), read as missing always read it, only when it is asked."""
+    if name == "opus":
+        return await asyncio.to_thread(_opus, session)
+    if name == "answering":
+        return await asyncio.to_thread(_opus_answering, sid)
+    if name == "reading":
+        # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
+        return await asyncio.to_thread(part_reading, sid)
+    if name == "openings":
+        return await asyncio.to_thread(_openings_due, session)
+    if name == "run":
+        return await _run_going(session, db_factory)
+    if name == "study":
+        from meshpipeline.application import study_lead as LEAD
+        return await asyncio.to_thread(LEAD.running_study, sid)
+    from meshpipeline.agents.intake import unit_clarification as uc
+    return uc.needs_confirmation(session)
 
 
 def repair_hint(session_id: str) -> tuple[bool, str]:

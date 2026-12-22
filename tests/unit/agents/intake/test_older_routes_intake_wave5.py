@@ -73,7 +73,9 @@ async def test_a_message_before_the_plan_step_with_an_unreadable_owner_reads_no_
 
     def _boom(*_a, **_k):
         raise RuntimeError("the upload row is not readable")
-    monkeypatch.setattr(EC, "_generic_upload", _boom)       # (read only inside the ownership check)
+    # (read only inside the ownership check: engineer_owner's, which early_route and the unknown owner read)
+    from meshpipeline.application import engineer_owner as EO
+    monkeypatch.setattr(EO, "generic_upload", _boom)
 
     def _never(*a, **k):
         raise AssertionError("a word rule read the user's words on a part whose owner was not read")
