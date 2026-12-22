@@ -1,0 +1,124 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/choice_facts.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "measured-choice-rs",
+  "exports": [
+    {
+      "name": "facts_from_check",
+      "file": "src/meshpipeline/agents/intake/choice_facts.py",
+      "line": 12,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "able_engines",
+      "file": "src/meshpipeline/agents/intake/choice_facts.py",
+      "line": 36,
+      "params": [
+        {
+          "name": "engines",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "purpose",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "form",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dimensionality",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "own_format_engines",
+      "file": "src/meshpipeline/agents/intake/choice_facts.py",
+      "line": 66,
+      "params": [
+        {
+          "name": "engines",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source_format",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "source_format_of_names",
+      "file": "src/meshpipeline/agents/intake/choice_facts.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "names",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "source_format_of",
+      "file": "src/meshpipeline/agents/intake/choice_facts.py",
+      "line": 48,
+      "reason": "takes `*args`"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

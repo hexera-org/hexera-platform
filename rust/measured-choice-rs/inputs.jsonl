@@ -1,0 +1,588 @@
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": null, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": null, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": null, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": null}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": null, "branching": null}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": 0, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": 0, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": 0, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": 1, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": 1, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 1, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": 1}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": 1, "branching": 1}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": 3, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": 3, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 3, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": 3}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": 3, "branching": 3}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": -2, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": -2, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": -2, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": -2}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": -2, "branching": -2}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "4", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "4", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "4", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "4"}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "4", "branching": "4"}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": " 7 ", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": " 7 ", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": " 7 ", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": " 7 "}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": " 7 ", "branching": " 7 "}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "0", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "0", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "0", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "0"}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "0", "branching": "0"}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "x", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "x", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "x", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "x"}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "x", "branching": "x"}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "1.5", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "1.5", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "1.5", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "1.5"}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "1.5", "branching": "1.5"}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": ""}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "", "branching": ""}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": 2.5, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": 2.5, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 2.5, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": 2.5}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": 2.5, "branching": 2.5}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": 0.4, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": 0.4, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0.4, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": 0.4}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": 0.4, "branching": 0.4}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": -0.0, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": -0.0, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": -0.0, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": -0.0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": -0.0, "branching": -0.0}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": true, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": true, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": true, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": true}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": true, "branching": true}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": false, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": false, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": false, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": false}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": false, "branching": false}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": [], "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": [], "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": [], "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": []}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": [], "branching": []}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": [1], "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": [1], "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": [1], "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": [1]}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": [1], "branching": [1]}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": {}, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": {}, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": {}, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": {}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": {}, "branching": {}}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": {"a": 1}, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": {"a": 1}, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": {"a": 1}, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": {"a": 1}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": {"a": 1}, "branching": {"a": 1}}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "١٢", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "١٢", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "١٢", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "١٢"}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "١٢", "branching": "١٢"}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "1_000", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "1_000", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "1_000", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "1_000"}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "1_000", "branching": "1_000"}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "+5", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "+5", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "+5", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "+5"}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "+5", "branching": "+5"}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": {"$num": "Infinity"}, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": {"$num": "Infinity"}, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": {"$num": "Infinity"}, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": {"$num": "Infinity"}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": {"$num": "Infinity"}, "branching": {"$num": "Infinity"}}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": {"$num": "NaN"}, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": {"$num": "NaN"}, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": {"$num": "NaN"}, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": {"$num": "NaN"}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": {"$num": "NaN"}, "branching": {"$num": "NaN"}}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": {"$int": "123456789012345678901234567890"}, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": {"$int": "123456789012345678901234567890"}, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": {"$int": "123456789012345678901234567890"}, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": {"$int": "123456789012345678901234567890"}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": {"$int": "123456789012345678901234567890"}, "branching": {"$int": "123456789012345678901234567890"}}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": {"$tuple": [1]}, "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": {"$tuple": [1]}, "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": {"$tuple": [1]}, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": {"$tuple": [1]}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": {"$tuple": [1]}, "branching": {"$tuple": [1]}}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"faces": 20641, "loose": "  9 ", "solids": 28}}]}
+{"fn": "facts_from_check", "args": [{"edge_health": {"loose_faces": "  9 ", "open": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": "  9 ", "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 0, "branching": "  9 "}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "cad", "edge_health": {"open": "  9 ", "branching": "  9 "}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"loose": {"$num": "Infinity"}}, "edge_health": {"loose_faces": 3}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"loose": 2}, "edge_health": {"loose_faces": {"$num": "Infinity"}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": 2, "branching": {"$num": "Infinity"}}}]}
+{"fn": "facts_from_check", "args": [{"read_as": "mesh", "edge_health": {"open": {"$num": "Infinity"}, "branching": 1}}]}
+{"fn": "facts_from_check", "args": [null]}
+{"fn": "facts_from_check", "args": [{}]}
+{"fn": "facts_from_check", "args": [[]]}
+{"fn": "facts_from_check", "args": ["facts"]}
+{"fn": "facts_from_check", "args": [3]}
+{"fn": "facts_from_check", "args": [{"loose_faces": [1, 2]}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": "12"}]}
+{"fn": "facts_from_check", "args": [{"edge_health": null}]}
+{"fn": "facts_from_check", "args": [{"read_as": "MESH", "edge_health": {"open": 3}}]}
+{"fn": "facts_from_check", "args": [{"read_as": ["mesh"], "edge_health": {"open": 3}}]}
+{"fn": "facts_from_check", "args": [{"$dict": [[1, 2], ["edge_health", {"open": 5}], ["read_as", "mesh"]]}]}
+{"fn": "facts_from_check", "args": [{"$object": {"$tuple": 1, "loose_faces": {"loose": 1}}}]}
+{"fn": "facts_from_check", "args": [{"loose_faces": {"$dict": [[null, 1], ["loose", 4]]}}]}
+{"fn": "facts_from_check", "args": [{"file_name": "yacht.3dm", "read_as": "cad", "loose_faces": {"faces": 20641, "loose": 20437, "solids": 28}, "edge_health": {"open": 0, "branching": 0, "loose_faces": 20437}}]}
+{"fn": "facts_from_check", "args": [{"file_name": "bracket.stl", "read_as": "mesh", "edge_health": {"open": 12, "branching": 0}}]}
+{"fn": "facts_from_check", "args": [{"file_name": "bracket.step", "read_as": "cad", "solids": 1, "edge_health": {"open": 0, "branching": 0}}]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "solid-body", "", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "fluid-domain", "multi-region", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "body-surface", "cad", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "solid-assembly", "cad", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "planar-domain", "mesh", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "", "mesh", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "volume", "cad", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external_cfd", "solid-body", "multi-region", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external_cfd", "fluid-domain", "cad", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external_cfd", "body-surface", "cad", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external_cfd", "solid-assembly", "multi-region", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external_cfd", "planar-domain", "mesh", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external_cfd", "", "surface", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external_cfd", "volume", "cad", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal_cfd", "solid-body", "mesh", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal_cfd", "fluid-domain", "cad", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal_cfd", "body-surface", "cad", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal_cfd", "solid-assembly", "surface", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal_cfd", "planar-domain", "multi-region", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal_cfd", "", "mesh", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal_cfd", "volume", "mesh", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "conjugate_heat_transfer", "solid-body", "mesh", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "conjugate_heat_transfer", "fluid-domain", "cad", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "conjugate_heat_transfer", "body-surface", "mesh", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "conjugate_heat_transfer", "solid-assembly", "", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "conjugate_heat_transfer", "planar-domain", "mesh", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "conjugate_heat_transfer", "", "mesh", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "conjugate_heat_transfer", "volume", "mesh", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "", "solid-body", "multi-region", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "", "fluid-domain", "multi-region", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "", "body-surface", "multi-region", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "", "solid-assembly", "multi-region", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "", "planar-domain", "", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "", "", "surface", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "", "volume", "cad", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "thermal", "solid-body", "", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "thermal", "fluid-domain", "multi-region", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "thermal", "body-surface", "multi-region", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "thermal", "solid-assembly", "mesh", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "thermal", "planar-domain", "cad", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "thermal", "", "multi-region", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "thermal", "volume", "", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], " structural", "solid-body", "multi-region", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], " structural", "fluid-domain", "cad", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], " structural", "body-surface", "mesh", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], " structural", "solid-assembly", "", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], " structural", "planar-domain", "", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], " structural", "", "multi-region", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], " structural", "volume", "multi-region", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "body-surface", "cad", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-body", "cad", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "body-surface", "cad", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "body-surface", "cad", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "body-surface", "cad", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "solid-assembly", "cad", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "fluid-domain", "cad", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "solid-assembly", "cad", "２D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "fluid-domain", "cad", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "fluid-domain", "cad", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "solid-assembly", "surface", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-assembly", "surface", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "fluid-domain", "surface", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-assembly", "surface", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "fluid-domain", "surface", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "planar-domain", "surface", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "solid-assembly", "surface", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "solid-assembly", "surface", "２D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "fluid-domain", "surface", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "fluid-domain", "surface", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "fluid-domain", "", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "solid-body", "", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "planar-domain", "", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "body-surface", "", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "solid-body", "", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "solid-assembly", "", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "planar-domain", "", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "fluid-domain", "", "２D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "solid-assembly", "", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-assembly", "", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-assembly", "multi-region", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "solid-assembly", "multi-region", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-body", "multi-region", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "solid-body", "multi-region", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "solid-assembly", "multi-region", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "solid-body", "multi-region", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "planar-domain", "multi-region", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "solid-body", "multi-region", "２D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "planar-domain", "multi-region", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "planar-domain", "multi-region", "2Ｄ"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "body-surface", "mesh", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "solid-body", "mesh", "2D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "external_cfd", "planar-domain", "mesh", "2d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "fluid-domain", "mesh", " 2D "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "body-surface", "mesh", "3D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "solid-assembly", "mesh", "3d"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "structural", "solid-body", "mesh", "2"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-assembly", "mesh", "２D"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "conjugate_heat_transfer", "solid-assembly", "mesh", " 2d "]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "internal_cfd", "solid-body", "mesh", "2Ｄ"]}
+{"fn": "able_engines", "args": [[], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [["snapgrid"], "conjugate_heat_transfer", "solid-assembly", "multi-region", "3D"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "ecxml"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], "ecxml"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "step"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], "step"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "stl"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], "stl"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], ""]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], ""]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "ECXML"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], "ECXML"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], " ecxml"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], " ecxml"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "3dm"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], "3dm"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], "xml"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], "xml"]}
+{"fn": "own_format_engines", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk", "", " GMSH ", "Snappy", "unknown_mesher", "gmsh ", "ǅ"], ".ecxml"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "SnapGrid", " snapgrid ", ""], ".ecxml"]}
+{"fn": "own_format_engines", "args": [[], "ecxml"]}
+{"fn": "source_format_of_names", "args": [["Bracket.STEP"]]}
+{"fn": "source_format_of_names", "args": [["parts/valve.stp"]]}
+{"fn": "source_format_of_names", "args": [[".stl"]]}
+{"fn": "source_format_of_names", "args": [[".STL"]]}
+{"fn": "source_format_of_names", "args": [["stl"]]}
+{"fn": "source_format_of_names", "args": [["model.ecxml"]]}
+{"fn": "source_format_of_names", "args": [["board.XML"]]}
+{"fn": "source_format_of_names", "args": [["a/b.tar.gz"]]}
+{"fn": "source_format_of_names", "args": [["x.y.z.obj"]]}
+{"fn": "source_format_of_names", "args": [[".bashrc"]]}
+{"fn": "source_format_of_names", "args": [["..png"]]}
+{"fn": "source_format_of_names", "args": [["a/.stl"]]}
+{"fn": "source_format_of_names", "args": [["a/b/"]]}
+{"fn": "source_format_of_names", "args": [["a/b.stl/"]]}
+{"fn": "source_format_of_names", "args": [["a/b.stl/."]]}
+{"fn": "source_format_of_names", "args": [["/"]]}
+{"fn": "source_format_of_names", "args": [[""]]}
+{"fn": "source_format_of_names", "args": [["  "]]}
+{"fn": "source_format_of_names", "args": [[null]]}
+{"fn": "source_format_of_names", "args": [[0]]}
+{"fn": "source_format_of_names", "args": [[7]]}
+{"fn": "source_format_of_names", "args": [["file."]]}
+{"fn": "source_format_of_names", "args": [["file..stl"]]}
+{"fn": "source_format_of_names", "args": [["dir.d/file"]]}
+{"fn": "source_format_of_names", "args": [["C:\\parts\\wing.igs"]]}
+{"fn": "source_format_of_names", "args": [["wing.igs "]]}
+{"fn": "source_format_of_names", "args": [["\twing.IGS\n"]]}
+{"fn": "source_format_of_names", "args": [[".st/l"]]}
+{"fn": "source_format_of_names", "args": [[".step/"]]}
+{"fn": "source_format_of_names", "args": [["./.stp"]]}
+{"fn": "source_format_of_names", "args": [["x/.."]]}
+{"fn": "source_format_of_names", "args": [["hull.3dm"]]}
+{"fn": "source_format_of_names", "args": [["deck.nas"]]}
+{"fn": "source_format_of_names", "args": [["deck.BDF"]]}
+{"fn": "source_format_of_names", "args": [["mesh.mesh"]]}
+{"fn": "source_format_of_names", "args": [["case.su2"]]}
+{"fn": "source_format_of_names", "args": [["scene.gltf"]]}
+{"fn": "source_format_of_names", "args": [["scene.glb"]]}
+{"fn": "source_format_of_names", "args": [["pcb.dxf"]]}
+{"fn": "source_format_of_names", "args": [["K.Kstl"]]}
+{"fn": "source_format_of_names", "args": [["part.İges"]]}
+{"fn": "source_format_of_names", "args": [["part.stép"]]}
+{"fn": "source_format_of_names", "args": [["part.ＳＴＥＰ"]]}
+{"fn": "source_format_of_names", "args": [["ünïcode/ﬁle.stp"]]}
+{"fn": "source_format_of_names", "args": [["part.step "]]}
+{"fn": "source_format_of_names", "args": [["part.step\u001c"]]}
+{"fn": "source_format_of_names", "args": [["a//b.vtk"]]}
+{"fn": "source_format_of_names", "args": [["a/./b.vtu"]]}
+{"fn": "source_format_of_names", "args": [["//net/share/m.msh"]]}
+{"fn": "source_format_of_names", "args": [["x.inp"]]}
+{"fn": "source_format_of_names", "args": [["x.off"]]}
+{"fn": "source_format_of_names", "args": [["x.ply"]]}
+{"fn": "source_format_of_names", "args": [["x.3mf"]]}
+{"fn": "source_format_of_names", "args": [["x.dae"]]}
+{"fn": "source_format_of_names", "args": [["x.brp"]]}
+{"fn": "source_format_of_names", "args": [["x.brep"]]}
+{"fn": "source_format_of_names", "args": [["x.vtp"]]}
+{"fn": "source_format_of_names", "args": [["x.zip"]]}
+{"fn": "source_format_of_names", "args": [["x.sldprt"]]}
+{"fn": "source_format_of_names", "args": [["noext"]]}
+{"fn": "source_format_of_names", "args": [["."]]}
+{"fn": "source_format_of_names", "args": [[".."]]}
+{"fn": "source_format_of_names", "args": [["..."]]}
+{"fn": "source_format_of_names", "args": [[[".stl"]]]}
+{"fn": "source_format_of_names", "args": [[{"$path": "a/b.stl"}]]}
+{"fn": "source_format_of_names", "args": [[{"$tuple": ["x.stl"]}]]}
+{"fn": "source_format_of_names", "args": [[true]]}
+{"fn": "source_format_of_names", "args": [[false]]}
+{"fn": "source_format_of_names", "args": [[3.5]]}
+{"fn": "source_format_of_names", "args": [["a/b.stl/"]]}
+{"fn": "source_format_of_names", "args": [["deck.BDF", ".."]]}
+{"fn": "source_format_of_names", "args": [[true]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[false]]}
+{"fn": "source_format_of_names", "args": [[null, ".STL"]]}
+{"fn": "source_format_of_names", "args": [["pcb.dxf", "a/.stl", "deck.BDF", true]]}
+{"fn": "source_format_of_names", "args": [["file.", "part.step\u001c"]]}
+{"fn": "source_format_of_names", "args": [[3.5]]}
+{"fn": "source_format_of_names", "args": [[{"$path": "a/b.stl"}, "part.ＳＴＥＰ", ".step/", "C:\\parts\\wing.igs"]]}
+{"fn": "source_format_of_names", "args": [["x.ply"]]}
+{"fn": "source_format_of_names", "args": [["wing.igs "]]}
+{"fn": "source_format_of_names", "args": [[[".stl"], "part.step\u001c", ".STL", "case.su2"]]}
+{"fn": "source_format_of_names", "args": [["deck.BDF", "C:\\parts\\wing.igs", "part.step "]]}
+{"fn": "source_format_of_names", "args": [["part.step ", "a//b.vtk", "..png"]]}
+{"fn": "source_format_of_names", "args": [["a/b.stl/"]]}
+{"fn": "source_format_of_names", "args": [["."]]}
+{"fn": "source_format_of_names", "args": [["ünïcode/ﬁle.stp"]]}
+{"fn": "source_format_of_names", "args": [[".."]]}
+{"fn": "source_format_of_names", "args": [["Bracket.STEP", "..", "part.step ", "..png"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["wing.igs ", "..", "file..stl"]]}
+{"fn": "source_format_of_names", "args": [["part.ＳＴＥＰ", "a/.stl", "x.off"]]}
+{"fn": "source_format_of_names", "args": [["x.ply", "..png", 7]]}
+{"fn": "source_format_of_names", "args": [[""]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["noext"]]}
+{"fn": "source_format_of_names", "args": [["."]]}
+{"fn": "source_format_of_names", "args": [[0, ""]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["  ", "x.brep", "C:\\parts\\wing.igs", ".st/l"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[".st/l", "scene.glb"]]}
+{"fn": "source_format_of_names", "args": [["x/..", "part.stép", "deck.BDF", "x.dae"]]}
+{"fn": "source_format_of_names", "args": [["a/b.tar.gz"]]}
+{"fn": "source_format_of_names", "args": [["x.sldprt", true]]}
+{"fn": "source_format_of_names", "args": [[{"$path": "a/b.stl"}, "", 3.5]]}
+{"fn": "source_format_of_names", "args": [[false]]}
+{"fn": "source_format_of_names", "args": [[".stl", "x.vtp", "dir.d/file", "Bracket.STEP"]]}
+{"fn": "source_format_of_names", "args": [["file..stl"]]}
+{"fn": "source_format_of_names", "args": [["."]]}
+{"fn": "source_format_of_names", "args": [["/", "a/b.tar.gz", "part.stép", true]]}
+{"fn": "source_format_of_names", "args": [["..", "a/b.stl/", "a/b.tar.gz", "hull.3dm"]]}
+{"fn": "source_format_of_names", "args": [["case.su2"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["x.zip", ".STL", "x.y.z.obj", "x.vtp"]]}
+{"fn": "source_format_of_names", "args": [[{"$path": "a/b.stl"}, {"$tuple": ["x.stl"]}]]}
+{"fn": "source_format_of_names", "args": [["case.su2"]]}
+{"fn": "source_format_of_names", "args": [[{"$tuple": ["x.stl"]}, 3.5, ".."]]}
+{"fn": "source_format_of_names", "args": [["hull.3dm", true, "deck.BDF", "wing.igs "]]}
+{"fn": "source_format_of_names", "args": [["  ", "x.dae", "/"]]}
+{"fn": "source_format_of_names", "args": [["x.vtp", "part.İges", ".bashrc"]]}
+{"fn": "source_format_of_names", "args": [["x.brp"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["pcb.dxf"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["a//b.vtk"]]}
+{"fn": "source_format_of_names", "args": [["deck.nas"]]}
+{"fn": "source_format_of_names", "args": [["noext"]]}
+{"fn": "source_format_of_names", "args": [["a/b/"]]}
+{"fn": "source_format_of_names", "args": [["...", 7, ".step/"]]}
+{"fn": "source_format_of_names", "args": [["x.brep"]]}
+{"fn": "source_format_of_names", "args": [["x.ply", "ünïcode/ﬁle.stp", "x.dae", "wing.igs "]]}
+{"fn": "source_format_of_names", "args": [["part.İges", "a/.stl"]]}
+{"fn": "source_format_of_names", "args": [[".stl", "ünïcode/ﬁle.stp"]]}
+{"fn": "source_format_of_names", "args": [["x.sldprt", "x.vtp", ".stl", "x.inp"]]}
+{"fn": "source_format_of_names", "args": [[true, "scene.glb"]]}
+{"fn": "source_format_of_names", "args": [["x.y.z.obj", "a/b.stl/.", "./.stp", "a/b.stl/"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["mesh.mesh", "model.ecxml"]]}
+{"fn": "source_format_of_names", "args": [["mesh.mesh"]]}
+{"fn": "source_format_of_names", "args": [["x.brp"]]}
+{"fn": "source_format_of_names", "args": [["x.ply", 0]]}
+{"fn": "source_format_of_names", "args": [[{"$tuple": ["x.stl"]}, [".stl"], "part.stép", "a/.stl"]]}
+{"fn": "source_format_of_names", "args": [["a/b.tar.gz", "dir.d/file"]]}
+{"fn": "source_format_of_names", "args": [[".bashrc", "mesh.mesh", ".stl"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["..png", ".step/"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["/", "x.sldprt"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["x.dae", "mesh.mesh"]]}
+{"fn": "source_format_of_names", "args": [["", "model.ecxml", false, "x/.."]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["deck.BDF"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["wing.igs "]]}
+{"fn": "source_format_of_names", "args": [["K.Kstl", false]]}
+{"fn": "source_format_of_names", "args": [["scene.glb"]]}
+{"fn": "source_format_of_names", "args": [[{"$path": "a/b.stl"}, "file..stl", "mesh.mesh"]]}
+{"fn": "source_format_of_names", "args": [[".stl", "deck.nas"]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["C:\\parts\\wing.igs", {"$tuple": ["x.stl"]}, ".", "hull.3dm"]]}
+{"fn": "source_format_of_names", "args": [["a/b.stl/", "x.brep", [".stl"]]]}
+{"fn": "source_format_of_names", "args": [["x.off", {"$path": "a/b.stl"}, "K.Kstl", ".st/l"]]}
+{"fn": "source_format_of_names", "args": [["ünïcode/ﬁle.stp"]]}
+{"fn": "source_format_of_names", "args": [["  "]]}
+{"fn": "source_format_of_names", "args": [["part.step ", "board.XML", ""]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [["x.brep", 7]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[{"$path": "a/b.stl"}, "scene.gltf", "hull.3dm"]]}
+{"fn": "source_format_of_names", "args": [["model.ecxml", "x.sldprt"]]}
+{"fn": "source_format_of_names", "args": [[7]]}
+{"fn": "source_format_of_names", "args": [["x.zip", "Bracket.STEP"]]}
+{"fn": "source_format_of_names", "args": [["a//b.vtk", "part.ＳＴＥＰ"]]}
+{"fn": "source_format_of_names", "args": [["part.stép", "hull.3dm", "stl", "K.Kstl"]]}
+{"fn": "source_format_of_names", "args": [["part.step\u001c"]]}
+{"fn": "source_format_of_names", "args": [["Bracket.STEP"]]}
+{"fn": "source_format_of_names", "args": [["//net/share/m.msh", "..png"]]}
+{"fn": "source_format_of_names", "args": [["case.su2", {"$path": "a/b.stl"}, "wing.igs "]]}
+{"fn": "source_format_of_names", "args": [[{"$path": "a/b.stl"}]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "source_format_of_names", "args": [[]]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", null]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], null, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", null, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", null]}
+{"fn": "able_engines", "args": [["gmsh", null, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[null, "gmsh"], null, null, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], null]}
+{"fn": "own_format_engines", "args": [["snapgrid", null, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[null], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", 0]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], 0, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", 0, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", 0]}
+{"fn": "able_engines", "args": [["gmsh", 0, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[0, "gmsh"], 0, 0, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], 0]}
+{"fn": "own_format_engines", "args": [["snapgrid", 0, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[0], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "", "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "", "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", ""]}
+{"fn": "able_engines", "args": [["gmsh", "", "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [["", "gmsh"], "", "", "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], ""]}
+{"fn": "own_format_engines", "args": [["snapgrid", "", "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[""], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", false]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], false, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", false, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", false]}
+{"fn": "able_engines", "args": [["gmsh", false, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[false, "gmsh"], false, false, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], false]}
+{"fn": "own_format_engines", "args": [["snapgrid", false, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[false], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", 5]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], 5, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", 5, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", 5]}
+{"fn": "able_engines", "args": [["gmsh", 5, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[5, "gmsh"], 5, 5, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], 5]}
+{"fn": "own_format_engines", "args": [["snapgrid", 5, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[5], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", 2.5]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], 2.5, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", 2.5, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", 2.5]}
+{"fn": "able_engines", "args": [["gmsh", 2.5, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[2.5, "gmsh"], 2.5, 2.5, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], 2.5]}
+{"fn": "own_format_engines", "args": [["snapgrid", 2.5, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[2.5], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", true]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], true, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", true, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", true]}
+{"fn": "able_engines", "args": [["gmsh", true, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[true, "gmsh"], true, true, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], true]}
+{"fn": "own_format_engines", "args": [["snapgrid", true, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[true], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", ["x"]]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], ["x"], "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", ["x"], "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", ["x"]]}
+{"fn": "able_engines", "args": [["gmsh", ["x"], "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[["x"], "gmsh"], ["x"], ["x"], "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], ["x"]]}
+{"fn": "own_format_engines", "args": [["snapgrid", ["x"], "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[["x"]], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", {"a": 1}]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], {"a": 1}, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", {"a": 1}, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", {"a": 1}]}
+{"fn": "able_engines", "args": [["gmsh", {"a": 1}, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[{"a": 1}, "gmsh"], {"a": 1}, {"a": 1}, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], {"a": 1}]}
+{"fn": "own_format_engines", "args": [["snapgrid", {"a": 1}, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[{"a": 1}], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", {"$tuple": ["gmsh"]}]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], {"$tuple": ["gmsh"]}, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", {"$tuple": ["gmsh"]}, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", {"$tuple": ["gmsh"]}]}
+{"fn": "able_engines", "args": [["gmsh", {"$tuple": ["gmsh"]}, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[{"$tuple": ["gmsh"]}, "gmsh"], {"$tuple": ["gmsh"]}, {"$tuple": ["gmsh"]}, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], {"$tuple": ["gmsh"]}]}
+{"fn": "own_format_engines", "args": [["snapgrid", {"$tuple": ["gmsh"]}, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[{"$tuple": ["gmsh"]}], ""]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", "body-surface", {"$utf16": [103, 109, 115, 104, 56448]}]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], {"$utf16": [103, 109, 115, 104, 56448]}, "body-surface", "cad"]}
+{"fn": "able_engines", "args": [["bodyfit", "cfmesh"], "external_cfd", {"$utf16": [103, 109, 115, 104, 56448]}, "cad"]}
+{"fn": "able_engines", "args": [["gmsh", "netgen"], "structural", "solid-body", "cad", {"$utf16": [103, 109, 115, 104, 56448]}]}
+{"fn": "able_engines", "args": [["gmsh", {"$utf16": [103, 109, 115, 104, 56448]}, "netgen"], "structural", "solid-body", "cad"]}
+{"fn": "able_engines", "args": [[{"$utf16": [103, 109, 115, 104, 56448]}, "gmsh"], {"$utf16": [103, 109, 115, 104, 56448]}, {"$utf16": [103, 109, 115, 104, 56448]}, "cad"]}
+{"fn": "own_format_engines", "args": [["snapgrid", "gmsh"], {"$utf16": [103, 109, 115, 104, 56448]}]}
+{"fn": "own_format_engines", "args": [["snapgrid", {"$utf16": [103, 109, 115, 104, 56448]}, "SnapGrid "], "ecxml"]}
+{"fn": "own_format_engines", "args": [[{"$utf16": [103, 109, 115, 104, 56448]}], ""]}
+{"fn": "able_engines", "args": [null, "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": [null, "ecxml"]}
+{"fn": "able_engines", "args": [5, "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": [5, "ecxml"]}
+{"fn": "able_engines", "args": ["gmsh", "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": ["gmsh", "ecxml"]}
+{"fn": "able_engines", "args": ["snapgrid", "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": ["snapgrid", "ecxml"]}
+{"fn": "able_engines", "args": [{"gmsh": 1, "snapgrid": 2}, "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": [{"gmsh": 1, "snapgrid": 2}, "ecxml"]}
+{"fn": "able_engines", "args": [{"$tuple": ["snapgrid", "gmsh"]}, "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": [{"$tuple": ["snapgrid", "gmsh"]}, "ecxml"]}
+{"fn": "able_engines", "args": [[], "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": [[], "ecxml"]}
+{"fn": "able_engines", "args": [[{"$utf16": [103, 109, 115, 104, 56448]}], "structural", "solid-body", "cad"]}
+{"fn": "own_format_engines", "args": [[{"$utf16": [103, 109, 115, 104, 56448]}], "ecxml"]}
+{"fn": "able_engines", "args": [[], 5, ["x"], 3, 4]}
+{"fn": "able_engines", "args": [["gmsh"], "structural", "solid-body", "cad", "  2d\n"]}
