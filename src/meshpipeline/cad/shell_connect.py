@@ -98,7 +98,7 @@ def gaps(folder: Path | str, mm_per_unit: float = 1.0) -> list[dict]:
         for e, k in _open_edges(s.faces, points, 10.0 * tol):
             mine = s.owner[k]
             P = ms._edge_points(e, 4)
-            read = []
+            read: list[tuple[float, float, str]] = []
             for w in walls:
                 if w == mine:
                     continue
@@ -121,10 +121,10 @@ def gaps(folder: Path | str, mm_per_unit: float = 1.0) -> list[dict]:
                 n["gap_mm"] = [min(n["gap_mm"][0], lo), max(n["gap_mm"][1], hi)]
     out = []
     for g in by.values():
-        near = sorted(g["near"].values(), key=lambda n: n["gap_mm"][1])[:NEAR_WALLS]
-        for n in near:
+        nearest = sorted(g["near"].values(), key=lambda n: n["gap_mm"][1])[:NEAR_WALLS]
+        for n in nearest:
             n["gap_mm"] = [round(v * s.mm, 4) for v in n["gap_mm"]]
-        out.append({**g, "near": near})
+        out.append({**g, "near": nearest})
     return out
 
 

@@ -317,8 +317,8 @@ def spreads_of(surface: Mapping | None) -> dict:
     qf = (surface or {}).get("quality_fields")
     if not isinstance(qf, Mapping):
         return {"default": None, "measures": [], "note": "Its elements were not measured, so there is nothing to plot."}
-    kept = qf.get(KEY) if isinstance(qf.get(KEY), Mapping) else {}
-    metrics = qf.get("metrics") if isinstance(qf.get("metrics"), Mapping) else {}
+    kept = kv if isinstance(kv := qf.get(KEY), Mapping) else {}
+    metrics = mv if isinstance(mv := qf.get("metrics"), Mapping) else {}
     records: dict[str, Mapping] = {k: r for k, r in kept.items() if isinstance(r, Mapping) and r.get("counts")}
     for k, md in metrics.items():
         if k not in records and isinstance(md, Mapping):

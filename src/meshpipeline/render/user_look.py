@@ -271,6 +271,8 @@ def label(img, text: str, xy: tuple[int, int], *, size: int = 18, anchor_bottom:
     x0, y0, x1, y1 = probe.textbbox((0, 0), text, font=font)
     pad_x, pad_y = max(size // 2, 6), max(size // 3, 4)
     w, h = (x1 - x0) + 2 * pad_x, (y1 - y0) + 2 * pad_y
+    x: float
+    y: float
     x, y = xy
     if anchor_bottom:
         y -= h

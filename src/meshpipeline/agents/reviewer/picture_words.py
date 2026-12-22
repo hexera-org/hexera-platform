@@ -56,8 +56,8 @@ def _name(raw: Any) -> str:
     # mid-surface group or a numbered part/body is said by what it is
     if _FACE.match(s):
         return "A face"
-    if _ID.match(s):
-        kind = _ID.match(s).group(1).lower()
+    if _id := _ID.match(s):
+        kind = _id.group(1).lower()
         return "Shell surface" if kind in ("mid", "midsurface", "shell") else "Your part"
     s = re.sub(r"[_\-]+", " ", s)
     s = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", s).strip()
@@ -94,8 +94,10 @@ def caption_for(tool: str, args: dict | None) -> str:
     if tool == "zoom_to_region":
         return "Close-up"
     if tool == "zoom":
+        factor = a.get("factor")
         try:
-            out = float(a.get("factor")) < 1.0
+            # a missing factor reads as "zoomed in", as float(None)'s TypeError did
+            out = factor is not None and float(factor) < 1.0
         except (TypeError, ValueError):
             out = False
         return "Zoomed out" if out else "Zoomed in"

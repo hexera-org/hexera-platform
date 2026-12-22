@@ -135,7 +135,7 @@ class _Surface:
 
 
 def _holes(spots: Sequence[Mapping]) -> list[dict]:
-    out = []
+    out: list[dict] = []
     for h in spots:
         if not isinstance(h, Mapping) or h.get("type") != "hole":
             continue
@@ -230,9 +230,9 @@ def _find(record: Mapping, surface) -> dict:
                                                                    and S.flat(n, tol)))]
     by_pair: dict[tuple[str, str], list[dict]] = {}
     for h in usable:
-        pair = _pierced(h, S, flats, tol)
-        if pair:
-            by_pair.setdefault(tuple(sorted(pair)), []).append(h)
+        ends = _pierced(h, S, flats, tol)
+        if ends:
+            by_pair.setdefault((min(ends), max(ends)), []).append(h)   # (two faces, sorted)
     flanges: list[dict] = []
     owned: set[str] = set()
     for pair, hs in sorted(by_pair.items(), key=lambda kv: (-len(kv[1]), kv[0])):
@@ -249,8 +249,8 @@ def _find(record: Mapping, surface) -> dict:
         if t <= 0 or t > PLATE_SHARE * width:
             continue                                    # no plate: a block the holes run through
         part = hs[0]["part"]
-        pts = np.vstack([S.points(n) for n in S.names if _part_of(n) == part and len(S.points(n))])
-        reach = pts @ ax
+        part_pts = np.vstack([S.points(n) for n in S.names if _part_of(n) == part and len(S.points(n))])
+        reach = part_pts @ ax
         beyond = BEYOND_SHARE * t + 0.5
         if float(reach.min()) >= lo_z - beyond and float(reach.max()) <= hi_z + beyond:
             continue                                    # the plate IS the part: a plain plate with holes

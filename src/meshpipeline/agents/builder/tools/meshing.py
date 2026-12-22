@@ -94,6 +94,8 @@ def submit_mesh(ctx: BuilderToolContext, args: dict | None = None) -> dict:
     from meshpipeline.engines.runtime import get_engine
     workspace = ctx.workspace
     _pol = _get_spec(getattr(get_engine(ctx.engine), "name", "cfmesh")).run_policy
+    # Implemented engines must declare run_policy (EngineSpec, test-enforced); only they build.
+    assert _pol is not None, "an implemented engine declares run_policy"
     from meshpipeline.engines.bucket_files import present
     if not ((workspace / _pol.submit_marker).exists() or present(workspace, _pol.submit_marker)):
         return {"success": False, "error": _pol.submit_hint}
@@ -118,7 +120,7 @@ def submit_mesh(ctx: BuilderToolContext, args: dict | None = None) -> dict:
         from meshpipeline.engines.mesh_requirements import ai_remark_kept
         # NOTE-13: not beside the rules' own rows for the same asks (a cause no row states, said twice); VER-mark24:
         # never a sentence naming the CAD's ids
-        if ai_remark_kept(workspace) and not says_internal_ids(args.get("notes_remark")):
+        if ai_remark_kept(workspace) and not says_internal_ids((args or {}).get("notes_remark")):
             record_remark(workspace, (args or {}).get("notes_remark"), by="builder")
     return {"success": True, _pol.submit_ok_key: True}
 
@@ -303,6 +305,8 @@ def prepare_mesh_run(ctx: BuilderToolContext) -> PreparedMeshRun:
     ename = getattr(R, "name", "cfmesh")
     _spec = _get_spec(ename)
     _policy = _spec.run_policy
+    # Implemented engines must declare run_policy (EngineSpec, test-enforced); only they build.
+    assert _policy is not None, "an implemented engine declares run_policy"
     missing = [d for d in _policy.required_files if not (workspace / d).exists()]
     if missing:
         return PreparedMeshRun(refusal={
@@ -824,6 +828,7 @@ def _run_and_judge(ctx: BuilderToolContext, prepared: PreparedMeshRun) -> dict:
         _enricher(R, workspace, res, q, out)
         ok = bool(out.get("success"))
     else:
+        assert _policy is not None, "an implemented engine declares run_policy"
         out["guidance"] = (_policy.ok_guidance if ok else
                            f"Not valid ({fatal or _policy.fail_label}). {_policy.fail_hint}")
     _rescue = q.get("rescue") if isinstance(q.get("rescue"), dict) else None

@@ -207,18 +207,18 @@ def grid_of(surface: Mapping, *, cap: int = GRID_MAX_FACES) -> dict:
                     continue
                 v = vals[old_face[ok]]
                 tgt = to_local[ok]
-                got = np.full(len(mine), np.nan)
-                md = metrics.get(m) if isinstance(metrics.get(m), Mapping) else {}
+                merged = np.full(len(mine), np.nan)
+                md = mdv if isinstance(mdv := metrics.get(m), Mapping) else {}
                 if m in _MEAN_BY_KEY:
                     fin = np.isfinite(v)
                     tot, cnt = np.zeros(len(mine)), np.zeros(len(mine))
                     np.add.at(tot, tgt[fin], v[fin])
                     np.add.at(cnt, tgt[fin], 1.0)
-                    got = np.where(cnt > 0, tot / np.maximum(cnt, 1.0), np.nan)
+                    merged = np.where(cnt > 0, tot / np.maximum(cnt, 1.0), np.nan)
                 else:
                     low = bool(md.get("low")) or m in _LOW_BY_KEY
-                    (np.fmin if low else np.fmax).at(got, tgt, v)
-                row[key] = base64.b64encode(got.astype("<f4").tobytes()).decode("ascii")
+                    (np.fmin if low else np.fmax).at(merged, tgt, v)
+                row[key] = base64.b64encode(merged.astype("<f4").tobytes()).decode("ascii")
             new_rows[name] = row
         new_qf = {k: v for k, v in qf.items() if k not in ("patches", "layers")}
         new_qf["patches"] = new_rows

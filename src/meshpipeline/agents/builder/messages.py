@@ -37,6 +37,8 @@ def _build_engine_messages(
         .replace("{CELL_CAP}", f"{polcfg.CELL_HARD_LIMIT:,}")
     )
     _briefing = get_spec(engine).briefing
+    # Implemented engines must declare a briefing (EngineSpec, test-enforced); only they build.
+    assert _briefing is not None, "an implemented engine declares a briefing"
     contract = ""
     if intake_patches:
         _bullets = "\n".join(

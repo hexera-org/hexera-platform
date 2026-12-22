@@ -101,7 +101,7 @@ def test(tris, patches: list[dict[str, Any]], *, input_kind: str = "", close_lea
     L, F, T = np.asarray(st.labels), st.faces, st.verts[st.faces]
     piece = _piece_labels(F)
     tet = np.einsum("ij,ij->i", T[:, 0], np.cross(T[:, 1], T[:, 2])) / 6.0
-    spaces = []
+    spaces: list[dict[str, Any]] = []
     for p in range(int(piece.max()) + 1):
         here = piece == p
         names = sorted(set(L[here].tolist()) - {st.wall})
