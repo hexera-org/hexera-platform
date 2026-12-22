@@ -46,6 +46,16 @@ step at a time through `rust/capped.sh`).
      The checker reads at most 20 path crates per port: before adding a dependency, count the closure (shared Python-value
      helpers live low: `str.lower` in display-names-rs, `dict()` and friends in `turn_rs::port::dicts`, so a port need not
      take unit-clarification for them). A split module must not reuse an existing file's name: look first (mesh_as.py exists).
+  1b. Main #635 (merged 2026-12-21): its pure units are ported and gated (build-graph, build-graph-detail,
+     build-details, quality-metrics, stage-words); its seven routes are in python_routes.rs and still answered by
+     Python through the front door. Next: wire GET .../builds/{n}/details (build_details.details_of over
+     build_ledger_record::builds, build_views::spreads_for, surface_of + quality_metrics::available, the outputs and
+     final result), .../builds/{n}/quality (quality_metrics::field), .../builds/{n}/graph and .../studies/{id}/graph
+     (build_graph over the trace, the run's event log, the check, the repair section, the outputs, the views),
+     .../stage-views/{build_id}/{name} and .../pictures/{name}.png (stored files) - each recorded with `app record`,
+     checked by a live script, then replayed. POST .../chat/card/{sid}/save needs application/card_form ported first.
+     artifact_keys gained build_trace_key, stage_view_key and stage_views_index_key: adding them to
+     artifact-keys-rs's manifest (remanifest.py --add) waits for the owner's yes (the tool call was refused once).
   2. The geometry service (ADR-012, accepted): served by runtime/geometry_service.py, called by rust/app/src/geometry.rs,
      each function checked against the in-process call by check_geometry_service.sh (48 requests). Done: face_at and
      face_among (both faces/at routes), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view
