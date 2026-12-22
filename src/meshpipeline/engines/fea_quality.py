@@ -290,7 +290,7 @@ def _measure_mixed(mesh, set_aside=None) -> dict:
         if float(sj[i]) < worst:
             worst, at = float(sj[i]), xyz[rows[i]].mean(axis=0)
     tet_sj = out.get("fea_min_scaled_jacobian")
-    if math.isfinite(worst) and (tet_sj is None or worst < tet_sj):
+    if math.isfinite(worst) and at is not None and (tet_sj is None or worst < tet_sj):   # (a finite worst has a place)
         out["fea_min_scaled_jacobian"] = worst
         out["worst_at_m"]["scaled_jacobian"] = [round(float(c), 6) for c in at]
     out["fea_inverted"] = int(out["fea_inverted"]) + inverted

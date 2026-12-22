@@ -1578,9 +1578,9 @@ def measure(workspace, *, intake_patches, manifest: Mapping | None = None,
     # VER-new7's cross-check: a CAD surface is judged against only when it encloses the CAD solid's own volume - a
     # drawing whose chords cut the part (a thin blade's flat facets) would make every mesh on the CAD read as off it
     exact_v = None
-    if flow != "external" and staged_solid(ws) is not None:
+    if flow != "external" and (staged := staged_solid(ws)) is not None:
         try:
-            exact_v = brep_volume(staged_solid(ws))
+            exact_v = brep_volume(staged)
         except Exception:  # noqa: BLE001 - no exact volume: the surface stands as read
             logger.warning("fidelity: the CAD solid's volume could not be read", exc_info=True)
         drawn_v = enclosed_volume(cad) if exact_v else None

@@ -32,6 +32,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -635,17 +636,18 @@ def census(polymesh, n_layers: int, patches, planned_first_m: float | None = Non
         # one. The same record on every patch's entry (one wall, however many patches name it)
         h_all = np.concatenate(pool_h) if pool_h else np.zeros(0)
         a_all = np.concatenate(pool_a) if pool_a else np.zeros(0)
-        spread = {"median_m": _median(h_all, a_all), "p10_m": _quantile(h_all, a_all, 0.10),
-                  "p90_m": _quantile(h_all, a_all, 0.90),
-                  "area_pct": round(float(100.0 * a_all.sum() / pool_total), 2) if pool_total > 0 else 0.0}
+        wall_spread: dict[str, Any] = {
+            "median_m": _median(h_all, a_all), "p10_m": _quantile(h_all, a_all, 0.10),
+            "p90_m": _quantile(h_all, a_all, 0.90),
+            "area_pct": round(float(100.0 * a_all.sum() / pool_total), 2) if pool_total > 0 else 0.0}
         if len(h_all):
             s_all, at = np.concatenate(pool_s), np.vstack(pool_at)
-            spread.update(least_m=float(h_all.min()), least_at_m=[float(v) for v in at[h_all.argmin()]],
-                          stack={"median_m": _median(s_all, a_all), "p10_m": _quantile(s_all, a_all, 0.10),
-                                 "p90_m": _quantile(s_all, a_all, 0.90), "least_m": float(s_all.min()),
-                                 "least_at_m": [float(v) for v in at[s_all.argmin()]]})
+            wall_spread.update(least_m=float(h_all.min()), least_at_m=[float(v) for v in at[h_all.argmin()]],
+                               stack={"median_m": _median(s_all, a_all), "p10_m": _quantile(s_all, a_all, 0.10),
+                                      "p90_m": _quantile(s_all, a_all, 0.90), "least_m": float(s_all.min()),
+                                      "least_at_m": [float(v) for v in at[s_all.argmin()]]})
         for v in res.values():
-            v[WALL_FIRST_LAYER] = spread
+            v[WALL_FIRST_LAYER] = wall_spread
     return res, ""
 
 

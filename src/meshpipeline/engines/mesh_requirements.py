@@ -1356,7 +1356,7 @@ def bind_picks(req: dict, notes, *, cells: bool = False) -> dict:
     if sizes.get("global_mm") is not None:
         r = next((r for r in req.get("rows") or () if r.get("field") == "global"), None)
         faces = faces_of(r["quote"]) if r else None
-        if faces and any(x.get("faces") and owner_note(x.get("quote"), notes) is owner_note(r["quote"], notes)
+        if r and faces and any(x.get("faces") and owner_note(x.get("quote"), notes) is owner_note(r["quote"], notes)
                          and x.get("mm") is not None and abs(float(x["mm"]) - float(sizes["global_mm"])) > 1e-9
                          for x in req["local"]):
             faces = None                 # NOTE-34: the same note's here-ask has its own size: this one is the rest

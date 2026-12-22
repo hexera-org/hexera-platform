@@ -115,7 +115,7 @@ def _smooth(xyz: np.ndarray, tets: np.ndarray, q: np.ndarray, ptr, owner, nodes:
                 continue
             target = np.mean([_ideal(xyz, tets[e], v) for e in star], axis=0)
             here = xyz[v].copy()
-            best = (worst, None, None)
+            best: tuple[float, np.ndarray | None, np.ndarray | None] = (worst, None, None)
             for s in STEPS:
                 xyz[v] = here + s * (target - here)
                 qs = sicn(xyz, tets[star])
@@ -301,6 +301,7 @@ def mend(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None = None,
                 return
             xyz = np.vstack([xyz] + add_pts)
             tets = np.vstack([tets[alive]] + add_tets)
+            assert locked is not None  # (set above, before the sweeps)
             locked = np.concatenate([locked, np.zeros(len(xyz) - len(locked), dtype=bool)])
             ptr, owner = _node_tets(tets, len(xyz))
             q = sicn(xyz, tets)
@@ -496,7 +497,7 @@ def _shape_smooth(xyz, tets, s, ptr, owner, nodes, locked, slide, bnd_tris, node
             cands += [_ideal(xyz, tets[e], v) for e in star[np.argsort(old.min(axis=0))[:3]]]
             tris = node_tris.get(int(v)) if not free else None
             n0 = _tri_normals(xyz, bnd_tris[tris]) if tris is not None and len(tris) else None
-            best = (old, None)
+            best: tuple[Any, np.ndarray | None] = (old, None)
             for c in cands:
                 for st in SHAPE_STEPS:
                     p = here + st * (c - here)
@@ -589,13 +590,13 @@ def mend_shapes(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None 
     nodes = sorted(set(tets[bad].ravel().tolist()))
     want = np.zeros(len(xyz), dtype=bool)
     want[nodes] = True
-    node_tris: dict[int, np.ndarray] = {}
+    tri_lists: dict[int, list[int]] = {}
     hit = np.flatnonzero(want[bnd_tris].any(axis=1))
     for k in hit.tolist():
         for v in bnd_tris[k].tolist():
             if want[v]:
-                node_tris.setdefault(int(v), []).append(k)
-    node_tris = {k: np.asarray(v, dtype=np.int64) for k, v in node_tris.items()}
+                tri_lists.setdefault(int(v), []).append(k)
+    node_tris = {k: np.asarray(v, dtype=np.int64) for k, v in tri_lists.items()}
     moved_in, moved_cad = _shape_smooth(xyz, tets, s, ptr, owner, nodes, locked, slide, bnd_tris, node_tris, targets)
     # 2. THE ELEMENTS ROUND THEM made again (the cavity's boundary - the surface on it included - kept exactly)
     remeshed = 0
@@ -792,7 +793,9 @@ def mend_shapes_model(gmsh, volumes, *, cusps_m=(), micro=(), targets=None, name
     out: list[dict] = []
     cusps = np.asarray([list(c) for c in cusps_m or ()], dtype=float).reshape(-1, 3) * scale
     mpts = np.asarray([p for m in micro or () for p in (m.get("points_m") or [])], dtype=float).reshape(-1, 3) * scale
-    all_tags = all_xyz = index = None
+    all_tags: np.ndarray | None = None
+    all_xyz: np.ndarray | None = None
+    index: np.ndarray | None = None
     for v in sorted({int(x) for x in volumes}):
         etags, enodes = gmsh.model.mesh.getElementsByType(4, v)
         if not len(etags):
@@ -803,6 +806,7 @@ def mend_shapes_model(gmsh, volumes, *, cusps_m=(), micro=(), targets=None, name
             index = np.full(int(all_tags.max()) + 1, -1, dtype=np.int64)
             index[all_tags] = np.arange(len(all_tags))
             all_xyz = np.asarray(coords, dtype=float).reshape(-1, 3)
+        assert all_xyz is not None and index is not None  # (read with the first volume's elements)
         conn = np.asarray(enodes, dtype=np.int64).reshape(-1, 4)
         used = np.unique(conn)
         xyz = all_xyz[index[used]]

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -212,7 +213,9 @@ def edge_washers(pr: pp.Prism, bolts: list, size_mm: float = 10.0) -> tuple[list
     cuts)."""
     n = pr.axis / np.linalg.norm(pr.axis)
     z0 = pr.levels[0]
-    out, cuts = [], []
+    occupied = pr.occupied
+    out: list[EdgeWasher] = []
+    cuts: list = []
     for k, p, r, kind in bolts:
         c = np.asarray(p, float) - n * (float((np.asarray(p, float) - pr.origin) @ n) - z0)
         v = _vertex(c)
@@ -221,6 +224,7 @@ def edge_washers(pr: pp.Prism, bolts: list, size_mm: float = 10.0) -> tuple[list
         on = [i for i, f in enumerate(pr.cells) if _distance(v, f) < (max(1e-3 * r, 1e-4) if edge else 1.05 * r)]
         if not on:
             continue
+        assert occupied is not None  # (a bolt on a cell: the cells' columns are read)
         # the room: to every edge of those cells but the one the bolt is on (edge) or the hole's own rim (through)
         room, others = math.inf, []
         for i in on:
@@ -252,7 +256,7 @@ def edge_washers(pr: pp.Prism, bolts: list, size_mm: float = 10.0) -> tuple[list
             t = np.cross(n, _nearest_dir(v, others, c, n))
             d_in = np.cross(n, t)
         out.append(EdgeWasher(centre=c, r_in=float(r), r_out=float(r_out), bolt=int(k), edge=edge, t=t, d_in=d_in,
-                              occupied=np.array(pr.occupied[on[0]])))
+                              occupied=np.array(occupied[on[0]])))
         cuts.append(_circle(c, n, r_out))
     return out, cuts
 
@@ -303,11 +307,12 @@ def _split(pr: pp.Prism, cuts: list, drops: list[tuple[np.ndarray, float]]) -> i
     pr.cells = [f for f, _p, _k in keep]
     pr.cell_points = np.array([p for _f, p, _k in keep])
     pr.cell_areas = np.array([pp.area(f) for f, _p, _k in keep])
+    assert pr.occupied is not None  # (set with the cells: plate_prism.read)
     pr.occupied = np.array([pr.occupied[k] for _f, _p, k in keep])
     return len(pr.cells)
 
 
-def seed(pr: pp.Prism, *, size_mm: float, bolts: list[tuple[int, np.ndarray, float]] = ()) -> dict:
+def seed(pr: pp.Prism, *, size_mm: float, bolts: Sequence[tuple[int, np.ndarray, float]] = ()) -> dict:
     """Seed the cells (module docstring): pockets as O-grids, half-washers at the edge bolts. Returns what was done:
     {"pockets", "washers": [EdgeWasher], "cells_before", "cells", "notes"}. Never raises."""
     got: dict = {"pockets": 0, "washers": [], "cells_before": len(pr.cells), "cells": len(pr.cells), "notes": []}
@@ -359,6 +364,7 @@ def fill(pr: pp.Prism, flat, washers: list[EdgeWasher]) -> int:
     size of the washer would be wrong: it is said in flat.notes)."""
     if not washers:
         return 0
+    assert pr.occupied is not None  # (set with the cells: plate_prism.read)
     n = pr.axis / np.linalg.norm(pr.axis)
     shift = n * (flat.level - pr.levels[0])
     x = flat.xyz
@@ -370,6 +376,7 @@ def fill(pr: pp.Prism, flat, washers: list[EdgeWasher]) -> int:
     added, made = [], 0
     for w in washers:
         c = w.centre + shift
+        assert w.t is not None and w.d_in is not None  # (the ring's frame: set where the washer is made)
         d = x - c
         d -= np.outer(d @ n, n)
         rho = np.linalg.norm(d, axis=1)

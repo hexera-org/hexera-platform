@@ -244,7 +244,7 @@ def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, 
         lo = BAND[0] * G if lo is None else lo
         hi = BAND[1] * G if hi is None else hi
     fd = feature_detail(req)
-    if fd is not None and G is not None and fd["fraction"] * G < lo * (1 - 1e-9):
+    if fd is not None and G is not None and lo is not None and fd["fraction"] * G < lo * (1 - 1e-9):
         # SHMESH-149: features may go finer than the band's shortest edge, down to the level's share of G
         lo = fd["fraction"] * G
     floor = MIN_MARGIN * lo if lo is not None else None

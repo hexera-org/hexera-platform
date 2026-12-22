@@ -787,7 +787,7 @@ def spec_sizes(part_sizes: dict | None, state, *, one_part: bool = False) -> dic
         if told and isinstance(part_sizes, dict) and part_sizes.get("status") == "used":
             return {**part_sizes, "dropped": [*(part_sizes.get("dropped") or []), *told]}
         return part_sizes
-    got = dict(part_sizes or {})
+    got: dict[str, Any] = dict(part_sizes or {})
     if told:
         got["dropped"] = [*(got.get("dropped") or []), *told]
     entries = [{"parts": [pid], "ask": "size", "min_mm": float(v), "max_mm": float(v), "rest_parts": [],
@@ -808,7 +808,7 @@ def spec_sizes(part_sizes: dict | None, state, *, one_part: bool = False) -> dic
     return got
 
 
-def spec_faces_once(part_sizes: dict | None) -> dict | None:
+def spec_faces_once(part_sizes: Mapping | None) -> Mapping | None:
     """NOTE-31: a picked face sized by the pick's own entry (cad/part_words.with_picks) is not sized a second time as
     the model spec's face at the same size - one ask, one entry, said once ("the 5 faces you picked", not that and
     "your part" five times). A spec face at another size, or one no pick holds, stays."""
@@ -1116,7 +1116,7 @@ def kept_shell_prefix(state, step: Path) -> str:
     return SC.remote_prefix(owner, SC.fingerprint(read_cad(Path(step)), staged_mm_per_unit(Path(step))))
 
 
-def fetch_kept_shell(ws: Path, state, step: Path) -> str:
+def fetch_kept_shell(ws: Path, state, step: Path | None) -> str:
     """SHELL CACHE: the owner's kept extraction of this part (the stage's check's, or a run's before) copied into the
     run's folder (cad/shell_cache SEED_FOLDER), where the shell run - here or on the mesh machine - reuses it when its
     key is the run's own (the same faces, settings and code). Returns where it is kept ("" when nowhere); never
@@ -1124,7 +1124,7 @@ def fetch_kept_shell(ws: Path, state, step: Path) -> str:
     from meshpipeline.cad import shell_cache as SC
 
     try:
-        prefix = kept_shell_prefix(state, step)
+        prefix = kept_shell_prefix(state, step) if step is not None else ""   # (no staged solid: nothing kept)
         if prefix:
             from meshpipeline.contracts.object_storage import get_object_store
 
@@ -1176,7 +1176,7 @@ def carried_choices(ws: Path, state: Mapping | None, ai: dict, record: Mapping) 
         return ai
 
 
-def requirement_sizes(record: dict, asked: dict | None, part_sizes: dict | None,
+def requirement_sizes(record: dict, asked: dict | None, part_sizes: Mapping | None,
                       diag_m: float, *, measure=None) -> tuple[dict, dict, dict | None]:
     """THE SIZES THE USER'S REQUIREMENTS SET, as the run applies them - the one copy, read by the run (drive) and by the
     plan step's cost (requirements_plan): the sizes part by part and area by area from the parts reading (AI-fea-9,
@@ -1218,7 +1218,7 @@ def requirement_sizes(record: dict, asked: dict | None, part_sizes: dict | None,
     return sizes, scaled, controls
 
 
-def requirement_inputs(record: dict, asked: dict | None, part_sizes: dict | None, surface, diag_m: float, *,
+def requirement_inputs(record: dict, asked: dict | None, part_sizes: Mapping | None, surface, diag_m: float, *,
                        picks: bool = True, state: dict | None = None, ws: Path | None = None) -> dict:
     """WHAT THE PLANNER IS GIVEN FROM THE USER'S REQUIREMENTS - the one copy, used by the run (drive, before its first
     planning) and by the plan step's cost (fea_plan_options.requirements_plan, NOTE-26), so the count said in the
@@ -2690,7 +2690,7 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
     # SHSTAGE-6: MESH AS: SHELL - the shell mesh and its solver files first, from the staged solid as read (the
     # assembly staging above never rewrites it). SHMESH-23: once the user's element count is read, so the shell's
     # sizes follow it as the solid's do.
-    read_early = None
+    read_early: Mapping | None = None
     tell_mesh_as(ws, state, job_id=job_id)
     if mesh_as_of(state) == "shell":
         from meshpipeline.engines import mesh_requirements as MR

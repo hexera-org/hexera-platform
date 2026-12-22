@@ -280,8 +280,9 @@ def count_target_of(ws: str | Path) -> float | None:
     mark = (q.get(MARK_KEY) or {}) if isinstance(q, dict) else {}
     for c in reversed(list(mark.get("controls") or [])):
         if isinstance(c, Mapping) and c.get("op") == "count_target":
+            elements: Any = c.get("elements")   # (JSON: float() checked)
             try:
-                n = float(c.get("elements"))
+                n = float(elements)
             except (TypeError, ValueError):
                 return None
             return n if n > 0 else None
@@ -315,7 +316,7 @@ class CfdJob(EngineerJob):
     def __init__(self, route_name: str = ROUTE_ENGINE) -> None:
         self.route_name = str(route_name or ROUTE_ENGINE)
 
-    def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
+    def route(self, cad: Path, k: float, *, ws: Path | str, state: Any, job_id: str) -> Any:
         from meshpipeline.engineer.routes.foam_cfd import ROUTES
         if self.route_name in ROUTES:
             return ROUTES[self.route_name](cad, k, base=ws, state=state, job_id=job_id)
@@ -366,7 +367,7 @@ class InternalCfdJob(CfdJob):
         return ("[The fluid inside the part was found for this run (plan every build from it): "
                 + json.dumps(facts, default=str) + "]") if facts else ""
 
-    def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
+    def route(self, cad: Path, k: float, *, ws: Path | str, state: Any, job_id: str) -> Any:
         from meshpipeline.engineer.routes.foam_cfd import INSIDE_ROUTES
         if self.route_name in INSIDE_ROUTES:
             return INSIDE_ROUTES[self.route_name](cad, k, base=ws, state=state, job_id=job_id)

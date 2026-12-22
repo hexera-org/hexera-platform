@@ -98,6 +98,7 @@ class Prism:
         """Cell c's occupied height and the level of its material's middle (from origin, along the axis)."""
         hs = np.array([s.hi - s.lo for s in self.slabs])
         mids = np.array([(s.hi + s.lo) / 2 for s in self.slabs])
+        assert self.occupied is not None  # (set with the cells: read)
         occ = self.occupied[c]
         t = float(hs[occ].sum())
         return t, (float((hs[occ] * mids[occ]).sum() / t) if t > 0 else 0.0)
@@ -106,6 +107,7 @@ class Prism:
         """Sum over the cells of area x occupied height, against the swept body's volume (relative error)."""
         if self.occupied is None or not self.swept_volume_mm3:
             return float("nan")
+        assert self.cell_areas is not None  # (set with occupied: read)
         hs = np.array([s.hi - s.lo for s in self.slabs])
         v = float((self.cell_areas[:, None] * self.occupied * hs[None, :]).sum())
         return (v - self.swept_volume_mm3) / self.swept_volume_mm3
@@ -316,6 +318,8 @@ def interior_point(face) -> np.ndarray:
         ar = float(np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])))
         if ar > best:
             best, pt = ar, (p[0] + p[1] + p[2]) / 3
+    if pt is None:
+        raise ValueError("face has no triangles")
     return pt
 
 
@@ -495,9 +499,9 @@ def _read(solid, *, fill_cross_holes: bool = True, axis=None) -> Prism:
             ns = _face_normal_samples(f)
             if len(ns) and float(np.abs(ns @ d).max()) > ALONG_TOL:
                 ok, why = False, "a face that neither lies on a level nor runs along the axis"
-        h = b - a
-        if ok and (abs(v - ar * h) > PRISM_TOL * max(v, 1e-9) * 10 or abs(top_area - ar) > PRISM_TOL * 10 * ar):
-            ok, why = False, f"its volume {v:.4g} is not its section's area x height {ar * h:.4g}"
+        dz = b - a
+        if ok and (abs(v - ar * dz) > PRISM_TOL * max(v, 1e-9) * 10 or abs(top_area - ar) > PRISM_TOL * 10 * ar):
+            ok, why = False, f"its volume {v:.4g} is not its section's area x height {ar * dz:.4g}"
         from meshpipeline.cad import midsurface as ms
 
         s = Slab(a, b, ok, ar, v, why, section=ms._compound(sec))

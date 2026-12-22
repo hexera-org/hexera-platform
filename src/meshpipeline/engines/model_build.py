@@ -155,7 +155,8 @@ def read_bodies(step: Path | str | None, names: list[str] | None, spec: msp.Mode
         if bs.treatment:
             b.treatment = bs.treatment
         else:
-            w = max(np.ptp([c @ b.prism.e1 for c in b.prism.cell_points]) if b.prism.cells else 0.0, 1e-9)
+            pts = b.prism.cell_points     # (set with the cells: plate_prism.read)
+            w = max(np.ptp([c @ b.prism.e1 for c in pts]) if b.prism.cells and pts is not None else 0.0, 1e-9)
             b.treatment = "shell" if b.prism.sweepable and b.prism.height <= PLATE_SHARE * w else "solid"
         b.record.update(treatment=b.treatment, treatment_from="spec" if bs.treatment else "rule",
                         volume_mm3=round(b.prism.volume_mm3, 3), sweep_axis=[round(float(v), 6) for v in
@@ -212,6 +213,7 @@ def _mesh_body(m: md.Model, b: Body, work: Path, *, whole_tets: bool = True) -> 
                 b.record["shell_not_projected"] = f"{why}; {type(exc).__name__}: {str(exc)[:120]}"
                 b.treatment = "solid"
         else:
+            assert pr is not None  # (_not_flat_plate says "" only of a prism)
             mid = (pr.levels[0] + pr.levels[-1]) / 2
             _seed(b, pr, bolts=b.edge_bolts)
             flat = ps.mesh_flat(pr, work / b.name, size_mm=b.size, level=mid, part=b.name, washers=b.washers)
@@ -259,6 +261,7 @@ def _mesh_body(m: md.Model, b: Body, work: Path, *, whole_tets: bool = True) -> 
             if sq is not None:
                 # (at the size set, else a step finer - PLAN-hex11's steps and floor - when the squared holes' rings
                 # do not fit there: a hole near an edge or a corner)
+                pr_q: pp.Prism | None
                 pr_q, floor = pp.read(sq[0]), (pp.volume(b.solid) / LOCAL_WHOLE_BRICKS) ** (1.0 / 3.0)
                 if any(isinstance(x, pt.Ramp) and (x.lift or x.inset) for x in sq[1]):
                     # PLAN-hex19: with a chamfer's step cut on a level beside it - at the size set only; when that
@@ -305,8 +308,9 @@ def _mesh_body(m: md.Model, b: Body, work: Path, *, whole_tets: bool = True) -> 
                                         floor_mm=(pp.volume(b.solid) / LOCAL_WHOLE_BRICKS) ** (1.0 / 3.0))
             if rows_only and sw is not None and not (sect is not None and ps.laid_in_rows(sect)):
                 sw = None                                # (rows and rings at a finer size before free quads here)
-            if tapers and (sw is not None or blocks is not None):
-                why_t = _onto_tapers(b, sw if sw is not None else blocks[0], tapers)
+            made_t = sw if sw is not None else (blocks[0] if blocks is not None else None)
+            if tapers and made_t is not None:
+                why_t = _onto_tapers(b, made_t, tapers)
                 if why_t:
                     sw, blocks = None, None
             if tapers and sw is None and blocks is None:
@@ -359,22 +363,22 @@ def _mesh_body(m: md.Model, b: Body, work: Path, *, whole_tets: bool = True) -> 
                             hex_share=round(sw.hex_share, 4), layers=sw.layers, sweep_notes=sw.notes,
                             flat_notes=sect.notes[:5])
         else:
-            got = None
+            mixed: pf.Solid | None = None
             if not b.edge_bolts and not b.washers:
                 # PLAN-hex16: our rows everywhere but in a small box round each face no sweep takes; None when that
                 # mesh is not the body (the older bricks-and-tetrahedra mesh is made, as before)
                 from meshpipeline.engines import plate_carve as pc
 
-                got = pc.mesh_carved(b.solid, work / b.name / "carved", size_mm=b.size,
-                                     min_layers=max(ps.MIN_LAYERS, int(b.wall_layers or 0)))
-            if got is None:
-                got = pf.mesh_mixed(b.solid, pr, work / b.name / "mixed", size_mm=b.size, whole_tets=whole_tets)
-            _add_solid(m, b, got)
-            b.record.update(mesh="swept hexahedra with a local tetrahedra fallback", **got.record)
+                mixed = pc.mesh_carved(b.solid, work / b.name / "carved", size_mm=b.size,
+                                       min_layers=max(ps.MIN_LAYERS, int(b.wall_layers or 0)))
+            if mixed is None:
+                mixed = pf.mesh_mixed(b.solid, pr, work / b.name / "mixed", size_mm=b.size, whole_tets=whole_tets)
+            _add_solid(m, b, mixed)
+            b.record.update(mesh="swept hexahedra with a local tetrahedra fallback", **mixed.record)
     if b.treatment == "solid":
-        got = pf.mesh_tets(b.solid, work / b.name, size_mm=b.size, order=1)
-        _add_solid(m, b, got)
-        b.record.update(mesh="tetrahedra", **got.record)
+        tets = pf.mesh_tets(b.solid, work / b.name, size_mm=b.size, order=1)
+        _add_solid(m, b, tets)
+        b.record.update(mesh="tetrahedra", **tets.record)
     b.record["mesh_s"] = round(time.time() - t0, 1)
 
 
@@ -475,7 +479,7 @@ def _onto_tapers(b: Body, made: ps.Swept, tapers: list, *, axis=None) -> str:
     if layered:
         try:
             # (PLAN-hex28: the rows follow over the chamfer's whole reach or less - fewest elements past a limit)
-            best = None
+            best: tuple[int, tuple, float] | None = None
             for share in TAPER_REACH_SHARES:
                 got = pt.taper_layers(made.xyz, made.hexa, made.penta, layered, axis, tol,
                                       lift=pt.LAYER_MERGE * float(b.size), share=share)
@@ -484,6 +488,7 @@ def _onto_tapers(b: Body, made: ps.Swept, tapers: list, *, axis=None) -> str:
                     best = (n_past, got, share)
                 if not n_past:
                     break
+            assert best is not None  # (TAPER_REACH_SHARES is not empty)
             start, layers, on_chamfer = best[1]
             layers = {**layers, "reach_share": best[2]}
         except Exception as exc:  # noqa: BLE001 - not this way: the caller keeps the mesh it had
@@ -502,6 +507,7 @@ def _onto_tapers(b: Body, made: ps.Swept, tapers: list, *, axis=None) -> str:
     stay = None
     if layered and len(base) == len(made.xyz):
         stay = np.zeros(len(base), bool)
+        assert on_chamfer is not None  # (set with the tapered layers)
         for conn in (hexa0, penta0):
             if len(conn):
                 stay[np.unique(conn[on_chamfer[conn].any(axis=1)])] = True
@@ -518,7 +524,7 @@ def _onto_tapers(b: Body, made: ps.Swept, tapers: list, *, axis=None) -> str:
             tried.append(w_past)
             if w_sj >= min(worst, TAPER_SPREAD_SJ) - 1e-9 and (w_past < past or (w_past == past and w_sj > worst + 0.01)):
                 xyz, worst, past = wide, w_sj, w_past
-                spread, smooth = (1.0, True) if part == "smooth" else (part, False)
+                spread, smooth = (1.0, True) if isinstance(part, str) else (part, False)   # (str: "smooth")
                 # (PLAN-hex30: small chamfers whose nodes went onto them along the elements' own columns)
                 on_columns = sum(bool(r.get("columns")) for r in w_recs)
         except Exception as exc:  # noqa: BLE001 - the step's own nodes alone, as before
@@ -701,10 +707,12 @@ def _spider_nodes(b: Body, h: bj.BodyHole, point: np.ndarray, inward: np.ndarray
     or, for a hole across the plate (a tapped hole in a shell's edge, or filled in a sweep), the nodes round its
     engaged length. Returns (local indices, how)."""
     x = b.xyz
+    assert x is not None  # (a body with spiders is meshed: make_bolts skips the others)
     tol = max(0.02 * h.radius, 1e-3 * b.size, 1e-4)
     along = b.prism is not None and abs(float(h.axis @ b.prism.axis)) > 1 - 1e-6
     if b.kind == "shell" and any(w.edge for w in b.washers) and not along:
         # a bolt in the shell's edge: its half-washer's inner ring (engines/plate_cells), nothing further
+        assert b.prism is not None  # (a shell body is read as a prism)
         n = b.prism.axis / np.linalg.norm(b.prism.axis)
         def flat(v: np.ndarray) -> np.ndarray:
             return v - np.outer(v @ n, n) if v.ndim == 2 else v - (v @ n) * n
@@ -860,7 +868,7 @@ def make_bonds(m: md.Model, bodies: dict[str, Body], spec: msp.ModelSpec) -> dic
     for a, b in pairs:
         if a.kind != b.kind:
             a, b = (a, b) if a.kind == "shell" else (b, a)
-        elif len(b.ids) > len(a.ids):
+        elif (0 if b.ids is None else len(b.ids)) > (0 if a.ids is None else len(a.ids)):   # (left out: no nodes)
             a, b = b, a
         fa, ra = _surface(m, a)
         fb, rb = _surface(m, b)
@@ -978,6 +986,7 @@ def _face_nodes(b: Body, face) -> np.ndarray:
     lo = np.array([lo.X(), lo.Y(), lo.Z()]) - tol
     hi = np.array([hi.X(), hi.Y(), hi.Z()]) + tol
     x = b.xyz
+    assert x is not None  # (asked only of a meshed body)
     cand = np.flatnonzero(np.all((x >= lo) & (x <= hi), axis=1))
     got = []
     for i in cand:
@@ -992,7 +1001,9 @@ def _face_support(m: md.Model, bodies: dict[str, Body], face_id: str, dofs: str)
     """NOTE-spec12: SPC1 on the nodes of a face the user picked (a solid node holds only its translations)."""
     from meshpipeline.cad import fea_assembly as FA
 
-    part, j = FACE_ID.match(face_id).groups()
+    picked = FACE_ID.match(face_id)
+    assert picked is not None  # (the caller matched it)
+    part, j = picked.groups()
     b = bodies.get(part)
     if b is None or b.ids is None:
         return {"at": face_id, "made": False, "why": f"{part} is left out"}
@@ -1096,14 +1107,14 @@ def build(step: Path | str | None, work: Path | str, *, names: list[str] | None 
     circles = bj.bolt_circles(holes, joints)
     for k, j in enumerate(joints, 1):
         for h in (j.a, j.b):
-            b = by.get(h.body)
-            if b is None or b.prism is None or b.treatment not in ("shell", "solid_hex"):
+            hb = by.get(h.body)
+            if hb is None or hb.prism is None or hb.treatment not in ("shell", "solid_hex"):
                 continue
-            c = abs(float(h.axis @ b.prism.axis))
+            c = abs(float(h.axis @ hb.prism.axis))
             if c > 1 - 1e-6:
-                b.edge_bolts.append((k, np.asarray(h.centre, float), float(h.radius), "through"))
-            elif c < 1e-6 and b.treatment == "shell":
-                b.edge_bolts.append((k, np.asarray(j.point, float), float(h.radius), "edge"))
+                hb.edge_bolts.append((k, np.asarray(h.centre, float), float(h.radius), "through"))
+            elif c < 1e-6 and hb.treatment == "shell":
+                hb.edge_bolts.append((k, np.asarray(j.point, float), float(h.radius), "edge"))
     rec["joints_found"] = len(joints)
     rec["fasteners_replaced"] = used
     rec["bolt_circles"] = [{"name": c.name, "holes": len(c.holes), "radius_mm": round(c.radius, 3),
