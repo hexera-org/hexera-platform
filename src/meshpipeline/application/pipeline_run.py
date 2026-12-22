@@ -972,9 +972,17 @@ async def _run_async(req: JobRequest) -> dict:
         # another engine themself - then Opus builds with theirs where it has a route for it (said as their choice);
         # one that cannot mesh this flow starts on the hex core, said with why (cfd_engineer.not_routed_line); a typed
         # gmsh is gmsh's own plan, said as not Opus's (GMSH_TYPED_LINE); a 2D case keeps its own route (None)
+        # THE MESHER ON THE CARD comes first (cfd_engineer.card_engine): it is the run's engine from here on, so the
+        # part is staged, the mesh checked and its files delivered as that mesher's. A second look at a delivered mesh
+        # keeps the mesher that mesh came from (seed_dispute_run, below)
         from meshpipeline.engines import cfd_engineer as _CE
+        _dim = str(getattr(req, "dimensionality", "") or "")
+        _card = "" if req.user_dispute else await asyncio.to_thread(
+            _CE.card_engine, str(session_id or ""), {"purpose": str(purpose or ""), "dimensionality": _dim})
+        # Named _engine_start, not _start: the budget decision below owns that name (its reader greps this
+        # source for "if _start.exhausted:"), and one name for two types is what mypy flagged here.
         _engine_start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
-                                         dimensionality=str(getattr(req, "dimensionality", "") or ""))
+                                        dimensionality=_dim, card=_card)
         if _engine_start is not None:
             _asked_engine, _engine_why = _engine_start
         _pinned_engine = await pin_selected_engine(initial_state, _asked_engine, jlog=jlog,
@@ -1705,6 +1713,11 @@ async def _run_async(req: JobRequest) -> dict:
                     await _worker_engine.dispose()
                     return {"job_id": job_id, "status": "fenced", "skipped": "not_owner"}
                 _uploaded_artifacts = _delivery.delivered
+                if _delivery.short:
+                    from meshpipeline.application import engineer_chat as _EC
+                    await asyncio.to_thread(_EC.tell_next, str(session_id or ""), (
+                        "[The mesh this run delivered is stored and downloads, without "
+                        + ", ".join(_delivery.short) + ": the mesher did not write it.]"))
                 # A run whose mesh could not be delivered did not succeed - the downgrade is a status
                 # rule owned by final_result, not two lines of orchestration.
                 from meshpipeline.application.final_result import apply_delivery

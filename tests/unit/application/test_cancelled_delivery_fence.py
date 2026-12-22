@@ -94,7 +94,7 @@ def _stored_report():
                              logical_key="mesh_bundle", artifact_type=ArtifactType.mesh_bundle,
                              delivery_attempt=0)
     return SimpleNamespace(delivered=[{"type": "mesh_bundle", "storage_key": orphan.object_key}],
-                           stored=[orphan], orphans=[], required_all_delivered=lambda: True)
+                           stored=[orphan], orphans=[], short={}, required_all_delivered=lambda: True)
 
 
 @pytest.fixture

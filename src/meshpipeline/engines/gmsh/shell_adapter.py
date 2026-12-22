@@ -2607,6 +2607,29 @@ def _judge_figures(mesh: ShellMesh, applied: dict, requirements: dict | None) ->
             **SF.look_figures(mesh, float(size) if size else None)}
 
 
+def _bolts_short(got: list[tuple[ShellMesh, dict]]) -> list[int]:
+    """SHMESH-51: of each finished candidate, how many bolt holes have fewer rings than one of the candidates gave them.
+    A bolt hole is one that any candidate's plan names; its rings are counted on the meshes themselves."""
+    from meshpipeline.engines import shell_structure as SS
+
+    bolts: list[tuple[np.ndarray, float]] = []
+    for _mesh, applied in got:
+        for h in ((applied.get("quality") or {}).get("structure") or {}).get("hole_list") or []:
+            if h.get("bolt") and h.get("at_mm") is not None:
+                at, r = np.asarray(h["at_mm"], dtype=float), 0.5 * float(h["diameter_mm"])
+                if not any(float(np.linalg.norm(at - c)) <= 0.5 * r for c, _r in bolts):
+                    bolts.append((at, r))
+    if not bolts:
+        return [0] * len(got)
+    rings = []
+    for mesh, _applied in got:
+        seen = [(np.asarray(h["centre"], dtype=float), int(h["rings"])) for h in SS.holes(mesh)]
+        rings.append([min(max((n for c, n in seen if float(np.linalg.norm(c - at)) <= 0.5 * r), default=0), ST.BOLT_RINGS)
+                      for at, r in bolts])
+    best = [max(col) for col in zip(*rings, strict=True)]
+    return [sum(1 for n, b in zip(row, best, strict=True) if n < b) for row in rings]
+
+
 def _judge_better(a: dict, b: dict) -> str | None:
     """SHMESH-176: why finished candidate `a` reads better than `b` (their _judge_figures), or None."""
     if a["invalid"] != b["invalid"]:
@@ -2615,6 +2638,11 @@ def _judge_better(a: dict, b: dict) -> str | None:
         return "fewer elements past the solver's own limits" if a["solver_past"] < b["solver_past"] else None
     if (a["outer_past"] > 0) != (b["outer_past"] > 0):
         return "nothing past your outer limits" if not a["outer_past"] else None
+    # SHMESH-51: the rings round bolt holes come before what the eye sees (from 19 Dec, with a size set, a mesh with no ring
+    # round any bolt hole was kept for a few irregular nodes less)
+    short_a, short_b = int(a.get("bolts_short") or 0), int(b.get("bolts_short") or 0)
+    if short_a != short_b:
+        return "more bolt holes with their rings of quads" if short_a < short_b else None
     # SHMESH-177: the same sizes asked of both: one with far more elements than the plain plan has lost its layout
     def off_plan(f: dict) -> bool:
         r = float(f.get("plan_ratio") or 1.0)
@@ -2674,6 +2702,8 @@ def _judged(first: tuple[ShellMesh, dict], brep, record, *, took: float, require
         ref = next((c[2]["elements"] for c in cands if c[0] == plain_name), cands[0][2]["elements"])
         for c, r in zip(cands, rec["candidates"]):
             c[2]["plan_ratio"] = r["plan_ratio"] = round(float(c[2]["elements"]) / max(float(ref), 1.0), 3)
+        for c, r, n in zip(cands, rec["candidates"], _bolts_short([c[1] for c in cands]), strict=True):
+            c[2]["bolts_short"] = r["bolts_short"] = n
         b, why = 0, None
         for i in range(1, len(cands)):
             w = _judge_better(cands[i][2], cands[b][2])

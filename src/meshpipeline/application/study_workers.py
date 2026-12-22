@@ -237,8 +237,15 @@ def check_study_build(session_id: str, build: int, limits: list[Mapping[str, Any
 
 
 # ================================================================================================== surface measures
-#: the engine whose viewer hook measures each kind of delivered mesh (engines/registry: the pipeline job's own hook)
-FEA_VIEWER, CFD_VIEWER = "gmsh", "bodyfit"
+#: the engine an FEA mesh is finalized and viewed as (engines/registry: the pipeline job's own hook)
+FEA_VIEWER = "gmsh"
+
+
+def engine_of(mesh_path: Path, rec: Mapping[str, Any]) -> str:
+    """The engine a build's mesh is finalized, viewed and offered as: a flow mesh's own mesher (22 Dec: every one was
+    taken for the hex core's, so a snappyHexMesh, cfMesh, VMTK or Netgen build kept no downloads), gmsh for FEA."""
+    from meshpipeline.engines.cfd_engineer import ROUTE_ENGINE
+    return str(rec.get("engine") or ROUTE_ENGINE) if mesh_path.name == "polyMesh" else FEA_VIEWER
 
 
 def measure_delivered(here: Path, mesh_path: Path, rec: Mapping[str, Any], bid: str, route: Any, *,
@@ -257,9 +264,9 @@ def measure_delivered(here: Path, mesh_path: Path, rec: Mapping[str, Any], bid: 
     ws.mkdir(parents=True)
     try:
         facts: dict[str, Any] = {}
-        engine = CFD_VIEWER if mesh_path.name == "polyMesh" else FEA_VIEWER
+        engine = engine_of(mesh_path, rec)
         try:
-            if engine == CFD_VIEWER:
+            if engine != FEA_VIEWER:
                 resp = _cfd_surface(ws, mesh_path, rec, bid, route)
             else:
                 resp = _fea_surface(ws, mesh_path, rec, bid, route, named=named)
@@ -404,28 +411,30 @@ def _stage_brep(ws: Path, route: Any) -> None:
 
 
 def _cfd_surface(ws: Path, polymesh: Path, rec: Mapping[str, Any], bid: str, route: Any) -> dict | None:
-    """A hex core case as a CFD job delivers it (cfd_engineer.deliver_case: the case's files into the workspace), its
-    manifest written with what the job's finalize records (the case's quality, the flow, each patch's role), then the
-    hex core's viewer hook."""
+    """A flow mesh as a CFD job of its mesher delivers it (the job's own `deliver`: the case's files into the workspace),
+    its manifest written with what that mesher's finalize records (the case's quality, the flow, each patch's role),
+    then that mesher's viewer hook."""
+    from meshpipeline.engineer.routes import passage_job
     from meshpipeline.engines.cfd_engineer import CfdJob
     from meshpipeline.engines.registry import get_spec
     from meshpipeline.engines.workspace_facts import read_flow_topology
-    CfdJob().deliver(ws, polymesh, build=rec, report="", floor={}, delivered=bid)
+    engine = engine_of(polymesh, rec)
+    (passage_job(engine) or CfdJob(engine)).deliver(ws, polymesh, build=rec, report="", floor={}, delivered=bid)
     _stage_reference(ws, route)
     state = _route_state(route)
-    if finalize_like_a_job(ws, CFD_VIEWER, route) and (ws / "mesh_manifest.json").exists():
+    if finalize_like_a_job(ws, engine, route) and (ws / "mesh_manifest.json").exists():
         manifest = json.loads((ws / "mesh_manifest.json").read_text(encoding="utf-8"))
         roles = {str(k): str(v) for k, v in (manifest.get("patch_types") or {}).items()} or patch_roles(ws, state)
-        hook = get_spec(CFD_VIEWER).viewer_surface
+        hook = get_spec(engine).viewer_surface
         return hook(ws, roles=roles, units="m") if hook is not None else None
     q = json.loads((ws / "mesh_quality.json").read_text(encoding="utf-8")) if (ws / "mesh_quality.json").exists() \
         else {}
     flow = read_flow_topology(ws) or str(state.get("flow_topology") or "") or "external"
     roles = patch_roles(ws, state)
     (ws / "mesh_manifest.json").write_text(json.dumps({
-        "mesh_units": "m", "mesh_mode": CFD_VIEWER, "flow_topology": flow, "patch_types": roles, "quality": q,
+        "mesh_units": "m", "mesh_mode": engine, "flow_topology": flow, "patch_types": roles, "quality": q,
         "cell_count": q.get("cells")}, default=str), encoding="utf-8")
-    hook = get_spec(CFD_VIEWER).viewer_surface
+    hook = get_spec(engine).viewer_surface
     return hook(ws, roles=roles, units="m") if hook is not None else None
 
 
@@ -1176,7 +1185,7 @@ def remake_view(study_id: str, build: int) -> dict[str, Any]:
             ws = here / "_measure"
             ws.mkdir(parents=True)
             resp = (_cfd_surface if mesh.name == "polyMesh" else _fea_surface)(ws, mesh, rec, bid, None)
-            engine = CFD_VIEWER if mesh.name == "polyMesh" else FEA_VIEWER
+            engine = engine_of(mesh, rec)
             _write_spreads(ws, resp)
             if not _kept(study_key(study["id"], n, OUTPUTS_FILE)):
                 keep_outputs(ws, engine, study, n)        # (keeps the view and the spreads too)

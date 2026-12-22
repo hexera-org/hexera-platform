@@ -139,6 +139,10 @@ class PassageCfd(FoamCfd):
 
         said = self.makes.split(":")[0]
         try:
+            # the mesher's own case skeleton, as on the OpenFOAM routes (foam_cfd): Netgen's mesh is converted in the case,
+            # and stopped on no system/controlDict (22 Dec lab: every rung, an elbow)
+            from meshpipeline.engines.registry import get_spec
+            get_spec(self.name).scaffold_workspace(case)
             why = self._stage(case, job)
             if why:
                 return failed(why)

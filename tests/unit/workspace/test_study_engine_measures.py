@@ -70,7 +70,7 @@ def test_a_cfd_build_is_measured_by_the_hex_core_s_own_viewer_hook_on_a_job_shap
 
     class Spec:
         viewer_surface = staticmethod(hook)
-    monkeypatch.setattr(registry, "get_spec", lambda name: Spec() if name == SW.CFD_VIEWER else None)
+    monkeypatch.setattr(registry, "get_spec", lambda name: Spec() if name == "bodyfit" else None)
     facts = SW.measure_delivered(tmp_path, pm, {"controls": [{"op": "layers", "count": 8}]}, "b2", route=None)
     assert facts == {"layer_cover_pct": 96.5, "y_plus_est_max": 1.2, "cells_across_min": 14, "cad_gap_max_mm": 0.21}
     assert seen["roles"] == {"body": "wall", "farfield": "farfield"} and seen["units"] == "m"
