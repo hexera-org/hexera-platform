@@ -52,7 +52,7 @@ def test_an_ask_opus_s_checker_failed_and_opus_delivered_anyway_reads_concerns_n
                     reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),
                     reply(("report", {"message": "Delivered: the size is not met, 6 mm against 2.2 mm asked."}))],
                    when_empty=reply(("report", {"message": "Delivered."})))
-    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_always_fails(), rebuilds=0, checker_sendbacks=0)
+    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_always_fails(), rebuilds=0)
     out = asyncio.run(s.turn("blocks about 2.2 mm"))
     assert out.delivered == "b1" and s.t["unmet"]          # Opus delivered with its checker's lines failed
 

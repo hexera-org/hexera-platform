@@ -16,7 +16,7 @@ from meshpipeline.agents.intake import turn
 from meshpipeline.contracts import user_notes as un
 
 # The older intake's notes handling runs only on a kept route's part (every 3D flow is Opus's from the upload): these
-# turns are the kept 2D flow route's (Opus read a 2D case and handed it on, kept_part.opus_off_2d), with the upload.
+# turns are the kept 2D flow route's (Opus read a 2D case and handed it on, kept_part.opus_off), with the upload.
 _PATCHES = [{"name": "inlet", "type": "inlet", "diameter_mm": 40},
             {"name": "outlet", "type": "outlet", "diameter_mm": 60},
             {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}]
@@ -54,7 +54,7 @@ def _submit_turn(messages, extra=None):
     """One intake turn whose model previews and then submits; returns (patch, user lines seen)."""
     import meshpipeline.contracts.model_inference as llm
     from meshpipeline.pipeline.geometry_state import geometry_ref
-    messages = kept_part.opus_off_2d(list(messages), "internal_cfd")
+    messages = kept_part.opus_off(list(messages), "internal_cfd")
     sel = es.select_from_structured_input("gmsh", session_id="s", owner_id="u",
                                           revision=at.revision_of(messages))
     state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(messages),

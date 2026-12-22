@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import os
 import pickle
+import sys
 import tempfile
 from collections.abc import Callable
 from typing import Any
@@ -35,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 #: the most children at once. Measured (Dec 2026, 19 parts at 1-32 workers, same answer at every count): the time
 #: stops falling at 8-16 children; 32 helps only 20-body assemblies a little (51 -> 48 s)
-MAX_WORKERS = 16
+MAX_WORKERS = 16        # (engines/mesher_cores.CORES["sheet"], held equal by a test: cad reads no engine)
 #: the least memory each child is planned to need on top of the parent's, MB. A child is planned at the PARENT'S OWN
 #: SIZE when that is more: it is forked from a parent holding the whole model, and the copy-on-write pages it touches
 #: become its own. Measured on satbox.step (6 plates; the whole process tree's PSS, sampled every 0.1 s): parent 0.3 GB;
@@ -265,9 +266,9 @@ def threads() -> int:
 
 
 def _pack(value: Any, shapes: list) -> Any:
-    from OCP.TopoDS import TopoDS_Shape
-
-    if isinstance(value, TopoDS_Shape):
+    # (a shape in hand means the library is loaded: plain answers never load it in every worker)
+    cad = sys.modules.get("OCP.TopoDS")
+    if cad is not None and isinstance(value, cad.TopoDS_Shape):
         shapes.append(value)
         return _Shape(len(shapes) - 1)
     if isinstance(value, list):
@@ -384,7 +385,8 @@ def _child(fn: Callable, items: list, nxt, base: str) -> None:
             ok, v = False, f"{type(exc).__name__}: {exc}"
         shapes: list = []
         packed = _pack(v, shapes) if ok else v
-        _write_shapes(shapes, f"{base}_{i}.brep")
+        if shapes:
+            _write_shapes(shapes, f"{base}_{i}.brep")
         with open(f"{base}_{i}.part", "wb") as fh:
             pickle.dump((ok, packed), fh, protocol=pickle.HIGHEST_PROTOCOL)
         os.replace(f"{base}_{i}.part", f"{base}_{i}.pkl")
@@ -477,7 +479,8 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
                 if out[i] is not _FAILED or not os.path.exists(f"{base}_{i}.pkl"):
                     continue
                 try:
-                    shapes = _read_shapes(f"{base}_{i}.brep")
+                    brep = f"{base}_{i}.brep"
+                    shapes = _read_shapes(brep) if os.path.exists(brep) else []
                     with open(f"{base}_{i}.pkl", "rb") as fh:
                         ok, v = pickle.load(fh)  # noqa: S301 - written by our own forked child, just now
                 except Exception as exc:  # noqa: BLE001 - made here

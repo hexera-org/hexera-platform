@@ -22,6 +22,10 @@ logger = logging.getLogger(__name__)
 #: an edge is degenerate when it is shorter than this many times the larger tolerance of its two vertices (OpenCascade
 #: then cannot tell its ends apart)
 DEGENERATE_TOL_X = 1.0
+#: and when it is shorter than a coordinate of the part can be told apart in single precision, at the size of the model it is in:
+#: a spray can had four edges of 0.00002 mm, longer than the tolerance its file states, and the triangles beside them
+#: touched each other, which no volume mesher takes (22 Dec)
+RESOLUTION = float(np.finfo(np.float32).eps)
 #: a solid whose degenerate edges were dropped is kept only if its volume moved less than this share
 FIX_VOLUME_SHARE = 5e-3
 #: a fragment is right when every body's pieces add up to the body within this share of its volume
@@ -37,9 +41,18 @@ def _diag(gmsh) -> float:
 
 # ---------------------------------------------------------------------------------------------------------- edges ---
 
-def _degenerate(solid) -> tuple[int, float, float]:
-    """(how many edges of `solid` are shorter than their own vertex tolerance, the longest of them, the largest such
-    tolerance)."""
+def _size(shape) -> float:
+    """The diagonal of the box of `shape`; 0 when it has none."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box, False)
+    return 0.0 if box.IsVoid() else float(np.sqrt(box.SquareExtent()))
+
+
+def _degenerate(solid, size: float | None = None) -> tuple[int, float, float]:
+    """(how many edges of `solid` are shorter than their own vertex tolerance or than RESOLUTION at `size`, the model's
+    (the solid's own when not given), the longest of them, the largest such tolerance)."""
     from OCP.BRep import BRep_Tool
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
@@ -50,6 +63,7 @@ def _degenerate(solid) -> tuple[int, float, float]:
 
     edges = TopTools_IndexedMapOfShape()
     TopExp.MapShapes_s(solid, TopAbs_EDGE, edges)
+    least = RESOLUTION * (_size(solid) if size is None else size)
     n, longest, tol = 0, 0.0, 0.0
     for i in range(1, edges.Extent() + 1):
         e = TopoDS.Edge_s(edges.FindKey(i))
@@ -60,7 +74,7 @@ def _degenerate(solid) -> tuple[int, float, float]:
         length = float(p.Mass())
         t = max(float(BRep_Tool.Tolerance_s(TopExp.FirstVertex_s(e))),
                 float(BRep_Tool.Tolerance_s(TopExp.LastVertex_s(e))))
-        if length < DEGENERATE_TOL_X * t:
+        if length < max(DEGENERATE_TOL_X * t, least):
             n, longest, tol = n + 1, max(longest, length), max(tol, t)
     return n, longest, tol
 
@@ -69,18 +83,20 @@ def _volume(shape) -> float:
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
     p = GProp_GProps()
-    BRepGProp.VolumeProperties_s(shape, p)
+    # (measured to a tenth of the share it is judged by: without one OpenCascade's volume of a spline face was up to
+    # 3.6% off, and a nozzle's edges were kept for a volume that had not moved, 22 Dec)
+    BRepGProp.VolumeProperties_s(shape, p, 0.1 * FIX_VOLUME_SHARE)
     return float(p.Mass())
 
 
-def fix_solid(solid) -> tuple[Any, int]:
-    """`solid` with its degenerate edges (shorter than their own vertex tolerance) merged into their neighbours, and
+def fix_solid(solid, size: float | None = None) -> tuple[Any, int]:
+    """`solid` with its degenerate edges (see _degenerate) merged into their neighbours, and
     how many were dropped; the solid as it was (and 0) when there are none or the result is not a valid solid of the
     same volume."""
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.ShapeFix import ShapeFix_Wireframe
 
-    n, longest, tol = _degenerate(solid)
+    n, longest, tol = _degenerate(solid, size)
     if not n:
         return solid, 0
     w = ShapeFix_Wireframe(solid)
@@ -94,7 +110,7 @@ def fix_solid(solid) -> tuple[Any, int]:
         logger.warning("degenerate edges: not dropped (%s)", str(exc)[:200])
         return solid, 0
     v0, v1 = _volume(solid), _volume(out)
-    left, _l, _t = _degenerate(out)
+    left, _l, _t = _degenerate(out, size)
     if not BRepCheck_Analyzer(out).IsValid() or v1 <= 0 or abs(v1 - v0) > FIX_VOLUME_SHARE * abs(v0) or left >= n:
         return solid, 0
     return out, n - left
@@ -327,11 +343,11 @@ def prepare_solids(gmsh, *, skins: bool = True) -> dict[str, Any] | None:
         return None
 
 
-def prepare_solid(solid, open_skins: bool = True) -> tuple[Any, int, int]:
+def prepare_solid(solid, open_skins: bool = True, size: float | None = None) -> tuple[Any, int, int]:
     """(the solid to mesh, degenerate edges dropped, skins left out); the solid as it was when neither applies."""
     from meshpipeline.cad import zero_skins as ZS
 
-    solid, dropped = fix_solid(solid)
+    solid, dropped = fix_solid(solid, size)
     skins = 0
     if not open_skins:
         return solid, dropped, 0
@@ -359,10 +375,10 @@ def _rewrite(gmsh, vols: list[tuple[int, int]], open_skins: bool = True) -> dict
         shape = TopoDS_Shape()
         if not BRepTools.Read_s(shape, str(src), BRep_Builder()):
             return None
-        solids, dropped, parts, skins, skinned = [], 0, 0, 0, 0
+        solids, dropped, parts, skins, skinned, size = [], 0, 0, 0, 0, _size(shape)
         ex = TopExp_Explorer(shape, TopAbs_SOLID)
         while ex.More():
-            s, n, k = prepare_solid(TopoDS.Solid_s(ex.Current()), open_skins)
+            s, n, k = prepare_solid(TopoDS.Solid_s(ex.Current()), open_skins, size)
             solids.append(s)
             dropped, parts, skins, skinned = dropped + n, parts + bool(n), skins + k, skinned + bool(k)
             ex.Next()
@@ -385,6 +401,92 @@ def _rewrite(gmsh, vols: list[tuple[int, int]], open_skins: bool = True) -> dict
 def _conserved(before: float, pieces: list[tuple[int, int]], gmsh) -> bool:
     after = sum(float(gmsh.model.occ.getMass(d, t)) for d, t in pieces if d == 3)
     return abs(after - before) <= CONSERVE_SHARE * abs(before) + 1e-9
+
+
+#: a piece is broken when its triangles hold a volume off the kernel's own number by more than this share of the piece
+#: and all that its triangles' own distance from it can account for (that distance times its area), and it holds more
+#: than this share of the body it came from
+PIECE_OFF, PIECE_OFF_BODY = 0.03, 1e-3
+
+
+def _broken_pieces(gmsh) -> set[int]:
+    """The volumes whose faces do not hold them, by the kernel's own triangles (mesh hunt, 22 Dec: two pipe bends and a
+    channel's leg, every part sound as drawn; the fragment left faces that cannot be triangulated or run across the
+    part - up to 22 times its volume - while the kernel's volume and validity check said all was well. No surface mesher
+    gets through such a face). Never raises: what cannot be measured is not judged."""
+    try:
+        solids = _solids_in_triangles(gmsh)
+    except Exception as exc:  # noqa: BLE001 - not measured, so not judged
+        logger.warning("bond: the pieces could not be measured (%s)", exc)
+        return set()
+    broken = set()
+    for _d, v in gmsh.model.getEntities(3):
+        mass, mid = float(gmsh.model.occ.getMass(3, v)), np.array(gmsh.model.occ.getCenterOfMass(3, v))
+        near = min(solids, key=lambda s: float(np.linalg.norm(s[1] - mid)) + abs(abs(s[0]) - abs(mass)) ** (1 / 3),
+                   default=None)
+        if near is None or abs(abs(near[0]) - abs(mass)) > 1e-3 * abs(mass):
+            continue
+        # (a face with no triangles is no fault of its own: where the rest still holds the volume, only the kernel's
+        # triangulator missed it, and gmsh may well mesh it - a turbine's part left unjoined for one such face, 22 Dec)
+        if abs(abs(near[2]) - abs(mass)) > PIECE_OFF * abs(mass) + near[3]:
+            broken.add(int(v))
+    return broken
+
+
+#: how far a body's triangles may stand off its faces when the volume it holds is measured, as a share of its own size
+MEASURE_FINE = 1e-3
+
+
+def _solids_in_triangles(gmsh) -> list[tuple[float, np.ndarray, float, float]]:
+    """Every solid of the model: its volume and middle by the kernel, the volume its triangles hold (counted from its
+    own middle, so a small face without any changes it little), how far that may be off by the triangles' own distance
+    from the faces (MEASURE_FINE of the body's own size: a bolt in a ten-metre frame is measured as closely as alone)."""
+    from OCP.BRep import BRep_Builder, BRep_Tool
+    from OCP.BRepGProp import BRepGProp
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.BRepTools import BRepTools
+    from OCP.GProp import GProp_GProps
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS, TopoDS_Shape
+
+    shape = TopoDS_Shape()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "pieces.brep"
+        gmsh.write(str(path))
+        if not BRepTools.Read_s(shape, str(path), BRep_Builder()):
+            raise RuntimeError("the model could not be read back")
+    solids, at = [], TopExp_Explorer(shape, TopAbs_SOLID)
+    while at.More():
+        solids.append(at.Current())
+        at.Next()
+    away = [MEASURE_FINE * (_size(s) or _diag(gmsh)) for s in solids]
+    # (the finest first: a face two bodies share keeps the triangles it has when they are close enough)
+    for k in np.argsort(away, kind="stable"):
+        BRepMesh_IncrementalMesh(solids[k], away[k], False, 0.3, False)
+    out = []
+    for solid, off in zip(solids, away, strict=True):
+        props = GProp_GProps()
+        BRepGProp.VolumeProperties_s(solid, props)
+        c = props.CentreOfMass()
+        mid, held = np.array([c.X(), c.Y(), c.Z()]), 0.0
+        skin = GProp_GProps()
+        BRepGProp.SurfaceProperties_s(solid, skin)
+        each = TopExp_Explorer(solid, TopAbs_FACE)
+        while each.More():
+            face, loc = TopoDS.Face_s(each.Current()), TopLoc_Location()
+            tri = BRep_Tool.Triangulation_s(face, loc)
+            if tri is not None and tri.NbTriangles():
+                move = loc.Transformation()
+                p = np.array([[q.X(), q.Y(), q.Z()] for q in
+                              (tri.Node(k).Transformed(move) for k in range(1, tri.NbNodes() + 1))]) - mid
+                t = np.array([tri.Triangle(k).Get() for k in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1
+                part = float(np.einsum("ij,ij->", p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]]))) / 6.0
+                held += -part if face.Orientation() == TopAbs_REVERSED else part
+            each.Next()
+        out.append((float(props.Mass()), mid, held, off * abs(skin.Mass())))
+    return out
 
 
 #: two points this close are one to the CAD kernel (OpenCascade's Precision::Confusion, in the model's units)
@@ -417,6 +519,7 @@ def bond(gmsh, rebuild: Callable[[], None]) -> dict[str, Any]:
         return {"bonded": False, "apart": []}
     apart: list[int] = []
     why, whys = "", []
+    off_as_drawn = _broken_pieces(gmsh)
     for _round in range(BOND_ROUNDS):
         joined = [t for t in vols if t not in apart]
         if len(joined) < 2:
@@ -427,6 +530,12 @@ def bond(gmsh, rebuild: Callable[[], None]) -> dict[str, Any]:
             _o, m = gmsh.model.occ.fragment([(3, joined[0])], [(3, t) for t in joined[1:]])
             gmsh.model.occ.synchronize()
             bad = [t for t, pieces in zip(joined, m, strict=True) if not _conserved(before[t], pieces, gmsh)]
+            if not bad:
+                # (a body whose own triangles were off as drawn says nothing about the fragment)
+                broken = _broken_pieces(gmsh)
+                bad = [t for t, pieces in zip(joined, m, strict=True) if t not in off_as_drawn and any(
+                    v in broken and abs(float(gmsh.model.occ.getMass(3, v))) > PIECE_OFF_BODY * abs(before[t])
+                    for _d, v in pieces)]
             thin = [t for t, pieces in zip(joined, m, strict=True)
                     if t not in bad and _no_width(gmsh, [v for d, v in pieces if d == 3]) > flat[t]]
         except Exception as exc:  # noqa: BLE001 - undone below, the bodies as drawn
@@ -439,7 +548,7 @@ def bond(gmsh, rebuild: Callable[[], None]) -> dict[str, Any]:
         if bad is None:
             apart = list(vols)
             break
-        whys += ["OpenCascade's fragment misread them (their pieces did not add up to the part)"] if bad else []
+        whys += ["OpenCascade's fragment misread them (their pieces did not add up to the part, or lost its faces)"] if bad else []
         whys += ["joining left a face of no width there"] if thin else []
         why = " and ".join(dict.fromkeys(whys))
         apart += [t for t in [*bad, *thin] if t not in apart]
@@ -633,3 +742,53 @@ def generate_volumes(gmsh) -> None:
     finally:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
         gmsh.option.setNumber("Mesh.MeshOnlyVisible", only)
+    fill_empty(gmsh)
+
+
+#: a body smaller than this share of the part's volume may stay empty (a sliver the CAD's own rounding left)
+EMPTY_SHARE = 1e-6
+
+
+def empty_volumes(gmsh) -> list[int]:
+    """The volumes left without one element in a mesh that has some, slivers of no size (EMPTY_SHARE) aside."""
+    tags = [t for _d, t in gmsh.model.getEntities(3)]
+    bare = [t for t in tags if not any(len(e) for e in gmsh.model.mesh.getElements(3, t)[1])]
+    if not bare or len(bare) == len(tags):
+        return []                    # (nothing at all was made: the build says that itself)
+
+    def holds(t: int) -> float:
+        try:
+            return abs(float(gmsh.model.occ.getMass(3, t)))
+        except Exception:  # noqa: BLE001 - not a CAD volume: its size is not known, so it counts
+            return float("inf")
+    sizes = {t: holds(t) for t in tags}
+    whole = sum(v for v in sizes.values() if v != float("inf"))
+    return [t for t in bare if sizes[t] > EMPTY_SHARE * whole]
+
+
+def fill_empty(gmsh) -> None:
+    """A PART LEFT EMPTY WITHOUT A WORD (mesh hunt, 22 Dec: a hinge was delivered with one of its parts holding no
+    element, gmsh having ended normally): each such volume is filled on its own by Delaunay, on the surface mesh it
+    shares with its neighbours; one that stays empty fails the build, named, never delivered as if it were whole."""
+    bare = empty_volumes(gmsh)
+    if not bare:
+        return
+    kept = {k: gmsh.option.getNumber(k) for k in ("Mesh.MeshOnlyVisible", "Mesh.Algorithm3D")}
+    try:
+        gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
+        gmsh.option.setNumber("Mesh.Algorithm3D", 1)
+        for t in bare:
+            gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
+            gmsh.model.setVisibility([(3, t)], 1, recursive=True)
+            try:
+                gmsh.model.mesh.generate(3)
+            except Exception as exc:  # noqa: BLE001 - said below, with every other part it leaves empty
+                print(f"part {t} was left empty and could not be filled on its own: {exc}")
+    finally:
+        gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
+        for k, v in kept.items():
+            gmsh.option.setNumber(k, v)
+    left = empty_volumes(gmsh)
+    if left:
+        raise RuntimeError("3D mesh failed: gmsh left " + ", ".join(
+            gmsh.model.getEntityName(3, t).split("/")[-1] or f"volume {t}" for t in left) + " empty")

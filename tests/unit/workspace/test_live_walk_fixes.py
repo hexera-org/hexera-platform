@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.unit.said_route import said_route
 
 SID = uuid.UUID("ddddeeee-4444-4444-b444-dddddddddddd")
 
@@ -123,12 +124,10 @@ async def test_the_press_on_a_change_card_carries_the_run_it_changes(monkeypatch
     assert CR.OF_DELIVERED == "of_delivered"
     from tests.unit.agents.intake import kept_part
 
-    from meshpipeline.application import purpose_map as pm
     # the delivered run's session: its upload, the external flow Opus set and planned, the old job on it - the real
     # check (card_press._opus: engineer_chat.owns) says Opus's part, so the press reads no notes
-    session = kept_part.session(sid=SID, job_id="old-job", purpose="external_cfd", dimensionality="3D",
-                                messages=pm.with_route_set([{"role": "user", "content": "air round this car"}],
-                                                           "external_cfd"),
+    session = kept_part.opus_session(sid=SID, job_id="old-job", purpose="external_cfd", dimensionality="3D",
+                                messages=said_route([{"role": "user", "content": "air round this car"}], "external_cfd"),
                                 intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}}})
     assert CP._opus(session)
     monkeypatch.setattr(msg, "arm_for_press", AsyncMock(return_value=("", session)))

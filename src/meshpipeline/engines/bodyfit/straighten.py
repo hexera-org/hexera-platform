@@ -1,9 +1,18 @@
 # Responsibility: Straighten the few crooked places of a fill of tetrahedra: only the inside points at a face past the bar move, one at a time, while the worst face round each gets better.
 # Boundaries: the fill's boundary (the layer top, the caps, the bare wall) never moves and no tetrahedron is added or taken away, so the stitch to the prisms holds; how good is good enough is the caller's bar.
-# Collaborates with: engines/bodyfit/internal_mesh.py (the inside fill's quality pass).
+# Collaborates with: engines/bodyfit/internal_mesh.py (the inside fill's quality pass), bodyfit_mesh.py and hexcore_band.py (the fills round a body).
+"""LAD-cfd-tmp98, A STEEP FACE LEFT IN THE FILL IS PUT RIGHT WHERE IT IS, BEFORE THE MESH IS WRITTEN. gmsh leaves a few
+thin tetrahedra lying on the layers' top (22 Dec, a live fan of 1,248,369 cells: 3 faces at 87 to 89 degrees and other
+ones in the next build). Each was a complaint, a turn of Opus and a build of two minutes, one place at a time, and the
+mesh was lost over the last two cells."""
 from __future__ import annotations
 
+import time
+
 import numpy as np
+
+from meshpipeline.engines.bodyfit.flat_mend import TET, around
+from meshpipeline.engines.in_order import row_order
 
 #: the points of each round: along the axes and the corners of a cube, at these shares of the point's mean edge
 _DIRS = np.array([[x, y, z] for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z], float)
@@ -16,8 +25,8 @@ _FACES = np.array([[1, 2, 3], [0, 3, 2], [0, 1, 3], [0, 2, 1]], np.int64)       
 def neighbours(tets: np.ndarray) -> np.ndarray:
     """(m, 4): the tetrahedron across each face (face i across from node i), -1 on the boundary."""
     m = len(tets)
-    f = np.sort(tets[:, _FACES].reshape(-1, 3), axis=1)
-    order = np.lexsort(f.T[::-1])
+    f = np.sort(tets[:, _FACES].reshape(-1, 3).astype(np.int32 if not m or tets.max() < 2**31 else np.int64), axis=1)
+    order = row_order(f)
     s = f[order]
     same = np.flatnonzero((s[1:] == s[:-1]).all(axis=1))
     out = np.full(4 * m, -1, np.int64)
@@ -52,12 +61,52 @@ def _shape(P: np.ndarray) -> np.ndarray:
     return np.abs(_volumes(P)) * 6.0 * np.sqrt(2.0) / np.maximum((e / 6.0) ** 1.5, 1e-300) / 6.0
 
 
+#: the rows of cells taken round a steep face: its own two, the cells round their points (the ones that change), theirs
+#: (the ones they are judged against), and one held
+ROWS = 4
+
+
+def _degrees(c: np.ndarray) -> float:
+    return round(float(np.degrees(np.arccos(np.clip(c.min(), 0, 1)))), 2) if c.size else 0.0
+
+
 def straighten(X: np.ndarray, tets: np.ndarray, *, bar_deg: float) -> tuple[np.ndarray, dict]:
     """(the points, those at a face past the bar moved; {before, after, bad_before, bad_after, moved}) of a fill: X (n, 3),
-    tets (m, 4) of its rows. Ends when no face is past the bar, or a round makes neither the worst nor their number
-    better."""
+    tets (m, 4) of its rows. Only the cells round those faces are worked on. Ends when no face is past the bar, or a round
+    makes neither the worst nor their number better."""
     X = np.array(X, float)
     tets = np.asarray(tets, np.int64)
+    nb = neighbours(tets)
+    c = face_cosines(X, tets, nb)
+    steep = (c < np.cos(np.radians(bar_deg))).any(axis=1)
+    if not steep.any():
+        return X, {"before": _degrees(c), "after": _degrees(c), "bad_before": 0, "bad_after": 0, "moved": 0}
+    at = around(tets, steep, ROWS)
+    rows, T = np.unique(tets[at], return_inverse=True)
+    X[rows], rec = _straighten(X[rows], T.reshape(-1, 4), bar_deg)
+    rest = _degrees(c[~at])
+    rec.update(before=max(rec["before"], rest), after=max(rec["after"], rest))
+    return X, rec
+
+
+def straighten_in(gmsh, volumes: list[int], bar_deg: float) -> dict:
+    """The same on the tetrahedra gmsh holds in `volumes`, their points moved there; {before, after, ...} of them all."""
+    t, out = time.monotonic(), {}
+    for v in volumes:
+        conn = gmsh.model.mesh.getElementsByType(TET, v)[1].astype(np.int64).reshape(-1, 4)
+        if not len(conn):
+            continue
+        tags, xyz, _p = gmsh.model.mesh.getNodes(3, v, includeBoundary=True)
+        X = np.zeros((int(tags.max()) + 1, 3))
+        X[tags.astype(np.int64)] = xyz.reshape(-1, 3)
+        new, rec = straighten(X, conn, bar_deg=bar_deg)
+        for n in np.flatnonzero((new != X).any(axis=1)).tolist():
+            gmsh.model.mesh.setNode(n, new[n].tolist(), [])
+        out = {k: (max if k in ("before", "after") else sum)((out[k], rec[k])) for k in rec} if out else rec
+    return {**out, "s": round(time.monotonic() - t, 1)}
+
+
+def _straighten(X: np.ndarray, tets: np.ndarray, bar_deg: float) -> tuple[np.ndarray, dict]:
     nb = neighbours(tets)
     free = np.ones(len(X), bool)
     for i in range(4):
@@ -67,7 +116,7 @@ def straighten(X: np.ndarray, tets: np.ndarray, *, bar_deg: float) -> tuple[np.n
     start = np.searchsorted(tets.ravel()[order], np.arange(len(X) + 1))
     sign = np.sign(np.median(_volumes(X[tets[:: max(1, len(tets) // 5000)]])))
     c = face_cosines(X, tets, nb)
-    rec = {"before": round(float(np.degrees(np.arccos(np.clip(c.min(), 0, 1)))), 2), "bad_before": int((c < bar).sum() // 2)}
+    rec = {"before": _degrees(c), "bad_before": int((c < bar).sum() // 2)}
     moved: set[int] = set()
     was = None
     while True:
@@ -112,9 +161,8 @@ def straighten(X: np.ndarray, tets: np.ndarray, *, bar_deg: float) -> tuple[np.n
                 X[v] = cand[b]
                 moved.add(int(v))
         c = face_cosines(X, tets, nb)
-    rec.update(after=round(float(np.degrees(np.arccos(np.clip(c.min(), 0, 1)))), 2), bad_after=int((c < bar).sum() // 2),
-               moved=len(moved))
+    rec.update(after=_degrees(c), bad_after=int((c < bar).sum() // 2), moved=len(moved))
     return X, rec
 
 
-__all__ = ["face_cosines", "neighbours", "straighten"]
+__all__ = ["face_cosines", "neighbours", "straighten", "straighten_in"]

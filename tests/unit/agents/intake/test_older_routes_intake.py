@@ -176,25 +176,6 @@ def test_the_file_facts_before_the_plan_step_read_no_words_on_opus_s_part(monkey
 
 
 # ------------------------------------------- the older intake's engine ranking on the kept 2D flow route (lead note)
-def test_a_2d_flow_case_never_ranks_a_3d_only_engine():
-    """The kept 2D flow route (Opus's set_route with opus_meshes false on a flow, before the plan step): the older
-    intake's measured ranking is read at the case's dimensionality - a 3D-only engine (snappy, bodyfit, Netgen, VMTK)
-    is never its pick."""
-    from meshpipeline.agents.intake import agent as intake
-    from meshpipeline.agents.intake import measured_choice as mc
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.engines.registry import get_spec
-    words = pm.with_route_set([{"role": "user", "content": "2D CFD of this airfoil section"}], "external_cfd",
-                              opus=False)
-    row = _session(messages=words, purpose="external_cfd", dimensionality="2D")
-    assert not EC.owns(row)                                   # the kept route answers
-    both = mc.rank(purpose="external_cfd", input_kind="body-surface", form="",
-                   engines=intake._IMPLEMENTED_ENGINES)
-    flat = mc.rank(purpose="external_cfd", input_kind="body-surface", form="",
-                   engines=intake._IMPLEMENTED_ENGINES, dimensionality="2D")
-    assert flat is not None and flat.ranking
-    assert all("2D" in get_spec(e).input_contract.dimensionalities for e in flat.ranking), flat.ranking
-    assert set(flat.ranking) < set(both.ranking)
 
 
 def test_a_record_opus_s_part_already_has_is_made_again_from_the_pressed_card(press):

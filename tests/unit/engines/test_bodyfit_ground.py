@@ -314,9 +314,9 @@ def test_the_plan_carries_the_wrapped_attempts_cap_and_no_words_lift_it(tmp_path
         assert out[name]["attempt_max_s"] == polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S
 
 
-def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(tmp_path, monkeypatch):
-    # LAD-cfd-19 (bodyfit_mesh.kept_fill): each optimiser judged on flat tetrahedra, faces past 85, past 70 and the
-    # worst - kept only when no count is worse and something is better (fill_better); the fill's boundary never moves
+def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(tmp_path):
+    # LAD-cfd-19 (bodyfit_mesh.kept_fill): gmsh's own optimiser judged on flat tetrahedra, faces past 85, past 70 and
+    # the worst - kept only when no count is worse and something is better (fill_better); the fill's boundary never moves
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     ws, _spec = _case(tmp_path, "block")
     assert BM.main([str(ws), "surface"]) == 0
@@ -324,30 +324,8 @@ def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(t
     rec = json.loads((ws / "bodyfit_P.json").read_text())
     passes = rec["fill_quality_pass"]
     made = passes[0]["made"]
-    assert [p["method"] for p in passes[1:]] == ["gmsh", "Netgen"]
-    best = made
-    for p in passes[1:]:
-        if "skipped" in p:
-            # Netgen only on a small fill with a face past 70 left (NETGEN_MAX_TETS)
-            assert p["method"] == "Netgen" and best[2] == 0
-            continue
-        assert p["kept"] == BM.fill_better(p["score"], best)
-        if p["kept"]:
-            best = p["score"]
-    # no optimiser: the fill as gmsh made it, judged once
-    monkeypatch.setattr(BM, "FILL_OPTIMISERS", ())
-    assert BM.main([str(ws), "P"]) == 0
-    assert json.loads((ws / "bodyfit_P.json").read_text())["fill_quality_pass"] == [{"made": made}]
-
-
-def test_netgen_is_not_run_on_a_big_fill_or_one_with_nothing_past_70_left(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    ws, _spec = _case(tmp_path, "block")
-    assert BM.main([str(ws), "surface"]) == 0
-    monkeypatch.setattr(BM, "NETGEN_MAX_TETS", 10)
-    assert BM.main([str(ws), "P"]) == 0
-    passes = json.loads((ws / "bodyfit_P.json").read_text())["fill_quality_pass"]
-    assert passes[-1]["method"] == "Netgen" and "over 10" in passes[-1]["skipped"]
+    assert [p["method"] for p in passes[1:]] == ["gmsh"]
+    assert passes[1]["kept"] == BM.fill_better(passes[1]["score"], made)
 
 
 def test_the_fill_judge_lets_the_worst_face_rise_under_85_when_a_count_falls():

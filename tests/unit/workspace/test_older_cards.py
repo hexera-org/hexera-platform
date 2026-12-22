@@ -136,7 +136,9 @@ async def test_every_card_an_older_version_wrote_opens_and_a_plan_that_waits_is_
     if was["kind"] != "plan" or was["state"] != CR.WAITING:
         return
     now, then = _rows(card), {r["key"]: r for r in was["form"]["settings"]}
-    assert now["mesher"]["value"] == then["mesher"]["value"]
+    # (thin sheet was a mesher of its own once: it is what the part is meshed as now)
+    mesher, kind = OLDER.MESHERS_WERE.get(then["mesher"]["value"], (then["mesher"]["value"], None))
+    assert now["mesher"]["value"] == mesher and (kind is None or now["mesh_as"]["value"] == kind)
     for key in ("size.base", "domain.upstream", "domain.top", "elements.order"):
         if key in now and key in then:
             assert (now[key]["value"], now[key]["unit"]) == (then[key]["value"], then[key]["unit"])
@@ -297,9 +299,14 @@ def test_today_s_card_comes_out_as_it_went_in(form):
 
 def test_a_study_s_and_a_family_s_form_too():
     study = CF.study_form({"name": "Base size", "aim": {"field": "cells", "better": "low"}, "limits": [
-        {"field": "worst_shape", "op": ">=", "value": 0.2}], "vary": [{"field": "size_mm", "from": 1, "to": 3}]}, points=3)
+        {"field": "worst_shape", "op": ">=", "value": 0.2}], "vary": [{"field": "size_mm", "from": 1, "to": 3}]})
     family = CF.family_form({"name": "Bracket", "plan": [{"scale": 1.4}, {"scale": 1.0}, {"scale": 0.7}], "size_mm": 4})
-    for kind, form in (("study", study), ("family", family)):
+    of = {"s": {"engine": "bodyfit"}, "purpose": "cfd", "facts": None, "flow": "external"}
+    builds = [{"commands": [{"op": "size", "where": ["all"], "size_mm": n}, {"op": "flow", "direction": "+y"}]} for n in (1, 3)]
+    said = CF.study_form({"name": "Base size", "vary": [{"field": "size_mm", "from": 1, "to": 3}]}, points=builds, of=of)
+    assert said["settings"] and said["details"] and said["varies"]
+    assert OLDER.form({**said, "settings": [*said["settings"], {"key": "x"}]}, "study") == said, "a row nothing reads took the card"
+    for kind, form in (("study", study), ("family", family), ("study", said)):
         assert form["variables"] and OLDER.form(copy.deepcopy(form), kind) == form
     broken = {**study, "variables": [{"name": "size_mm"}, "x"], "limits": [{"metric": "y", "op": "about", "value": 1}], "goal": 3}
     assert OLDER.form(broken, "study")["variables"] == []

@@ -115,7 +115,8 @@ class PassageCfd(FoamCfd):
         case.mkdir(parents=True, exist_ok=True)
         t0 = time.monotonic()
         scene_path = run_dir / "scene" / "scene.json"
-        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k}
+        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k,
+               "controls": list(controls)}
         applied: list[dict[str, Any]] = []
         notes: list[str] = []
 

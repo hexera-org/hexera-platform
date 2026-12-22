@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
+from meshpipeline.engineer.ready_mesh import SAID_ONLY
 from meshpipeline.engines.fea_engineer import UNREADABLE, EngineerJob, drive_with
 
 logger = logging.getLogger(__name__)
@@ -44,11 +45,9 @@ GMSH_TYPED_LINE = ("Mesh engine: gmsh - you asked for this mesher; it builds by 
 
 
 def applies(state: Mapping | None) -> bool:
-    """Every 3D CFD run is the engineer's: flow round a body and flow through a part, from CAD or from a triangle
-    file. A 2D CFD case is not (wave 2 decision 2): it is the kept 2D route, never pinned to the 3D-only hex core."""
+    """Every CFD run is the engineer's: flow round a body and flow through a part, from CAD or from a triangle file, 3D
+    or 2D (a setting of its card: engineer/mesh_as)."""
     s = state or {}
-    if str(s.get("dimensionality") or "").strip().upper() == "2D":
-        return False
     purpose = str(s.get("purpose") or "").strip()
     flow = str(s.get("flow_topology") or "").strip()
     return purpose in ("external_cfd", "internal_cfd") or (purpose in ("", "cfd") and flow in ("external", "internal"))
@@ -91,8 +90,6 @@ def route_name(engine: str, state: Mapping | None) -> str | None:
     if name is None:
         return None
     s = state or {}
-    if str(s.get("dimensionality") or "").strip().upper() == "2D":
-        return None
     if internal_flow(s) and name not in THROUGH_A_PART:
         return None
     if not internal_flow(s) and name in ONLY_THROUGH_A_PART:
@@ -172,6 +169,27 @@ def staged_cad(ws: Path) -> Path | None:
     return f if rec.get("file") and f.is_file() else None
 
 
+def lay_out_cad(ws: Path, state: Mapping | None) -> Path | None:
+    """THE CAD BODY BESIDE THE CASE, WHICHEVER MESHER BUILDS: only the hex core's own staging copies it there, and a run
+    starts on the mesher on the card - so a Snappy run was read from its triangle copy (22 Dec: other faces than the
+    user saw on the card, and silent minutes while gmsh tried to split them). None for a triangle file, or where it
+    cannot be laid out: the surface is read, as before. Never raises."""
+    try:
+        got = staged_cad(ws)
+        if got is not None:
+            return got
+        from meshpipeline.cad.staging import staged_surface
+        from meshpipeline.engines.bodyfit.staging import stage_cad
+        from meshpipeline.pipeline.geometry_state import materialized
+        geometry = materialized(state or {})
+        if geometry is None:
+            return None
+        return stage_cad(geometry.path, ws, staged_surface(geometry, Path(ws) / "input.stl").consumed)
+    except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the staged surface is read instead
+        logger.warning("cfd engineer: the CAD was not laid out beside the case - its surface is read", exc_info=True)
+        return None
+
+
 def staged_body(ws: Path) -> Path | None:
     """What the engineer reads of the staged part: its CAD body, else - a triangle file (STL, OBJ, GLB, 3DM, staged as
     one metre surface) - that surface. None with neither."""
@@ -216,10 +234,10 @@ def final_check(rec: Mapping, facts: Mapping) -> list[dict]:
     from meshpipeline.pipeline.engine_fallback import SOLVER_HARD_NON_ORTHO
     worst = q.get("max_non_ortho")
     if isinstance(worst, (int, float)) and worst > SOLVER_HARD_NON_ORTHO:
-        # the platform verdict's own solver-safe row (engines/verdict_limits.gating_rows, LAD-cfd-11): gated there,
-        # so gated here - the engineer's bar is the platform's, no looser and no stricter
-        misses.append({"what": "non-orthogonality the solver can run", "measured": float(worst),
-                       "floor": SOLVER_HARD_NON_ORTHO, "op": "<="})
+        # LAD-cfd-11 (22 Dec): worked on at its places and said first, never a reason to keep a mesh a solver reads
+        misses.append({"what": f"worst face non-orthogonality in degrees, past the {SOLVER_HARD_NON_ORTHO:g} a solver's own "
+                               "correction holds to", "measured": round(float(worst), 1), "floor": SOLVER_HARD_NON_ORTHO,
+                       "op": "<=", SAID_ONLY: True})
     return misses
 
 
@@ -436,6 +454,8 @@ def card_engine(session_id: str, state: Mapping | None) -> str:
 async def drive(workspace, state, *, job_id: str, publish, run, source_path: str = ""):
     """engines/bodyfit/driver.drive's contract, the engineer meshing every CFD run: the air round a body (CAD or a
     triangle file) or the fluid through a part - on the run's engine, which is the mesher on the card (start_engine)."""
+    import asyncio
     kind = job_for(state)
+    await asyncio.to_thread(lay_out_cad, Path(workspace), state)
     return await drive_with(workspace, state, job_id=job_id, publish=publish, run=run, source_path=source_path,
                             kind=kind)

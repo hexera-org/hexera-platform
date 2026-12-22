@@ -1,12 +1,14 @@
 # Responsibility: Run one function over the pieces of an array on this process's cores, the results handed back in the pieces' own order, holding no more pieces at once than the memory allows.
 # Boundaries: threads only (numpy and scipy leave the interpreter's lock while they compute); what a piece is and what it means are the caller's. Same results as one piece after another.
-# Collaborates with: cad/fork_map.limits (the cores and the memory this process may use), engines/cfd_cell_measures.py and engines/bodyfit/hexcore_block.py (their blocks).
+# Collaborates with: cad/fork_map.limits (the cores and the memory this process may use), engines/cfd_cell_measures.py, engines/bodyfit/hexcore_block.py and engines/bodyfit/prism_layers.py (their blocks and their rows).
 from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
+
+import numpy as np
 
 T = TypeVar("T")
 R = TypeVar("R")
@@ -41,4 +43,24 @@ def in_order(fn: Callable[[T], R], pieces: Iterable[T], *, piece_bytes: float, r
                 w.cancel()
 
 
-__all__ = ["at_once", "in_order"]
+#: rows sorted together: under this many, sharing them out costs more than it saves
+ROWS = 200_000
+
+
+def row_order(key: np.ndarray) -> np.ndarray:
+    """The order that sorts the rows of `key` (n, k) by their first number, then the next: np.lexsort's own order, equal
+    rows in the order they came, each core sorting the rows whose first number lies in its range."""
+    parts = min(at_once(1.0, float("inf")), len(key) // ROWS)
+    if parts < 2:
+        return np.lexsort(key.T[::-1])
+    first = key[:, 0]
+    cuts = np.unique(np.quantile(first[::max(1, len(first) // ROWS)], np.arange(1, parts) / parts, method="nearest"))
+    share = np.searchsorted(cuts, first, side="right").astype(np.int32)
+
+    def of(k: int) -> np.ndarray:
+        rows = np.flatnonzero(share == k)
+        return rows[np.lexsort(key[rows].T[::-1])]
+    return np.concatenate(list(in_order(of, range(len(cuts) + 1), piece_bytes=1.0, room_bytes=float("inf"))))
+
+
+__all__ = ["at_once", "in_order", "row_order"]

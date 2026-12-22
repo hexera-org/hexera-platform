@@ -15,7 +15,6 @@ from meshpipeline.application import review_seed as RS
 from meshpipeline.artifact_keys import review_seed_key
 from meshpipeline.contracts import object_storage as OS
 from meshpipeline.errors import FailureClass
-from meshpipeline.pipeline import opus_run
 
 JOB = str(uuid.uuid4())
 PARENT = str(uuid.uuid4())
@@ -47,12 +46,9 @@ async def _anoop(_v=None) -> None:
 
 
 def _kept() -> dict:
-    """The run's initial state as the only caller (pipeline_run) passes it: the kept FEA shell route's bracket, with its
+    """The run's initial state as the only caller (pipeline_run) passes it: a whole thermal model's, with its
     upload (the older reviewer's second look is a kept route's; an Opus run's dispute goes to Opus)."""
-    state = {"purpose": "structural", "dimensionality": "3D", "fea_mesh_as": "shell", "engine": "gmsh",
-             "geometry": {"ref": kept_part.upload_ref("bracket.step")}}
-    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
-    return state
+    return kept_part.kept_run("snappy_multiregion")
 
 
 def _dispute():

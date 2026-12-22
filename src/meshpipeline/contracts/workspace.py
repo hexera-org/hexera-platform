@@ -527,7 +527,10 @@ class LiveCard(_Shape):
     kind: Literal["plan", "family", "study", "version", "change"]
     ref: int | str | None = None
     title: str
+    # a waiting card's rows are its form's (`form`); one that was started says them here, in words, as it was pressed
     rows: list[list[str]] = PField(default_factory=list)
+    # its one line, closed ("" for the first of its rows)
+    short: str = ""
     state: Literal["waiting", "approved"]
     can_approve: bool
     # the one thing missing before Proceed, in plain words; "" when it can be pressed

@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from meshpipeline.application import fea_check, shell_check, surface_check
+from meshpipeline.application import fea_check, surface_check
 from meshpipeline.cad.fea_measure import FACT_KEY
 from meshpipeline.contracts import object_storage
 from meshpipeline.engines import surface_run
@@ -53,9 +53,8 @@ def test_a_surface_file_is_not_stopped_and_says_its_one_line_with_the_thickness(
     assert view["can_proceed"] is True and view["single_part_only"] == ""
     fold = surface_check.view(facts, msgs)
     assert fold["label"] == "This file is a surface, not a solid. It is meshed as a shell, 1.5 mm thick."
-    assert fold["reason"] == "" and fold["thickness_mm"] == 1.5 and fold["mesh_as"] == "shell"
-    # drawn by the stage's own shell fold, with nothing of its own: no pick, no measuring, nothing "as you asked"
-    assert fold["state"] == "ready" and fold["said_words"] == "" and "options" not in fold
+    assert fold["reason"] == "" and fold["thickness_mm"] == 1.5
+    assert fold["state"] == "ready" and fold["measuring_words"] == ""        # its line alone: no pick, nothing being measured
 
 
 def test_no_thickness_is_no_stop_and_no_question_only_a_line_on_how_to_set_it():
@@ -68,12 +67,6 @@ def test_no_thickness_is_no_stop_and_no_question_only_a_line_on_how_to_set_it():
     # a plain fact: nothing to type, no notes to add to (re-audit 8 fea D5)
     assert "notes" not in fold["reason"] and '"' not in fold["reason"] and "1.2 mm" not in fold["reason"]
     assert fold["thickness_mm"] is None
-    settled = shell_check.settle(fold)
-    assert settled == {"mesh_as": "shell", "picked": "shell", "by": "surface file", "why": fold["label"]}
-    said = shell_check.declaration_words(settled)
-    assert said.startswith("Meshed as: a shell - plate elements on the surface as given")
-    assert "each with its wall thickness" not in said
-    assert shell_check.card_mesh_as(said) == "Shell (mid-surface, plate elements)"
 
 
 def test_the_latest_thickness_said_is_the_one_shown():
@@ -112,11 +105,13 @@ def test_a_closed_skin_with_a_gap_is_still_stopped_with_both_ways_on():
     assert "say so" not in way_out and '"shell, 1.2 mm thick"' not in way_out      # no word formula to type
     assert surface_check.view(facts, _user("FEA")) is None
     assert fea_check.fea_view(facts, _user("FEA"))["can_proceed"] is False
-    # ... and the user's words settle it: a shell said, or a thickness given
-    for words in ("mesh it as a shell", "it is a sheet, 0.8 mm thick"):
-        assert fea_check.blocker(facts, _user(words)) == ("", "", "")
-        assert surface_check.view(facts, _user(words))["mesh_as"] == "shell"
-    assert fea_check.blocker(_facts(GAP, said="shell"), None) == ("", "", "")
+    # no word settles it: what the part is meshed as is a setting of Opus's plan, and Opus's part is never stopped here
+    assert fea_check.blocker(facts, _user("mesh it as a shell, 0.8 mm thick"))[1] == "gap"
+    assert fea_check.blocker(facts, _user("FEA"), opus=True) == ("", "", "")
+    # both sides of one sheet are a surface part by their shape, whatever is said
+    skins = _facts({**GAP, "two_skins": {"thickness_mm": 0.8, "thickness_lo_mm": 0.8, "thickness_hi_mm": 0.8}})
+    assert surface_check.is_surface(skins) and not surface_check.is_gap(skins)
+    assert fea_check.blocker(skins, _user("FEA")) == ("", "", "")
 
 
 def test_any_other_file_sees_the_stage_it_saw_before():
@@ -134,7 +129,7 @@ def test_any_other_file_sees_the_stage_it_saw_before():
     # a solid: nothing of this is consulted
     solid = {"source_format": "step", "solids": 1, "validity": {"clean": True, "kind": "brep"},
              FACT_KEY: {"measured": True, "bodies": 1}}
-    assert not surface_check.is_surface(solid, _user("shell, 2 mm thick")) and not surface_check.is_gap(solid)
+    assert not surface_check.is_surface(solid) and not surface_check.is_gap(solid)
     assert fea_check.fea_view(solid, _user("FEA")) == fea_check.fea_view(solid)
 
 
@@ -159,15 +154,3 @@ class _Store:
         if object_key not in self.objects:
             raise object_storage.ObjectNotFound(object_key)
         return self.objects[object_key]
-
-
-def test_the_settled_thickness_is_read_into_the_run(monkeypatch):
-    store = _Store()
-    monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
-    key = f"sessions/{SID}/geometry_check/confirmed.json"
-    assert surface_check.confirmed_thickness(SID) is None and surface_check.confirmed_thickness("") is None
-    store.objects[key] = json.dumps({"fea_mesh_as": "shell", "fea_shell_thickness_mm": 1.2}).encode()
-    assert surface_check.confirmed_thickness(SID) == 1.2
-    for none in (None, 0, -1, 5e6, "x"):
-        store.objects[key] = json.dumps({"fea_shell_thickness_mm": none}).encode()
-        assert surface_check.confirmed_thickness(SID) is None

@@ -169,13 +169,10 @@ def _fea_read(sid: str, mesh_as: str) -> dict:
 
 
 @pytest.mark.parametrize("sid,mesh_as,applied", [
-    ("std.shell", "solid", False), ("std.solid", "shell", False),
-    ("std.shell", "shell", True), ("std.solid", "solid", True),
-    ("std.any", "solid", True), ("std.any", "shell", True),
-    ("std.shell", "mixed", True), ("std.solid", "mixed", True),
+    ("std.shell", "solid", False), ("std.solid", "solid", True), ("std.any", "solid", True),
 ])
 def test_fea_standard_only_for_its_kind_of_mesh(stand_in, sid, mesh_as, applied):
-    """A shell team standard never sizes a solid run, nor a solid one a shell run; a mixed run takes both."""
+    """A shell team standard never sizes a solid run."""
     sec = _fea_read(sid, mesh_as)
     sizes = (MR.requirements_of(sec) or {}).get("sizes") or []
     said = " ".join([str(sec.get("standard_not_applied") or ""), *MR.words(sec)])
@@ -197,14 +194,12 @@ def _plan_lines(cid: str, mesh_as: str, mode: str = "typed") -> list[str]:
     else:
         s = MS.checked(case.arguments(), case.words, route="fea", key="k", source="model")
         read = MS.merge(s, MR.section("none"), route="fea", here=mesh_as)
-    state = {"fea_mesh_as": mesh_as} if mesh_as != "solid" else {}
-    return MR.live_words(FD.requirements_section(read, state))
+    return MR.live_words(FD.requirements_section(read, {}))
 
 
 @pytest.mark.parametrize("mode", ["typed", "saved"])
 @pytest.mark.parametrize("cid,mesh_as,why", [
     ("solid.skew", "solid", "not a measure of tetrahedra"),
-    ("shell.thickness", "shell", "measured from your CAD"),
 ])
 def test_never_built_here_is_said_before_meshing(cid, mesh_as, why, mode):
     lines = _plan_lines(cid, mesh_as, mode)
@@ -213,8 +208,7 @@ def test_never_built_here_is_said_before_meshing(cid, mesh_as, why, mode):
     assert not any(ln.startswith("From your") and T.BY_ID[cid].words[:12] in ln for ln in lines), lines
 
 
-@pytest.mark.parametrize("cid,mesh_as", [("solid.global", "solid"), ("solid.quadratic", "solid"),
-                                         ("shell.global", "shell"), ("shell.quads", "shell")])
+@pytest.mark.parametrize("cid,mesh_as", [("solid.global", "solid"), ("solid.quadratic", "solid")])
 def test_built_here_is_said_as_applied(cid, mesh_as):
     lines = _plan_lines(cid, mesh_as)
     assert lines and all(ln.startswith("From your notes: ") for ln in lines), lines

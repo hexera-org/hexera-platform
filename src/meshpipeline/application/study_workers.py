@@ -1071,6 +1071,7 @@ def keep_outputs(ws: Path, engine: str, study: Mapping[str, Any], build: int) ->
             if p.logical_key == VIEWER_LOGICAL_KEY and p.local_path.is_file():
                 # THE 3D VIEW, AS A JOB'S (19 Dec): the job's own viewer payload kept as the build's view
                 viewed = bool(put_view(p.local_path, study["id"], build))
+                put_inside(ws, study["id"], build)
                 continue
             if output_kind(t, p.logical_key) is None:
                 continue
@@ -1125,6 +1126,19 @@ def put_view(path: Path, study_id: str, build: int) -> str:
         return ""
 
 
+def put_inside(ws: Path, study_id: str, build: int) -> None:
+    """The delivered solid's section file (engines/fea_section: written with its view), kept beside the view as a job's
+    is. One that was not kept is made from the kept mesh the first time Section is asked for (application/build_inside)."""
+    from meshpipeline.engines.fea_section import SECTION_FILE
+    if not (Path(ws) / SECTION_FILE).is_file():
+        return
+    try:
+        _store().upload_file(local_path=Path(ws) / SECTION_FILE, object_key=study_key(study_id, build, SECTION_FILE),
+                             content_type="application/gzip")
+    except Exception:  # noqa: BLE001
+        logger.warning("study worker: the inside of build #%s was not kept", build, exc_info=True)
+
+
 def keep_view(ws: Path, study_id: str, build: int) -> str:
     """The delivered workspace's viewer payload, made as the job's planner makes it (application/viewer_payload; an
     FEA mesh whose surface cannot be drawn gets the job's own FEA fallback), kept as the build's view. '' when none."""
@@ -1140,6 +1154,7 @@ def keep_view(ws: Path, study_id: str, build: int) -> str:
         out = ws / "_view.json"
         out.write_text(json.dumps(payload, sort_keys=True, default=str), encoding="utf-8")
         try:
+            put_inside(ws, study_id, build)
             return put_view(out, study_id, build)
         finally:
             out.unlink(missing_ok=True)

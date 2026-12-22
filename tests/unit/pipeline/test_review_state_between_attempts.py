@@ -96,7 +96,7 @@ FINDING = {"axis_key": "prism_layer_coverage", "passed": False, "improve": True,
 def _caveated(retry_count: int, history: list) -> dict:
     """A kept route's run (re-audit 3 tests R14): a 2D flow round a section on cfMesh. A 3D flow run is Opus's and
     never reaches node_classifier."""
-    return {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+    return {"job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "dimensionality": "3D",
             "executor_success": True,
             "retry_count": retry_count, "requirement_caveats": [CAVEAT],
             "executor_output": "[DOMAIN_EXTENT] downstream 9.6 of 10 reference lengths",

@@ -132,41 +132,10 @@ def _has_live_worker(rounds: list[dict[str, Any]]) -> bool:
 
 
 # ================================================================================================== database
-def _tables():
-    import sqlalchemy as sa
-    from sqlalchemy.dialects import postgresql
-
-    md = sa.MetaData()
-    must = {"nullable": False}
-    studies = sa.Table(
-        "studies", md,
-        sa.Column("id", sa.String(64), primary_key=True),
-        sa.Column("session_id", postgresql.UUID(as_uuid=True), **must),
-        sa.Column("owner_id", sa.String(256), **must),
-        sa.Column("organization_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("kind", sa.String(16), **must), sa.Column("name", sa.Text(), **must),
-        sa.Column("status", sa.String(24), **must),
-        sa.Column("aim", postgresql.JSONB()), sa.Column("limits", postgresql.JSONB(), **must),
-        sa.Column("vary", postgresql.JSONB(), **must), sa.Column("worker_mode", sa.String(8), **must),
-        sa.Column("plan", sa.Text(), **must),
-        sa.Column("budget_builds", sa.Integer(), **must), sa.Column("used_builds", sa.Integer(), **must),
-        sa.Column("estimate", postgresql.JSONB()), sa.Column("card_numbers", postgresql.JSONB(), **must),
-        sa.Column("best", postgresql.JSONB()), sa.Column("user_cells", sa.BigInteger()),
-        sa.Column("ended_hook", sa.Boolean(), **must),
-        sa.Column("started_at", sa.DateTime(timezone=True)), sa.Column("ended_at", sa.DateTime(timezone=True)),
-        sa.Column("created_at", sa.DateTime(timezone=True), **must),
-        sa.Column("updated_at", sa.DateTime(timezone=True), **must),
-    )
-    rounds = sa.Table(
-        "study_rounds", md,
-        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("study_id", sa.String(64), **must), sa.Column("n", sa.Integer(), **must),
-        sa.Column("why", sa.Text(), **must), sa.Column("workers", postgresql.JSONB(), **must),
-        sa.Column("done_hook", sa.Boolean(), **must),
-        sa.Column("created_at", sa.DateTime(timezone=True), **must),
-        sa.Column("updated_at", sa.DateTime(timezone=True), **must),
-    )
-    return studies, rounds
+def _tables() -> tuple[Any, Any]:
+    """The two tables of revision 0029, as the ORM declares them (persistence/models.py)."""
+    from meshpipeline.persistence.models import Study, StudyRound
+    return Study.__table__, StudyRound.__table__
 
 
 #: the advisory lock the pool's claim holds (its own namespace)

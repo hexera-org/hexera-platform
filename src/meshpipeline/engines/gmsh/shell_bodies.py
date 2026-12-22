@@ -260,18 +260,36 @@ def merge_meshes(meshes: list):
         notes=notes, part_names=names)
 
 
+def join_sizing(sizing: list[dict]) -> dict:
+    """The bodies' plans to the user's whole-mesh sizes put together (shell_requirements.size_plan): the sizes are the
+    same on every body; what any one of them had to do is told for the shell."""
+    out = {**sizing[0], **{k: sum(int(s.get(k) or 0) for s in sizing) for k in ("planned", "rules_planned")
+                           if k in sizing[0]},
+           **{k: any(bool(s.get(k)) for s in sizing) for k in ("held", "coarser", "finer") if any(k in s for s in sizing)}}
+    if out.get("held"):
+        out["scale"] = max(float(s.get("scale") or 1.0) for s in sizing)
+    return out
+
+
 def merge_applied(mesh, applied: list[dict], target: dict | None, requirements: dict | None) -> dict:
     """The plan as applied, for the mesh put together: the bodies' own records joined (merge_values), what is measured
     on a whole mesh measured again on it."""
+    from meshpipeline.engines import shell_places as SP
     from meshpipeline.engines import shell_quality
     from meshpipeline.engines import shell_requirements as SR
 
     out = merge_values([{k: v for k, v in a.items() if k not in ("sizing", "places", "per_turn", "growth")}
                         for a in applied]) or {}
-    for k in ("sizing", "places", "per_turn", "growth"):
+    for k in ("per_turn", "growth"):
         got = next((a[k] for a in applied if a.get(k) is not None), None)
         if got is not None:
             out[k] = got
+    sized = [a["sizing"] for a in applied if a.get("sizing") is not None]
+    if sized:
+        out["sizing"] = join_sizing(sized)
+    placed = [a["places"] for a in applied if a.get("places") is not None]
+    if placed:
+        out["places"] = SP.joined(placed)
     q = out.setdefault("quality", {})
     aims = bool(requirements and (requirements.get("limits") or requirements.get("rows")))
     q.update(shell_quality.measure(mesh, aims=aims))
@@ -379,4 +397,4 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
 
 
 __all__ = ["BY_BODY", "BODY_WORKER_MB", "BODY_FLOOR_S", "time_shares", "groups", "write_bodies", "merge_values",
-           "merge_meshes", "merge_applied", "mesh_by_body"]
+           "merge_meshes", "join_sizing", "merge_applied", "mesh_by_body"]

@@ -6,7 +6,7 @@
 #       the check's true state; a reply the check moved on from is written again as things stand.
 #       These writers serve only the kept routes (api/v1/chat answers Opus's part in _opus_turn before any of them), so
 #       the story is told on a kept route's part (re-audit 8 tests ROUTE 4): a 2D flow Opus handed on
-#       (kept_part.opus_off_2d) with its upload, the real check saying it is not Opus's. The yacht itself (3D external
+#       (kept_part.opus_off) with its upload, the real check saying it is not Opus's. The yacht itself (3D external
 #       CFD, "hex core" wrapping loose surfaces, ENG-13) is Opus's kind now, so its hex-core and loose-surface lines are
 #       not pinned here.
 # Boundaries: the stores are the in-memory doubles; nothing calls a model.
@@ -48,7 +48,7 @@ def _check(sid: str, status: str = "ready", confirmed: bool = True) -> None:
 def _messages() -> list:
     # Opus set the route on the user's first message (a 2D flow, handed to the kept 2D route); the rest is the kept
     # route's conversation
-    return [*kept_part.opus_off_2d([{"role": "user", "content": "2D internal CFD of this duct section"}],
+    return [*kept_part.opus_off([{"role": "user", "content": "2D internal CFD of this duct section"}],
                                    "internal_cfd"),
             {"role": "user", "content": ASKED}, {"role": "assistant", "content": DECLARED},
             {"role": "assistant", "content": PLAN_LINE}, {"role": "assistant", "content": FLOW}]

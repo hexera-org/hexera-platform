@@ -4,8 +4,16 @@ in time leaves the part one face of its triangles."""
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from meshpipeline.engineer import gmsh_facts as GF
+
+
+@pytest.fixture(autouse=True)
+def _own_answers(tmp_path_factory, monkeypatch):
+    # gmsh's answer is kept by the surface's content: each test keeps its own
+    own = tmp_path_factory.mktemp("answers")
+    monkeypatch.setattr(GF.tempfile, "gettempdir", lambda: str(own))
 
 
 def _tet() -> np.ndarray:

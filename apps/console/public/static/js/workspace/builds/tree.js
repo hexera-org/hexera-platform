@@ -54,7 +54,7 @@ export function setTreeShown(n, study = null) {
   redraw();
 }
 
-/** One window's tree. `o`: {ticks, onOpen(n), picker}. Returns {btn (for the header), nav (left of the window's own
+/** One window's tree. `o`: {ticks, onOpen(n), onPoint(ns | null) - the builds of the row pointed at, picker}. Returns {btn (for the header), nav (left of the window's own
  *  work, inside `body`), attach(body), draw(), onKey(e), destroy()}. */
 export function createTree(o = {}) {
   const picker = o.picker === undefined ? onePicker : o.picker, ticks = !!o.ticks;
@@ -181,6 +181,21 @@ export function createTree(o = {}) {
   });
   nav.addEventListener("click", onClick);
   nav.addEventListener("keydown", onKey);
+  if (o.onPoint) {
+    let was = "";
+    const at = (row) => {
+      const of = (row && row.dataset.ticks) || "";
+      if (of === was) return;
+      was = of;
+      o.onPoint(of ? of.split(",").map(Number) : null);
+    };
+    const row = (e) => e.target.closest(".wpl-row, .wpl-tree-part");
+    nav.addEventListener("pointerover", (e) => at(row(e)));
+    nav.addEventListener("pointerleave", () => at(null));
+    // (from the keyboard too; a row left focused by a click is not pointed at)
+    nav.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) at(row(e)); });
+    nav.addEventListener("focusout", () => at(null));
+  }
   const me = { btn, nav, draw, show,
     /** The window's body: the tree hides in it by its class. */
     attach: (el) => { body = el; shared.trees.add(me); if (!off && picker) off = picker.subscribe((what) => { if (what !== "started") draw(); }); show(); draw(); },

@@ -58,28 +58,6 @@ def _int(text: str) -> int | None:
         return None
 
 
-#: gmsh's surface stage as its log tells it: a surface started (its tag and algorithm), the stage begun and done
-SURFACE_LINE = re.compile(r"Meshing surface (\d+)\s*\(([^)]*)\)")
-START_2D_LINE = re.compile(r"Meshing 2D")
-END_2D_LINE = re.compile(r"Done meshing 2D")
-_CROSSINGS = re.compile(r"^surface_cross: \d+ crossing\(s\) -> (\d+)", re.M)
-
-
-_BETWEEN = re.compile(r"^surface_cross: .* (\d+) of them between two bodies", re.M)
-
-
-def crossings_between(text: str) -> int:
-    """How many of the crossings left were between two bodies, by the build's log."""
-    n = _BETWEEN.findall(text)
-    return int(n[-1]) if n else 0
-
-
-def crossings_left(text: str) -> int:
-    """How many places a build's surface still crossed itself after its last mend, by its log."""
-    left = _CROSSINGS.findall(text)
-    return int(left[-1]) if left else 0
-
-
 def parse_line(line: str) -> dict[str, Any]:
     """What one gmsh log line says: {"stage"?, "pct"?, "elements"?, "nodes"?} (empty when it says none of them)."""
     out: dict[str, Any] = {}
@@ -293,3 +271,53 @@ def progress_fact(build_dir: Path) -> str:
     n = f", {int(p['elements']):,} elements so far" if p.get("elements") else ""
     return (f"[THE RUNNING BUILD: {p.get('stage') or 'starting'} stage{n}; {p.get('elapsed_s', 0):g} s in; its last "
             f"output {p.get('quiet_s', 0):g} s ago; the slowest stretch so far {p.get('slowest_s', 0):g} s.]")
+
+
+# ------------------------------------------------------------------------------ what a gmsh build's log says it met ---
+#: gmsh starting on one surface: its number, its kind and the algorithm; the surface stage's start and end; the curves'
+SURFACE_LINE = re.compile(r"Meshing surface (\d+)\s*\(([^)]*)\)")
+SURFACES_START = re.compile(r"Meshing 2D")
+SURFACES_DONE = re.compile(r"Done meshing 2D")
+CURVES_START = re.compile(r"Meshing 1D\.\.\.")
+#: the volume stage's start and end; Delaunay's count while it fills: the points it tried, the points that stayed
+VOLUME_START = re.compile(r"Meshing 3D\.\.\.")
+VOLUME_DONE = re.compile(r"Done meshing 3D")
+POINTS_TRIED = re.compile(r"It\. (\d+) - (\d+) nodes created")
+
+
+def crossings_left(text: str) -> int:
+    """How many places a surface mesh still crossed itself at after its last mend (engineer/surface_cross says it)."""
+    left = re.findall(r"^surface_cross: \d+ crossing\(s\) -> (\d+)", text, re.M)
+    return int(left[-1]) if left else 0
+
+
+def mend_failed(log: Path) -> bool:
+    """Whether the bodies of this build still crossed themselves after its mend. False when some of the crossings left
+    were between two bodies: those are gone when each part is meshed on its own, and the rest can be mended then."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    between = re.findall(r"^surface_cross: .* (\d+) of them between two bodies", text, re.M)
+    return crossings_left(text) > 0 and not (between and int(between[-1]))
+
+
+def stopped_at(log: Path) -> list[float] | None:
+    """The point where the volume mesher found two pieces of its surface meeting, as it says it, or None."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    n = r"\s*(-?[\d.]+(?:[eE][-+]?\d+)?)\s*"
+    hit = re.findall(rf"intersect at point \({n},{n},{n}\)", text)
+    return [float(x) for x in hit[-1]] if hit else None
+
+
+def split_race(log: Path) -> bool:
+    """Whether this build's log ends in the surface step after gmsh split edges of a face whose outline crosses itself."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    last = text[max(text.rfind("Meshing 2D..."), 0):]
+    return "Splitting those edges and trying again" in last and "Done meshing 2D" not in last

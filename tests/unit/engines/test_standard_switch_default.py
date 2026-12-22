@@ -2,10 +2,8 @@
 # Boundaries: pure over plain data and the decide() seam with a kept reading (no model is called).
 from __future__ import annotations
 
-import asyncio
 import json
 
-from meshpipeline.application import shell_elements as SE
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines import meshing_standard as MS
 
@@ -18,35 +16,6 @@ def _answer(**over) -> str:
             "applies_to": {"whole": ["any"], "lines": []}}
     base.update(over)
     return json.dumps(base)
-
-
-def _decide(text: str, answer: str, **snap) -> dict:
-    std = MS.snapshot(text, {"key": MS.key_of(text), "arguments": answer}, **snap)
-    # a shell run: the elements switch is a shell setting (STD-new1: a solid run says it is not for its mesh)
-    return asyncio.run(MS.decide({MS.STATE_KEY: std, "fea_mesh_as": "shell"}, route="fea", enabled=False))
-
-
-def _tria_answer() -> str:
-    return _answer(element_kind=[{"what": "triangles_only", "value": 0, "quote": TRIA}])
-
-
-def test_typed_triangles_beat_a_switch_left_at_its_default():
-    assert MR.kind_in_words(TRIA) == "triangles"  # the reader's fixed phrases read it (K02)
-    sec = _decide(TRIA, _tria_answer())  # the page's switch left on Quads, its default
-    assert MS.elements_of(sec)["kind"] == "triangles" and MS.elements_of(sec)["from"] == "settings"
-    assert "From your settings: shell elements: triangles only." in sec["lines"]
-    assert not any("the Shell elements switch says" in w for w in sec["lines"])
-    # the stage starts where the words point, said as the settings'
-    std = MS.snapshot(TRIA, None)
-    assert SE.start(standard=std) == {"value": "triangles", "from": "settings"}
-
-
-def test_a_switch_the_user_set_beats_the_words_and_the_stage_beats_both():
-    sec = _decide(TRIA, _tria_answer(), shell_elements="quads", shell_elements_set=True)
-    assert MS.elements_of(sec)["kind"] == "quads"
-    assert any("the Shell elements switch says Quads" in w for w in sec["lines"])
-    staged = MS.stage(_decide(TRIA, _tria_answer(), shell_elements="quads", shell_elements_set=True), "triangles")
-    assert MS.elements_of(staged)["kind"] == "triangles" and MS.elements_of(staged)["from"] == "stage"
 
 
 def test_a_switch_left_alone_with_no_words_is_still_no_standard():

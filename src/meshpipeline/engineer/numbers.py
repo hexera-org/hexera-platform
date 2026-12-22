@@ -18,10 +18,14 @@ _SCALE_WORDS = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
 #: a unit follows: "8 mm", "5 %", "2x" are sizes and ratios, checked like any other number
 SMALL_COUNT = 12
 #: what makes a small whole number a measure rather than a count (the text right after it)
-_UNITS = ("mm", "cm", "um", "µm", "m", "%", "×", "x", "°", "degrees", "deg")
+_UNITS = ("mm", "cm", "um", "µm", "μm", "m", "%", "×", "x", "°", "degrees", "deg")
+#: a unit the record does not keep its numbers in, and what one of it is there (lengths in mm, shares as a part of 1): "0.08 m"
+#: is the record's 80, "12%" its 0.12
+_IN_RECORD = {"cm": 10.0, "um": 1e-3, "µm": 1e-3, "μm": 1e-3, "m": 1e3, "%": 1e-2}
 
 
-def _unit_follows(s: str, j: int) -> bool:
+def _unit_after(s: str, j: int) -> str:
+    """The unit written right after a number; "" when none is."""
     k = j
     while k < len(s) and s[k] == " ":
         k += 1
@@ -29,8 +33,8 @@ def _unit_follows(s: str, j: int) -> bool:
         if s.startswith(u, k):
             e = k + len(u)
             if e >= len(s) or not (s[e].isalpha() or s[e].isdigit()) or u in ("%", "×", "°"):
-                return True
-    return False
+                return u
+    return ""
 
 
 def numbers_in(text: str) -> list[tuple[str, float, float]]:
@@ -39,8 +43,8 @@ def numbers_in(text: str) -> list[tuple[str, float, float]]:
     return [(raw, v, tol) for raw, v, tol, _unit in _scan(text)]
 
 
-def _scan(text: str) -> list[tuple[str, float, float, bool]]:
-    out: list[tuple[str, float, float, bool]] = []
+def _scan(text: str) -> list[tuple[str, float, float, str]]:
+    out: list[tuple[str, float, float, str]] = []
     s = str(text or "")
     i, n = 0, len(s)
     while i < n:
@@ -97,7 +101,7 @@ def _scan(text: str) -> list[tuple[str, float, float, bool]]:
             # the scale says how many figures were meant, never more slack than 5% ("0.1 million" is not 67,000)
             tol = max(min(tol * scale, 0.05 * value), 0.005 * value)
             raw += word
-        out.append((raw, value, tol, _unit_follows(s, j)))
+        out.append((raw, value, tol, _unit_after(s, j)))
     return out
 
 
@@ -154,20 +158,75 @@ def derived(pairs: Iterable[tuple[float, float]]) -> list[float]:
     return out
 
 
-def worked(rows: Any, allowed: Iterable[float]) -> list[float]:
-    """The numbers Opus worked out itself, each with its arithmetic ([{"number": 8.93, "how": "1.2*(1.2^5-1)/(1.2-1)"}]),
-    that are true: the arithmetic gives the number, and every number in it is one of the allowed."""
+def _side(text: str) -> tuple[float, bool] | None:
+    """(what one side of a line of arithmetic comes to, whether it works anything out: "6.32" alone does not); None when it
+    is not arithmetic the code can read (words in it, a sign it does not know)."""
     from meshpipeline.engineer.formula import FormulaError, evaluate
-    allowed, out = list(allowed), []
-    for r in rows if isinstance(rows, list) else []:
-        try:
-            said, how = str(r["number"]), str(r["how"])
-            got = float(evaluate(how.replace(",", ""), [[0.0, 0.0, 0.0]])[0])
-        except (KeyError, TypeError, ValueError, ArithmeticError, FormulaError):
-            continue
-        if not unknown(how.replace(",", ""), allowed) and not unknown(said, [abs(got)]):
-            out.append(got)
+    # (units and the commas of "1,200" are writing, not arithmetic; a comma between two values of a function stays)
+    spans = [(i, i + len(raw)) for raw, i in _places(text)]
+    bare, at = "", 0
+    for i, j in spans:
+        bare += text[at:i] + text[i:j].replace(",", "")
+        unit = _unit_after(text, j)
+        at = j if unit in ("", "x", "×") else text.index(unit, j) + len(unit)
+    bare = (bare + text[at:]).strip()
+    try:
+        got = evaluate(bare, [[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
+    except (TypeError, ValueError, ArithmeticError, FormulaError):
+        return None
+    if not np.isfinite(got).all() or got[0] != got[1]:
+        return None                    # (an "x" between two sizes is a place's name to a formula, never a number)
+    return abs(float(got[0])), any(ch in bare.lstrip("+-") for ch in "+-*/^(")
+
+
+def _places(text: str) -> list[tuple[str, int]]:
+    """Each number of a line of arithmetic, as written, and where it starts: "1,200" is one number, "max(1.2,3)" holds two."""
+    out, at = [], 0
+    for raw, *_rest in _scan(text):
+        grouped = "," in raw and raw.replace(",", "").replace(".", "").isdigit() and all(
+            len(g.split(".")[0]) == 3 for g in raw.split(",")[1:])
+        for piece in ([raw] if grouped else raw.split(",")):
+            i = text.find(piece, at)
+            if piece and i >= 0:
+                out.append((piece, i))
+                at = i + len(piece)
     return out
+
+
+def worked(rows: Any, allowed: Iterable[float]) -> tuple[list[float], dict[float, str]]:
+    """THE NUMBERS OPUS WORKED OUT ITSELF, each with how it did ([{"number": "6.32 mm", "how":
+    "0.029*(1.25^18-1)/(1.25-1) = 0.029*54.51/0.25"}]): (those that stand, {one that does not: what its own arithmetic
+    gives}). ONLY ARITHMETIC THE CODE CAN READ AND THAT COMES TO SOMETHING ELSE IS WRONG. A step between two "=", a unit, a
+    constant, words ("369.8 mm, rounded") are how a person writes it down, and what the code cannot follow is not wrong for
+    that (live fan, 22 Dec: 6.32, 1.29 and 2.3 were right, and the whole answer was thrown away for the "=" in their
+    lines). One whose line holds no number of the record at all is in neither: it says nothing about where it comes from."""
+    known, wrong = [abs(float(v)) for v in allowed], {}
+    stand: list[float] = []
+    waiting = [r for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict)]
+    while waiting:                     # (a line may use what another line gives, whichever is written first)
+        later = []
+        for r in waiting:
+            said, how = str(r.get("number") or ""), str(r.get("how") or "")
+            # (a small count is in the record only as itself: "4" is no 3.6)
+            if not any(_near(v, 0.0 if v <= SMALL_COUNT and v.is_integer() else tol, known) for _raw, v, tol, _unit in _scan(how)):
+                later.append(r)
+                continue
+            got = [v for side in how.replace("≈", "=").split("=") if (one := _side(side)) and one[1] for v in one[:1]]
+            for raw, v, tol, _unit in _scan(said):
+                # (a power of ten apart is the same number in another unit: mm and m, a share and its per cent)
+                if not got or any(abs(g * 10.0 ** k - v) <= tol + 1e-9 * max(1.0, v) for g in got for k in range(-6, 7)):
+                    stand += [v, *got]
+                else:
+                    wrong[v] = f"{raw} is not what its arithmetic gives: {how.strip()} comes to {got[0]:.6g}"
+        if len(later) == len(waiting):
+            break
+        known, waiting = known + stand, later
+    return stand, wrong
+
+
+def _near(value: float, tol: float, pool: Any) -> bool:
+    """Whether one of the numbers is this one, as exactly as it was written."""
+    return any(abs(p - value) <= tol + 1e-9 * max(1.0, value) for p in pool)
 
 
 def unknown(message: str, allowed: Iterable[float]) -> list[str]:
@@ -177,10 +236,8 @@ def unknown(message: str, allowed: Iterable[float]) -> list[str]:
     for raw, value, tol, unit in _scan(message):
         if value <= SMALL_COUNT and float(value).is_integer() and not unit:
             continue
-        if len(pool):
-            k = int(np.searchsorted(pool, value))
-            near = [pool[x] for x in (k - 1, k) if 0 <= x < len(pool)]
-            if any(abs(p - value) <= tol + 1e-9 * max(1.0, value) for p in near):
-                continue
+        if len(pool) and any(_near(value * f, tol * f, pool[max(0, k - 1):k + 1]) for f in {1.0, _IN_RECORD.get(unit, 1.0)}
+                             for k in [int(np.searchsorted(pool, value * f))]):
+            continue
         missing.append(raw)
     return missing

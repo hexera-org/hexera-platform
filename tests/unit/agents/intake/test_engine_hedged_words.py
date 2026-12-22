@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -74,18 +73,3 @@ def test_plain_words_still_choose_the_engine(said):
         assert es.user_chose("cfmesh", [said]) is True
         sw = es.switch_by_words(AUTO, session_id="s", owner_id="o", revision="r", latest_user_message=said)
         assert sw is not None and sw["engine"] == "cfmesh"
-
-
-@pytest.mark.parametrize("said", ["maybe cfMesh", "instead of cfMesh", "should I use cfMesh", "is cfMesh ok?"])
-def test_a_hesitant_word_does_not_replace_the_engine_the_application_chooses(said):
-    # the model proposes Gmsh; before, "maybe cfMesh" replaced it with cfMesh and confirmed that as the user's own
-    # choice without asking (a 2D section: the kept flow route)
-    out, seen = _run([{"role": "user", "content": "2D air flow around this aerofoil section at 40 m/s"},
-                      {"role": "assistant", "content": "Anything specific about the mesh?"},
-                      {"role": "user", "content": said}], [
-        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
-        _resp(content="What flow speed?"),
-    ])
-    sel = out["intake_gate"]["selection"]
-    assert sel["engine"] == "gmsh" and sel["via"] == es.VIA_AUTO, sel
-    assert "named" not in seen[-1]["content"]

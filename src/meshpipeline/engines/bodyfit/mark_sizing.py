@@ -18,6 +18,7 @@ Every size is Opus's own, in mm (the plan's marks carry "what": "size" with "mm"
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Mapping
 
 import numpy as np
@@ -129,6 +130,34 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
     return out
 
 
+class _Near:
+    """The distance from one point to the nearest of `pts`, asked a point at a time by the mesher (a million times on a
+    wall of 130,000 triangles). The answer is exact: space is cut into boxes of side `box`, and a box asked in keeps the
+    points that can be nearest to anything inside it."""
+
+    def __init__(self, pts: np.ndarray, box: float):
+        from scipy.spatial import cKDTree
+        self.pts = np.asarray(pts, float).reshape(-1, 3)
+        self.tree, self.box = cKDTree(self.pts), float(box)
+        self.lo, self.hi = self.pts.min(axis=0).tolist(), self.pts.max(axis=0).tolist()
+        self.kept: dict[tuple[int, int, int], list] = {}
+
+    def __call__(self, x: float, y: float, z: float, far: float) -> float:
+        """The distance, or `far` when nothing is nearer than that."""
+        (a, b, c), (d, e, f) = self.lo, self.hi
+        if math.hypot(max(a - x, x - d, 0.0), max(b - y, y - e, 0.0), max(c - z, z - f, 0.0)) >= far:
+            return far
+        at = (math.floor(x / self.box), math.floor(y / self.box), math.floor(z / self.box))
+        near = self.kept.get(at)
+        if near is None:
+            middle = (np.array(at) + 0.5) * self.box
+            # (a point of the box is at most half its diagonal from the middle, so its nearest is within twice that more)
+            within = float(self.tree.query(middle)[0]) + self.box * 3.0 ** 0.5
+            near = self.kept[at] = self.pts[self.tree.query_ball_point(middle, within * (1.0 + 1e-9))].tolist()
+        q = (x, y, z)
+        return min(far, min([math.dist(q, p) for p in near]))
+
+
 class Sizer:
     """VER-mark7's size callback on top of the engine's own size `lc` (gmsh.model.mesh.setSizeCallback): see the module.
     `inner` - the engine's own callback (the internal route's size law), applied first."""
@@ -136,34 +165,34 @@ class Sizer:
     def __init__(self, matched: list[dict], rate: float, inner=None):
         self.rate = max(float(rate), 0.05)
         self.inner = inner
-        self.fine = [(m["target_mm"], m["pts_mm"], _tree(m["pts_mm"])) for m in matched
+        self.fine = [(float(m["target_mm"]), _Near(m["pts_mm"], m["target_mm"])) for m in matched
                      if m.get("surfaces") and m.get("kind") == "finer"]
-        self.coarse: dict[int, tuple[float, np.ndarray, object]] = {}
+        self.coarse: dict[int, tuple[float, _Near]] = {}
         for m in matched:
             if m.get("surfaces") and m.get("kind") == "coarser" and len(m.get("rim_mm", ())):
-                rim = np.asarray(m["rim_mm"], float)
+                near = _Near(m["rim_mm"], m["target_mm"])
                 for s in m["surfaces"]:
-                    self.coarse[int(s)] = (float(m["target_mm"]), rim, _tree(rim))
+                    self.coarse[int(s)] = (float(m["target_mm"]), near)
 
     @property
     def active(self) -> bool:
         return bool(self.fine or self.coarse)
 
     def largest(self) -> float:
-        return max([t for t, _r, _k in self.coarse.values()], default=0.0)
+        return max([t for t, _n in self.coarse.values()], default=0.0)
 
     def __call__(self, dim, tag, x, y, z, lc):
         lc = float(lc)
         if self.inner is not None:
             lc = float(self.inner(dim, tag, x, y, z, lc))
-        q = np.array([[x, y, z]], float)
-        for target, pts, tree in self.fine:
-            d = float(_nearest(tree, pts, q)[0])
-            lc = min(lc, target + self.rate * d)
+        # (past the distance where the size asked has grown to the size there already, the place changes nothing)
+        for target, near in self.fine:
+            if target < lc:
+                lc = min(lc, target + self.rate * near(x, y, z, (lc - target) / self.rate))
         if dim == 2 and int(tag) in self.coarse:
-            target, rim, tree = self.coarse[int(tag)]
-            d = float(_nearest(tree, rim, q)[0])
-            lc = max(lc, min(target, lc + self.rate * d))
+            target, near = self.coarse[int(tag)]
+            if lc < target:
+                lc = min(target, lc + self.rate * near(x, y, z, (target - lc) / self.rate))
         return lc
 
 

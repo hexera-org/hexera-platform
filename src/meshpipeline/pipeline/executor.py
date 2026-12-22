@@ -379,17 +379,13 @@ def _no_mesh_cause(state, workspace, cause: str, facts: dict) -> tuple[str, dict
 
 
 async def node_executor(state: PipelineState) -> dict:
-    """Judge the attempt the builder left. A mid-run hand-off the attempt's driver recorded (a shell run handed to Opus
-    as a solid, or a solid Opus handed to the shell route: pipeline/opus_run.handoff_patch, lead decision 3) goes on
-    the run's state first, so this judgement and every route after it read the run as the route it went to."""
-    from meshpipeline.pipeline import opus_run
-    handed = opus_run.handoff_patch(state)
-    # THE OPENINGS OPUS PUT THE RUN ON (engines/openings_set): the gates, the review and the result read those
+    """Judge the attempt the builder left, on the openings Opus put the run on (engines/openings_set): the gates, the
+    review and the result read those."""
     from meshpipeline.engines import openings_set
-    if (opened := openings_set.read(str(state.get("openfoam_workspace") or ""))) is not None:
-        handed = {**handed, "intake_patches": opened}
-    out = await _judge({**state, **handed} if handed else state)
-    return {**handed, **out} if handed else out
+    opened = openings_set.read(str(state.get("openfoam_workspace") or ""))
+    if opened is None:
+        return await _judge(state)
+    return {"intake_patches": opened, **await _judge({**state, "intake_patches": opened})}
 
 
 async def _judge(state: PipelineState) -> dict:

@@ -191,11 +191,9 @@ def test_the_naming_on_opus_s_part_hands_the_rules_no_words(store, monkeypatch):
     monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_keep_shape_traits", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "cancel_quietly", lambda sid: None)
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
-    landed = gc._name_after_wait(session_id=SID, owner_id="alice", purpose_text="it's internal flow, CFD",
-                                 interpretation=None, started=0.0, stored=stored, early=None)
+    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    landed = gc._name(session_id=SID, owner_id="alice", purpose_text="it's internal flow, CFD", interpretation=None)
     assert seen == {"model": "", "rules": ""}
     assert landed["opus_stage"] == {} and landed["proposal"]["flow_kind"]["by"] != "words"
     assert "question" not in landed["proposal"]["flow_kind"]
@@ -212,8 +210,7 @@ def test_the_flow_naming_keeps_the_parts_checklist_only_off_opus_s_part(store, m
     from meshpipeline.application import engineer_chat as EC
     store({gc.OPUS_STAGE: {}} if owned else {})
     if not owned:
-        row = KP.session(messages=KP.opus_off_2d([{"role": "user", "content": "2D flow over this section"}]),
-                         sid=SID)
+        row = KP.session(messages=[{"role": "user", "content": "how hot does this board get"}], sid=SID)
         KP.assert_kept(row)
         monkeypatch.setattr(EC, "_load_row", lambda sid: (row, False))
     kept: list = []
@@ -222,11 +219,9 @@ def test_the_flow_naming_keeps_the_parts_checklist_only_off_opus_s_part(store, m
     monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_keep_shape_traits", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "cancel_quietly", lambda sid: None)
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
-    gc._name_after_wait(session_id=SID, owner_id="alice", purpose_text="2D flow over this section",
-                        interpretation=None, started=0.0, stored=stored, early=None)
+    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    gc._name(session_id=SID, owner_id="alice", purpose_text="2D flow over this section", interpretation=None)
     assert kept == ([] if owned else [SID])
 
 

@@ -441,3 +441,25 @@ def test_a_flood_test_that_did_not_run_is_never_recorded_as_held():
     st = stage_triangles(_tube(0.05, 0.04), intake_patches=_ports(d_mm=80.0), leak_check=False)
     [sealed] = [d for d in st.facts["decisions"] if d["rule"] == "INS-5" and d["decided"] == "sealed"]
     assert sealed["value"] is False and "did not run" in sealed["words"]
+
+
+def test_an_opening_no_wall_meets_is_told_in_plain_words_not_sent_to_a_mesher(tmp_path, monkeypatch):
+    from meshpipeline.cad import internal_surface as isf
+    good = stage_triangles(_tube(0.05), intake_patches=None)
+    names = list(good.ports)
+    assert isf.floating_lids(good) == []
+    n = len(good.verts)
+    a = np.linspace(0.0, 2 * math.pi, 9)[:-1]
+    disc = np.c_[np.full(8, 1.0), 0.02 * np.cos(a), 0.02 * np.sin(a)]
+    good.verts = np.concatenate([good.verts, [[1.0, 0.0, 0.0]], disc])
+    good.faces = np.concatenate([good.faces, [[n, n + 1 + k, n + 1 + (k + 1) % 8] for k in range(8)]])
+    good.labels = [*good.labels, *(["bolt_hole"] * 8)]
+    good.ports["bolt_hole"] = good.ports[names[0]]
+    assert isf.floating_lids(good) == ["bolt_hole"]
+    monkeypatch.setattr(isf, "stage_triangles", lambda *a, **k: good)
+    # which openings go together is Opus's: the wrap, which would leave this one out by itself, is not started
+    monkeypatch.setattr(isf, "inside_wrap_instead", lambda *a, **k: pytest.fail("wrapped by itself"))
+    from meshpipeline.cad.stl_io import write_stl_binary
+    write_stl_binary(tmp_path / "input.stl", _tube(0.05))
+    with pytest.raises(InternalSurfaceError, match="bolt_hole does not open into the same space as"):
+        stage_internal_surface(tmp_path / "input.stl", tmp_path / "out")

@@ -110,8 +110,15 @@
 /* more builds than stand side by side: an outline each, stone to cream; the one pointed at is brought out */
 .pl-outline{fill:none;stroke:var(--tone);stroke-width:1.3;stroke-linejoin:round}
 .pl-outpast{stroke:var(--danger);stroke-width:2}
-.has-on .pl-out:not(.is-on){opacity:.35}
 .pl-out.is-on .pl-outline,.pl-out:focus-within .pl-outline{stroke:var(--text-bright);stroke-width:2}
+/* the build pointed at, in the tree, in the key or on the plot: the others go faint */
+.pl-points>*,.pl-bar,.pl-line,.pl-name{transition:opacity 120ms}
+.has-on :is(.pl-points>:not(.pl-barg),.pl-lines>*):not(.is-on),.has-on .pl-barg:not(.is-on) :is(.pl-bar,.pl-ring){opacity:.18}
+.has-on .pl-name:not(.is-on){opacity:.45}
+.has-on .pl-name.is-on .pl-tick{fill:var(--text-bright)}
+.pl-swatch.is-line{fill:var(--tone)}
+.has-on .pl-name.is-on .pl-swatch.is-line{fill:var(--text-bright)}
+.has-on .pl-line.is-on{opacity:1}
 
 /* ---------------------------------------------------------------- the chat card ---------------------------------- */
 .wsp-card{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);

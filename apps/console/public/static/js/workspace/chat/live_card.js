@@ -267,7 +267,7 @@ export function createLiveCard(host, deps) {
     const now = raw !== null ? raw : ed.edits.has(l.id) ? ed.edits.get(l.id) : saved;
     return rowHtml(l.id || `limit:${l.metric}`, `<span class="lc-c1 lc-metric">${esc(l.label)}</span>`
       + `<span class="lc-op">${esc(OP_WORDS[l.op] || l.op)}</span>`
-      + `<span class="lc-c3"><span class="lc-was"></span>${numberField(l.id || `limit:${l.metric}`, now, l.unit, l.label, true)}</span>`
+      + `<span class="lc-c3"><span class="lc-was"></span>${numberField(l.id || `limit:${l.metric}`, now, l.unit, l.label, !many())}</span>`
       + (raw !== null || l.removable !== false ? removeBtn(l.id || `limit:${l.metric}`, l.label) : "<span></span>"),
     saved === undefined ? "" : valueWords(saved, l.unit));
   }
@@ -308,6 +308,7 @@ export function createLiveCard(host, deps) {
     }
     rows.push(...(f.settings || []).filter((r) => !ed.removed.has(r.id)).map((r, i, all) => settingRow(r, i, all)
       + (r.key === "mesher" && f.left_out ? `<p class="lc-hint lc-left">${esc(f.left_out)}</p>` : "")), ...(f.details || []).map(moreRows));
+    if (many() && f.left_out) rows.push(`<p class="lc-hint lc-left">${esc(f.left_out)}</p>`);
     out += section("Settings", `<div class="lc-r lc-colh"><span>Stage</span><span>Setting</span><span>Value</span><span></span></div>`,
       rows.join(""));
     // the limits, and + Add limit with the ones the card offers

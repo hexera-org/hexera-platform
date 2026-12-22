@@ -216,6 +216,7 @@ _celery_mod.Celery = _FakeCelery
 _celery_worker = types.ModuleType("celery.worker")
 _celery_worker.state = types.ModuleType("celery.worker.state")
 _celery_worker.state.active_requests = set()
+_celery_worker.state.reserved_requests = set()
 _celery_worker.control = types.ModuleType("celery.worker.control")
 _celery_worker.control.control_command = lambda **_k: (lambda fn: fn)
 _celery_signals = types.ModuleType("celery.signals")

@@ -1,10 +1,8 @@
-# Responsibility: Verify a shell's element choice end to end (SHSTAGE-8, STD-4, NOTE-11): where the stage's "Elements:
-# Quads | Triangles" starts (the notes when they say one, else the settings page's switch, else Quads), when a flip asks
-# first, what Proceed settles, how the stage, the notes and the settings combine on the ONE field (kind.shell), and that
-# a run makes and says what was chosen - "Triangles, from your settings", "Quads, chosen on the stage" - with an
-# all-triangle shell that has no quad in it and a quad-dominant one byte-identical to a run with no choice at all.
-# Boundaries: the real FEA driver and shell run on a small built plate (gmsh + OCP, skipped without them); the notes'
-# model stubbed. No solver, no store.
+# Responsibility: Verify which elements a sheet is made of (NOTE-11): the words that name a kind, how the notes and a
+# team's standard combine on the ONE field (kind.shell), and that a run says what was chosen and why - "Triangles, from
+# your settings" - with an all-triangle sheet that has no quad in it.
+# Boundaries: the real sheet engine on a small built plate (gmsh + OCP, skipped without them); the notes' model
+# stubbed. No solver, no store.
 from __future__ import annotations
 
 import json
@@ -12,7 +10,6 @@ import json
 import pytest
 from tests import shell_readback as SRB
 
-from meshpipeline.application import shell_elements as SE
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines import meshing_standard as MS
 
@@ -25,10 +22,6 @@ def _answer(kinds=()) -> str:
 def _notes(text: str, kinds=()) -> dict:
     req, dropped, na = MR.check(_answer(kinds), text)
     return MR.section("used", requirements=req, dropped=dropped, not_applied=na, source="model")
-
-
-def _std(kind: str = "quads", text: str = "") -> dict:
-    return MS.snapshot(text, None, shell_elements=kind) or {}
 
 
 # ------------------------------------------------------------------ the words that name an element kind (NOTE-11)
@@ -101,49 +94,6 @@ def test_a_kind_the_model_did_read_is_never_overridden_by_the_phrases():
     assert req["kind"]["shell"] == "quads"
 
 
-# ------------------------------------------------------------------ where the stage starts, and when it asks first
-def test_the_stage_starts_on_the_notes_else_the_settings_switch_else_quads():
-    tri_said = [{"role": "user", "content": "shell please, use triangles for shells"}]
-    assert SE.start(tri_said, standard=_std("quads", "Global size 10 mm")) == {"value": "triangles", "from": "notes"}
-    assert SE.start([], standard=_std("triangles")) == {"value": "triangles", "from": "settings"}
-    # STD-4: a switch left at its default Quads is no choice of the settings' (the typed words decide); set, it is
-    assert SE.start([], standard=_std("quads", "Global size 10 mm")) == {"value": "quads", "from": "default"}
-    chosen = MS.snapshot("Global size 10 mm", None, shell_elements="quads", shell_elements_set=True)
-    assert SE.start([], standard=chosen) == {"value": "quads", "from": "settings"}
-    assert SE.start([], standard=None) == {"value": "quads", "from": "default"}
-
-
-def test_a_flip_away_from_the_settings_or_the_notes_asks_one_short_question():
-    assert SE.confirm_words({"value": "quads", "from": "settings"}) == {
-        "triangles": "Your settings say Quads. Use Triangles for this run?"}
-    assert SE.confirm_words({"value": "triangles", "from": "notes"}) == {
-        "quads": "Your notes say Triangles. Use Quads for this run?"}
-    assert SE.confirm_words({"value": "quads", "from": "default"}) == {}
-    view = SE.view({"mesh_as": "shell"}, [], standard=_std("triangles"))
-    assert view["value"] == "triangles" and view["from"] == "settings"
-    assert view["confirm"] == {"quads": "Your settings say Triangles. Use Quads for this run?"}
-    assert [o["label"] for o in view["options"]] == ["Quads", "Triangles"]
-
-
-def test_the_notes_asking_too_is_one_line(monkeypatch):
-    monkeypatch.setattr(SE, "CONFIRM_FROM", ("settings",))
-    assert SE.confirm_words({"value": "triangles", "from": "notes"}) == {}
-
-
-def test_no_control_for_a_solid_or_a_shell_that_cannot_be_made():
-    assert SE.view(None, []) is None
-    assert SE.view({"mesh_as": "solid"}, []) is None
-
-
-def test_proceed_settles_where_the_notes_and_settings_put_it():
-    """(wave 11, api D1: the form sends no pick, so Proceed settles where the control started; no stage branch)"""
-    started = {"value": "triangles", "from": "settings"}
-    assert SE.settle(started) == {"by": "settings", "value": "triangles",
-                                  "words": "Elements: triangles, from your settings."}
-    assert SE.settle({"value": "quads", "from": "default"})["words"] == ""
-    assert SE.settle(None) == {"by": "default", "value": "quads", "words": ""}
-
-
 # ------------------------------------------------------------------ one field: settings < notes < the stage (STD-4)
 def test_the_settings_switch_alone_makes_triangles_from_your_settings():
     sec = MS.merge(MS.switched(MR.section("none"), "triangles"), MR.section("none"))
@@ -168,96 +118,7 @@ def test_the_notes_win_over_the_settings_switch():
     assert MS.elements_of(sec)["words"] == "Quads only, from your notes."
 
 
-def test_a_click_on_the_stage_wins_over_both():
-    tri = _notes("triangles only", [("triangles_only", "triangles only")])
-    merged = MS.merge(MS.switched(MR.section("none"), "triangles"), tri)
-    sec = MS.stage(merged, "quads")
-    assert MR.requirements_of(sec) is None                       # quad-dominant: the rules' own shell
-    assert MS.elements_of(sec)["words"] == "Quads, chosen on the stage."
-    assert any(w.startswith("Not applied: shell elements: triangles only") for w in MR.words(sec))
-    sec = MS.stage(MS.merge(MS.switched(MR.section("none"), "quads"), MR.section("none")), "triangles")
-    assert MR.requirements_of(sec)["kind"]["shell"] == "triangles"
-    assert MS.elements_of(sec)["words"] == "Triangles, chosen on the stage."
-
-
-def test_quads_on_the_stage_keeps_a_stricter_quads_only_from_the_notes():
-    quads = _notes("quads only", [("quads_only", "quads only")])
-    sec = MS.stage(quads, "quads")
-    assert MR.requirements_of(sec)["kind"]["shell"] == "quads"
-    assert MS.elements_of(sec)["words"] == "Quads only, from your notes."
-
-
-def test_no_pick_is_the_section_itself():
-    sec = MR.section("none")
-    assert MS.stage(sec, "") is sec and MS.stage(sec, None) is sec
-    assert MS.elements_of(sec)["words"] == "Quads, the default."
-
-
 # ------------------------------------------------------------------ a run makes and says it
-def _run(tmp_path, name: str, state: dict, monkeypatch, router=None):
-    pytest.importorskip("OCP.BRepPrimAPI")
-    pytest.importorskip("gmsh")
-    from tests import shell_fixtures as sf
-    from tests.unit.engines import test_shell_delivery as TSD
-
-    from meshpipeline.contracts import decision_cache
-    from meshpipeline.contracts import model_inference as llm
-    from meshpipeline.engines import shell_run
-
-    monkeypatch.setattr(decision_cache, "recorded_answer", lambda *a, **k: None)
-    if router is not None:
-        monkeypatch.setattr(llm, "_router", router)
-    ws = TSD._stage(sf.plate_with_hole(), tmp_path / name)
-    ok, _m, calls = TSD._drive(ws, monkeypatch, {"purpose": "structural", "fea_mesh_as": "shell", **state})
-    assert ok and calls == []
-    plan = json.loads((ws / "fea_plan.json").read_text())
-    return ws, shell_run.read(ws), plan
-
-
-def test_a_run_makes_triangles_from_the_settings_switch_and_quads_when_the_stage_says_so(tmp_path, monkeypatch):
-    _ws0, plain, plan0 = _run(tmp_path, "plain", {}, monkeypatch)
-    ws1, tri, plan1 = _run(tmp_path, "tri", {MS.STATE_KEY: _std("triangles")}, monkeypatch)
-    ws2, back, plan2 = _run(tmp_path, "back", {MS.STATE_KEY: _std("triangles"), MS.STAGE_KEY: "quads"}, monkeypatch)
-    assert plain["quads"] > 0 and tri["quads"] == 0 and tri["trias"] > plain["elements"]
-    assert plan0["words"][1] == "Quads, the default."
-    assert plan1["words"][1] == "Triangles, from your settings."
-    assert plan2["words"][1] == "Quads, chosen on the stage."
-    # the stage's Quads is today's shell, file for file
-    assert (back["elements"], back["quads"], back["trias"]) == (plain["elements"], plain["quads"], plain["trias"])
-    from tests import shell_fixtures as sf
-
-    # (SHMESH-140: the same mesh - its nodes within a hair of each other run to run, not the same bytes)
-    assert sf.mesh_files_differ(_ws0, ws2, ("shell.bdf", "shell_abaqus.inp", "shell.cdb", "shell.msh")) == []
-    # every deck says triangles: CTRIA3, CalculiX S3 (typed 3-node triangles, SHWRITE-new1), Abaqus S3, SHELL181
-    assert "$ Mesh only: 0 CQUAD4 and" in (ws1 / "shell.bdf").read_text()
-    assert "*ELEMENT, TYPE=S3" in (ws1 / "shell.inp").read_text()
-    assert "*ELEMENT, TYPE=S3" in (ws1 / "shell_abaqus.inp").read_text()
-    assert "SHELL181 triangles" in (ws1 / "shell.cdb").read_text()
-    from meshpipeline.engines.fea_results import results
-
-    res = results(ws1)
-    assert res["summary"].startswith("A mid-surface shell:") and "triangular plate elements" in res["summary"]
-    assert res["plan_words"][1] == "Triangles, from your settings."
-    # the S3 CalculiX carries is said with what it costs, and the result names it
-    assert any("quadratic triangles" in w for w in res["plan_words"]), res["plan_words"]
-    assert any(": S3 plates" in s["words"] for s in res["solvers"] if s["solver"] == "calculix"), res["solvers"]
-
-
-def test_a_run_takes_triangles_from_the_notes_over_the_settings(tmp_path, monkeypatch):
-    from tests.unit.engines.test_fea_requirements import _ToolRouter
-
-    from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest
-
-    router = _ToolRouter(ModelRoundResult(tool_calls=(ToolCallRequest(
-        id="call_abcdef123", name=MR.TOOL, arguments=_answer([("triangles_only", "use triangles for shells")])),)))
-    state = {MS.STATE_KEY: _std("quads", "Global size 10 mm"),
-             "user_notes": [{"id": "n1", "text": "use triangles for shells", "source": "chat"}]}
-    # the standard's text is read too: its kept reading stands in for the model
-    text = state[MS.STATE_KEY]["text"]
-    state[MS.STATE_KEY]["reading"] = {"key": MS.key_of(text), "arguments": _answer()}
-    _ws, rec, plan = _run(tmp_path, "notes", state, monkeypatch, router)
-    assert rec["quads"] == 0 and rec["trias"] > 0
-    assert plan["words"][1] == "Triangles, from your notes."
 
 
 # ------------------------------------------------------------------ the decks (SHWRITE-2) and the clean-up
@@ -337,17 +198,3 @@ def test_the_api_takes_only_quads_or_triangles():
     assert MeshingStandardIn(text="", shell_elements="triangles").shell_elements == "triangles"
     with pytest.raises(ValidationError):
         MeshingStandardIn(text="", shell_elements="tets")
-
-
-
-@pytest.mark.parametrize("line", ["Mostly quads; use triangles where they fit better.", "Quad-dominant, trias where "
-                                  "needed", "Use triangles where they fit better"])
-def test_a_saved_standard_that_prefers_quads_never_starts_the_stage_on_triangles(line):
-    """NOTE-28, the live report: a saved standard's "Mostly quads; use triangles where they fit better." started the
-    stage on Triangles and asked "Your settings say Triangles. Use Quads for this run?"."""
-    std = MS.snapshot(line, None, shell_elements="quads")
-    assert SE.start([], standard=std)["value"] == "quads"
-    view = SE.view({"mesh_as": "shell"}, [], standard=std)
-    assert view["value"] == "quads" and "say Triangles" not in " ".join(view.get("confirm", {}).values())
-    # said in the chat, the same
-    assert SE.start([{"role": "user", "content": line}], standard=_std("quads"))["value"] == "quads"

@@ -113,11 +113,10 @@ def test_restated_bars_have_not_drifted():
     from meshpipeline.engines.cfmesh import rescue
     from meshpipeline.engines.gmsh import driver as gmsh_driver
     from meshpipeline.engines.gmsh import face_quality as gmsh_fq
-    from meshpipeline.engines.vmtk import criteria as vmtk_criteria
     from meshpipeline.pipeline import engine_fallback
     assert gmsh_fq.SEVERE_NON_ORTHO_DEG == QL.NON_ORTHO_LIMIT
     assert gmsh_fq.HIGH_SKEW == QL.SKEWNESS_LIMIT
-    ceiling = {"gmsh driver": gmsh_driver.CFD_MAX_NON_ORTHO, "vmtk": vmtk_criteria.HARD_NON_ORTHO,
+    ceiling = {"gmsh driver": gmsh_driver.CFD_MAX_NON_ORTHO,
                "cfMesh rescue": rescue.HARD_NON_ORTHO, "engine fallback": engine_fallback.SOLVER_HARD_NON_ORTHO}
     assert set(ceiling.values()) == {QL.NON_ORTHO_SOLVER_CEILING}, ceiling
     from meshpipeline.engines.quality_criteria import criteria_for

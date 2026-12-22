@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.said_route import said_route
 
 from meshpipeline.application import card_rule as CR
 from meshpipeline.application import engineer_chat as EC
@@ -68,11 +69,9 @@ def _opus_row():
     gate), the job on it - the real engineer_chat.owns says Opus's part (at the plan step or after a run: applies)."""
     from tests.unit.agents.intake import kept_part
 
-    from meshpipeline.application import purpose_map as pm
-    row = kept_part.session(sid=uuid.UUID(SID), owner_id="u1", job_id="jobA", purpose="external_cfd",
+    row = kept_part.opus_session(sid=uuid.UUID(SID), owner_id="u1", job_id="jobA", purpose="external_cfd",
                             dimensionality="3D",
-                            messages=pm.with_route_set([{"role": "user", "content": "air round this car"}],
-                                                       "external_cfd"),
+                            messages=said_route([{"role": "user", "content": "air round this car"}], "external_cfd"),
                             intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}}})
     assert EC.owns(row) and EC.applies(row)
     return row
@@ -206,7 +205,7 @@ def test_a_run_whose_session_row_is_gone_and_whose_kind_is_opus_s_gets_no_kept_c
     _ended(tmp_path, _note("make the holes 1 mm", "m7"))
     job = _job()
     # the run's own payload: its upload, no purpose written - Opus's (wave 9 decision 3: unknown is Opus's)
-    job.dispatch_payload = {**job.dispatch_payload, "geometry": {"ref": KP.upload_ref()}}
+    job.dispatch_payload = {**job.dispatch_payload, "geometry": {"ref": KP.upload_ref("part.step")}}
     assert OR.owns(job.dispatch_payload)
     db, keep, asked, kept = _gone_row(monkeypatch, job)
     assert asyncio.run(FU.after_run("jobA", db_factory=db, keep=keep)) == {}
@@ -221,7 +220,7 @@ def test_a_kept_run_whose_session_row_is_gone_still_puts_its_card_up(tmp_path, m
     _ended(tmp_path, _note("finer at the rim", "m8"))
     job = _job()
     job.dispatch_payload = {**job.dispatch_payload, "geometry": {"ref": KP.upload_ref()},
-                            "purpose": "structural", "fea_mesh_as": "shell"}
+                            "purpose": "conjugate_heat_transfer"}
     assert not OR.owns(job.dispatch_payload)
     db, keep, asked, kept = _gone_row(monkeypatch, job)
     got = asyncio.run(FU.after_run("jobA", db_factory=db, keep=keep))
@@ -242,8 +241,7 @@ def test_a_run_recorded_as_opus_s_goes_to_opus_though_the_session_now_reads_kept
     job.dispatch_payload = {**job.dispatch_payload, "geometry": {"ref": KP.upload_ref()},
                             OR.RUN_OWNER: OR.OWNER_OPUS}
     assert OR.owns(job.dispatch_payload)
-    db, keep, asked, kept = _wired(monkeypatch, job, keys=["kR"])
-    KP.settle_a_shell(monkeypatch)                 # the stage settled a shell since: the row now reads kept
+    db, keep, asked, kept = _wired(monkeypatch, job, keys=["kR"])                 # the stage settled a shell since: the row now reads kept
     row = KP.session(sid=uuid.UUID(SID), owner_id="u1", job_id=None,
                      messages=KP.opus_off([{"role": "user", "content": "FEA of this sheet bracket as a shell"}]))
     KP.assert_kept(row)

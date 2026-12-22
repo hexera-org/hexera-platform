@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from test_standard_questionnaire import SID, OpusChat, World, _Model
+from tests.unit.said_route import said_route
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as msg
@@ -32,15 +33,12 @@ async def _world(monkeypatch, first: str, name: str) -> World:
     world.session.geometry_source = SimpleNamespace(id=world.session.geometry_source_id, owner_id="alice",
                                                     object_key=f"uploads/{name}", sha256="0" * 64, size_bytes=1000,
                                                     original_filename=name, suffix_hint="")
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     return world
 
 
 def _opus_sets(world, analysis: str, *, opus: bool = True) -> None:
     """Opus's set_route on the user's latest message, as api/v1/chat._route_set applies it."""
-    from meshpipeline.application import purpose_map as pm
-    world.session.messages = pm.with_route_set(world.session.messages, analysis, opus=opus)
+    world.session.messages = said_route(world.session.messages, analysis)
 
 
 def _plan_step(world) -> bool:
@@ -89,22 +87,3 @@ async def test_the_authority_reads_no_word_on_opus_part_before_the_plan_step(mon
         assert [m["role"] for m in world.session.messages[n:]] == ["user"], words
         assert not out.restage and "unit_question" not in (world.session.intake_gate or {}), words
         assert not _plan_step(world), words
-
-
-@pytest.mark.asyncio
-async def test_a_kept_route_shell_still_has_the_intake_rules_answer_before_the_plan_step(monkeypatch):
-    """An FEA shell has no Opus path yet: once Opus read the ask and said so (set_route, opus_meshes false), Opus is
-    never asked again, and the intake's own rules still answer a go."""
-    first = "FEA shell mesh of this panel"
-    world = await _world(monkeypatch, first, "panel.step")
-    opus = OpusChat(world, monkeypatch, reply="Opus answers.")
-    await world.say(first)
-    assert EC.owns(world.session) and len(opus.asked) == 1               # (the shell ask is Opus's to read first)
-    _opus_sets(world, "fea", opus=False)
-    opus.asked.clear()
-    assert not EC.owns(world.session)
-    n = len(world.session.messages)
-    out = await world.say("go")
-    said = [m["content"] for m in world.session.messages[n:] if m.get("role") == "assistant"]
-    assert opus.asked == [] and out is not None and out.reply and said, said
-    assert not world.dispatched

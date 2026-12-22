@@ -232,7 +232,7 @@ def geometry_flow_facts(session_id: str) -> dict:
     """THE SEAM to the geometry check: the stored check's facts ONCE THE NAMING HAS LANDED, else {}. The
     flow-kind authority's record (`facts["flow_kind"]`: kind, flow, best_guess, confidence, by, rule,
     reasons, question, input_kind, geometry) is rewritten at the naming with the user's first words and
-    the pictures (application/geometry_check._name_after_wait), so the scout's earlier record is never
+    the pictures (application/geometry_check._name), so the scout's earlier record is never
     the one asked about. A whole thermal model declares its regions (FLOW-5): nothing to ask."""
     try:
         from meshpipeline.application.geometry_check import read_check
@@ -361,10 +361,6 @@ def owned(messages: Iterable[Any]) -> bool:
     from meshpipeline.application.geometry_confirmation import fea_declared
 
     msgs = [m for m in messages or () if isinstance(m, dict)]
-    if pm.two_d_set(msgs):
-        # A 2D CASE OPUS HANDED OVER (set_route two_d, wave 4 decision 4): the questionnaire's plans are 3D, so the
-        # intake's own model sets the 2D case up (its dimensionality 2D, the 2D engines) - never a scripted 3D plan
-        return False
     if latest_declaration(msgs):
         return fea_declared(msgs) or repair_only(msgs)
     return not pm.reading_for(msgs).settled
@@ -436,17 +432,13 @@ def fea_submission(messages, *, engine: str, engine_params: dict) -> dict:
     load or material is stated; every face is a named group for the user's solver. The user's own
     specific words are quoted, so they are kept as notes word for word."""
     from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application.shell_check import KEPT_SOLID_PLAN, declared_kept_solid, declared_shell, shell_summary
 
     part = fea_part_words(messages)
     analysis = analysis_said(messages) or "static"
     label = pm.ANALYSIS_LABELS.get(analysis, "Static stress")
     soon = analysis not in pm.V1_ANALYSES
     what, where = _part_phrase(part, "the assembly" if part["bodies"] > 1 else "the part")
-    # NOTE-spec7: a shell of a solid part says, in one sentence, that what cannot be a shell stays solid and is named
-    kept = f" {KEPT_SOLID_PLAN}" if declared_kept_solid(messages) else ""
-    mesh = (f"The mesh is {shell_summary(messages)}.{kept}" if declared_shell(messages) else
-            "The mesh is a solid mesh of second-order 10-node elements (element_order 2) with every face kept as "
+    mesh = ("The mesh is a solid mesh of second-order 10-node elements (element_order 2) with every face kept as "
             "a named group.")
     analysis_words = (f"{label} analysis (coming soon - meshed as for static stress)" if soon
                       else f"{label.lower()} analysis")

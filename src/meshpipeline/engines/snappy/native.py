@@ -10,8 +10,10 @@ import re
 import shutil
 import subprocess
 import time as _time
+from dataclasses import replace
 from pathlib import Path
 
+from meshpipeline.engines.mesher_cores import cores
 from meshpipeline.engines.snappy.foam_exec import (
     _DEFAULT_BASHRC,
     _foam_env,
@@ -201,10 +203,6 @@ def _container_mem_bytes() -> int:
     return 0
 
 
-#: The most MPI ranks one snappy run takes: the biggest mesh VM's cores (contracts/mesh_machine,
-#: n2-highmem-64). The Cloud Run job's quota (8) sets its own count far below it. It was 12, which
-#: left 52 of a 64-core VM's cores idle on the very meshes that were sent there for their size.
-RANKS_MAX = 64
 #: TIME-tmp1, THE KEPT PASS: a snappyHexMesh run stopped by its time after it wrote its SNAPPED mesh (the castellated
 #: cells snapped to the wall, no layers yet) hands that mesh back - a real, body-fitted mesh, its missing layers a note -
 #: instead of nothing. The castellated mesh alone (a staircase wall) and blockMesh's background box are never kept.
@@ -235,8 +233,9 @@ def kept_snapped_phase(ws: Path, log_text: str, *, ranks: int) -> dict | None:
     return {"rule": RULE_KEPT_PASS, "phase": "snapped", "time": "constant", "cells": cells}
 
 
-def _rank_count(*, hard_max: int = RANKS_MAX, gib_per_rank: float = 3.0) -> int:
-    """How many MPI ranks this container can afford - bounded by MEMORY, not just CPU.
+def _rank_count(*, gib_per_rank: float = 3.0) -> int:
+    """How many MPI ranks this container runs: one on each real core it has (RUN-21, engines/mesher_cores), fewer when
+    its MEMORY holds fewer.
 
     Two bugs lived in the one-liner this replaces (`min(os.cpu_count() or 1, 12)`):
 
@@ -254,8 +253,9 @@ def _rank_count(*, hard_max: int = RANKS_MAX, gib_per_rank: float = 3.0) -> int:
     # so it comes from the job's configuration (its CPU quota, or a pinned value), never from
     # the host it lands on; memory may only lower it, and the stamp says when it did.
     from meshpipeline.engines import determinism as det
-    ranks, basis = det.snappy_ranks(_container_cpus(0) or None, _container_mem_bytes(),
-                                    hard_max=hard_max, gib_per_rank=gib_per_rank,
+    quota = _container_cpus(0) or None
+    ranks, basis = det.snappy_ranks(quota, _container_mem_bytes(), gib_per_rank=gib_per_rank,
+                                    hard_max=cores("snappy", quota or os.cpu_count() or 1),
                                     host_cpus=os.cpu_count())
     det.note_setting("snappy_ranks", ranks, basis)
     det.note_setting("snappy_decomposition", det.SNAPPY_DECOMPOSITION if ranks >= 2 else "serial")
@@ -302,9 +302,23 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     # after snapping and before the layer stage - and the driver re-plans the pass smaller
     oversize: list[dict] = []
 
+    # A COUNT ASKED (engines/snappy/count_case): the sizes are set by it, corrected with the cells snappyHexMesh makes.
+    # A build that goes on from a kept stage, or carries fixes, keeps the sizes of the build before it
+    from meshpipeline.engines.snappy import count_case as CC
+    from meshpipeline.engines.snappy import patch_names as PN
+
+    def _as_this_run_needs(case: Path) -> None:
+        """The case the count wrote again: its names and its layer record as this run set them before."""
+        PN.hide(case)
+        if "layered" in todo:
+            ST.write_fields(case, True)
+    count = None if start or plan else CC.drive(ws, written=_as_this_run_needs)
+
     def _brake_for(logname: str):
         if not logname.startswith("snappyHexMesh"):
             return None
+        if count is not None:
+            return count.watch(ws / logname)
         from meshpipeline.engines.size_brake import SizeBrake, case_budget, layer_counts_of
         from meshpipeline.engines.workspace_facts import read_flow_topology
         budget = case_budget(ws)
@@ -447,7 +461,6 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     # RUN-15 (engines/snappy/patch_names): a patch named like an OpenFOAM group (a body wall named `wall`) is meshed
     # under a private name - OpenFOAM erases a group that shares a patch's name, and snappyHexMesh's leak-path step
     # needs the group `wall` - and gets its own name back in _finish
-    from meshpipeline.engines.snappy import patch_names as PN
     if areas:
         (ws / "system" / "createPatchDict").unlink(missing_ok=True)
     PN.hide(ws)
@@ -508,21 +521,48 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     ST.write_format(ws, "binary")
     if "layered" in todo:
         ST.write_fields(ws, True)
-    if not start and not _sh("blockMesh", "blockMesh.log",
-                             expected=("constant/polyMesh/points",)).ok:
-        return _finish()
-    if not _sh("surfaceFeatureExtract", "surfaceFeatureExtract.log").ok:
-        return _finish()
+
+    def _background() -> ps.StageResult | None:
+        """The background grid, cut for the ranks: the stage that failed, else None."""
+        for cmd, log, expected in ((() if start else (("blockMesh", "blockMesh.log", ("constant/polyMesh/points",)),))
+                                   + ((("decomposePar -force", "decomposePar.log", ("processor0",)),) if nproc >= 2 and not start else ())):
+            s = _sh(cmd, log, expected=expected)
+            if not s.ok:
+                return s
+        return None
+
+    def _not_this_one() -> None:
+        """The cells just cut are another count's: what they left is gone, and nothing is judged on them."""
+        stages[:] = [replace(s, authoritative=False, timed_out=False) for s in stages]
+        for seen in (whole, stalled, oom):
+            seen.clear()
+        ST.drop(ws)
+        for d in [*ws.glob("processor*"), *(ws / s for s in ("1", "2", "3"))]:
+            shutil.rmtree(d, ignore_errors=True)
 
     if nproc >= 2:
         (ws / "system" / "decomposeParDict").write_text(
             _HDR.format(cls="dictionary", obj="decomposeParDict")
             + f"numberOfSubdomains {nproc}; method scotch;\n")
-        sm = None
-        dp = None if start else _sh("decomposePar -force", "decomposePar.log", expected=("processor0",))
-        timed_out = bool(dp and dp.timed_out)
-        if dp is None or dp.ok:
+    if not _sh("surfaceFeatureExtract", "surfaceFeatureExtract.log").ok:
+        return _finish()
+    if count is not None and count.look_first():
+        if _background() is None:
+            ST.flags(ws, castellate=True, snap=False, layers=False)
+            _sh(f"mpirun --allow-run-as-root --oversubscribe -np {nproc} snappyHexMesh -parallel" if nproc >= 2
+                else "snappyHexMesh", "firstLook.log", name="first_look", authoritative=False)
+        count.looked(ws / "firstLook.log")
+        _not_this_one()
+    while True:
+        bad, sm = _background(), None
+        if bad is None:
             sm = _snappy()
+        if count is None or not count.off_count:
+            break
+        count.set_again()
+        _not_this_one()
+    if nproc >= 2:
+        timed_out = bool(bad is not None and bad.timed_out)
         if sm is not None:
             timed_out = timed_out or sm.timed_out
             if sm.ok:
@@ -552,11 +592,9 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
         if not timed_out:                                   # keep the workspace / round-trip tar lean
             for pd in ws.glob("processor*"):                # (preserve processor dirs on timeout as evidence)
                 shutil.rmtree(pd, ignore_errors=True)
-    else:
-        sm = _snappy()
-        if sm.ok:
-            _merge_class_patches()
-            _close()
+    elif sm is not None and sm.ok:
+        _merge_class_patches()
+        _close()
 
     return _finish()
 

@@ -156,10 +156,10 @@ def test_submit_without_a_token_persists_nothing():
 
 def test_submit_with_a_matching_seeded_token_is_authorized_and_shows_canonical_summary():
     # the notes question was asked before; the user's answer is their note, kept as typed. The part is the kept 2D
-    # flow route's (Opus handed the 2D case on, kept_part.opus_off_2d), with its upload; the real check says so
+    # flow route's (Opus handed the 2D case on, kept_part.opus_off), with its upload; the real check says so
     from meshpipeline.pipeline.geometry_state import geometry_ref
     state = {"job_id": "j", "session_id": "s", "user_id": "u", "geometry": {"ref": kept_part.upload_ref()},
-             "messages": kept_part.opus_off_2d([{"role": "assistant", "content": un.QUESTION}, *_MSGS],
+             "messages": kept_part.opus_off([{"role": "assistant", "content": un.QUESTION}, *_MSGS],
                                                "internal_cfd")}
     assert not intake._opus_part(state, geometry_ref(state)), "the fixture is a part Opus owns"
     _token = _seed_gate(state, _CANON_2D)  # confirmed gmsh + token bound to _CANON_2D == _SUBMIT_2D's canonical

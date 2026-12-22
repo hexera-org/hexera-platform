@@ -6,8 +6,8 @@
 # Boundaries: geometry only, deterministic, no model call. It never touches a workspace that already holds a staged
 # CAD solid, and it writes only geometry.brep, RECORD_FILE and (when the surface was made to close) input.stl, the
 # upload's own surface kept as UPLOADED_STL.
-# Collaborates with: engines/fea_engineer.py (the engineer reads the triangle surface itself, as the chat did), engines/
-# fea_driver.drive (the shell routes read the solid), cad/surface_wrap.py (the wrap), cad/stl_io.py (the reading).
+# Collaborates with: engines/fea_engineer.py (the engineer reads the triangle surface itself, as the chat did),
+# cad/surface_wrap.py (the wrap), cad/stl_io.py (the reading).
 """A CLOSED TRIANGLE FILE IS A SOLID.
 
 Before this a structural run refused every triangle file ("export a STEP or IGES"): gmsh, the only FEA mesher, took a
@@ -604,9 +604,37 @@ def _stage(ws: Path, rec: dict[str, Any]) -> None:
         if not (ws / UPLOADED_STL).exists():
             surf.replace(ws / UPLOADED_STL)
         write_stl_binary(surf, xyz[f])
+    from meshpipeline.cad.piece_union import join
+    # (a few small or flat holes in a surface that is otherwise sound are mended below, in their own plane)
+    mended = mend_holes(xyz, f, diag=diag) if open_edges and not over else None
+    if mended is not None and edge_use(mended[1]) != (0, 0):
+        mended = None
+    one = join(xyz, f, diag=diag) if mended is None or len(np.unique(pieces(xyz, f)[0])) > 1 else None
+    if one is not None:
+        # (its points are the exact cuts, closer together than the file's own: welded as every reader after this welds)
+        p2, f2 = weld(one[0][one[1]])
+        if edge_use(f2) == (0, 0) and _signed_volume(p2, f2) > 0:
+            xyz, f, rec["joined"] = p2, f2, one[2]
+            open_edges, over, mended = 0, 0, None
+            did = one[2]
+            if did["joined"]:
+                words.append(f"Your triangle file is made of {did['pieces']} pieces and {did['joined']} of them run into "
+                             "each other. Those were joined into one solid along their real outer surface, with no "
+                             "change to the shape you see.")
+            if did["holes"]:
+                words.append(f"Your triangle file had {did['holes']} hole(s) in its surface (the largest "
+                             f"{did['largest_mm']:g} mm across). They were closed straight across, so the part is solid.")
+            if did["apart_mm"]:
+                words.append(f"Where pieces only touched along an edge they were drawn {did['apart_mm']:g} mm back from "
+                             "each other, so each closes on its own.")
+            if did["left_out"]:
+                words.append(f"{did['left_out']} loose scrap(s) of surface that enclose nothing were left out.")
+            if not (ws / UPLOADED_STL).exists():
+                surf.replace(ws / UPLOADED_STL)
+            write_stl_binary(surf, xyz[f])
+            rec["triangles"] = int(len(f))
     if open_edges or over:
-        mended = mend_holes(xyz, f, diag=diag) if not over else None
-        if mended is not None and edge_use(mended[1]) == (0, 0):
+        if mended is not None:
             xyz, f, rec["mended"] = mended
             words.append(f"Your triangle file had {mended[2]['holes']} hole(s) in its surface (the largest "
                          f"{mended[2]['largest_mm']:g} mm across). They were filled so the part closes"

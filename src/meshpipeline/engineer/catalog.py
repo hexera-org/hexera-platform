@@ -12,10 +12,11 @@ ENGINES: dict[str, dict[str, Any]] = {
         "name_user_reads": "gmsh",
         "purposes": ["fea"],
         "default_for": "fea",
-        "cells": "tetrahedra, linear or quadratic (10-node); hexahedra on parts made of blocks or sweeps",
+        "cells": "tetrahedra, linear or quadratic (10-node); hexahedra on parts made of blocks or sweeps; plate "
+                 "elements (quads and triangles) on the middle of a thin wall, alone or with solid parts (set_mesh_as)",
         "layers": "none (an FEA solid mesh has no boundary layers)",
         "speed": "fast: seconds to a few minutes for most parts",
-        "good_for": "structural FEA solids and bonded assemblies; follows the CAD faces exactly; any size anywhere, "
+        "good_for": "structural FEA: solids, thin sheets, a mix of both, and assemblies; follows the CAD faces exactly; any size anywhere, "
                     "graded sizes, element counts",
         "limits": "all-hexahedra only where the shape splits into blocks; quadratic elements are slower to solve",
     },
@@ -76,15 +77,6 @@ ENGINES: dict[str, dict[str, Any]] = {
         "good_for": "internal passages of any shape - housings, plenums, ducts - sized from the local passage width",
         "limits": "no far field (never round a body); one layer stack for the whole wall",
     },
-    "shell": {
-        "name_user_reads": "the shell mesher",
-        "purposes": ["fea"],
-        "cells": "mid-surface shell elements (quads and triangles) on thin-walled parts",
-        "layers": "none",
-        "speed": "medium",
-        "good_for": "thin sheet parts when the user asks for a shell or mid-surface mesh",
-        "limits": "only when the user asks for shells; solids stay solid otherwise. Their words go to it unchanged",
-    },
 }
 
 
@@ -104,10 +96,10 @@ def default_engine(purpose: str) -> str:
 
 
 def connected(routes: Mapping[str, Any]) -> set[str]:
-    """The engines a session can settle: its own routes, the shell hand-off, and the engines its routes say the run
+    """The engines a session can settle: its own routes, and the engines its routes say the run
     builds (`also_builds`: the CFD chat builds nothing, so a typed snappyHexMesh or cfMesh it settles is built by the
     run, engines/cfd_engineer)."""
-    out = set(routes) | {"shell"}
+    out = set(routes)
     for route in routes.values():
         out |= {str(e) for e in getattr(route, "also_builds", ()) or ()}
     return out

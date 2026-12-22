@@ -470,6 +470,9 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
                 if not len(mov):
                     continue
                 pcells = reg.cells_of_points(mov)
+                if not np.isin((m["owner"][f], m["neighbour"][f]), pcells).any():
+                    # (every corner of its own two cells is held: these points move neither, 22 Dec, a live fan's root)
+                    continue
                 patch = Patch(m, pcells, reg.faces_of_cells(pcells), cc)
                 L = X[patch.points]
                 at = int(np.searchsorted(patch.faces, f))

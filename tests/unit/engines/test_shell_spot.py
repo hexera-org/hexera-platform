@@ -109,6 +109,15 @@ def test_the_question_names_the_place_and_no_try_is_made_twice(tmp_path, monkeyp
     assert [r["fix"]["how"] for r in rows] == ["remesh", "give_up"]
 
 
+def test_what_a_fix_came_to_is_measured_on_the_finished_shell(monkeypatch):
+    mesh = _grid()
+    monkeypatch.setitem(S.STATE, "places", [("w1@1", "w1", (np.array([3.0, 3.0, 0.0]), 4.0)), ("w2@2", "w2", (np.array([90.0, 90.0, 0.0]), 4.0))])
+    monkeypatch.setitem(S.STATE, "tries", tries := [{"spot": "w1@1", "how": "remesh"}, {"spot": "w2@2", "how": "script"}])
+    S.measured(mesh)
+    assert tries[0]["measured"]["elements_there"] > 0 and tries[0]["measured"]["edge_mm_there"][1] == tries[0]["measured"]["edge_mm_elsewhere"]
+    assert tries[1]["measured"]["elements_there"] == 0 and "edge_mm_there" not in tries[1]["measured"]
+
+
 def test_an_answer_that_cannot_be_used_there_is_sent_back(tmp_path, monkeypatch):
     S.begin(tmp_path)
     asked = _answers(monkeypatch, {"how": "again", "by": "delaunay", "why": "w"}, {"how": "leave_out", "why": "w"})
@@ -150,6 +159,37 @@ def test_a_face_that_stops_the_mesher_is_asked_about_and_the_mesh_goes_on(sheet,
     assert len(asked) == 1
     assert "could not get past" in asked[0][0]["why"]
     assert [f["how"] for f in S.fixes()] == ["remesh"]
+
+
+@pytest.mark.parametrize("says", ["again", "give_up"])
+def test_a_face_the_quad_mesher_goes_round_on_is_opuss_to_say_and_never_ends_the_mesh(sheet, tmp_path, monkeypatch, says):  # noqa: F811, E501
+    from tests.unit.engines.test_shell_face_watch import surface_run
+
+    from meshpipeline.engines.gmsh import shell_quadqs as Q
+
+    real = Q._in_model_child
+
+    def child(gmsh, hold, hidden, factor, log, small, *rest):
+        # the largest face holds the quad mesher until it is meshed after it
+        big = max((t for _d, t in gmsh.model.getEntities(2)), key=lambda t: gmsh.model.occ.getMass(2, t))
+        if big not in small:
+            with open(log, "a") as fh:
+                fh.write(f"Info    : Meshing surface {big} (Plane, Packing of Parallelograms)\n")
+            while True:
+                pass
+        return real(gmsh, hold, hidden, factor, log, small, *rest)
+    monkeypatch.setattr(Q, "_in_model_child", child)
+    monkeypatch.setattr(Q, "FORK_IDLE_S", 6.0)                 # (a sound step here is silent for a second or two)
+    monkeypatch.setattr(Q, "STILL_X", 1.0)
+    monkeypatch.setattr(SA, "_quality_passes", lambda out, *a, **k: out)    # (not what this is about)
+    asked = _answers(monkeypatch, {"how": says, "why": "x", **({"by": "meshadapt"} if says == "again" else {})})
+    S.begin(tmp_path)
+    (tmp_path / "ws").mkdir()
+    rec = surface_run.run(tmp_path / "ws", sheet, mm_per_unit=1.0, thickness_mm=1.0, said_shell=True, source="bead.step")
+    assert rec["made"], rec.get("why")
+    spot = asked[0][0]
+    assert spot["stage"] == "faces" and spot["faces"] and spot["at_mm"] and Q.ROUND in spot["why"]
+    assert len(asked) == 1                                      # and it is not stopped at again
 
 
 def _plate(tmp: Path) -> Path:

@@ -197,6 +197,15 @@ def test_a_clean_solid_is_left_alone():
     assert dropped == 0 and fixed is solid
 
 
+def test_an_edge_no_coordinate_of_the_model_can_tell_is_dropped():
+    # (a spray can's nozzle had edges of 0.00002 mm, longer than their stated tolerance, 22 Dec; the slab's is 0.0045)
+    solid = _slab_with_a_degenerate_edge(tol=1e-7)
+    assert PREP.fix_solid(solid, 1e3)[1] == 0
+    fixed, dropped = PREP.fix_solid(solid, 1e5)
+    assert dropped >= 1 and PREP._degenerate(fixed, 1e5)[0] == 0
+    assert PREP._volume(fixed) == pytest.approx(PREP._volume(solid), rel=1e-3)
+
+
 def test_the_load_drops_degenerate_edges_and_keeps_names(g, tmp_path):
     from OCP.BRepTools import BRepTools
 
@@ -252,6 +261,7 @@ def test_an_assembly_that_cannot_be_meshed_together_is_built_again_part_by_part(
                            error="Exception: PLC Error: A segment and a facet intersect at point")
 
     monkeypatch.setattr(GmshFea, "_build_once", once)
+    monkeypatch.setattr(GmshFea, "_kernel_again", lambda _self, _dir, _id, _c, r, _s: r)    # (the last way: its own tests)
     r = GmshFea("x.step").build(tmp_path, "b1", [{"id": "S1", "op": "size", "where": ["all"], "size_mm": 2.0}])
     assert r.ok and calls == [False, True]
     assert any("each part volume-meshed on its own" in n for n in r.notes)
@@ -312,3 +322,30 @@ def test_a_failed_volume_mesh_goes_straight_to_the_parts_on_their_own(tmp_path, 
     monkeypatch.setattr(GmshFea, "_build_once", once)
     r = GmshFea("x.step").build(tmp_path, "b1", [{"id": "M1", "op": "small_features", "merge": True}])
     assert r.ok and seen == [(True, False), (True, True)]       # the merges kept: they were not the cause
+
+
+def test_a_fragment_that_loses_a_face_is_undone_though_its_volumes_add_up(g, tmp_path, monkeypatch):
+    """Two pipe bends and a channel's leg: the kernel's volumes added up and its check passed, the faces were lost."""
+    step = tmp_path / "bolted.step"
+    vols = _assembly(step)
+    real, calls = PREP._solids_in_triangles, []
+
+    def tube_loses_a_face(gm):                # (the first look is at the parts as drawn, the second at the fragment)
+        rows = real(gm)
+        calls.append(len(rows))
+        most = max(abs(r[0]) for r in rows)
+        return [(r[0], r[1], 0.3 * r[2] if len(calls) == 2 and abs(r[0]) == most else r[2], r[3]) for r in rows]
+
+    monkeypatch.setattr(PREP, "_solids_in_triangles", tube_loses_a_face)
+    loaded = GF.load(gmsh, str(step))
+    assert loaded["bonded"] is True and len(calls) == 3
+    (apart,) = loaded["apart"]
+    assert abs(gmsh.model.occ.getMass(3, apart) - max(vols.values())) < 1e-6 * vols["tube"]
+    assert all(n > 0 for n in _meshes().values())
+
+
+def test_sound_parts_and_their_fragment_are_never_called_broken(g, tmp_path):
+    step = tmp_path / "bolted.step"
+    _assembly(step)
+    loaded = GF.load(gmsh, str(step))
+    assert loaded["bonded"] is True and "apart" not in loaded and PREP._broken_pieces(gmsh) == set()

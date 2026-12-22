@@ -24,6 +24,7 @@ from types import SimpleNamespace
 
 import pytest
 from tests.unit.agents.intake import flow_steps as FS
+from tests.unit.said_route import said_route
 
 import meshpipeline.agents.intake.approval as ap
 from meshpipeline.agents.intake import flow
@@ -31,7 +32,6 @@ from meshpipeline.agents.intake import message as msg
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application import purpose_map as pm
-from meshpipeline.application import shell_check
 from meshpipeline.application.geometry_confirmation import (
     CONFIRMED_MARK,
     fea_confirmation_message,
@@ -236,7 +236,6 @@ def _key(engine_display: str) -> str:
 #: it (lead decision 10, 20 Dec)
 STEP_NAME = "bracket.step"
 #: the route Opus says it does not mesh, per kept route, and its one line saying so
-KEPT_ANALYSIS = {"shell": "fea", "2d": "cfd"}
 HANDED_OVER = "That is not a mesh I make here; the older route sets it up from your next message."
 
 
@@ -275,8 +274,7 @@ class World:
             size_bytes=1000, original_filename=STEP_NAME, suffix_hint="")
         self.kept, self.opus, self._monkeypatch = kept, None, monkeypatch
         if kept == "shell":
-            from meshpipeline.application import shell_check
-            monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+            pass
         if kept == "2d":
             model.dim = "2D"
         self.shown.append(("assistant", UPLOAD_ACKNOWLEDGEMENT))
@@ -376,7 +374,7 @@ class World:
             return None
         if handing_over:
             # Opus's set_route on that message: a mesh it does not make - the older route answers from the next one
-            self.session.messages = pm.with_route_set(self.session.messages, KEPT_ANALYSIS[self.kept], opus=False)
+            self.session.messages = list(self.session.messages)
             reply = (await self.opus.poll()).get("reply") or ""
             self.shown.append(("assistant", reply))
             return out
@@ -529,7 +527,6 @@ async def _opus_world(monkeypatch, script, *, reply="Opus answers.", turn=None, 
     from tests._geometry_support import source_ref
 
     from meshpipeline.application import geometry_materializer as GM
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     world = World(monkeypatch, _Model())
     world.opus = OpusChat(world, monkeypatch, turn, reply=reply)
     world.opus.proceed = plan          # (False: Opus answers with no plan yet - the plan follows the part check)
@@ -544,7 +541,7 @@ async def _opus_world(monkeypatch, script, *, reply="Opus answers.", turn=None, 
             await world.say(value)
             if not routed:
                 # Opus's set_route on the words that say what the mesh is for (api/v1/chat._route_set applies it)
-                world.session.messages = pm.with_route_set(world.session.messages, analysis)
+                world.session.messages = said_route(world.session.messages, analysis)
         else:
             await world.proceed_on_stage(value)
     assert EC.owns(world.session)
@@ -566,145 +563,6 @@ async def _run(monkeypatch, script, *, bad="", kept=""):
     return world
 
 
-# --------------------------------------------------------------------------------- the matrix ----
-
-#: THE KEPT FEA SHELL'S ASK, said first on the upload: Opus reads it and hands it over (KEPT_ANALYSIS) - every case below
-#: starts so; what the intake's rules then do, from the next message on, is what is locked here
-SHELL = "FEA shell mesh of this bracket"
-#: the stage's confirmation of the part it settled as a shell (shell_check.declaration_words, api/v1/geometry)
-SHELL_DECL = fea_confirmation_message(SimpleNamespace(
-    part="Bracket", bodies=1, fea_connection="", clean_summary="The geometry is clean.",
-    size_mm=[60.0, 50.0, 10.0], unit="mm", unit_fixed=False, fea_mesh_as="shell",
-    mesh_as_summary=shell_check.declaration_words({"mesh_as": "shell"})))
-REPAIR_SHELL_DECL = f"{SHELL_DECL} {REPAIR_SAID}"
-#: (the 3D flow cases and the cases whose first words set no route are not here: on a CAD upload those are Opus's from
-#: the upload on - tests/unit/agents/intake/test_older_routes_intake_before_plan.py and
-#: tests/unit/workspace/test_older_routes_chat_opus_turn.py lock that every such turn is Opus's - and no kept flow route is
-#: reached through this chat: the stage's confirmation writes the flow's purpose, and the part is Opus's again)
-CASES = {
-    # FEA shell (the kept route). RENDER FIRST (10 Dec): the analysis is never asked - static unless the words say
-    # another - so the plan follows the confirmation, and an analysis typed later is a change at the plan
-    "fea_standard": ([("say", SHELL), ("stage", SHELL_DECL), ("press", "")],
-                     "", [P, ANS, C, PL, ST]),
-    "fea_two_at_once": ([("say", "Static stress FEA of this bracket, as a shell"), ("stage", SHELL_DECL),
-                         ("press", "")], "", [P, ANS, C, PL, ST]),
-    "fea_typed_analysis": ([("say", "stress analysis of the shell"), ("stage", SHELL_DECL), ("press", "")],
-                           "", [P, ANS, C, PL, ST]),
-    "fea_off_script_at_analysis": ([("say", SHELL), ("stage", SHELL_DECL),
-                                    ("say", "what is the difference between modal and static?"),
-                                    ("say", "Buckling"), ("press", "")], "", [P, ANS, C, PL, ANS, PL, ST]),
-    "fea_off_script_at_plan": ([("say", SHELL), ("stage", SHELL_DECL),
-                                ("say", "what element type will it use?"), ("press", "")],
-                               # CHAT-llm3: the answer steers back in its own words, no plan line pasted
-                               "", [P, ANS, C, PL, ANS, ST]),
-    "fea_hedge_at_plan": ([("say", SHELL), ("stage", SHELL_DECL), ("say", "maybe"),
-                           ("press", "")], "", [P, ANS, C, PL, PL, ST]),
-    "fea_change_mind_analysis": ([("say", SHELL), ("stage", SHELL_DECL),
-                                  ("say", "make it buckling"), ("press", "")], "", [P, ANS, C, PL, PL, ST]),
-    "fea_coming_soon": ([("say", SHELL), ("stage", SHELL_DECL), ("say", "Fatigue (coming soon)"),
-                         ("press", "")], "", [P, ANS, C, PL, PL, ST]),
-    "fea_spec_pasted_early": ([("say", "FEA static stress of this shell. Spec: 2 mm elements near the 4 bolt holes, "
-                                       "5 kN on the tab"),
-                               ("stage", SHELL_DECL), ("press", "")], "", [P, ANS, C, PL, ST]),
-    # a message while the stage is drawn is the intake's hold line (Opus handed the part over on the first)
-    "fea_message_while_drawing": ([("say", SHELL), ("say", "hello?"), ("stage", SHELL_DECL),
-                                   ("press", "")], "", [P, ANS, S, C, PL, ST]),
-    "fea_analysis_with_words_model_asks_loads": (
-        [("say", SHELL), ("stage", SHELL_DECL), ("say", "static stress, it is bolted down at the base"),
-         ("press", "")], "fea_asks_loads", [P, ANS, C, PL, ANS, ST]),
-    "fea_model_asks_its_own_notes_question": (
-        [("say", SHELL), ("stage", SHELL_DECL), ("say", "static stress, it is bolted down at the base"),
-         ("press", "")], "own_notes_question", [P, ANS, C, PL, ANS, ST]),
-    "fea_model_says_nothing_at_plan": (
-        [("say", SHELL), ("stage", SHELL_DECL), ("say", "what element type will it use?"),
-         ("press", "")], "empty", [P, ANS, C, PL, PL, ST]),
-    "fea_model_says_nothing_at_analysis": (
-        [("say", SHELL), ("stage", SHELL_DECL), ("say", "what does modal mean?"),
-         ("press", "")], "empty", [P, ANS, C, PL, PL, ST]),
-    # "this solid, everything else a shell": shell + solid, the shell route's
-    "fea_said_by_the_model_words": ([("say", "I want this to be solid, everything else a shell"),
-                                     ("stage", SHELL_DECL), ("press", "")], "", [P, ANS, C, PL, ST]),
-    # "Repair CAD only" (CRS v5 beta): the plan follows the confirmation - no analysis asked, and no model turn
-    "repair_only_fea": ([("say", SHELL), ("stage", REPAIR_SHELL_DECL), ("press", "")], "", [P, ANS, C, PL, ST]),
-}
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(CASES))
-async def test_every_chat_follows_the_standard_questionnaire(monkeypatch, name):
-    script, bad, expected = CASES[name]
-    world = await _run(monkeypatch, script, bad=bad, kept="shell")
-    assert not EC.owns(world.session), "the kept route's chat was read as Opus's"
-    assert world.errors == []
-    # THE ORDER IS NEVER THE MODEL'S: a chat with no question in it never calls the model at all
-    if not any(flow.asks_something(v) for k, v in script if k == "say"):
-        assert world.model.calls == 0, (name, world.model.calls)
-    assert world.steps() == expected, (name, world.steps(), [m["content"][:90] for m in world.session.messages])
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(CASES))
-async def test_no_chat_shows_a_retired_line_the_stages_words_as_the_users_or_a_cfd_word_on_fea(monkeypatch, name):
-    script, bad, _ = CASES[name]
-    world = await _run(monkeypatch, script, bad=bad, kept="shell")
-    assistant = [t for r, t in world.shown if r == "assistant"]
-    # the old notes chat question and the old three-line confirmation are never said
-    assert not any(un.QUESTION in t or "before I mesh anything" in t or "Shall I proceed" in t for t in assistant)
-    # a button press is never drawn as the user's words
-    assert gh.CONTINUE_TEXT not in [t for r, t in world.shown if r == "user"]
-    if flow.route_of(world.session.messages) == flow.ROUTE_FEA:
-        # every line the APPLICATION wrote on an FEA chat speaks FEA (the model's own answers are checked by
-        # fea_wording; a declaration is the stage's card)
-        # (from the FEA stage on: a chat that came from CFD said CFD words while it was CFD)
-        read = FS.read_messages(world.session.messages)
-        start = max((i for i, (_m, st_) in enumerate(read) if C in st_), default=0)
-        for got, steps in read[start:]:
-            # (the purpose questions come before any route: they name both)
-            if got.get("role") == "assistant" and not {ANS, C, P, PC} & set(steps):
-                assert not CFD_WORDS.search(str(got["content"])), got["content"]
-
-
-@pytest.mark.asyncio
-async def test_the_fea_plan_is_the_applications_when_the_answer_leaves_nothing_to_read(monkeypatch):
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL)], kept="shell")
-    # RENDER FIRST: the stage's Proceed gets the plan without a model and without a question - static stress, the
-    # analysis nobody named
-    assert world.model.calls == 0
-    assert world.session.messages[-1]["content"] == ap.PROCEED_ASK
-    assert world.session.purpose == "structural" and world.session.mesh_engine
-    assert "static" in world.session.request_txt.lower()
-    assert ap.is_live(world.session.intake_gate.get("approval"))
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("said,decl", [("check this shell part for stress", REPAIR_SHELL_DECL)])
-async def test_a_repair_only_plan_is_a_repair_plan_and_asks_nothing_a_mesh_needs(monkeypatch, said, decl):
-    from meshpipeline.application.intake_brief import build_brief
-
-    # (RENDER FIRST: words that say nothing of the simulation are answered by the intake's model, not a fixed
-    # question - so the opening here says which path, and the plan after the stage still needs no model)
-    world = await _run(monkeypatch, [("say", said), ("stage", decl)], kept="shell")
-    assert world.model.calls == 0
-    payload = world.session.intake_gate["approval"]["payload"]
-    assert payload["repair_goal"] == "standalone"
-    assert "No mesh is made" in world.session.request_txt and world.session.intake_patches in ([], None)
-    # nothing after the confirmation asks about flow, openings, labels or the analysis
-    msgs = world.session.messages
-    at = [FS.step_of(m["content"]) for m in msgs].index((C,))
-    after = [str(m["content"]) for m in msgs[at + 1:] if m.get("role") == "assistant"]
-    # ...and the plan's own line asks for no mesh requirements: it is the repair's
-    assert after == [ap.REPAIR_PROCEED_ASK], after
-    assert "mesh" not in ap.REPAIR_PROCEED_ASK.lower()
-    assert FS.step_of(ap.REPAIR_PROCEED_ASK) == (PL,)
-    assert flow.plan_line(msgs) == ap.REPAIR_PROCEED_ASK and flow.plan_line() == ap.PROCEED_ASK
-    # the card is a repair plan: what we check, what we may change, when a change waits, what you get
-    brief = build_brief(world.session)
-    assert brief["repair_goal"] == "standalone"
-    assert [r["label"] for r in brief["repair_plan"]] == ["What we'll check", "What we may change", "Review",
-                                                          "You get"]
-    assert "0.1 mm" in brief["repair_plan"][2]["text"]
-
-
 def test_a_repair_only_run_is_accepted_in_the_repairs_own_words():
     said = ap.accepted_line("part.step", "j-1", {"goal": "standalone"})
     assert said == "We'll repair your CAD and give you a fixed STEP file. File: part.step." and "j-1" not in said
@@ -724,52 +582,6 @@ def test_the_repair_plan_says_when_a_change_waits_and_follows_the_auto_accept_ch
     assert auto_accept_of(SimpleNamespace(messages=[{"role": "assistant", "content": REPAIR_INTERNAL_DECL}])) is False
 
 
-@pytest.mark.asyncio
-async def test_a_changed_analysis_is_the_one_the_new_plan_carries(monkeypatch):
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL), ("say", "Static stress"),
-                                     ("say", "make it buckling")], kept="shell")
-    assert world.session.domain == "Bracket Buckling FEA"
-    assert "buckling analysis" in world.session.request_txt
-    assert world.session.messages[-1]["content"].startswith("Changed from the last summary")
-    # CFDREQ-37: the typed analysis is said back before the plan line (the code's sentence: no model here)
-    assert "\n\nOkay, a buckling analysis.\n\n" + ap.PROCEED_ASK in world.session.messages[-1]["content"]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("script,open_step,buttons,plan", [
-    # RENDER FIRST: an FEA part's plan follows its stage at once - no analysis question in between
-    ([("say", SHELL), ("stage", SHELL_DECL)], PL, False, True),
-    ([("say", "FEA modal analysis of this shell"), ("stage", SHELL_DECL)], PL, False, True),
-])
-async def test_a_reload_mid_intake_serves_the_conversation_and_its_open_step(monkeypatch, script, open_step, buttons,
-                                                                            plan):
-    # the page restores an unfinished conversation from the history: its messages, the open step's
-    # buttons, and the plan card when a plan stands (apps/console/public/static/js/main.js openSession, one drawing path)
-    from meshpipeline.api.v1 import chat as chatmod
-    world = await _run(monkeypatch, script, kept="shell")
-    assert not EC.owns(world.session)
-    history = await chatmod.get_chat_history(SID, owner_id="alice", organization_id="")
-    assert FS.steps(history["messages"])[-1] == open_step
-    assert bool(history["choices"]) is buttons
-    assert (history["brief"] or {}).get("proceed_ask") == (ap.PROCEED_ASK if plan else None)
-    assert history["job_id"] is None
-
-
-@pytest.mark.asyncio
-async def test_a_repair_only_plan_cards_proceed_line_is_the_one_the_chat_said(monkeypatch):
-    # the console finds the plan line in the chat by the card's proceed_ask (apps/console/public/static/js/render/stage.js): both are the
-    # repair's, and a yes or a hedge at the plan is answered with it too
-    from meshpipeline.agents.intake import message as msgmod
-    from meshpipeline.api.v1 import chat as chatmod
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", REPAIR_SHELL_DECL)], kept="shell")
-    history = await chatmod.get_chat_history(SID, owner_id="alice", organization_id="")
-    assert (history["brief"] or {}).get("proceed_ask") == ap.REPAIR_PROCEED_ASK
-    assert world.session.messages[-1]["content"] == ap.REPAIR_PROCEED_ASK
-    assert msgmod._plan_line(world.session.messages) == ap.REPAIR_PROCEED_ASK
-    assert ap.ends_with_proceed_ask("Changed: x.\n\n" + ap.REPAIR_PROCEED_ASK)
-    assert ap.ends_with_proceed_ask(ap.PROCEED_ASK) and not ap.ends_with_proceed_ask("Proceed?")
-
-
 def test_the_plan_line_follows_a_goal_changed_in_the_chat_like_the_card_does():
     # the card reads the submitted plan's repair_goal before the stage's (intake_brief.repair_goal_of): so does the line
     repair_stage = [{"role": "assistant", "content": REPAIR_INTERNAL_DECL}]
@@ -778,16 +590,6 @@ def test_the_plan_line_follows_a_goal_changed_in_the_chat_like_the_card_does():
     assert flow.plan_line(repair_stage, {"repair_goal": "meshing"}) == ap.PROCEED_ASK
     assert flow.plan_line(repair_stage, {}) == ap.REPAIR_PROCEED_ASK
     assert flow.plan_line(mesh_stage, None) == ap.PROCEED_ASK
-
-
-@pytest.mark.asyncio
-async def test_a_spec_pasted_early_is_kept_word_for_word_on_the_plan(monkeypatch):
-    first = "FEA shell mesh. Spec: 2 mm elements near the 4 bolt holes, 5 kN on the tab"
-    spec = "Static stress. Spec: 2 mm elements near the 4 bolt holes, 5 kN on the tab"
-    # (the first message is Opus's to read, as every first message on an upload: the spec said on the kept route is
-    # the next one)
-    world = await _run(monkeypatch, [("say", first), ("say", spec), ("stage", SHELL_DECL)], kept="shell")
-    assert [n["text"] for n in un.clean(world.session.user_notes)][-1:] == [spec]
 
 
 @pytest.mark.asyncio
@@ -822,20 +624,13 @@ async def test_the_plan_card_carries_its_proceed_and_the_history_never_shows_the
     assert history["card"]["kind"] == "plan" and history["card"]["button"] == "Proceed"
 
 
-@pytest.mark.asyncio
-async def test_the_stage_turn_needs_no_model_so_a_model_failure_cannot_silence_it(monkeypatch):
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL)], bad="fails", kept="shell")
-    assert world.errors == [] and FS.steps(world.session.messages) == [P, ANS, C, PL]
-
-
 def test_the_stage_turn_is_the_applications_in_every_reader():
     assert un.system_written(gh.CONTINUE_TEXT) and gh.CONTINUE_TEXT in un.SYSTEM_TURNS
     assert flow.plain_step_answer(gh.CONTINUE_TEXT)
 
 
 def test_every_application_step_has_one_fixed_line():
-    assert gh.WAIT_REPLY == gh.HOLD_REPLY == gh.FEA_WAIT_REPLY
-    assert gh.HOLD_REPLY.endswith(pm.FEA_HOLD)
+    assert gh.WAIT_REPLY == gh.HOLD_REPLY
     assert FS.step_of(ap.PROCEED_ASK) == (PL,)
     assert FS.step_of("Changed from the last summary: analysis.\n\n" + ap.PROCEED_ASK) == (PL,)
     assert FS.step_of("A short answer.\n\n" + pm.ANALYSIS_QUESTION) == (ANS, A)

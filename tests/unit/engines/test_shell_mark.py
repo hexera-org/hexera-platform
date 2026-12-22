@@ -1,5 +1,4 @@
 # Responsibility: Prove a mark on a finished shell changes the mesh at the mark, the way asked, and nowhere else (docs/RULES.md VER-shmark1..4): asks sized from what stood there, the finished plan kept, the change made on the finished mesh, and the facts counted.
-import json
 
 import numpy as np
 from tests.unit.engines.test_shell_region_tools import _plate, _round_hole_plate
@@ -88,19 +87,6 @@ def test_only_mark_asks_go_the_local_route_and_every_other_says_why():
     assert SM.local_reasons({"marks": [], "other_notes": 0})
 
 
-def test_the_marks_are_kept_for_the_shell_run_and_counted_one_per_mark_or_note(tmp_path):
-    notes = [{"text": "finer here", "change_of": "J1",
-              "mark": {"ordinal": 1, "center_m": [0, 0, 0], "radius_m": 0.004, "ask": {"kind": "finer"}}},
-             {"text": "coarser here", "change_of": "J1",
-              "mark": {"ordinal": 2, "center_m": [0.1, 0, 0], "radius_m": 0.004, "ask": {"kind": "coarser"}}},
-             {"text": "the first run's note"}]
-    got = SM.write_marks(tmp_path, notes)
-    assert got["job"] == "J1" and len(got["marks"]) == 2 and got["other_notes"] == 0
-    assert SM.marks_in(tmp_path) == json.loads((tmp_path / SM.MARKS_FILE).read_text())
-    assert SM.asked_count(got) == 2
-    assert SM.write_marks(tmp_path, [{"text": "no change"}]) is None and not (tmp_path / SM.MARKS_FILE).exists()
-
-
 def test_the_graded_size_is_the_edge_spacing_at_the_edge_and_the_target_inside():
     expr = RT.graded_size_expr(1.0, [([(0.0, 0.0)], 4.0)], 1.5)
     assert "4" in expr and "1" in expr and "0.5" in expr
@@ -137,19 +123,6 @@ def test_a_spot_asked_coarser_is_redone_on_the_finished_mesh_with_the_rest_froze
     assert after > 1.3 * before
     assert fx["changed_outside"] == 0 and fx["rest_kept"]
     assert fx["asked"] == 1
-
-
-def test_a_rebuild_is_never_said_to_keep_the_rest_and_rows_get_the_measured_sizes():
-    a = _plate(8, 8, tri_block=((0, 0), (0, 0)))
-    b = _plate(8, 8, tri_block=((2, 4), (2, 4)))
-    change = {"marks": [_mark("finer", centre=(3.0, 3.0, 0.0), r_mm=1.5)], "other_notes": 0}
-    fx = SM.facts(a, b, change, route="rebuild", why="a note speaks of the whole part")
-    assert fx["rest_kept"] is False and fx["route"] == "rebuild"
-    rows = SM.rows_with_facts([{"ordinal": 1, "kind": "finer", "status": "partly"},
-                               {"ordinal": 1, "kind": "finer", "status": "partly"}], fx)
-    assert len(rows) == 1
-    assert rows[0]["measured"][0]["what"] == "element size at the mark"
-    assert rows[0]["facts"]["rest_kept"] is False
 
 
 def test_a_hole_asked_finer_is_laid_in_rings_and_rows_with_no_more_triangles():
@@ -221,39 +194,6 @@ def test_a_spot_size_field_at_negative_coordinates_is_read_by_gmsh():
 
 
 # VER-shmark6: told as far as it got, never "done" for no change, rows never skewed or one way only
-
-def test_a_mark_that_got_less_far_than_asked_is_told_partly_with_how_far():
-    fx = {"route": "local", "changed_outside": 0, "elements": [10, 9], "rest_kept": True,
-          "marks": [{"ordinal": 1, "kind": "coarser", "size_mm": [1.0, 1.5]}],
-          "marks_done": [{"ordinal": 1, "kind": "coarser", "size_mm": 2.0, "asked_mm": 2.0, "measured_mm": 1.0}]}
-    row = SM.rows_with_facts([{"ordinal": 1, "kind": "coarser", "status": "done"}], fx)[0]
-    assert row["status"] == "partly"
-    assert "about 1.5 times coarser" in row["said"] and "too small" in row["said"]
-    # (got there: done, nothing added)
-    fx["marks"][0]["size_mm"] = [1.0, 1.9]
-    assert SM.rows_with_facts([{"ordinal": 1, "kind": "coarser", "status": "done"}], fx)[0]["status"] == "done"
-    # (held back by the surface's curve: said so)
-    assert "curves" in SM.short_words("coarser", 1.0, 1.3, 2.0, curve=True)
-    # (a hole's ask read from its rim spacing, not the size measured round the mark)
-    assert SM.short_words("finer", 1.64, 0.78, 0.62, base=1.24) == ""
-
-
-def test_better_quality_that_changed_nothing_is_never_told_done():
-    words = SM.quality_kept_words(3, 1, True)
-    assert words.startswith("Nothing was changed") and "3 triangles" in words and "wider marked area" in words
-    # a plain fact on the kept route, never an ask to type (re-audit 8 fea D16)
-    assert "asking" not in words and "try " not in words
-    fx = {"route": "local", "changed_outside": 0, "elements": [10, 10], "rest_kept": True,
-          "marks": [{"ordinal": 1, "kind": "quality", "size_mm": [1.0, 1.0]}],
-          "marks_done": [{"ordinal": 1, "kind": "quality", "how": "kept", "unchanged": True, "note": words}]}
-    row = SM.rows_with_facts([{"ordinal": 1, "kind": "quality", "status": "done"}], fx)[0]
-    assert row["status"] == "not_done" and row["said"] == words
-    # (only smoothed: partly, said so)
-    fx["marks_done"] = [{"ordinal": 1, "kind": "quality", "how": "evened out", "badness": [21.4, 18.2]}]
-    row = SM.rows_with_facts([{"ordinal": 1, "kind": "quality", "status": "done"}], fx)[0]
-    assert row["status"] == "partly" and row["said"].startswith("Only smoothed") and "21 -> 18" in row["said"]
-    assert "asking" not in row["said"] and "is what could change more" in row["said"]
-
 
 def test_rows_more_skewed_than_the_mesh_allows_are_not_kept():
     import dataclasses

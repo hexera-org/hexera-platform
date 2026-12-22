@@ -192,7 +192,7 @@ def _hz(v: Any) -> float | None:
 ACTIONS: dict[str, dict[str, Any]] = {
     # the built-in kinds: the reader's own branches read them (agents/intake/model_spec_reader.rules_read)
     "treatment": {"field": "bodies.<id>.treatment", "target": "body", "hint": None,
-                  "hook": "engines/body_treatment.run (shell route), fea_driver.mesh_as_of (route choice)"},
+                  "hook": "engines/body_treatment.run"},
     "material": {"field": "bodies.<id>.material", "target": "body", "hint": None, "hook": "deck writer: MAT1"},
     "thickness": {"field": "bodies.<id>.thickness_mm", "target": "body", "hint": None,
                   "hook": "engines/body_treatment.apply_thickness (shell wall)"},
@@ -201,7 +201,7 @@ ACTIONS: dict[str, dict[str, Any]] = {
     "size": {"field": "bodies.<id>.size_mm | faces.<id>.size_mm", "target": "body | face", "hint": None,
              "hook": "engines/fea_driver.spec_sizes (FEA part sizes)"},
     "shell_elements": {"field": "shell_elements", "target": "model", "hint": None,
-                       "hook": "pipeline_run -> fea_shell_elements (shell mesher)"},
+                       "hook": "engines/shell_run"},
     "connections": {"field": "connections", "target": "model", "hint": None, "hook": "deck writer: CBUSH / RBE2 / MPC"},
     "constraints": {"field": "constraints", "target": "feature | body | face", "hint": None,
                     "hook": "deck writer: SPC (+ RBE2 to a centre node)"},

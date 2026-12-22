@@ -176,8 +176,12 @@ def test_skewness_and_non_orthogonality_are_said_not_gated():
     other = said + ["Number of regions: 2 The mesh has multiple regions which are not connected by any face."]
     assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_skewness": 7.0,
                                            "checkmesh_failed": other}})[0]["measured"] == 1
-    # the platform verdict's solver-safe non-orthogonality (85 degrees) is gated here as there
-    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 87.0}})[0]["floor"] == 85.0
+    # past the 85 degrees a solver's correction holds to: worked on and said first, never a reason to keep the mesh (live fan, 22 Dec)
+    from meshpipeline.engineer import ready_mesh as RM
+    (row,) = CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 86.8314}})
+    assert row["floor"] == 85.0 and row["measured"] == 86.8 and row[RM.SAID_ONLY] is True
+    assert RM.ready({"ok": True, "mesh_path": "m", "final_check": [row]})
+    assert not RM.ready({"ok": True, "mesh_path": "m", "final_check": CE.final_check({}, {"quality": balanced})})
 
 
 def test_the_delivered_case_is_laid_in_the_run_as_the_hex_cores_and_read_as_the_engineers(tmp_path):
@@ -257,9 +261,7 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     written only off Opus's parts, and whose part it is is engineer_chat.owns - the one check - read on the turn's
     state, before the plan step and at it."""
     from meshpipeline.agents.intake.agent import _opus_part
-    from meshpipeline.application import shell_check
 
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
 
     def st(purpose, *, plan=False):
         return {"session_id": "s1", "purpose": purpose, "dimensionality": "3D", "messages": [],
@@ -293,9 +295,6 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     turn = {"job_id": "j", "session_id": "s1", "user_id": "u", "messages": words,
             "geometry": {"ref": kept_part.upload_ref("car.step")}}
     assert _opus_part(turn, geometry_ref(turn)) and not flow.owned(words)
-
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
-    assert not _opus_part(st("structural"), ref("panel.step"))                   # nor a shell
 
 
 def test_the_staged_cad_keeps_its_own_unit_and_the_run_reads_it(tmp_path):

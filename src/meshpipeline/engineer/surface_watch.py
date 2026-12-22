@@ -31,12 +31,30 @@ import time
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.engines.mesher_log import END_2D_LINE, START_2D_LINE, SURFACE_LINE
+from meshpipeline.engines.mesher_log import (
+    POINTS_TRIED,
+    STOP_MULTIPLE,
+    SURFACE_LINE,
+    SURFACES_DONE,
+    SURFACES_START,
+    VOLUME_DONE,
+    VOLUME_START,
+)
 
-#: how long one surface may keep gmsh's log quiet before it is judged stuck. Measured 21 Dec on the pinned FEA FIND
-#: baseline: the WHOLE surface stage ("Done meshing 2D (Wall ...)") took at most 25.5 s over 211 builds that reached
-#: it, so 300 s on one surface is past 10x the slowest whole surface stage seen
+#: how long one surface may go with nothing moving, neither gmsh's log nor its memory, before it is judged stuck. Measured
+#: 21 Dec on the pinned FEA FIND baseline: the WHOLE surface stage ("Done meshing 2D (Wall ...)") took at most 25.5 s over
+#: 211 builds that reached it, so 300 s on one surface is past 10x the slowest whole surface stage seen
 SURFACE_QUIET_S = 300.0
+#: gmsh writes no line while it fills one face, however long (22 Dec: a plate of one face, 1,000 mm at 0.35 mm, still
+#: going at 495 s), but every point it adds is kept: memory that grew by this share since it last moved is movement (that
+#: plate never went 15 s without). Then it swaps and smooths what it made, and nothing grows: 190 s after 95 s of growing
+#: by MeshAdapt, over 150 s after 345 s by Delaunay. So a face that grew that long is given that much longer, by the
+#: multiple of its own pace every other stage is stopped at (engines/mesher_log.STOP_MULTIPLE)
+GROWS = 0.01
+#: Delaunay getting nowhere: over this many points tried, fewer than this share stayed. Measured 22 Dec over every build
+#: log of the hunt: the slowest that finished kept 6% of any 100,000 in a row, the ones that never ended 0.3%
+NOWHERE_TRIED = 200_000
+NOWHERE_SHARE = 0.02
 #: the most rebuilds the ladder gives one build
 MAX_REBUILDS = 3
 STEPS = ("refine", "algorithm", "compound")
@@ -61,16 +79,33 @@ class SurfaceWatch:
         self.in_2d = False
         self.started: list[tuple[int, str]] = []
         self.last = time.monotonic() if now is None else now
+        #: the mesher's process, and the memory it held (MB) when it last moved
+        self.pid: int | None = None
+        self.held = 0.0
+        #: when the log last had a new line
+        self.lined = self.last
         #: the quiet surfaces, as (tag, algorithm name), once the watch has fired
         self.fired: list[tuple[int, str]] = []
         self.quiet_for = 0.0
+        self.volume_began: float | None = None
+        #: (points tried, points that stayed), as Delaunay counts them; whether it got nowhere
+        self.tried: list[tuple[int, int]] = []
+        self.nowhere = False
 
     def line(self, text: str, now: float) -> None:
-        self.last = now
-        if END_2D_LINE.search(text):
+        self.last, self.lined, self.held = now, now, 0.0
+        if VOLUME_START.search(text):
+            self.volume_began, self.tried = now, []
+        if VOLUME_DONE.search(text):
+            self.volume_began = None
+        m = POINTS_TRIED.search(text)
+        if m:
+            self._count(int(m.group(1)), int(m.group(2)))
+            return
+        if SURFACES_DONE.search(text):
             self.in_2d = False
             return
-        if START_2D_LINE.search(text):
+        if SURFACES_START.search(text):
             self.in_2d = True
         m = SURFACE_LINE.search(text)
         if m:
@@ -78,6 +113,16 @@ class SurfaceWatch:
             alg = m.group(2).split(",")[-1].strip()
             tag = int(m.group(1))
             self.started = [s for s in self.started if s[0] != tag] + [(tag, alg)]
+
+    def _count(self, tried: int, stayed: int) -> None:
+        if self.tried and tried <= self.tried[-1][0]:
+            self.tried = []                      # (another volume)
+        self.tried.append((tried, stayed))
+        while len(self.tried) > 1 and tried - self.tried[1][0] >= NOWHERE_TRIED:
+            self.tried.pop(0)
+        t0, s0 = self.tried[0]
+        if tried - t0 >= NOWHERE_TRIED and stayed - s0 < NOWHERE_SHARE * (tried - t0):
+            self.nowhere = True
 
     def poll(self, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now
@@ -94,17 +139,49 @@ class SurfaceWatch:
                 *lines, self.buf = self.buf.split("\n")
                 for ln in lines:
                     self.line(ln, now)
+        self.memory(_held_mb(self.pid), now)
+
+    def memory(self, mb: float, now: float) -> None:
+        """What the mesher holds now: grown by GROWS since the last movement, it is still filling its surface."""
+        if not self.held:
+            self.held = mb
+        elif mb > self.held * (1.0 + GROWS):
+            self.held, self.last = mb, now
+
+    def past_limit(self, now: float | None = None) -> bool:
+        """Whether gmsh's Delaunay throws away nearly every point it tries, however busy its log; records it. (Nothing
+        that moves is stopped by a clock: HXT improved one volume for 15 minutes, its counts going up and down, and then
+        delivered it - 22 Dec, 350,286 elements.)"""
+        now = time.monotonic() if now is None else now
+        if self.nowhere:
+            self.fired = [(0, "its volume")]
+            self.quiet_for = round(now - (self.volume_began if self.volume_began is not None else now), 1)
+        return self.nowhere
 
     def due(self, now: float | None = None) -> bool:
-        """Whether a surface has kept the log quiet past quiet_s (and so the build should be stopped); records which."""
+        """Whether nothing has moved on a surface past quiet_s, and past STOP_MULTIPLE times as long as it took to fill
+        it (and so the build should be stopped); records which."""
         now = time.monotonic() if now is None else now
         if self.fired:
             return True
-        if not self.in_2d or not self.started or now - self.last < self.quiet_s:
+        if self.past_limit(now):
+            return True
+        if not self.in_2d or not self.started or now - self.last < max(self.quiet_s, STOP_MULTIPLE * (self.last - self.lined)):
             return False
         self.fired = list(self.started[-self.threads:])
         self.quiet_for = round(now - self.last, 1)
         return True
+
+
+def _held_mb(pid: int | None) -> float:
+    """The memory a process holds (MB), 0 when it cannot be read (no such process, no /proc)."""
+    if pid is None:
+        return 0.0
+    try:
+        with open(f"/proc/{pid}/status", encoding="ascii", errors="replace") as fh:
+            return next((float(ln.split()[1]) / 1024.0 for ln in fh if ln.startswith("VmRSS:")), 0.0)
+    except (OSError, ValueError, IndexError):
+        return 0.0
 
 
 class _Pace:
@@ -132,11 +209,17 @@ class WatchedReader:
         self.watch = watch
         self.floor_s = float(floor_s)
         self.pace = _Pace(self)
+        #: the mesher's process, told by routes/base.run_watched once it runs
+        self.pid: int | None = None
 
     def poll(self, now: float | None = None) -> Any:
         now = time.monotonic() if now is None else now
+        self.watch.pid = self.pid
         self.watch.poll(now)
         return self.inner.poll(now)
+
+    def past_limit(self, now: float | None = None) -> bool:
+        return self.watch.past_limit(now)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.inner, name)

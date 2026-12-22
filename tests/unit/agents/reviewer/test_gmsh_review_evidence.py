@@ -10,6 +10,7 @@ import re
 
 import pytest
 from tests.execution_publisher_double import RecordingExecutionPublisher
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.deterministic_evidence import collect_deterministic_evidence
@@ -49,7 +50,7 @@ _TARGETS = tuple(
                      required=False)
     for tid in ("group:2:1", "group:2:2", "group:2:3", "group:3:1"))
 
-_PURPOSE = "internal_cfd"
+_PURPOSE = "conjugate_heat_transfer"
 
 
 def _plan():
@@ -234,7 +235,7 @@ def _drive(reviewer, monkeypatch, tmp_path):
         # the older reviewer judges only a kept route's run - a 2D flow, read as kept by the real gate (never a forged
         # owner): on Opus's run (a typed gmsh 3D flow too) a mesh Opus did not build is recorded as not reviewed
         # (tests/unit/pipeline/test_older_routes_pipeline_runtime)
-        "dimensionality": "2D",
+        "dimensionality": "2D", **KEPT_UPLOAD,
     }
     from meshpipeline.pipeline import opus_run
     assert opus_run.owner_of(state) == opus_run.OWNER_KEPT

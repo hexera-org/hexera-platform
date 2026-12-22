@@ -538,7 +538,7 @@ def worker_wake_estimate(job) -> int | None:
 @router.get("/{job_id}/surface")
 async def get_surface(request: Request, job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                       organization_id: str = Depends(org_dep)):
-    from meshpipeline.api.middleware.pieces import in_pieces
+    from meshpipeline.api.v1.mesh_reply import mesh_reply
     from meshpipeline.application.held_payload import Held
     held = await _viewer_read(job_id, owner_id, Held, organization_id=organization_id)
     surface = held.data.get("surface")
@@ -551,7 +551,7 @@ async def get_surface(request: Request, job_id: uuid.UUID, owner_id: str = Depen
     up = await _up_axis_of(job_id, owner_id, organization_id)
     if up:
         out["up_axis"] = up
-    return in_pieces(request, held.pieces(out), media_type="application/json")
+    return mesh_reply(request, held, out)
 
 
 async def _up_axis_of(job_id: uuid.UUID, owner_id: str, organization_id: str) -> str | None:
@@ -598,33 +598,17 @@ async def get_surface_vtk(request: Request, job_id: uuid.UUID, owner_id: str = D
 @router.get("/{job_id}/section.bin")
 async def get_section_volume(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                              organization_id: str = Depends(org_dep)):
-    """THE INSIDE OF AN FEA SOLID for the viewer's Section (engines/fea_section): the tetrahedra, their neighbours and
-    each element's quality, packed small and read the first time Section is turned on. Passed on from the store a piece
-    at a time, gzipped as stored (the browser unpacks it). 404 when the job stored none - the view then clips the
-    surface."""
-    from fastapi.responses import StreamingResponse
-
-    from meshpipeline.contracts.object_storage import get_object_store
-    from meshpipeline.engines.fea_section import SECTION_LOGICAL_KEY
-    from meshpipeline.persistence.repositories.artifact_repository import ArtifactRepository
-
+    """THE INSIDE OF AN FEA SOLID for the viewer's Section (api/v1/inside_reply), read the first time Section is
+    turned on."""
+    from meshpipeline.api.v1.inside_reply import inside_reply
+    from meshpipeline.application.build_mesh import BuildMesh
     async with get_db() as db:
         job = await svc.get_job(db, job_id, owner_id, organization_id=organization_id)
         if not job:
             raise HTTPException(404, "Job not found")
         if _is_cancelled(job):
             raise HTTPException(404, "This run was cancelled; it has no delivered mesh")
-        row = await ArtifactRepository().get_by_logical_key(db, job_id, SECTION_LOGICAL_KEY)
-    if row is None:
-        raise HTTPException(404, "No section view was stored for this job")
-    try:
-        stored = await asyncio.to_thread(lambda: get_object_store().open_pieces(object_key=row.storage_key))
-    except Exception as exc:  # noqa: BLE001 - the object store is a dependency, not the caller
-        logger.warning("section view unreadable for job %s: %s", job_id, type(exc).__name__)
-        raise HTTPException(503, "The section view is temporarily unavailable") from exc
-    return StreamingResponse(stored, media_type="application/octet-stream",
-                             headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600",
-                                      "X-Content-Type-Options": "nosniff"})
+    return await inside_reply(BuildMesh(number=0, job_id=str(job_id)))
 
 
 @router.get("/{job_id}/report.html")

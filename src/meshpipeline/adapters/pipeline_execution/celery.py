@@ -14,7 +14,6 @@ from meshpipeline.application.geometry_check import (
     SCOUT_SOFT_LIMIT_S,
 )
 from meshpipeline.application.pipeline_run import run_pipeline
-from meshpipeline.application.shell_check import SHELL_CHECK_LIMIT_S
 from meshpipeline.settings import study as study_cfg
 
 logger = logging.getLogger(__name__)
@@ -297,6 +296,15 @@ def ask_study_build_view(*, study_id: str, build: int) -> None:
                                  task_id=f"study-view-{study_id}-b{int(build)}-{uuid.uuid4().hex[:6]}")
 
 
+@celery_app.task(name="worker.tasks.build_inside", bind=False, max_retries=0)
+def build_inside(**kwargs) -> dict:
+    # A SOLID'S INSIDE FOR SECTION, for a build that kept none: made from the build's stored mesh the first time Section
+    # is asked for (application/build_inside), about 20 s for 1.5 million elements.
+    from meshpipeline.application.build_inside import make_inside
+    return make_inside(job_id=str(kwargs.get("job_id") or ""), study_id=str(kwargs.get("study_id") or ""),
+                       build=int(kwargs.get("build") or 0))
+
+
 def _install_study_starter() -> None:
     # (the queue's own adapter fills the study engine's port, as the composition root does for the launcher: the
     # application never imports this module)
@@ -345,32 +353,6 @@ def measure_walls(**kwargs) -> dict:
         return {"measured": measure_if_missing(str(kwargs.get("session_id") or ""), str(kwargs.get("owner_id") or ""))}
 
 
-def _sizing_limits() -> tuple[int, int]:
-    from meshpipeline.application.geometry_check import SIZING_MARGIN_S
-    from meshpipeline.engines.fea_plan_options import BUDGET_S
-    return int(BUDGET_S + SIZING_MARGIN_S), int(BUDGET_S + SIZING_MARGIN_S + 60)
-
-
-@celery_app.task(
-    name="worker.tasks.watch_fea_sizing",
-    bind=False,
-    max_retries=0,
-    acks_late=True,
-    # a look takes a moment; the limits are for the sizing it runs here when the VM failed it (TIME-21)
-    soft_time_limit=_sizing_limits()[0],
-    time_limit=_sizing_limits()[1],
-)
-def watch_fea_sizing(**kwargs) -> dict:
-    # TIME-21: ONE LOOK AT A BIG FEA SIZING ON A VM OF ITS OWN (application/big_sizing.watch). The naming task gave
-    # its slot back when it sent the sizing away; this look takes a slot for a moment, queues the next one, and stores
-    # the result when it lands - or sizes it here, as before, when the VM failed it.
-    from meshpipeline.adapters.pipeline_execution.geometry_running import running
-    from meshpipeline.application.big_sizing import watch
-    with running(_task_id(watch_fea_sizing, f"fea-sizing-{kwargs.get('session_id', '')}")):
-        return {"status": watch(str(kwargs.get("session_id") or ""), str(kwargs.get("token") or ""),
-                                dict(kwargs.get("handle") or {}), kwargs.get("interpretation"))}
-
-
 #: the naming's yields so far (a task argument the naming body never sees), and how many it may make: each
 #: one lets a waiting task run first, so a busy queue can never keep a naming from its turn for long
 NAMING_YIELDED = "naming_yielded"
@@ -388,19 +370,6 @@ def _task_id(task, fallback: str) -> str:
     return str(getattr(request, "id", None) or fallback)
 
 
-@celery_app.task(
-    name="worker.tasks.shell_check_geometry",
-    bind=False,
-    max_retries=0,
-    soft_time_limit=SHELL_CHECK_LIMIT_S + 120,
-    time_limit=SHELL_CHECK_LIMIT_S + 180,
-)
-def shell_check_geometry(**kwargs) -> dict:
-    # SHSTAGE-2: AN FEA PART'S SHELL CHECK, started once the part is measured: its mid-surface found and
-    # drawn for the stage's "Mesh as" choice. Same queue as the scout and the naming (the user is on the
-    # stage); the extraction runs in a child process with its own time limit (application/shell_check).
-    from meshpipeline.application.shell_check import run_shell_check
-    return run_shell_check(**kwargs)
 
 
 async def launch(db, job_id: str, payload: dict) -> None:

@@ -5881,6 +5881,14 @@ def _split_self_seams(sewn, free: list, tol: float) -> list | None:
 SEW_VOIDS = True
 
 
+def outward_solids(solids: list) -> list:
+    """The solids, each with its skin turned out (a positive volume): a closed shell comes from the sewing either way."""
+    from OCP.BRepLib import BRepLib
+    for s in solids:
+        BRepLib.OrientClosedSolid_s(s)
+    return solids
+
+
 def _with_voids(made: list) -> list:
     """SHELL-15h: the solids sewn from loose faces, each one that lies inside another (a point of its skin inside it,
     its box inside its box) put into that one as a void - a closed box with a sealed cavity is one body with two

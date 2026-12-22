@@ -324,8 +324,8 @@ SOLVER_HARD_NON_ORTHO = 85.0
 SHAPE_CHECKS = frozenset({"skew_fraction", "max_skewness", "max_non_ortho"})
 
 
-# LAD-cfd-11: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): solver-unsafe, so it
-# is not valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec).
+# LAD-cfd-11: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): tried again where a lever
+# bears on it, and else delivered with the number said (22 Dec) - a solver reads it, so it is never thrown away.
 #: The engines whose next attempt on a kept route changes a mesh past SOLVER_HARD_NON_ORTHO: cfMesh's rescue
 #: optimises the cells. Any other engine (gmsh on the 2D flow route) rebuilds the same shape, so the run moves to the
 #: next engine at once (LAD-cfd-11).
@@ -342,22 +342,6 @@ def past_hard_non_ortho(facts: Mapping | None) -> float | None:
             if n is not None and n > SOLVER_HARD_NON_ORTHO:
                 return n
     return None
-
-
-def solver_unsafe(quality: Mapping | None, facts: Mapping | None) -> float | None:
-    """NODE-1 flow validity (LAD-cfd-11): the worst non-orthogonality of a FLOW mesh past SOLVER_HARD_NON_ORTHO - a
-    mesh the solver will not run - from the refusal's measured row or the mesh's quality; None for one inside it, or
-    for an FEA mesh (NODE-4: never judged on a CFD measure). At 90 degrees or more checkMesh itself fails the mesh
-    (checkmesh_validity: "non-orthogonality errors"), so that is in `fatal` already."""
-    from meshpipeline.contracts.mesh_purpose import is_fea_mesh
-    q = quality if isinstance(quality, Mapping) else {}
-    if is_fea_mesh(q):
-        return None
-    n = past_hard_non_ortho(facts)
-    if n is None:
-        v = _num_of(q.get("max_non_ortho"))
-        n = v if v is not None and v > SOLVER_HARD_NON_ORTHO else None
-    return n
 
 
 def lever_bears(gate: str, engine: str, facts: Mapping | None = None) -> bool:
@@ -409,15 +393,12 @@ def deliverable_refusal(gate: str, quality: Mapping | None, facts: Mapping | Non
     (NODE-1): VALIDITY_GATES, broken cells (a fatal defect, an element at or under 0, a validity row missed), a group
     the user confirmed missing from the mesh, validity that was not measured, or a CAD match with nothing measured.
     Every other refusal - whatever gate, old or new - is a concern on a delivered mesh; `proves` (the gate's own
-    GateSpec.proves) words one that has no words of its own. A flow mesh past the solver's hard non-orthogonality is
-    solver-unsafe (solver_unsafe): refused. A mesh far from the CAD (past NOT_THE_PART_SHARE) is the last resort: its
+    GateSpec.proves) words one that has no words of its own. A flow mesh past the solver's hard non-orthogonality is a
+    concern too (LAD-cfd-11). A mesh far from the CAD (past NOT_THE_PART_SHARE) is the last resort: its
     concern carries `last_resort` and it ranks under every other kept mesh."""
     q = quality if isinstance(quality, Mapping) else {}
     f = facts if isinstance(facts, Mapping) else {}
     if gate in VALIDITY_GATES or q.get("fatal") or f.get("fatal") or _validity_missed(f):
-        return None
-    if solver_unsafe(q, f) is not None:
-        # LAD-cfd-11: a flow mesh the solver will not run is not valid for flow - refused, never delivered
         return None
     if f.get("unmeasured") and not _validity_measured(q, f):
         return None

@@ -48,9 +48,8 @@ def test_every_cfd_run_and_every_fea_solid_is_opus_s_from_the_payload_before_any
     assert OR.owns(_cfd(purpose="internal_cfd", flow_topology="internal"))
     assert OR.owns(_cfd(engine="snappy", engine_source="user_direct"))     # a typed engine too
     assert OR.owns(_fea())
-    # the kept routes are not: a shell, a 2D plane-stress case, an ECXML multi-region (thermal) model
-    assert not OR.owns(_fea(fea_mesh_as="shell"))
-    assert not OR.owns(_fea(dimensionality="2D"))
+    assert OR.owns(_fea(dimensionality="2D")) and OR.owns(_cfd(dimensionality="2D"))      # plane stress, a 2D flow
+    # the kept route is not: a multi-region thermal model
     assert not OR.owns(_cfd(purpose="conjugate_heat_transfer", flow_topology="", engine="snapgrid"))
 
 
@@ -147,15 +146,15 @@ def test_the_true_size_refusal_on_opus_s_run_carries_the_measures_not_the_rule_s
 # a kept route keeps its old path
 
 def test_a_kept_route_s_failure_keeps_its_old_path(monkeypatch):
-    shell = _fea(fea_mesh_as="shell", retry_count=1)
+    kept = _cfd(purpose="conjugate_heat_transfer", flow_topology="multi-region", engine="snapgrid", retry_count=1)
     monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 1)
-    assert G.route_after_executor(shell) == "node_classifier"
+    assert G.route_after_executor(kept) == "node_classifier"
     # its earlier sound mesh is still delivered when the attempts are spent (LAD-cfd-3)
     from meshpipeline.engines import resolution_policy as rp
     monkeypatch.setattr(rp, "deliverable_sound", lambda s: {"attempt": 1})
-    assert G.route_after_executor({**shell, "retry_count": 2}) == "node_deliver_sound"
+    assert G.route_after_executor({**kept, "retry_count": 2}) == "node_deliver_sound"
     # and its second look still goes to the reviewer
-    assert G.route_after_engine_select({**shell, "user_dispute": {"mode": "accept"}}) == "node_reviewer"
+    assert G.route_after_engine_select({**kept, "user_dispute": {"mode": "accept"}}) == "node_reviewer"
 
 
 @pytest.mark.parametrize("purpose", ["external_cfd", "internal_cfd", "structural"])

@@ -60,10 +60,10 @@ def test_a_typed_engine_that_cannot_mesh_this_flow_starts_on_the_hex_core_said_p
     assert CE.driver_for(st) is CE.drive
 
 
-def test_a_typed_engine_on_a_2d_case_keeps_its_own_route():
+def test_a_typed_engine_on_a_2d_case_is_opus_s_as_in_3d():
     st = {**EXT, "dimensionality": "2D", "engine": "snappy"}
-    assert CE.start_engine("external_cfd", None, "snappy", "user_direct", dimensionality="2D") is None
-    assert CE.driver_for(st) is None
+    assert CE.start_engine("external_cfd", None, "snappy", "user_direct", dimensionality="2D")[0] == "snappy"
+    assert CE.driver_for(st) is not None
 
 
 def test_the_typed_engines_spec_drives_through_opus_round_a_body_and_through_a_part():
@@ -93,8 +93,8 @@ class _HexCoreLike:
 def test_the_chat_can_settle_a_typed_mesher_the_run_builds(tmp_path):
     from meshpipeline.engineer import catalog as CAT
     from meshpipeline.engineer.session import EngineerSession
-    assert {"bodyfit", "snappy", "cfmesh", "shell"} <= CAT.connected({"bodyfit": _HexCoreLike()})
-    assert CAT.connected({"bodyfit": object()}) == {"bodyfit", "shell"}
+    assert {"bodyfit", "snappy", "cfmesh"} <= CAT.connected({"bodyfit": _HexCoreLike()})
+    assert CAT.connected({"bodyfit": object()}) == {"bodyfit"}
     s = EngineerSession(tmp_path / "run", purpose="cfd", routes={"bodyfit": _HexCoreLike()}, engineer=None,
                         checker=None)
     got = s._t_set_engine({"engine": "snappy", "as_asked": True}, {})
@@ -170,7 +170,7 @@ SCENE = {"parts": [{"id": "P1"}, {"id": "P2"}]}
 
 def _strategy(cls, controls, monkeypatch):
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016, "afford_level": 2})
     applied: list = []
     notes: list = []
     route = cls.__new__(cls)
@@ -186,7 +186,7 @@ def test_snappy_sets_what_it_has_a_setting_for_and_says_the_rest(monkeypatch):
         {"id": "C4", "op": "layers", "count": 4, "first_mm": 0.1, "growth": 1.2, "where": ["all"]},
         {"id": "C5", "op": "count_target", "elements": 2_000_000},
         {"id": "C6", "op": "quality_limits", "max_skewness": 4}], monkeypatch)
-    assert s["max_cells"] == 2_000_000 and s["surface_level"] == [3, 3]        # 16 mm halved 3 times is 2 mm
+    assert s["max_cells"] == 2_000_000 and s["wall_cell_m"] == pytest.approx(2e-3)     # the size asked, not a level near it
     assert s["n_layers"] == 4 and s["first_layer_m"] == pytest.approx(0.1e-3)
     assert s["quality"] == "strict"
     assert rows["C1"]["done"] and rows["C4"]["done"] and rows["C5"]["done"] and rows["C6"]["done"]

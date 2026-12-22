@@ -11,7 +11,9 @@
     middle  = Max(base, every size asked COARSER than what is under it)   - Constant / Box / Ball / MathEval with 0
               outside (a cylinder or a cone region is a MathEval of how far a point is outside it: region_field)
     final   = Min(middle, every size asked FINER, every graded or expression size, automatic refinement)
-              - each finer size grows away at the growth rate and stops where it reaches the size around it
+              - each finer size grows away at the growth rate and stops where it reaches the size around it, from a
+                face, an edge or a region in space alike; a grading whose far size is still finer than what is around
+                it grows on from there at the same rate
 
 Automatic refinement (on unless the engineer switches it off, anywhere): a curved face gets 2 pi r / points_per_circle,
 a thin face half its measured thickness (two elements through it), never finer than a tenth of its part's size; a face
@@ -31,58 +33,11 @@ import math
 from collections.abc import Sequence
 from typing import Any
 
+from meshpipeline.engineer.formula import for_gmsh
+from meshpipeline.engines.region_size import _f, growing_field, region_field
+
 #: the regions in space a size can be set in (engineer/controls.py checks their shapes)
 REGION_KINDS = ("box", "sphere", "point", "cylinder", "cone")
-
-
-def _f(v: float) -> str:
-    """A number as gmsh's MathEval reads it: fixed point, never an exponent, in brackets (so x-(-50) never reads x--50)."""
-    return f"({float(v):.6f})"
-
-
-def axis_region_expr(ref: dict, inside: float, outside: float, thickness: float) -> str:
-    """A cylinder [x1, y1, z1, x2, y2, z2, r] or a cone [x1, y1, z1, x2, y2, z2, r1, r2] (mm) as a gmsh MathEval:
-    `inside` within it, going over to `outside` across `thickness` past its side or its ends (as Box and Ball do).
-    gmsh's own Cylinder field has no ramp and its Frustum field sized nothing (18 Dec lab: a 200 mm box meshed to no
-    tetrahedra); this one measured 5.1-5.5 mm edges inside a 4 mm cone and grew to the far size past it."""
-    c = [float(v) for v in (ref["cone"] if "cone" in ref else ref["cylinder"])]
-    a, b = c[:3], c[3:6]
-    r1, r2 = (c[6], c[7]) if "cone" in ref else (c[6], c[6])
-    L = math.dist(a, b) or 1e-9
-    u = [(b[i] - a[i]) / L for i in range(3)]
-    dx, dy, dz = (f"(x-{_f(a[0])})", f"(y-{_f(a[1])})", f"(z-{_f(a[2])})")
-    s = f"({dx}*{_f(u[0])}+{dy}*{_f(u[1])}+{dz}*{_f(u[2])})"                 # along the axis from the first end
-    radial = f"sqrt(max({dx}*{dx}+{dy}*{dy}+{dz}*{dz}-{s}*{s},0))"
-    here = f"({_f(r1)}+{_f(r2 - r1)}*min(max({s}/{_f(L)},0),1))"           # the radius at this point's place
-    out = f"max(max({radial}-{here},max(-{s},{s}-{_f(L)})),0)"               # how far outside (0 inside)
-    return f"{_f(inside)}+{_f(outside - inside)}*min(1,{out}/{_f(max(thickness, 1e-3))})"
-
-
-def region_field(f, ref: dict, inside: float, outside: float, thickness: float) -> int:
-    """One region (mm) as a gmsh size field: a Box, a Ball (a sphere, or a point with radius_mm), or a MathEval for a
-    cylinder or a cone - `inside` within it, `outside` past it, over `thickness`. `f` is gmsh.model.mesh.field."""
-    if "box" in ref:
-        x0, y0, z0, x1, y1, z1 = (float(v) for v in ref["box"])
-        b = f.add("Box")
-        for key, val in (("XMin", min(x0, x1)), ("XMax", max(x0, x1)), ("YMin", min(y0, y1)),
-                         ("YMax", max(y0, y1)), ("ZMin", min(z0, z1)), ("ZMax", max(z0, z1)),
-                         ("VIn", inside), ("VOut", outside), ("Thickness", thickness)):
-            f.setNumber(b, key, float(val))
-        return b
-    if "cylinder" in ref or "cone" in ref:
-        m = f.add("MathEval")
-        f.setString(m, "F", axis_region_expr(ref, inside, outside, thickness))
-        return m
-    if "sphere" in ref:
-        x, y, z, r = (float(v) for v in ref["sphere"])
-    else:
-        x, y, z = (float(v) for v in ref["point"])
-        r = float(ref.get("radius_mm") or 0.0)
-    b = f.add("Ball")
-    for key, val in (("XCenter", x), ("YCenter", y), ("ZCenter", z), ("Radius", r), ("VIn", inside),
-                     ("VOut", outside), ("Thickness", thickness)):
-        f.setNumber(b, key, float(val))
-    return b
 
 
 #: automatic refinement's defaults (the engineer can change both with an auto_refinement command)
@@ -107,6 +62,19 @@ BASE_DIVISIONS = 10
 HUGE = 1.0e9
 #: a ramp from a face this many of its own elements across is flat long enough to show as a line where it ends
 PLATEAU_ROWS = 20
+
+
+def _in_space(ref: Any) -> bool:
+    """A region with a size of its own in space (a bare point is no region: its distance is measured from it)."""
+    return isinstance(ref, dict) and (any(k in ref for k in ("box", "sphere", "cylinder", "cone"))
+                                      or bool(ref.get("point") and ref.get("radius_mm")))
+
+
+def _said(refs: Any) -> str:
+    """Places as they are said: a face or an edge by its id, a region by what it is."""
+    names = [str(r) if not isinstance(r, dict) else f"the {_ref_kind(r)[0]} region" for r in refs or []]
+    many = {n: names.count(n) for n in dict.fromkeys(names)}
+    return ", ".join(n if k == 1 else f"{k} {n.removeprefix('the ')}s" for n, k in many.items())
 
 
 def _ref_kind(ref: Any) -> tuple[str, Any]:
@@ -173,6 +141,7 @@ class Sizer:
         self.ppc = POINTS_PER_CIRCLE
         self.through = THROUGH_THICKNESS
         self.ramps: list[dict[str, Any]] = []     # the explicit graded ramps, measured before any face size is set
+        self.said: dict[int, float] = {}          # face tag -> a coarser size asked on it
         self.auto_said_on: set[int] = set()       # faces the engineer switched automatic refinement on by name
 
     # -- small helpers -------------------------------------------------------------------------------------------
@@ -200,9 +169,11 @@ class Sizer:
 
     def _distance(self, refs: list[Any]) -> tuple[int | None, list[int], list[int], list[int], float]:
         """A Distance field from parts, faces, edges and points named in refs; returns (field, faces, curves,
-        volumes, extent)."""
+        volumes, extent). (A region in space has its own distance: _from_regions.)"""
         faces, curves, vols, points = [], [], [], []
         for r in refs:
+            if _in_space(r):
+                continue
             kind, v = _ref_kind(r)
             if kind == "part":
                 vols.append(v)
@@ -258,8 +229,26 @@ class Sizer:
     def _region(self, ref: dict, inside: float, outside: float, thickness: float) -> int:
         return region_field(self.f, ref, inside, outside, thickness)
 
+    def _from_regions(self, refs: list[Any], d: int | None) -> int | None:
+        """How far a point is from the nearest of `refs`' regions in space (0 inside) and from distance field `d` (roller
+        race, 22 Dec: a grading from six boxes round the contacts was dropped, "starts from nothing in this model")."""
+        far = [self._region(r, 0.0, HUGE, HUGE) for r in refs if _in_space(r)]
+        if not far:
+            return d
+        fields = far + ([d] if d is not None else [])
+        if len(fields) == 1:
+            return fields[0]
+        least = self.f.add("Min")
+        self.f.setNumbers(least, "FieldsList", fields)
+        return least
+
     def _grow(self, size: float, around: float) -> float:
         return max(around - size, 0.0) / max(self.growth - 1.0, 1e-6)
+
+    def _back(self, size: float, around: float) -> str:
+        """How a finer size goes back to the one around it, said."""
+        return (f"growing back to the {around:.4g} mm around it over {self._grow(size, around):.3g} mm "
+                f"({self.growth:g}x per element)")
 
     # -- which ramp owns a face ----------------------------------------------------------------------------------
     def _box(self, dim: int, tag: int) -> tuple[float, ...]:
@@ -418,11 +407,13 @@ class Sizer:
             if kind in REGION_KINDS:
                 under = self._owner_base()
                 if size < under:
-                    self.finer.append(self._region(v, size, HUGE, self._grow(size, under)))
+                    # (past its edge it grows at the growth rate until the size around it is finer: going to HUGE over the
+                    # distance the size around needs jumped 3.3x in one element, roller race, 22 Dec: 1,578 bad elements)
+                    self.finer.append(self._region(v, size, HUGE, self._grow(size, HUGE)))
                 else:
                     self.coarser.append(self._region(v, size, 0.0, 0.0))
                 any_done = True
-                notes.append(f"the {kind} region at {size:g} mm")
+                notes.append(f"the {kind} region at {size:g} mm" + (f", {self._back(size, under)}" if size < under else ""))
                 continue
             if kind not in ("face", "edge"):
                 notes.append(f"{r!r} is not a part, face or edge of this model")
@@ -456,9 +447,10 @@ class Sizer:
                 except Exception:      # noqa: BLE001
                     pass
                 self.coarser.append(const)
+                self.said.update(dict.fromkeys(faces, size))
             any_done = True
-            notes.append(f"{r} at {size:g} mm ({'finer' if size < under else 'not finer'} than the {under:g} mm "
-                         "around it)")
+            notes.append(f"{r} at {size:g} mm, " + (self._back(size, under) if size < under else
+                                                    f"not finer than the {under:g} mm around it"))
         self._done(c, any_done, "; ".join(notes))
 
     def _graded(self, c: dict) -> None:
@@ -481,10 +473,7 @@ class Sizer:
                                 + "; ".join(left))
             return
         c = {**c, "from": src}
-        d, faces, curves, _vols, _ = self._distance(src)
-        if d is None:
-            self._done(c, False, "the grading starts from nothing in this model")
-            return
+        d, faces, curves, vols, _ = self._distance(src)
         near, far, over = float(c["near_mm"]), float(c["far_mm"]), float(c["over_mm"])
         # ONE SMOOTH RAMP, NEVER STEEPER THAN THE GROWTH LIMIT (live run 3, 15 Dec: 0.51 -> 0.30 -> 0.15 mm in bands
         # 1-2 elements wide at a propeller tip): a size that changes by (far - near) needs (far - near) / (growth - 1)
@@ -492,17 +481,29 @@ class Sizer:
         need = abs(far - near) / max(self.growth - 1.0, 1e-6)
         stretched = need > over * 1.0001
         over = max(over, need)
-        d = self._sampled(d, faces, curves, min(near, far))
+        if d is not None:
+            d = self._sampled(d, faces, curves, min(near, far))
+        d = self._from_regions(src, d)
+        if d is None:
+            self._done(c, False, "the grading starts from nothing in this model")
+            return
         within = [v for r in c.get("within") or [] for kind, v in [_ref_kind(r)] if kind == "part" and v in self.vols]
         th = self._threshold(d, near, far, float(c.get("start_mm") or 0.0), over, stop=not within)
         if within:
             field = self._restrict(th, within)
             for v in within:
                 self.replaced[v] = field
-            self._done(c, True, f"{near:g} mm at {', '.join(map(str, c.get('from') or []))} to {far:g} mm "
+            self._done(c, True, f"{near:g} mm at {_said(c.get('from'))} to {far:g} mm "
                                 f"{over:g} mm away, through {', '.join(f'P{v}' for v in within)}")
         else:
             self.finer.append(th)
+            # A GRADING THAT ENDS FINER THAN WHAT IS AROUND IT GROWS ON at the growth rate, as every finer size does: it
+            # stopped dead at over_mm and the next element took the body's size
+            under = self._owner_base(faces=faces, curves=curves, vols=vols)
+            start = max(over, float(c.get("start_mm") or 0.0))
+            goes_on = near <= far < under
+            if goes_on:
+                self.finer.append(self._threshold(d, far, under, start, start + self._grow(far, under), True))
             # FLAT ACROSS A LONG FACE: a ramp from a whole face holds `near` over all of it and climbs from its edges,
             # which shows as a line there - said, with the way out
             long = [s for s in faces if (b := self._box(2, s)) and len(b) == 6
@@ -513,16 +514,17 @@ class Sizer:
                 plateau = (f"; it is flat at {near:g} mm across {', '.join(f'F{s}' for s in long[:6])} (up to "
                            f"{span:.3g} mm) and climbs from their edges, which can show as a line there: to taper "
                            "toward an end, grade from that end (its end faces, edges or a point)")
-            self._done(c, True, f"{near:g} mm at {', '.join(map(str, c.get('from') or []))} growing to {far:g} mm "
+            self._done(c, True, f"{near:g} mm at {_said(c.get('from'))} growing to {far:g} mm "
                                 f"{over:g} mm away" + (f" (over_mm stretched to {over:.3g} mm: the growth rate "
                                                        f"{self.growth:g} allows no steeper change)" if stretched else "")
+                                + (f", then {self._back(far, under)}" if goes_on else "")
                                 + plateau + (f"; not from {'; '.join(left)}" if left else ""))
 
     def _expression(self, c: dict) -> None:
         m = self.f.add("MathEval")
         try:
-            self.f.setString(m, "F", str(c["expression"]))
-        except Exception as exc:      # noqa: BLE001 - gmsh's own refusal goes back to the engineer
+            self.f.setString(m, "F", for_gmsh(str(c["expression"])))
+        except Exception as exc:      # noqa: BLE001 - a formula that does not read, or gmsh's own refusal, goes back
             self._done(c, False, f"gmsh refused the expression: {exc}")
             return
         within = [v for r in c.get("within") or [] for kind, v in [_ref_kind(r)] if kind == "part" and v in self.vols]
@@ -643,6 +645,32 @@ class Sizer:
                 "(set_automatic_refinement) and grade from the thin end (set_graded_size) for one smooth ramp")})
         return fields
 
+    def on_faces(self, field: int | None, most: float) -> Any:
+        """THE SIZES ASKED, AT POINTS OF THE PART'S FACES, for a surface made without gmsh's own surface mesher
+        (engineer/surface_detail.Sizes): the size field gmsh itself would read there (22 Dec: a surface remeshed from
+        triangles had one size, and every finer size the user asked was dropped), a part's or a face's own size where
+        the field speaks by body - gmsh cannot tell a bare point's body - and never over `most`. Read before the faces
+        are replaced: the field stands on them."""
+        import numpy as np
+
+        own = {s: min([self.base[v][0] for v in (int(p[1:]) for p in f.get("parts") or []) if v in self.base]
+                      or [self._owner_base(faces=[s])]) for s, f in self.face.items()}
+        own.update({s: max(v, own.get(s, 0.0)) for s, v in self.said.items()})
+        within = [(int(self.f.getNumber(r, "InField")), set(self.part_faces.get(v, []))) for v, r in self.replaced.items()]
+
+        def at(points: Any, faces: Any) -> Any:
+            names, of = np.unique(np.asarray(faces), return_inverse=True)
+            of = np.asarray(of).ravel()
+            size = np.array([own.get(int(s), most) for s in names])[of]
+            for inner, mine in within:              # (a part graded through: its ramp in place of its size)
+                on = np.isin(of, np.flatnonzero([int(s) in mine for s in names]))
+                if on.any():
+                    size[on] = field_at(self.g, inner, np.asarray(points)[on])
+            if field is not None:
+                size = np.minimum(size, field_at(self.g, field, points))
+            return np.clip(size, 1e-9 * most, most) * float(self.g.option.getNumber("Mesh.MeshSizeFactor"))
+        return at
+
     def _combine(self, auto_fields: list[int]) -> int | None:
         base_fields = []
         for v in self.vols:
@@ -676,6 +704,18 @@ class Sizer:
             self.f.setNumbers(d, "SurfacesList", faces)
             d = self._sampled(d, faces, [], fine)
             base_fields.append(self._threshold(d, fine, coarse, 0.0, self._grow(fine, coarse), True))
+        # A SIZE FOR WHAT NOTHING SIZES (mesh hunt, 22 Dec: a ball asked for nothing came out in 10 elements, 6% of its
+        # volume gone; the far field round a wing in 3 edges where 10 were meant): refinement leaves a face to the size
+        # around it and a finer place grows back to it, as defaults_said() tells the engineer, but nothing set it - every
+        # field ends where its ramp does, and past that gmsh had no limit at all.
+        for v in self.vols:
+            if v not in self.base and v not in self.replaced:
+                const = self.f.add("Constant")
+                self.f.setNumber(const, "VIn", self._owner_base(vols=[v]))
+                self.f.setNumber(const, "VOut", HUGE)
+                self.f.setNumbers(const, "VolumesList", [v])
+                self.f.setNumber(const, "IncludeBoundary", 1)
+                base_fields.append(const)
         if not base_fields and not self.finer and not auto_fields and not self.coarser:
             return None
         base = None
@@ -694,6 +734,69 @@ class Sizer:
         top = self.f.add("Min")
         self.f.setNumbers(top, "FieldsList", finals)
         return top
+
+
+def field_at(gmsh, field: int, points: Any) -> Any:
+    """What a size field says at points (mm), read by gmsh's own plugin: the points are put on the model as a body of
+    their own for as long as it takes. A field that says nothing at a point gives gmsh's largest number there."""
+    import numpy as np
+
+    model, points = gmsh.model, np.asarray(points, dtype=float).reshape(-1, 3)
+    if not len(points):
+        return np.zeros(0)
+    body = model.addDiscreteEntity(0)
+    first = int(model.mesh.getMaxNodeTag()) + 1
+    tags = np.arange(first, first + len(points))
+    view = -1
+    try:
+        model.mesh.addNodes(0, body, tags.tolist(), points.ravel().tolist())
+        model.mesh.addElementsByType(body, 15, [], tags.tolist())
+        view = gmsh.view.add("sizes asked")
+        gmsh.view.addHomogeneousModelData(view, 0, model.getCurrent(), "NodeData", tags.tolist(), np.zeros(len(points)).tolist())
+        for k, v in (("MeshSizeField", int(field)), ("Component", 0), ("View", gmsh.view.getIndex(view))):
+            gmsh.plugin.setNumber("MeshSizeFieldView", k, v)
+        gmsh.plugin.run("MeshSizeFieldView")
+        _kind, on, data, _t, _n = gmsh.view.getHomogeneousModelData(view, 0)
+        out = np.full(len(points), np.inf)
+        out[np.asarray(on, dtype=np.int64) - first] = np.asarray(data, dtype=float)
+        return out
+    finally:
+        if view >= 0:
+            gmsh.view.remove(view)
+        model.mesh.clear([(0, body)])
+        model.removeEntities([(0, body)])
+
+
+def regions_again(gmsh, controls: list[dict[str, Any]], most: float) -> int | None:
+    """The sizes asked in space (a box, a sphere, a cylinder, a cone, a ramp from a point, a formula) as a field of the
+    model as it is now: its faces were made anew, and only these stand on none of them. The sizes on faces and edges are
+    in the surface already, and the volume grows from it. None when none was asked."""
+    f, made = gmsh.model.mesh.field, []
+    growth = next((float(c["rate"]) for c in reversed(controls) if c.get("op") == "growth"), DEFAULT_GROWTH)
+    for c in controls:
+        if c.get("op") == "size" and float(c["size_mm"]) < most:
+            size = float(c["size_mm"])
+            made += [growing_field(f, r, size, most, growth - 1.0)
+                     for r in c.get("where") or [] if _ref_kind(r)[0] in REGION_KINDS]
+        elif c.get("op") == "graded_size" and not c.get("within"):
+            near, far, over = float(c["near_mm"]), float(c["far_mm"]), float(c["over_mm"])
+            over = max(over, abs(far - near) / max(growth - 1.0, 1e-6), 1e-9)
+            for r in c.get("from") or []:
+                if _ref_kind(r)[0] == "point":
+                    x, y, z = (_f(v) for v in r["point"])
+                    away = f"sqrt((x-{x})*(x-{x})+(y-{y})*(y-{y})+(z-{z})*(z-{z}))-{_f(c.get('start_mm') or 0.0)}"
+                    m = f.add("MathEval")
+                    f.setString(m, "F", f"{_f(near)}+{_f(far - near)}*min(1,max(0,{away})/{_f(over)})")
+                    made.append(m)
+        elif c.get("op") == "expression_size" and not c.get("within"):
+            m = f.add("MathEval")
+            f.setString(m, "F", str(c["expression"]))
+            made.append(m)
+    if len(made) < 2:
+        return made[0] if made else None
+    top = f.add("Min")
+    f.setNumbers(top, "FieldsList", made)
+    return top
 
 
 #: automatic sizes this close to each other (the largest over the smallest) are one size

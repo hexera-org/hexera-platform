@@ -59,7 +59,7 @@ def served(monkeypatch):
     # (set_route two_d, opus_meshes false) - so the real engineer_chat.owns is False on this STEP upload, and the older
     # stage's flow-kind question and word reading are the kept route's. On Opus's 3D flow neither runs
     # (test_older_routes_part_check, tests/unit/application/test_older_routes_geometry_words).
-    said = kept_part.opus_off_2d([{"role": "user", "content": "CFD please, a 2D section"}], "cfd")
+    said = kept_part.opus_off([{"role": "user", "content": "CFD please, a 2D section"}], "cfd")
     session = kept_part.session(sid=SID, geometry_interpretation_id=uuid.uuid4(),
                                 messages=[{"role": "assistant", "content": UPLOAD_ACKNOWLEDGEMENT}, *said,
                                           {"role": "assistant", "content": gh.HOLD_REPLY}])

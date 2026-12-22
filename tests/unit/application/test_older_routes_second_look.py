@@ -31,7 +31,7 @@ def test_a_rebuild_of_a_3d_flow_run_starts_as_opus_and_gets_no_older_mark_lines(
 
 
 def test_a_rebuild_on_a_kept_route_keeps_its_mark_lines():
-    run = _rebuild({"purpose": "external_cfd", "dimensionality": "2D"})
+    run = _rebuild({"purpose": "conjugate_heat_transfer", "dimensionality": "3D"})
     assert run[opus_run.RUN_OWNER] == opus_run.OWNER_KEPT
     lines = [s for s in PR._notes_remarks(run) if str(s).startswith(LEAD)]
     assert len(lines) == 1 and "nothing was made finer there" in lines[0]

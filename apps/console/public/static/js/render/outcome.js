@@ -268,11 +268,12 @@ export function leanOutcome(text, opts = {}, o = parseOutcome(text)) {
   const marks = [], places = new Map();
   let tally = "", hint = "", size = null;
 
-  // THE COUNT, for the headline: "Size: 295,325 elements, built on the standard machine. <need>"
+  // THE COUNT, for the headline: "Size: 295,325 elements. <need>" (a result of before 22 Dec names its machine too:
+  // read, not shown)
   const paras = o.blocks.filter((b) => b.type === "para");
   for (const b of paras) {
     const m = b.text.match(/^Size: ([\d,]+) ([a-z][a-z -]*?)(?:, built on ([^.]+))?\.\s*(.*)$/);
-    if (m && !size) { size = { n: m[1], noun: m[2], machine: m[3] || "", rest: m[4] || "", text: b.text }; }
+    if (m && !size) { size = { n: m[1], noun: m[2], rest: m[4] || "", text: b.text }; }
   }
 
   // NEEDS A LOOK: a row that fell short, said on one line, with the next step the message gave it
@@ -347,13 +348,13 @@ export function leanOutcome(text, opts = {}, o = parseOutcome(text)) {
   const asksShown = [];
   for (const a of [...asks, ...askLines]) { if (room > 0) { asksShown.push(a); room--; } else lookMore.push(a); }
 
-  // EVERYTHING ELSE, under Details, once: the standing words, the size and the machine, the part against the mesh
+  // EVERYTHING ELSE, under Details, once: the standing words, what the size needs, the part against the mesh
   const tail = [];
   for (const b of paras) {
     if (b.early || CHECKED.test(b.text) || WHOLE_PARA.test(b.text) || NOTES_PREFIX.test(b.text)) continue;
     let t = b.text;
     if (size && t === size.text) {
-      t = [size.machine ? `Built on ${size.machine}.` : "", size.rest].filter(Boolean).join(" ");
+      t = size.rest;
       if (!t) continue;
     }
     const part = t.match(/^Your part: (.+?); the mesh: (.+?)\.?$/);

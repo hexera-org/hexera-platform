@@ -109,8 +109,11 @@ def test_no_thin_features_authors_the_byte_identical_historical_dict(tmp_path):
         recommendation=REC, domain_min=[-4.0, -3.0, -3.0], domain_max=[7.0, 4.0, 4.0],
         strategy=STRATEGY)
     assert (ws / "system" / "snappyHexMeshDict").read_text() == GOLDEN_SNAPPY_DICT
+    # (what the case comes to is told with it: the count drive reads these, engines/snappy/count_case)
+    priced = {k: summary[k] for k in ("wall_cell_m", "estimated_cells", "estimated_parts")}
+    assert priced["wall_cell_m"] == 11.0 / 66 / 2 ** 4 and priced["estimated_cells"] == sum(priced["estimated_parts"].values())
     assert summary == {"divisions": [66, 42, 42], "surface_level": [4, 4], "feature_level": 5,
                        "location_in_mesh": [-3.78, -2.86, -2.86], "max_cells": 2000000,
                        "n_layers": 5, "expansion_ratio": 1.2, "domain_min": [-4.0, -3.0, -3.0],
-                       "domain_max": [7.0, 4.0, 4.0], "told": []}, (
+                       "domain_max": [7.0, 4.0, 4.0], "told": [], **priced}, (
         "the no-policy summary carries exactly the historical keys - no layer_counts leak")

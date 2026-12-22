@@ -2088,6 +2088,12 @@ def _fate_spot(fact: dict) -> dict:
     return got[-1] if got else {}
 
 
+def _fate_asked(fact: dict) -> bool:
+    """Whether Opus was asked about this face and had it meshed again (_fate_spot is {} for "as any other", too)."""
+    key = _fate_key(fact)
+    return any(_same_face(key, k_, loose=True) for k_, _a in _FACE_FATE.get("spot") or [])
+
+
 def _fate_out(fact: dict) -> bool:
     key = _fate_key(fact)
     return any(_same_face(key, k_, loose=True) for k_ in (*_FACE_FATE["out"], *_FACE_FATE["out_path"]))
@@ -2101,13 +2107,14 @@ def _surface_kept(d: Path, brep: Path) -> None:
     tmp_.replace(d / "surface.brep")
 
 
-def _face_stopped(brep: Path, faces: list[tuple[tuple, str]], why: str) -> None:
+def _face_stopped(brep: Path, faces: list[tuple[tuple, str]], why: str, *, else_after: bool = False) -> None:
     """In a watched child whose faces (each its key and mid-face) cannot be meshed or re-made: with Opus in reach the
-    child stops here and its parent asks (engines/shell_spot); without, nothing, and the mesh goes on as before."""
+    child stops here and its parent asks (engines/shell_spot); without, nothing, and the mesh goes on as before.
+    `else_after`: a face only the quad mesher cannot take - with nothing from Opus it is meshed after it."""
     if _WATCH_DIR[0] is None or not SPOT.on():
         return
     _surface_kept(Path(_WATCH_DIR[0]), brep)
-    raise _Held([(list(map(float, c)), float(a), mid) for (c, a), mid in faces], why)
+    raise _Held([(list(map(float, c)), float(a), mid) for (c, a), mid in faces], why, else_after)
 
 
 def _face_unread(gmsh, surfaces: list[int], facts: list[dict], owners: list[str], brep: Path) -> None:
@@ -2197,9 +2204,9 @@ def _without_spots(brep: Path, owners: list[str], out: Path) -> tuple[Path, list
 class _Held(BaseException):
     """Faces stopped the child, for its parent to ask about, one by one (not an error: nothing between may catch it)."""
 
-    def __init__(self, faces: list[tuple], why: str):
+    def __init__(self, faces: list[tuple], why: str, else_after: bool = False):
         super().__init__(why)
-        self.faces, self.why = faces, why
+        self.faces, self.why, self.else_after = faces, why, else_after
 
 
 def _fate_save() -> None:
@@ -2987,7 +2994,13 @@ def _ask_spot(record: dict, wdir: Path, trip: tuple, mm: float) -> None:
     spot = SPOT.face_spot(record, centre=c_, area=a_, mid=mid, why=str(trip[3] if len(trip) > 3 else ""), mm=mm)
     if now.exists():
         spot.update(SPOT.edges_of(now, c_, a_, mm))
-    _spot_said(record, key, spot, SPOT.ask(spot, now if now.exists() else None), now)
+    try:
+        a = SPOT.ask(spot, now if now.exists() else None)
+    except SPOT.GivenUp as exc:
+        if not (len(trip) > 4 and trip[4]):
+            raise
+        a = {"how": "remesh", "why": str(exc)}     # (another mesher takes this face after the quad mesher)
+    _spot_said(record, key, spot, a, now)
 
 
 def _spot_said(record: dict, key: tuple, spot: dict, a: dict, surface: Path) -> None:
@@ -3070,7 +3083,7 @@ def _shell_child_run(send, brep, record, kw: dict, watch_dir, state=None) -> Non
         mesh, applied = _mesh_shell(brep, record, log=got, **kw)
         send.send(("ok", (mesh, applied), got))
     except _Held as held:
-        send.send(("trip", *(("held", f_, [], held.why) for f_ in held.faces)))
+        send.send(("trip", *(("held", f_, [], held.why, held.else_after) for f_ in held.faces)))
     except BaseException as exc:  # noqa: BLE001 - told to the parent, which raises it there
         send.send(("error", f"{type(exc).__name__}: {exc}", None))
     finally:
@@ -3914,17 +3927,17 @@ def run_following(argv: list[str], *, base_s: float, cap_s: float, folder: Path 
     the hard cap for work after the mesh that keeps its own clock (the AI fix loop) - the run is not told it, so the
     shell mesh keeps exactly the stops it had, and only the outer stop moves (as far as that work's clock asks).
     A run of a job that was cancelled or handed on is not started, and a running one is stopped with everything it
-    started (JobGivenUp)."""
+    started (execution_guard.stopped)."""
     import subprocess
 
-    from meshpipeline.contracts.execution_guard import JobGivenUp
+    from meshpipeline.contracts.execution_guard import stopped
     from meshpipeline.contracts.mesh_execution import abandonment_reason
     from meshpipeline.engines.shell_progress import Relay
     from meshpipeline.sandbox.liveness import end_tree
 
     gone = abandonment_reason()
     if gone:
-        raise JobGivenUp("shell run", gone)
+        raise stopped("shell run", gone)
 
     started = time.time()
     outer_cap = max(base_s, cap_s) + max(0.0, float(after_s))
@@ -3949,29 +3962,12 @@ def run_following(argv: list[str], *, base_s: float, cap_s: float, folder: Path 
             if gone:
                 end_tree(proc.pid)
                 proc.communicate()
-                raise JobGivenUp("shell run", gone) from None
+                raise stopped("shell run", gone) from None
             if time.time() < end:
                 continue
             proc.kill()
             proc.communicate()
             raise subprocess.TimeoutExpired(argv, end - started) from None
-
-
-def run_stopped_words(allowed_s: float, folder: Path | str) -> str:
-    """SHMESH-21e: what the user reads when a runner stopped its shell run from outside (run_following): how long it
-    was given, the shell mesh's plan when one was priced (CLOCK_FILE), and the way on."""
-    planned, capped = None, False
-    root = Path(folder)
-    for p in clock_files(root):
-        try:
-            got = json.loads(p.read_text())
-        except (OSError, ValueError):
-            continue
-        planned, capped = got.get("planned") or planned, bool(got.get("capped")) or capped
-    mesh = f"its shell mesh, about {int(planned):,} elements planned" if planned else "its shell mesh"
-    held = ", all the time this job had left for it" if capped else ""
-    return (f"it took longer than the {_minutes(allowed_s)} allowed{held} (reading the part, then {mesh}) and was "
-            "stopped; a larger element size makes a smaller mesh that finishes sooner")
 
 
 def _minutes(s: float) -> str:
@@ -8160,14 +8156,25 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                         feat_.steps.update({-1 - i: f"slot without a ring: {w_}" for i, (w_, n_) in enumerate(
                             sorted(_SLOT_WHY[0].items())) for _ in range(int(n_))})
 
+                    # (a face Opus was asked about: after the quad mesher, by the mesher and at the size it said)
+                    own_ = {t: _fate_spot(facts[tag_of[t]]) for t in clean_faces if t in tag_of
+                            and _fate_asked(facts[tag_of[t]])}
+
+                    def stop_at_(t_s, why_s):
+                        if t_s in tag_of:
+                            k_s = tag_of[t_s]
+                            _face_stopped(Path(brep), [(_fate_key(facts[k_s]), owners[k_s])], why_s, else_after=True)
+
                     def whole_(features, budget):
                         return SQQ.whole_model(gmsh, clean_faces, hold_n, ann_, budget_s=budget, small=small_,
                                                soft=rims_, ceiling=float(high_w) / mm if high_w is not None else None,
                                                low=float(low_w) / mm if low_w is not None else None,
                                                face_size=fsize_w,
                                                as_tri={t for t in clean_faces if tag_of.get(t) in _TRI_FACES[0]},
-                                               place=placed_, features=features, rows_kept=cut_ann,
-                                               pinned=set(cut_counts))
+                                               place=placed_ | {t for t, a_s in own_.items() if a_s.get("size_mm")},
+                                               features=features, rows_kept=cut_ann, pinned=set(cut_counts),
+                                               own={t: SPOT.MESHERS.get(str(a_s.get("mesher"))) for t, a_s in own_.items()},
+                                               stop_at=stop_at_)
                     feat_off = None
                     try:
                         clean_done = whole_(feat_, budget_w)
@@ -12348,7 +12355,7 @@ def mesh_run(out_dir: Path | str, *, mm_per_unit: float = 1.0, target: dict | No
     return mesh, applied
 
 
-__all__ = ["MESH_RATE", "PRICE_FACTOR", "FACE_HELD_FLOOR_S", "SHELL_CAP_ENV", "CLOCK_FILE", "clock_files", "mesh_price_s", "run_env", "outer_end", "run_following", "run_stopped_words", "past_limit_words", "ALGORITHM", "PER_TURN", "mesh_run", "mesh_shell", "PLAN_INPUTS_VERSION", "plan_inputs", "planned_elements"]
+__all__ = ["MESH_RATE", "PRICE_FACTOR", "FACE_HELD_FLOOR_S", "SHELL_CAP_ENV", "CLOCK_FILE", "clock_files", "mesh_price_s", "run_env", "outer_end", "run_following", "past_limit_words", "ALGORITHM", "PER_TURN", "mesh_run", "mesh_shell", "PLAN_INPUTS_VERSION", "plan_inputs", "planned_elements"]
 
 
 def spot_size_expr(h_in: float, growth: float, centre, r_in: float) -> str:

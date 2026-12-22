@@ -292,6 +292,8 @@ def test_a_step_that_died_goes_on_with_its_fix_set_first(tmp_path, block):
         {"id": "C1", "faces": ["F6"], "size_mm": 0.7, "mesher": "meshadapt", "pts_mm": [top]}]})
     assert rc == got == 0 and rec["fixes_before"][0]["found"] == 1, rec
     assert rec["triangles"] > 1.3 * plain["triangles"], (rec["triangles"], plain["triangles"])
+    # and what it came to is measured on that wall, beside the size asked
+    assert "every face has new triangles" in rec["fixes_before"][0]["note"] and "for the 0.7 mm asked" in rec["fixes_before"][0]["note"]
 
 
 def test_a_part_on_the_ground_is_not_offered_a_fix_it_cannot_take():

@@ -46,6 +46,10 @@ WALL_PLACES = 12
 MAX_ROUND_EDGE = 12
 
 
+#: a body whose skin was cut and closed again keeps its volume to this share
+VOLUME_SHARE = 0.01
+
+
 def surface(gmsh) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(points, triangles, the face each triangle lies on) of the linear surface mesh, nodes shared as gmsh shares
     them."""
@@ -508,8 +512,16 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
         gmsh.model.setVisibility([(2, f) for f in sorted(redo)], 1)
         gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
+        had, given = {f for f, _n, (_t, els, _nodes) in kept if any(len(e) for e in els)} | redo, set(redo)
         with counted_as_made(gmsh):
             mesh.generate(2)
+            # A FACE IT CANNOT MESH TAKES ITS NEIGHBOURS' MESH (22 Dec: a torus of a 122-part assembly; four parts beside it
+            # then held nothing): gmsh refines that face's edges and empties every other face on them, to be made with
+            # them - the hidden ones too, which it then passes over. Each is shown to it once
+            while lost := {f for f in had if not any(len(e) for e in mesh.getElements(2, f)[1])} - given:
+                given |= lost
+                gmsh.model.setVisibility([(2, f) for f in sorted(lost)], 1)
+                mesh.generate(2)
     finally:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
         for name, value in was.items():
@@ -598,8 +610,63 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True, undo: Any = 
         more = drop_twins(gmsh)
         if more:
             twins, got = twins + more, find(gmsh, leave)
+    # (`undo`: Opus asked for finer sizes there and nothing else; cutting them out is a way of his own, spot's cut_out)
+    filled = refill(gmsh) if got["count"] and undo is None else None
+    if filled:
+        got = find(gmsh, leave)
     return {"rounds": rounds, "first": first["count"], "left": got["count"], "pairs": len(first["pairs"]),
-            "twins": twins, "between": got["between"], "words": words(first, got, rounds, twins)}
+            "twins": twins, "between": got["between"], "words": words(first, got, rounds, twins, filled)}
+
+
+def refill(gmsh) -> dict[str, Any] | None:
+    """The last crossings, those one body has with itself, cut out of its surface mesh and closed again between the same
+    points (engineer/surface_refill); a face two bodies share stays, their meshes meet on it. A body is changed only when
+    its skin closes, crosses itself at fewer places and holds the volume it held (VOLUME_SHARE). {"spots", "bodies",
+    "share" the largest part of a body's skin that was cut}; None when nothing was changed."""
+    from meshpipeline.cad.ingest.surface import _consistent_flips
+    from meshpipeline.engineer import surface_refill as FILL
+
+    X, T, own = surface(gmsh)
+    tags = np.asarray(gmsh.model.mesh.getNodes()[0], dtype=np.int64)
+    pairs = FILL.crossing_pairs(X, T) if len(T) else np.zeros((0, 2), dtype=np.int64)
+    if not len(pairs):
+        return None
+    spots, bodies, share = 0, 0, 0.0
+    for _d, v in gmsh.model.getEntities(3):
+        on = [abs(int(s)) for _f, s in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
+        faces = [s for s in set(on) if on.count(s) == 1]
+        mine = np.isin(own, faces)
+        if not (mine[pairs[:, 0]] & mine[pairs[:, 1]]).any():
+            continue
+        t, f = T[mine], own[mine]
+        # (wound one way by its own edges: gmsh's signs of a body's faces do not always agree with their triangles)
+        turned = np.asarray(_consistent_flips(t)).astype(bool)
+        t[turned] = t[turned][:, [0, 2, 1]]
+        back = {s: bool(turned[f == s].mean() > 0.5) for s in faces if (f == s).any()}
+        shared = np.array([s for s in faces if len(gmsh.model.getAdjacencies(2, s)[0]) > 1], dtype=np.int64)
+        t2, f2, did = FILL.mend(X, t, f, locked=shared)
+        was, now = _enclosed(X, t), _enclosed(X, t2)
+        if not did["spots"] or len(FILL.open_edges(t2)) or abs(now - was) > VOLUME_SHARE * abs(was):
+            print(f"surface_cross: body {v} not closed again: {did}, volume {was:.6g} -> {now:.6g}")
+            continue
+        old = {tuple(e) for e in np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1).tolist()}
+        new = {tuple(e) for e in np.sort(np.vstack([t2[:, [0, 1]], t2[:, [1, 2]], t2[:, [2, 0]]]), axis=1).tolist()}
+        for s in sorted(set(faces) - set(shared.tolist())):
+            a, b = t[f == s], t2[f2 == s]
+            if len(a) == len(b) and (a == b).all():
+                continue
+            gmsh.model.mesh.removeElements(2, s)
+            if len(b):
+                b = b[:, [0, 2, 1]] if back.get(s) else b
+                gmsh.model.mesh.addElementsByType(s, 2, [], tags[b].ravel().tolist())
+        _drop_bare_segments(gmsh, {tuple(sorted(tags[list(e)].tolist())): 0 for e in old - new})
+        spots, bodies, share = spots + did["spots"], bodies + 1, max(share, did["cut_share"])
+    return {"spots": spots, "bodies": bodies, "share": share} if bodies else None
+
+
+def _enclosed(X: np.ndarray, T: np.ndarray) -> float:
+    p = X[T]
+    return float(np.einsum("ij,ij->i", p[:, 0], np.cross(p[:, 1], p[:, 2])).sum() / 6.0)
 
 
 def _where(pairs: dict[tuple[int, int], list[Any]], n: int = 3) -> str:
@@ -609,12 +676,16 @@ def _where(pairs: dict[tuple[int, int], list[Any]], n: int = 3) -> str:
     return said + (f"; and {len(pairs) - n} more" if len(pairs) > n else "")
 
 
-def words(first: dict[str, Any], left: dict[str, Any], rounds: int, twins: int) -> str:
+def words(first: dict[str, Any], left: dict[str, Any], rounds: int, twins: int,
+          filled: dict[str, Any] | None = None) -> str:
     """The one line Opus reads."""
     did = [f"meshed finer at those spots only ({rounds} round{'s' if rounds != 1 else ''})"] if rounds else []
     if twins:
         did.append(f"freed of {twins} pair{'s' if twins != 1 else ''} of triangles that lay on each other in the "
                    "shallow corners (no volume between them)")
+    if filled:
+        did.append(f"cut open at {filled['spots']} spot{'s' if filled['spots'] != 1 else ''} it still crossed "
+                   f"({100 * filled['share']:.2g}% of that body's skin at most) and closed again across them")
     done = " and ".join(did) or "left as it was"
     if not left["count"]:
         return (f"the surface mesh crossed itself where faces run close together ({_where(first['pairs'])}); it was "

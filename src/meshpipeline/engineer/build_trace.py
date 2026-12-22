@@ -8,7 +8,8 @@
 # Boundaries: reads the session's record (s, t) and its scene file only; decides nothing and never costs a run anything
 #   (keep never raises). The API's reader is application/build_graph.
 # Collaborates with: engineer/session.py (the record), engines/fea_engineer.py (the run's end, the build's times),
-#   engineer/ws_tools/build_trace_hook.py (after every build), application/build_graph.py (the reader).
+#   engineer/ws_tools/build_trace_hook.py (before and after every build), engineer/ready_mesh.py (what is ready and what is
+#   being built), application/build_graph.py and engineer/ws_tools/take_ready.py (the readers).
 from __future__ import annotations
 
 import functools
@@ -18,6 +19,8 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+from meshpipeline.engineer import ready_mesh as RM
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +159,8 @@ def trace_of(s: Mapping[str, Any], t: Mapping[str, Any], *, job_id: str = "",
         "best": t.get("best"), "delivered": t.get("delivered") or (s.get("delivered") if done else None),
         "sendbacks": t.get("sendbacks") or None,
         "unreviewed": _present({k: _text(v) for k, v in unreviewed.items()}) if unreviewed else None,
+        # while the run goes on: the meshes the user could have now, and the build running (engineer/ready_mesh)
+        **({} if done else RM.state_of(s, t)), "taken": t.get("taken"),
     }
     return _present(out)
 

@@ -267,3 +267,38 @@ def test_nothing_is_measured_when_the_mesher_left_no_mesh(tmp_path, spawns, monk
     N._run_cartesian_mesh_local(tmp_path)
     assert called == [], "a measurement ran on a workspace with no polyMesh"
     assert len(spawns) == 1
+
+
+def test_a_run_we_stopped_ourselves_is_said_as_that_and_never_as_a_crash(tmp_path, monkeypatch):
+    from meshpipeline.sandbox.safe_exec import MemoryExpired, StoppedByWatch
+
+    def stop(exc):
+        def _fake(argv, **kw):
+            raise exc
+        monkeypatch.setattr(N, "run_guarded", _fake)
+        return N._run_cartesian_mesh_local(tmp_path)
+
+    out = stop(StoppedByWatch("cartesianMesh", "the mesh from the octree reads 4,600,000 cells"))
+    assert out["rc"] == -1 and out["signalled"] is False and not out["timed_out"]
+    assert "NATIVE SIGNAL" not in out["log_tail"] and "4,600,000 cells" in out["log_tail"]
+    full = stop(MemoryExpired("cartesianMesh", 10, used_gib=61.0, limit_gib=64.0))
+    assert full["out_of_memory"] is True and full["signalled"] is False and "61 GiB" in full["log_tail"]
+
+
+def test_an_engineers_build_goes_on_past_its_estimate_up_to_what_one_job_builds(tmp_path):
+    import json
+
+    from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
+    (tmp_path / "system").mkdir()
+    (tmp_path / RUN_PLAN_FILE).write_text(json.dumps({"estimated_cells": 1_000_000}))
+    log = tmp_path / "log"
+
+    def reads(cells: int):
+        log.write_text(f"{cells} cells\n")
+        brake = N._cfmesh_brake(tmp_path, log)
+        return brake(), brake
+    assert reads(2_000_000)[0], "stopped for a caller that plans the case again"
+    N.build_to_ceiling(tmp_path)
+    why, brake = reads(2_000_000)
+    assert why is None and brake.released["cells"] == 2_000_000
+    assert reads(N.release_ceiling() + 1)[0], "past what one job builds it still stops"

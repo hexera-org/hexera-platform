@@ -1006,6 +1006,11 @@ CRASH_DEPTH = 9
 #: the fork, at 0% CPU until its time ran out: 150 s a try on a plain plate), not working: it is stopped then, as at its
 #: time. gmsh's mesher in it never waits on anything else (None: only its time stops it)
 FORK_IDLE_S: float | None = 15.0
+#: ... nor is one that burns its CPU in one place: gmsh's quad mesher can go round for ever on a face, its log and its
+#: memory both standing still. A mesh being made moves one or the other: over 68 quad meshes of seven kinds of sheet the
+#: longest stretch with neither was 15.4 CPU seconds, three times the CPU used before it (one big plane face being
+#: filled). It is stopped once such a stretch is over FORK_IDLE_S and STILL_X times what it had used when it last moved
+STILL_X = 6.0
 #: SHMESH-new2: REPEATABLE (shell_adapter.repeatable): a forked try is stopped by the CPU seconds it has used, not by the
 #: wall clock - on a busy machine the satellite side wall's first try ran out of its 118 wall seconds, its frame face
 #: was set aside and the count loop aimed the wall coarser (2,679 quads, 1,080 triangles); quiet, it finished (6,846
@@ -1028,13 +1033,24 @@ def _cpu_ticks(pid: int) -> int | None:
         return None
 
 
-def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None) -> list[bytes]:
-    """The forked child's answer read from `r_fd` within `left` seconds (TimeoutError past it, or once the child has
-    used no CPU for FORK_IDLE_S - or `idle` - seconds: stuck); the child is killed on either."""
+def _moved(pid: int, log: str) -> tuple[int, int] | None:
+    """What a working mesher changes: the length of its log, the memory it holds (None when they cannot be read)."""
+    try:
+        with open(f"/proc/{int(pid)}/statm", encoding="ascii") as fh:
+            return os.path.getsize(log), int(fh.read().split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None, log: str | None = None) -> list[bytes]:
+    """The forked child's answer read from `r_fd` within `left` seconds (TimeoutError past it, once the child has used
+    no CPU for FORK_IDLE_S - or `idle` - seconds: stuck, or, with its `log`, once it goes round in one place:
+    STILL_X); the child is killed on each."""
     idle_s = FORK_IDLE_S if idle is None else idle
     chunks: list[bytes] = []
     cpu = bool(CPU_CLOCK[0])
-    hz = float(os.sysconf("SC_CLK_TCK")) if cpu else 1.0
+    hz = float(os.sysconf("SC_CLK_TCK")) if cpu or log else 1.0
+    at, at_cpu = None, 0.0                  # what had moved when it last did, and the CPU seconds it had used by then
     stop = time.monotonic() + (left * CPU_WALL_X if cpu else left)
     seen = _cpu_ticks(pid)
     moved = time.monotonic()
@@ -1057,6 +1073,12 @@ def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None) -> 
                 elif time.monotonic() - moved > idle_s:
                     os.kill(pid, signal.SIGKILL)
                     raise TimeoutError("stuck: no CPU used")
+                if log and now_t is not None and (now_at := _moved(pid, log)) is not None:
+                    if now_at != at:
+                        at, at_cpu = now_at, now_t / hz
+                    elif now_t / hz - at_cpu > idle_s + STILL_X * at_cpu:
+                        os.kill(pid, signal.SIGKILL)
+                        raise TimeoutError(f"{ROUND}: {now_t / hz - at_cpu:.0f} CPU seconds with nothing made")
             continue
         b = os.read(r_fd, 1 << 20)
         if not b:
@@ -1064,15 +1086,19 @@ def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None) -> 
         chunks.append(b)
 
 
+#: how a mesher stopped for going round in one place is told
+ROUND = "went round in one place"
+
+
 class _NoAnswer(ValueError):
     """The forked mesher's process ended with no answer (gmsh crashed in it)."""
 
 
-def _forked(fn, left: float, idle: float | None = None):
+def _forked(fn, left: float, idle: float | None = None, log: str | None = None):
     """fn() in a forked process stopped after `left` seconds (TimeoutError; gmsh's quad mesher can hang or crash on a
     face with no way back to Python); without fork, here. Its answer comes back pickled. SHMESH-140: in a process
     found unable to fork a quad mesher (fork_poisoned), a TimeoutError ("stuck") at once; a child stuck with no CPU
-    used has this process checked."""
+    used has this process checked. `log`: the file it writes its words to, watched for one going round in one place."""
     if left <= 0:
         raise TimeoutError
     if not hasattr(os, "fork"):
@@ -1080,14 +1106,14 @@ def _forked(fn, left: float, idle: float | None = None):
     if _POISONED[0]:
         raise TimeoutError(POISONED_WORDS)
     try:
-        return _forked_now(fn, left, idle)
+        return _forked_now(fn, left, idle, log)
     except TimeoutError as exc:
         if fn is not _canary and str(exc).startswith("stuck") and fork_poisoned():
             raise TimeoutError(POISONED_WORDS) from exc
         raise
 
 
-def _forked_now(fn, left: float, idle: float | None):
+def _forked_now(fn, left: float, idle: float | None, log: str | None = None):
     """_forked's fork."""
     r_fd, w_fd = os.pipe()
     pid = os.fork()
@@ -1108,7 +1134,7 @@ def _forked_now(fn, left: float, idle: float | None):
         os._exit(code)
     os.close(w_fd)
     try:
-        chunks = _read_child(pid, r_fd, left, idle)
+        chunks = _read_child(pid, r_fd, left, idle, log)
     finally:
         os.close(r_fd)
         os.waitpid(pid, 0)
@@ -2393,7 +2419,8 @@ def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float,
                     topo: int | None = None, tri: set[int] | frozenset = frozenset(),
                     rows: set[int] | frozenset = frozenset(), place: set[int] | frozenset = frozenset(),
                     exact: dict[int, int] | None = None, mapped: dict[int, tuple] | None = None,
-                    strips: dict | None = None, pins: set[int] | frozenset = frozenset()) -> dict:
+                    strips: dict | None = None, pins: set[int] | frozenset = frozenset(),
+                    own: dict[int, int] | None = None) -> dict:
     """In the forked process: the model's mesh cleared, the held curves at half their counts, the hidden faces kept
     out, everything else meshed by the quasi-structured quad mesher; then the hidden faces meshed by Frontal quads from
     the curves it made. Returns every entity's nodes and elements ({(dim, tag): (node tags, xyz, params, types, element
@@ -2441,6 +2468,8 @@ def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float,
         gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_SMALL_ALGO)    # (SHMESH-123: meshed after, Frontal-Delaunay)
     for t in sorted(set(tri) & set(small)):
         gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_TRI_ALGO)      # (SHMESH-133/136: as triangles)
+    for t, by in sorted((own or {}).items()):
+        gmsh.model.mesh.setAlgorithm(2, int(t), int(by))                # (as Opus said at that face)
     if hidden:
         gmsh.model.setVisibility([(2, int(t)) for t in sorted(hidden)], 0)
         if exact:
@@ -4310,14 +4339,17 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                 low: float | None = None, face_size: dict[int, float] | None = None,
                 as_tri: set[int] | frozenset = frozenset(),
                 place: set[int] | frozenset = frozenset(), features=None,
-                rows_kept: set[int] | frozenset = frozenset(), pinned: set[int] | frozenset = frozenset()) -> dict:
+                rows_kept: set[int] | frozenset = frozenset(), pinned: set[int] | frozenset = frozenset(),
+                own: dict[int, int | None] | None = None, stop_at=None) -> dict:
     """SHMESH-120: the whole part meshed again in the model by the quasi-structured quad mesher (module notes): the
     curves in `hold` are given their counts ({curve: segments}, each even), the faces in `hide` (washers' rings) are
     meshed after it from its curves. The element count is aimed at the first mesh's (`first_count`, else the model's
     own now). SHMESH-127: local trouble never costs the whole mesh - a face the quad mesher stops or hangs on is meshed
     after it by Frontal-Delaunay (else the quad mesher is run without its topology optimisation), and the faces it left
     empty, folded or past Nastran's limits are meshed again the same way (IN_MODEL_REPAIR_ROUNDS); the model keeps its
-    first mesh only when the quad mesher made nothing at all or a face stays empty. Returns {"tried", "kept" (faces),
+    first mesh only when the quad mesher made nothing at all or a face stays empty. `own`: the faces kept out of the
+    quad mesher and meshed after it, each by the 2D mesher given (None: as any other). `stop_at`(face, why) is asked
+    before a face is given up to that; it may stop the mesh there. Returns {"tried", "kept" (faces),
     "why", "tries": [[factor, elements, seconds]], "crash_faces", "repaired", "measures": the new mesh's, "first": the
     first mesh's}."""
     out: dict = {"tried": len(faces), "kept": 0, "faces": [], "why": {}, "tries": [], "route": "in-model"}
@@ -4359,7 +4391,8 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
             out["aside_faces"] = len(aside)
             hidden |= aside
     crash: list[int] = []
-    local: set[int] = {int(t) for t in small}       # (meshed after the quad mesher, by Frontal-Delaunay)
+    # (meshed after the quad mesher, by Frontal-Delaunay)
+    local: set[int] = {int(t) for t in small} | {int(t) for t in own or {}}
     # SHMESH-139: a face carrying a size the user typed in one place stands aside too, meshed after at its own sizes
     placed: set[int] = {int(t) for t in place} & {int(x) for x in faces}
     if placed:
@@ -4470,14 +4503,15 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
     def run(f_: float) -> dict:
         return _forked(lambda: _in_model_child(gmsh, hold, hidden, f_, log, local | set(crash), sizes,
                                                topo[0], forced_tri, zip_rows, placed,
-                                               f_exact, f_mapped, strip_set, {int(x) for x in pinned}),
-                       min(try_s, t_end - time.monotonic()))
+                                               f_exact, f_mapped, strip_set, {int(x) for x in pinned},
+                                               {int(t): int(by) for t, by in (own or {}).items() if by}),
+                       min(try_s, t_end - time.monotonic()), log=log)
 
     def again(bad: set[int], tri: set[int] | frozenset = frozenset()) -> dict:
         """The best mesh so far with the faces `bad` alone made again."""
         res = best[1]  # type: ignore[index]
         return {**res, **_forked(lambda: _redo_child(gmsh, res["ents"], set(bad), first_of, log, sizes, tri),
-                                 min(try_s, t_end - time.monotonic()))}
+                                 min(try_s, t_end - time.monotonic()), log=log)}
 
     try:
         tries, stops = 0, 0
@@ -4491,7 +4525,7 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                 # optimisation
                 stops += 1
                 kind = ("stopped" if isinstance(exc, _NoAnswer) else "stuck" if str(exc).startswith("stuck")
-                        else "ran out of time")
+                        else ROUND if str(exc).startswith(ROUND) else "ran out of time")
                 f_ = _culprit(log)
                 # (what stopped and on which try; its seconds and the mesher's last words apart - they differ run to
                 # run, the record's other figures do not)
@@ -4504,6 +4538,8 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                     continue
                 if (f_ is not None and f_ in fset and f_ not in crash and f_ not in hidden
                         and len(crash) < IN_MODEL_CRASH_MAX):
+                    if stop_at is not None:
+                        stop_at(f_, f"gmsh's quad mesher {kind} on this face")
                     crash.append(f_)
                     continue
                 if topo[0] != _TOPO_OFF and stops <= IN_MODEL_CRASH_MAX + 1:

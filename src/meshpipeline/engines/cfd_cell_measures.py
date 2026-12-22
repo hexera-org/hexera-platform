@@ -209,6 +209,18 @@ def _blist(raw: bytes, at: int, dtype, width: int = 1):
     return (a.reshape(-1, width) if width > 1 else a), s + nbytes
 
 
+def owners(pm: str | Path) -> np.ndarray | None:
+    """The cell each face of a polyMesh folder belongs to, ascii or binary; None when it cannot be read."""
+    path = Path(pm) / "owner"
+    try:
+        if (got := _binary(path)) is None:
+            return _ascii_array(path, np.int32)
+        head, raw, at = got
+        return _blist(raw, at, "<i8" if re.search(rb"label\s*=\s*64", head) else "<i4")[0]
+    except (OSError, ValueError):
+        return None
+
+
 def _trim(nei: np.ndarray) -> np.ndarray:
     """The internal faces' neighbours: some writers (cfMesh) list every face with -1 for the boundary ones - the
     first version's bincount then failed and the measure was silently skipped on every cfMesh mesh."""
@@ -491,6 +503,38 @@ def kind_volume_shares(case) -> dict:
     return {k: round(100.0 * float(by[i]) / tot, 1) for i, k in enumerate(KINDS) if by[i] > 0}
 
 
+def _skewness(Cf, Sf, magS, Cpf, d, pts, fid, fb) -> np.ndarray:
+    """checkMesh's skewness of a block of faces (faceSkewness, boundaryFaceSkewness): `Cpf` from the owner's centre to the
+    face's, `d` between the two cells' centres of the block's inner faces (they come first), `fb` where each face's
+    points start in `pts`."""
+    k_in = len(d)
+    dd = np.empty_like(Cf)
+    dd[:k_in] = d
+    nb = Sf[k_in:] / np.maximum(magS[k_in:], 1e-300)[:, None]
+    dd[k_in:] = nb * np.einsum("ij,ij->i", nb, Cpf[k_in:])[:, None]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sv = Cpf - (np.einsum("ij,ij->i", Sf, Cpf) / (np.einsum("ij,ij->i", Sf, dd) + 1e-300))[:, None] * dd
+    msv = np.linalg.norm(sv, axis=1)
+    svHat = sv / (msv + 1e-300)[:, None]
+    reach = np.abs(np.einsum("ij,ij->i", svHat[fid], pts - Cf[fid]))
+    return msv / (np.maximum(0.2 * np.linalg.norm(dd, axis=1), np.maximum.reduceat(reach, fb)) + 1e-300)
+
+
+def face_skewness(m: dict, cc: np.ndarray) -> np.ndarray:
+    """checkMesh's skewness of every face of `m`, whose cells' centres are `cc`."""
+    own, nei, first = m["owner"], m["neighbour"], m["start"]
+    out = np.empty(len(own))
+
+    def of(f0: int, f1: int) -> None:
+        Cf, Sf, pts, fid = _face_block(m["points"], m["verts"], first, m["size"], f0, f1)
+        o, n = own[f0:f1], nei[f0:f1]
+        out[f0:f1] = _skewness(Cf, Sf, np.linalg.norm(Sf, axis=1), Cf - cc[o], cc[n] - cc[o[:len(n)]], pts, fid,
+                               (first[f0:f1] - int(first[f0])).astype(np.int64))
+    for _ in _each_block(of, m):
+        pass
+    return out
+
+
 def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None) -> dict:
     """measure()'s figures of a mesh as read() reads it. `volumes`: its volumes_and_centres where they are known."""
     nc, own, nei = m["n_cells"], m["owner"], m["neighbour"]
@@ -520,20 +564,8 @@ def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None) -> d
             cos = np.einsum("ij,ij->i", Sf[:k_in], d) / (magS[:k_in] * np.linalg.norm(d, axis=1))
         q_d = np.nan_to_num(cos, nan=1.0)
         ortho = np.degrees(np.arccos(np.clip(q_d, -1.0, 1.0)))
-        # skewness, every face (faceSkewness / boundaryFaceSkewness)
         Cpf = Cf - cc[o]
-        dd = np.empty_like(Cf)
-        dd[:k_in] = d
-        nb = Sf[k_in:] / np.maximum(magS[k_in:], 1e-300)[:, None]
-        dd[k_in:] = nb * np.einsum("ij,ij->i", nb, Cpf[k_in:])[:, None]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            sv = Cpf - (np.einsum("ij,ij->i", Sf, Cpf) / (np.einsum("ij,ij->i", Sf, dd) + 1e-300))[:, None] * dd
-        msv = np.linalg.norm(sv, axis=1)
-        svHat = sv / (msv + 1e-300)[:, None]
-        reach = np.abs(np.einsum("ij,ij->i", svHat[fid], pts - Cf[fid]))
-        fb = (first[f0:f1] - int(first[f0])).astype(np.int64)
-        fd = np.maximum(0.2 * np.linalg.norm(dd, axis=1), np.maximum.reduceat(reach, fb)) + 1e-300
-        sk = msv / fd
+        sk = _skewness(Cf, Sf, magS, Cpf, d, pts, fid, (first[f0:f1] - int(first[f0])).astype(np.int64))
         # aspect ratio and determinant sums (cellClosedness, cellDeterminant)
         absS = np.abs(Sf)
         w = 1.0 / np.maximum(magS, 1e-300)

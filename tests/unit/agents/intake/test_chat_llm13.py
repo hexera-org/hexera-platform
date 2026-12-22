@@ -50,14 +50,8 @@ VIEWER = {"engine": "gmsh", "surface": {"kind": "stl", "mesh_units": "m", "place
 #: (pipeline/geometry_state.geometry_ref), on a part whose stage settled a shell (the fixture below) - the real ownership
 #: check (engineer_chat.owns) gives these turns to the older intake. On an FEA solid every after-delivery message is
 #: Opus's turn (test_older_routes_sendback_opus.py), never this intake's.
-UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.step",
-          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.step", "suffix_hint": ".step"}
-
-
-@pytest.fixture(autouse=True)
-def _stage_settled_a_shell(monkeypatch):
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.ecxml",
+          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.ecxml", "suffix_hint": ".ecxml"}
 
 
 def _reader(viewer):
@@ -171,7 +165,6 @@ def plan_question(monkeypatch):
     """The plan step's reply with the stores stubbed: the card holds ROW, the check kept PLAN. The plan-step writer is the
     kept routes' (an FEA solid is Opus's part): the session is a real kept part (re-audit 8 tests ROUTE 9) - a shell +
     solid model on its upload, Opus's set_route opus_meshes false and the stage's settled shell + solid, checked kept."""
-    KP.settle_a_shell(monkeypatch, "mixed")
     from meshpipeline.agents.intake import plan_talk as PT
     from meshpipeline.application import fea_check
     monkeypatch.setattr(RW, "part_facts", lambda _sid: {"body_count": 1})

@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 from tests.unit.decision_replay import replay
 
 from meshpipeline.application import final_result as fr
@@ -41,8 +42,8 @@ def _manifest(**quality) -> dict:
             "flow_topology": "external"}
 
 
-def _state(**over) -> dict:
-    s = {"job_id": "v1", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+def _state(whose=opus_run.OWNER_KEPT, **over) -> dict:
+    s = {"job_id": "v1", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D", **KEPT_UPLOAD,
          "input_kind": "body-surface", "flow_topology": "external", "engine_source": "suggested_confirmed",
          "intake_patches": [{"name": "aircraft", "type": "wall"},
                             {"name": "farfield", "type": "farfield"}, {"name": "frontAndBack", "type": "empty"}],
@@ -54,7 +55,7 @@ def _state(**over) -> dict:
          "mesh_manifest": _manifest()}
     s.update(over)
     owner = opus_run.owner_of(s)
-    assert owner == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
+    assert owner == whose
     return {**s, opus_run.RUN_OWNER: owner}
 
 
@@ -87,13 +88,13 @@ def test_a_failing_review_ends_the_run_at_every_attempt(retry_count):
     assert graph.route_after_reviewer(state) == graph._END
 
 
-#: the graph's dispute and review routes are a kept route's (a shell): Opus's runs end on Opus's own review
-_SHELL = {"engine": "gmsh", "purpose": "structural", "flow_topology": "", "dimensionality": "3D", "fea_mesh_as": "shell"}
+#: the graph's dispute and review routes are a kept route's (a whole thermal model): Opus's runs end on Opus's own review
+_THERMAL = {"engine": "snappy_multiregion", "flow_topology": "multi-region", "dimensionality": "3D"}
 
 
 def test_a_users_dispute_still_rebuilds():
     # the user asked for the rebuild; the review only says what to look at
-    state = _state(user_dispute={"mode": "rebuild"}, **_SHELL)
+    state = _state(user_dispute={"mode": "rebuild"}, **_THERMAL)
     assert graph.route_after_reviewer(state) == "node_classifier"
 
 
@@ -109,14 +110,14 @@ def test_a_review_that_could_not_finish_ends_the_run(marker):
 def test_a_disputes_review_that_could_not_finish_is_looked_at_again_or_ends():
     # a dispute keeps its own routing: its review feeds the rebuild the user asked for
     state = _state(api_failure="<<API_FAILURE:reviewer_timeout>>", reviewer_verdict="",
-                   user_dispute={"mode": "rebuild"}, **_SHELL)
+                   user_dispute={"mode": "rebuild"}, **_THERMAL)
     assert graph.route_after_reviewer(state) in ("node_review_retry", "node_failure_handler")
 
 
 def test_the_review_route_is_in_the_why_record():
     dr._CITED.pop("v5-why", None)
     graph.route_after_reviewer(_state(job_id="v5-why", api_failure="reviewer_stalled",
-                                      reviewer_verdict="", **_SHELL))
+                                      reviewer_verdict="", **_THERMAL))
     rows = [e for e in dr.cited_for("v5-why") if e["stage"] == "review_route"]
     assert rows and rows[0]["rule"] == "VER-5" and rows[0]["value"] == "end"
     assert rows[0]["inputs"]["review_concluded"] is False
@@ -294,8 +295,8 @@ def _fea_state(**quality) -> dict:
          "fea_min_scaled_jacobian": 0.3, "fea_max_jacobian_ratio": 1.5, "fea_max_aspect_ratio": 4.0,
          "fea_min_dihedral_deg": 12.0, "fea_max_dihedral_deg": 150.0, "fea_rules_short": 0}
     q.update(quality)
-    # an FEA shell the geometry stage settled (a kept route; an FEA solid is Opus's)
-    return _state(engine="gmsh", purpose="structural", flow_topology="", dimensionality="3D", fea_mesh_as="shell",
+    # every FEA run is Opus's, whatever it is meshed as
+    return _state(opus_run.OWNER_OPUS, engine="gmsh", purpose="structural", flow_topology="", dimensionality="3D", fea_mesh_as="shell",
                   input_kind="solid-body", intake_patches=[], reviewer_verdict="PASS",
                   reviewer_axis_findings=[{"axis_key": "right_part", "passed": True}],
                   mesh_manifest={"quality": q})

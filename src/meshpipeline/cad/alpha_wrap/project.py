@@ -90,12 +90,13 @@ def narrow_gap_points(V2: np.ndarray, F: np.ndarray, gap_mm: float, among: np.nd
 
 def project_back(V: np.ndarray, F: np.ndarray, T_in: np.ndarray, wet: np.ndarray, offset: float, *,
                  reach_offsets: float = REACH_OFFSETS, bridge_mm: float | None = None,
-                 overlaps: bool = False) -> tuple[np.ndarray, dict]:
+                 overlaps: bool = False, held: tuple[np.ndarray, np.ndarray] | None = None) -> tuple[np.ndarray, dict]:
     """(new points, record): the skin (V, F) pulled onto the file's wetted triangles T_in[wet] (mm), from up to
     reach_offsets offsets away (WRAP-7's inside wrap reaches farther: its rounded corners). `bridge_mm` (WALL-tmp24):
     seams narrower than it stay bridged by the wrapped surface. `overlaps` (PUT-1): the put-back is undone round
     triangles laid over another in its plane too (mend.crossings, the wall gate's own test), not only round true
-    crossings - two sheets put back on one CAD face lie flat on each other, and the gate cannot part them again."""
+    crossings - two sheets put back on one CAD face lie flat on each other, and the gate cannot part them again.
+    `held` (points, places): points whose place is known already (an opening's, on that opening)."""
     from scipy.spatial import cKDTree
 
     from meshpipeline.cad.inside_space import _closest_on_triangles
@@ -130,6 +131,11 @@ def project_back(V: np.ndarray, F: np.ndarray, T_in: np.ndarray, wet: np.ndarray
     facing = np.abs(np.einsum("ij,ij->i", vn, nE)) >= FACING_COS
     rec["kept_not_facing"] = int((ok & ~facing).sum())
     ok &= facing
+    if held is not None and len(held[0]):
+        at, to = np.asarray(held[0], np.int64), np.asarray(held[1], np.float64)
+        Q[at], dE[at] = to, np.linalg.norm(to - V[at], axis=1)
+        ok[at] = dE[at] <= reach
+        rec["held"] = int(len(at))
     V2 = V.copy()
     V2[ok] = Q[ok]
     moved = ok.copy()

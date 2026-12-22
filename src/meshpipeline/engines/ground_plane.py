@@ -51,6 +51,30 @@ def to_up_frame(points, floor: tuple[int, str]):
     return out
 
 
+def from_up_frame(points, floor: tuple[int, str]):
+    """Points (..., 3) of to_up_frame's frame back in the file's own."""
+    import numpy as np
+
+    q = np.array(points, dtype=float)
+    ax, side = int(floor[0]), floor[1]
+    if side == "max":
+        q[..., 2] *= -1.0
+        q[..., 0] *= -1.0
+    out = np.empty_like(q)
+    out[..., [(ax + 1) % 3, (ax + 2) % 3, ax]] = q
+    return out
+
+
+def into_the_ground(name: str, floor: tuple[int, str], flow_axis: int) -> str:
+    """Why no box can be laid: the flow runs into the ground under the body. "" when it runs along it."""
+    axis = int(floor[0])
+    if int(flow_axis) != axis:
+        return ""
+    letter = "xyz"[axis]
+    return (f"The ground '{name}' lies under the body, across {letter} (up is {up_word(floor)}), but the flow was "
+            f"declared along {letter} - into the ground, so no box can be laid with that ground under the body.")
+
+
 def _name_role(p) -> tuple[str, str]:
     if isinstance(p, dict):
         return (str(p.get("name") or "").strip(),
@@ -110,5 +134,6 @@ def manifest_is_grounded(manifest: dict | None) -> bool:
     return any(is_ground(n, r) for n, r in (m.get("patch_types") or {}).items())
 
 
-__all__ = ["DEFAULT_FLOOR", "GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "body_walls", "floor_of", "ground_patch_name", "to_up_frame", "up_word",
-           "ground_rule", "is_ground", "is_ground_word", "manifest_is_grounded"]
+__all__ = ["DEFAULT_FLOOR", "GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "body_walls", "floor_of", "from_up_frame",
+           "ground_patch_name", "ground_rule", "into_the_ground", "is_ground", "is_ground_word", "manifest_is_grounded",
+           "to_up_frame", "up_word"]

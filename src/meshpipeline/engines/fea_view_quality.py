@@ -163,6 +163,31 @@ def _solid_specs(quality: Mapping, order: int) -> list[dict]:
     return specs
 
 
+def element_figures(points, tets: np.ndarray, quality: Mapping | None) -> dict[str, np.ndarray]:
+    """Every element's figure of each measure the heatmap colours the solid by, and its size: what solid_fields keeps
+    for the section view, for a mesh whose surface is drawn already (application/build_inside)."""
+    from meshpipeline.engines.fea_quality import element_measures
+    T, P = np.asarray(tets), np.asarray(points, dtype=np.float64)
+    specs = _solid_specs(quality or {}, 2 if T.shape[1] == 10 else 1)
+    out = {s["key"]: np.empty(len(T), dtype=np.float32) for s in specs}
+    for s0 in range(0, len(T), _CHUNK):
+        m = element_measures(P[T[s0:s0 + _CHUNK]])
+        for s in specs:
+            v = np.asarray(m[s["figure"]], dtype=np.float64)
+            out[s["key"]][s0:s0 + len(v)] = np.nan_to_num(v, nan=np.nan, posinf=ENDLESS, neginf=-ENDLESS)
+    return {**out, "size": _sizes(P, T)}
+
+
+def _sizes(P: np.ndarray, T: np.ndarray) -> np.ndarray:
+    """Each element's mean corner edge, in the mesh's unit."""
+    out = np.empty(len(T), dtype=np.float32)
+    pairs = ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
+    for s0 in range(0, len(T), _CHUNK):
+        X = P[T[s0:s0 + _CHUNK, :4]]
+        out[s0:s0 + len(X)] = sum(np.linalg.norm(X[:, a] - X[:, b], axis=1) for a, b in pairs) / 6.0
+    return out
+
+
 def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Sequence[tuple[str, Sequence]],
                  quality: Mapping | None, patch_names: Sequence[str] | None = None,
                  keep: dict | None = None, unit_mm: float = 1000.0) -> dict | None:
@@ -273,11 +298,7 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
     # read 0.18-2.34 mm beside a panel saying 0.243-3.71)
     size_all = None
     if len(T) <= MAX_ELEMENTS_MEASURED:
-        size_all = np.empty(len(T), dtype=np.float32)
-        pairs = ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
-        for s0 in range(0, len(T), _CHUNK):
-            X = P[T[s0:s0 + _CHUNK, :4]]
-            size_all[s0:s0 + len(X)] = sum(np.linalg.norm(X[:, a] - X[:, b], axis=1) for a, b in pairs) / 6.0
+        size_all = _sizes(P, T)
         whole_vals["size"] = size_all
     if keep is not None and whole_vals:
         keep["values"] = whole_vals

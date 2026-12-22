@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 from tests.unit.agents.intake import kept_part
 from tests.unit.api.test_geometry_fea_confirm import SID, stage  # noqa: F401 - the fixture
+from tests.unit.said_route import said_route
 
 from meshpipeline.api.v1 import chat as chatmod
 from meshpipeline.api.v1 import geometry as route
@@ -29,7 +30,7 @@ from meshpipeline.application import purpose_map as pm
 def _opus(monkeypatch, session, analysis: str = "internal_cfd", stage_route: str = fea_check.STAGE_FLOW) -> list:
     """The part (an upload) is Opus's: Opus set `analysis` with set_route and meshes it itself, so the real check owns
     it on `stage_route`; the turns asked of Opus, kept."""
-    session.messages = pm.with_route_set(session.messages, analysis)
+    session.messages = said_route(session.messages, analysis)
     assert EC.owns(session) and fea_check.opus_stage(session) == stage_route
     asked: list = []
     monkeypatch.setattr(EC, "ask", lambda session, **kw: asked.append(kw) or "k-confirmed")
@@ -87,7 +88,7 @@ def route_set(monkeypatch):
         monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1"})
 
         async def _keep(session_id, row, **kw):
-            return list(session.messages), pm.with_route_set(session.messages, row["analysis"])
+            return list(session.messages), said_route(session.messages, row["analysis"])
         monkeypatch.setattr(msg, "keep_route_set", _keep)
 
         @asynccontextmanager
@@ -126,15 +127,14 @@ async def test_the_check_is_drawn_again_when_what_the_part_is_meshed_for_changed
 async def test_the_history_says_whether_opus_owns_the_part(monkeypatch, owned):
     from meshpipeline.persistence.repositories import session_repository as srmod
 
-    # the real check decides (re-audit 8 tests ROUTE 26): after a run on the part's upload, Opus's 3D external flow
-    # round it (set_route, opus_meshes true), or the sheet-metal shell Opus handed to the kept shell route (opus_meshes
-    # false), which a structural purpose the run wrote afterwards does not take back (engineer_chat.handed_off)
+    # the real check decides, after a run on the part's upload: a flow round a car's CAD file is Opus's, a whole
+    # thermal model the kept route's
     if owned:
-        said = pm.with_route_set([{"role": "user", "content": "air flows round the car at 30 m/s"}], "external_cfd")
-        session = kept_part.session(messages=said, purpose="external_cfd", dimensionality="3D", job_id=uuid.uuid4())
+        said = said_route([{"role": "user", "content": "air flows round the car at 30 m/s"}], "external_cfd")
+        session = kept_part.opus_session(messages=said, purpose="external_cfd", dimensionality="3D", job_id=uuid.uuid4())
     else:
-        said = kept_part.opus_off([{"role": "user", "content": "stresses in this sheet-metal bracket"}], "fea")
-        session = kept_part.session(messages=said, purpose="structural", dimensionality="3D", job_id=uuid.uuid4())
+        said = [{"role": "user", "content": "how hot does this board get"}]
+        session = kept_part.session(messages=said, purpose="conjugate_heat_transfer", job_id=uuid.uuid4())
     assert EC.owns(session) is owned
 
     class _Repo:
@@ -179,11 +179,10 @@ async def test_a_retried_naming_on_opus_s_part_gets_no_user_words(monkeypatch, o
     from meshpipeline.application import geometry_check as gc
     from meshpipeline.persistence import session as dbmod
 
-    # the real check decides: Opus's external flow round the car's STEP upload, or the 2D section of it Opus handed to
-    # the kept 2D route (set_route two_d, opus_meshes false)
+    # the real check decides: the flow round a car's CAD file is Opus's, a whole thermal model the kept route's
     words = [{"role": "user", "content": "a 2D section through the intake of a car, air at 30 m/s"}]
-    words = pm.with_route_set(words, "external_cfd") if owned else kept_part.opus_off_2d(words, "cfd")
-    session = kept_part.session(sid=SID, messages=words)
+    session = (kept_part.opus_session(sid=SID, messages=said_route(words, "external_cfd")) if owned
+               else kept_part.session(sid=SID, messages=words))
     assert EC.owns(session) is owned
 
     async def _owned_session(session_id, owner_id, organization_id):

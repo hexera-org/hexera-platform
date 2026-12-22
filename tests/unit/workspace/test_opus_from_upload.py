@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from tests._geometry_support import source_ref, source_row
+from tests.unit.said_route import said_route
 
 import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
 from meshpipeline.agents.intake import approval as ap
@@ -22,7 +23,6 @@ from meshpipeline.agents.intake import message as msg
 from meshpipeline.api.v1 import chat
 from meshpipeline.application import card_press as CP
 from meshpipeline.application import engineer_chat as EC
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.engineer.ws_tools import early_turn
 
 from .test_live_card_rule import _up, live  # noqa: F401
@@ -72,28 +72,22 @@ class _Store:
     ("cooling of this enclosure", "", {}, EC.EARLY_UNSAID),
     # a shell or 2D plane-stress model: Opus's until Opus says it does not mesh it
     ("a shell model with CQUAD4 for Femap", "", {}, EC.EARLY_UNSAID),
-    ("a shell model with CQUAD4 for Femap", "off", {}, None),
-    ("2D plane stress model of this bracket", "off", {}, None),
     ("what is this part?", "", {"job_id": uuid.uuid4()}, None),
     ("what is this part?", "", {"geometry_source": None}, None),
     ("what is this part?", "", {"geometry_source": SimpleNamespace(suffix_hint=".ecxml", original_filename="b.ecxml")},
      None),
 ])
 def test_the_early_route(monkeypatch, words, analysis, kw, want):
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     messages = [{"role": "user", "content": words}]
     if analysis:
-        messages = pm.with_route_set(messages, "fea" if analysis == "off" else analysis, opus=analysis != "off")
+        messages = said_route(messages, "fea" if analysis == "off" else analysis)
     assert EC.early_route(_session(messages=messages, **kw)) == want
 
 
 def test_the_plan_step_is_not_early(monkeypatch):
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     # an FEA solid Opus set and planned (its approval on the gate): the real plan-step check (applies) holds
     session = _session(purpose="structural", dimensionality="3D",
-                       messages=pm.with_route_set([{"role": "user", "content": "static stress of this bracket"}], "fea"),
+                       messages=said_route([{"role": "user", "content": "static stress of this bracket"}], "fea"),
                        intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}}})
     assert EC.applies(session) and EC.owns(session)
     assert EC.early_route(session) is None
@@ -128,13 +122,11 @@ def early(monkeypatch):
     words decide whose part it is; Opus's turn and the authority's take-back are recorded."""
     from contextlib import asynccontextmanager
 
-    from meshpipeline.application import shell_check
 
     @asynccontextmanager
     async def db():
         yield None
     got = SimpleNamespace(taken=[], asked=[])
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
 
     async def take_back(sid, texts, **kw):
         got.taken.extend(texts)
@@ -183,22 +175,12 @@ async def test_a_message_while_opus_s_run_goes_is_opus_s_with_the_run(early):
     assert got.engineer_reply == "k1" and early.asked[0]["job_id"] == job and early.taken == []
 
 
-@pytest.mark.parametrize("words", ["a shell model with CQUAD4 for Femap", "2D plane stress model of this bracket"])
-async def test_a_part_with_no_opus_path_keeps_its_own_route(early, words):
-    # (Opus read the words and said it does not mesh them: set_route with opus_meshes false)
-    row = _session(messages=pm.with_route_set([{"role": "user", "content": words}], "fea", opus=False))
-    assert await _send(msg.MessageStatus.geometry_hold, reply="x", row=row) is None
-    assert await _send(msg.MessageStatus.geometry_hold, reply="x", row=_session(
-        geometry_source=SimpleNamespace(suffix_hint=".ecxml", original_filename="b.ecxml"))) is None
-    assert early.asked == [] and early.taken == []
-
-
 @pytest.mark.parametrize("words", ["CFD, air flowing around this car", "Mesh the water flowing through this pipe for CFD",
                                    "coolant flow through this manifold"])
 async def test_a_message_on_an_opus_cfd_part_before_the_plan_step_reaches_opus(early, words):
     # (no intake approval, no job: the stage before the plan step, where the card bug hid)
     analysis = "external_cfd" if "around" in words else "internal_cfd"        # (what Opus's set_route kept)
-    row = _session(messages=pm.with_route_set([{"role": "user", "content": words}], analysis), geometry_source=STL)
+    row = _session(messages=said_route([{"role": "user", "content": words}], analysis), geometry_source=STL)
     assert EC.early_route(row) == EC.EARLY_CFD and not EC.applies(row)
     got = await _send(msg.MessageStatus.geometry_hold, reply="checking your part.", row=row)
     assert got is not None and got.engineer_reply == "k1" and early.asked[0]["text"] == "what is this part?"
@@ -226,28 +208,13 @@ async def test_the_card_opus_put_up_before_the_plan_step_stays_up_on_every_read(
     # (the REAL owns / early_route on an uploaded STEP whose route Opus set from the words: no stand-in)
     live.repo.row.intake_gate = {}          # (no intake plan waiting: the plan step is not reached)
     live.repo.row.geometry_source = source_row(STEP)
-    live.repo.row.messages = pm.with_route_set([{"role": "user", "content": "Mesh this for FEA."}], "fea")
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    live.repo.row.messages = said_route([{"role": "user", "content": "Mesh this for FEA."}], "fea")
     assert EC.early_route(live.repo.row) == EC.EARLY_FEA and not EC.applies(live.repo.row)
     monkeypatch.setattr(CP, "_reading_marker", lambda sid: {"state": "done", "since": 1.0, "seconds": 9})
     await _up(live, "plan")
     for _ in range(3):
         card = await live.card()
         assert card is not None and card["kind"] == "plan" and card["can_approve"] is True, card
-
-
-async def test_on_the_kept_shell_route_the_older_sync_still_takes_a_stale_plan_card_back(live, monkeypatch):
-    # (card_press.sync_plan serves only the routes with no Opus path: a shell here)
-    # (a real shell: Opus read a shell ask and said it does not mesh it - set_route with opus_meshes false)
-    # (before the part check is confirmed: no purpose is written yet)
-    live.repo.row.intake_gate, live.repo.row.purpose, live.repo.row.dimensionality = {}, "", ""
-    live.repo.row.geometry_source = source_row(STEP)
-    live.repo.row.messages = pm.with_route_set([{"role": "user", "content": "a shell model with CQUAD4"}], "fea",
-                                               opus=False)
-    assert EC.owns(live.repo.row) is False
-    await _up(live, "plan")
-    assert await live.card() is None
 
 
 # ------------------------------------------------------------------------------- the approval record at the press
@@ -348,10 +315,8 @@ async def test_the_press_on_no_route_of_opus_still_says_there_is_no_plan(monkeyp
 
 # ----------------------------------------------------------------------- flow through a part before the plan step
 #: the words, with the route Opus's set_route kept on them (flow through the part)
-THROUGH = pm.with_route_set([{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}],
-                            "internal_cfd")
-AROUND = pm.with_route_set([{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}],
-                           "external_cfd")
+THROUGH = said_route([{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}], "internal_cfd")
+AROUND = said_route([{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}], "external_cfd")
 OPENINGS = [{"name": "inlet", "type": "inlet", "area_mm2": 314.0}, {"name": "outlet", "type": "outlet",
                                                                     "area_mm2": 314.0}, {"name": "wall", "type": "wall"}]
 

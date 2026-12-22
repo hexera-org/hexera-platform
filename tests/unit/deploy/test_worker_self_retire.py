@@ -237,35 +237,14 @@ def _roll_type(calls: str) -> str:
     return kind
 
 
-def test_the_first_roll_onto_self_retiring_workers_is_proactive(run):
-    # the workers running now were built before they could move themselves: nobody would ever
-    # move them, so this one roll replaces them
-    done, calls = run("create-worker-fleet.sh", fake=_LIVE)
-    assert done.returncode == 0, done.stderr
-    assert _roll_type(calls) == "proactive"
-
-
-def test_once_the_workers_move_themselves_a_roll_replaces_none_of_them(run):
+@pytest.mark.parametrize("label", ["v1", ""])
+def test_a_roll_replaces_no_worker_by_itself(run, label):
+    # whatever the running workers are: which ones may be recreated is decided one by one (step 7)
     done, calls = run("create-worker-fleet.sh",
-                      fake={**_LIVE, "FAKE_MODE": "ONLY_SCALE_OUT", "FAKE_CURRENT_LABEL": "v1"})
+                      fake={**_LIVE, "FAKE_MODE": "ONLY_SCALE_OUT", "FAKE_CURRENT_LABEL": label})
     assert done.returncode == 0, done.stderr
     assert _roll_type(calls) == "opportunistic"
-    assert "none is replaced mid-job" in done.stdout
-
-
-def test_a_forced_roll_type_wins(run):
-    done, calls = run("create-worker-fleet.sh",
-                      fake={**_LIVE, "FAKE_CURRENT_LABEL": "v1"},
-                      extra={"WORKER_ROLLING_TYPE": "proactive"})
-    assert done.returncode == 0, done.stderr
-    assert _roll_type(calls) == "proactive"
-
-
-def test_a_misspelt_roll_type_is_refused_before_anything_is_created(run):
-    done, calls = run("create-worker-fleet.sh", fake=_LIVE,
-                      extra={"WORKER_ROLLING_TYPE": "gentle"})
-    assert done.returncode != 0
-    assert not _lines(calls, "instance-templates create")
+    assert "none is replaced while it runs a job" in done.stdout
 
 
 # ---------------------------------------------------------------------------------------------
@@ -282,14 +261,14 @@ def test_self_retire_off_is_exactly_the_old_fleet(run):
     assert "self-retire" not in create
 
 
-def test_self_retire_off_hands_scale_in_back_and_rolls_proactively(run):
+def test_self_retire_off_hands_scale_in_back_and_still_replaces_no_busy_worker(run):
     done, calls = run("create-worker-fleet.sh",
                       fake={**_LIVE, "FAKE_MODE": "ONLY_SCALE_OUT", "FAKE_CURRENT_LABEL": "v1"},
                       extra={"WORKER_SELF_RETIRE": "false"})
     assert done.returncode == 0, done.stderr
     (line,) = _lines(calls, "update-autoscaling")
     assert "--mode on" in line
-    assert _roll_type(calls) == "proactive"
+    assert _roll_type(calls) == "opportunistic"
 
 
 def test_turning_self_retire_off_or_on_is_a_new_template():

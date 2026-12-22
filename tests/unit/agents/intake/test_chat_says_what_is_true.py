@@ -122,19 +122,6 @@ def test_the_fixed_conditions_question_is_gone_and_its_stored_words_still_read()
         assert flow.is_conditions_question(stored)
 
 
-def test_a_shell_asked_is_said_back_and_a_shell_not_asked_never_is():
-    """S05-12 / S06-01: "FEA shell mesh, static" was said back "Okay, an FEA mesh for a static stress analysis"."""
-    from meshpipeline.agents.intake import step_ack as SA
-    f = SA.facts(SA.PURPOSE, words="FEA shell mesh for static stress", route="fea", analysis="static",
-                 analysis_label="Static stress")
-    assert f["plain_version_that_is_exactly_right"] == "Okay, an FEA shell mesh for a static stress analysis."
-    assert SA.check("Okay, an FEA mesh for a static stress analysis.", f) == "the shell mesh asked for not said"
-    solid = SA.facts(SA.PURPOSE, words="static stress analysis of this bracket", route="fea", analysis="static",
-                     analysis_label="Static stress")
-    assert SA.check("Okay, an FEA shell mesh for a static stress analysis.", solid).startswith("a shell mesh said")
-    assert SA.check("Got it, an FEA mesh for a static stress analysis.", solid).startswith("filler")
-
-
 def test_the_change_and_unit_lines_carry_no_filler():
     from meshpipeline.agents.intake import unit_clarification as UC
     from meshpipeline.application import change_request as CR

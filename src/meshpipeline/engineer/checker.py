@@ -74,14 +74,14 @@ async def honest(port, *, report: str, delivering: dict[str, Any]) -> dict[str, 
 
 
 async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], measured: dict[str, Any],
-                look=None, pictures: list[str] | None = None) -> dict[str, Any]:
+                look=None, pictures: list[str] | None = None, where: dict[str, str] | None = None) -> dict[str, Any]:
     """{'verdicts': {line id: bool, None when not judged}, 'notes': {id: str}, 'broken': [...], 'measured': {...}, 'summary': str,
     'by': 'checker'|'checker_part'|'numbers', 'not_judged': [ids]}. `review` is the record's facts for this build (the user's words, the plan said, the
     mesh's numbers, the worst elements, the bad spots measured on it); `lines` the locked checklist. THE REVIEW
     CHOOSES ITS OWN PICTURES (Areen, 16 Dec): `look(show)` draws the views it asks for ([data URL], {views...}) -
     it looks at least once before its verdict when it can."""
-    rows = [{**ln, "measured": measured.get(ln["id"]), "inside_its_bar": ACC.within(ln, measured.get(ln["id"]))}
-            for ln in lines]
+    rows = [{**ln, "measured": measured.get(ln["id"]), "inside_its_bar": ACC.within(ln, measured.get(ln["id"])),
+             **({"measured_where": where[ln["id"]]} if where and ln["id"] in where else {})} for ln in lines]
     content: list[dict[str, Any]] = [{"type": "text", "text": (
         "THE JOB RECORD for this review (read from the record, not from the engineer's thread):\n"
         + json.dumps(review, indent=1, default=str)

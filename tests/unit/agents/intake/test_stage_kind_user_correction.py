@@ -35,7 +35,7 @@ DECLARED = ("external_cfd", "body-surface")
 def _kept(*later) -> list:
     """The conversation of a kept 2D flow: Opus's set_route two_d on the first message, then `later`. The real checks
     (agent._opus_part on the turn, engineer_chat.owns on the row) say the part is not Opus's."""
-    state = K.turn_state([FIRST, *later], analysis="cfd", two_d=True)
+    state = K.turn_state([FIRST, *later], analysis="cfd")
     K.assert_kept(K.session(messages=state["messages"], purpose="external_cfd", dimensionality="2D"))
     return state["messages"]
 

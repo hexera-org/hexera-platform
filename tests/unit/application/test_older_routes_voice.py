@@ -193,10 +193,8 @@ def test_on_opus_s_part_the_naming_and_up_axis_models_read_the_geometry_only(sto
     for name in ("_keep_flow_parts", "keep_face_map", "_keep_shape_traits"):
         monkeypatch.setattr(gc, name, lambda *a, **k: None)
     monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "cancel_quietly", lambda sid: None)
     words = "external aero of this car at 30 m/s, the wheels on the ground"
     stored = {"status": "scouted", "facts": copy.deepcopy(CAR), "snapshots": []}
-    gc._name_after_wait(session_id=SID, owner_id="alice", purpose_text=words, interpretation=None, started=0.0,
-                        stored=stored, early=None)
+    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    gc._name(session_id=SID, owner_id="alice", purpose_text=words, interpretation=None)
     assert seen == ({"naming": "", "up": ""} if owned else {"naming": words, "up": words})

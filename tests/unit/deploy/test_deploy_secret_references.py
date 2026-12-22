@@ -318,7 +318,7 @@ def test_gate_d_reports_an_interpreter_without_the_catalogue_as_unrun_not_as_a_c
     subprocess.run([sys.executable, "-m", "venv", str(bare)], check=True, capture_output=True)
     env_file = write(tmp_path, "generated.env", "GCP_PROJECT_ID=hexera-dev\n")
     r = subprocess.run(["bash", str(PREFLIGHT)], cwd=str(REPO), capture_output=True, text=True,
-                       env={**os.environ,
+                       env={**{k: v for k, v in os.environ.items() if k != "PYTHONPATH"},     # (bare is bare: no checkout)
                             "DEPLOY_ENV_FILE": str(env_file),
                             "PREFLIGHT_PYTHON": str(bare / "bin" / "python"),
                             "RELEASE_RECORD": str(tmp_path / "no-such-record.json")})

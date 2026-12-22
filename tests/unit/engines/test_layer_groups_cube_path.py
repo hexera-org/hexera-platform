@@ -109,17 +109,18 @@ def test_one_count_groups_taper_to_a_bare_face_with_every_layer():
     V, T = _graded_box(power=1.0)
     bare = V[:, 0] > 6.0
     own = np.column_stack([np.where(bare, 0.0, 0.1), np.full(len(V), 1.1)])
-    # (no kept-first table: layered_wall builds a grouped wall with keep_first off, each column its own stack)
-    st = PL.build(V, T, first=0.1, growth=1.3, n=5, bare_nodes=bare, own=own, keep_first=False)
+    st = PL.build(V, T, first=0.1, growth=1.3, n=5, bare_nodes=bare, own=own)
     live = st.s > 0
     assert live.any() and not live[bare].any()
     assert (st.counts()[live] == 5).all() and int(st.prism_live().sum()) == 5 * int(st.layered.sum())
     hz = st.heights(np.flatnonzero(live))
     dz = np.diff(hz, axis=1)
     assert (dz > 0).all()                                                  # no level collapsed: no step cells
-    assert np.allclose(dz[:, 1:] / dz[:, :-1], 1.1)                       # the group's own growth everywhere
-    # each column the group own stack at its scale (the whole stack where nothing lowers it)
-    assert np.allclose(hz, st.s[live][:, None] * PL.stack_heights(0.1, 1.1, 5)[None, :])
+    r = dz[:, 1:] / dz[:, :-1]
+    assert (r > 1 - 1e-6).all() and (r < 1.1 + 1e-6).all()                # the group's own growth, or a slower one
+    # each column the group's own first layer and count, its growth lowered to its scale
+    own_h = PL.stack_heights(0.1, 1.1, 5)
+    assert np.allclose(hz, PL.scaled_heights(own_h, st.s[live], PL.profile_table(own_h)))
     # beside the bare half: at most STEP_FOOT of the column, then up by NEIGHBOUR_RATIO a cell at most
     E = PL._edges(T)
     edge_nodes = np.unique(E[bare[E[:, 0]] != bare[E[:, 1]]].ravel())
@@ -129,7 +130,7 @@ def test_one_count_groups_taper_to_a_bare_face_with_every_layer():
 
 def test_the_taper_is_a_foot_on_the_border_then_the_top_cell_flatness():
     # a row of wall nodes 1 mm apart, the first bare: the border column stands at STEP_FOOT of its stack, the next
-    # rises at most TAPER_RISE (FLAT_TOP) x its distance from the border, and the third already holds the whole stack
+    # rises at most TAPER_RISE x its distance from the border, and the third already holds the whole stack
     # (before: 0.15, 0.225, 0.34, 0.51, 0.76 by NEIGHBOUR_RATIO - five wall cells, the first layer thinner all along)
     V = np.c_[np.arange(6.0), np.zeros(6), np.zeros(6)]
     E = np.c_[np.arange(5), np.arange(1, 6)]
@@ -140,7 +141,7 @@ def test_the_taper_is_a_foot_on_the_border_then_the_top_cell_flatness():
     assert got[1] == PL.STEP_FOOT
     assert abs(got[2] - (PL.STEP_FOOT * 0.61 + PL.TAPER_RISE * 1.0) / 0.61) < 1e-12
     assert np.allclose(got[3:], 1.0) and band.tolist() == [False, True, True, False, False, False]
-    assert PL.TAPER_RISE == PL.FLAT_TOP and rec["taper_columns_capped"] == 2 and rec["taper_border_columns"] == 1
+    assert PL.TAPER_RISE == PL.STEP_BACK_FLAT and rec["taper_columns_capped"] == 2 and rec["taper_border_columns"] == 1
     # a taller stack (0.9 mm) tapers longer: (1 - foot) x height / rise = 1.7 mm, full again 2 mm from the border
     got2, _ = PL.taper_caps(V, E, s, np.full(6, 0.9) * s, free)
     assert got2[2] < got[2] < 1.0 and np.allclose(got2[3:], 1.0)
@@ -158,7 +159,7 @@ def test_the_route_reads_each_groups_taper_and_its_border():
     bare = ~node_on
     own = np.column_stack([np.where(bare, 0.0, 0.1), np.full(len(V), 1.1)])
     rec: dict = {"layer_groups": {"groups": [{"id": "C7", "faces": ["F1"], "count": 5}]}}
-    st = PL.build(V, T, first=0.1, growth=1.3, n=5, bare_nodes=bare, own=own, keep_first=False, taper_to=bare,
+    st = PL.build(V, T, first=0.1, growth=1.3, n=5, bare_nodes=bare, own=own, taper_to=bare,
                   rec=rec)
     spec = {"layer_groups": [{"id": "C7", "faces": ["F1"], "count": 5, "first_m": 1e-4, "growth": 1.1,
                               "file": "layer_group_1.stl"}], "layers_rest": 0, "layers_rest_faces": ["F2"]}
@@ -166,6 +167,7 @@ def test_the_route_reads_each_groups_taper_and_its_border():
     row = rec["layer_groups"]["groups"][0]
     assert row["border"] == [{"group": "rest", "faces": ["F2"], "count": 0}]
     assert row["taper_nodes"] > 0 and row["taper_mm"] > 0
-    # the thinnest first layer is the foot's (at most STEP_FOOT of the asked 0.1 mm), the thickest at most the asked
-    assert 0 < row["first_min_mm"] <= PL.STEP_FOOT * 0.1 + 1e-9 and row["first_max_mm"] <= 0.1 + 1e-9
-    assert rec["layer_groups"]["taper_rule"] == "CFDREQ-64" and rec["layer_groups"]["taper_rise"] == PL.FLAT_TOP
+    # the thinnest first layer is the foot's (STEP_FOOT of the stack in as many even layers), the thickest at most the asked
+    foot = PL.STEP_FOOT * PL.stack_heights(0.1, 1.1, 5)[-1] / 5
+    assert 0 < row["first_min_mm"] <= foot + 1e-6 and row["first_max_mm"] <= 0.1 + 1e-9
+    assert rec["layer_groups"]["taper_rule"] == "CFDREQ-64" and rec["layer_groups"]["taper_rise"] == PL.TAPER_RISE

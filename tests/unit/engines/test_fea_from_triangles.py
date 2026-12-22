@@ -142,6 +142,17 @@ def test_a_missing_face_is_filled_flat_and_said(tmp_path, bracket):
     assert TS.edge_use(TS.weld(TS.read_triangles(ws / TS.SURFACE_FILE))[1]) == (0, 0)
 
 
+def test_a_missing_corner_is_closed_across_its_edge_not_wrapped(tmp_path):
+    pytest.importorskip("manifold3d")
+    xyz, f = TS.weld(_grid_box(0.1, 10))
+    corner = int(np.argmin(np.linalg.norm(xyz, axis=1)))
+    ws = _ws(tmp_path, xyz[np.delete(f, [i for i, t in enumerate(f) if corner in t], axis=0)])
+    rec = TS.stage(ws)
+    assert rec["closed"] and rec["wrapped"] is None and rec["joined"]["holes"] == 1
+    assert rec["volume_m3"] == pytest.approx(1e-3, rel=2e-3)
+    assert "hole" in rec["words"][0]
+
+
 def _grid_box(size: float, n: int) -> np.ndarray:
     """A cube of side `size` from the origin, each face n x n squares of two triangles, wound outward."""
     g = np.linspace(0.0, size, n + 1)
@@ -161,7 +172,10 @@ def _grid_box(size: float, n: int) -> np.ndarray:
     return np.asarray(tris, dtype=float)
 
 
-def test_a_surface_too_open_to_fill_is_wrapped_and_said_never_refused(tmp_path):
+def test_a_surface_too_open_to_fill_is_wrapped_and_said_never_refused(tmp_path, monkeypatch):
+    from meshpipeline.cad import piece_union as PU
+
+    monkeypatch.setattr(PU, "CAP_SHARE", 0.0)             # a hole of any size counts as too open to close across
     box = _grid_box(0.1, 10)
     xyz, f = TS.weld(box)
     # one triangle off each of the three faces at a corner: an open rim that is not flat
@@ -287,3 +301,13 @@ def test_structural_from_a_surface_is_admitted_by_the_engines_own_declaration():
         engine="gmsh", purpose=purpose, input_kind="solid-body", geometry_form="surface"))}
     assert "geometry_form_unsupported" not in codes
     assert cap.engines_for("structural", "surface") == ["gmsh"]
+
+
+def test_a_surface_that_closes_exactly_is_closed_however_small_its_triangles():
+    from meshpipeline.engineer import gmsh_facts as GF
+
+    xyz, f = TS.weld(_grid_box(1.0, 4))
+    near = np.array([[0, 0, 0], [3e-8, 0, 0], [0, 3e-8, 0], [0, 0, 3e-8]]) + 2.0          # a tiny closed tet beside it
+    tet = near[np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]])]
+    assert GF.closed_surface(np.vstack([xyz[f], tet]))
+    assert not GF.closed_surface(xyz[f][1:])

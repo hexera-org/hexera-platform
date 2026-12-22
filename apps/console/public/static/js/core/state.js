@@ -99,8 +99,8 @@ export function waitingCopy(job) {
   // 12-second wait): said as the most it can take
   const m = Number(job.worker_wake_minutes);
   return m > 0
-    ? `Waiting for a mesh machine to start (this can take up to ${m} minute${m === 1 ? "" : "s"}).`
-    : "Waiting for a mesh machine to start.";
+    ? `Waiting for a free machine (this can take up to ${m} minute${m === 1 ? "" : "s"}).`
+    : "Waiting for a free machine.";
 }
 
 /** Begin a new run on this page. Clears everything scoped to the previous one and leaves

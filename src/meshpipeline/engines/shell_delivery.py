@@ -453,7 +453,7 @@ def deliver(workspace, rec: Mapping, *, target: Mapping | None = None) -> bool:
 
     plan: dict[str, Any] = {"shell": True, "words": [w for w in (rec.get("words"), count_words(tgt)) if w],
             "target": tgt or None, "faces": [], "hot_spots": [], "asked": dict(target or {}) or None}
-    # STD-4 / SHSTAGE-8: which elements were made and why ("Triangles, as chosen on the stage."), said first
+    # STD-4 / SHSTAGE-8: which elements were made and why ("Triangles, from your notes."), said first
     from meshpipeline.engines import mesh_requirements as _MR
     from meshpipeline.engines.meshing_standard import elements_of
 

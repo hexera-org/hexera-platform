@@ -33,6 +33,29 @@ def test_neighbours_sharing_a_corner_or_an_edge_on_a_plain_wall_do_not_cross():
     assert PL.crossing_triangles(P, F).tolist() == []
 
 
+@pytest.mark.parametrize("unit", [1.0, 1e-3])
+def test_the_triangles_of_one_flat_face_never_cross_and_real_crossings_are_seen_in_any_unit(unit):
+    """The live fan, 22 Dec: its wall at 6.25 mm was stopped as crossing itself, at two neighbours on one flat blade face whose
+    corners stood 1e-16 mm off its plane. A test that measures against a fixed number says so, and misses small ones in m."""
+    from scipy.spatial import Delaunay
+
+    from meshpipeline.cad.internal_surface import _tri_tri_any
+    n = np.array([-0.8192, 0.2868, 0.4967]) / np.linalg.norm([-0.8192, 0.2868, 0.4967])
+    u = np.cross(n, [0.0, 0.0, 1.0])
+    u = u / np.linalg.norm(u)
+    uv = np.random.default_rng(3).uniform(0.0, 160.0, (1500, 2))                     # (about 4 mm triangles, 100 mm out)
+    V = (np.array([26.0, 100.0, -60.0]) + uv[:, :1] * u + uv[:, 1:] * np.cross(n, u)) * unit
+    T = Delaunay(uv).simplices
+    assert PL.crossing_triangles(V, T).tolist() == [] and BM.wall_crossings(V, T).tolist() == []
+    for t in range(0, len(T), 40):
+        far = np.flatnonzero(~np.isin(T, T[t]).any(axis=1))
+        assert not _tri_tri_any(V[T[t]], V[T[far]])
+    P, F = _knife_edge_pair()
+    small = P * 0.01 * unit                                                            # (a hundredth of a mm)
+    assert PL.crossing_triangles(small, F).tolist() == [0, 1] and BM.wall_crossings(small, F).tolist() == [0, 1]
+    assert _tri_tri_any(small[F[0]], np.array([small[F[1]] + [0.001 * unit, 0.001 * unit, 0.0]]))
+
+
 def test_the_glider_knife_edge_gmsh_stopped_on_is_seen():
     # the four filler triangles at the point gmsh's HXT stopped on ("Two facets intersect at point (56.0073, 16.6582,
     # 0.761092)") on a thin wing of a wrapped glider wall, to the last digit; the builder's check read 0 there
@@ -86,7 +109,7 @@ class _FakeMesh:
 
 class _FakeGmsh:
     def __init__(self, fail_with):
-        self.model = type("M", (), {})()
+        self.model = type("M", (), {"getEntities": staticmethod(lambda dim: [])})()
         self.model.mesh = _FakeMesh(fail_with)
 
 

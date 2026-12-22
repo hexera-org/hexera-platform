@@ -12,6 +12,7 @@ import pytest
 
 from meshpipeline.engineer.routes import hexcore_internal as HI
 from meshpipeline.engines import cfd_engineer as CE
+from meshpipeline.engines import region_size as RS
 from meshpipeline.engines.bodyfit import internal as I
 
 SCENE = {"parts": [{"id": "P1"}], "faces": [{"id": "F1", "parts": ["P1"]}, {"id": "F2", "parts": ["P1"]}]}
@@ -44,14 +45,12 @@ def test_what_a_part_has_no_setting_for_comes_back_not_done_in_plain_words():
     assert cmd["layers"]["count"] == 0 and rows["layers"]["done"] and rows["layers"]["note"] == "no layers on the wall"
 
 
-def test_a_size_in_a_region_of_the_fluid_is_points_held_across_their_spacing():
-    pts, hold = HI.region_points({"box": [0, 0, 0, 10, 10, 100]}, 0.001)
-    assert len(pts) > 10 and pts.min() >= 0.0 and pts[:, 2].max() <= 0.1 and pts[:, 0].max() <= 0.01
-    assert hold == pytest.approx(0.87 * max(0.002, 0.1 / HI.REGION_SAMPLES))
-    assert HI.region_points({"nothing": 1}, 0.001) is None
-    cmd, rows = _cmd([{"id": "c1", "op": "size", "where": [{"sphere": [0, 0, 50, 5]}], "size_mm": 1.0}])
-    (spot,) = cmd["spots"]
-    assert spot["m"] == pytest.approx(0.001) and not spot.get("on_wall") and rows["size"]["done"]
+def test_a_size_in_a_region_of_the_fluid_is_a_region_of_the_plan():
+    cmd, rows = _cmd([{"id": "c1", "op": "size", "where": [{"sphere": [0, 0, 50, 5]}, {"nothing": 1}], "size_mm": 1.0}])
+    (reg,) = cmd["regions"]
+    assert reg["sphere"] == pytest.approx([0, 0, 0.05, 0.005]) and reg["m"] == pytest.approx(0.001)
+    assert cmd["min_m"] <= 0.001 and not cmd.get("spots") and rows["size"]["done"]
+    assert "growing back evenly" in rows["size"]["note"]
 
 
 def test_the_planner_takes_the_engineers_commands(tmp_path, monkeypatch):
@@ -69,12 +68,15 @@ def test_the_planner_takes_the_engineers_commands(tmp_path, monkeypatch):
                        {"wall_m": 0.5 * own["wall_m"], "min_m": 0.5 * own["wall_m"],
                         "layers": {"count": 3, "first_m": 2e-5, "total_m": None, "growth": 1.3},
                         "size_growth": 1.08, "sharp": False,
-                        "spots": [{"points": [P[0].tolist()], "m": 1e-4, "on_wall": True}]})
+                        "regions": [{"sphere": [0, 0, 0, 0.001], "m": 1e-4}],
+                        "spots": [{"points": [P[0].tolist()], "m": 1e-4}]})
     assert said["wall_m"] < own["wall_m"] and said["estimated_cells"] > own["estimated_cells"]
     assert (said["layers"], said["first_m"], said["layer_growth"]) == (3, pytest.approx(2e-5), 1.3)
     assert said["layer_treatment"] == "engineer" and said["size_growth"] == pytest.approx(1.08)
     sizes = np.loadtxt(tmp_path / IP.SIZE_FILE, skiprows=1, ndmin=2)
-    assert sizes.shape[0] >= len(P) and float(sizes[:, 3].min()) == pytest.approx(1e-4, rel=1e-3)
+    assert sizes.shape[0] >= len(P) and float(sizes[:, 3].min()) > 1e-4          # (the wall's own points only)
+    assert said["regions"] == [{"sphere": [0, 0, 0, 0.001], "m": 1e-4}]
+    assert np.load(tmp_path / RS.FILE)["m"].tolist() == [1e-4]
     none = I.plan_case(tmp_path, {"intake_patches": []}, rec, fluid,
                        {"layers": {"count": 0, "first_m": None, "total_m": None, "growth": None}})
     assert none["layers"] == 0 and none["layer_words"] == "no boundary layers"
@@ -82,24 +84,22 @@ def test_the_planner_takes_the_engineers_commands(tmp_path, monkeypatch):
 
 def test_a_size_in_a_region_reaches_the_wall_inside_it_too(tmp_path, monkeypatch):
     # 19 Dec, lab (T-pipe send-back): the junction's cells were refined inside the fluid only, so 3 mm layer prisms
-    # met 1 mm cells there; the wall inside the region now takes the region's size as well
+    # met 1 mm cells there; the wall inside the region takes the region's size as well
     from tests.unit.engines.test_bodyfit_internal import _field
 
     from meshpipeline.engines import passage as PA
-    from meshpipeline.engines.bodyfit import internal_plan as IP
+    from meshpipeline.engines.bodyfit import internal_mesh as IM
     P, F, R = _field()
     P = np.asarray(P, float)
     monkeypatch.setattr(PA, "staged_passage_field", lambda *a, **kw: (P, F, R))
     monkeypatch.setattr(I, "_boundary_triangles", lambda ws: P[np.asarray(F)])
     rec, fluid = {"source": "", "roles": {}}, {"triangle_wall": True, "volume_m3": 3e-5}
-    hold = 0.25 * float(np.ptp(P, axis=0).max())
-    I.plan_case(tmp_path, {"intake_patches": []}, rec, fluid,
-                {"spots": [{"points": [P[0].tolist()], "m": 1e-5, "hold_m": hold}]})
-    sizes = np.loadtxt(tmp_path / IP.SIZE_FILE, skiprows=1, ndmin=2)
-    near = np.linalg.norm(sizes[:, :3] - P[0], axis=1) < hold
-    far = np.linalg.norm(sizes[:, :3] - P[0], axis=1) > 1.5 * hold
-    assert near.sum() > 1 and np.all(sizes[near, 3] <= 1e-5 * (1 + 1e-6))
-    assert far.any() and np.all(sizes[far, 3] > 1e-5)
+    r = 0.25 * float(np.ptp(P, axis=0).max())
+    plan = I.plan_case(tmp_path, {"intake_patches": []}, rec, fluid, {"regions": [{"sphere": [*P[0].tolist(), r], "m": 1e-5}]})
+    law = IM.size_law(tmp_path, plan)
+    d = np.linalg.norm(P - P[0], axis=1)
+    h = law.many(P * 1e3) * 1e-3
+    assert (d < r).sum() > 1 and np.allclose(h[d < r], 1e-5) and (h[d > 1.5 * r] > 1e-5).all()
 
 
 def test_each_build_copies_the_staged_fluid_and_nothing_of_another_build(tmp_path):
@@ -192,22 +192,20 @@ def test_the_talks_route_is_the_internal_one_for_a_flow_through_a_part(tmp_path)
     assert type(make(part)) is HexCore
 
 
-def test_hexahedra_inside_a_part_turn_the_cube_fill_on_and_say_what_it_does(tmp_path, monkeypatch):
-    # 19 Dec, lab: Opus promised a hexahedral core inside the T-pipe; the fill was all tetrahedra. Now hexahedra stand
-    # in the passages with room by default (INT-tmp22 + 23), and tetrahedra asked for turn them off
-    from meshpipeline.engines.bodyfit import hexcore as HX
+def test_hexahedra_stand_inside_a_part_with_nothing_to_switch(tmp_path):
+    # 19 Dec, lab: Opus promised a hexahedral core inside the T-pipe; the fill was all tetrahedra. 22 Dec, live: a manifold
+    # with room for them got none, for nobody had asked. The hex core makes them wherever they fit (INT-tmp22 + 23)
     applied: list = []
     cmd = HI.commands([{"id": "e1", "op": "elements", "kind": "hexahedra"}], {}, tmp_path / "none.npz", applied)
-    assert cmd["cubes"] is True and applied[-1]["done"] and "4 hexahedra across" in applied[-1]["note"]
+    assert "cubes" not in cmd and applied[-1]["done"] and "4 hexahedra across" in applied[-1]["note"]
     applied = []
     cmd = HI.commands([{"id": "e3", "op": "elements", "kind": "tetrahedra"}], {}, tmp_path / "none.npz", applied)
-    assert cmd["cubes"] is False and applied[-1]["done"]
+    assert "cubes" not in cmd and applied[-1]["done"] is False and "Another engine" in applied[-1]["note"]
     applied = []
     cmd = HI.commands([{"id": "e2", "op": "elements", "kind": "polyhedra"}], {}, tmp_path / "none.npz", applied)
     assert "cubes" not in cmd and applied[-1]["done"] is False
     route = HI.HexCoreInternal.__new__(HI.HexCoreInternal)
-    assert "Set elements kind tetrahedra for a fluid with no hexahedra" in route.job_words()
-    assert HX.internal_cubes_on({}) and not HX.internal_cubes_on({"internal_cubes": False})
+    assert "always, nothing to set" in route.job_words() and "how much of the volume is hexahedra" in route.job_words()
 
 
 def test_a_failed_checkmesh_names_its_check_to_opus(tmp_path):
@@ -262,3 +260,12 @@ def test_the_engineer_switches_the_walls_curvature_cells_inside_a_part():
     assert cmd["curvature_points"] == 24
     assert IM.curvature_points({}) == IM.CURVATURE_POINTS == HI.internal_defaults()["curved_faces"]["cells_a_turn"]
     assert IM.curvature_points({"curvature_points": 0}) == 0
+
+
+def test_opus_reads_how_much_of_the_volume_is_hexahedra_and_why_there_are_none():
+    from meshpipeline.engineer.routes import hexcore as H
+    got = H.fill_facts({"cell_census_volume_pct": {"hexahedra": 28.8, "prisms": 30.0},
+                        "bodyfit": {"filler": {"sentence": "Cubes fill the middle of the wide passages."}}})
+    assert got == {"by_volume_pct": {"hexahedra": 28.8, "prisms": 30.0}, "words": "Cubes fill the middle of the wide passages."}
+    assert H.fill_facts({"cells": 3}) == {}
+    assert "no hexahedra" in HI.internal_defaults()["layer_routes"]

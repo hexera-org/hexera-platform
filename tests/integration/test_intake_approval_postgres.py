@@ -3,7 +3,7 @@
 # press: the row lock, the compare-and-set on the snapshot, the job row and its link) with the product's real
 # collaborators, never a copy of it (re-audit 8 tests ROUTE 19). The seeded session is a kept route's: a 2D flow
 # through a duct on gmsh, from a real STEP upload with a confirmed unit, with Opus's set_route on the user's first
-# message saying two_d / opus_meshes false (tests/unit/agents/intake/kept_part.opus_off_2d); the real ownership check
+# message saying two_d / opus_meshes false (tests/unit/agents/intake/kept_part.opus_off); the real ownership check
 # (engineer_chat.owns, through kept_part.assert_kept) says it is not Opus's. No typed "yes" is seeded: the press is
 # the consent (approval.verify counts no typed yes).
 from __future__ import annotations
@@ -95,7 +95,7 @@ async def _seed(SessionLocal, *, mesh_fidelity: str = "standard") -> tuple[uuid.
             s, owner_id=OWNER, geometry_source_id=source.id, unit=LengthUnit.millimetre,
             basis=ResolutionBasis.user_confirmed)
         # Opus read the first message as a 2D flow and handed it to the kept 2D route (set_route two_d)
-        row = ChatSession(owner_id=OWNER, messages=kept_part.opus_off_2d([{"role": "user", "content": "hi"}]),
+        row = ChatSession(owner_id=OWNER, messages=kept_part.opus_off([{"role": "user", "content": "hi"}]),
                           llm_metadata=[], mesh_engine="gmsh", purpose="internal_cfd", input_kind="fluid-domain",
                           dimensionality="2D", request_txt=_PAYLOAD["request_txt"],
                           geometry_source_id=source.id, geometry_interpretation_id=uuid.UUID(unit.interpretation_id))

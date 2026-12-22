@@ -411,11 +411,11 @@ def test_the_view_says_a_flow_route_and_no_parts(monkeypatch):
     # the flow the checklist still reads is the kept 2D route's (Opus's set_route read a 2D flow, opus_meshes false);
     # a 3D flow from CAD is Opus's and the checklist reads none of its words (re-audit 5 tests R10)
     session = kept_part.session(sid="s1", user_notes=[note], dimensionality="2D",
-                                messages=kept_part.opus_off_2d(words, "cfd"))
+                                messages=kept_part.opus_off(words, "cfd"))
     kept_part.assert_kept(session)
     got = PM.view(session)
     assert got["status"] == "done" and got["flow"] is True and got["notes_only"] is True
     owned = kept_part.session(sid="s1", user_notes=[note], messages=words, purpose="internal_cfd",
-                              dimensionality="3D")
+                              dimensionality="3D", geometry_source=kept_part.step_upload("part.step"))
     from meshpipeline.application import engineer_chat as EC
     assert EC.owns(owned) and PM.view(owned) is None

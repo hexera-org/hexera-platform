@@ -46,6 +46,11 @@ UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). Tell Hex
 UNIT_TO_OPUS = "The file's unit is not settled yet (mm, cm, m or inches): tell Opus in the chat which it is."
 #: why a press was refused, in plain words; the card as it is now goes with each
 OLD_CARD = "The card has changed since. This is the plan now: check it, then press Proceed."
+#: this very card was started already: nothing on it changed, and it is not changed after its press
+STARTED_CHANGE = "Its mesh was started from this card, so nothing was saved. Press Change on it to plan the next one."
+STARTED_ASK = "It was started already, so nothing was saved. Tell Opus in the chat what the next one should be."
+#: another press was starting it, and nothing came of it
+TRY_AGAIN = "It did not start just now. Nothing is running. Press Proceed to try again."
 NO_CARD = "There is no plan to start yet."
 STILL_STARTING = "It is starting. Give it a moment."
 NOT_STARTED = "It did not start: {why}. Nothing is running. Press Proceed to try again."
@@ -174,9 +179,12 @@ async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Calla
     if row.get("unread"):
         return OLDER_PLAN
     try:
-        unread = await asyncio.to_thread(_unread, sid, row) if await asyncio.to_thread(_opus, session) else ""
-        if unread:
-            return unread
+        if await asyncio.to_thread(_opus, session):
+            unread = await asyncio.to_thread(_unread, sid, row)
+            if unread:
+                return unread
+            if CR.older_plan(row):
+                return OLDER_PLAN
         if kind in ("plan", "study", "family"):
             # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
             reading = await asyncio.to_thread(part_reading, sid)
@@ -357,17 +365,26 @@ async def current(session: Any, *, db_factory: Callable[[], Any]) -> dict[str, A
                                     (UNIT_TO_OPUS, CARD.UNIT, CARD.SET_UNIT)):
                 if due and lacks == due and any(r["key"] == key and r.get("editable") for r in live):
                     lacks, there = words, key
+    elif row is not None and row.get("kind") in ("study", "family") and (row.get("form") or {}).get("settings"):
+        # (what every mesh of it has: the part and the flow are read as they are set now, as its builds read them)
+        from meshpipeline.application import card_builds as BUILDS
+        row = {**row, "form": BUILDS.page(row["form"], await _live_rows(session, row))}
     opus = await asyncio.to_thread(_opus, session)
     note = await asyncio.to_thread(_note, str(session.id), row) if opus else ""
+    if not note and opus and row is not None and row.get("kind") == "plan" and row.get("state") == CR.WAITING:
+        note = CARD.tight(row.get("form"), (row.get("part") or {}).get("stage") or {})
     changeable = opus and CR.can_change(row) and not await _run_going(session, db_factory)
     return CR.shown(row, missing=lacks, missing_row=there, note=note, changeable=changeable, suggest=hint)
 
 
 async def _live_rows(session: Any, row: dict[str, Any] | None) -> list[dict[str, Any]]:
-    """The part's rows and the flow's defaults beside the plan's own (application/card_part), on Opus's plan card."""
-    if row is None or row.get("kind") != "plan" or not row.get("form") or not await asyncio.to_thread(_opus, session):
+    """The part's rows and the flow's defaults beside the plan's own (application/card_part), on Opus's card of a plan, or
+    of a study or family (which builds the part as it is set now)."""
+    if row is None or row.get("kind") not in ("plan", "study", "family") or not row.get("form") \
+            or not await asyncio.to_thread(_opus, session):
         return []
-    return await asyncio.to_thread(CARD.live_rows, session, row["form"], row.get("part"))
+    part = row.get("part") if row["kind"] == "plan" else await asyncio.to_thread(CARD.part_of, str(session.id))
+    return await asyncio.to_thread(CARD.live_rows, session, row["form"], part)
 
 
 #: the part's unit, in words
@@ -426,9 +443,14 @@ async def choose_repair(session_id: uuid.UUID, owner_id: str, card_id: str, revi
     card = await current(await held(), db_factory=db_factory)
     if got == CR.OK:
         return Pressed(True, card)
-    why = {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING}.get(
+    why = {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING, CR.AGAIN: _was_started(card)}.get(
         got, REPAIR_FIXED.format(why=CR.REPAIR_LOCKED.get(str((row or {}).get("kind")), "").rstrip(".").lower()))
     return Pressed(False, card, reply=why)
+
+
+def _was_started(card: dict[str, Any] | None) -> str:
+    """What a change to a card that was started is told: how the next mesh is planned (its Change, when it has one)."""
+    return STARTED_CHANGE if (card or {}).get("can_change") else STARTED_ASK
 
 
 @dataclass(frozen=True)
@@ -462,7 +484,7 @@ async def _save_part(session: Any, ops: list[dict[str, Any]], said: str, *, sess
     if not await asyncio.to_thread(CARD.set_on_record, sid, edits, said):
         return PART_NOT_KEPT
     if edits.get("flow"):
-        await msg.keep_route_set(session.id, {"opus": True}, session_repo=session_repo, db_factory=db_factory)
+        await msg.keep_route_set(session.id, {}, session_repo=session_repo, db_factory=db_factory)
     return ""
 
 
@@ -538,7 +560,10 @@ async def save_card(session_id: uuid.UUID, owner_id: str, card_id: str, revision
         return Saved(True, await current(await held(), db_factory=db_factory))
     if isinstance(why, list):
         return await refused(SAVE_ROWS, why)
-    return await refused(why or {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING}.get(got, OLD_CARD))
+    if got == CR.AGAIN:
+        card = await current(await held(), db_factory=db_factory)
+        return Saved(False, card, reply=_was_started(card))
+    return await refused(why or {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING}[got])
 
 
 # ------------------------------------------------------------------------------------------------------ the press
@@ -607,6 +632,8 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         await asyncio.sleep(0.5)
         row = await asyncio.to_thread(CR.front, str(session_id))
         if row is None or row.get("state") != CR.STARTING:
+            if _is(row, card_id, revision) and (row or {}).get("state") == CR.WAITING:
+                return await refused(TRY_AGAIN)
             got = CR.AGAIN if _is(row, card_id, revision) and (row or {}).get("state") == CR.APPROVED else CR.OLD
     if got == CR.AGAIN:
         return _answer(row or {}, (row or {}).get("started") or {})
@@ -617,6 +644,10 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         unread = await asyncio.to_thread(_unread, str(session_id), row) if await asyncio.to_thread(_opus, session) else ""
         if unread:
             raise Refused(unread)
+        from meshpipeline.application import card_form as CF
+        # (what it said, with the part's own rows as they were on screen: the conversation keeps it)
+        record = CF.record_of(row, CF.with_live(row.get("form") or {}, await _live_rows(session, row))) \
+            if row.get("kind") == "plan" and row.get("form") else None
         with GATE.pressed(GATE.CARD, session_id=str(session_id), card_id=str(card_id), revision=int(revision),
                           kind=str(row.get("kind")), ref=str(row.get("ref") or "")):
             what = await _STARTS[str(row.get("kind"))](ask, session, row)
@@ -630,7 +661,7 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         # (a service's own plain refusal carries its words: the credits, the limits, a mesh no longer kept)
         why = str(getattr(exc, "detail", "") or "") or "something went wrong on our side"
         return await refused(NOT_STARTED.format(why=why.rstrip(".")))
-    row = await asyncio.to_thread(CR.started, str(session_id), str(card_id), what) or row
+    row = await asyncio.to_thread(CR.started, str(session_id), str(card_id), what, record) or row
     logger.info("card press: card %s revision %s (%s) started %s - session=%s", card_id, revision, row.get("kind"),
                 {k: v for k, v in what.items() if k != "reply"}, session_id)
     return _answer(row, what)

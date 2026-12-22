@@ -23,7 +23,6 @@ from meshpipeline.agents.intake import unit_clarification as uc
 from meshpipeline.agents.intake.executor import fea_path
 from meshpipeline.application import fea_check
 from meshpipeline.application import geometry_hold as gh
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.application.fea_wording import settled_asks
 
 SID = uuid.UUID("cccc1111-2222-4222-b222-cccccccccccc")
@@ -66,7 +65,7 @@ async def _settle(monkeypatch, said: str, *, unit_known: bool = False, kept: str
         messages = KP.opus_off(messages, "fea")
     row = {"purpose": "external_cfd", "dimensionality": "2D"} if kept == "flow" else {}
     locked = KP.session(sid=SID, messages=messages, geometry_interpretation_id="i1" if unit_known else None,
-                        geometry_source=KP.step_upload("section.step" if kept == "flow" else "camaro.stl"), **row)
+                        geometry_source=KP.step_upload("camaro.ecxml" if kept else "camaro.stl"), **row)
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=said, organization_id="o")
     opus = await msg.opus_reads(inbound, locked, gate={}, messages=messages)
     assert (opus == "") is bool(kept), opus
@@ -81,8 +80,7 @@ async def _settle(monkeypatch, said: str, *, unit_known: bool = False, kept: str
 async def test_an_fea_part_with_no_unit_is_held_for_its_stage_not_asked_the_unit(monkeypatch, said):
     out, queued, repo = await _settle(monkeypatch, said)
     assert out.status is msg.MessageStatus.geometry_hold, out.reply
-    # the naming runs: the stage gets a name and a size check (the words, with the route Opus read in them)
-    assert queued == [f"{said}\n{pm.SET_ANALYSES['fea'][2]}"]
+    assert queued == [said]                       # the naming runs: the stage gets a name and a size check
     replies = [c.args[2] for c in repo.append_message.call_args_list]
     assert uc.QUESTION not in replies and not any("unit" in r.lower() for r in replies)
 

@@ -98,9 +98,10 @@ def test_a_number_opus_worked_out_passes_with_its_arithmetic_and_only_then(tmp_p
     assert "8.93 is not in the record" in _report(s, said)[0]["refused"]
     assert _report(s, said, worked_out=[how])[0][2] is True
     allowed = [1.2, 5.0]
-    assert NUM.worked([{"number": "9.5", "how": how["how"]}], allowed) == []           # the arithmetic gives another
-    assert NUM.worked([{"number": "8.4", "how": "2.1*4"}], allowed) == []              # from a number nobody gave
-    assert NUM.worked([{"number": "1", "how": "__import__('os')"}, "x", {"how": "1/0", "number": "1"}], allowed) == []
+    stand, wrong = NUM.worked([{"number": "9.5", "how": how["how"]}], allowed)         # the arithmetic gives another
+    assert stand == [] and wrong[9.5].endswith("comes to 8.92992")
+    assert NUM.worked([{"number": "8.4", "how": "2.1*4"}], allowed) == ([], {})        # from a number nobody gave
+    assert NUM.worked([{"number": "1", "how": "__import__('os')"}, "x", {"how": "1/0", "number": "1"}], allowed) == ([], {})
 
 
 # --------------------------------------------------------------------- asked again as long as it gets nearer, all at once
@@ -114,35 +115,31 @@ def test_everything_wrong_is_told_at_once(tmp_path):
 
 def test_there_is_no_fixed_number_of_tries_only_no_progress(tmp_path):
     s = _fan(tmp_path, engineer=[reply(("report", {"message": "It is done, as the review says."}))], review=[HONEST] * 9)
-    wrong = ["712,001", "712,002", "712,003", "712,004", "712,005"]
     for n in range(5):
-        got, _out = _report(s, "It has " + " or ".join(wrong[n:]) + " cells.")
-        assert "refused" in got, n                       # (five in a row: each put one number right)
+        got, _out = _report(s, f"It has 712,00{n} cells.")
+        assert "refused" in got, n                       # (five in a row: each put the last one right and made another)
     got, out = _report(s, REPORT)
-    assert got[2] is True and out.messages == [REPORT] and s.engineer.requests == []
-    # the same fault again, however it is said: Opus is asked afresh, from the facts
-    s = _fan(tmp_path / "2", engineer=[reply(("report", {"message": "It has 912,044 cells."}))], review=[HONEST] * 9)
+    assert got[2] is True and out.messages == [REPORT]
+    # said again after it was told, however it is said: it is Opus's own answer, and it goes
+    s = _fan(tmp_path / "2", review=[HONEST] * 9)
     assert "refused" in _report(s, "It has 712,001 cells.")[0]
     got, out = _report(s, "712,001 cells were made.")
-    assert out.messages[0].startswith("It has 912,044 cells.") and s.t["ending_by"] == "engineer"
+    assert out.messages[0].startswith("712,001 cells were made.") and s.t["ending_by"] == "engineer"
+    assert s.engineer.requests == []
 
 
 def test_a_build_name_never_costs_a_true_message(tmp_path):
     named = REPORT + " This is build b2."
-    # asked again from the facts, it leaves the name out: that goes
-    s = _fan(tmp_path, engineer=[reply(("report", {"message": REPORT}))], review=[HONEST] * 9)
+    s = _fan(tmp_path, review=[HONEST] * 9)
     assert "build ids (b2)" in _report(s, named)[0]["refused"]
-    assert _report(s, named)[1].messages == [REPORT]
-    # it cannot be reached, or names it every time: the true message goes as Opus wrote it, never the code's
-    for engineer in ([], [reply(("report", {"message": named}))] * 9):
-        s = _fan(tmp_path / str(len(engineer)), engineer=engineer, review=[HONEST] * 9)
-        _report(s, named)
-        assert _report(s, named)[1].messages == [named] and s.t["ending_by"] == "engineer"
+    assert _report(s, REPORT)[1].messages == [REPORT]              # it leaves the name out: that goes
+    s = _fan(tmp_path / "again", review=[HONEST] * 9)
+    _report(s, named)
+    assert _report(s, named)[1].messages == [named] and s.t["ending_by"] == "engineer"
 
 
 def test_the_facts_for_the_ending_name_no_build_and_a_fault_there_is_said_and_asked_again(tmp_path):
     s = _fan(tmp_path, engineer=[reply(("report", {"message": "You get build b2, 712,000 cells."})),
-                                 reply(("report", {"message": "You get 712,000 cells."})),
                                  reply(("report", {"message": REPORT}))], review=[HONEST] * 9)
     assert asyncio.run(s._ending_words("deliver", "rounds")) == REPORT
     first = s.engineer.requests[0][0][-1]["content"]

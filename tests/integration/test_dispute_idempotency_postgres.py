@@ -181,7 +181,7 @@ async def _parent(owner: str) -> uuid.UUID:
         session.request_txt = "mesh it"
         session.purpose = "external_cfd"
         session.dimensionality = "2D"
-        session.messages = kept_part.opus_off_2d([{"role": "user", "content": "a 2D flow over this section"}])
+        session.messages = kept_part.opus_off([{"role": "user", "content": "a 2D flow over this section"}])
         job.dispatch_payload = _kept_payload(job, session, source, interp, owner)
         assert opus_run.owner_of(job.dispatch_payload) == opus_run.OWNER_KEPT
         await db.flush()

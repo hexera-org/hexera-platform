@@ -281,7 +281,7 @@ def on_triangles(job: dict[str, Any], controls: list[dict[str, Any]], skin: Path
 # ------------------------------------------------------------------------------------------------- what Opus is offered here
 WRAP = Way("this part covered in a new closed skin, and that meshed. It closes anything, and rounds or seals small detail "
            "(if_wrapped): only when that detail does not matter to what the user asked; tell them it was wrapped, why, and what "
-           "was lost. size_mm: no finer than that")
+           "was lost. size_mm: no finer than that", takes=("size_mm",))
 
 
 def step(raw: dict[str, Any]) -> str:
@@ -292,20 +292,21 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
     """What can be done at this stop, by contracts/fix_spot's names: what the mesher's own stop says can mend it
     (wall_spot.WAYS), and a script, always."""
     can = raw.get("ways") or []
+    on_faces = "script" in can and bool(raw.get("surface_kept"))
     out: dict[str, Way] = {}
     if "remesh" in can:
         said = ("faces: its places' wall_face (W23, exact) or the part's own; left out, all of them. Every other face kept. "
                 "Faces still folded or crossing after it lie on each other in the CAD itself")
-        out["size"] = Way(said, needs=("size_mm",))
-        out["again"] = Way(said + ". meshadapt takes awkward faces", by=tuple(WS.MESHERS), needs=("by",))
+        out["size"] = Way(said, needs=("size_mm",), takes=("faces",))
+        out["again"] = Way(said + ". meshadapt takes awkward faces", by=tuple(WS.MESHERS), needs=("by",), takes=("faces", "size_mm"))
     out["repair"] = Way()
     if "wrap" in can or not can:
         out["wrap"] = WRAP
     from meshpipeline.engineer.foam_spot import SCRIPT
     out["script"] = Way(
         ("with faces: gmsh is open with the wall's body (mm), those faces empty (FACES) and, with the CURVES only they bound, "
-         "alone visible, np is numpy; the nodes round them stay. Without faces: " if "script" in can and raw.get("surface_kept")
-         else "") + SCRIPT.says, needs=("code",))
+         "alone visible, np is numpy; the nodes round them stay. Without faces: " if on_faces
+         else "") + SCRIPT.says, needs=("code",), takes=(*(("faces",) if on_faces else ()), *SCRIPT.takes))
     return out
 
 
@@ -315,8 +316,6 @@ def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     if how == "wrap":
         return {"op": OP, "how": "wrap", **({"size_mm": a["size_mm"]} if a.get("size_mm") else {})}
     if how == "script" and faces:
-        if "with faces" not in ways(raw)["script"].says:
-            raise ValueError("faces: no surface was kept to script them on; give the script with no faces")
         return {"op": OP, "how": "script", "faces": faces, "code": a["code"]}
     if how == "script":
         return {"op": OP, "how": "triangles", "code": a["code"], **{k: a[k] for k in ("at_mm", "reach_mm") if a.get(k) is not None}}
@@ -325,6 +324,18 @@ def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("faces: the stop names none, so say which")
     return {"op": OP, "how": "remesh", "faces": faces, **({"size_mm": a["size_mm"]} if a.get("size_mm") else {}),
             **({"mesher": a["by"]} if a.get("by") else {})}
+
+
+def before(c: dict[str, Any], was: Path, scene_npz: Path) -> tuple[str, dict[str, Any]]:
+    """("", how much of the wall a fix makes again), known before a build."""
+    del scene_npz
+    how, faces = c.get("how"), ", ".join(map(str, c.get("faces") or []))
+    if how in ("wrap", "triangles"):
+        return "", {"reaches": "the whole part, in one new skin" if how == "wrap" else
+                    "the triangles the wall is made from, only round the places"}
+    if (was / "case" / WS.KEPT).exists():
+        return "", {"reaches": f"on {faces}; every other face kept triangle for triangle, but those across an edge that is cut again"}
+    return "", {"reaches": f"on {faces}, and the build kept no wall: all of it is made afresh, so every face gets new triangles"}
 
 
 def _points(scene_npz: Path, faces: list[str]) -> list[list[list[float]]]:
@@ -350,6 +361,30 @@ def _over(t: np.ndarray, most: int = 4000) -> list[list[float]]:
         p = np.einsum("wc,tcx->twx", w, t[on]).reshape(-1, 3)
         out.append(np.hstack([p, np.repeat(n[on] / twice[on, None], len(w), axis=0)]))
     return np.round(np.vstack(out), 6).tolist()
+
+def done(out: Path, controls: list[dict[str, Any]], applied: list[dict[str, Any]], native: dict[str, Any]) -> None:
+    """What each fix_wall really did, from the wall stage's own record, on its row: the faces it found and what came out of
+    them, the size the wrap was made at."""
+    case = Path(out) / "case"
+    surf = next((got for f in ("bodyfit_surface.json", "bodyfit_isurface.json") if (got := WS.read(case, f))), {})
+    made = {r.get("id"): r for r in [*(surf.get("fixes_before") or []), *(surf.get("fixes") or [])]}
+    wrap = native.get("wrap") or {}
+    for c in of(controls):
+        row, r = next((x for x in applied if x.get("id") == c.get("id")), None), made.get(c.get("id"))
+        if row is None:
+            continue
+        if c.get("how") == "wrap" and (a := wrap.get("alpha_mm")):
+            asked = c.get("size_mm")
+            row["measured"] = {"wrap_size_mm": a, "asked_no_finer_than_mm": asked}
+            row["note"] += f". Measured: the skin was made at {float(a):.4g} mm" + (
+                f", you asked no finer than {float(asked):g}" if asked else "")
+        elif r is not None:
+            row["done"] = bool(r.get("done", r.get("found")))
+            if r.get("note"):
+                row["note"] = f"{', '.join(map(str, c.get('faces') or []))}: {r['note']}"
+            elif not row["done"]:
+                row["note"] = f"{', '.join(map(str, c.get('faces') or []))}: none of those faces was found on the wall, nothing changed"
+
 
 def resumed(out: Path) -> bool:
     """Whether this build went on from a kept wall."""

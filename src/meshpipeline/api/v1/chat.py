@@ -130,7 +130,7 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
             return None
         await asyncio.to_thread(RS.settled, sid, row, RS.DONE)
         logger.info("chat: Opus set the route (%s, %s) - session=%s", row.get("analysis"),
-                    "Opus meshes it" if row.get("opus", True) else "an older route answers", session_id)
+                    "Opus meshes it", session_id)
         follow = RS.follow_text(row)
         due = await asyncio.to_thread(_follow_due, sid, str(key), row) if follow else False
         if due and not await asyncio.to_thread(EC.busy, sid):
@@ -215,12 +215,7 @@ async def _brief(session, owner_id: str, card: dict | None = None):
     if getattr(session, "id", None) and _fea(getattr(session, "purpose", None)):
         # the stage's own sizing, for the plan card's numbers until a typed ask is costed (NOTE-xx)
         from meshpipeline.application import fea_check
-        from meshpipeline.application import plan_cost as PC
         stage_plan = await asyncio.to_thread(fea_check.planned_sizes, str(session.id))
-        # ...and a shell's own count with nothing typed, by the function the check card and the shell mesh use
-        shell = await asyncio.to_thread(PC.shell_planned, str(session.id))
-        if shell:
-            stage_plan = {**stage_plan, "shell": shell}
     brief = build_brief(session, part_matches=pm, stage_plan=stage_plan)
     if brief is not None and _waits(card):
         # the line that points at the card's Proceed (a "Repair CAD only" plan's asks for no mesh requirements)

@@ -11,6 +11,7 @@ import pytest
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.pipeline import engine_fallback as lad
+from meshpipeline.pipeline import opus_run
 
 # the shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
 
@@ -102,21 +103,19 @@ def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
 
     def _refuse(source, **over):
         state = {"job_id": "j", "engine": "gmsh", "engine_source": source, "purpose": "external_cfd",
-                 "retry_count": 1, "input_kind": "body-surface", **over}
+                 "retry_count": 1, "input_kind": "body-surface", "dimensionality": "3D", **over}
         return asyncio.run(GA._refuse(state, "j", "gmsh", [refusal], analysis=None))
-    # a kept route's run (a 2D flow - the real gate reads it as kept, never a forged owner): the ladder moves on by
-    # itself to an engine that takes it (handed in here: no second engine takes a real kept 2D request); its switch
-    # note says so
-    from meshpipeline.pipeline import opus_run
-    assert not opus_run.owns({"purpose": "external_cfd", "engine": "gmsh", "dimensionality": "2D"})
-    out = _refuse(lad.SOURCE_SUGGESTED, dimensionality="2D")
+    # a run the older path started (its owner recorded then): the ladder moves on by itself to an engine that takes
+    # it; its switch note says so
+    kept = {opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
+    out = _refuse(lad.SOURCE_SUGGESTED, **kept)
     assert out["retry_count"] == 1 and not said
-    # on Opus's run (the same request in 3D) no ladder moves it, so the refusal is never silent (a typed gmsh has no
+    # on Opus's run no ladder moves it, so the refusal is never silent (a typed gmsh has no
     # Opus route: said plainly)
-    out = _refuse(lad.SOURCE_SUGGESTED, dimensionality="3D")
+    out = _refuse(lad.SOURCE_SUGGESTED)
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said
     said.clear()
-    out = _refuse("user_direct", dimensionality="2D")
+    out = _refuse("user_direct", **kept)
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said   # ENG-6: the user's own engine is asked
 
 

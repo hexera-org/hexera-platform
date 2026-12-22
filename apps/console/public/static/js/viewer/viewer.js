@@ -21,9 +21,11 @@ import { buildQuality } from "../api/workspace.js";
 // THE ONE SHAPE RAMP, shared with Compare (approved 21 Dec: amber up to the limit, red only past it)
 import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";
 import { headers, loadMesh, whyNot } from "../api/client.js";
+import { arriving } from "../api/mesh_wire.js";
 import { acceptMesh } from "./dispute.js";
 import { bindMeshPick } from "./mesh_pick.js";
 import { crinkle, polysOf, readSection } from "./section_volume.js";
+import { strongWhereSeen } from "./edge_strength.js";
 
 /** Where a boundary is, in plain words, from what the delivered surface RECORDS of it - its boundary type and
  *  whether it wraps the domain (each engine's polymesh_surface, snapgrid/viewer) - never from words in its name and
@@ -328,6 +330,7 @@ export async function openViewer(job,anchorEl,opts){
 
   // lazy: fetch + init only once the panel is actually on screen - until
   // then (and while fetching) the viewport shows the loading screen
+  const wait=document.getElementById('v-load-'+job),waitWords=wait.innerHTML;
   const start=async()=>{
     // A BUILD WITH NO MESH TO SHOW (still building, or not delivered: its mesh was not kept): the canvas says so in
     // words, and the head has no verdict (it read "Passed." over a build still building). A build still building
@@ -343,7 +346,7 @@ export async function openViewer(job,anchorEl,opts){
         if(cr&&cr.ok)Object.assign(uiCfg,(await cr.json()).viewer||{});
         const skin=await opts.cadSkin();
         if(!skin||!box.isConnected)return;
-        initViewer(job,skin,uiCfg);
+        await initViewer(job,skin,uiCfg);
         document.getElementById('v-load-'+job)?.remove();
         // the badge counted the CAD skin's faces as if they were the build's: under a build with no mesh it names the part
         const cnt=document.getElementById('v-count-'+job);if(cnt)cnt.textContent='Your part (CAD)';
@@ -358,13 +361,19 @@ export async function openViewer(job,anchorEl,opts){
       const uiCfg={...VIEWER_FALLBACK};
       const cr=await fetch('/api/v1/client-config',{headers:headers()}).catch(()=>null);
       if(cr&&cr.ok)Object.assign(uiCfg,(await cr.json()).viewer||{});
+      // how much has come, once it takes long enough to be read: of the part, then (the part is on the screen) of its
+      // measures, where the count will stand
+      const t0=performance.now(),share=(f,here)=>{if(performance.now()-t0<500)return;
+        const at=here?document.getElementById('v-count-'+job):wait.querySelector('div');
+        if(at)at.textContent=`${here?'Loading its colours':'Loading mesh'}… ${Math.floor(100*f)}%`;};
       // a build of the workspace reads its own surface through api/workspace.js (opts.loadSurface: buildSurface)
-      const surf=opts.loadSurface?await opts.loadSurface():await getSurface(job);
+      const surf=opts.loadSurface?await opts.loadSurface(share):await getSurface(job,share);
       if(!surf)throw new Error('surface 404');
       // another result took this one's place while it loaded (a build picked from the list): nothing left to draw into
       if(!box.isConnected)return;
-      _wsOpts[job]={sid:opts.sid||null,build:opts.build==null?null:opts.build};
-      initViewer(job,surf,uiCfg);
+      _wsOpts[job]={sid:opts.sid||null,build:opts.build==null?null:opts.build,loadSection:opts.loadSection||null};
+      await initViewer(job,surf,uiCfg);
+      if(!box.isConnected)return;
       fillResult(surf);
       document.getElementById('v-load-'+job)?.remove();
     }catch(e){
@@ -376,10 +385,12 @@ export async function openViewer(job,anchorEl,opts){
       // has always been.
       if(!box.isConnected)return;
       console.warn('the 3D view did not load',e);
-      const l=document.getElementById('v-load-'+job),gone=e.status===404&&!opts.loadSurface;
-      if(l){const wait=l.innerHTML;
-        l.innerHTML=`<div>The 3D view could not load</div>${whyNot(e)&&!gone?`<div>${esc(whyNot(e))}</div>`:''}<button type="button" class="vo-pill">Try again</button>`;
-        l.querySelector('button').onclick=()=>{l.innerHTML=wait;start();};}
+      const gone=e.status===404&&!opts.loadSurface;
+      // (the part may have been drawn already, and its measures not come: the words take the canvas back)
+      document.getElementById('v-count-'+job).textContent='';
+      document.getElementById('v-canvas-'+job).prepend(wait);
+      wait.innerHTML=`<div>The 3D view could not load</div>${whyNot(e)&&!gone?`<div>${esc(whyNot(e))}</div>`:''}<button type="button" class="vo-pill">Try again</button>`;
+      wait.querySelector('button').onclick=()=>{wait.innerHTML=waitWords;start();};
       // PLAIN WORDS, never a status code; and with no view there is nothing to mark or pick on
       const vst=document.getElementById('v-status-'+job);
       if(vst)vst.textContent=gone
@@ -390,7 +401,9 @@ export async function openViewer(job,anchorEl,opts){
   io.observe(box);
 }
 
-function initViewer(job,surf,uiCfg){
+/** Draw a mesh and everything on its canvas. It ends once all of the payload is here (api/mesh_wire.js): until then the
+ *  part is on the screen, and can be turned, without its measures. */
+async function initViewer(job,surf,uiCfg){
   const host=document.getElementById('v-canvas-'+job);
   // the scene: a vertical gradient, near-black at the top to warm charcoal at the foot (--viewer-canvas-top / --viewer-canvas)
   // (re-read when Settings changes the theme or the viewport: the snapshot paints them under the part, a selection dims toward them)
@@ -431,6 +444,7 @@ function initViewer(job,surf,uiCfg){
     pd.getPolys().setData(polys);
     const mapper=vtk.Rendering.Core.vtkMapper.newInstance();
     mapper.setInputData(pd);
+    strongWhereSeen(mapper,apiRW)(pts,polys);
     const actor=vtk.Rendering.Core.vtkActor.newInstance();
     actor.setMapper(mapper);
     const base=_PATCH_COLS[colourSlot(p.name,i)%_PATCH_COLS.length];
@@ -557,6 +571,11 @@ function initViewer(job,surf,uiCfg){
     finally{_clamping=was;}
     ren.resetCameraClippingRange();}
   frameCam();rw.render();
+  const rest=arriving(surf);
+  if(rest){document.getElementById('v-load-'+job)?.remove();
+    const away=()=>{overlay.stop();canvas.dispose();};
+    try{await rest;}catch(e){away();throw e;}
+    if(!host.isConnected){away();return;}}
   const diag=Math.max(Math.hypot(_bs[1]-_bs[0],_bs[3]-_bs[2],_bs[5]-_bs[4]),1e-9);
   // The viewer renders the BOUNDARY surface, so `totalFaces` is boundary faces - not
   // cells. Say the real cell count when the backend knows it, and name what we counted
@@ -1119,7 +1138,9 @@ function initViewer(job,surf,uiCfg){
     view:()=>({focal:cam.getFocalPoint().slice(),position:cam.getPosition().slice(),
                dir:cam.getDirectionOfProjection().slice()}),
     scene:()=>({top:sceneTop.slice(),foot:sceneBg.slice(),reads:themeReads}),
-    render:()=>rw.render()};
+    render:()=>rw.render(),
+    closer:(share,flat)=>{cam.setParallelProjection(!!flat);const f=cam.getFocalPoint(),q=cam.getPosition();if(share)cam.setPosition(...q.map((v,i)=>f[i]+(v-f[i])*(1-share)));
+      if(flat)cam.setParallelScale(cam.getDistance()*Math.tan(cam.getViewAngle()*Math.PI/360));ren.resetCameraClippingRange();rw.render();}};
 
   /* PARAVIEW EXPORT - the same boundary and the same per-face numbers as a legacy VTK file,
      built by the API from the stored payload. Fetched with the API headers (a plain link would
@@ -1173,8 +1194,7 @@ function initViewer(job,surf,uiCfg){
       if(lp&&lp.state_b64){const a=b64u8(lp.state_b64);if(a.length===en.nCells)en.lay=a;}
       if(!p)return;
       avail.forEach(m=>{const k=m+'_b64';if(!p[k])return;const a=b64f32(p[k]);
-        if(M[m].low)for(let i=0;i<a.length;i++)a[i]=M[m].best-a[i];
-        if(a.length===en.nCells)en.q[m]=a;});
+        if(a.length===en.nCells)en.q[m]=M[m].low?a.map(v=>M[m].best-v):a;});
       if(p.cell_faces_b64){const cf=b64u8(p.cell_faces_b64);if(cf.length===en.nCells)en.cellFaces=cf;}});
     if(!entries.some(en=>Object.keys(en.q).length))return;
 
@@ -1294,7 +1314,7 @@ function initViewer(job,surf,uiCfg){
       const el=qf.element_size;
       if(el&&isFinite(el.min)&&isFinite(el.max)&&el.max>el.min){
         entries.forEach(en=>{const p=qf.patches[en.patch];if(!p||!p.size_b64)return;const a=b64f32(p.size_b64);
-          if(a.length!==en.nCells)return;for(let i=0;i<a.length;i++)a[i]*=k;en.q.size=a;got=true;});
+          if(a.length!==en.nCells)return;en.q.size=k===1?a:a.map(v=>v*k);got=true;});
         if(got){lo=el.min*k;hi=el.max*k;
           M.size={label:'size',unit:' mm',sizeOnly:true,limit:Infinity,floor:lo,scale_to:hi,max:hi};
           avail.push('size');return;}}
@@ -2233,41 +2253,59 @@ function initViewer(job,surf,uiCfg){
        element shapes (edges drawn), so the elements across a wall can be counted; "Colour by" colours them. The
        elements are read once, the first time Section is turned on; until they are here, and for a surface-only
        mesh (a shell, a surface), the surface is clipped as before - and of a solid, which then looks hollow, the
-       overlay says why. */
+       overlay says why. A build that kept no inside has it made from its stored mesh then (application/build_inside),
+       asked after every ASK_AGAIN ms while Section is on. */
+    const ASK_AGAIN=3000;
     const cut={on:false,axis:'x',at:0.5,flip:false,lines:[]};
     const cutOn=document.getElementById('v-cut-on-'+job),cutAt=document.getElementById('v-cut-at-'+job);
     const cutNote=document.getElementById('v-cut-note-'+job);
     const CUT_LINE=themeRgb('--part-cut',[0.886,0.878,0.831]);
     let cutQueued=false;
-    const VOL=!!(surf.section&&surf.section.volume);
-    const HOLLOW=!VOL&&!!surf.fea&&!surf.fea.shell&&surf.is_mesh===true;      // a solid's skin with nothing in it to show
-    const vs={state:VOL?'idle':'none',why:'',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0};
-    function loadVol(){if(vs.state!=='idle')return;vs.state='loading';
-      getSection(job).then(b=>{vs.vol=readSection(b);
-          // the elements' sizes come in the mesh's own unit: the colours and the legend are in mm
-          const sz=vs.vol.values.size;if(sz&&units==='m')for(let i=0;i<sz.length;i++)sz[i]*=1000;
-          vs.state='ready';applyCut();})
-        .catch(err=>{console.warn('section view: the elements could not be read',err);
-          vs.state='failed';vs.why=whyNot(err);applyCut();});}
+    const SOLID=!!surf.fea&&!surf.fea.shell&&surf.is_mesh===true;
+    const INSIDE=surf.section?!!surf.section.volume:SOLID;                    // its elements are to be had
+    const loadInside=(_wsOpts[job]||{}).loadSection||(read=>getSection(job,read));
+    // `colours`: whether the elements' figures are here too (they follow the elements)
+    const vs={state:INSIDE?'idle':'none',colours:'loading',come:'',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0,
+      why:SOLID&&!INSIDE?'Only a mesh of tetrahedra can be shown from the inside so far.':''};
+    function loadVol(){if(vs.state!=='idle'&&vs.state!=='making')return;
+      if(vs.state==='idle')vs.state='loading';
+      vs.colours='loading';vs.come='';
+      const t0=performance.now(),share=f=>{if(vs.state==='making')vs.state='loading';
+        if(performance.now()-t0<500)return;vs.come=` ${Math.floor(100*f)}%`;sayCut();};
+      loadInside(src=>readSection(src,share)).then(v=>{
+          if(!v){vs.state='making';sayCut();setTimeout(()=>{if(cut.on&&host.isConnected)loadVol();else vs.state='idle';},ASK_AGAIN);return null;}
+          vs.vol=v;vs.state='ready';applyCut();
+          return Promise.resolve(v.more).then(()=>{
+            // the elements' sizes come in the mesh's own unit: the colours and the legend are in mm
+            const sz=v.values.size;if(sz&&units==='m')for(let i=0;i<sz.length;i++)sz[i]*=1000;
+            vs.colours='here';if(activeMetric&&sectionRepaint){sectionRepaint();rw.render();}});})
+        .catch(err=>{console.warn('section view: the elements could not be read',err);vs.why=whyNot(err);
+          if(vs.state==='ready'){vs.colours='failed';sayCut();return;}
+          vs.state=err.status===404?'none':'failed';applyCut();});}
     function sayCut(){
-      const words=!cut.on?'':vs.state==='loading'?'Loading the elements inside…'
+      const coloured=vs.state==='ready'&&!!activeMetric;
+      const words=!cut.on?'':vs.state==='loading'?'Loading the elements inside…'+vs.come
+        :vs.state==='making'?'Making the view of the inside from the stored mesh. Until it is ready, only the surface is cut.'
         :vs.state==='failed'?`The elements inside could not be loaded, so only the surface is cut. ${vs.why}`.trim()
-        :HOLLOW?'This mesh was stored without the elements inside, so only the surface is cut.':'';
+        :coloured&&vs.colours==='loading'?'Loading the colours of the elements inside…'
+        :coloured&&vs.colours==='failed'?`The colours of the elements inside could not be loaded. ${vs.why}`.trim()
+        :vs.state==='none'&&vs.why?`${vs.why} Only the surface is cut.`:'';
       cutNote.hidden=!words;
       if(cutNote.dataset.said===words)return;
       cutNote.dataset.said=words;cutNote.textContent=words;
-      if(vs.state!=='failed'||!words)return;
+      if(!words||(vs.state!=='failed'&&vs.colours!=='failed'))return;
       const b=document.createElement('button');b.type='button';b.className='vo-link';b.textContent='Try again';
       b.onclick=()=>{vs.state='idle';applyCut();};
       cutNote.append(' ',b);}
     function volActor(edges){const pd=vtk.Common.DataModel.vtkPolyData.newInstance();
       pd.getPoints().setData(vs.vol.pts,3);
       const mp=vtk.Rendering.Core.vtkMapper.newInstance();mp.setInputData(pd);
+      const laid=strongWhereSeen(mp,apiRW);
       const ac=vtk.Rendering.Core.vtkActor.newInstance();ac.setMapper(mp);ac.setPickable(false);
       const pr=ac.getProperty();pr.setEdgeVisibility(edges);pr.setEdgeColor(edgeCol[0],edgeCol[1],edgeCol[2]);
       pr.setLineWidth(1);pr.setAmbient(_AMB);pr.setDiffuse(_DIF);pr.setSpecular(_SPEC);pr.setSpecularPower(28);
       if(pr.setBackfaceCulling)pr.setBackfaceCulling(false);
-      return {ac,pd};}
+      return {ac,pd,laid};}
     function colourVol(a,n,tetOf,patchOf,ht,vals,cutRgb){const rgb=new Uint8Array(Math.max(3,n*3));
       const byName={};entries.forEach(en=>{byName[en.patch]=en;});
       const pc=vs.vol.patches.map(nm=>{const en=byName[nm];const c=en?en.actor.getProperty().getColor():cutRgb;
@@ -2285,7 +2323,8 @@ function initViewer(job,surf,uiCfg){
       vs.polysS=polysOf(out.skinTri,out.nSkin,vs.polysS);vs.polysC=polysOf(out.cutTri,out.nCut,vs.polysC);
       vs.skin.pd.getPolys().setData(vs.polysS.subarray(0,out.nSkin*4));
       vs.inner.pd.getPolys().setData(vs.polysC.subarray(0,out.nCut*4));
-      const ht=heatTet?heatTet():null,vals=ht?v.values[ht.key]||null:null;
+      vs.skin.laid(vs.vol.pts,vs.polysS,out.nSkin*4);vs.inner.laid(vs.vol.pts,vs.polysC,out.nCut*4);
+      const ht=heatTet?heatTet():null,vals=ht&&vs.colours==='here'?v.values[ht.key]||null:null;
       // the plane's own faces a step lighter than the part, so the cut reads as a cut
       const base=entries.length?entries[0].actor.getProperty().getColor():[0.6,0.6,0.6];
       const cutRgb=base.map(c=>c*0.72+0.28);
@@ -2294,7 +2333,7 @@ function initViewer(job,surf,uiCfg){
       vs.skin.ac.getProperty().setEdgeVisibility(surfaceMode!=='solid');
       [vs.skin,vs.inner].forEach(a=>{a.ac.getProperty().setEdgeColor(edgeCol[0],edgeCol[1],edgeCol[2]);a.pd.modified();});
       vs.nSkin=out.nSkin;vs.nCut=out.nCut;vs.ms=performance.now()-t0;}
-    sectionRepaint=()=>{if(volCut&&vs.vol)drawVol();};
+    sectionRepaint=()=>{if(volCut&&vs.vol){drawVol();sayCut();}};
     function applyCut(){
       cutQueued=false;
       if(cut.on&&vs.state==='idle'&&window.vtk)loadVol();

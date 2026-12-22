@@ -113,13 +113,12 @@ def test_the_complete_human_flag_round_trip_through_production_contracts(tmp_pat
                                 user_dispute=kwargs["user_dispute"])
     assert state["dispute_flag_findings"] == [] and state["builder_flag_responses"] == []
 
-    # 3. ROUTE: a dispute re-reviews the disputed mesh before anything is rebuilt - on a kept route (re-audit 3 tests
-    #    R13: this whole story is a 2D flow round a section on gmsh, a run no Opus path owns). On Opus's runs (the same
-    #    flow in 3D) the send-back is an Opus turn, never this second look (pipeline/opus_run.owns)
+    # 3. ROUTE: a dispute re-reviews the disputed mesh before anything is rebuilt - on a run the older path started.
+    #    On Opus's runs the send-back is an Opus turn, never this second look (pipeline/opus_run.owns)
     from meshpipeline.pipeline import opus_run
-    assert not opus_run.owns(state)
+    assert opus_run.owns(state) and route_after_engine_select(state) != "node_reviewer"
+    state[opus_run.RUN_OWNER] = opus_run.OWNER_KEPT
     assert route_after_engine_select(state) == "node_reviewer"
-    assert route_after_engine_select({**state, "dimensionality": "3D"}) != "node_reviewer"
 
     # 4. FIRST REVIEW: the composed rubric carries the conditional axis, and the policy demands a
     #    baseline for every flag before it will accept a submission at all.
@@ -146,7 +145,7 @@ def test_the_complete_human_flag_round_trip_through_production_contracts(tmp_pat
 
     # 5. ROUTE: a rebuild-mode dispute always goes on to rebuild, whatever the verdict was
     assert route_after_reviewer(state) == "node_classifier"
-    assert route_after_reviewer({**state, "dimensionality": "3D"}) != "node_classifier"   # Opus's run: never
+    assert route_after_reviewer({**state, opus_run.RUN_OWNER: opus_run.OWNER_OPUS}) != "node_classifier"   # Opus's: never
 
     # 6. CLASSIFIER: production node, on the real state
     state.update(asyncio.run(node_classifier({**state, "executor_success": True,

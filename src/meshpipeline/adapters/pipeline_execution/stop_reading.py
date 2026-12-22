@@ -14,10 +14,11 @@ import logging
 import os
 import signal
 
-from celery.worker import state as worker_state
-from celery.worker.control import control_command
-
-from meshpipeline.adapters.pipeline_execution.celery_app import celery_app
+from meshpipeline.adapters.pipeline_execution.celery_app import (
+    celery_app,
+    requests_at_work,
+    worker_command,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,11 +28,11 @@ WORKERS = "geometry@*"
 ANSWER_S = 2.0
 
 
-@control_command(name=NAME, args=[("session_id", str)], signature="<session_id>")
+@worker_command(name=NAME, args=[("session_id", str)], signature="<session_id>")
 def stop_reading_here(state, session_id: str, **_):
     from meshpipeline.sandbox.liveness import descendants
     ended = []
-    for req in list(worker_state.active_requests):
+    for req in requests_at_work():
         if str((req.kwargs or {}).get("session_id") or "") != str(session_id):
             continue
         pid = req.worker_pid

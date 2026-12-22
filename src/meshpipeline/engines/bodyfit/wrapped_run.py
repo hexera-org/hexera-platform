@@ -119,11 +119,6 @@ def wanted(spec: dict, surface_rc: int | None) -> tuple[bool, str]:
     return False, "the file's own surface is sound"
 
 
-#: CFDREQ-56: the layer count keeps the asked first cell (all its layers at the asked height) on this share of the wall
-AT_ASK_AREA_SHARE = 0.9
-AT_ASK_AREA_SHARE_MISS = 1.0 - AT_ASK_AREA_SHARE
-
-
 def predict_minutes(wall_triangles: int, bare_rounds: int) -> float:
     """LAD-cfd-30: the minutes the attempt needs after the wall exists - the hex core, round 0 and `bare_rounds` more
     route P rounds, the run's tail - from the wall's size (the measured rates above)."""
@@ -229,37 +224,6 @@ def layers_by_counts(wall_triangles: int, layers: int, *, ceiling: int, typed: b
         out["words"] = (f"{asked} layers asked, {n} built because on this wall of {t:,} triangles {why} "
                         f"({cells(n):,} cells with {n})")
     return out
-
-
-def wall_layer_count(V: np.ndarray, T: np.ndarray, *, first: float, growth: float, n: int) -> int:
-    """CFDREQ-56: the most layers (at most `n`) whose TOP layer, grown from the asked first height at the asked growth
-    (first x growth^(n-1)), stays within the room the builder's flat-top rule leaves it - prism_layers.LOCAL_PLAN_MARGIN
-    x FLAT_TOP x the node's smallest face width (the square root of its area), the same bound local_plan_scale puts on
-    every node - over AT_ASK_AREA_SHARE of the wall's AREA (area-weighted: a count-median read the many small triangles
-    of the edges and thin parts and gave the aircraft 2 layers; an area MEDIAN gave it 7 with the first cell at the ask
-    on only 40% of the wall, which a wall-function ask is judged on, CFDREQ-52). Where the wall is finer than that,
-    local_plan_scale scales the stack down there. At least 1."""
-    from meshpipeline.engines.bodyfit import prism_layers as PL
-    if n <= 1 or first <= 0 or not len(T):
-        return int(n)
-    V = np.asarray(V, float)
-    T = np.asarray(T, np.int64)
-    _nrm, area = PL._face_normals(V, T)
-    root = np.full(len(V), np.inf)
-    np.minimum.at(root, T.ravel(), np.repeat(np.sqrt(np.maximum(area, 0.0)), 3))
-    node_area = np.zeros(len(V))
-    np.add.at(node_area, T.ravel(), np.repeat(area / 3.0, 3))
-    ok = np.isfinite(root) & (node_area > 0)
-    if not ok.any():
-        return int(n)
-    o = np.argsort(root[ok])
-    c = np.cumsum(node_area[ok][o]) / float(node_area[ok].sum())
-    width = float(root[ok][o][min(int(np.searchsorted(c, AT_ASK_AREA_SHARE_MISS)), len(o) - 1)])
-    room = PL.LOCAL_PLAN_MARGIN * PL.FLAT_TOP * width
-    k = 1
-    while k < n and first * growth ** k <= room:
-        k += 1
-    return int(k)
 
 
 def reason_of(spec: dict, surface_rc: int | None, surf: dict) -> str:
@@ -521,33 +485,13 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
         return None
     log_lines.append(f"[bodyfit] wrapped wall: {w.get('wall_triangles')} triangles, alpha {w.get('alpha_mm'):.4g} mm")
     spec["wrapped"] = True
-    # CFDREQ-56: the layer count the wrapped wall's cells hold at the asked first height (the stack is then scaled
-    # down only where the wall is finer than that)
     n_asked = int(spec.get("layers") or 0)
-    stepped, keep_count = BM.layer_mode(spec)
-    if keep_count and n_asked >= 1:
-        # LAD-cfd-tmp36: no one count for the whole wall - every spot keeps the asked count, its heights scaled to fit
-        # there (prism_layers.build(keep_count=True)); where none fits is told from the stack (first_cells' bare_spots)
+    if n_asked >= 1:
+        # LAD-cfd-tmp36: no one count for the whole wall - every spot keeps the asked count
+        # (prism_layers.build(keep_count=True)); where none fits is told from the stack (first_cells' bare_spots)
         record["wrap"]["layers"] = {"asked": n_asked, "per_spot": True, "rule": "LAD-cfd-tmp36"}
-        log_lines.append(f"[bodyfit] wrapped wall: the {n_asked} layers asked kept at every spot, thinner where the "
-                         "cells are small")
-    elif stepped and n_asked >= 2:
-        # LAD-cfd-tmp25: no one count for the whole wall - each spot holds the whole asked layers its cells hold
-        # (prism_layers.build(stepped=True)); what was built is told from the stack (first_cells' by_count)
-        record["wrap"]["layers"] = {"asked": n_asked, "per_spot": True, "rule": "LAD-cfd-tmp25"}
-        log_lines.append(f"[bodyfit] wrapped wall: layers counted per spot, up to the {n_asked} asked")
-    else:
-        try:
-            Vw, Tw = BM._read_wall(ws)
-            n_used = wall_layer_count(Vw, Tw, first=float(spec.get("first_m") or 0.0) * BM.MM,
-                                      growth=float(spec.get("layer_growth") or 1.2), n=n_asked)
-            if n_used != n_asked:
-                spec["layers_asked"] = n_asked
-                spec["layers"] = n_used
-                record["wrap"]["layers"] = {"asked": n_asked, "used": n_used, "rule": "CFDREQ-56"}
-                log_lines.append(f"[bodyfit] wrapped wall: {n_used} layers of the {n_asked} asked fit its cells")
-        except (OSError, ValueError) as exc:
-            log_lines.append(f"[bodyfit] layer count kept ({exc})")
+        log_lines.append(f"[bodyfit] wrapped wall: the {n_asked} layers asked kept at every spot, growing more slowly "
+                         "where the cells are small")
     # WATCH-1 (the owner, 5 Dec 2026): no clock cuts the layers, the bare rounds or the attempt. Every wrapped wall
     # gets round 0 with all its layers and up to BARE_ROUNDS more rounds (a round runs only where the last one missed a
     # check); each round's child is stopped only stalled or crawling (runner._stage's watch), never at a share of the

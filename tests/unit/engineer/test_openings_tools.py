@@ -47,6 +47,10 @@ def run(tmp_path, monkeypatch):
     patches = [_port("in", "inlet", 0.0), _port("out", "outlet", 900.0), {"name": "wall", "type": "wall"}]
     route = SimpleNamespace(base=str(tmp_path), state={"intake_patches": patches, "engine": "snappy"}, job_id="t",
                             staged_record="")
+    # (the run's folder as its staging writes it, the names it is to have included)
+    from meshpipeline.agents.builder.workspace import _write_workspace_context_files
+    _write_workspace_context_files(workspace=tmp_path, source_path="", request_txt="x", intake_patches=patches,
+                                   flow_topology="internal")
     s = SimpleNamespace(session_id="s", t={"mode": "build"}, _route=lambda: route, _look_id=lambda *a: "L1")
     hole = {"centroid_mm": [400.0, 0.0, 0.0], "normal": [1, 0, 0], "diameter_mm": 100.0, "shape": "circle"}
     monkeypatch.setattr(SI, "_stage", lambda sid: ({"flow": "internal", "openings": [], "holes": [hole]}, ""))
@@ -84,6 +88,12 @@ def test_a_hole_by_its_number_becomes_an_opening_and_a_wrong_one_goes(run):
     got, _ = _fix(s, change=[{"name": "out", "remove": True}], add=[{"hole": "H0", "role": "outlet", "name": "exit"}],
                   why="the far end is the outlet")
     assert got["ok"] and {o["name"] for o in got["fluid"]["openings"]} == {"in", "exit"}
+    # the check before the mesh holds the case to the openings the run is on now, on whatever mesher
+    from meshpipeline.engines.case_contract import CaseBoundary, compare
+    from meshpipeline.engines.workspace_facts import contract_patches
+    names = {p["name"]: p["type"] for p in contract_patches(_ws)}
+    assert names == {"in": "inlet", "exit": "outlet", "wall": "wall"}
+    assert compare(contract_patches(_ws), CaseBoundary(patches=names, kind="roles")) == []
 
 
 def test_the_changes_that_cannot_be_are_refused_in_words(run):

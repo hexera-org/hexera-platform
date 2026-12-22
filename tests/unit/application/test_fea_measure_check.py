@@ -76,15 +76,15 @@ def test_a_part_that_cannot_be_measured_says_why_and_the_check_lands(monkeypatch
     assert fea_check.measure_view({FACT_KEY: rec}) == {"measured": False, "reason": rec["reason"]}
 
 
-def test_the_naming_step_keeps_the_record_in_the_facts(monkeypatch):
+def test_the_naming_step_measures_no_fea_part_opus_reads_it_itself(monkeypatch):
     stored = _stored(None, ".step")
     landed: dict = {}
     monkeypatch.setattr(gc, "_wait_for_scout", lambda sid, **_k: stored)
     monkeypatch.setattr(gc, "store_status", lambda sid, status, step, **kw: landed.update(status=status, **kw) or landed)
-    monkeypatch.setattr(gc, "fea_measurements", lambda s, facts, interp, **_k: {"measured": True, "hot_spots": []})
+    monkeypatch.setattr(gc, "fea_measurements", lambda *a, **k: pytest.fail("the naming measured the part"))
     out = gc._name(session_id="s1", owner_id="o", purpose_text="stress testing", interpretation=None)
     assert out["status"] == gc.STATUS_READY
-    assert out["facts"][FACT_KEY] == {"measured": True, "hot_spots": []}
+    assert out["facts"][FACT_KEY] == {"measured": False, "why": gc.OPUS_NOT_MEASURED}
 
 
 def test_the_stage_is_served_the_wall_and_the_hot_spots():

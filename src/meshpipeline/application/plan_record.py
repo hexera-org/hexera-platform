@@ -64,12 +64,6 @@ def set_analysis(session_id: Any, to: str, *, said: str = "", why: str = "") -> 
     return record
 
 
-def clear(session_id: Any) -> bool:
-    """Nothing is set: the part is not Opus's to mesh (its set_route with opus_meshes false)."""
-    from meshpipeline.application import geometry_check as GC
-    return GC.keep_opus_stage(str(session_id), {})
-
-
 def draw(session_id: str) -> bool:
     """The part check's proposal drawn again with what is set. Never raises: the next read of the check draws it."""
     from meshpipeline.application import geometry_check as GC
@@ -80,5 +74,5 @@ def draw(session_id: str) -> bool:
         return False
 
 
-__all__ = ["ANALYSES", "CFD", "EXTERNAL", "FEA", "INTERNAL", "OF_FLOW", "RUN_PURPOSE", "WHAT", "analysis", "clear", "draw",
+__all__ = ["ANALYSES", "CFD", "EXTERNAL", "FEA", "INTERNAL", "OF_FLOW", "RUN_PURPOSE", "WHAT", "analysis", "draw",
            "flow", "read", "set_analysis"]

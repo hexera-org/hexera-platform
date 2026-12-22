@@ -16,7 +16,7 @@ import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.capture.events import EventLog
 
 # The approved upload these records describe - identity, never a workspace path.
-_GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_id': 'o', 'object_key': 'sources/11111111-1111-4111-8111-111111111111', 'sha256': '1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8', 'size_bytes': 512, 'original_filename': 'wing.step', 'suffix_hint': '.step'}
+_GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_id': 'o', 'object_key': 'sources/11111111-1111-4111-8111-111111111111', 'sha256': '1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8', 'size_bytes': 512, 'original_filename': 'board.ecxml', 'suffix_hint': '.ecxml'}
 
 
 APP_DIR = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
@@ -36,9 +36,8 @@ sys.modules.setdefault("redis", _mock_redis_mod)
 class TestAPIDoesNotWriteTrainingLogger:
 
     def _make_intake_state(self, request_txt: str = "", messages=()) -> dict:
-        # an older-intake turn runs only on a kept route's part: the upload under "geometry" (as a run's state carries
-        # it) and Opus's set_route two_d with opus_meshes false on the user's first message - the 2D flow Opus hands to
-        # the kept 2D route - so the real check the turn reads says not Opus's
+        # an older-intake turn runs only on a kept route's part: a whole thermal model's upload under "geometry", as a
+        # run's state carries it
         from tests.unit.agents.intake import kept_part as KP
         convo = [{"role": "user", "content": "2D air flow round this NACA 0012 wing section"}, *messages]
         state = KP.turn_state(convo, analysis="external_cfd", request_txt=request_txt, review_brief_txt="", domain="")
@@ -94,26 +93,21 @@ class TestAPIDoesNotWriteTrainingLogger:
         submit_tool_call.function.arguments = _json.dumps({
             "domain":          "external aerodynamics CFD",
             "request_txt":     (
-                "NACA 0012 airfoil at Mach 0.3, chord 1m, angle of attack 5 degrees. "
-                "Standard-resolution analysis for design iteration. External flow "
-                "domain with H-H box topology, refined near the leading edge."
+                "Mesh the vented board (8 parts and the air, 8.7 W) for a conjugate heat-transfer solve: hexahedra "
+                "at Standard detail with at least 2 cells through every layer, delivered as an OpenFOAM multi-region "
+                "case plus the thermal model."
             ),
             "review_brief_txt": (
-                "Domain must be 20 chords upstream, wake 50 chords downstream. "
-                "Wall patches should resolve y+ in the 30-300 range. Cell count "
-                "target ~120k. Smooth size transitions between near-wall and wake."
+                "Every part is present as its own region beside the air; the power stays where the file puts it; the "
+                "thinnest layers have at least 2 cells through them; every region checks clean."
             ),
-            "mesh_engine":     "cfmesh",  # the 2D-capable engine (native cartesian2DMesh);
-            "mesh_fidelity": "standard", "engine_source":   "suggested_confirmed",  # snappy is 3D-only upstream
-            "engine_params":   {},   # cfmesh declares none; topology derives from purpose
-            "patches": [
-                {"name": "airfoil",       "type": "wall"},
-                {"name": "farfield",      "type": "farfield"},
-                {"name": "frontAndBack",  "type": "empty"},
-            ],
-            "dimensionality": "2D",
-            "purpose": "external_cfd",
-            "input_kind": "body-surface",
+            "mesh_engine":     "snapgrid",
+            "mesh_fidelity": "standard", "engine_source":   "suggested_confirmed",
+            "engine_params":   {},
+            "patches": [],
+            "dimensionality": "3D",
+            "purpose": "conjugate_heat_transfer",
+            "input_kind": "solid-assembly",
         })
 
         from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest

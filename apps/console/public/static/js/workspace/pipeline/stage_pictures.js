@@ -20,6 +20,7 @@ import { themeRgb } from "../../viewer/toolbar.js";
 import { decodePatches, faceValues, measuresOf } from "../compare/payload.js";
 import { flipFor, shapeRamp } from "../compare/shape_ramp.js";
 import { loadMesh, whyNot } from "../../api/client.js";
+import { source } from "../../api/mesh_wire.js";
 
 /** The views a node may be pictured by, the first one it has wins (a fix round has its surface, section and quality
  *  colours: the quality colours say most about a round). */
@@ -114,7 +115,12 @@ function load(url, as, opts) {
   const key = `${as}:${url}`;
   if (CACHE.has(key)) { const p = CACHE.get(key); CACHE.delete(key); CACHE.set(key, p); return p; }
   const get = opts.fetch || loadMesh;
-  const p = Promise.resolve(get(url, as)).then(async (d) => (as === "bin" ? readSection(await gunzipped(d)) : d));
+  const p = Promise.resolve(get(url, as)).then(async (d) => {
+    if (as !== "bin") return d;
+    const vol = await readSection(source(await gunzipped(d)));
+    await vol.more;
+    return vol;
+  });
   p.catch(() => CACHE.delete(key));
   CACHE.set(key, p);
   while (CACHE.size > KEEP) CACHE.delete(CACHE.keys().next().value);

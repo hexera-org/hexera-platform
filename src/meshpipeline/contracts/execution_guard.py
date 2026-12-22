@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from meshpipeline.contracts import mesh_execution as ME
+from meshpipeline.contracts.build_stop import STOPPED_BY_USER, BuildStopped
 
 #: Installed by application/execution_fence.execution_ownership for the life of a fenced run.
 _CHECKER: ContextVar[Callable[[], Awaitable[bool]] | None] = ContextVar(
@@ -44,6 +45,12 @@ class JobGivenUp(BaseException):
         self.where, self.why = where, why
 
 
+def stopped(where: str, why: str) -> BaseException:
+    """What a program stopped for `why` (mesh_execution.abandonment_reason) raises: BuildStopped when only its build
+    ends (the user took a mesh that is ready), else JobGivenUp."""
+    return BuildStopped(f"{where}: {why}") if STOPPED_BY_USER in why else JobGivenUp(where, why)
+
+
 #: How long the question below may hold up what it is asked before. Unanswered means go on: the run's own watch
 #: asks again, and the fence refuses whatever a lost run delivers.
 GIVEN_UP_ASK_S = 5.0
@@ -55,7 +62,7 @@ async def assert_not_given_up(where: str) -> None:
     if not ME.watched():
         return
     try:
-        why = await asyncio.wait_for(asyncio.to_thread(ME.abandonment_reason, fresh=True), GIVEN_UP_ASK_S)
+        why = await asyncio.wait_for(asyncio.to_thread(ME.job_given_up, fresh=True), GIVEN_UP_ASK_S)
     except TimeoutError:
         return
     if why:
@@ -81,4 +88,5 @@ async def assert_still_owner(where: str) -> None:
         raise StaleWorkerFenced(where)
 
 
-__all__ = ["JobGivenUp", "StaleWorkerFenced", "assert_not_given_up", "assert_still_owner", "owner_checker", "still_owner"]
+__all__ = ["JobGivenUp", "StaleWorkerFenced", "assert_not_given_up", "assert_still_owner", "owner_checker", "still_owner",
+           "stopped"]

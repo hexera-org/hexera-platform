@@ -245,8 +245,10 @@ def inside(centres, area: dict[str, Any], tri: dict[str, Any] | None):
         lo, hi = np.minimum(b[:3], b[3:6]), np.maximum(b[:3], b[3:6])
         hit |= ((C >= lo) & (C <= hi)).all(axis=1)
     if area.get("faces") and tri is not None and len(C):
-        from scipy.spatial import cKDTree
-        hit |= np.isin(tri["F"][cKDTree(tri["C"]).query(C)[1]], [int(f) for f in area["faces"]])
+        # (the triangle itself: a CAD kernel's are long strips beside tiny ones, and by their middles 19,685 wall faces
+        # were on a face that has 14,715 nodes, b003_003, 22 Dec)
+        from meshpipeline.cad.nearest_triangle import nearest
+        hit |= np.isin(np.asarray(tri["F"])[nearest(C, np.asarray(tri["X"], dtype=float))[1]], [int(f) for f in area["faces"]])
     return hit
 
 
@@ -259,7 +261,7 @@ def split(ws: Path, areas: list[dict[str, Any]], sh: Callable[[str, str], bool])
     tri = None
     if any(a.get("faces") for a in areas):
         with np.load(ws / FACES) as z:
-            tri = {"C": z["X"][z["T"]].mean(axis=1), "F": z["F"]}
+            tri = {"X": z["X"][z["T"]], "F": z["F"]}
     where = roots(ws)
     walls = [p["name"] for p in patches(where[0] / "constant" / "polyMesh") if p["type"] == "wall"]
     names = {(i, w): f"{w}_{a['name']}" for i, a in enumerate(areas) for w in walls}

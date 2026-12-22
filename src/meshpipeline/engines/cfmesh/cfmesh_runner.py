@@ -246,7 +246,7 @@ def domain_from_strategy(body_bbox, L: float, strategy: dict | None = None,
     before, and every body whose largest extent is not streamwise failed that gate: a rotor came
     back with 47.8 lengths downstream where 8 were asked (2026-10-04). It is kept in the signature
     for callers only."""
-    from meshpipeline.engines.far_field import chosen_ruler, far_field_box, margins_from
+    from meshpipeline.engines.far_field import chosen_ruler, far_field_box, margins_from, own_margins
     (bmin, bmax) = body_bbox
     s = strategy or {}
     req = request or {}
@@ -257,7 +257,8 @@ def domain_from_strategy(body_bbox, L: float, strategy: dict | None = None,
     flat = flat and not s.get("reference_length_m")
     logger.info("far field sized in %s", ruler_words)
     margins = margins_from(s.get("domain_margin"), req.get("requested_extents"),
-                           req.get("request_txt"), flat=flat)
+                           req.get("request_txt"), own=own_margins(
+                               bmin, bmax, req.get("flow_axis"), ref_m, flat=flat, up_axis=req.get("up_axis")))
     return far_field_box(bmin, bmax, margins, flow_axis=req.get("flow_axis"),
                          reference_length_m=ref_m, up_axis=req.get("up_axis"))
 
@@ -293,6 +294,42 @@ def _object_refinement_blocks(features: list, *, cell_floor: float = 0.0) -> lis
             continue
         blocks.append(f"    {name} {{ {body} }}")
     return blocks
+
+
+#: cells of each size between a refined place and the background, as the hex core's cubes and snappyHexMesh step
+#: (their nCellsBetweenLevels): cfMesh alone goes to the next size after one cell, so a region's own outline showed
+CELLS_PER_STEP = 3
+
+
+def _stepped(features: list, max_cell: float) -> list[dict]:
+    """The builder's regions with their steps back to the background (engines/region_size.halvings): each region at its
+    size, then the same place grown by CELLS_PER_STEP cells of twice, four times ... that size."""
+    from meshpipeline.engines import region_size as RS
+    out = []
+    for f in features or []:
+        try:
+            size, typ = float(f["cellSize"]), str(f.get("type", "box")).strip().lower()
+            if typ == "box":
+                half = [0.5 * float(f[k]) for k in ("lengthX", "lengthY", "lengthZ")]
+                ref = {"box": [f["centre"][i] - half[i] for i in range(3)] + [f["centre"][i] + half[i] for i in range(3)]}
+            elif typ == "sphere":
+                ref = {"sphere": [*f["centre"], f["radius"]]}
+            elif typ == "cone":
+                ref = {"cone": [*f["p0"], *f["p1"], f["radius0"], f["radius1"]]}
+            else:
+                out.append(f)
+                continue
+            for i, (r, cell) in enumerate(RS.halvings(ref, size, max_cell, cells=CELLS_PER_STEP)):
+                (_kind, v), = r.items()
+                at = ({"centre": [0.5 * (v[k] + v[k + 3]) for k in range(3)], "lengthX": v[3] - v[0],
+                       "lengthY": v[4] - v[1], "lengthZ": v[5] - v[2]} if typ == "box" else
+                      {"centre": v[:3], "radius": v[3]} if typ == "sphere" else
+                      {"p0": v[:3], "p1": v[3:6], "radius0": v[6], "radius1": v[7]})
+                out.append({**f, **(at if i else {}), "cellSize": cell,
+                            **({"name": f"{f.get('name') or 'region'}_step{i}"} if i else {})})
+        except (AttributeError, KeyError, TypeError, ValueError):
+            out.append(f)          # (left as it reads: _object_refinement_blocks drops what cfMesh cannot take)
+    return out
 
 
 #: EXTERNAL FLOW, a builder that sets no wall cell: the wall is sized from the measured wetted area
@@ -1089,7 +1126,8 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         if not _thin_note:
             (ws / _TB.FILE).unlink(missing_ok=True)
     # the builder's own regions stop at the ceiling; a narrow passage's box is sized for it
-    _blocks = (_object_refinement_blocks([*(strategy.get("features") or []), *(_ask_boxes if _ask else [])],
+    _own = _stepped(strategy.get("features") or [], max_cell)
+    _blocks = (_object_refinement_blocks([*_own, *(_ask_boxes if _ask else [])],
                                          cell_floor=_floor)
                + _object_refinement_blocks(
                    [{"name": f"narrowPassage{i}", "type": "box", "cellSize": b["cell_needed_m"],
@@ -1145,7 +1183,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                                        n_layers=max(0, int(strategy.get("n_layers", 0))))
     _planned = _planned_total(
         base=_planned_base, narrow=_narrow, wall_cell=wall_cell, max_cell=max_cell,
-        features=[*(strategy.get("features") or []), *(_ask_boxes if _ask else []), *_wake_boxes],
+        features=[*_own, *(_ask_boxes if _ask else []), *_wake_boxes],
         cell_floor=_floor)
     if _planned and _thin_cells:
         _planned = int(float(_planned) + _thin_cells)
@@ -1928,12 +1966,10 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
     from meshpipeline.cad.prepared_surface import require_metre_surface
     _metre = require_metre_surface(surface, workspace, geometry_file)
     analysis = analyze_surface(_metre)
-    from meshpipeline.engines.declared_boundary import body_walls, farfield_name
-    _patches = list(contract_patches or [])
-    _farfield = farfield_name(_patches)
-    if not _patches:
-        _patches = [{"name": wall_patch, "type": "wall"},
-                    {"name": _farfield, "type": "farfield"}]
+    from meshpipeline.engines.declared_boundary import body_walls, boundary_of, farfield_name
+    _farfield = farfield_name(contract_patches)
+    _patches = [{"name": n, "type": r} for n, r in
+                boundary_of(contract_patches, {wall_patch: "wall", _farfield: "farfield"}).items()]
     prep = prepare_surface(
         workspace, geometry_file=geometry_file, domain_min=dmin, domain_max=dmax,
         wall_patch=wall_patch, farfield_patch=_farfield,
@@ -1982,6 +2018,29 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
     return {"success": True, "wrote": ["system/meshDict"], "topology": "external", **summary}
 
 
+#: cartesian2DMesh meshes in x-y: a section across another axis is turned there, and the mesh back (engines/cfmesh/native)
+TURN_FILE = "turned_2d.json"
+
+
+def turned(v, axis: int):
+    """Points (.., 3) with `axis` brought to z, the axes passed round in order (a rotation, so nothing is mirrored)."""
+    import numpy as np
+    return np.roll(np.asarray(v, float), 2 - int(axis), axis=-1)
+
+
+def turned_back(v, axis: int):
+    import numpy as np
+    return np.roll(np.asarray(v, float), int(axis) - 2, axis=-1)
+
+
+def _turned_feature(f: dict, axis: int) -> dict:
+    out = {**f, **{k: turned(f[k], axis).tolist() for k in ("centre", "p0", "p1") if f.get(k) is not None}}
+    if f.get("lengthX") is not None:
+        out.update(zip(("lengthX", "lengthY", "lengthZ"), turned([f["lengthX"], f["lengthY"], f["lengthZ"]], axis).tolist(),
+                       strict=True))
+    return out
+
+
 def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, surface=None,
                            wall_patch: str, contract_patches: list, args: dict,
                            cell_budget: int) -> dict:
@@ -1991,17 +2050,17 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
     _patches = list(contract_patches or [])
     _empties = [p["name"] for p in _patches
                 if str(p.get("type") or "").lower() == "empty"]
-    if len(_empties) != 1:
+    if len(_empties) > 1:
         return {"success": False, "error": (
-            "a 2D case needs EXACTLY ONE contracted patch of type 'empty' (the merged "
-            f"front/back plane faces); the contract declares {_empties or 'none'}. Fix "
-            "the patch contract at intake before configuring.")}
+            "a 2D case has one patch of type 'empty', its front and back faces together; "
+            f"{', '.join(_empties)} were named. Name one.")}
+    from meshpipeline.engines.declared_boundary import DEFAULT_EMPTY, DEFAULT_FARFIELD, boundary_of
+    _empties = _empties or [DEFAULT_EMPTY]
     _inplane = [p for p in _patches if str(p.get("type") or "").lower() != "empty"]
     _farfield = next((p["name"] for p in _inplane
-                      if str(p.get("type") or "").lower() != "wall"), "farfield")
-    if not _inplane:
-        _inplane = [{"name": wall_patch, "type": "wall"},
-                    {"name": _farfield, "type": "farfield"}]
+                      if str(p.get("type") or "").lower() != "wall"), DEFAULT_FARFIELD)
+    _inplane = [{"name": n, "type": r} for n, r in
+                boundary_of(_inplane, {wall_patch: "wall", _farfield: "farfield"}).items()]
 
     body = drop_degenerate(read_stl_triangles(ws / geometry_file))
     # the profile's NAMED PARTS, staged under the declared walls exactly as the 3D path does
@@ -2011,6 +2070,10 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
     _solids = {n: drop_degenerate(v) for n, v in read_stl_solids(ws / geometry_file).items()}
     _regions = stage_regions({n: v for n, v in _solids.items() if v} if len(_solids) > 1 else {},
                              body_walls(_inplane) or [wall_patch])
+    axis = int(args.get("axis", 2))
+    if axis != 2:
+        body, _regions = turned(body, axis).tolist(), {n: turned(t, axis).tolist() for n, t in _regions.items()}
+        strategy = {**strategy, "features": [_turned_feature(f, axis) for f in strategy.get("features") or []]}
     zs = [v[2] for t in body for v in t]
     z0, z1 = min(zs), max(zs)
     if not (z1 - z0) > 0:
@@ -2027,6 +2090,8 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
         dmin, dmax = domain_from_strategy(body_bbox, analysis["L"], strategy,
                                           request={**read_far_field_request(workspace),
                                                    "request_txt": read_request_txt(workspace)})
+    if axis != 2:
+        body_bbox, dmin, dmax = tuple(turned(b, axis).tolist() for b in body_bbox), *(turned(d, axis).tolist() for d in (dmin, dmax))
     # 2D: the far-field is a SIDE RIBBON over the body's exact z span (cartesian2DMesh
     # meshes one cell through the thickness; a z-padded or capped box breaks it).
     dmin[2], dmax[2] = z0, z1
@@ -2045,10 +2110,11 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
         else:
             _write_solid(fh, wall_patch, body)
         _write_solid(fh, _farfield, ff)
-    (ws / "geom_box.json").write_text(json.dumps({
-        "domain_min": [float(v) for v in dmin],
-        "domain_max": [float(v) for v in dmax],
-    }))
+    (ws / "geom_box.json").write_text(json.dumps({          # (in the part's own axes, as the finished mesh is)
+        "domain_min": turned_back(dmin, axis).tolist(), "domain_max": turned_back(dmax, axis).tolist()}))
+    (ws / TURN_FILE).unlink(missing_ok=True)
+    if axis != 2:
+        (ws / TURN_FILE).write_text(json.dumps({"axis": axis}))
     surface = _to_fms(ws, float(args.get("feature_angle", 30.0)), _DEFAULT_BASHRC)
 
     # renameBoundary carries ONLY the in-plane contract patches and NO default
@@ -2060,7 +2126,7 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
         workspace, surface_file=surface, wall_patch=wall_patch,
         patches=_inplane, body_bbox=body_bbox, L=analysis["L"],
         domain_min=dmin, domain_max=dmax, strategy=strategy,
-        cell_budget=cell_budget, default_boundary=False)
+        cell_budget=cell_budget, default_boundary=False, max_halvings=EXTERNAL_MAX_HALVINGS)
     # post-mesh merge of the tool's native top/bottom empties into the contract name
     (ws / "system").mkdir(parents=True, exist_ok=True)
     (ws / "system" / "createPatchDict").write_text(

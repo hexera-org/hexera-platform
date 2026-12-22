@@ -645,40 +645,6 @@ def test_what_was_not_applied_stays_with_the_result_and_changes_no_mesh(tmp_path
     assert SR.summary(None, 0) == ""
 
 
-def test_a_mixed_run_applies_the_notes_to_its_shell_and_its_solid(tmp_path, monkeypatch):
-    """MIXED + NOTE-7: the shell part takes the user's sizes and limits and reports them; the solid region takes the
-    size; the two still join. With no notes the mixed run is the run it always was (test_mixed_stage_run.py)."""
-    import asyncio
-
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import mixed_run
-
-    class _Run:
-        deadline_s = None
-
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    plain = _stage(sf.plate_with_boss(), tmp_path / "plain")
-    base = asyncio.run(FD.shell_pass(plain, {"fea_mesh_as": "mixed"}, job_id="j", run=_Run()))
-    assert base["made"] is True and "requirements" not in base
-    ws = _stage(sf.plate_with_boss(), tmp_path / "ws")
-    MR.write(ws, MR.section("used", requirements=criteria(0.6)))                 # 6 mm
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "mixed"}, job_id="j", run=_Run()))
-    assert rec["made"] is True, rec.get("why")
-    for f in mixed_run.FILES:
-        assert (ws / f).stat().st_size > 0, f
-    rows = rec["requirements"]["rows"]
-    assert len(rows) == 10 and rows[0]["field"] == "global"
-    # FEAREQ-new2: met only within the band (10%) on the flats; the boss plate's flats build about 0.9 times the size
-    assert 0.7 * 6.0 <= rows[0]["measured"] <= 1.3 * 6.0 and rows[0]["met"] is MR.global_met(6.0, rows[0]["measured"])
-    assert rec["counts"]["links"] > 0 and rec["counts"]["shell_elements"] != base["counts"]["shell_elements"]
-    # the solid region was planned at the size asked for, too - held under the longest edge asked (1.5 x 6 = 9 mm,
-    # FEAREQ-new1), which wins over the 6 mm and is said
-    from meshpipeline.engines import fea_requirements as FR
-    plan = json.loads((ws / mixed_run.FOLDER / "solid" / "fea_plan.json").read_text())
-    assert plan["base_size_m"] == pytest.approx(min(0.006 * FR.SET_PER_BUILT, 0.009 / FR.CAP_RATIO), rel=1e-5)
-    assert plan["user_sizes"]["Part_1"]["whole"] is True
-
-
 def test_a_mesh_past_a_limit_is_set_against_435s_steps_and_the_record_tells_both(tmp_path, plate, monkeypatch):
     """SHMESH-36: both candidate meshes - this PR's steps and #435's - and the one kept, with the rule that chose it,
     are written into the record."""

@@ -1213,6 +1213,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                 # VER-shmark3: the finished mesh changed only round the marks - no new AI pass over the rest
                 AIL.refresh_quality(applied, mesh, requirements)
             SM.finish(rec, mark, mesh, applied)
+            SPOT.measured(mesh)
             if spec is not None:
                 # NOTE-spec1: a thickness the user's model gives a body is its wall in every file (after the AI tidy,
                 # so the elements it remade carry the said wall too)

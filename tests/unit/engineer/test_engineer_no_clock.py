@@ -81,8 +81,8 @@ def test_no_turn_or_build_has_a_time_limit():
     from meshpipeline.engineer.routes import gmsh_fea, hexcore
     caps = {f.name for f in dataclasses.fields(S.Caps)}
     assert not caps & {"time_budget_s", "build_budget_s"} and "stall_s" in caps
-    # the counts stay: rebuilds, review send-backs, rounds
-    assert {"rebuilds", "checker_sendbacks", "rounds"} <= caps
+    # and no number of rebuilds or of the review's send-backs ends a turn: Opus judges
+    assert S.Caps().rebuilds is None and "checker_sendbacks" not in caps and "rounds" in caps
     assert S.Caps().stall_s == B.STALL_S == 20 * 60.0
     for route in (gmsh_fea.GmshFea, hexcore.HexCore):
         assert "budget_s" not in inspect.signature(route.build).parameters

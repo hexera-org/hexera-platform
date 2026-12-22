@@ -9,6 +9,7 @@ import types
 from html import unescape
 
 from tests.unit.agents.intake import kept_part as KP
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.pipeline import opus_run
@@ -16,7 +17,7 @@ from meshpipeline.render.mesh_report import NOT_REVIEWED_FILE, mesh_report_html
 
 # the run's kind, named (never kept by an empty purpose): a 2D flow on cfMesh's native 2D workflow is a kept route's
 # run; a typed 3D flow round a body and a 3D FEA solid are Opus's (engines/cfd_engineer.applies, fea_driver.applies)
-KEPT_2D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D"}
+KEPT_2D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D", **KEPT_UPLOAD}
 OPUS_3D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "3D"}
 OPUS_FEA_SOLID = {"engine": "gmsh", "purpose": "structural", "dimensionality": "3D"}
 
@@ -45,7 +46,7 @@ def _state(tmp_path, kind, owner, **over):
     real check and asserted - never written by hand."""
     s = {"job_id": "j", "openfoam_workspace": str(tmp_path), **kind,
          "mesh_manifest": {}, "engine_params": {}, "retry_count": 0,
-         "geometry": {"ref": KP.upload_ref("duct.step")},
+         "geometry": {"ref": KP.upload_ref("duct.ecxml")},
          "request_txt": "r", "review_brief_txt": "b", "user_id": "u"}
     s.update(over)
     assert opus_run.owner_of(s) == owner

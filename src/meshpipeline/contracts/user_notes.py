@@ -692,12 +692,13 @@ REMARK_DESCRIPTION = (
     "mesher does not remove features)'. Leave it out if you did nothing with them.")
 
 
-def record_remark(workspace: Any, remark: Any, *, by: str, whole: bool = False, lines: bool = False) -> None:
+def record_remark(workspace: Any, remark: Any, *, by: str, whole: bool = False, lines: bool = False, of_mesh: bool = False) -> None:
     """Keep a step's one-line remark in the workspace (replacing that step's earlier one). Best
     effort: a remark that cannot be kept is lost, and nothing else is affected (NOTE-3). A remark is
     cut at MAX_REMARK_CHARS unless `whole` (the asked-against-built list: every ask is read). `lines`: a report
     written in lines (the AI mesh engineer's: paragraphs and bullets) keeps them - spaces are tidied inside each line,
-    and a run of blank lines is one (live run 1, 15 Dec: its bullets read "36,016 nodes. - Plate: ...")."""
+    and a run of blank lines is one (live run 1, 15 Dec: its bullets read "36,016 nodes. - Plate: ..."). `of_mesh`: it tells of
+    a mesh the run is about to give, so it is not said when the run then ends without one."""
     import json
     if lines:
         rows = [" ".join(r.split()) for r in str(remark or "").replace("\r", "").split("\n")]
@@ -710,7 +711,7 @@ def record_remark(workspace: Any, remark: Any, *, by: str, whole: bool = False, 
     path = Path(workspace) / REMARKS_FILE
     try:
         rows = [r for r in read_remarks(workspace, raw=True) if r.get("by") != by]
-        path.write_text(json.dumps([*rows, {"by": by, "text": text}], indent=1), encoding="utf-8")
+        path.write_text(json.dumps([*rows, {"by": by, "text": text, **({"of_mesh": True} if of_mesh else {})}], indent=1), encoding="utf-8")
     except OSError:
         logger.warning("user notes: could not keep %s's remark", by, exc_info=True)
 

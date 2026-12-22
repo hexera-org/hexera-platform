@@ -10,6 +10,8 @@ from typing import Any
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer.acceptance import MEASURES as _MEASURES
 from meshpipeline.engineer.controls import EXPORTS_BUILT, REWORK_TOOLS, VOLUME_MESHERS
+from meshpipeline.engineer.mesh_as import FLOW_2D
+from meshpipeline.engineer.mesh_as import KINDS as MESH_AS
 
 #: the longest run-box line decide's `status` may be (engineer/session holds Opus to it)
 STATUS_MAX = 110
@@ -198,15 +200,31 @@ LOOK = [
 ]
 
 ACT = [
+    _tool("set_mesh_as", "What the part is meshed as, a setting of the card. FEA, per part: 'solid' (the default): the volume, filled. 'thin_sheet': "
+          "plate elements on the middle of the wall, each carrying the wall's thickness (a shell or mid-surface model); "
+          "thick regions have no elements. 'mix': thin walls as sheet and the thick regions of the same part solid, "
+          "joined. 'plane_stress' / 'plane_strain': a flat 2D model of the part's own section (the flat face it is pulled "
+          "straight from), one layer of plane elements, for the whole part. 'leave_out': not meshed (only beside a thin or "
+          "2D part). A FLOW, where ['all']: 'solid' is 3D (the default); 'flow_2d' is a 2D flow round the part's section, "
+          "one cell deep: cfMesh makes it (set_engine cfmesh first), round a part only, the part one section pulled along x, y or z. `where`: parts, or 'all'; in an assembly each part "
+          "can differ. thickness_mm: only when the user gives one or the CAD has none; left out, every wall keeps the "
+          "CAD's own. Everything else set stays as it is. look_parts gives each part's wall_mm and how many times wider "
+          "than its wall it is: a part 20 or more times wider suits a thin sheet - propose it and say why; the user's "
+          "word wins.",
+          {"where": {"type": "array", "items": {"type": "string"}, "description": "['all'] or parts ['P1', 'P3']"},
+           "as": {"type": "string", "enum": [*MESH_AS, FLOW_2D]}, "thickness_mm": {"type": "number"},
+           "sources": {"type": "object", "properties": {"thickness_mm": _SOURCE}}},
+          ["where", "as"], {"where": ["all"], "as": "thin_sheet"}),
     _tool("set_size", "Element size on places (a part's size holds through its volume; a face, edge or region "
-          "gets its size and grows back at the growth rate). 'all' sets every part. A later command on the same "
-          "place wins.",
+          "gets its size and grows back at the growth rate: the answer says how far that takes). 'all' sets every "
+          "part. A later command on the same place wins.",
           {"where": _PLACES, "size_mm": {"type": "number"}, "sources": _sources("size_mm")},
           ["where", "size_mm", "sources"],
           {"where": ["all"], "size_mm": 2.5, "sources": {"size_mm": {"from": "user", "quote": "2.5 mm elements"}}}),
-    _tool("set_graded_size", "A size that changes with distance from places: near_mm at them, far_mm at over_mm "
-          "away (linear between). With `within` (parts), it is THE size through those parts; without, it only "
-          "refines near the places.",
+    _tool("set_graded_size", "A size that changes with distance from places (faces, edges, parts, points or regions "
+          "in space): near_mm at them, far_mm at over_mm away (linear between). With `within` (parts), it is THE size "
+          "through those parts; without, it only refines near the places, and past over_mm it grows on to the size "
+          "around it at the growth rate.",
           {"from": _PLACES, "near_mm": {"type": "number"}, "far_mm": {"type": "number"},
            "over_mm": {"type": "number"}, "within": {"type": "array", "items": {"type": "string"}},
            "sources": _sources("near_mm", "far_mm", "over_mm")},
@@ -215,8 +233,10 @@ ACT = [
            "sources": {"near_mm": {"from": "user", "quote": "0.5 mm at the hole"},
                        "far_mm": {"from": "derived", "how": "the part's base size 3 mm"},
                        "over_mm": {"from": "derived", "how": "about the hole's diameter, 20 mm (L3)"}}}),
-    _tool("set_expression_size", "A size given by a gmsh expression of x, y, z in mm (for example "
-          "'0.5 + 2.5*Fabs(y-100)/100'), through `within` parts or everywhere it is finer.",
+    _tool("set_expression_size", "A size given by a formula of x, y, z in mm (for example "
+          "'0.5 + 2.5*Fabs(y-100)/100'; + - * / ^ %, min, max, sqrt, exp, log, sin, cos, atan2, mod, floor, step ...), "
+          "through `within` parts or everywhere it is finer. The answer says what it asks on this part: the finest and "
+          "coarsest size and where, and the most it changes from one element to the next.",
           {"expression": {"type": "string"}, "within": {"type": "array", "items": {"type": "string"}},
            "sources": _sources("expression")}, ["expression", "sources"],
           {"expression": "0.5 + 2.5*Fabs(y-100)/100",
@@ -250,7 +270,8 @@ ACT = [
           {"rate": {"type": "number"}, "sources": _sources("rate")}, ["rate", "sources"],
           {"rate": 1.3, "sources": {"rate": {"from": "derived", "how": "the usual 1.3 for a smooth grading"}}}),
     _tool("set_elements", "Element shape and order. FEA on gmsh: 'tetrahedra', 'hexahedra' (block-shaped parts), "
-          "'hexahedra_by_splitting'; order 1 or 2. CFD shapes come with the engine.",
+          "'hexahedra_by_splitting'; order 1 or 2. On a thin sheet: 'quads' (a triangle where it fits better) or "
+          "'triangles', first order. CFD shapes come with the engine.",
           {"kind": {"type": "string", "description": "the shape name, e.g. 'tetrahedra' (look_engines says which "
                                                      "an engine makes)"},
            "order": {"type": "integer", "enum": [1, 2]}}, ["kind"], {"kind": "tetrahedra", "order": 2}),
@@ -280,17 +301,18 @@ ACT = [
           {"direction": "+x", "sources": {"direction": {"from": "user", "quote": "air comes from the front, along x"}}}),
     _tool("set_domain", "CFD external: the far-field box round the body - how far it reaches upstream, downstream, "
           "to the sides, above and below the body (in mm, or in body lengths along the flow with unit 'lengths'), "
-          "the cell size far out (far_cell_mm), and split_box: true for its own inlet and outlet faces (with a "
+          "the cell size far out (far_cell_mm), the cell size in the box behind the body (wake_cell_mm: every mesher "
+          "makes one there by itself; set it to change its cells), and split_box: true for its own inlet and outlet faces (with a "
           "ground: inlet, outlet, sides and top) instead of one far-field face. Leave a side out to keep the "
           "route's own. In free air the box reaches the same distance above and below (top is used for both), and on "
           "a ground its floor is the ground: bottom sets nothing of its own.",
           {"upstream": {"type": "number"}, "downstream": {"type": "number"}, "sides": {"type": "number"},
            "top": {"type": "number"}, "bottom": {"type": "number"},
            "unit": {"type": "string", "enum": ["mm", "lengths"]}, "far_cell_mm": {"type": "number"},
-           "split_box": {"type": "boolean"},
+           "wake_cell_mm": {"type": "number"}, "split_box": {"type": "boolean"},
            "sources": {"type": "object", "description": "one source per number you set",
                        "properties": dict.fromkeys(("upstream", "downstream", "sides", "top", "bottom",
-                                                    "far_cell_mm"), _SOURCE)}}, [],
+                                                    "far_cell_mm", "wake_cell_mm"), _SOURCE)}}, [],
           {"upstream": 3, "downstream": 8, "sides": 3, "top": 3, "bottom": 3, "unit": "lengths"}),
     _tool("set_ground", "CFD external: the body stands on the ground (a road, a floor, a runway): the box's floor is "
           "laid under it, across the up axis, where the body meets it. `up` is which way is up in the file. "
@@ -355,7 +377,7 @@ ACT = [
           "improve_quality (better shapes at the size it has), move_nodes (shapes, or sizes more alike with "
           "sizes: true, nothing reconnected), smooth_sizes (sizes graded smoothly from the mesh round it), "
           "n_through_wall (n elements through the wall there), edge_band (bands along an edge: n or size_mm at the "
-          "edge). Hex core CFD, tool: remesh_size (the cells there cut out and filled again at size_mm, or factor x "
+          "edge). On a thin sheet of one part: remesh_size or improve_quality. Hex core CFD, tool: remesh_size (the cells there cut out and filled again at size_mm, or factor x "
           "what they have; the wall layers there stay), improve_quality (better cell shapes at the size it has: "
           "points moved, else filled again), layers (the wall layers there grown again: n, first_mm, growth - one "
           "left out keeps what the area has; the stacks at the area's edge stay as they are and the new stack eases "
@@ -491,7 +513,7 @@ REPORT_HOW = ("A few plain sentences. FIRST what the mesh has otherwise than the
               "met is not_met's own. Leave out how you got there unless it is a reason.")
 #: A NUMBER OPUS WORKED OUT ITSELF HAS ITS ARITHMETIC (live fan, 22 Dec: "8.9 mm", a true sum of five layers, was refused)
 WORKED_OUT = {"type": "array", "description": "a number in the message that no result gave you, worked out from ones that did: "
-              "the number as you write it and its arithmetic in recorded numbers",
+              "the number as you write it and how you got it from recorded numbers (its arithmetic; a rounding or a change of unit in words)",
               "items": {"type": "object", "properties": {"number": {"type": "string"}, "how": {
                   "type": "string", "description": "for example 1.2*(1.2^5-1)/(1.2-1)"}}, "required": ["number", "how"]}}
 
@@ -512,10 +534,12 @@ FLOW = [
                            "measure": {"what": "min_quality"}, "at_least": 0.2}]}),
     _tool("build", "Build the mesh with the commands set now. Returns its measured numbers against the "
           "acceptance list. After 2 whole-part rebuilds in a row that did not beat the best, a build is sent back once "
-          "with the numbers unless it reworks spots on the best build; `even_so` (why) builds anyway.",
+          "with the numbers unless it reworks spots on the best build. A build whose layers and wall size cannot go "
+          "together is sent back before it starts, with the numbers and what closes it: you choose. `even_so` (why) "
+          "builds anyway.",
           {"note": {"type": "string", "description": "what changed since the last build"},
-           "even_so": {"type": "string", "description": "why you build anyway after the warning that whole-part "
-                                                        "rebuilds have not gained"}}, [],
+           "even_so": {"type": "string", "description": "why you build anyway after the numbers you were sent "
+                                                        "back with"}}, [],
           {"note": "0.8 mm at the holes"}),
     _tool("decide", "After a build, reason out loud and decide: rebuild (change commands, then build) or deliver "
           "(the best mesh so far, or the build you name, goes to the checker). A mesh is REVIEWED only when you "
@@ -560,8 +584,8 @@ ABOUT_RUN = ("fits_plan", "changes_plan", "question")
 REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you will do with the numbers as "
               "targets, or the answer to their question with real numbers from the record. Ends this turn. "
               "`plan`: the plan in one line of targets - it goes on the part's card, which only its Proceed button starts. Give "
-              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). Its "
-              "numbers are the ones your commands set: the card shows both. "
+              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). It "
+              "says only what your commands set: the card has a row for each, and a number no command sets is sent back. "
               "`about_run`: only while a run is going.",
               {"message": {"type": "string"}, "plan": {"type": "string"},
                "about_run": {"type": "string", "enum": list(ABOUT_RUN), "description":

@@ -40,6 +40,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import numpy as np
+
 #: How far over its own cell budget a run's castellated mesh may come before it is stopped and re-planned.
 SIZE_BRAKE_MARGIN = 1.5
 #: The same for snappy's with-layers estimate, which reads above what the layer stage really adds
@@ -123,8 +125,8 @@ def case_budget(workspace) -> int | None:
 #: castellation's end in snappyHexMesh's log, after the castellated mesh is written ("Mesh refined in = N s.";
 #: each refinement iteration prints "Refined mesh in = ..." instead)
 _CAST_END = re.compile(r"(?m)^\s*Mesh refined in\s*=")
-#: one patch of a polyMesh/boundary file: its name, type and face count
-_BOUNDARY_PATCH = re.compile(r"(?s)\n\s*\"?([^\s{}\"]+)\"?\s*\{\s*type\s+(\w+);.*?nFaces\s+(\d+);")
+#: one patch of a polyMesh/boundary file: its name, type, face count and first face
+_BOUNDARY_PATCH = re.compile(r"(?s)\n\s*\"?([^\s{}\"]+)\"?\s*\{\s*type\s+(\w+);.*?nFaces\s+(\d+);.*?startFace\s+(\d+);")
 #: the per-patch layer counts of a snappyHexMeshDict (addLayersControls' layers block)
 _LAYERS_ENTRY = re.compile(r"\"?([^\s{}\";]+)\"?\s*\{\s*nSurfaceLayers\s+(\d+)\s*;")
 #: the stage name of a with-layers count read off the castellated mesh's own wall (RUN-12)
@@ -143,10 +145,15 @@ def layer_counts_of(workspace) -> dict[str, int]:
 
 def castellated_layer_cells(case_dir, layers: dict[str, int]) -> tuple[int, int] | None:
     """(the wall faces that take layers, the cells those layers add) on the castellated mesh snappyHexMesh wrote to
-    the case (processor*/constant/polyMesh/boundary, or constant/polyMesh/boundary on one rank). None when no
-    boundary file is there or no patch takes layers."""
+    the case: its first time when each stage has a time of its own (engines/snappy/stages), else constant - in every
+    rank's folder, or the case's own on one rank. None when no boundary file is there or no patch takes layers.
+    A FACE HERE IS A CELL ON THE WALL: snapping makes one face of all the stair faces a cell has on the wall, and the
+    layers stand on that one (a wing: 228,080 cut faces, 152,766 snapped). The cut faces count where the cells cannot
+    be read."""
+    from meshpipeline.engines.cfd_cell_measures import owners
     root = Path(case_dir)
-    files = sorted(root.glob("processor*/constant/polyMesh/boundary")) or [root / "constant" / "polyMesh" / "boundary"]
+    files = next((f for f in (sorted(root.glob(f"{rank}{when}/polyMesh/boundary")) for when in ("1", "constant")
+                              for rank in ("processor*/", "")) if f), [])
     faces = cells = 0
     read = False
     for f in files:
@@ -154,14 +161,16 @@ def castellated_layer_cells(case_dir, layers: dict[str, int]) -> tuple[int, int]
             text = f.read_text(errors="replace")
         except OSError:
             continue
-        read = True
-        for name, kind, n in _BOUNDARY_PATCH.findall(text):
+        read, own = True, owners(f.parent)
+        for name, kind, n, first in _BOUNDARY_PATCH.findall(text):
             if kind.startswith("processor"):
                 continue
             k = next((v for pat, v in layers.items() if pat == name or _matches(pat, name)), 0)
             if k:
-                faces += int(n)
-                cells += int(n) * int(k)
+                of = own[int(first):int(first) + int(n)] if own is not None else ()
+                on = len(np.unique(of)) if len(of) == int(n) else int(n)
+                faces += on
+                cells += on * int(k)
     return (faces, cells) if read and faces else None
 
 

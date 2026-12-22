@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer.routes.base import write_json
-from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall
+from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall, finer_asked
 from meshpipeline.engineer.routes.passage_cfd import PassageCfd
 from meshpipeline.engineer.surface_fix import VMTK
 
@@ -164,6 +164,7 @@ def measure(job: dict[str, Any]) -> None:
         patches = read_boundary_patches(foam / "constant" / "polyMesh")
         walls = [p["name"] for p in patches if str(p.get("type") or "") == "wall"] or ["wall"]
         facts, arrays = _wall_facts(foam, scene, scene_path.with_suffix(".npz"), walls)
+        facts["finer"] = finer_asked(job, scene)
         cells = int(q.get("cells") or 0)
         facts.update(kinds={"tetrahedra": cells}, elements=cells, nodes=None, order=1, engine="vmtk")
         fatal = list(q.get("fatal") or [])

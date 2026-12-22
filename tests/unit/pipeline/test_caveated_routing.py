@@ -20,10 +20,10 @@ _EMPTY_2D = {"name": "frontAndBack", "type": "empty"}
 def st(**over):
     """A kept 2D external flow on cfMesh (a far field exists, so the extent check runs) - the owner its start records."""
     base = {"executor_success": True, "retry_count": 0, "solvability_failed": False,
-            "requirement_caveats": [], "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd",
-            "dimensionality": "2D", "input_kind": "body-surface", "flow_topology": "external",
+            "requirement_caveats": [], "job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer",
+            "dimensionality": "3D", "input_kind": "body-surface", "flow_topology": "external",
             "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}, _EMPTY_2D],
-            "geometry": {"ref": KP.upload_ref("section.step")}}
+            "geometry": {"ref": KP.upload_ref("section.ecxml")}}
     base.update(over)
     assert opus_run.owner_of(base) == opus_run.OWNER_KEPT
     return {**base, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
@@ -31,7 +31,7 @@ def st(**over):
 
 def opus_st(**over):
     """The same request on a 3D hull with its upload: Opus's run (cfd_engineer.applies)."""
-    s = {**st(**over), "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("hull.step")},
+    s = {**st(**over), "purpose": "external_cfd", "geometry": {"ref": KP.upload_ref("hull.step")},
          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}]}
     s.pop(opus_run.RUN_OWNER)
     assert opus_run.owner_of(s) == opus_run.OWNER_OPUS

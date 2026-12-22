@@ -351,7 +351,7 @@ def test_accept_mode_never_enters_the_rebuild_loop():
     # a kept route's run (re-audit 3 tests R13): a 2D flow round a section on gmsh - on Opus's run nothing is
     # rebuilt after its review whatever the mode, so only a kept run shows the accept mode's own rule
     state = {"user_dispute": accept, "retry_count": 0, "reviewer_verdict": Verdict.PASS,
-             "executor_success": True, "purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh"}
+             "executor_success": True, "purpose": "conjugate_heat_transfer", "dimensionality": "3D", "engine": "gmsh"}
     from meshpipeline.pipeline import opus_run
     assert not opus_run.owns(state)
     assert route_after_reviewer(state) != "node_classifier"

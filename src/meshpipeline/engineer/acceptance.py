@@ -4,7 +4,9 @@
 # Collaborates with: engineer/tools.py (state_plan writes it), engineer/mesh_facts.py (the numbers), engineer/checker.py, engineer/session.py.
 """HOW A LINE IS MEASURED (the engineer picks one per line; these are what code can measure, not kinds of request):
 
-    element_size   {"where": [places], "stat": "median|mean|min|max|p10|p90"}  -> mm
+    element_size   {"where": [places], "stat": "median|mean|min|max|p10|p90"}  -> mm: the middle (or mean) size by volume in
+                   a body, by area on a face or wall, by length on an edge; with a target, measured where that size was
+                   asked: the places inside where a finer size was asked or needed are left out (engineer/asked_places)
     size_ratio     {"where": [places], "to": [places], "stat": ...}             -> where / to
     size_at        {"point": [x, y, z]}                                          -> mm near that point
     spread         {"where": [places]}                                           -> p90 / p10 of the sizes there
@@ -103,6 +105,26 @@ def digest(lines: list[dict[str, Any]]) -> str:
     return hashlib.sha256(json.dumps(lines, sort_keys=True).encode()).hexdigest()[:16]
 
 
+#: a size line's stat -> the figure asked_places.measured gives for it (any other is the build's own facts')
+_STATS = {"median": "mm", "mean": "mean", "p10": "p10", "p90": "p90"}
+
+
+def size_there(line: dict[str, Any], mesh) -> dict[str, Any] | None:
+    """An asked size as measured (asked_places.measured): with a target, where that size was asked; held to a bar (at most,
+    at least), over all of the place."""
+    m = line.get("measure") or {}
+    if m.get("what") != "element_size" or (m.get("stat") or "median") not in _STATS:
+        return None
+    target = line.get("target")
+    return mesh.size_where_asked(m.get("where") or [], float(target) if target is not None else 0.0)
+
+
+def measured_where(line: dict[str, Any], mesh) -> str:
+    """What was left out of a size line's number, and why, in words; "" when nothing was."""
+    from meshpipeline.engineer.asked_places import words
+    return words(size_there(line, mesh))
+
+
 def measure(line: dict[str, Any], mesh, engine: str) -> Any:
     """The number this line is judged by, on one built mesh (None when it cannot be measured there)."""
     m = line.get("measure") or {}
@@ -110,6 +132,10 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
     stat = m.get("stat") or "median"
 
     def size(places: list[Any]) -> float | None:
+        if stat in _STATS:
+            got = size_there(line, mesh) if what == "element_size" else mesh.size_where_asked(places)
+            if got:
+                return float(f"{got[_STATS[stat]]:.4g}")
         vals = []
         weights = []
         for r in places or []:

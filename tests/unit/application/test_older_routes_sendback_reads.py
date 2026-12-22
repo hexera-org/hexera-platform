@@ -15,7 +15,7 @@ from meshpipeline.application import mark_results as MRS
 from meshpipeline.contracts import user_notes as UN
 from meshpipeline.engines import mark_rework as MRW
 
-SOLID = {"purpose": "structural", "dimensionality": "3D", "fea_mesh_as": "solid", "intake_patches": []}
+SOLID = {"purpose": "structural", "dimensionality": "3D", "intake_patches": []}
 LINE = "You asked for finer elements at Face 7: the last mesh had about 4 mm there; this one has about 2 mm."
 
 
@@ -26,11 +26,9 @@ def test_opus_s_runs_read_the_change_themselves():
     assert CS.opus_reads({"purpose": "internal_cfd"})
 
 
-def test_the_kept_routes_keep_their_own_reading():
-    assert not CS.opus_reads({**SOLID, "fea_mesh_as": "shell"})                         # a shell
-    assert not CS.opus_reads({**SOLID, "fea_mesh_as": "mixed"})                         # shell + solid
-    assert not CS.opus_reads({**SOLID, "dimensionality": "2D"})                         # 2D plane stress
-    assert not CS.opus_reads({"purpose": "thermal"}) and not CS.opus_reads(None)
+def test_only_the_kept_route_keeps_its_own_reading():
+    assert CS.opus_reads(SOLID) and CS.opus_reads({**SOLID, "dimensionality": "2D"})        # whatever it is meshed as
+    assert not CS.opus_reads({"purpose": "conjugate_heat_transfer"}) and not CS.opus_reads(None)
 
 
 def test_the_change_reading_is_the_run_s_one_ownership_check():

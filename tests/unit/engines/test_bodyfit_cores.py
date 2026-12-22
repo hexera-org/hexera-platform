@@ -6,7 +6,6 @@ from pathlib import Path
 from meshpipeline.engines import determinism as det
 from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
 from meshpipeline.engines.bodyfit import foam_exec as FX
-from meshpipeline.engines.bodyfit import hexcore_block as HB
 
 
 def test_the_volume_fill_takes_one_thread_a_core(monkeypatch):
@@ -86,47 +85,12 @@ def test_snappy_runs_on_the_ranks_and_serial_on_one(tmp_path):
     assert foam.cmds == ["snappyHexMesh"]
 
 
-def test_the_cubes_castellate_on_the_same_ranks_whatever_the_job_has(tmp_path):
-    # LAD-cfd-tmp28: the cube core changed with the core count; on CASTELLATE_RANKS ranks it is the same everywhere
-    assert HB.CASTELLATE_RANKS == 4
-    for job in (2, 8, 32):
-        (tmp_path / str(job)).mkdir()
-        case = _case(tmp_path / str(job))
-        rec: dict = {}
-        foam = _Foam()
-        assert HB._castellate(case, rec, foam=foam, bashrc="", deadline=1e12, ranks=job) == ""
-        assert rec["castellate_ranks"] == 4 and rec["castellate_ranks_job"] == job
-        assert "numberOfSubdomains 4;" in (case / "system" / "decomposeParDict").read_text()
-
-
-def test_the_cubes_castellate_in_parallel_and_fall_back_to_serial(tmp_path, monkeypatch):
-    monkeypatch.setattr(HB, "CASTELLATE_RANKS", None)               # the job's ranks, as from 1 Dec
-    case = _case(tmp_path)
-    rec: dict = {}
-    foam = _Foam()
-    assert HB._castellate(case, rec, foam=foam, bashrc="", ranks=8) == ""
-    assert foam.cmds == ["blockMesh", "decomposePar", "mpirun snappyHexMesh", "reconstructParMesh"]
-    assert rec["castellate_ranks"] == 8 and "castellate_parallel_failed" not in rec
-    # the parallel run stops: the cubes are castellated again serial, from a fresh block, and the record says so
-    rec = {}
-    foam = _Foam(fail="mpirun")
-    assert HB._castellate(case, rec, foam=foam, bashrc="", ranks=8) == ""
-    assert foam.cmds == ["blockMesh", "decomposePar", "mpirun snappyHexMesh", "blockMesh", "snappyHexMesh"]
-    assert rec["castellate_ranks"] == 1 and "8 ranks" in rec["castellate_parallel_failed"]
-    # serial stops too: why, in the words build_core always gave
-    foam = _Foam(fail="snappyHexMesh")
-    assert HB._castellate(case, {}, foam=foam, bashrc="", ranks=1) == "snappyHexMesh rc 1"
-
-
-def test_threads_and_ranks_come_from_the_plans_machine_never_the_box(monkeypatch):
-    # LAD-cfd-tmp73: a 10-CPU lab slot, the 8-vCPU standard machine and a 64-core host give the same counts for a plan
-    from meshpipeline.contracts import mesh_machine as MM
+def test_threads_and_ranks_are_the_machines_up_to_the_measured_best(monkeypatch):
     from meshpipeline.engines.bodyfit import runner as RN
+    from meshpipeline.engines.mesher_cores import CORES
     monkeypatch.setattr(det, "_SNAPPY_RANKS", None)
-    seen = set()
-    for box in (10, 8, 64):
+    for box in (4, 8, 64):
         monkeypatch.setattr(det, "job_cpus", lambda b=box: b)
-        monkeypatch.setattr(det, "cpu_quota", lambda b=box: b)
-        seen.add((BM.tier_cpus({"estimated_cells": 3_000_000}), RN._snappy_ranks({"estimated_cells": 3_000_000}),
-                  BM.tier_cpus({"estimated_cells": 500_000}), RN._snappy_ranks({"estimated_cells": 500_000})))
-    assert seen == {(MM.SPEED_MACHINE.cpus, min(MM.SPEED_MACHINE.cpus, 12), MM.CLOUD_RUN_CPUS, MM.CLOUD_RUN_CPUS)}
+        want = min(box, CORES["hexcore"])
+        for cells in (500_000, 3_000_000):          # (the machine decides, not the plan)
+            assert BM.tier_cpus({"estimated_cells": cells}) == RN._snappy_ranks({"estimated_cells": cells}) == want

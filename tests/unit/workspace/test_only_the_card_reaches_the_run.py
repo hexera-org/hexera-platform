@@ -18,9 +18,8 @@ import meshpipeline
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import geometry_confirmation as CONF
-from meshpipeline.application import model_spec, shell_elements, surface_check, true_size
+from meshpipeline.application import model_spec, true_size
 from meshpipeline.application import plan_record as PLAN
-from meshpipeline.application.pipeline_run import mesh_as_for_run
 from meshpipeline.contracts.object_storage import get_object_store
 
 from .test_live_card_rule import live  # noqa: F401
@@ -79,8 +78,6 @@ def _run_reads(payload: dict) -> dict:
             "said": CONF.confirmed_check_said(sid), "closed": CONF.confirmed_closed_holes(sid),
             "up": CONF.confirmed_up_axis(sid), "typed": CONF.confirmed_reference_length_typed(sid),
             "ports": CONF.confirmed_port_locations(sid), "names": CONF.confirmed_opening_names(sid),
-            "mesh_as": mesh_as_for_run(sid, state, payload.get("user_notes")),
-            "shell": shell_elements.confirmed(sid), "thickness": surface_check.confirmed_thickness(sid),
             "repair": CONF.confirmed_repair_goal(sid),
             "size": true_size.confirmed_size_mm(sid, payload["request_txt"]),
             "spec": model_spec.for_run(sid, state=state)}
@@ -123,7 +120,7 @@ async def test_with_every_other_copy_wrong_the_run_is_exactly_the_card_s(chat, k
     got = _dispatched(chat.row)
     assert got == want and "user_notes" not in got
     assert _run_reads(payload) == reads
-    assert reads["mesh_as"] == ("solid", "", True) and reads["spec"] is None and reads["closed"] == []
+    assert reads["spec"] is None and reads["closed"] == []
 
 
 # -------------------------------------------------------------------------------- new run code that reads elsewhere
@@ -196,5 +193,5 @@ def test_the_press_writes_the_confirmation_whole(chat):
     key = gc.check_object_key(str(SID), "confirmed.json")
     gc._store_json(key, {"fea_mesh_as": "shell", "flow": "internal"})
     gc.keep_confirmation(str(SID), {"check_mode": "fea"})
-    assert CONF.confirmed_port_locations(str(SID)) == [] and mesh_as_for_run(str(SID), {
-        "purpose": "structural", "geometry": {"source": {}}}, None)[0] == "solid"
+    assert CONF.confirmed_port_locations(str(SID)) == []
+    assert "fea_mesh_as" not in json.loads(get_object_store().get_bytes(object_key=key))

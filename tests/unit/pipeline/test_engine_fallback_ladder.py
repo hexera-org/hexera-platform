@@ -11,6 +11,7 @@ import asyncio
 import time
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
@@ -27,12 +28,10 @@ INTERNAL = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outl
 
 
 def _kept(s: dict) -> dict:
-    """The owner the run's start records for this state (pipeline/engine_select via opus_run.owner_of) - read, never
-    set: a state Opus would own is no fixture of the kept ladder."""
+    """A 2D flow the older path started, its owner recorded at its start (the ladder walks on such a run and on the
+    multi-region thermal run only)."""
     assert "2D" in get_spec(str(s.get("engine"))).input_contract.dimensionalities, f"{s.get('engine')} meshes no 2D"
-    owner = opus_run.owner_of(s)
-    assert owner == opus_run.OWNER_KEPT, f"{s.get('engine')} {s.get('dimensionality')} is Opus's run, not a kept one"
-    return {**s, opus_run.RUN_OWNER: owner}
+    return KP.older_run(s)
 
 
 def _external(**kw) -> dict:
@@ -66,10 +65,10 @@ def test_the_fixtures_are_real_kept_2d_runs_their_engine_admits():
         assert "2D" in get_spec(st["engine"]).input_contract.dimensionalities
         assert not get_spec(st["engine"]).admit(lad._declared_evidence(st, st["engine"]))
         assert not opus_run.owns(st)
-    # the same declaration in 3D is Opus's run, whatever the engine: no ladder walks there
+    # the same declaration starting now is Opus's run, in 2D as in 3D, whatever the engine: no ladder walks there
     for engine in ("cfmesh", "gmsh", "snappy", "vmtk", "bodyfit", "netgen"):
-        assert opus_run.owner_of({**_external(), "engine": engine, "dimensionality": "3D",
-                                  opus_run.RUN_OWNER: ""}) == opus_run.OWNER_OPUS
+        for dim in ("2D", "3D"):
+            assert opus_run.owner_of({**_external(), "engine": engine, "dimensionality": dim}) == opus_run.OWNER_OPUS
 
 
 def test_no_kept_2d_flow_run_has_another_rung():

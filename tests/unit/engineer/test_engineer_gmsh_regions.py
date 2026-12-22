@@ -6,7 +6,8 @@ import pytest
 
 gmsh = pytest.importorskip("gmsh")
 
-from meshpipeline.engineer.gmsh_sizes import REGION_KINDS, _ref_kind, axis_region_expr, region_field  # noqa: E402
+from meshpipeline.engineer.gmsh_sizes import REGION_KINDS, _ref_kind  # noqa: E402
+from meshpipeline.engines.region_size import axis_region_expr, region_field  # noqa: E402
 
 
 def _edges_near(ref: dict, inside: float, outside: float, thickness: float, points) -> list[float]:
@@ -72,8 +73,10 @@ def _cells():
 
 
 def test_a_solid_part_is_measured_outside_the_regions_asked_finer_and_faces_on_their_own_elements():
-    """The body's 6 mm is held on its elements outside the 5 mm box (those are the box's), a face on its own facts;
-    a part measured finer than asked says why (other sizes or automatic refinement), coarser makes it not done."""
+    """The body's 6 mm is measured by volume without the 5 mm box, a face by area on its own elements; coarser than asked
+    makes a command not done."""
+    from meshpipeline.engineer.asked_places import finer
+    from meshpipeline.engineer.mesh_facts import MeshFacts
     from meshpipeline.engineer.size_rows import solid_rows
     C, H = _cells()
     O = np.ones(len(H), dtype=np.int64)
@@ -83,16 +86,22 @@ def test_a_solid_part_is_measured_outside_the_regions_asked_finer_and_faces_on_t
     applied = [{"id": "C1", "op": "size", "done": True, "note": "every part at 6 mm"},
                {"id": "C2", "op": "size", "done": True,
                 "note": "the box region at 5 mm; F3 at 5 mm (finer than the 6 mm around it)"}]
-    facts = {"parts": {"P1": {}}, "faces": {"F3": {"median": 5.6}}}
-    solid_rows(controls, applied, facts, C, H, O)
-    assert applied[0]["note"] == "every part measured 6 mm against the 6 mm asked (median element size)", applied
+    scene = {"parts": [{"id": "P1"}], "faces": [{"id": "F3", "parts": ["P1"]}]}
+
+    def built(ctl):
+        return MeshFacts({"parts": {"P1": {}}, "finer": finer(ctl, scene, 0.3)},
+                         {"C": C, "H": H, "O": O, "SC": np.array([[40.0, 20, 20]]), "SH": np.array([5.6]), "SW": np.ones(1),
+                          "SO": np.array([3])})
+    solid_rows(controls, applied, built(controls))
+    assert applied[0]["note"].startswith("every part measured 6 mm against the 6 mm asked (the middle size by volume; "
+                                         "measured on the "), applied
     assert applied[1]["note"].startswith("the box region measured 5 mm against the 5 mm asked"), applied
     assert "F3 measured 5.6 mm, 12% coarser than the 5 mm asked" in applied[1]["note"], applied
     assert applied[0]["done"] is True and applied[1]["done"] is False
     applied = [{"id": "C1", "op": "size", "done": True, "note": "every part at 8 mm"}]
-    solid_rows([{"id": "C1", "op": "size", "where": ["all"], "size_mm": 8.0}], applied, facts, C, H, O,
-               automatic=True)
-    assert "finer than the 8 mm asked" in applied[0]["note"] and "automatic refinement" in applied[0]["note"]
+    one = [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 8.0}]
+    solid_rows(one, applied, built(one))
+    assert "finer than the 8 mm asked" in applied[0]["note"]
     assert applied[0]["done"] is True
 
 
@@ -102,12 +111,12 @@ def test_a_size_the_mesher_itself_misses_says_why_either_way():
     from meshpipeline.engineer.routes.gmsh_fea import SPLIT_WHY
     from meshpipeline.engineer.size_rows import words
     w, done = words("every part", 1.855, 2.0, why_off=SPLIT_WHY)
-    assert w == f"every part measured 1.85 mm, 7% finer than the 2 mm asked (median element size; {SPLIT_WHY})"
+    assert w == f"every part measured 1.85 mm, 7% finer than the 2 mm asked (the middle size by volume; {SPLIT_WHY})"
     assert done
-    w, done = words("every part", 2.12, 2.0, why_finer="other sizes", why_off=SPLIT_WHY)
-    assert "6% coarser" in w and SPLIT_WHY in w and "other sizes" not in w and done
-    w, done = words("every part", 2.41, 3.0, why_finer="other sizes", why_off=SPLIT_WHY)
-    assert w.endswith(f"(median element size; {SPLIT_WHY}; other sizes)") and done
+    w, done = words("every part", 2.12, 2.0, why_off=SPLIT_WHY)
+    assert "6% coarser" in w and SPLIT_WHY in w and done
+    w, done = words("every part", 2.41, 3.0, why_off=SPLIT_WHY, where="measured on the 80% of it")
+    assert w.endswith(f"(the middle size by volume; {SPLIT_WHY}; measured on the 80% of it)") and done
     assert words("every part", 3.96, 4.0, why_off=SPLIT_WHY)[0] == \
-        "every part measured 3.96 mm against the 4 mm asked (median element size)"
+        "every part measured 3.96 mm against the 4 mm asked (the middle size by volume)"
     assert words("every part", 2.3, 2.0, why_off=SPLIT_WHY)[1] is False          # 15% coarser: not done

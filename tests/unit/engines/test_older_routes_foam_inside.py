@@ -43,17 +43,13 @@ def test_the_hex_core_stays_the_inside_job_nobody_typed(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("purpose", ["internal_cfd", "external_cfd"])
-def test_a_2d_cfd_run_is_never_opus_s(purpose):
+@pytest.mark.parametrize("dim", ["2D", "3D"])
+def test_a_cfd_run_is_opus_s_in_2d_as_in_3d(purpose, dim):
     from meshpipeline.pipeline import opus_run
-    st = {"purpose": purpose, "dimensionality": "2D", "engine": "snappy"}
-    assert not CE.applies(st) and not opus_run.owns(st)
-    assert CE.start_engine(purpose, None, "snappy", "user_direct", dimensionality="2D") is None
-    assert CE.driver_for(st) is None
-    # the same run in 3D is Opus's
-    assert opus_run.owns({**st, "dimensionality": "3D"})
+    st = {"purpose": purpose, "dimensionality": dim, "engine": "snappy"}
+    assert CE.applies(st) and opus_run.owns(st)
 
 
-# ------------------------------------------------------------------------------- the stage before the plan step
 def _session(dimensionality=""):
     from tests._geometry_support import source_ref, source_row
     step = source_ref(owner_id="alice", filename="elbow.step", source_id="22222222-2222-4222-8222-222222222222")
@@ -70,9 +66,9 @@ def test_a_typed_engine_through_a_part_before_the_plan_step_is_opus_s():
     assert EC.cfd_path(_session()) and EC.owns(_session())
 
 
-def test_a_2d_session_is_not_opus_s_before_the_plan_step_either():
+def test_a_2d_session_is_opus_s_before_the_plan_step_too():
     from meshpipeline.application import engineer_chat as EC
-    assert not EC.cfd_path(_session("2D"))
+    assert EC.cfd_path(_session("2D"))
 
 
 # ------------------------------------------------------------------------------ the commands -> the inside settings
@@ -85,7 +81,7 @@ REC = {"openings": {"inlet": {"area": AREA}, "outlet": {"area": AREA}}, "roles":
 
 def _inside(cls, controls, monkeypatch):
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016, "afford_level": 2})
     applied: list = []
     notes: list = []
     route = cls.__new__(cls)
@@ -115,7 +111,7 @@ def test_snappy_inside_sets_what_it_has_a_setting_for_and_says_the_rest(monkeypa
         {"id": "C7", "op": "quality_limits", "max_skewness": 4},
         {"id": "C8", "op": "flow", "direction": [1, 0, 0]}], monkeypatch)
     assert s["wall_m"] == pytest.approx(2.5e-3) and not notes
-    assert s["boxes"] == [{"min": [0.0, 0.0, 0.0], "max": [0.01, 0.01, 0.01], "level_bump": 2}]
+    assert s["boxes"] == [{"min": [0.0, 0.0, 0.0], "max": [0.01, 0.01, 0.01], "size_m": pytest.approx(1.25e-3)}]
     assert (s["n_layers"], s["expansion"]) == (4, 1.15)
     assert s["first_layer_m"] == pytest.approx(0.2e-3)
     assert s["max_cells"] == 3_000_000 and s["quality"] == "strict"

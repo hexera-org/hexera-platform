@@ -7,10 +7,10 @@
 from __future__ import annotations
 
 import asyncio
-import uuid
 
 import pytest
 from tests.unit.agents.intake import kept_part as KP
+from tests.unit.said_route import said_route
 
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import purpose_map as pm
@@ -20,7 +20,7 @@ FEA_LINE = pm.SET_ANALYSES["fea"][2]
 
 
 def _opus_route_then_other_words() -> list:
-    said = pm.with_route_set([{"role": "user", "content": "stress check of this bracket"}], "fea")
+    said = said_route([{"role": "user", "content": "stress check of this bracket"}], "fea")
     return [*said, {"role": "assistant", "content": "Planning the FEA solid."},
             {"role": "user", "content": "actually can you check the airflow around it"}]
 
@@ -39,7 +39,7 @@ def test_the_naming_queued_before_the_plan_step_on_opus_s_part_carries_opus_s_ro
     from meshpipeline.agents.intake import message as M
     from meshpipeline.application import geometry_hold as gh
     msgs = _opus_route_then_other_words()
-    session = KP.session(messages=msgs)
+    session = KP.opus_session(messages=msgs)
     assert EC.owns(session)                       # an upload, Opus's route set: Opus's part before its plan step
     queued: list[str] = []
     monkeypatch.setattr(gh, "hold_applies", lambda sid: "queue")
@@ -65,7 +65,7 @@ def test_the_unit_assumed_note_names_no_internal_step_and_old_notes_still_go():
 
 # ------------------------------------------------------------------------------------- the new tripwires (decision 1)
 def _opus_session():
-    s = KP.session(messages=[{"role": "user", "content": "how fine will the mesh be at the fillet?"}])
+    s = KP.opus_session(messages=[{"role": "user", "content": "how fine will the mesh be at the fillet?"}])
     assert EC.owns(s)
     return s
 
@@ -109,20 +109,11 @@ def test_the_card_s_plan_sync_trips_when_its_guard_lets_an_opus_part_through(mon
 
 def test_the_dispute_seed_trips_on_opus_s_run():
     from meshpipeline.application import job_service as JS
-    state = {"job_id": "j9", "session_id": "s9", "purpose": "structural", "geometry": {"ref": KP.upload_ref()}}
+    state = {"job_id": "j9", "session_id": "s9", "purpose": "structural", "geometry": {"ref": KP.upload_ref("part.step")}}
     assert OR.owns(state)
 
     async def publish(_n):
         return None
     with pytest.raises(OR.OpusTripwire, match="seed_dispute_run"):
         asyncio.run(JS.seed_dispute_run(state, {"of_job_id": ""}, job_id="j9", jlog=None, publish=publish))
-    OR.FIRED.clear()
-
-
-def test_the_shell_or_solid_word_reader_trips_on_an_opus_part(monkeypatch):
-    from meshpipeline.application import mesh_as
-    row = _opus_session()
-    monkeypatch.setattr(EC, "_load_row", lambda sid: (row, False))
-    with pytest.raises(OR.OpusTripwire, match="mesh_as.read_mesh_as_sync"):
-        mesh_as.read_mesh_as_sync("a shell please", session_id=str(uuid.uuid4()))
     OR.FIRED.clear()

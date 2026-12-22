@@ -322,8 +322,8 @@ def test_an_opus_run_on_a_typed_engine_with_no_opus_route_is_built_by_its_rules_
     # the same attempt on a kept route (2D structural) still has its builder model first
     seen.clear()
     out = asyncio.run(invoke.run_attempt(_attempt(tmp_path, "gmsh"), {"job_id": "b2k", "retry_count": 0,
-                                                                       "purpose": "structural",
-                                                                       "dimensionality": "2D"},
+                                                                       "purpose": "conjugate_heat_transfer",
+                                                                       "dimensionality": "3D"},
                                          job_id="b2k", publish=None, timeout_s=60))
     assert seen[-1] == "ai" and "rules" not in seen
 

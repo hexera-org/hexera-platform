@@ -556,59 +556,6 @@ def for_flow_run(spec: Mapping | None) -> dict | None:
     return out
 
 
-def treatments_edited(session_id: str) -> bool:
-    """Whether the user set a body's shell / solid on the "Your model" card themselves (an edit of a treatment)."""
-    try:
-        edits = load(session_id).get("edits") or []
-    except Exception:  # noqa: BLE001 - unread: no edit known
-        return False
-    return any(str(e.get("path") or "").endswith(".treatment") for e in edits if isinstance(e, Mapping))
-
-
-def run_mesh_as(spec: Mapping | None, settled: str, *, edited: bool, texts: Sequence[str] = ()) -> str:
-    """NOTE-spec7: SHELL OR SOLID FOR THE RUN, from the stage's settled choice (`settled`, shell_check.confirmed_choice)
-    and the model spec. The spec's reading moves the run only where the user's words or clicks back it: a shell the
-    spec reads stands when some of the user's words ask for a shell (`texts`) or the card was edited; a spec that
-    reads every body solid turns a shell the words asked for into a solid only when the card was edited (a reading
-    that made every body solid from "shell every panel, keep thick regions solid" meshed a shell ask as a solid,
-    9 Dec). Pure."""
-    from meshpipeline.application import purpose_map as pm
-
-    said = MS.mesh_as(spec)
-    if not said:
-        return settled
-    if said == pm.MESH_SHELL:
-        asked = edited or any(pm.mesh_as_of(t).value == pm.MESH_SHELL
-                              or (pm.mesh_as_of(t).unsure and pm._SHELL_WORDS.search(str(t or ""))) for t in texts)
-        return pm.MESH_SHELL if asked or settled in (pm.MESH_SHELL, pm.MESH_MIXED) else settled
-    if settled in (pm.MESH_SHELL, pm.MESH_MIXED) and not edited:
-        return settled
-    return said
-
-
-def for_shell_run(spec: Mapping | None, bodies: Sequence[str] | None = None) -> dict | None:
-    """The spec a shell run obeys when the words asked for a shell but the reading kept no body a shell (run_mesh_as
-    held the shell): the body treatments dropped - a shell of every body that can be one, the rest kept solid by the
-    run - everything else as read. NOTE-40: only when the reading made EVERY body solid (`bodies`: the part's body
-    ids, else the spec's own): "keep this one solid, shell the rest" read as the one body solid and nothing of the
-    rest leaves the rest a shell (body_treatment.plan) - dropping its "solid" meshed the block as a shell. Pure."""
-    if spec is None:
-        return None
-    out = copy.deepcopy(dict(spec))
-    if MS.mesh_as(out) == "shell":
-        return out
-    said = MS.treatments(out)
-    every = [str(b) for b in (bodies if bodies else (out.get("bodies") or {}).keys())]
-    if any(said.get(b) not in ("solid", "solid_hex", "leave_out") for b in every):
-        return out                 # a body said nothing of: the run makes it a shell beside the solids said
-    for row in (out.get("bodies") or {}).values():
-        # NOTE-37: only a "solid" the reading set gives way to the shell the words asked; a body the user said to
-        # leave out, or to sweep as hex, keeps it ("shell it and leave out the bolts" meshed the bolts, 11 Dec audit)
-        if isinstance(row, dict) and row.get("treatment") == "solid":
-            row.pop("treatment", None)
-    return out
-
-
 #: NOTE-spec17 (11 Dec): THE PLAN SAYS A MIX THE USER ASKED FOR. "This one solid, everything else a shell" showed on
 #: the "Your model" card only; the plan card beside it said "Shell" on one run and "solid mesh" on the next.
 _MIX_WORDS = {"shell": "shell", "solid": "solid", "solid_hex": "solid (hex)", "leave_out": "left out"}
@@ -787,5 +734,5 @@ def for_run(session_id: str, *, state: Mapping | None = None) -> dict | None:
 
 
 __all__ = ["READING_WORDS", "RULE", "SPEC_FILE", "UNREAD_WORDS",
-           "facts_of", "for_flow_run", "for_run", "for_shell_run", "key_of", "load", "mark_for_run", "mix_words",
-           "neighbours", "only_starts_the_run", "plan_mix", "body_ids", "read_for_run", "read_now", "run_mesh_as", "save", "spec_of", "treatments_edited", "view", "words_of"]
+           "facts_of", "for_flow_run", "for_run", "key_of", "load", "mark_for_run", "mix_words",
+           "neighbours", "only_starts_the_run", "plan_mix", "body_ids", "read_for_run", "read_now", "save", "spec_of", "view", "words_of"]

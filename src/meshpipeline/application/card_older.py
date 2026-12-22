@@ -14,11 +14,14 @@ from typing import Any
 
 from meshpipeline.application import card_details as DETAILS
 from meshpipeline.application import card_form as CF
+from meshpipeline.engineer import mesh_as as MA
 
 logger = logging.getLogger(__name__)
 
 #: a row's key once -> the row that says it now
 ROWS_WERE = {"domain.bottom": "domain.top"}
+#: a mesher that is a setting now -> the mesher, and what the part is meshed as with it (engineer/mesh_as)
+MESHERS_WERE = {"shell": ("gmsh", MA.SHEET)}
 #: a card's plan is from an older version and cannot be read: it starts nothing until there is a new one
 UNREAD = "unread"
 #: millimetres in one of a length's other units
@@ -76,6 +79,10 @@ def _plan(was: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.engineer import catalog as CAT
     rows = [r for r in _dicts(was.get("settings")) if isinstance(r.get("key"), str)]
     engine = next((r.get("value") for r in rows if r["key"] == "mesher"), None)
+    if isinstance(engine, str) and engine in MESHERS_WERE:
+        engine, kind = MESHERS_WERE[engine]
+        rows = [{"key": "mesher", "value": engine}, {"key": "mesh_as", "value": kind, "where": ["all"]},
+                *(r for r in rows if r["key"] not in ("mesher", "mesh_as"))]
     goal = _goal(was.get("goal"))
     purposes = (CAT.ENGINES.get(engine) or {}).get("purposes") or [] if isinstance(engine, str) else []
     if goal.get("analysis") not in purposes and len(purposes) == 1:
@@ -165,7 +172,7 @@ def _row(r: dict[str, Any], key: str, goal: dict[str, Any]) -> dict[str, Any] | 
                       place=(str(r.get("place") or "") or CF.place_words(where)) if placed else "",
                       removable=key == "size.local" and bool(r.get("removable", True)), unit=unit)
     one = {k: CF._num(v) for k, v in _dict(r.get("lengths_mm")).items() if k in ("x", "y", "z") and CF._num(v)}
-    return {**row, **({"lengths_mm": one} if one and unit != "mm" else {})}
+    return {**row, **({"lengths_mm": one} if one and unit != "mm" else {}), **{k: r[k] for k in CF.ROW_KEPT if k in r}}
 
 
 def _limits(was: Any, said: list[str]) -> list[dict[str, Any]]:
@@ -200,7 +207,7 @@ def _other(was: dict[str, Any]) -> dict[str, Any]:
     """A study's or a family's form: shown, and changed only through Opus."""
     from typing import get_args
 
-    from meshpipeline.contracts.workspace import FormOp
+    from meshpipeline.contracts.workspace import FormDetails, FormOp, FormSetting
     limits, variables = [], []
     for r in _dicts(was.get("limits")):
         n = CF._num(r.get("value"))
@@ -215,8 +222,24 @@ def _other(was: dict[str, Any]) -> dict[str, Any]:
                               "editable": bool(v.get("editable", False))})
     outputs = [{"format": str(o["format"]), "label": str(o.get("label") or o["format"]), "ticked": bool(o.get("ticked")),
                 "editable": bool(o.get("editable", False))} for o in _dicts(was.get("outputs")) if o.get("format")]
-    return CF.finish({"version": 1, "goal": _goal(was.get("goal")), "settings": [], "limits": limits, "limit_choices": [],
-                      "add_local_size": False, "variables": variables, "outputs": outputs})
+    # (what its builds use, where the card holds it: application/card_builds)
+    return CF.finish({"version": 1, "goal": _goal(was.get("goal")), "settings": _readable(FormSetting, was.get("settings")),
+                      "limits": limits, "limit_choices": [], "add_local_size": False, "variables": variables, "outputs": outputs,
+                      **({"details": _readable(FormDetails, was["details"])} if was.get("details") else {}),
+                      **({"varies": [str(x) for x in _list(was["varies"])]} if "varies" in was else {}),
+                      **({"left_out": str(was["left_out"])} if was.get("left_out") else {})})
+
+
+def _readable(shape: Any, items: Any) -> list[dict[str, Any]]:
+    """The rows or lines that read as today's `shape`; one that does not is left out (logged)."""
+    out = []
+    for r in _dicts(items):
+        try:
+            shape.model_validate(r)
+            out.append(r)
+        except ValueError:
+            logger.warning("card older: a row of a study's or family's card was not read: %s", str(r)[:160])
+    return out
 
 
 def _goal(was: Any) -> dict[str, Any]:

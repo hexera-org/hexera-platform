@@ -17,14 +17,18 @@ RULES = {
     "wall": ("the wall cell", "a coarser wall size"),
     "none": ("no rule was found for it", ""),
 }
-#: what the column builder lowers a stack for (its own record's counts, prism_layers), in words, and what lets it stand taller
-LOWERED = {
-    "nodes_lowered_flat_top": ("its last layer{last} would be taller than {flat:g} of the width of the cell it stands on",
-                               "fewer layers, a slower growth or larger wall cells"),
-    "nodes_cut_slot_core": ("the gap to the wall facing it is too narrow", "fewer or thinner layers there"),
-    "nodes_lowered_top_shape": ("the layer tops would crowd or stretch round a corner", "fewer or thinner layers there"),
-    "nodes_lowered_cell_angle": ("its cells would lean too far", "fewer or thinner layers there"),
+#: why the first layer is thinner than asked at a place (prism_layers.SHORT_WHY), in words
+SHORT = {
+    "corner": "the wall turns inward too sharply for the stack",
+    "facing": "the wall facing it is too near",
+    "beside": "the stack comes down towards a place beside it with less room",
+    "top": "the layer tops would crowd or stretch round a corner",
+    "lean": "its cells would lean too far",
+    "cross": "the layer tops would run into each other",
+    "bare": "the stack comes down to a place with no layers",
 }
+#: what gives the first layer its room at such a place
+SHORT_LETS = "fewer layers or a slower growth there, or finer wall cells round it"
 #: a build not made again because its mesh would be an earlier one's
 SAME = "not built again: "
 
@@ -73,8 +77,36 @@ def _told(got: dict[str, Any]) -> list[dict[str, Any]]:
     return [b for b in got.get("by") or [] if b.get("what") != "none" or b["area_pct"] >= 1.0]
 
 
+def rules_onto(facts: dict[str, Any], arrays: dict[str, Any], case: Path) -> None:
+    """The size each place of the wall was wanted at and the rule that wanted it (size_rules.KEPT), as the mesh's facts keep
+    them: what a size asked of the wall is measured without (engineer/asked_places)."""
+    import numpy as np
+
+    from meshpipeline.engines.bodyfit.size_rules import KEPT
+    try:
+        with np.load(case / KEPT) as got:
+            names = [str(n) for n in got["names"]]
+            arrays.update(RC=got["C"], RW=got["want"], RI=got["rule"])
+    except (OSError, ValueError, KeyError):
+        return
+    facts["wall_rules"] = ["" if n in ("wall", "none") else RULES[n][0] if n in RULES else
+                           f"the size {n.partition(':')[2]} asked beside it" for n in names]
+
+
+def _where_asked(size: dict[str, Any], facts: dict[str, Any], arrays: dict[str, Any] | None) -> dict[str, Any]:
+    """The wall's built size measured where it was asked, by area - the one number the checklist's line reads too
+    (mesh_facts.size_where_asked), so a row and a line never say two sizes for one ask (live fan, 22 Dec: 1.57 mm)."""
+    if arrays is None or not size.get("asked_mm"):
+        return size
+    from meshpipeline.engineer.asked_places import words
+    from meshpipeline.engineer.mesh_facts import MeshFacts
+    got = MeshFacts({**facts, "cfd": facts.get("cfd") or {}}, arrays).size_where_asked(["all"], float(size["asked_mm"]))
+    return size if got is None else {**size, "built_mm": round(got["mm"], 4), "everywhere_mm": round(got["mm_everywhere"], 4),
+                                     **({"measured": said} if (said := words(got)) else {})}
+
+
 def wall_words(got: dict[str, Any]) -> str:
-    said, by = f" - built {got['built_mm']:.3g} mm in the middle", _told(got)
+    said, by = f" - built {got['built_mm']:.3g} mm in the middle" + (f" ({got['measured']})" if got.get("measured") else ""), _told(got)
     return said + (f"; finer than asked on {got['finer_pct']:g}% of the wall: {_by_words(by)}" if by else "")
 
 
@@ -93,18 +125,39 @@ def size_words(m: dict[str, Any]) -> str:
     return f" - built {got:.3g} mm there, finer than asked: " + (_by_words(by) if by else RULES["none"][0])
 
 
-def lowered_by(case: Path, q: dict[str, Any], plan: dict[str, Any]) -> list[dict[str, Any]]:
-    """Why the built stack is lower than asked, as its builder recorded it: [{why, wall_pct, lets_it_stand}], most first."""
+def _builder(case: Path, q: dict[str, Any]) -> dict[str, Any]:
     try:
         rec = json.loads((case / f"bodyfit_{(q.get('bodyfit') or {}).get('route')}.json").read_text(encoding="utf-8"))
-        nodes = int(rec["nodes_on_the_wall"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
+        return rec if isinstance(rec, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def thinner_first(case: Path, q: dict[str, Any], scene_npz: Path | None) -> dict[str, Any] | None:
+    """Where the first layer is thinner than asked and why, as the column builder recorded it: {wall_pct, by: [{why,
+    wall_pct, built_mm, least_mm, at_mm, on}], lets_it_stand}. None where the builder kept no such record."""
+    got = _builder(case, q).get("first_short")
+    if not isinstance(got, dict):
+        return None
+    by = [{"why": SHORT.get(str(b.get("why")), "its room"), "wall_pct": round(100.0 * float(b["wall_share"]), 1),
+           "built_mm": b["first_mm"], "least_mm": b["least_mm"], "at_mm": b["at_mm"]} for b in got.get("by") or []]
+    for b, f in zip(by, _named([b["at_mm"] for b in by], scene_npz), strict=True):
+        b.update({"on": f} if f else {})
+    return {"wall_pct": round(100.0 * float(got.get("wall_share") or 0.0), 1), "by": by,
+            **({"lets_it_stand": SHORT_LETS} if by else {})}
+
+
+def slower_growth(case: Path, q: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any] | None:
+    """Where the layers grow more slowly than asked, so the last is no taller than the first cell outside: {wall_pct,
+    why}. The first layer and the count are the ones asked there. None where they grow as asked."""
+    rec = _builder(case, q)
+    nodes, low = int(rec.get("nodes_on_the_wall") or 0), int(rec.get("nodes_lowered_flat_top") or 0)
+    if not nodes or 100.0 * low / nodes < 1.0:
+        return None
     n, g, first = int(plan.get("layers") or 0), float(plan.get("layer_growth") or 1.0), float(plan.get("first_m") or 0.0)
     last = f" ({first * 1e3 * g ** (n - 1):.3g} mm)" if n > 0 and first > 0 and not plan.get("layer_groups") else ""
-    rows = [{"why": why.format(last=last, flat=float(rec.get("flat_top") or 0.0)), "wall_pct": round(100.0 * int(rec.get(k) or 0) / nodes, 1),
-             "lets_it_stand": lets} for k, (why, lets) in LOWERED.items() if nodes and rec.get(k)]
-    return sorted((r for r in rows if r["wall_pct"] >= 1.0), key=lambda r: -r["wall_pct"])
+    return {"wall_pct": round(100.0 * low / nodes, 1),
+            "why": f"the last layer{last} would stand taller than the first cell outside it on the wall's smaller cells"}
 
 
 def layers(q: dict[str, Any], plan: dict[str, Any], scene_npz: Path | None) -> dict[str, Any] | None:
@@ -150,19 +203,29 @@ def layer_words(got: dict[str, Any]) -> str:
                         + (f", {most[0]:g} to {most[1]:g} on most of it" if most else "")
                         + (f", {r['thinnest']:g} at the thinnest" + (f" ({r['thinnest_on']})" if r.get("thinnest_on") else "")
                            if r.get("thinnest") is not None else ""))
-    low = "".join(f"; lowered on {r['wall_pct']:g}% of the wall because {r['why']} ({r['lets_it_stand']} lets it stand)"
-                  for r in got.get("lowered_by") or [])
+    slow, thin = got.get("slower_growth"), got.get("thinner_first") or {}
+    low = (f"; the layers grow more slowly on {slow['wall_pct']:g}% of the wall, because {slow['why']}" if slow else "")
+    if thin.get("by"):
+        low += (f"; the first layer is thinner than asked on {thin['wall_pct']:g}% of the wall: " + "; ".join(
+            f"{b['wall_pct']:g}% because {b['why']}, {b['built_mm']:.3g} mm in the middle and {b['least_mm']:.3g} at the "
+            f"thinnest" + (f" ({b['on']})" if b.get("on") else "") for b in thin["by"]) + f" ({thin['lets_it_stand']} lets it stand)")
     return " - built, measured: " + "; ".join(said) + low if said else ""
 
 
 def onto(facts: dict[str, Any], applied: list[dict[str, Any]], *, case: Path, q: dict[str, Any], plan: dict[str, Any],
-         controls: list[dict[str, Any]], scene_npz: Path | None) -> None:
-    """What was built onto the facts (wall_layers, wall_sizes) and onto the rows of the commands that asked for it."""
+         controls: list[dict[str, Any]], scene_npz: Path | None, arrays: dict[str, Any] | None = None) -> None:
+    """What was built onto the facts (wall_layers, wall_sizes) and onto the rows of the commands that asked for it.
+    `arrays`: the mesh's own, which the wall's rules go with."""
     by_id = {r.get("id"): r for r in applied if r.get("done")}
     lay, size = layers(q, plan, scene_npz), wall_sizes(case, scene_npz)
+    if arrays is not None:
+        rules_onto(facts, arrays, case)
+        size = _where_asked(size, facts, arrays) if size else size
     if lay:
-        if low := lowered_by(case, q, plan):
-            lay["lowered_by"] = low
+        if thin := thinner_first(case, q, scene_npz):
+            lay["thinner_first"] = thin
+        if slow := slower_growth(case, q, plan):
+            lay["slower_growth"] = slow
         facts["wall_layers"] = lay
         for r in by_id.values():
             if r.get("op") == "layers" and not plan.get("layer_groups") and "built, measured" not in str(r.get("note")):
@@ -174,6 +237,23 @@ def onto(facts: dict[str, Any], applied: list[dict[str, Any]], *, case: Path, q:
         row = by_id.get(near[-1].get("id")) if near else None
         if row is not None and " in the middle" not in str(row.get("note")):
             row["note"] = str(row.get("note") or "") + wall_words(size)
+
+
+def count_told(applied: list[dict[str, Any]], controls: list[dict[str, Any]], built: Any, *, flow: bool) -> None:
+    """THE COUNT ASKED AGAINST THE COUNT BUILT, onto its row, whichever mesher built it (engineer/session calls it on every
+    build): asked and built, and done only inside the platform's one count rule (engines/count_aim.met). A mesher says its
+    row done when it has written its case, and a case may not reach the count. Its own words on the count follow."""
+    from meshpipeline.engines import count_aim as CA
+    c = next((c for c in reversed(controls) if c.get("op") == "count_target" and c.get("elements")), None)
+    row = next((r for r in reversed(applied) if c is not None and r.get("op") == "count_target"
+                and r.get("id") == c.get("id")), None)
+    if c is None or row is None or not row.get("done") or not built:
+        return
+    asked, n, what = int(float(c["elements"])), int(built), "cells" if flow else "elements"
+    met = CA.met(n, asked, CA.quote_of(c))
+    moves = "" if met else f"a {'finer' if n < asked else 'coarser'} size on the whole {'wall' if flow else 'part'} moves it"
+    row.update(done=met, asked={what: asked}, built={what: n},
+               note="; ".join(w for w in (CA.said(asked, n, what), moves, str(row.get("note") or "")) if w))
 
 
 def same_words(again: dict[str, Any], case: Path, scene_npz: Path | None) -> str:
@@ -188,4 +268,4 @@ def same_words(again: dict[str, Any], case: Path, scene_npz: Path | None) -> str
             + f". Change what sets the size you want moved, or go on with {was}")
 
 
-__all__ = ["RULES", "SAME", "layer_words", "layers", "onto", "same_words", "size_words", "wall_sizes", "wall_words"]
+__all__ = ["RULES", "SAME", "count_told", "layer_words", "layers", "onto", "rules_onto", "same_words", "size_words", "wall_sizes", "wall_words"]

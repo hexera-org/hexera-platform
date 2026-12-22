@@ -18,7 +18,7 @@ CASE = ("addLayersControls { relativeSizes true; layers { wall { nSurfaceLayers 
 
 def _ask(monkeypatch, *controls):
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda *a, **k: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda *a, **k: {"base_cell": 0.016, "afford_level": 2})
     route, applied = F.SnappyCfd.__new__(F.SnappyCfd), []
     got = route.strategy([{"op": "layers", "where": ["all"], **c} for c in controls], SCENE, {}, applied, [])
     return route, got, applied

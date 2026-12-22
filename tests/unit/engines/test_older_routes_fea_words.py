@@ -19,13 +19,6 @@ def test_the_shell_ai_loop_words_never_name_opus():
         assert "Opus" not in words, words
 
 
-def test_the_solid_instead_line_is_a_plain_notice():
-    # fea D4: no "tell me what to change first" - the run is Opus's from here and no code acts on it
-    words = FD.solid_instead_words("the walls could not be measured")
-    assert not _FIRST_PERSON.search(words) and "tell" not in words.lower()
-    assert words.endswith("the result says how it went.")
-
-
 def test_the_held_and_ask_lines_promise_no_typed_words():
     # decision 2: what a run with a count does, never "type an element count"
     for words in (FD.held_words(9_000_000, 3_000_000, 3_000_000), FD.ask_words(9_000_000, 3_000_000)):

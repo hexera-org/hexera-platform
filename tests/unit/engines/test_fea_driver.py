@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -104,7 +103,7 @@ def test_over_the_limit_a_plan_does_not_fit_and_offers_no_stop(tmp_path):
 @pytest.mark.parametrize("state, takes", [
     ({"purpose": "structural", "dimensionality": "3D", "intake_patches": []}, True),
     ({"purpose": "structural"}, True),
-    ({"purpose": "structural", "dimensionality": "2D"}, False),
+    ({"purpose": "conjugate_heat_transfer", "dimensionality": "3D"}, False),
     # a face the user named with a role (a support, a load) is Opus's to place as well (19 Dec)
     ({"purpose": "structural", "intake_patches": [{"name": "fixed end", "type": "fixed"}]}, True),
     ({"purpose": "internal_cfd", "flow_topology": "internal"}, False),
@@ -177,25 +176,6 @@ def test_no_plan_is_cut_down_for_time():
     big = {"faces": {f"Face_{k}": {} for k in range(500)}, "hot_spots": [{}] * 300}
     assert FD.element_limit(big, 600.0) == FD.element_limit(big, None)
     assert FD.element_limit(big, 600.0)[0] == FD.memory_elements(FD._ceiling_gib())
-
-
-def test_the_ceiling_is_the_machines_wall_never_what_the_attempt_has_left():
-    """dev-areen 25 Oct: a pass still meshing was cut at "the hard limit of 110 minutes" and its retry
-    got 1 minute - the attempt's clock, not the mesh. The ceiling is now only the wall of the machine
-    the pass runs on; the pipeline's deadline moves on while the mesher makes progress."""
-    import time as _t
-
-    almost_out = SimpleNamespace(deadline_s=400.0, _started=_t.monotonic())
-    assert FD.ceiling_for(almost_out) == FD.MESH_JOB_LIMIT_S - FD.JOB_MARGIN_S
-    assert FD.ceiling_for(SimpleNamespace()) == FD.MESH_JOB_LIMIT_S - FD.JOB_MARGIN_S
-    assert FD.ceiling_for(almost_out, {"where": "cloud_run"}) == FD.MESH_JOB_LIMIT_S - FD.JOB_MARGIN_S
-    assert FD.ceiling_for(almost_out, {"where": "gce", "machine": "n2-highmem-8"}) == FD.VM_CEILING_S
-    # a VM's backstop stays under the worker task's own 24-hour limit
-    src = (Path(__file__).resolve().parents[3] / "src/meshpipeline/adapters/pipeline_execution/celery.py").read_text()
-    assert "soft_time_limit=86400" in src and FD.VM_CEILING_S < 86400
-    # a MODEL answer is still waited for no longer than the attempt has left
-    assert FD.ai_wait_s(almost_out) == 0.0
-    assert FD.ai_wait_s(SimpleNamespace()) == FD.MESH_JOB_LIMIT_S - FD.JOB_MARGIN_S - FD.AI_RESERVE_S
 
 
 def test_coarsening_never_goes_past_what_keeps_elements_valid_zone_by_zone():

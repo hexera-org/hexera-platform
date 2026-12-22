@@ -887,18 +887,17 @@ async function watchCheck(sessionId) {
   // (WORD-tmp2: the size line too - "Sizing the mesh..." lands as sizes after the check is ready)
   // (and the measurement, with the reading status: a confirm taken before the walls and hot spots landed leaves the
   // panel on "Measuring…" until the watch tells the stage they are in)
-  const shellSigOf = (d) => JSON.stringify((d && d.fea && d.fea.shell) || null) + "|"
+  const stageSigOf = (d) => JSON.stringify((d && d.fea && d.fea.surface) || null) + "|"
     + JSON.stringify((d && d.fea && d.fea.plan) || null) + "|"
     + JSON.stringify((d && d.fea && d.fea.measure) || null) + "|"
-    + JSON.stringify((d && d.progress) || null) + "|"
-    + ((d && d.confirmed && d.confirmed.fea_mesh_as) || "");
-  let shellSig = "";
-  // after Proceed the watch goes on, quietly, only for what the open stage still waits on: its mid-surface, or its plan
-  const awaitsAfter = () => !!stage && (stage.awaitsShell() || (!!stage.awaitsViews && stage.awaitsViews()));
-  const followShell = (d) => {
+    + JSON.stringify((d && d.progress) || null);
+  let stageSig = "";
+  // after Proceed the watch goes on, quietly, only for what the open stage still waits on: a file being read as a surface, or its plan
+  const awaitsAfter = () => !!stage && (stage.awaitsSurface() || (!!stage.awaitsViews && stage.awaitsViews()));
+  const followStage = (d) => {
     if (!d || !stage) return;
-    const sig = shellSigOf(d);
-    if (sig !== shellSig) { shellSig = sig; safeUpdate(stage, d); }
+    const sig = stageSigOf(d);
+    if (sig !== stageSig) { stageSig = sig; safeUpdate(stage, d); }
   };
   // `edits` is the stage's (or the card's) one line saying what the user changed on the form. It
   // is said once the server holds the answers, before the declaration that carries them all.
@@ -950,8 +949,8 @@ async function watchCheck(sessionId) {
     if (d) showReading(d.progress, sessionId);
     if (d && d.progress && d.progress.live) n = 0;   // at work: not idle
     if (confirmedSeen) {
-      // AFTER PROCEED THE WATCH IS QUIET: no live line, only the mid-surface the stage still waits on
-      followShell(d);
+      // AFTER PROCEED THE WATCH IS QUIET: no live line, only what the open stage still waits on
+      followStage(d);
       if (!awaitsAfter()) return;
       await new Promise((r) => setTimeout(r, CHECK_POLL_MS));
       continue;
@@ -969,10 +968,10 @@ async function watchCheck(sessionId) {
       // the part stays on the stage, settled, beside the rest of the intake (viewer/intake_view.js)
       if (stage) (stage.settle || stage.release)();
       // THE SHELL CHECK TAKES MINUTES and the user may answer in seconds: an FEA stage whose settled choice is a
-      // shell is told the check as it lands, until its mid-surface is drawn (or the run starts)
+      // shell is told the check as it lands, until it has all it waits on (or the run starts)
       // VIEW-2: so is one whose plan is still sizing - it goes on by itself, and the plan lands after Proceed: told it,
       // the stage puts its Sizes switch on the part (12 Dec, V2 live: the watch stopped here and the switch never came)
-      if (stage && stage.awaitsShell) { safeUpdate(stage, d); shellSig = shellSigOf(d); confirmedSeen = awaitsAfter(); }
+      if (stage && stage.awaitsSurface) { safeUpdate(stage, d); stageSig = stageSigOf(d); confirmedSeen = awaitsAfter(); }
       // THE NAMES CAN LAND AFTER THE PART WENT ON (past the naming's grace, D1): a flow screen is told the named check
       // once it is in and sends the names on as an amendment (geometry_stage update); until then the watch waits
       if (stage && stageKind === "flow" && !confirmedSeen) {
@@ -1056,8 +1055,8 @@ async function watchCheck(sessionId) {
       const waitingFull = !!d.named_on_preview;
       if (fullDone) {
         // THE SHELL CHECK LANDS AFTER THE CHECK IS READY (it starts with the FEA naming): the stage is told
-        // only when the shell view moves, never the whole check on every poll
-        followShell(d);
+        // only when one of the stage's views moves, never the whole check on every poll
+        followStage(d);
       } else if (!readySeen || !waitingFull) {
         if (stage) safeUpdate(stage, d);
         else if (!readySeen) {
@@ -1072,8 +1071,8 @@ async function watchCheck(sessionId) {
         askedOnce = d.ask.reply; deps.chat("assistant", d.ask.reply); offerChoices(d.ask.choices);
       }
       readySeen = true; pace(d);
-      if (!waitingFull && !fullDone) { fullDone = true; shellSig = shellSigOf(d); }
-      // THE WATCH GOES ON UNTIL PROCEED. An FEA stage waits on its shell check and its size line (dev, 7 Nov; WORD-
+      if (!waitingFull && !fullDone) { fullDone = true; stageSig = stageSigOf(d); }
+      // THE WATCH GOES ON UNTIL PROCEED. An FEA stage waits on its surface reading and its size line (dev, 7 Nov; WORD-
       // tmp2) - and any open stage can still be the wrong analysis: the user may say "fea" (or "CFD") in the chat
       // before Proceed, and only a later poll re-opens the stage as that one (above). A confirmed check ends it.
     }

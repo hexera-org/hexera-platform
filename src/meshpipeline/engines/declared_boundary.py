@@ -15,8 +15,10 @@ from __future__ import annotations
 
 from meshpipeline.engines.ground_plane import body_walls as _body_walls
 
-#: The far field's name when the declaration names none (a direct, contract-less dispatch).
+#: The far field's name when the declaration names none.
 DEFAULT_FARFIELD = "farfield"
+#: ...and the front and back of a 2D section (OpenFOAM's own word for the pair).
+DEFAULT_EMPTY = "frontAndBack"
 
 
 def _name_role(p) -> tuple[str, str]:
@@ -24,6 +26,30 @@ def _name_role(p) -> tuple[str, str]:
         return (str(p.get("name") or "").strip(),
                 str(p.get("type") or p.get("role") or "").strip())
     return (str(getattr(p, "name", "") or "").strip(), str(getattr(p, "type", "") or "").strip())
+
+
+def kind_of(name, role) -> str:
+    """What kind of boundary a patch is, by its role or by the OpenFOAM type a case writes it with: the ground, a wall
+    of the part, a symmetry plane, the front and back of a 2D section, or open (far field, inlet, outlet: OpenFOAM
+    writes all three as `patch`)."""
+    from meshpipeline.engines.ground_plane import is_ground
+    word = str(role or "").strip().lower()
+    if is_ground(name, word):
+        return "ground"
+    return {"wall": "wall", "symmetry": "symmetry", "symmetryplane": "symmetry", "empty": "empty"}.get(word, "open")
+
+
+def boundary_of(declared, own) -> dict[str, str]:
+    """THE NAMES A RUN MAY USE, {name: role}: every patch its card names, and, of each kind of boundary the card names
+    none of, the mesher's own (`own`: {name: role or OpenFOAM type}, what its case writes or its mesh has).
+
+    A row on the card adds its name to the run's; it never replaces them. The ground row names one patch, and the
+    part's wall and the far field keep the mesher's names beside it. The kinds the card does name are closed: with the
+    part's walls named, a wall nobody named is a mistake, and so is an opening beside the named openings."""
+    named = {n: r for n, r in map(_name_role, declared or ()) if n}
+    closed = {kind_of(n, r) for n, r in named.items()}
+    return {**named, **{str(n): str(r) for n, r in dict(own or {}).items()
+                        if n not in named and kind_of(n, r) not in closed}}
 
 
 def body_walls(patches) -> list[str]:
@@ -63,4 +89,5 @@ def stage_regions(regions: dict, walls: list[str]) -> dict:
     return out
 
 
-__all__ = ["DEFAULT_FARFIELD", "body_walls", "farfield_name", "stage_regions"]
+__all__ = ["DEFAULT_EMPTY", "DEFAULT_FARFIELD", "body_walls", "boundary_of", "farfield_name", "kind_of",
+           "stage_regions"]

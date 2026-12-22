@@ -191,17 +191,6 @@ def test_bare_points_reach_the_builder_through_a_file_not_a_patch(tmp_path):
     assert BM.bare_mask(tmp_path, V) is None
 
 
-def test_the_local_plan_follows_the_wall_size_and_is_graded():
-    V, F = _box(n=10, size=10.0)              # 1 mm wall cells
-    sp = PL.local_plan_scale(V, F, first=0.05, growth=1.2, n=5)
-    assert sp.shape == (len(V),) and (sp > 0).all() and (sp <= 1.0).all()
-    # a 5-layer stack from 0.5 mm: its top layer (0.5 x 1.2^4 = 1.04 mm) is past FLAT_TOP of a 1 mm cell -> cut
-    sp2 = PL.local_plan_scale(V, F, first=0.5, growth=1.2, n=5)
-    assert sp2.max() < 1.0
-    E = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
-    assert (sp2[E[:, 0]] <= PL.LOCAL_PLAN_GRADE * sp2[E[:, 1]] + 1e-12).all()
-
-
 def test_the_plan_scale_caps_the_stack_and_the_first_cells_say_it():
     V, F = _box(n=10, size=10.0)
     V = V - 5.0
@@ -212,7 +201,7 @@ def test_the_plan_scale_caps_the_stack_and_the_first_cells_say_it():
     fc = PL.first_cells(half, 0.02)
     assert fc["rule"] == "CFDREQ-56" and fc["asked_mm"] == 0.02
     assert fc["area_at_ask_share"] == 0.0 and fc["area_half_ask_share"] > 0.0
-    # CFDREQ-904: a column lowered to half keeps more of its first layer than half (its growth gives first)
+    # CFDREQ-904: a column lowered to half (under three first layers) has them even, each over half the asked one
     assert 0.01 - 1e-12 <= fc["first_p50_mm"] < 0.02
 
 
@@ -315,29 +304,10 @@ def test_a_refused_wrap_builds_nothing_and_keeps_the_words(tmp_path):
     assert WRP.refused_output(record) == "The file could not be wrapped"
 
 
-def test_the_layer_count_fits_the_wrapped_walls_cells():
-    V, F = _box(n=10, size=10.0)                         # 1 mm cells: face width ~0.71 mm, room ~0.29 mm
-    assert WRP.wall_layer_count(V, F, first=0.065, growth=1.2, n=15) == 9
-    assert WRP.wall_layer_count(V, F, first=0.001, growth=1.2, n=5) == 5      # a small stack keeps every layer
-    assert WRP.wall_layer_count(V, F, first=1.0, growth=1.2, n=5) == 1        # never fewer than one
+def test_fewer_layers_than_asked_are_said():
     s = WRP.first_cell_words({"asked_mm": 0.065, "area_at_ask_share": 0.8, "area_half_ask_share": 0.95},
                              {"asked": 15, "used": 9})
     assert "15 wall layers were asked" in s and "hold 9" in s
-
-
-def test_the_count_bounds_the_top_layer_over_the_walls_area_not_its_triangle_count():
-    # the coordinator's numbers: from 0.065 mm at growth 1.2 the layers are 0.065, 0.078, 0.094, 0.112, 0.135, 0.162,
-    # 0.194 ...; a wall whose cells leave the top layer 0.17 mm of room holds 6 of them
-    V, F = _box(n=10, size=0.17 / (0.9 * 0.45) * 10 * 2 ** 0.5)
-    assert WRP.wall_layer_count(V, F, first=0.065, growth=1.2, n=15) == 6
-    # a coarse body with a small, finely meshed part: most TRIANGLES are tiny, most AREA is coarse - the count follows
-    # the area (the fine part's nodes are scaled down there by the local plan)
-    Vc, Fc = _box(n=10, size=100.0)
-    Vf, Ff = _box(n=40, size=1.0)
-    V2 = np.vstack([Vc, Vf + 200.0])
-    F2 = np.vstack([Fc, Ff + len(Vc)])
-    assert len(Ff) > 10 * len(Fc)
-    assert WRP.wall_layer_count(V2, F2, first=0.065, growth=1.2, n=15) == 15
 
 
 def test_more_bare_rounds_are_predicted_longer():

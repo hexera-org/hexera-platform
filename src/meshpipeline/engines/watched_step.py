@@ -115,13 +115,13 @@ def run_step(args: Sequence[str], kind: str, *, cwd: str | os.PathLike | None = 
     then never stops the step before the inner one has stopped the program and taken its next planned size - it only
     stops a step silent past the longest measured window (one watch decides, never two racing).
     A step of a job that was cancelled or handed on (contracts/mesh_execution.abandonment_reason) is not started, and
-    a running one is stopped with everything it started: JobGivenUp."""
-    from meshpipeline.contracts.execution_guard import JobGivenUp
+    a running one is stopped with everything it started (execution_guard.stopped)."""
+    from meshpipeline.contracts.execution_guard import stopped
     from meshpipeline.contracts.mesh_execution import abandonment_reason
     from meshpipeline.sandbox.safe_exec import command_identity
     gone = abandonment_reason()
     if gone:
-        raise JobGivenUp(command_identity(list(args)), gone)
+        raise stopped(command_identity(list(args)), gone)
     out: Any = open(log_path, log_mode + "b") if log_path is not None else subprocess.DEVNULL  # noqa: SIM115
     try:
         kw: dict[str, Any] = {"cwd": None if cwd is None else str(cwd), "env": dict(env) if env is not None else None,
@@ -143,12 +143,12 @@ def run_step(args: Sequence[str], kind: str, *, cwd: str | os.PathLike | None = 
                 if cw.watch.last_token_at != seen:
                     _touch()        # the job's own deadline moves with the step's progress
                 if verdict is not None:
-                    stopped = PW.kill_group(proc, sleep=sleep)
-                    raise StepStopped(list(args), cw.record(stopped=stopped))
+                    how = PW.kill_group(proc, sleep=sleep)
+                    raise StepStopped(list(args), cw.record(stopped=how))
                 gone = abandonment_reason()
                 if gone:
                     PW.kill_group(proc, sleep=sleep)
-                    raise JobGivenUp(command_identity(list(args)), gone)
+                    raise stopped(command_identity(list(args)), gone)
                 over = memory()
                 if over is not None:
                     PW.kill_group(proc, sleep=sleep)

@@ -76,6 +76,16 @@ class Scene:
     def diag(self) -> float:
         return float(self.facts["diag_mm"])
 
+    def surface_points(self, refs: list[Any] | None = None) -> np.ndarray:
+        """The part's surface as drawn, as points (mm): the whole of it, or of the parts and faces named."""
+        faces: set[int] = set()
+        for r in refs or []:
+            row = self.by_id.get(str(r)) or {}
+            faces |= {int(f[1:]) for f in row.get("faces") or []} if str(r)[:1] == "P" else \
+                {int(row["tag"])} if row and str(r)[:1] == "F" else set()
+        tris = self.T[np.isin(self.F, sorted(faces))] if faces else self.T
+        return np.asarray(self.X, float)[np.unique(tris)] if len(tris) else np.asarray(self.X, float)
+
     def exists(self, ref: str) -> bool:
         return ref == "all" or ref in self.by_id
 
@@ -106,6 +116,17 @@ class Scene:
                 out["faces_the_camera"] = bool(float(np.dot(n, -basis["forward"])) > 0.05)
         return out
 
+    def wall_of(self, part: dict[str, Any]) -> dict[str, float]:
+        """How thin a part is, measured: its wall (twice its volume over its surface: a plate's own thickness, less on a
+        chunky part) and how many times wider than that wall it is; {} when it holds no volume."""
+        own = set(part.get("faces") or [])
+        area = sum(float(f.get("area_mm2") or 0.0) for f in self.facts.get("faces") or [] if f["id"] in own)
+        volume = float(part.get("volume_mm3") or 0.0)
+        if area <= 0.0 or volume <= 0.0:
+            return {}
+        wall = 2.0 * volume / area
+        return {"wall_mm": float(f"{wall:.4g}"), "times_wider": float(f"{(volume / wall) ** 0.5 / wall:.3g}")}
+
     def parts(self, basis: dict[str, Any] | None) -> list[dict[str, Any]]:
         rows = []
         for p in self.facts["parts"]:
@@ -113,6 +134,7 @@ class Scene:
             row = self.with_screen(p, basis)
             row["size_mm"] = [round(b[3] - b[0], 4), round(b[4] - b[1], 4), round(b[5] - b[2], 4)]
             row["face_count"] = len(p["faces"])
+            row.update(self.wall_of(p))
             row.pop("faces", None)
             rows.append(row)
         return rows

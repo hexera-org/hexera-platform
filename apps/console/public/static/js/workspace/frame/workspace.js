@@ -536,7 +536,8 @@ function viewerApiOf(job, ms = 20000) {
 
 function viewerOpts(b) {
   const o = { files: [], createdAt: b.started_at, endedAt: b.ended_at, sid: ws.sid, build: b.number,
-              loadSurface: () => api.buildSurface(ws.sid, b.number) };
+              loadSurface: (share) => api.buildSurface(ws.sid, b.number, share),
+              loadSection: (read) => api.buildSection(ws.sid, b.number, read) };
   if (b.status === "building") {
     o.noMesh = `${picker.buildName(b.number)} is still building.`;
     // the part's CAD meanwhile, the stage's own skin of it (never an error on a build that has not ended)

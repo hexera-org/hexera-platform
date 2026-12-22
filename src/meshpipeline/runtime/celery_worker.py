@@ -48,13 +48,16 @@ class ConsumerHeartbeat(bootsteps.StartStopStep):
 
     @staticmethod
     def _beat(c):
+        from celery.worker import state
+
         from meshpipeline.runtime.worker_liveness import beat
         task_consumer = getattr(c, "task_consumer", None)
         queues = []
         if task_consumer is not None:
             queues = [q.name for q in getattr(task_consumer, "queues", ())
                       if task_consumer.consuming_from(q)]
-        beat(node=str(getattr(c, "hostname", "") or ""), queues=queues)
+        # received and not finished, the running ones included - what goes down with the VM
+        beat(node=str(getattr(c, "hostname", "") or ""), queues=queues, held=len(state.reserved_requests))
 
 
 celery_app.steps["consumer"].add(ConsumerHeartbeat)

@@ -1335,6 +1335,8 @@ Every writer is engine-neutral. They read one internal shell mesh (nodes, quads 
 
 The system recommends and the user picks. Nothing here blocks meshing. A part we cannot shell is meshed solid, with the reason.
 
+**Superseded 22 Dec 2026.** The stage no longer asks or measures this: "Mesh as" (solid, thin sheet, a mix, or a 2D plane) is a setting of the FEA plan's card that Opus chooses and the user can change (`engineer/mesh_as.py`, `engineer/routes/sheet_fea.py`). What follows is how it was.
+
 **As built (PR 4 draft, rule numbers SHSTAGE-1..6 are placeholders until merge):**
 - SHSTAGE-1, words: `application/purpose_map.mesh_as_of` is the word table; `application/mesh_as` asks the model only for words the table cannot read (a paraphrase, both kinds, a word taken back) and keeps its answer only when it is shell, solid or none. Read once, in the FEA naming step, and stored with the check's facts. Shell-model words (CQUAD4, Femap, mid-surface, plate model, shell mesh) are FEA words too, so they take the FEA path with no question.
 - SHSTAGE-2, the shell check: started with the FEA measurement, run on the geometry-check queue in a child process (`cad/shell_preview`, limit 15 min). The stage opens at once and says the walls are being measured.

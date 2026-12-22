@@ -100,8 +100,10 @@ def test_wall_faces_are_read_from_a_binary_mesh_and_told_by_area(tmp_path):
     assert np.allclose(C, [[0.5, 0.5, 0], [2, 0.5, 0]])
     assert np.allclose(ST.wall_centres(tmp_path, 1, 1), [[2, 0.5, 0]])
     assert ST.inside(C, {"spheres": [[2, 0.5, 0, 0.1]]}, None).tolist() == [False, True]
-    assert ST.inside(C, {"faces": [7]}, {"C": np.array([[0, 0, 0], [2, 0, 0.0]]), "F": np.array([7, 8])}).tolist() \
-        == [True, False]
+    # (face 7's one triangle is a long one: the first place lies on it, and nearer the middle of the small one beside it)
+    tri = {"X": np.array([[[0, 0, 0], [30, 0, 0], [0, 1, 0]], [[0.9, 0.99, 0], [1.4, 0.99, 0], [0.9, 1.2, 0]], [[2, 0, -0.1], [2, 1, -0.1], [2, 0, 5.0]]]),
+           "F": np.array([7, 8, 9])}
+    assert ST.inside(C, {"faces": [7]}, tri).tolist() == [True, True] and ST.inside(C, {"faces": [8]}, tri).tolist() == [False, False]
 
 
 # ------------------------------------------------------------------------------------------------- the spot
@@ -130,7 +132,7 @@ def test_layers_at_a_spot_go_on_from_the_snapped_mesh(tmp_path):
     text, plan, rows = _fix(run, _build(run, "b2", ctl), ctl)
     assert text == DICT and plan["from"] == "snapped"
     assert plan["areas"][0]["layers"] == 1 and plan["areas"][0]["spheres"] == [[0.1, 0.05, 0, 0.01]]
-    assert "1 layers within 10 mm" in rows[0]["note"]
+    assert "1 layers round 1 place(s), 10 mm" in rows[0]["note"]
     assert (run / "builds/b2/case/snappy_stages/snapped.tgz").is_file()
 
 
@@ -200,6 +202,16 @@ def test_the_wall_cell_is_measured_at_the_spot_and_the_fix_is_sized_by_it(tmp_pa
     assert "levels ((1e15 6))" in text and "radius 0.0025" in text and "were 0.5 mm as built" in rows[0]["note"]
 
 
+def test_the_cells_there_are_the_ones_at_the_place_asked_not_at_the_stop(tmp_path):
+    """b001_015 (22 Dec): told 5.98 mm, the stop's own place, for a box whose wall cells were 1.4 mm."""
+    C = np.array([[10.0 + k, 10, 0] for k in range(5)] + [[90.0 + k, 10, 0] for k in range(5)])
+    np.savez(tmp_path / "mesh_facts.npz", C=C, H=np.array([0.5] * 5 + [2.0] * 5), O=np.array([1] * 5 + [2] * 5))
+    def there(**a):
+        return FS.wall_there(tmp_path, {"spheres": [], "boxes": [], "faces": [], **a})
+    assert there(spheres=[[0.012, 0.01, 0, 0.005]]) == [0.5] and there(boxes=[[0.095, 0.02, 0.001, 0.089, 0, -0.001]]) == [2.0]
+    assert there(faces=[2]) == [2.0] and there(spheres=[[0.5, 0.5, 0, 0.001]]) == []
+
+
 def test_cells_no_finer_than_the_ones_a_pulled_wall_was_cut_from_are_refused(tmp_path):
     run = _run(tmp_path)
     case = _build(run, "b1", SIZE, ["castellated", "snapped"])
@@ -259,10 +271,10 @@ def test_a_fix_with_no_place_or_nothing_to_change_is_refused(tmp_path):
     run = _run(tmp_path)
     _build(run, "b1", SIZE)
     ctl = [*SIZE, {"id": "C2", "op": "fix_spot", "base": "b1", "how": "layers", "count": 0}]
-    with pytest.raises(RuntimeError, match="say where"):
+    with pytest.raises(ValueError, match="say where"):
         _fix(run, _build(run, "b2", ctl), ctl)
-    assert FS.wrong({"how": "cells"}) and FS.wrong({"how": "x"}) and FS.wrong({"how": "snap"})
-    assert not FS.wrong({"how": "layers", "count": 0}) and not FS.wrong({"how": "layer_check"})
+    assert FS.problems({"how": "cells"}) and FS.problems({"how": "x"}) and FS.problems({"how": "snap"})
+    assert not FS.problems({"how": "layers", "count": 0}) and not FS.problems({"how": "layer_check"})
 
 
 def test_a_build_with_invalid_cells_stops_for_opus_instead_of_being_built_again(tmp_path, monkeypatch):

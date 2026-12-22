@@ -113,5 +113,5 @@ def test_a_run_without_a_mesh_writes_its_timing_and_measures_nothing(tmp_path, m
     out = N._run_snappy_local(ws)
 
     assert called == []
-    assert out["timing"]["ranks"] == 8 and "blockMesh_s" in out["timing"]
+    assert out["timing"]["ranks"] == 8 and "surfaceFeatureExtract_s" in out["timing"]
     assert json.loads((ws / N.TIMING_FILE).read_text())["ranks"] == 8

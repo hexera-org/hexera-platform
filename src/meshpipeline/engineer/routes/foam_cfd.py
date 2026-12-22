@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-import math
 import shutil
 import statistics
 import sys
@@ -18,6 +17,7 @@ from meshpipeline.engineer import foam_spot
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 from meshpipeline.engineer.surface_fix import CFMESH
+from meshpipeline.engines.count_aim import CLASH
 
 MODULE = "meshpipeline.engineer.routes.foam_cfd"
 #: the staged surface every OpenFOAM mesher reads (metres; agents/builder/attempt._stage_surface, bodyfit staging)
@@ -64,14 +64,27 @@ def _whole_wall(where: Any, scene: dict[str, Any]) -> bool:
     return _wall_place(list(where or ["all"]), scene) == "wall"
 
 
+def _flow_of(controls: list[dict[str, Any]], ff: dict[str, Any]) -> str:
+    """The flow's direction: the engineer's last flow command, else the run's own."""
+    return next((str(c["direction"]) for c in reversed(controls) if c.get("op") == "flow" and c.get("direction")),
+                "") or str(ff.get("flow_axis") or "")
+
+
+def _wake_of(controls: list[dict[str, Any]]) -> dict[str, Any]:
+    """The mesher's own setting for the cells behind the body, when the far field's command sets them ({}: its own rule)."""
+    mm = next((c["wake_cell_mm"] for c in reversed(controls) if c.get("op") == "domain" and c.get("wake_cell_mm")), None)
+    return {"wake": {"cell_m": float(mm) * 1e-3}} if mm else {}
+
+
 def far_box(analysis: dict[str, Any], controls: list[dict[str, Any]], ff: dict[str, Any],
-            applied: list[dict[str, Any]], notes: list[str]) -> tuple[list[float], list[float]]:
+            applied: list[dict[str, Any]], notes: list[str], *, floor: bool = False, up: str | None = None,
+            ) -> tuple[list[float], list[float]]:
     """The far-field box, by the platform's one far-field rule (engines/far_field), on the commanded flow axis and
-    margins - else the run's declared flow axis and the rule's own margins, said."""
+    margins - else the run's declared flow axis and the rule's own margins, said. `floor`: the body stands on a ground.
+    `up`: which way is up in the file."""
     from meshpipeline.engines import far_field as FF
     bmin, bmax = list(analysis["bbox_min"]), list(analysis["bbox_max"])
-    flow = next((str(c["direction"]) for c in reversed(controls) if c.get("op") == "flow" and c.get("direction")),
-                "") or str(ff.get("flow_axis") or "")
+    flow = _flow_of(controls, ff)
     for c in controls:
         if c.get("op") == "flow":
             _rows(applied, c, True, f"the far-field box is laid along {flow}")
@@ -85,16 +98,26 @@ def far_box(analysis: dict[str, Any], controls: list[dict[str, Any]], ff: dict[s
                        ("top", "vertical"), ("bottom", "vertical")):
             if dom.get(k) is not None and key not in ext:
                 ext[key] = float(dom[k]) if lengths else float(dom[k]) * 1e-3 / max(ruler, 1e-12)
-        _rows(applied, dom, bool(ext), ("the far-field box: " + ", ".join(f"{k} {v:.3g} body lengths"
-                                                                         for k, v in ext.items()) + f" ({ruler_words})")
-              if ext else "no side of the box was given")
-    margins = FF.margins_from(None, ext or None, "", flat=flat)
+        wake = dom.get("wake_cell_mm")
+        said = []
+        if ext:
+            said.append("the far-field box: " + ", ".join(f"{k} {v:.3g} body lengths" for k, v in ext.items()) + f" ({ruler_words})")
+        if wake:
+            said.append(f"the box behind the body asked at {float(wake):.4g} mm (it is refined in halves of the background cell: "
+                        "its finest cells are the first at or under that)")
+        _rows(applied, dom, bool(said), "; ".join(said) or "no side of the box and no cell size behind the body was given")
+    margins = FF.margins_from(None, ext or None, own=FF.own_margins(
+        bmin, bmax, flow or None, ref_m, flat=flat, up_axis=up or ff.get("up_axis"), floor=floor))
     if not ext:
         notes.append("far field: the platform's own margins in body lengths (" + ", ".join(
             f"{k} {v:g}" for k, v in margins.items() if isinstance(v, (int, float))) + f"; {ruler_words})")
     dmin, dmax = FF.far_field_box(bmin, bmax, margins, flow_axis=flow or None, reference_length_m=ref_m,
-                                  up_axis=ff.get("up_axis"))
+                                  up_axis=up or ff.get("up_axis"))
     return list(dmin), list(dmax)
+
+
+#: how far the wall cell written may be from the one asked: the box takes a whole number of background cells
+WALL_ROUNDING = 0.1
 
 
 class FoamCfd(GmshCfd):
@@ -113,6 +136,8 @@ class FoamCfd(GmshCfd):
     spots = False
     #: Opus's fixes for the build being made
     _fixes: list[dict[str, Any]] = []
+    #: the run the build being made is one of: what its earlier builds measured (engines/snappy/count_case.earlier)
+    _run_dir: Path | None = None
 
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2, *, base: str | Path = "",
                  state: Any = None, job_id: str = ""):
@@ -182,6 +207,8 @@ class FoamCfd(GmshCfd):
         build). Round a body: the far-field box and the mesher's strategy from the engineer's commands."""
         import meshpipeline.settings.policy as polcfg
         from meshpipeline.cad.analysis import analyze_surface
+        from meshpipeline.engines.far_field import flow_axis_of
+        from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, into_the_ground
         from meshpipeline.engines.runtime import get_engine
         from meshpipeline.engines.workspace_facts import contract_patches, contract_wall_patch, read_far_field_request
         self._stage(case, job)
@@ -190,15 +217,50 @@ class FoamCfd(GmshCfd):
         surface = self._surface(case)
         analysis = analyze_surface(surface)
         ff = read_far_field_request(case) or {}
-        dmin, dmax = far_box(analysis, controls, ff, applied, notes)
+        patches, up = self.ground(controls, contract_patches(case), ff.get("up_axis") or self.state.get("up_axis"), applied)
+        floor, flow = floor_of(up), _flow_of(controls, ff)
+        name = ground_patch_name(patches)
+        if name and flow and (why := into_the_ground(name, floor, flow_axis_of(flow)[0])):
+            return {"success": False, "error": why}, {"engine": self.name}
+        dmin, dmax = far_box(analysis, controls, ff, applied, notes, floor=bool(name), up=up)
+        flat = self._flat(case, controls, applied, flow)
+        if flat is not None:
+            surface = self._surface(case)
         strategy = self.strategy(controls, scene, analysis, applied, notes)
         self._last_rows(controls, applied)
         wall = contract_wall_patch(case) or "wall"
         got = get_engine(self.name).configure_mesh(
             case, geometry_file=SURFACE, strategy=strategy, wall_patch=wall,
-            contract_patches=contract_patches(case), args={"domain_min": dmin, "domain_max": dmax},
+            contract_patches=patches if flat is None else [
+                *(p for p in patches if str(p.get("type") or "") != "empty"), {"name": "frontAndBack", "type": "empty"}],
+            args={"domain_min": dmin, "domain_max": dmax, "up_axis": up,
+                  **({} if flat is None else {"dimensionality": "2D", "axis": flat})},
             cell_budget=int(strategy.pop("_cells", 0) or polcfg.CELL_HARD_LIMIT), surface=surface)
-        return got, {"engine": self.name, "strategy": strategy, "wall": wall, "domain_min": dmin, "domain_max": dmax}
+        return got, {"engine": self.name, "strategy": strategy, "wall": wall, "domain_min": dmin, "domain_max": dmax,
+                     **({} if flat is None else {"flat": flat})}
+
+    def _flat(self, case: Path, controls: list[dict[str, Any]], applied: list[dict[str, Any]], flow: str) -> int | None:
+        """The axis a 2D flow's section is across (cfMesh's alone: CfMeshCfd); None: a 3D mesh."""
+        return None
+
+    def ground(self, controls: list[dict[str, Any]], patches: list[dict[str, Any]], up: str | None,
+               applied: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str | None]:
+        """The run's boundaries and which way is up, with the engineer's ground command over them as the hex core takes one
+        (hexcore._with_ground); said as not done on a mesher that lays no ground."""
+        from meshpipeline.engineer.routes.hexcore import _with_ground
+        from meshpipeline.engines.ground_plane import floor_of, up_word
+        from meshpipeline.engines.registry import ENGINE_CATALOG
+        for c in (c for c in controls if c.get("op") == "ground"):
+            on = bool(c.get("on", True))
+            if on and not ENGINE_CATALOG[self.name].supports_ground_plane:
+                _rows(applied, c, False, f"{self.makes.split(':')[0]} cannot stand the body on a ground: it is meshed in "
+                                         "free air, with the box's floor away from it")
+                continue
+            got = _with_ground({"intake_patches": patches, "up_axis": up}, c, None)
+            patches, up = got["intake_patches"], got["up_axis"]
+            _rows(applied, c, True, f"the body stands on the ground: the box's floor lies under it (up is {up_word(floor_of(up))})"
+                  if on else "no ground: the body is in free air")
+        return patches, up
 
     def _scripts(self, run_dir: Path, surface: Path, applied: list[dict[str, Any]]) -> None:
         """Opus's scripts at the spots, on the triangles this mesher will read (engineer/surface_fix)."""
@@ -217,6 +279,14 @@ class FoamCfd(GmshCfd):
 
     def configured_rows(self, got: dict[str, Any], applied: list[dict[str, Any]]) -> None:
         """The applied rows brought to what the mesher's configure step wrote (none here: the commands stand)."""
+
+    def count_clash(self, case: Path) -> str:
+        """The count asked put on the written case, where the mesher drives to it by itself: '' or why it cannot be."""
+        return ""
+
+    def as_meshed(self, case: Path, got: dict[str, Any]) -> dict[str, Any]:
+        """The configured case as the mesh machine left it, where it sets the sizes again itself (none here: as written)."""
+        return got
 
     def built_rows(self, ran: dict[str, Any], applied: list[dict[str, Any]]) -> None:
         """The applied rows brought to what the mesher built, from its own log (none here)."""
@@ -237,11 +307,13 @@ class FoamCfd(GmshCfd):
               stall_s: float = STALL_S) -> BuildResult:
         out = run_dir / "builds" / build_id
         case = out / "case"
+        self._run_dir = run_dir
         shutil.rmtree(case, ignore_errors=True)
         case.mkdir(parents=True, exist_ok=True)
         t0 = time.monotonic()
         scene_path = run_dir / "scene" / "scene.json"
-        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k}
+        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k,
+               "controls": list(controls)}
         applied: list[dict[str, Any]] = []
         notes: list[str] = []
 
@@ -258,6 +330,8 @@ class FoamCfd(GmshCfd):
             get_spec(self.name).scaffold_workspace(case)
             self._fixes = [c for c in controls if c.get("op") == FIX]
             got, plan = self._configure(run_dir, case, job, [c for c in controls if c.get("op") != FIX], applied, notes)
+            if isinstance(got, dict) and got.get("success") and (why := self.count_clash(case)):
+                got = {"success": False, "error": CLASH + why}
             if isinstance(got, dict) and got.get("success"):
                 self.fix(run_dir, case, controls, got, applied, notes)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
@@ -271,12 +345,12 @@ class FoamCfd(GmshCfd):
         # what the mesher's own plan decided by itself (wake, thin parts, budget raises and cuts), told with the build
         notes += [str(x) for x in got.get("told") or [] if str(x).strip()]
         write_json(out / "plan.json", {**plan, "controls": controls, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
-        # RUN-9 / RUN-13: a big plan meshes on a bigger or faster machine, decided before it meshes and told with the
-        # build (contracts/mesh_machine.route_build)
+        # RUN-9 / RUN-13: a big plan meshes on a bigger or faster machine, decided before it meshes; told only when the
+        # plan was coarsened to fit the biggest one (contracts/mesh_machine.route_build)
         from meshpipeline.contracts import mesh_machine as MM
         machine = MM.route_build(case, self.planned_cells(got), engine=self.name, job_id=self.job_id)
-        if machine is not None:
-            notes.append(str(machine.get("words") or f"this build meshes on {MM.phrase(machine)}"))
+        if machine is not None and machine.get("over_ceiling"):
+            notes.append(str(machine["words"]))
         try:
             from meshpipeline.engineer.routes.hexcore import run_case
             from meshpipeline.engines import cfd_exports
@@ -284,6 +358,11 @@ class FoamCfd(GmshCfd):
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
+        meshed = self.as_meshed(case, got)
+        if meshed is not got:
+            got = meshed
+            self.configured_rows(got, applied)
+            write_json(out / "plan.json", {**plan, "controls": controls, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
         write_json(out / "native.json", {k: v for k, v in ran.items()
                                          if k in ("rc", "timed_out", "stalled", "log_tail", "layer_coverage",
                                                   "per_patch_layers", "stage_note", "fault_stage", "stages_kept", "oversize",
@@ -423,20 +502,41 @@ class SnappyCfd(FoamCfd):
     _asked_layers: tuple[dict[str, Any], int, float | None] | None = None
     #: the wall size in force: (its row, metres), for configured_rows
     _wall_asked: tuple[dict[str, Any], float] | None = None
+    #: the count in force: its row, for configured_rows
+    _count_asked: dict[str, Any] | None = None
 
     def configured_rows(self, got, applied) -> None:
-        """A wall size the case was not written with (coarser than what seals the body, finer than the cells allowed
-        for) is said as not done, with the size written."""
+        """The count's row says the wall cell it came to. A wall size the case was not written with is said as not done,
+        with the size written."""
         from meshpipeline.engineer import foam_spot as FS
+        from meshpipeline.engines.snappy import count_case as CC
+        if self._count_asked is not None and got.get("count"):
+            self._count_asked["note"] = CC.words(got)
         if self._wall_asked is None:
             return
         row, asked = self._wall_asked
         wrote = (FS.wall_cell_mm(got) or 0.0) * 1e-3
-        if wrote > 0 and round(abs(math.log2(wrote / asked)), 2) > 0.5:          # (sizes come in halvings: the nearest one)
+        if wrote > 0 and abs(wrote / asked - 1.0) > WALL_ROUNDING:
             row["done"] = False
-            row["note"] = (f"wall cells of {_mm(wrote)} written, not the {_mm(asked)} asked: "
-                           + ("the body needs cells this fine to be closed" if wrote < asked else
-                              "finer ones do not fit the cells this case may have (a larger count_target lets them)"))
+            row["note"] = f"wall cells of {_mm(wrote)} written, not the {_mm(asked)} asked"
+
+    def as_meshed(self, case, got):
+        from meshpipeline.engines.snappy import count_case as CC
+        return {**got, **CC.outcome(case)} if CC.read(case) else got
+
+    def _count(self, controls: list[dict[str, Any]], applied: list[dict[str, Any]], s: dict[str, Any]) -> bool:
+        """The count asked, into the strategy: it sets the wall cell (engines/snappy/count_case). False without one."""
+        from meshpipeline.engines.count_aim import quote_of
+        from meshpipeline.engines.snappy import count_case as CC
+        from meshpipeline.engines.snappy.snappy_runner import COUNT_SET
+        c = next((c for c in reversed(controls) if c.get("op") == "count_target" and c.get("elements")), None)
+        if c is None:
+            return False
+        s.update({"max_cells": int(float(c["elements"])), COUNT_SET: True, "count_quote": quote_of(c),
+                  "count_known": CC.earlier(self._run_dir, hold=bool(self._fixes)) if self._run_dir else {}})
+        _rows(applied, c, True, "it sets the wall cell")
+        self._count_asked = applied[-1]
+        return True
 
     def _layers_asked(self, row: dict[str, Any], n: int, stack: float | None, clash: str) -> None:
         if self._asked_layers is not None and self._asked_layers[0].get("id") != row.get("id"):
@@ -534,9 +634,7 @@ class SnappyCfd(FoamCfd):
             why = f"snappyHexMesh stopped while {FS.WHY[kind]}: {nat.get('said') or r.error}" if kind in FS.WHY else r.error
             if big:
                 kind = "too big"
-                why = (f"it was stopped at {int(big.get('cells') or 0):,} cells ({big.get('stage') or 'while meshing'}), "
-                       f"far over the {int(big.get('budget') or 0):,} it was planned for: coarser cells, or a larger "
-                       "count_target")
+                why = FS.too_big(big)
         from meshpipeline.engineer import surface_fix as SF
         from meshpipeline.engines.bodyfit.internal import FLUID_BOUNDARY
         surface = out / "case" / (FLUID_BOUNDARY if getattr(self, "flow", "") == "internal" else SURFACE)
@@ -557,6 +655,9 @@ class SnappyCfd(FoamCfd):
                    if s in (nat.get("stages_kept") or []) or s in FS.stages_kept(run_dir, plan.get("controls") or [])])
         r.ok, r.error = False, f"stopped at one spot: {why}"
         res = of("result.json")
+        for row in [*r.applied, *(res.get("applied") or [])]:
+            if row.get("op") == FIX and not row.get("measured") and not (out / "mesh_facts.json").exists():
+                row["note"] = f"{row.get('note')}. Not measured: this build left no mesh to read"
         write_json(out / "result.json", {**res, "ok": False, "error": r.error})
         return r
 
@@ -569,13 +670,15 @@ class SnappyCfd(FoamCfd):
         with checkMesh faults, it is built once more with the strict bars - never the same settings twice - and the
         build with fewer faults is kept, said in one line."""
         from meshpipeline.engineer import foam_spot as FS
-        self._asked_layers = self._wall_asked = None
+        self._asked_layers = self._wall_asked = self._count_asked = None
         self.strict_again = any(c.get("how") == "layer_check" for c in FS.of(controls))
         try:
             r = super().build(run_dir, build_id, controls, stall_s=stall_s)
         finally:
             self.strict_again = False
         out = run_dir / "builds" / build_id
+        if r.error.startswith(CLASH):
+            return r                      # (nothing was meshed: there is no spot, only numbers that cannot all hold)
         if self.spots:
             if r.ok and FS.cells_built(run_dir, out, controls, r.applied):
                 write_json(out / "result.json", {**json.loads((out / "result.json").read_text(encoding="utf-8")),
@@ -611,19 +714,9 @@ class SnappyCfd(FoamCfd):
         return int(configured.get("max_cells") or 0) or None
 
     def strategy(self, controls, scene, analysis, applied, notes):
-        from meshpipeline.cad.analysis import recommend_refinement
-        s: dict[str, Any] = {}
-        count = next((c for c in reversed(controls) if c.get("op") == "count_target" and c.get("elements")), None)
-        if count is not None:
-            from meshpipeline.engines.snappy.snappy_runner import COUNT_SET
-            s["max_cells"], s[COUNT_SET] = int(count["elements"]), True
-            _rows(applied, count, True, f"the case is planned for about {int(count['elements']):,} cells (max_cells; "
-                                        "snappyHexMesh may build more where the wall needs it - the built count is "
-                                        "measured)")
-        import meshpipeline.settings.policy as polcfg
-        base = float(recommend_refinement(analysis, max_cells=int(s.get("max_cells", polcfg.CELL_HARD_LIMIT)))
-                     ["base_cell"])
-        wall_m = None
+        from meshpipeline.engines.snappy.snappy_runner import WALL_SET
+        s: dict[str, Any] = _wake_of(controls)
+        counted = self._count(controls, applied, s)
         for c in controls:
             if c.get("op") != "size" or not c.get("size_mm"):
                 continue
@@ -634,13 +727,10 @@ class SnappyCfd(FoamCfd):
                 _rows(applied, c, False, "not applied: snappyHexMesh's settings here size the whole wall, not single "
                                          "faces; set the size on the whole body, or use the hex core for one face")
             else:
-                wall_m = float(c["size_mm"]) * 1e-3
-                lvl = max(0, int(round(math.log2(base / wall_m)))) if wall_m > 0 else 0
-                s["surface_level"] = [lvl, lvl]
-                _rows(applied, c, True, f"wall cells by surface level {lvl}: the background cell {_mm(base)} halved "
-                                        f"{lvl} times is {_mm(base / 2 ** lvl)} (snappyHexMesh sizes in halvings; the "
-                                        "built size is measured)")
-                self._wall_asked = (applied[-1], wall_m)
+                s[WALL_SET] = float(c["size_mm"]) * 1e-3
+                _rows(applied, c, True, f"wall cells of {_mm(s[WALL_SET])}, on the edges too (the background cell is that "
+                                        "one doubled; the built size is measured)")
+                self._wall_asked = (applied[-1], s[WALL_SET])
         for c in controls:
             if c.get("op") != "layers":
                 continue
@@ -671,11 +761,37 @@ class SnappyCfd(FoamCfd):
                 else:
                     _rows(applied, c, False, "not applied: snappyHexMesh has its balanced and strict quality controls "
                                              f"only (strict: skewness under {_SKEW:g}); the built figures are measured")
-        if "surface_level" not in s:
-            notes.append(f"wall cells: snappyHexMesh's own level from the part (background cell {_mm(base)})")
+        if WALL_SET not in s and not counted:
+            notes.append("wall cells: snappyHexMesh's own level from the part")
         if self.strict_again:
             s["quality"] = "strict"
         return s
+
+
+def _section(T: Any, axis: int) -> tuple[Any, float, float] | None:
+    """(the outline of the part's flat end, its segments (n, 2, 3); the two ends' places on the axis) of a triangle surface
+    that is one section pulled straight along `axis`; None when it is not (its volume is not the end's area times its
+    depth, or its two ends differ)."""
+    import numpy as np
+    from numpy.lib.recfunctions import unstructured_to_structured
+    lo, hi = float(T[..., axis].min()), float(T[..., axis].max())
+    tol = 1e-4 * max(hi - lo, 1e-12)
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) / 2
+    low, high = ((np.abs(T[..., axis] - at) < tol).all(axis=1) for at in (lo, hi))
+    volume = abs(float(np.einsum("ij,ij->i", T.mean(axis=1), N).sum()) / 3)
+    ends = [float(np.abs(N[e, axis]).sum()) for e in (low, high)]
+    if volume <= 0 or any(abs(e * (hi - lo) - volume) > 0.01 * volume for e in ends):
+        return None
+    flat = T[low].copy()
+    flat[..., axis] = lo
+    grid = max(float(np.ptp(T.reshape(-1, 3), axis=0).max()) * 1e-7, 1e-15)
+    keys = np.round(flat / grid).astype(np.int64)
+    names = unstructured_to_structured(keys.reshape(-1, 3))
+    ids = np.unique(names, return_inverse=True)[1].reshape(-1, 3)
+    side = np.concatenate([ids[:, [i, (i + 1) % 3]] for i in range(3)])
+    seg = np.concatenate([flat[:, [i, (i + 1) % 3]] for i in range(3)])
+    _u, first, n = np.unique(np.sort(side, axis=1), axis=0, return_index=True, return_counts=True)
+    return seg[first[n == 1]], lo, hi
 
 
 class CfMeshCfd(FoamCfd):
@@ -685,18 +801,51 @@ class CfMeshCfd(FoamCfd):
     name = "cfmesh"
     makes = "cfMesh: hexahedra inside, polyhedra at the wall"
 
+    def _flat(self, case: Path, controls: list[dict[str, Any]], applied: list[dict[str, Any]], flow: str) -> int | None:
+        """THE 2D FLOW SETTING (engineer/mesh_as): the case's surface as cartesian2DMesh takes it - the part's section, one
+        band along the axis it is pulled along (returned: 0, 1, 2), its two ends off. ValueError when it is no one section."""
+        import numpy as np
+
+        from meshpipeline.cad.stl_io import write_stl_binary
+        from meshpipeline.engineer import mesh_as as MA
+        from meshpipeline.engineer.gmsh_facts import surface_triangles
+        row = next((c for c in reversed(controls) if c.get("op") == "mesh_as"), None)
+        if row is None:
+            return None
+        if row.get("as") != MA.FLOW_2D:
+            _rows(applied, row, True, "3D")
+            return None
+        T = np.asarray(surface_triangles(case / SURFACE), float)
+        found = {i: got for i in (2, 1, 0) if (got := _section(T, i)) is not None}
+        across = [i for i in found if "xyz"[i] not in flow]
+        if not across:
+            raise ValueError(f"the flow runs along {flow}, the way the part is pulled: a 2D flow crosses its section, so set "
+                             "the flow direction across it or mesh it 3D" if found else
+                             "a 2D flow needs the part as one section pulled straight along x, y or z; this part's section "
+                             "changes along each")
+        axis = across[0]
+        rims, lo, hi = found[axis]
+        a, b = rims[:, 0], rims[:, 1]
+        up = np.eye(3)[axis] * (hi - lo)
+        write_stl_binary(case / SURFACE, np.concatenate([np.stack([a, b, b + up], 1), np.stack([a, b + up, a + up], 1)]))
+        _rows(applied, row, True, f"2D, one cell deep: the part's section across {'xyz'[axis]}, {(hi - lo) * 1e3:.4g} mm deep, "
+                                  "its front and back one `empty` patch")
+        return axis
+
     fixer: Any = CFMESH
 
     def _configure(self, run_dir, case, job, controls, applied, notes):
         """Opus's fix "cells" is a size in the fluid round the places, which cfMesh takes as one of its own regions."""
-        from meshpipeline.engineer.surface_fix import cell_spheres
+        from meshpipeline.engineer.surface_fix import cells_where
         ids = set()
         for c in self._fixes:
             if c.get("how") == "cells":
-                balls, size = cell_spheres(run_dir, c)
-                controls = [*controls, {"id": c.get("id"), "op": "size", "size_mm": size, "where": [{"sphere": b} for b in balls]}]
+                where, size = cells_where(run_dir, c)
+                controls = [*controls, {"id": c.get("id"), "op": "size", "size_mm": size, "where": where}]
                 ids.add(c.get("id"))
         got = super()._configure(run_dir, case, job, controls, applied, notes)
+        from meshpipeline.engines.cfmesh.native import build_to_ceiling
+        build_to_ceiling(case)
         for r in applied:
             if r.get("id") in ids:
                 r["op"] = FIX
@@ -705,7 +854,7 @@ class CfMeshCfd(FoamCfd):
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
         r = super().build(run_dir, build_id, controls, stall_s=stall_s)
-        if not self.spots:
+        if not self.spots or r.error.startswith(CLASH):
             return r
         from meshpipeline.engineer import surface_fix as SF
         from meshpipeline.engines.bodyfit.internal import FLUID_BOUNDARY
@@ -718,7 +867,7 @@ class CfMeshCfd(FoamCfd):
                           surface=out / "case" / (FLUID_BOUNDARY if getattr(self, "flow", "") == "internal" else SURFACE))
 
     def strategy(self, controls, scene, analysis, applied, notes):
-        s: dict[str, Any] = {}
+        s: dict[str, Any] = _wake_of(controls)
         features: list[dict[str, Any]] = []
         self._wall_row: tuple[dict[str, Any], float] | None = None
         for c in controls:
@@ -744,10 +893,11 @@ class CfMeshCfd(FoamCfd):
         if features:
             s["features"] = features
         count = next((c for c in reversed(controls) if c.get("op") == "count_target" and c.get("elements")), None)
+        self._count_asked = None
         if count is not None:
             s["_cells"] = int(float(count["elements"]))
-            _rows(applied, count, True, f"cfMesh's plan is held to about {s['_cells']:,} cells (its own estimate; the "
-                                        "built count is measured)")
+            _rows(applied, count, True, "it sets every size nobody set")
+            self._count_asked = (count, applied[-1], features)
         for c in controls:
             if c.get("op") != "layers":
                 continue
@@ -783,6 +933,28 @@ class CfMeshCfd(FoamCfd):
         if "wall_cell" not in s:
             notes.append("wall cells: cfMesh's own size from the part's wetted area and the cells it may spend")
         return s
+
+    #: the count in force: its command, its row, the regions with a size of their own
+    _count_asked: tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]] | None = None
+
+    def count_clash(self, case):
+        from meshpipeline.engines.cfmesh import count_drive as CD
+        from meshpipeline.engines.count_aim import quote_of
+        if self._count_asked is None:
+            return ""
+        c, _row, regions = self._count_asked
+        return CD.count_set(case, int(float(c["elements"])), quote=quote_of(c), regions=regions)
+
+    def as_meshed(self, case, got):
+        from meshpipeline.engines.cfmesh import budgets as B
+        drive = B.read_record(case).get("count_drive") or {}
+        if not drive.get("tries") or not got.get("wall_cell_size"):
+            return got
+        wall = float(got["wall_cell_size"]) * float(drive["factor"])
+        if self._count_asked is not None:
+            self._count_asked[1]["note"] = (f"wall cells of {_mm(wall)}, the size this count comes to here; cfMesh's own first "
+                                            "counts: " + ", ".join(f"{int(t['cells']):,}" for t in drive["tries"]))
+        return {**got, "wall_cell_size": wall}
 
     def configured_rows(self, got: dict[str, Any], applied: list[dict[str, Any]]) -> None:
         """The commanded wall cell's row says the wall cell cfMesh's case was written with, when that is not the one
@@ -952,12 +1124,7 @@ class SnappyInside(_Inside, SnappyCfd):
         s: dict[str, Any] = {"max_cells": _cell_limit(), "quality": "balanced", "n_layers": R.INTERNAL_LAYERS,
                              "expansion": R.INTERNAL_EXPANSION, "last_layer_rel": R.INTERNAL_LAST_LAYER_REL}
         sized = False
-        for c in controls:
-            if c.get("op") == "count_target" and c.get("elements"):
-                s["max_cells"] = int(float(c["elements"]))
-                _rows(applied, c, True, f"snappyHexMesh may make at most {s['max_cells']:,} cells (maxGlobalCells: it "
-                                        "stops refining there); the wall cell sets how fine it is - the built count "
-                                        "is measured")
+        counted = self._count(controls, applied, s)
         boxes: list[tuple[dict[str, Any], float, list, list, str]] = []
         for c in controls:
             if c.get("op") != "size" or not c.get("size_mm"):
@@ -976,19 +1143,19 @@ class SnappyInside(_Inside, SnappyCfd):
                 _rows(applied, c, False, "not applied: snappyHexMesh's settings here size the whole wall, not single "
                                          "faces; set the size on the whole wall, or use the hex core for one face")
             else:
-                wall_m, sized = size, True
+                wall_m, s[R.WALL_SET], sized = size, size, True
                 _rows(applied, c, True, f"wall cells of {_mm(size)} in a band along the wall, twice that beyond it "
-                                        "(snappyHexMesh sizes in halvings; the built size is measured)")
-        if not sized:
+                                        "(the built size is measured)")
+                self._wall_asked = (applied[-1], size)
+        if not sized and not counted:
             notes.append(f"wall cells: snappyHexMesh's own size inside a part, {_mm(wall_m)} (the inlet's "
                          f"{_mm(bore)} bore over {R.INTERNAL_CELLS_ACROSS}, halved along the wall)")
         s["wall_m"] = wall_m
         thin = []
         for c, size, lo, hi, what in boxes:
-            bump = max(1, int(round(math.log2(max(2.0 * wall_m / size, 1.0)))))
-            thin.append({"min": lo, "max": hi, "level_bump": bump})
-            _rows(applied, c, True, f"cells of about {_mm(2.0 * wall_m / 2 ** bump)} in {what} (snappyHexMesh refines "
-                                    f"{bump} level(s) past the wall's there; the built size is measured)")
+            thin.append({"min": lo, "max": hi, "size_m": size})
+            _rows(applied, c, True, f"cells of {_mm(size)} in {what}, or the halving of the wall's just under it (the built "
+                                    "size is measured)")
         s["boxes"] = thin
         for c in controls:
             if c.get("op") != "layers":
@@ -1031,20 +1198,17 @@ class SnappyInside(_Inside, SnappyCfd):
         from meshpipeline.engines.bodyfit.internal_plan import hydraulic_diameter
         from meshpipeline.engines.snappy import snappy_runner as R
         prep = R.prepare_surface_internal(case, surfaces_src=srcs)
-        level = R.INTERNAL_SURFACE_LEVEL
-        planned = 2.0 * float(strategy["wall_m"])          # the wall's level; the band along it is one finer
         sizes = {n: hydraulic_diameter(float(o.get("flow_area") or o.get("area") or 0.0))
                  for n, o in (rec.get("openings") or {}).items()
                  if isinstance(o, dict) and float(o.get("flow_area") or o.get("area") or 0.0) > 0.0}
-        summary = R.render_internal_case(
-            case, names=prep["names"], features=prep["features"], wall_key=wall,
-            interior_point=rec["interior_point"], bbox_min=rec["bbox_min"], bbox_max=rec["bbox_max"],
-            base_cell=planned * 2 ** level, surface_level=level, feature_level=level + 1,
-            n_layers=int(strategy["n_layers"]), last_layer_rel=float(strategy["last_layer_rel"]),
-            max_cells=int(strategy["max_cells"]), quality=str(strategy["quality"]), port_sizes=sizes,
-            thin_regions=list(strategy.get("boxes") or []), expansion_ratio=float(strategy["expansion"]),
-            first_layer_m=strategy.get("first_layer_m"), stack_m=strategy.get("stack_m"))
-        return {"success": True, **summary}
+        fluid = R.fluid_size(case, prep["names"], wall)
+        return R.configure_internal(case, strategy, {
+            "names": prep["names"], "features": prep["features"], "wall_key": wall, "fluid": fluid,
+            "interior_point": rec["interior_point"], "bbox_min": rec["bbox_min"], "bbox_max": rec["bbox_max"],
+            "n_layers": int(strategy["n_layers"]), "last_layer_rel": float(strategy["last_layer_rel"]),
+            "max_cells": int(strategy["max_cells"]), "quality": str(strategy["quality"]), "port_sizes": sizes,
+            "thin_regions": list(strategy.get("boxes") or []), "expansion_ratio": float(strategy["expansion"]),
+            "first_layer_m": strategy.get("first_layer_m"), "stack_m": strategy.get("stack_m")})
 
 
 class CfMeshInside(_Inside, CfMeshCfd):
@@ -1062,8 +1226,9 @@ class CfMeshInside(_Inside, CfMeshCfd):
                                       "chosen faces only (count 0 for none)"}
 
     def inside_strategy(self, controls, scene, rec, applied, notes) -> dict[str, Any]:
-        s = self.strategy([c for c in controls if c.get("op") != "layers" or _whole_wall(c.get("where"), scene)],
-                          scene, {}, applied, notes)
+        # (there is no air round a part the fluid is inside of: the far field's cells are not set here)
+        s = self.strategy([c for c in controls if c.get("op") != "domain" and (
+            c.get("op") != "layers" or _whole_wall(c.get("where"), scene))], scene, {}, applied, notes)
         for c in controls:
             if c.get("op") == "layers" and not _whole_wall(c.get("where"), scene):
                 _rows(applied, c, False, "inside a part the layers grow on the whole wetted wall, not on chosen faces "
@@ -1073,6 +1238,7 @@ class CfMeshInside(_Inside, CfMeshCfd):
     def write_inside(self, case, rec, wall, srcs, strategy) -> dict[str, Any]:
         from meshpipeline.cad.internal_surface import bound_patches
         from meshpipeline.engines.cfmesh import cfmesh_runner as C
+        from meshpipeline.engines.cfmesh.native import build_to_ceiling
         from meshpipeline.engines.region_check import record_port_openings, trusted_declaration
         from meshpipeline.engines.workspace_facts import contract_patches, contract_wall_patch
         decl = bound_patches(case, [p for p in self.state.get("intake_patches") or [] if isinstance(p, dict)])
@@ -1080,10 +1246,12 @@ class CfMeshInside(_Inside, CfMeshCfd):
         sizing = trusted_declaration(decl, record_port_openings(case, rec.get("openings"), bore=bore,
                                                                 intake_patches=decl))
         cells = int(strategy.pop("_cells", 0) or 0) or _cell_limit()
-        return C.configure_staged(case, t=rec, srcs=srcs, wall_key=wall, declaration=decl,
-                                  sizing_declaration=sizing, strategy=strategy,
-                                  wall_patch=contract_wall_patch(case) or wall,
-                                  contract_patches=contract_patches(case), args={}, cell_budget=cells)
+        got = C.configure_staged(case, t=rec, srcs=srcs, wall_key=wall, declaration=decl,
+                                 sizing_declaration=sizing, strategy=strategy,
+                                 wall_patch=contract_wall_patch(case) or wall,
+                                 contract_patches=contract_patches(case), args={}, cell_budget=cells)
+        build_to_ceiling(case)
+        return got
 
 
 def _cell_limit() -> int:
@@ -1111,6 +1279,66 @@ def _layers_built(out: Path, q: dict[str, Any], walls: list[str]) -> float | Non
     return float(got) if got is not None else (float(q["layers_mean"]) if q.get("layers_mean") is not None else None)
 
 
+def _flat_layers(ws: Path, walls: list[str], strategy: dict[str, Any], axis: int) -> dict[str, Any] | None:
+    """The layers of a 2D mesh as built, walked out from every wall edge through the cells stacked on it: the mean number
+    of the layers asked that are there (a cell no taller than twice its planned height), the share of the wall with all of
+    them, and the first cell's height. None when no layers were asked or the mesh has no front face to read."""
+    import numpy as np
+
+    from meshpipeline.engines.bodyfit.polymesh_surface import read_boundary_faces, read_boundary_patches, read_points
+    from meshpipeline.engines.cfmesh.cfmesh_runner import DEFAULT_LAYER_GROWTH
+    want = int(strategy.get("n_layers") or 0)
+    pm = ws / "constant" / "polyMesh"
+    patches = read_boundary_patches(pm)
+    front = next((p for p in patches if str(p.get("type") or "") == "empty"), None)
+    if not want or front is None:
+        return None
+    P = np.asarray(read_points(pm), float)
+    mid = (P[:, axis].min() + P[:, axis].max()) / 2
+    cells = [f for f in read_boundary_faces(pm, front["start_face"], front["n_faces"]) if P[f[0], axis] < mid]
+    of: dict[tuple[int, int], list[int]] = {}
+    for i, f in enumerate(cells):
+        for a, b in zip(f, [*f[1:], f[0]], strict=True):
+            of.setdefault((min(a, b), max(a, b)), []).append(i)
+    first, growth = strategy.get("first_layer_thickness"), float(strategy.get("thickness_ratio") or DEFAULT_LAYER_GROWTH)
+    counts, heights = [], []
+    for p in patches:
+        if p["name"] not in walls:
+            continue
+        for f in read_boundary_faces(pm, p["start_face"], p["n_faces"]):
+            e = tuple(sorted(n for n in f if P[n, axis] < mid))
+            seen, n = -1, 0
+            while n < want and len(e) == 2:
+                nxt = [c for c in of.get(e, []) if c != seen]
+                if not nxt or len(cells[nxt[0]]) != 4:
+                    break
+                quad = cells[nxt[0]]
+                far = tuple(sorted(set(quad) - set(e)))
+                tall = float(np.linalg.norm(P[list(e)].mean(0) - P[list(far)].mean(0)))
+                if n == 0:
+                    heights.append(tall)
+                if tall > 2 * float(first or heights[-1]) * growth ** n:
+                    break
+                seen, e, n = nxt[0], far, n + 1
+            counts.append(n)
+    if not counts:
+        return None
+    return {"layers": round(float(np.mean(counts)), 2), "asked": want,
+            "wall_with_all_pct": round(100 * float(np.mean(np.array(counts) == want)), 1),
+            **({"first_mm": round(float(np.median(heights)) * 1e3, 5)} if heights else {})}
+
+
+def finer_asked(job: dict[str, Any], scene: dict[str, Any]) -> list[dict[str, Any]]:
+    """The places this build's commands size finer than the wall (engineer/asked_places), growing back at the growth set."""
+    from meshpipeline.engineer import asked_places as AP
+    from meshpipeline.engines.fea_engineer import build_growth
+    controls = list(job.get("controls") or [])
+    return AP.finer(controls, scene, build_growth(controls) - 1.0, wall=True)
+def _layers_asked(job: dict[str, Any]) -> int:
+    """The layers the whole wall was asked (0: none)."""
+    return max((int(float(c.get("count") or 0)) for c in job.get("controls") or [] if c.get("op") == "layers"), default=0)
+
+
 def _measure(job: dict[str, Any]) -> None:
     import numpy as np
 
@@ -1134,7 +1362,9 @@ def _measure(job: dict[str, Any]) -> None:
         q = json.loads((ws / "mesh_quality.json").read_text())
         patches = read_boundary_patches(ws / "constant" / "polyMesh")
         walls = [p["name"] for p in patches if str(p.get("type") or "") == "wall"] or [str(plan.get("wall") or "wall")]
-        facts, arrays = _wall_facts(ws, scene, scene_path.with_suffix(".npz"), walls)
+        flat = plan.get("flat")
+        facts, arrays = _wall_facts(ws, scene, scene_path.with_suffix(".npz"), walls, flat=flat)
+        facts["finer"] = finer_asked(job, scene)
         kinds = {k: int(q[k]) for k in ("hexahedra", "prisms", "pyramids", "tetrahedra", "polyhedra") if q.get(k)}
         facts.update(kinds=kinds, elements=int(q.get("cells") or sum(kinds.values())), nodes=None, order=1,
                      engine=engine)
@@ -1143,13 +1373,16 @@ def _measure(job: dict[str, Any]) -> None:
                             "max_non_ortho": q.get("max_non_ortho"), "max_skewness": q.get("max_skewness"),
                             "mesh_ok": bool(q.get("mesh_ok")), **_checkmesh_failed(ws / "log.checkMesh")}
         built = _layers_built(out, q, walls)
+        if flat is not None and (stack := _flat_layers(ws, walls, plan.get("strategy") or {}, int(flat))):
+            built = stack.pop("layers")
+            facts["wall_layers"] = stack
         if built is not None:
             facts["layers"] = {"all": built, **{p["id"]: built for p in scene["parts"]},
                                **{f["id"]: built for f in scene["faces"]}}
         from meshpipeline.engineer.routes.built_sizes import onto
         onto(facts, result["applied"], case=ws, q=q, plan=plan, controls=list(job.get("controls") or []),
-             scene_npz=scene_path.with_suffix(".npz"))
-        facts["cfd"] = {"engine": engine, "patches": [p["name"] for p in patches],
+             scene_npz=scene_path.with_suffix(".npz"), arrays=arrays)
+        facts["cfd"] = {"engine": engine, **({} if flat is None else {"model": f"2D, one cell deep along {'xyz'[int(flat)]}"}), "patches": [p["name"] for p in patches],
                         "layer_coverage_pct": q.get("layer_coverage_pct")}
         if plan.get("flow") == "internal":
             # through a part: each opening as the delivered patch is, and the fluid the staging found
@@ -1159,6 +1392,12 @@ def _measure(job: dict[str, Any]) -> None:
         else:
             dmin, dmax = plan.get("domain_min") or [], plan.get("domain_max") or []
             facts["cfd"]["box_mm"] = [round(float(v) * 1e3, 3) for v in [*dmin, *dmax]]
+        if foam_spot.of(list(job.get("controls") or [])):
+            try:
+                foam_spot.on_mesh(out, list(job.get("controls") or []), result["applied"], walls,
+                                  foam_spot.wall_cell_mm(plan.get("configured") or {}) or 0.0, _layers_asked(job))
+            except Exception as exc:  # noqa: BLE001 - said on its own; the mesh stands without it
+                result["notes"].append(f"what the fix did on the mesh could not be measured ({type(exc).__name__}: {exc})"[:300])
         facts["downloads"] = downloads(ws)
         np.savez_compressed(out / "mesh_facts.npz", **arrays)
         write_json(out / "mesh_facts.json", facts)

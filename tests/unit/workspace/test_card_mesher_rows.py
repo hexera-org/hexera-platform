@@ -118,15 +118,6 @@ def test_the_layers_set_last_are_the_ones_a_whole_wall_mesher_lays():
     assert "Layers on F12" in new["left_out"]
 
 
-def test_the_shell_mesher_and_back():
-    solid = _form("gmsh", "", [FULL[0], FULL[3]], "fea")
-    shell, said, _ops = _save(solid, _set("mesher", "shell"))
-    assert _ids(shell) == ["mesher"] and "takes your words" in shell["left_out"] and "takes your words" in said[0]
-    assert shell["outputs"] == [] and shell["limit_choices"] == []
-    back, _said, _ops = _save(shell, _set("mesher", "gmsh"))
-    assert _ids(back) == _ids(solid) and back["left_out"] == "" and back["outputs"]
-
-
 # ---------------------------------------------------------------------------------- one of a size and a count
 @pytest.mark.parametrize("mesher", ST.MESHERS, ids=lambda m: "-".join(m).strip("-"))
 def test_on_every_mesher_one_of_a_base_size_and_a_count_is_on_the_card(mesher):

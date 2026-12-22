@@ -124,8 +124,16 @@ def _convert(ws: Path, *, bashrc: str, timeout: float) -> tuple[bool, str]:
     pm = ws / "constant" / "polyMesh"
     missing = [f for f in _POLYMESH if not (pm / f).is_file() or (pm / f).stat().st_size == 0]
     if proc.returncode != 0 or missing:
-        return False, f"gmshToFoam rc {proc.returncode}, missing {missing}"
+        return False, f"gmshToFoam rc {proc.returncode}, missing {missing}" + _foam_said(ws / "log.gmshToFoam")
     return True, ""
+
+
+def _foam_said(log: Path) -> str:
+    """What OpenFOAM stopped on, in its own words (the lines after FOAM FATAL ...), '' when it says none."""
+    lines = [line.strip() for line in log.read_text(errors="replace").splitlines()]
+    at = next((i for i, line in enumerate(lines) if "FOAM FATAL" in line), None)
+    said = [line for line in lines[at + 1:at + 6] if line] if at is not None else []
+    return f": {said[0][:300]}" if said else ""
 
 
 def _measure(ws: Path, *, bashrc: str, walls: list[str], layers: int, timing: dict) -> dict:

@@ -112,6 +112,8 @@ def said_of(form):
 @pytest.mark.parametrize("mesher", MESHERS, ids=lambda m: f"{m[0]}-{m[2] or m[1]}")
 def test_every_thing_a_command_sets_is_on_the_card_or_said_not_to_be_used(mesher, op):
     command = filled(op)
+    if op == "mesh_as":
+        command["as"] = "thin_sheet" if mesher[1] == "fea" else "flow_2d"       # (a solid is what every mesher makes)
     base = [{"op": "size", "where": ["all"], "size_mm": 3.0}] if op != "count_target" else []
     form = form_of([*base, command], mesher)
     keys, opened = said_of(form)
@@ -135,6 +137,14 @@ def test_every_thing_a_command_sets_is_on_the_card_or_said_not_to_be_used(mesher
     # and where it goes: the line's own places, or the row's
     if op in opened and op not in ("joints", "group"):
         assert all(i["place"] for i in lines(form)[op]["items"]) or not any(k in command for k in CD.PLACES), lines(form)[op]
+
+
+def test_a_thickness_set_beside_a_solid_is_said_not_to_be_used_and_one_only_measured_is_not():
+    walls = {**FACTS, "faces": [{"id": "F1", "parts": ["P1"], "thickness_mm": 2.0, "area_mm2": 9.0}]}
+    for given, said in (({"thickness_mm": 2.5}, True), ({}, False)):
+        s = Record([{"op": "mesh_as", "where": ["all"], "as": "solid", **given}]).s
+        form = CF.plan_form(s, purpose="fea", facts=walls, flow="")
+        assert ("hickness" in form["left_out"]) is said and "mesh_as.thickness" not in said_of(form)[0], form["left_out"]
 
 
 def test_a_command_no_tool_makes_and_one_from_a_tool_yet_to_come_are_on_the_card(monkeypatch):
@@ -324,9 +334,9 @@ def test_one_part_alone_says_nothing_of_joints():
 def test_a_line_the_next_mesher_does_not_use_is_said_and_comes_back():
     form = form_of([{"op": "graded_size", "from": ["F1"], "near_mm": 0.5, "far_mm": 3.0, "over_mm": 10.0},
                     {"op": "layers", "where": ["all"], "count": 5, "builder": "cell_by_cell"}], ("bodyfit", "cfd", "external"))
-    assert list(lines(form)) == ["graded_size", "layers"]
+    assert list(lines(form)) == ["graded_size", "layers", "domain"]
     other, _said, _ops = CF.edit_form(form, [{"op": "set", "key": "mesher", "value": "snappy"}], kind="plan")
-    assert other["details"] == [] and "Fine zones on F1" in other["left_out"] and "Layers method" in other["left_out"]
+    assert [d["id"] for d in other["details"]] == ["domain"] and "Fine zones on F1" in other["left_out"] and "Layers method" in other["left_out"]
     back, _said, _ops = CF.edit_form(other, [{"op": "set", "key": "mesher", "value": "bodyfit"}], kind="plan")
     assert back["details"] == form["details"] and back["left_out"] == ""
 

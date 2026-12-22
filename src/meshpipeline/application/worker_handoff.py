@@ -88,7 +88,7 @@ async def _wait_until_given_up(poll_seconds: float) -> str:
         if drain_requested():
             return ""
         if mesh_execution.watched():
-            why = await asyncio.to_thread(mesh_execution.abandonment_reason)
+            why = await asyncio.to_thread(mesh_execution.job_given_up)
             if why:
                 return "" if drain_requested() else why
         await _pause(poll_seconds)

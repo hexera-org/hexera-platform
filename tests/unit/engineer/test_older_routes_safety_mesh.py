@@ -176,14 +176,16 @@ def test_a_turn_ended_on_a_rail_is_told_in_opus_own_words(tmp_path):
 
 
 @gmsh_needed
-def test_an_ending_with_a_number_not_in_the_record_is_not_sent(tmp_path):
+def test_an_ending_with_a_number_not_in_the_record_is_asked_about_and_what_is_measured_is_said_beside_it(tmp_path):
     eng = Recorded([_plan_and_build(6.0), reply(text="a"), reply(text="b"), reply(text="c"),
-                    reply(("report", {"message": "Delivered 123,456 elements, all reviewed."}))])
+                    reply(("report", {"message": "Delivered 123,456 elements, all reviewed."})),
+                    reply(("report", {"message": "I put a plain mesh on your blocks."}))])
     s, _route = _fea(tmp_path, eng)
     out = asyncio.run(s.turn("blocks about 6 mm"))
     said = " ".join(out.messages)
-    assert "123,456" not in said and "all reviewed" not in said
-    assert s.s["turns"][-1]["ending_by"] == "code" and "it was not reviewed" in said
+    assert "123,456 is not in the record" in eng.requests[-1][0][-1]["content"]
+    assert said.count("I put a plain mesh on your blocks.") == 1 and "123,456" not in said
+    assert s.s["turns"][-1]["ending_by"] == "engineer" and "not reviewed" in said
 
 
 @gmsh_needed

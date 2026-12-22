@@ -199,7 +199,7 @@ def test_the_run_is_placed_through_the_entry_only_when_on(monkeypatch):
     assert SAF.placed(argv) is None
     monkeypatch.setenv("SHELL_AI_FIX", "on")
     assert SAF.placed(argv) == ["python", "-m", SAF.ENTRY, "meshpipeline.engines.shell_run", "ws", "step"]
-    assert SAF.placed(["python", "-m", "meshpipeline.engines.body_run", "ws"]) is None
+    assert SAF.placed(["python", "-m", "meshpipeline.engines.fea_driver", "ws"]) is None
 
 
 def test_the_hand_over_and_the_loops_own_time(monkeypatch, tmp_path):

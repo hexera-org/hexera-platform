@@ -25,11 +25,11 @@ def _session(**over):
     # every 3D flow is Opus's from the upload)
     base = {
         "id": "00000000-0000-4000-8000-000000000000",
-        "messages": [*KP.opus_off_2d([{"role": "user", "content": "2D external aero NACA0012 section, cfMesh, 20 chords"}],
+        "messages": [*KP.opus_off([{"role": "user", "content": "2D external aero NACA0012 section, cfMesh, 20 chords"}],
                                      "external_cfd"),
                      {"role": "assistant", "content": ap.PROCEED_ASK},
                      {"role": "user", "content": "yes, proceed"}],
-        "geometry_source": KP.step_upload("naca0012.step"), "request_txt": _REQ, "review_brief_txt": _BRIEF,
+        "geometry_source": KP.step_upload("naca0012.ecxml"), "request_txt": _REQ, "review_brief_txt": _BRIEF,
         "domain": "naca external aero", "mesh_engine": "cfmesh", "engine_params": {},
         "intake_patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"},
                            {"name": "frontAndBack", "type": "empty"}],

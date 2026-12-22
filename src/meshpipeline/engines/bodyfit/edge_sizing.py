@@ -500,11 +500,23 @@ def edge_cells_on(gmsh, rows: list[dict], *, probe: int = 64) -> dict:
             "edge_segment_max": round(max(seg), 6)}
 
 
+def told(wall_mm: float | None = None) -> dict[str, object]:
+    """WHAT THE SHARP EDGES GET, for whoever plans (external fan, 22 Dec: "about 6.25 mm wall cells" on the card, 1.5 mm built
+    on most of a wall of blades, whose edges took a quarter of it unasked)."""
+    asked = f"{1.0 / EDGE_DIV:g} of the wall cell" + (f" ({float(wall_mm) / EDGE_DIV:.4g} mm)" if wall_mm else "")
+    return {"of_the_wall_cell": 1.0,
+            "rule": "the wall cell holds along the sharp edges too, set by you (set_size, all) or the mesher's own. Only an edge "
+                    "thinner than two wall cells (two cells across it) and a curved face go finer, for their own shape, in a band "
+                    f"that grows back from there. set_automatic_refinement on for sharp_edges puts {asked} along every sharp "
+                    "edge, where the flow separates or loads peak at them: on a part of narrow blades or fins those bands are most "
+                    "of the wall, so put that size on the card too"}
+
+
 def finest_edge(rec: dict | None) -> float | None:
     """The smallest edge cell the record's fields ask (None when no edge was sized)."""
     g = [float(x["edge_cell"]) for x in ((rec or {}).get("groups") or [])]
     return min(g) if g else None
 
 
-__all__ = ["SHARED_RETRIES", "clear_fields", "retry_rows", "shared_edge_curves", "finest_edge", "short_curve_rows", "short_fields", "EDGE_DIV", "EDGE_RATE", "EDGE_FLOOR_DIV", "RULE", "SHARP_DEG", "edge_cells_on", "edge_fields", "edge_size",
+__all__ = ["SHARED_RETRIES", "clear_fields", "told", "retry_rows", "shared_edge_curves", "finest_edge", "short_curve_rows", "short_fields", "EDGE_DIV", "EDGE_RATE", "EDGE_FLOOR_DIV", "RULE", "SHARP_DEG", "edge_cells_on", "edge_fields", "edge_size",
            "extra_triangles", "set_background", "sharp_curves", "sharp_length"]

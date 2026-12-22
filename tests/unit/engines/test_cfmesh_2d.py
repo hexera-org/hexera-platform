@@ -71,13 +71,14 @@ def test_2d_merge_targets_the_contracted_empty_patch(tmp_path, monkeypatch):
     assert "bottomEmptyFaces topEmptyFaces" in cp
 
 
-def test_2d_requires_exactly_one_empty_patch(tmp_path, monkeypatch):
+def test_a_2d_case_has_one_front_and_back_its_own_when_none_is_named_and_never_two(tmp_path, monkeypatch):
+    from meshpipeline.engines.declared_boundary import DEFAULT_EMPTY
     no_empty = [p for p in _CONTRACT if p["type"] != "empty"]
-    out = _configure(tmp_path, monkeypatch, contract=no_empty)
-    assert not out.get("success") and "empty" in out["error"]
+    assert _configure(tmp_path, monkeypatch, contract=no_empty).get("success")
+    assert DEFAULT_EMPTY in "".join(p.read_text() for p in (tmp_path / "system").iterdir() if p.is_file())
     two = _CONTRACT + [{"name": "alsoEmpty", "type": "empty"}]
     out = _configure(tmp_path, monkeypatch, contract=two)
-    assert not out.get("success") and "EXACTLY ONE" in out["error"]
+    assert not out.get("success") and "Name one" in out["error"]
 
 
 def test_2d_rejects_a_flat_profile_needs_a_ribbon(tmp_path, monkeypatch):

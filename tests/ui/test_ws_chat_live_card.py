@@ -422,6 +422,49 @@ def test_a_family_card_shows_its_range_and_says_to_ask_opus(chat):
     _shot(chat, "card_family")
 
 
+def _family_with_builds():
+    """A family round a part as the server sends its card: what every mesh has, and what each has of its own."""
+    from meshpipeline.application import card_builds as CB
+    size = {"op": "size", "where": ["all"], "size_mm": 10}
+    rest = [{"op": "flow", "direction": "+y"}, {"op": "layers", "where": ["all"], "count": 8, "first_height_mm": 0.05, "growth": 1.2},
+            {"op": "graded_size", "from": ["F3"], "near_mm": 2, "far_mm": 10, "over_mm": 40}, {"op": "volume_mesher", "algorithm": "hxt"}]
+    of = {"s": {"engine": "bodyfit"}, "purpose": "cfd", "facts": None, "flow": "external"}
+    form = CF.family_form({"set": "Tube v1", "size_mm": 10, "plan": [{"scale": 1.4}, {"scale": 1.0}, {"scale": 0.7143}]}, of=of, builds=[
+        (n, [{**size, "size_mm": round(10 * k, 3)}, *rest]) for n, k in (("Coarse", 1.4), ("Medium", 1.0), ("Fine", 0.7143))])
+    far = [{**CF._setting(k, v, editable=True, unit="body lengths"), "lengths_mm": {"x": 60.0, "y": 60.0, "z": 60.0}}
+           for k, v in (("domain.upstream", 10), ("domain.downstream", 20))]
+    page = CF.page_form(CB.page(form, far))
+    return {**FAMILY_FORM, "form": {**page, "revision": FAMILY_FORM["revision"]}}
+
+
+def test_a_family_s_card_says_what_every_mesh_has_and_what_each_has_in_closed_lines(chat):
+    card = _family_with_builds()
+    _server(chat, "(kind) => [500, {}]", card)
+    got = chat.evaluate(READ)
+    assert got["sections"] == ["Variables", "Settings", "Details"] and got["fields"] == 0, got
+    heads = "[...document.querySelectorAll('#live-card .lc-more')].map((e) => [e.dataset.more, e.getAttribute('aria-expanded')])"
+    assert chat.evaluate(heads) == [["every", "false"], ["graded_size", "false"], ["domain", "false"], ["each", "false"]]
+    _shot(chat, "card_family_closed")
+    for line in ("every", "each"):
+        _click(chat, f"#live-card [data-more='{line}']")
+    chat.wait_for("document.querySelectorAll('#live-card .lc-more[aria-expanded=true]').length === 2", what="the lines to open")
+    text = chat.evaluate("document.querySelector('#live-card .lc-body').innerText.replace(/\\s+/g, ' ')")
+    for words in ("+y", "10 body lengths = 600 mm", "20 body lengths = 1200 mm", "14 mm", "7.143 mm", "Coarse", "Fine",
+                  "does not use: Volume mesher"):
+        assert words in text, (words, text)
+    got = chat.evaluate(READ)
+    assert got["fields"] == 0 and not got["off"] and not got["save"], "its rows are read, and changed through Opus"
+    _shot(chat, "card_family_open")
+
+
+def test_a_study_s_limits_are_read_on_its_card(chat):
+    form = CF.study_form({"name": "Base size", "limits": [{"field": "cells", "op": "<=", "value": 30000}],
+                          "vary": [{"field": "base_size_mm", "from": 3, "to": 6}]})
+    _server(chat, "(kind) => [500, {}]", _card("study", "Study · Base size", form={**CF.page_form(form), "revision": 1}))
+    assert chat.evaluate("document.querySelectorAll('#live-card .lc-rls input').length") == 0, "a field no Save takes"
+    assert "30,000" in chat.evaluate("document.querySelector('#live-card .lc-rls').textContent")
+
+
 def test_the_repair_choice_is_a_row_saved_with_the_card(chat):
     card = {**FORM, "repair": {"choice": "direct", "suggested": True, "why": "12 open edges and 3 gaps were found.",
                                "locked": False}}

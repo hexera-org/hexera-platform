@@ -17,7 +17,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 from tests._geometry_support import source_ref, source_row
+from tests.unit.agents.intake.kept_part import step_upload
 from tests.unit.application.test_change_request import _mark, _plate
+from tests.unit.said_route import said_route
 
 import meshpipeline.api.v1.simulation as SIM
 from meshpipeline.agents.intake import approval as ap
@@ -25,7 +27,7 @@ from meshpipeline.agents.intake import change_reply
 from meshpipeline.api.schemas.job import DisputeIn, DisputeOut
 from meshpipeline.api.v1 import chat
 from meshpipeline.application import change_request as CR
-from meshpipeline.application import dispute_operation, face_pick, shell_check
+from meshpipeline.application import dispute_operation, face_pick
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import mark_asks as MA
 from meshpipeline.application import purpose_map as pm
@@ -37,7 +39,7 @@ SID = uuid.UUID("33333333-3333-4333-8333-333333333333")
 PARENT = uuid.UUID("aaaabbbb-1111-4111-b111-aaaaaaaaaaaa")
 STEP = source_ref(owner_id=OWNER, filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
 #: the words, with the route Opus's set_route kept on them (no word pattern reads them: decision 3)
-FEA_WORDS = pm.with_route_set([{"role": "user", "content": "Structural FEA of this bracket, a solid mesh"}], "fea")
+FEA_WORDS = said_route([{"role": "user", "content": "Structural FEA of this bracket, a solid mesh"}], "fea")
 WORDS = "this hole looks too coarse to me, sort it out"
 
 
@@ -75,9 +77,7 @@ def opus(monkeypatch):
     """An FEA solid whose run finished, Opus's from the upload on; the older path's word rules and reviewer run
     refused, and the one Opus path recorded."""
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
-    monkeypatch.setattr(pm, "solid_fea", lambda r, m: r.route == pm.ROUTE_FEA)
     shape = SimpleNamespace(mesh_as="solid")
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: shape.mesh_as)
     got = SimpleNamespace(session=_session(), shape=shape, kept=[],
                           asked=AsyncMock(return_value=SimpleNamespace(reply="", engineer_reply="k1")))
     monkeypatch.setattr(SIM, "get_db", _fake_db)
@@ -195,26 +195,10 @@ def _shell_parent() -> SimpleNamespace:
     return p
 
 
-async def test_a_shell_part_keeps_the_older_path(opus, monkeypatch):
-    opus.shape.mesh_as = "shell"
-    monkeypatch.setattr(SIM.svc, "get_job", AsyncMock(return_value=_shell_parent()))
-    assert not EC.owns(opus.session) and not SIM._run_is_opus(_shell_parent().dispatch_payload)
-    monkeypatch.setattr(CR, "asks_change", lambda flags, comment: True)
-    monkeypatch.setattr(MA, "for_flags", lambda flags, comment: [None for _ in flags])
-    older = AsyncMock(return_value=(DisputeOut(job_id=None, dispute_of=PARENT, flags=0, kind=CR.KIND_CHANGE,
-                                               reply="on the card"), WORDS))
-    monkeypatch.setattr(SIM, "_change_request", older)
-    monkeypatch.setattr(SIM, "_keep_in_chat", AsyncMock())
-    out = await _send({"comment": WORDS})
-    opus.asked.assert_not_awaited()
-    older.assert_awaited_once()
-    assert out.kind == CR.KIND_CHANGE and out.reply == "on the card"
-
-
 async def test_a_kept_session_whose_run_was_opus_s_sends_back_to_opus(opus, monkeypatch):
-    """The session reads kept now (a shell chosen after), but the run sent back was Opus's FEA solid: the send-back is
+    """The session reads kept now (a thermal model uploaded after), but the run sent back was Opus's FEA solid: the send-back is
     about that run, so Opus takes it - never the older reviewer on Opus's run (the dispute seed's tripwire)."""
-    opus.shape.mesh_as = "shell"
+    opus.session.geometry_source, opus.session.purpose = step_upload(), "conjugate_heat_transfer"
     assert not EC.owns(opus.session) and SIM._run_is_opus(_parent().dispatch_payload)
     out = await _send({"comment": WORDS})
     opus.asked.assert_awaited()

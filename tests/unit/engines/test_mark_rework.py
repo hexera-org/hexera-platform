@@ -217,3 +217,21 @@ def test_the_result_has_one_row_per_mark_of_this_change(tmp_path):
     assert rows[0]["status"] == "done" and "coarser elements at Face 2" in rows[0]["said"]
     assert rows[1]["status"] == "done" and rows[1]["measured"][0]["after"] == 3
     assert rows[1]["asked"]["metric"] == "skewness"
+
+
+def test_the_size_near_a_marked_place_is_its_true_distance_times_the_rate():
+    # the mesher asks a point at a time, a million times: the short way must give the full search's answer
+    from scipy.spatial import cKDTree
+
+    from meshpipeline.engines.bodyfit import mark_sizing as MKS
+    rng = np.random.default_rng(3)
+    a = rng.uniform(0, 2 * np.pi, 3000)
+    pts = np.c_[40 * np.cos(a), 40 * np.sin(a), rng.uniform(0, 60, 3000)]
+    q = np.concatenate([rng.uniform(-90, 120, (1500, 3)), pts[:500] + rng.normal(0, 0.5, (500, 3)), pts[:20]])
+    d = cKDTree(pts).query(q)[0]
+    finer = MKS.Sizer([{"target_mm": 1.5, "pts_mm": pts, "surfaces": [4], "kind": "finer"}], 0.2)
+    assert np.allclose([finer(2, 9, *p, 3.0) for p in q], np.minimum(3.0, 1.5 + 0.2 * d), rtol=0, atol=1e-12)
+    assert finer(2, 9, *pts[0], 1.0) == 1.0                                       # never coarser than what is there
+    coarser = MKS.Sizer([{"target_mm": 5.0, "rim_mm": pts, "surfaces": [4], "kind": "coarser"}], 0.2)
+    assert np.allclose([coarser(2, 4, *p, 3.0) for p in q], np.minimum(5.0, 3.0 + 0.2 * d), rtol=0, atol=1e-12)
+    assert coarser(2, 9, *q[0], 3.0) == 3.0 == coarser(1, 4, *q[0], 3.0)          # only on its own faces

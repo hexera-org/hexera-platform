@@ -89,14 +89,13 @@ def test_the_flat_top_bound_counts_whole_layers():
     H = PL.stack_heights(1.0, 1.2, 7)
     s = PL.scale_for_top(H, np.array([0.5, 1.0, 1.25, 2.1, 10.0]), stepped=True)
     assert PL.stepped_count(H, s).tolist() == [1, 1, 2, 5, 7]
-    assert s[0] == pytest.approx(0.5 / H[-1])                    # one layer 0.5 tall where not even one fits
+    assert s[0] == pytest.approx(H[1] / H[-1])                   # one layer as asked where not even one fits
 
 
 def test_counts_step_one_layer_at_a_time_and_keep_the_asked_first_cell():
     V, T = _graded_box()
     first, n = 0.05, 6
-    st = PL.build(V, T, first=first, growth=1.2, n=n, stepped=True,
-                  plan_scale=PL.local_plan_scale(V, T, first=first, growth=1.2, n=n, stepped=True))
+    st = PL.build(V, T, first=first, growth=1.2, n=n, stepped=True)
     k = st.counts()
     E = PL._edges(T)
     live = (k[E[:, 0]] > 0) & (k[E[:, 1]] > 0)
@@ -107,7 +106,7 @@ def test_counts_step_one_layer_at_a_time_and_keep_the_asked_first_cell():
     assert np.allclose(hz[whole, 1], first)                      # the first cell as asked wherever a layer fits
     fc = PL.first_cells(st, first)
     assert fc["layers_asked"] == n and abs(sum(fc["by_count"].values()) - 1.0) < 1e-3
-    assert fc["by_count"][n] > 0.3
+    assert fc["by_count"][n] > 0.05 and fc["by_count"][n - 1] > 0.3     # (it steps down over its cells to the slivers' one)
 
 
 def test_a_stepped_stack_gives_closed_cells_and_no_empty_ones(tmp_path):

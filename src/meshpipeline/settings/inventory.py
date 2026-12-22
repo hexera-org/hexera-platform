@@ -822,7 +822,7 @@ INVENTORY: list[Group] = [
         EnvVar("MESH_THREADS", "8", kind="int", exposure="internal", help="OpenMP/BLAS/VTK threads of every native run (the Cloud Run mesh job's vCPUs), never the host's core count; a container with a bigger CPU quota (a mesh VM) uses its quota instead, at most 32"),
         EnvVar("MESH_GMSH_THREADS", "", kind="int", exposure="internal", help="an FEA solid's gmsh threads (the HXT volume fill, the optimiser, the curving); blank = every core the job has (production: the fill may differ slightly run to run, MESH-25). 1 = one thread, the same mesh to the byte: tests and sweep tools only. Every other gmsh step is on one thread whatever this says"),
         EnvVar("MESH_CFMESH_THREADS", "", kind="int", exposure="internal", help="cfMesh's OpenMP threads; blank = the machine's (MESH_THREADS, or a mesh VM's CPU quota, at most 32). 1 = strictly serial, the only bit-repeatable cfMesh, at several times the run time"),
-        EnvVar("MESH_SNAPPY_RANKS", "", kind="int", exposure="internal", help="snappyHexMesh MPI ranks; blank = the job's CPU quota (at most 64), else MESH_THREADS; memory may still lower it (recorded in the stamp)"),
+        EnvVar("MESH_SNAPPY_RANKS", "", kind="int", exposure="internal", help="snappyHexMesh MPI ranks; blank = one for each real core of the job's CPU quota (at most 32), else MESH_THREADS; memory may still lower it (recorded in the stamp)"),
         EnvVar("AI_DECISION_CACHE", "reuse", exposure="internal", help="off | record | reuse: reuse answers a model round asked before (same step, model, prompt hash, inputs, owner) from its record"),
     ]),
 

@@ -24,39 +24,6 @@ def _fx(kind="finer", after=0.9839, hole_after=(48, 0.6216), done=None):
                                     "size_mm": 0.6216, "source": "measured", "measured_mm": 1.2433}]}
 
 
-def _result(rep, fx):
-    (row,) = SM.rows_with_facts(MR.mark_rows(rep, spot_kinds=("finer", "coarser", "size")), fx)
-    return row
-
-
-def test_a_hole_made_finer_on_the_finished_shell_is_told_made_with_its_numbers():
-    rep, fx = _rep(), _fx()
-    assert SM.local_rows({"requirements": rep}, fx) == 1
-    r = rep["rows"][0]
-    assert r["applied"] is True and r["met"] is True and rep["met"] == 1 and rep["missed"] == 0
-    said = r["delivered"]
-    assert "not applied" not in said
-    assert "1.9 mm -> 0.98 mm" in said and "48 elements round it (was 24)" in said and "0.62 mm each" in said
-    assert "one ring" in said and "kept exactly as it was (5,544 elements)" in said
-    row = _result(rep, fx)
-    assert row["status"] == "done" and row["said"] == said
-    assert "met - made finer there only" in MR.line(r)
-
-
-def test_a_typed_size_at_a_hole_is_judged_on_the_spacing_along_its_edge():
-    done = {"ok": True, "ordinal": 1, "kind": "size", "where": "hole", "rings": 1, "size_mm": 3.0, "source": "typed"}
-    rep, fx = _rep("3 mm at the place you marked"), _fx("size", 2.1, (12, 2.49), done)
-    SM.local_rows({"requirements": rep}, fx)
-    r = rep["rows"][0]
-    assert r["met"] is True and "(3 mm asked)" in r["delivered"] and "12 elements round it" in r["delivered"]
-    assert _result(rep, fx)["status"] == "done"
-    # (laid far off the size typed: never told done)
-    rep, fx = _rep("3 mm at the place you marked"), _fx("size", 5.0, (4, 7.5), done)
-    SM.local_rows({"requirements": rep}, fx)
-    assert rep["rows"][0]["met"] is False and rep["missed"] == 1
-    assert _result(rep, fx)["status"] == "partly"
-
-
 def test_a_mark_kept_as_it_was_says_so_and_a_rebuild_keeps_its_own_rows():
     done = {"ok": True, "kept": True, "unchanged": True, "ordinal": 1, "kind": "finer", "note": SM.KEPT_WORDS}
     rep, fx = _rep(), _fx(after=1.8998, done=done)

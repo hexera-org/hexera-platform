@@ -184,9 +184,12 @@ def regions_judged(read: dict, port_lists: list[list[str]]) -> tuple[str, str]:
     return "", account
 
 
-def finer_mesh_dict(text: str, factor: float = 0.5) -> str:
-    """INS-29: a meshDict with every cell size it sets (background, wall band, local boxes) times `factor`."""
-    return _CELL_SIZES.sub(lambda m: f"{m.group(1)}{m.group(2)}{float(m.group(3)) * factor:.6g}{m.group(4)}", text)
+def finer_mesh_dict(text: str, factor: float = 0.5, keeps: list[str] | tuple[str, ...] = ()) -> str:
+    """INS-29: a meshDict with every cell size it sets (background, wall band, local boxes) times `factor`, but those of
+    the blocks named in `keeps`."""
+    kept = [m.span() for n in keeps if n for m in re.finditer(r"(?<![\w.])" + re.escape(n) + r"\s*\{[^{}]*\}", text)]
+    return _CELL_SIZES.sub(lambda m: m.group(0) if any(a <= m.start() < b for a, b in kept) else
+                           f"{m.group(1)}{m.group(2)}{float(m.group(3)) * factor:.6g}{m.group(4)}", text)
 
 _BAD_FACES = re.compile(r"Number of bad faces is\s+(\d+)")
 _WRONG_WAY = re.compile(r"(\d+)\s+faces pointing the wrong way")
@@ -572,14 +575,33 @@ def _cfmesh_brake(ws: Path, log: Path):
     from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
     from meshpipeline.engines.size_brake import CFMESH_COUNTS, SizeBrake, release_band
     try:
-        est = int((json.loads((ws / RUN_PLAN_FILE).read_text()) or {}).get("estimated_cells") or 0)
-    except (OSError, ValueError, TypeError, AttributeError):
+        plan = dict(json.loads((ws / RUN_PLAN_FILE).read_text()) or {})
+        est, fits = int(plan.get("estimated_cells") or 0), int(plan.get(BUILT_TO) or 0)
+    except (OSError, ValueError, TypeError):
         return None
     # ENG-tmp7: a case that came out this size before it was re-planned is built this time, up to the cells a flow
     # mesh is built to without asking (release_ceiling) - not the standard machine's 8 M: the wrapped vehicle's octree
     # read 8.69 M twice on a 4.4 M plan and was stopped both times (fb3 lab, 4 Dec), where 8.69 M is a mesh we build
-    return (SizeBrake(log, est, counts=CFMESH_COUNTS, release=release_band(ws, release_ceiling()))
+    return (SizeBrake(log, est, counts=CFMESH_COUNTS, release=(1, fits) if fits else release_band(ws, release_ceiling()))
             if est > 0 else None)
+
+
+#: The run plan's key for a case that is built at the size its sizes and its part give, up to this many cells.
+BUILT_TO = "built_to_cells"
+
+
+def build_to_ceiling(workspace) -> None:
+    """Say on the case's run plan that it is built at the size it comes out at, up to what one job builds. The estimate it
+    was planned at is no reason to stop an engineer's build: its sizes are Opus's, and each build has a case folder of its
+    own, so release_band never saw the stop before (22 Dec: a turbine at 4.64 M cells on a 2.55 M estimate, stopped every
+    time)."""
+    from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
+    path = Path(workspace) / RUN_PLAN_FILE
+    try:
+        plan = dict(json.loads(path.read_text()) or {})
+    except (OSError, ValueError, TypeError):
+        return
+    path.write_text(json.dumps({**plan, BUILT_TO: release_ceiling()}))
 
 
 def release_ceiling() -> int:
@@ -674,6 +696,28 @@ def _not_started(ws: Path, stop: dict, timing: dict, t0: float) -> dict:
     return out
 
 
+def _turn_back(ws: Path, bashrc: str) -> int:
+    """A 2D mesh made in x-y of a section across another axis (cfmesh_runner.TURN_FILE) turned back to the part's own
+    axes, with the surface it is checked against, before anything measures or exports it. The step's exit code."""
+    from meshpipeline.cad.stl_io import read_stl_solids
+    from meshpipeline.engines.cfmesh.cfmesh_runner import TURN_FILE, _write_solid, turned_back
+    if not (ws / TURN_FILE).exists():
+        return 0
+    axis = int(json.loads((ws / TURN_FILE).read_text())["axis"])
+    # (the axes passed round once are 120 degrees about 1,1,1)
+    with (ws / "transformPoints.log").open("w") as fh:
+        got = run_guarded(["bash", "-lc", f"source {bashrc} >/dev/null 2>&1 && "
+                                          f"transformPoints -rotate-angle '((1 1 1) {120 * (axis - 2)})'"],
+                          cwd=str(ws), env=_foam_env(), stdout=fh, stderr=subprocess.STDOUT, timeout=CREATE_PATCH_TIMEOUT_S)
+    if got.returncode == 0:
+        solids = read_stl_solids(ws / "geom.stl")
+        with (ws / "geom.stl").open("w") as fh:
+            for name, tris in solids.items():
+                _write_solid(fh, name, turned_back(tris, axis).tolist())
+        (ws / TURN_FILE).unlink()
+    return got.returncode
+
+
 def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                               timeout: int = 1800) -> dict:
     ws = Path(workspace)
@@ -722,16 +766,20 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     if features_on_the_mesher(ws, bashrc=bashrc) is not None:
         timing["surfaceFeatureEdges_s"] = round(time.monotonic() - t_f, 1)
     # PLAN-cfd-11: the mesher's own first count says what it will build; outside the band around the plan it is
-    # stopped there and runs once more with every cell size scaled to the plan (an external flow with no typed size);
-    # a count the user typed is the count driven to, the plan's estimate otherwise
+    # stopped there and starts again with every cell size nobody set scaled to the plan; a count asked for is the count
+    # driven to (as often as it helps), the plan's estimate otherwise (once, an external flow with no size set)
     from meshpipeline.engines.cfmesh import count_drive as CD
     want, _typed = CD.goal(ws, plan_cells)
-    drive = CD.CountWatch(log, ws / "system" / "meshDict", want) if CD.drivable(ws) else None
+    asked, quote, keeps = CD.count_asked(ws)
+    drive = CD.CountWatch(log, ws / "system" / "meshDict", want, asked=bool(asked), quote=quote) if CD.drivable(ws) else None
     t_m = time.monotonic()
-    for run_no in (1, 2):
-        brake = _cfmesh_brake(ws, log)
+    while True:
+        # (a count asked is judged by the drive alone: headed for too many cells, it starts again)
+        brake = None if asked and drive is not None else _cfmesh_brake(ws, log)
+        stopped = ""                        # why we stopped it ourselves: said as that, never as a crash
         untangle = UntangleWatch(log)       # TIME-20: an untangling that is not converging stops the run
-        cap_now = mesher_cap if run_no == 1 else float(max(1.0, min(mesher_cap, engine_cap - (time.monotonic() - t0))))
+        cap_now = (mesher_cap if drive is None or not drive.tries else
+                   float(max(1.0, min(mesher_cap, engine_cap - (time.monotonic() - t0)))))
         try:
             with log.open("w") as fh:
                 proc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
@@ -748,10 +796,13 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                                         stdout=fh, stderr=subprocess.STDOUT,
                                         timeout=CREATE_PATCH_TIMEOUT_S)
                 rc = proc2.returncode
-        except StoppedByWatch:
-            rc, timed_out = -1, False
+            if rc == 0 and is_2d:
+                rc = _turn_back(ws, bashrc)
+        except StoppedByWatch as exc:
+            rc, timed_out, stopped = -1, False, exc.reason
         except MemoryExpired as exc:
             rc, timed_out, oom_gib = -1, False, float(exc.used_gib)
+            stopped = f"its machine was about to run out of memory ({oom_gib:.0f} GiB in use)"
         except StalledExpired:
             rc, timed_out, stalled = -1, True, True
         except subprocess.TimeoutExpired:
@@ -761,16 +812,16 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                 # run is handed on now (no replay of the same work, TIME-13)
                 budget_trip = _budget_trip("mesher", cap_now, plan_cells)
                 timed_out = False
-        if not (run_no == 1 and drive is not None and drive.tripped and not budget_trip
+        if not (drive is not None and drive.tripped and not budget_trip
                 and not (brake is not None and brake.tripped) and not untangle.tripped and oom_gib is None):
             break
-        # PLAN-cfd-11: stopped on its own first count - every cell size scaled once, and the mesher runs again
-        md = ws / "system" / "meshDict"
-        md.write_text(finer_mesh_dict(md.read_text(), float(drive.tripped["factor"])))
-        B.record(ws, count_drive=dict(drive.tripped))
-        timing["count_read_s"] = round(time.monotonic() - t_m, 1)
+        # PLAN-cfd-11: stopped on its own first count - the cell sizes scaled, and the mesher starts again
         logger.warning("cfMesh: %s - %s", CD.COUNT_RULE, drive.tripped["why"])
-        drive = None
+        md = ws / "system" / "meshDict"
+        md.write_text(finer_mesh_dict(md.read_text(), drive.start_again(), keeps))
+        timing["count_read_s"] = round(time.monotonic() - t_m, 1)
+    if drive is not None and len(drive.tries) > 1:
+        B.record(ws, count_drive=drive.record())
     timing[f"{binary}_s"] = round(time.monotonic() - t_m, 1)
     tail = ""
     if log.exists():
@@ -789,8 +840,9 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     # The SHARED reading of a native result - signal vs ordinary failure vs timeout - so this
     # bundle does not carry its own interpretation of a negative return code.
     out = describe_native_result(
-        returncode=rc, args=["bash", "-lc", cmd], stage=binary, output=tail,
-        outcome=NativeOutcome.timed_out if timed_out else None)
+        returncode=rc, args=["bash", "-lc", cmd], stage=binary,
+        output=f"{tail}\n[CFMESH] stopped by us: {stopped}" if stopped else tail,
+        outcome=NativeOutcome.timed_out if timed_out else NativeOutcome.failed if stopped else None)
     if stalled:
         out["stalled"] = True
     if oom_gib is not None:

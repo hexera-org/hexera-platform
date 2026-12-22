@@ -428,14 +428,6 @@ export async function getPlanSizes(sessionId) {
   return r.json();
 }
 
-/** SHSTAGE-4: an FEA part's mid-surface, drawn over the part on the stage (triangles in mm, each with
- *  its wall, and the open edges). Fetched once the stage's "Mesh as" view says it is ready. */
-export async function getShellSurface(sessionId) {
-  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/shell-surface`, { headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return r.json();
-}
-
 /** THE BUILD GRAPH (the pipeline canvas): what build `n` of the part really did - {build, status, live, started_at,
  *  ended_at, now?, nodes: [{id, kind, label, status, build?, tool?, started_at?, ended_at?, seconds?, skipped?, inputs?,
  *  checks?, outputs?, steps?, log?, pictures?, review?, decision?, delivered?, kept?}], edges: [{from, out, to, in,
@@ -467,9 +459,9 @@ export async function getStudyGraph(sessionId, studyId) {
 }
 
 /** The delivered mesh surface - the structure the viewer renders. */
-export const getSurface = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/surface`);
+export const getSurface = (jobId, share) => loadMesh(`/api/v1/simulation/${jobId}/surface`, "json", share);
 /** The elements inside an FEA solid, for Section (viewer/section_volume.js reads the bytes). */
-export const getSection = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/section.bin`, "bin");
+export const getSection = (jobId, read) => loadMesh(`/api/v1/simulation/${jobId}/section.bin`, read);      // null while it is being made
 
 /** Build the stream URL. Only the ticket and the cursor go in the query string. */
 export function streamUrl(jobId, ticket, since) {

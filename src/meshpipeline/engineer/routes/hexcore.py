@@ -19,9 +19,9 @@ from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMI
 from meshpipeline.engineer import cfd_wall as CW
 from meshpipeline.engineer.routes import built_sizes as BS
 from meshpipeline.engineer.routes import hexcore_spot as SC
+from meshpipeline.engineer.routes import layer_fit as LF
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
-from meshpipeline.engines.bodyfit.hexcore import L3_FLOOR as _L3_FLOOR
 
 MODULE = "meshpipeline.engineer.routes.hexcore"
 #: what the hex core planner reads of the run's state (engines/bodyfit/driver.plan_case, ground_of, may_wrap): the
@@ -78,6 +78,8 @@ def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bod
     from meshpipeline.contracts.native_time import run_off_the_wall
     from meshpipeline.engines.runtime import get_engine
     note_native_pass(ws, pass_no)
+    from meshpipeline.contracts import mesh_machine
+    mesh_machine.use_ready(ws, job_id)          # RUN-20: the machine made ready before Proceed, when the job has one
     runner = get_engine(engine)
     return dict(run_off_the_wall(ws, lambda cap: runner.run_cartesian_mesh(ws, timeout=cap), engine=engine,
                                  job_id=job_id) or {})
@@ -171,13 +173,44 @@ class HexCore(GmshCfd):
         f.write_text(str(n))
         return PASS_BASE + n
 
+    def _job(self, run_dir: Path, out: Path, controls: list[dict[str, Any]]) -> dict[str, Any]:
+        return {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
+                "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads, "base": self.base,
+                "state": self.state, "spots": self.spots, **self.job_extra()}
+
+    @staticmethod
+    def _planned(out: Path, job: dict[str, Any]) -> bool:
+        """Whether `out` holds this very job planned and not yet built (before)."""
+        try:
+            return bool(_result(out).get("planned_only")) and \
+                json.loads((out / "job.json").read_text(encoding="utf-8")) == json.loads(json.dumps(job, default=str))
+        except (OSError, ValueError):
+            return False
+
+    def before(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *, stall_s: float = STALL_S) -> str:
+        """WHAT OPUS HAS TO CHOOSE BEFORE THIS BUILD IS SPENT, "" when nothing: the case is planned, and where the layers
+        asked and the wall cell cannot go together the numbers and the ways out are said (layer_fit). The plan is kept
+        for the build. A plan that fails is the build's own to say."""
+        if any(c.get("op") in ("rework", SC.OP) for c in controls):
+            return ""                             # (these go on from a build whose stack stands)
+        out = run_dir / "builds" / build_id
+        job = self._job(run_dir, out, controls)
+        if not self._planned(out, job):
+            shutil.rmtree(out / "case", ignore_errors=True)       # (an earlier plan of this build with other commands)
+            write_json(out / "job.json", job)
+            run_child(self.module, ["plan", str(out / "job.json")], stall_s=stall_s, log=out / "plan.log", watch=out)
+            res = _result(out)
+            if not res.get("planned"):
+                return ""
+            write_json(out / "result.json", {**res, "planned_only": True})
+        return LF.ask(list(_result(out).get("layer_fit") or []))
+
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
         out = run_dir / "builds" / build_id
-        job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
-               "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads, "base": self.base,
-               "state": self.state, "spots": self.spots, **self.job_extra()}
+        job = self._job(run_dir, out, controls)
         t0 = time.monotonic()
+        planned = self._planned(out, job)
 
         def failed(why: str) -> BuildResult:
             res = _result(out)
@@ -196,7 +229,7 @@ class HexCore(GmshCfd):
         fixing = bool(self.spots or SC.of(controls)) and refused is None and self.stops_at_spots
         (out / SC.FILE).unlink(missing_ok=True)
         going_on = fixing and SC.go_on(run_dir, out, controls, job)
-        if refused is None and not going_on:
+        if refused is None and not going_on and not planned:
             code, _s, tail = run_child(self.module, ["plan", str(out / "job.json")], stall_s=stall_s,
                                        log=out / "plan.log", watch=out)
             res = _result(out)
@@ -216,11 +249,15 @@ class HexCore(GmshCfd):
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
         write_json(out / "native.json", {k: v for k, v in ran.items() if k in ("rc", "timed_out", "stalled", "log_tail")}
                    | {"bodyfit": {k: v for k, v in (ran.get("bodyfit") or {}).items() if k in self.native_keys}})
+        if CW.of(controls):
+            res = _result(out)
+            CW.done(out, controls, res.get("applied") or [], ran.get("bodyfit") or {})
+            write_json(out / "result.json", res)
         if SC.of(controls) and fixing:
             res = _result(out)
             res["applied"] = [r for r in res.get("applied") or []
                               if r.get("id") not in {c.get("id") for c in SC.of(controls)}] \
-                + SC.fix_rows(controls, ran.get("bodyfit") or {})
+                + SC.fix_rows(controls, ran.get("bodyfit") or {}, out=out)
             write_json(out / "result.json", res)
         again = (ran.get("bodyfit") or {}).get("same_as")
         if isinstance(again, dict):
@@ -389,7 +426,7 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
     m = 1e-3
     groups: list[dict[str, Any]] = []
     whole: dict[str, Any] | None = None
-    sized = edges_on = False
+    edges_on = False
     for c in controls:
         op, cid = c.get("op"), c.get("id")
 
@@ -403,7 +440,6 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                 plan["wall_m"] = size * m
                 plan["wall_why"] = "the engineer's size on the wall"
                 plan["min_m"] = min(float(plan.get("min_m") or size * m), size * m)
-                sized = True
                 done(f"wall cells {size:g} mm on the whole body, its sharp edges too: finer only where an edge is thin or a "
                      "face curves")
             elif place == "region":
@@ -504,7 +540,7 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                 plan["wall_m"], plan["far_m"] = near * m, far * m
                 plan["growth_rate"] = max((far - near) / over, 0.01)
                 plan["min_m"] = min(float(plan.get("min_m") or near * m), near * m)
-                plan["wall_why"], sized = "the engineer's graded size", True
+                plan["wall_why"] = "the engineer's graded size"
                 done(f"{near:g} mm at the wall, growing to {far:g} mm {over:g} mm out")
             elif place == "faces" and _faces_of(c.get("from") or [], scene):
                 faces = _faces_of(c.get("from") or [], scene)
@@ -535,13 +571,17 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
             far = c.get("far_cell_mm")
             if far:
                 plan["far_m"] = max(float(far) * m, float(plan.get("wall_m") or 0.0))
-            words, split_ok = _domain_words(plan, c), True
+            if c.get("wake_cell_mm"):
+                plan["wake_m"] = float(c["wake_cell_mm"]) * m
+            words = _domain_words(plan, c)
+            made = not (c.get("wake_cell_mm") and _coarser(region_cube_mm(plan, float(c["wake_cell_mm"]), wake=True),
+                                                           c["wake_cell_mm"]))
             if c.get("split_box"):
-                split_ok = bool(plan.get("box_patches"))
+                made = made and bool(plan.get("box_patches"))
                 words += ("; the box is split: " + ", ".join(sorted((plan.get("box_patches") or {}).values()))
-                          if split_ok else "; the box is not split into sides and top: "
+                          if plan.get("box_patches") else "; the box is not split into sides and top: "
                           + str(plan.get("box_words") or "only a body on the ground gets the wind-tunnel box"))
-            done(words, ok=split_ok and not (c.get("bottom") and c.get("top") is not None
+            done(words, ok=made and not (c.get("bottom") and c.get("top") is not None
                                              and abs(float(c["bottom"]) - float(c["top"])) > 1e-9
                                              and not plan.get("ground")))
         elif op == "ground":
@@ -609,8 +649,10 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                     note += ("; the cells through a thin wall are the hex core's own (half the local thickness), "
                              "not a setting")
                 done(note, ok=bool(ppc) or not c.get("elements_through_thickness"))
-    if sized and not edges_on:
-        # THE SIZE ASKED WINS: the wall's sharp edges take it too, and only a thin edge or a curve goes finer
+    if not edges_on:
+        # THE WALL SIZE SAID IS THE ONE BUILT, asked or the mesher's own: the wall's sharp edges take it too, and only a
+        # thin edge or a curve goes finer, for its own shape. A fan's card said 6.25 mm and its edges' quarter cells made
+        # 71% of its wall finer (3.3 mm by area, 22 Dec). Finer edges are Opus's to ask (auto_refinement sharp_edges)
         plan["edge_scale"] = ES.AS_THE_WALL
     _one_wall_size(plan, controls, applied)
     groups = [g for g in groups if g["faces"]]
@@ -649,6 +691,11 @@ def _one_wall_size(plan: dict[str, Any], controls: list[dict[str, Any]], applied
                          f"{int(count[r['id']]):,} cells asked; keep the size or the count, not both")
 
 
+def _coarser(built_mm: float | None, asked_mm: Any) -> bool:
+    """Whether the cells made are coarser than the ones asked for (None: not known)."""
+    return built_mm is not None and float(built_mm) > float(asked_mm) * 1.001
+
+
 def _domain_words(plan: dict[str, Any], c: dict[str, Any]) -> str:
     """The box the hex core planned, side by side with what the command asked (mm)."""
     ax, sign = int(plan.get("flow_axis") or 0), int(plan.get("flow_sign") or 1)
@@ -665,10 +712,18 @@ def _domain_words(plan: dict[str, Any], c: dict[str, Any]) -> str:
     words = (f"the box reaches {up * 1e3:.4g} mm upstream, {down * 1e3:.4g} mm downstream, {sides * 1e3:.4g} mm to "
              f"the sides, {top * 1e3:.4g} mm above" + ("" if g else f" and {bottom * 1e3:.4g} mm below")
              + f" the body (its length along the flow, {ruler:.4g} mm, is the unit the margins are kept in)")
-    if plan.get("blockage"):
-        words += "; it was widened where the body would block too much of the flow"
+    from meshpipeline.engines import far_field as FF
+    much = FF.blocked_words(float(plan.get("blocked_share") or 0.0))
+    if much:
+        words += (f"; the body fills {much} of the section the flow passes through (under {FF.BLOCKAGE_MAX:.0%} is usual: "
+                  "the flow speeds up around it) - the box is as it was set, tell the user")
     if c.get("far_cell_mm"):
         words += f"; far cells {float(plan['far_m']) * 1e3:.4g} mm"
+    if c.get("wake_cell_mm"):
+        cube = region_cube_mm(plan, float(c["wake_cell_mm"]), wake=True)
+        words += (f"; the box behind the body asked at {float(c['wake_cell_mm']):.4g} mm"
+                  + (f", filled with cubes of {cube:.4g} mm (the hex core's cubes step by halves, never finer than the wall's cells"
+                     + (": a finer wall size makes these finer too)" if _coarser(cube, c["wake_cell_mm"]) else ")") if cube else ""))
     if c.get("bottom") and not g and c.get("top") is not None and abs(float(c["bottom"]) - float(c["top"])) > 1e-9:
         words += ("; the hex core keeps the box the same distance above and below a body in free air, so "
                   f"{float(c['top']):g} is used for both (a ground would lay the floor where the body meets it)")
@@ -1058,10 +1113,26 @@ def _stage(job: dict[str, Any], ws: Path, scene_npz: Path) -> None:
     write_stl_binary(ws / "input.stl", tris)
 
 
+def _edge_points(L: Any, Lc: Any, step: float) -> tuple[Any, Any, Any]:
+    """The CAD edges' drawn lines as points no further apart than `step` (mm), the edge each is on, and the length of it (mm)
+    each stands for (the drawn points themselves, there for their ends, none)."""
+    import numpy as np
+    if len(L) < 2:
+        return L, Lc, np.zeros(len(L))
+    on = np.flatnonzero(Lc[1:] == Lc[:-1])
+    far = np.linalg.norm(L[on + 1] - L[on], axis=1)
+    n = np.clip(np.ceil(far / max(step, 1e-9)), 1, 2000).astype(int)
+    k = np.repeat(on, n)
+    t = np.concatenate([np.arange(m) / m for m in n]) if len(n) else np.zeros(0)
+    return (np.vstack([L, L[k] + t[:, None] * (L[k + 1] - L[k])]), np.concatenate([Lc, Lc[k]]),
+            np.concatenate([np.zeros(len(L)), np.repeat(far / n, n)]))
+
+
 def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path,
-                wall: str | list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+                wall: str | list[str], *, flat: int | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Sizes on the wall as built (each wall face's mean edge length, mm), given to the CAD face it lies on. `wall`:
-    the wall patch, or every patch of the body's wall."""
+    the wall patch, or every patch of the body's wall. `flat`: the axis a 2D mesh is one cell deep along - the edges along its depth
+    are no size of its cells."""
     import numpy as np
 
     from meshpipeline.engines.bodyfit.polymesh_surface import read_boundary_faces, read_boundary_patches, read_points
@@ -1075,12 +1146,17 @@ def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path,
     faces = [f for p in patches for f in read_boundary_faces(pm, p["start_face"], p["n_faces"])]
     C = np.zeros((len(faces), 3))
     H = np.zeros(len(faces))
+    W = np.zeros(len(faces))
     tri_rows: list[list[int]] = []
     tri_owner: list[int] = []
     for i, f in enumerate(faces):
         v = P[f]
         C[i] = v.mean(axis=0)
-        H[i] = float(np.linalg.norm(np.roll(v, -1, axis=0) - v, axis=1).mean())
+        side = np.roll(v, -1, axis=0) - v
+        if flat is not None:
+            side = side[np.abs(side[:, flat]) < 0.5 * np.linalg.norm(side, axis=1)]
+        H[i] = float(np.linalg.norm(side, axis=1).mean())
+        W[i] = 0.5 * float(np.linalg.norm(np.cross(v - C[i], np.roll(v, -1, axis=0) - C[i]).sum(axis=0)))
         for j in range(1, len(f) - 1):
             tri_rows.append([f[0], f[j], f[j + 1]])
             tri_owner.append(i)
@@ -1104,6 +1180,7 @@ def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path,
     for p in scene["parts"]:
         tags = [int(str(f["id"])[1:]) for f in scene["faces"] if p["id"] in (f.get("parts") or [])]
         out["parts"][p["id"]] = _stats(H[np.isin(owner_face, tags)])
+        out.setdefault("part_faces", {})[p["id"]] = [f"F{t}" for t in tags]
     # SIZES ALONG EDGES: the wall faces whose centre lies within their own size of an edge's points, given to the edge
     L, Lc = (a["L"], a["Lc"]) if "L" in a.files else (np.zeros((0, 3)), np.zeros(0, dtype=np.int64))
     if len(L):
@@ -1120,7 +1197,16 @@ def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path,
     used = np.unique(np.asarray(tri_rows, dtype=np.int64)) if tri_rows else np.zeros(0, dtype=np.int64)
     remap = np.full(len(P), -1, dtype=np.int64)
     remap[used] = np.arange(len(used))
-    arrays = {"C": C, "H": H, "O": owner_face.astype(np.int64), "MX": P[used],
+    along: dict[str, Any] = {}
+    if len(L) and len(C):
+        # an edge is no element of a flow mesh: the size at each of its points is the wall cell's beside it
+        try:
+            from scipy.spatial import cKDTree
+            LC, LO, LW = _edge_points(L, Lc, float(np.percentile(H, 10)))
+            along = {"LC": LC, "LH": H[cKDTree(C).query(LC)[1]], "LW": LW, "LO": LO.astype(np.int64)}
+        except ImportError:
+            pass
+    arrays = {"C": C, "H": H, "W": W, "O": owner_face.astype(np.int64), **along, "MX": P[used],
               "MT": remap[np.asarray(tri_rows, dtype=np.int64)] if tri_rows else np.zeros((0, 3), dtype=np.int64),
               "MF": owner_face[np.asarray(tri_owner, dtype=np.int64)] if tri_owner else np.zeros(0, dtype=np.int64)}
     return out, arrays
@@ -1247,6 +1333,8 @@ def _plan(job: dict[str, Any]) -> None:
         if plan.get("_face_sizes") or plan.get("_edge_sizes") or plan.get("_as_one") or plan.get("_formula_bands"):
             _write_marks(plan, scene_path.with_suffix(".npz"), scene)
         _regions_estimate(plan, result, scene_path.with_suffix(".npz"))
+        result["layer_fit"] = LF.of(plan)
+        result["notes"] += [r["note"] for r in result["layer_fit"] if r.get("note")]
         CW.carry(job, plan, controls, ws, scene_path.with_suffix(".npz"), result["applied"])
         from meshpipeline.engines.bodyfit import size_rules as SR
         write_json(out / "plan.json", plan)
@@ -1564,15 +1652,17 @@ def _depth_inside(ref: dict[str, Any], C) -> Any:
     return np.minimum(np.minimum(t, L - t), r - radial)
 
 
-def region_cube_mm(plan: dict[str, Any], asked_mm: float) -> float | None:
+def region_cube_mm(plan: dict[str, Any], asked_mm: float, *, wake: bool = False) -> float | None:
     """The cube the hex core builds in a region asked at `asked_mm`: it steps cube sizes by halves from its coarsest
-    cube, and takes the largest step at or under the ask (engines/bodyfit/hexcore.wake_level). None unknown."""
+    cube, and takes the largest step at or under the ask (engines/bodyfit/hexcore.region_level); in the `wake` box never
+    a finer one than the wall's (wake_level). None unknown."""
     try:
         from meshpipeline.engines.bodyfit import hexcore as HXC
         wall, far = float(plan["wall_m"]), float(plan["far_m"])
-        n = HXC.levels(wall, far)
+        n = HXC.block_levels(wall, far, plan.get("domain_min"), plan.get("domain_max"))
         cube_max = wall * 2 ** n
-        return cube_max / 2 ** HXC.wake_level(cube_max, asked_mm * 1e-3, n) * 1e3
+        level = HXC.wake_level(cube_max, asked_mm * 1e-3, n) if wake else HXC.region_level(cube_max, asked_mm * 1e-3)
+        return cube_max / 2 ** level * 1e3
     except (KeyError, TypeError, ValueError, ZeroDivisionError, ImportError):
         return None
 
@@ -1595,7 +1685,7 @@ def _air_cells(ws: Path, plan: dict[str, Any]):
     C = np.asarray(C, float) * 1e3
     Hc = np.cbrt(np.clip(np.asarray(V, float), 0.0, None)) * 1e3
     from meshpipeline.engineer.gmsh_facts import _stats
-    from meshpipeline.engineer.mesh_facts import MeshFacts
+    from meshpipeline.engineer.mesh_facts import inside_region
     m = 1e3
     bmin, bmax = np.asarray(plan.get("body_min") or [0, 0, 0]) * m, np.asarray(plan.get("body_max") or [0, 0, 0]) * m
     dmin, dmax = np.asarray(plan.get("domain_min") or bmin / m) * m, np.asarray(plan.get("domain_max") or bmax / m) * m
@@ -1607,11 +1697,10 @@ def _air_cells(ws: Path, plan: dict[str, Any]):
     if plan.get("wake_min") and plan.get("wake_max"):
         lo, hi = np.asarray(plan["wake_min"]) * m, np.asarray(plan["wake_max"]) * m
         out["wake_box"] = _stats(Hc[np.all((C >= lo) & (C <= hi), axis=1)])
-    probe = MeshFacts.__new__(MeshFacts)
     rows = []
     for r in plan.get("regions") or []:
         ref = {k: [float(v) * m for v in r[k]] for k in ("box", "sphere", "cylinder", "cone") if r.get(k)}
-        inside = Hc[probe._inside(ref, C)]
+        inside = Hc[inside_region(ref, C)]
         got = _stats(inside)
         asked = float(r["m"]) * m
         # coarser than asked for certain: a cell whose cube-equivalent size alone is past the ask (a tetrahedron's
@@ -1628,7 +1717,7 @@ def _air_cells(ws: Path, plan: dict[str, Any]):
             # WHERE THE MISSES SIT (16 Dec): a coarser cell within one asked size of the region's boundary straddles
             # its edge (the cells there are cut from the coarser cubes outside); one deeper in is a real miss
             try:
-                sel = probe._inside(ref, C)
+                sel = inside_region(ref, C)
                 depth = _depth_inside(ref, C[sel])
                 row["over_at_edge_pct"] = round(float((depth[coarse] <= asked).mean() * 100.0), 1)
             except Exception:  # noqa: BLE001 - where the misses sit is a figure less, never a build less
@@ -1679,9 +1768,7 @@ def _bad_cells(mesh: dict, C, Hc, volumes=None) -> dict[str, Any]:
 #: THE LAYER TOP IS CLOSED BY THE STACK (16 Dec lab; the missile: 5.3x with 5 layers at 1.2, 3.9x with 5 at 1.3 at the
 #: same cells, 3.7x with 7 at 1.2 at +8% cells - on v2412 that one put 6 faces past 70 degrees at the nose): the first air cell stands on the layer top's own triangle, so
 #: finer air cells over it barely move it (the Ahmed body: 9.0 -> 9.04 mm with the band's cells on the top 2.6 times
-#: finer, at more cells) - a last layer nearer that cell does. The stack the record gives aims at our own floor: the
-#: last layer at least L3_FLOOR (0.30) of the first air cell, a jump of at most 1 / 0.30 = 3.3x
-LAYER_TOP_AIM_JUMP = 1.0 / _L3_FLOOR
+#: finer, at more cells) - a last layer nearer that cell does (layer_fit.LAYER_TOP_AIM_JUMP)
 
 
 def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
@@ -1689,8 +1776,10 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
     numbers for this body where its size gives them - told to the engineer BEFORE it decides (look_engines)."""
     from meshpipeline.engines import far_field as FF
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
     from meshpipeline.engines.bodyfit import enclosed_air as EA
     from meshpipeline.engines.bodyfit import plan as P
+    from meshpipeline.engines.bodyfit.hexcore import FIRST_CELL_PER_SIZE
     ext = None
     if box_mm and len(box_mm) == 6:
         ext = max(float(box_mm[i + 3]) - float(box_mm[i]) for i in range(3))
@@ -1706,11 +1795,17 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
         "far_cell": {"rule": f"{P.FAR_RULERS:g} of the body's length along the flow (or the box's span over "
                      f"{P.FAR_SPAN_DIVISIONS:g}, when larger)"},
         "box_body_lengths": dict(FF.DEFAULT_MARGINS, words="upstream, downstream, to the sides and up, in body "
-                                 "lengths (a body flat across the flow: half these)"),
+                                 "lengths (a body flat across the flow: half these; the sides and up more where the body would "
+                                 f"block over {FF.BLOCKAGE_MAX:.0%} of the flow)"),
         "wake": {"rule": f"a box from the body's back to {P.WAKE_RULERS:g} body lengths behind it, cells the larger "
                  f"of twice the wall cell and the body length over {P.WAKE_CELLS_PER_RULER:g}"},
         "layers": {"count": n, "growth": g, "first_mm": mm(first * 1e3) if first else None,
-                   "rule": f"{n} layers growing {g:g}, the last {P.LAST_LAYER_REL:g} of the wall cell"},
+                   "rule": f"{n} layers growing {g:g}, the last {P.LAST_LAYER_REL:g} of the wall cell. The first layer "
+                           "asked is the one built wherever the stack has room; the layers stop growing where the next "
+                           "would be taller than the first cell outside them, about "
+                           f"{FIRST_CELL_PER_SIZE:g} of the wall cell. A last layer under 1/{LF.LAYER_TOP_AIM_JUMP:g} of "
+                           "that cell leaves a step there: the build is not started until you chose what closes it"},
+        "sharp_edges": ES.told(wall),
         "curved_faces": {"points_per_circle": P.CURVATURE_POINTS},
         "cells_without_asking": P.cell_aim(),
         "layer_routes": {"order": list(P.ROUTE_ORDER), "words": dict(P.ROUTE_WORDS),
@@ -1748,12 +1843,12 @@ def _ceiling_margin() -> float:
 
 def layer_top_fix(plan: dict[str, Any], median: float, warn: float, *, cells: int | None = None,
                   prisms: int | None = None) -> dict[str, Any]:
-    """For a measured layer-top jump over our aim (LAYER_TOP_AIM_JUMP): whether it is past the product's `warn` too,
+    """For a measured layer-top jump over our aim (layer_fit.LAYER_TOP_AIM_JUMP): whether it is past the product's `warn` too,
     and the stacks that would bring it to the aim - the cell over the stack stays, so the last layer must grow by
     median / aim - as the plan's count at a faster growth, or more layers at the plan's growth (with the cells that
     adds, from the prisms per layer). {} when the jump is within the aim or the plan has no stack."""
     n, g, first = int(plan.get("layers") or 0), float(plan.get("layer_growth") or 1.2), float(plan.get("first_m") or 0)
-    aim = LAYER_TOP_AIM_JUMP
+    aim = LF.LAYER_TOP_AIM_JUMP
     if median <= aim or n <= 0 or first <= 0:
         return {}
     last = first * g ** (n - 1)
@@ -2063,6 +2158,15 @@ def build_choices(out: Path, q: dict[str, Any]) -> dict[str, Any]:
     return told
 
 
+def fill_facts(q: dict[str, Any]) -> dict[str, Any]:
+    """What fills the space off the wall: hexahedra and the other kinds by volume, as measured, and the mesher's own
+    sentence (why there are none, or where there was no room)."""
+    vol, said = q.get("cell_census_volume_pct"), ((q.get("bodyfit") or {}).get("filler") or {}).get("sentence")
+    split = (q.get("cube_share") or {}).get("join_cubes")
+    return {k: v for k, v in (("by_volume_pct", dict(vol) if isinstance(vol, dict) else None),
+                              ("hexahedra_with_one_face_split_at_the_join", split), ("words", said)) if v}
+
+
 def _measure(job: dict[str, Any]) -> None:
     import numpy as np
 
@@ -2078,6 +2182,8 @@ def _measure(job: dict[str, Any]) -> None:
         plan = json.loads((out / "plan.json").read_text())
         q = json.loads((ws / "mesh_quality.json").read_text())
         facts, arrays = _wall_facts(ws, scene, scene_npz, str(plan.get("wall_name") or "wall"))
+        from meshpipeline.engineer import asked_places as AP
+        facts["finer"] = AP.finer(list(job.get("controls") or []), scene, float(plan.get("growth_rate") or 0.3), wall=True)
         kinds = {k: int(q[k]) for k in ("hexahedra", "prisms", "pyramids", "tetrahedra", "polyhedra") if q.get(k)}
         facts.update(kinds=kinds, elements=int(q.get("cells") or sum(kinds.values())), nodes=None, order=1,
                      engine="bodyfit")
@@ -2087,6 +2193,7 @@ def _measure(job: dict[str, Any]) -> None:
                             "past_limit_faces": q.get("severe_non_ortho_faces"), "mesh_ok": bool(q.get("mesh_ok")),
                             # 19 Dec, lab: a failed checkMesh told Opus only "fails" - which check, with its number
                             **_checkmesh_failed(ws / "log.checkMesh")}
+        facts["fill"] = fill_facts(q)
         built = (q.get("layer_built") or {}).get("median_built")
         if built is None:
             built = q.get("layers_mean")
@@ -2114,7 +2221,7 @@ def _measure(job: dict[str, Any]) -> None:
         except Exception as exc:  # noqa: BLE001 - the rows' built figures are words; the mesh stands without them
             result.setdefault("notes", []).append(f"the built sizes at the marks could not be read back ({exc})"[:300])
         BS.onto(facts, result["applied"], case=ws, q=q, plan=plan, controls=list(job.get("controls") or []),
-                scene_npz=scene_npz)
+                scene_npz=scene_npz, arrays=arrays)
         if plan.get("_limits"):
             facts["limits"] = _limits_built(ws, plan, q, result["applied"])
         facts["cfd"] = {"wall_cell_mm": round(float(plan["wall_m"]) * 1e3, 5),
@@ -2158,6 +2265,10 @@ def _measure(job: dict[str, Any]) -> None:
             # each redone area's views (its whole and its edge), for the look (picture_set.spots lists them first)
             facts["reworked_areas"] = list(result["rework_views"])
             facts["reworked"] = {"base": result.get("reworked"), "records": result.get("rework_records") or []}
+        try:
+            SC.on_mesh(out, list(job.get("controls") or []), result["applied"], [str(plan.get("wall_name") or "wall")])
+        except Exception as exc:  # noqa: BLE001 - said on its own; the mesh stands without it
+            result["notes"].append(f"what the fix did on the finished mesh could not be measured ({type(exc).__name__}: {exc})"[:300])
         facts["downloads"] = downloads(ws)
         np.savez_compressed(out / "mesh_facts.npz", **arrays)
         write_json(out / "mesh_facts.json", facts)

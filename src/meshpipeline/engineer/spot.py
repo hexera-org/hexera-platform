@@ -18,10 +18,15 @@ import numpy as np
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.contracts.fix_spot import Way
+from meshpipeline.engines.bodyfit import wall_spot as WS
 from meshpipeline.engines.gmsh import gmsh_log
 
 OP = "fix_spot"
-HOWS = ("fill_apart", "fill_with", "finer", "remesh", "script")
+HOWS = ("fill_apart", "fill_with", "finer", "cut_out", "remesh", "script", "resurface")
+#: how a resurface makes the part's surface without gmsh's own faces: its triangles (the CAD kernel's, or the file's own)
+#: meshed again to the sizes asked; those triangles as they are; wrapped from outside; the last one made this way opened
+#: and closed again where the volume mesher stopped on it
+SURFACES = ("remeshed", "as_drawn", "wrapped", "mended")
 FILE, SURFACE = "spot.json", "spot_surface.npz"
 #: gmsh's own 2D algorithms a face can be meshed with
 MESHERS = {"meshadapt": 1, "delaunay": 5, "frontal": 6}
@@ -59,20 +64,64 @@ def problems(c: dict[str, Any]) -> list[str]:
         return ["how: one of " + ", ".join(HOWS)]
     if how == "fill_apart" and not named("parts", "P"):
         out.append("parts: P1... - the parts to fill on their own")
-    if how == "fill_with" and c.get("volume_mesher") not in FILLERS:
-        out.append("volume_mesher: one of " + ", ".join(FILLERS))
+    if how == "fill_with" and (len(by := {str(c[k]) for k in ("volume_mesher", "fill") if c.get(k)}) != 1
+                               or not by <= set(FILLERS)):
+        out.append(("volume_mesher and fill are the same thing here and you gave two: " if len(by) > 1 else "")
+                   + "volume_mesher: one of " + ", ".join(FILLERS))
     if how in ("remesh", "script") and not named("faces", "F"):
         out.append("faces: F12... - the spot's own faces")
-    size = c.get("size_mm")
-    if how == "remesh" and not (isinstance(size, (int, float)) and size > 0) and c.get("mesher") not in MESHERS:
-        out.append("size_mm above 0, or mesher: one of " + ", ".join(MESHERS))
+    if how == "remesh":
+        from meshpipeline.engineer.controls import size_or_mesher
+        out += size_or_mesher(c, MESHERS, needed=True)
+    if how == "resurface":
+        if c.get("surface") not in SURFACES:
+            out.append("surface: one of " + ", ".join(SURFACES))
+        out += [f"{k}: {w}" for k, top, w in (("distance_mm", float("inf"), "above 0"), ("fold_deg", 180.0, "between 0 and 180"))
+                if c.get(k) is not None and not (isinstance(c[k], (int, float)) and 0 < c[k] < top)]
     if how == "script" and not str(c.get("code") or "").strip():
         out.append("code: the python to run")
     return out
 
 
+def filler_of(c: dict[str, Any]) -> str:
+    """The filler a fix names (fill is the same word)."""
+    return str(c.get("volume_mesher") or c.get("fill") or "")
+
+
+def before(c: dict[str, Any], was: Path, scene_npz: Path) -> tuple[str, dict[str, Any]]:
+    """Why a fix would change nothing, known before anything is built ("" when it would), and what it reaches."""
+    del scene_npz
+    now = str((read(was) or {}).get("filled_with") or "")
+    if c.get("how") == "fill_with" and now and filler_of(c) == now:
+        return f"{now} is the filler that stopped: it would do the same again on the same surface", {}
+    return "", {"filled_when_it_stopped": now} if c.get("how") == "fill_with" and now else {}
+
+
 def of(controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [c for c in controls or [] if c.get("op") == OP]
+
+
+def resurfaced(run_dir: Path, controls: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The surface Opus asked for in place of gmsh's own faces, None when it asked for none: the last such fix, and for
+    "mended" the folder of the surface it opens again and where. A mended surface is of the sizes it was made with: when
+    anything else changed since, the surface it came from is made again instead."""
+    from meshpipeline.engines.mesher_log import stopped_at
+
+    mine = [c for c in of(controls) if c.get("how") == "resurface"]
+    if not mine:
+        return None
+    last = mine[-1]
+    if last.get("surface") == "mended":
+        folder = run_dir / "builds" / str(last.get("base") or "")
+        try:
+            was = json.loads((folder / "job.json").read_text(encoding="utf-8")).get("controls") or []
+        except (OSError, ValueError):
+            was = []
+        at = stopped_at(folder / "build.log") or next(iter((read(folder) or {}).get("at_mm") or []), None)
+        if at and _plain(was) == _plain([c for c in controls if c is not last]):
+            return {"surface": "mended", "folder": str(folder), "places": [[float(x) for x in at]]}
+        last = next((c for c in reversed(mine[:-1]) if c.get("surface") != "mended"), {**last, "surface": "remeshed"})
+    return {"surface": last["surface"], **{k: float(last[k]) for k in ("distance_mm", "fold_deg") if last.get(k)}}
 
 
 def _plain(controls: list[dict[str, Any]]) -> list[str]:
@@ -151,10 +200,14 @@ def say(folder: Path, stop: Stopped, scene: dict[str, Any] | None = None, **more
         parts = sorted({str(p) for f in faces for p in (rows.get(f) or {}).get("parts") or []})
     if not at:
         at = [rows[i]["centre_mm"] for i in (faces or parts) if (rows.get(i) or {}).get("centre_mm")]
+    try:
+        made = json.loads((Path(folder) / "job.json").read_text(encoding="utf-8")).get("resurface") or {}
+    except (OSError, ValueError):
+        made = {}
     (Path(folder) / FILE).write_text(json.dumps({
         "why": str(stop), "kind": stop.kind, "count": stop.count, "faces": faces, "parts": parts, "at_mm": at,
         "they_touch_in_the_cad": stop.touch, "surface_kept": (Path(folder) / SURFACE).exists(),
-        **({"pairs": stop.pairs} if stop.pairs else {}),
+        **({"pairs": stop.pairs} if stop.pairs else {}), **({"surface_made": made["surface"]} if made else {}),
         **({"triangles_there_mm": float(f"{stop.size:.4g}")} if stop.size else {}), **more}),
         encoding="utf-8")
 
@@ -393,6 +446,44 @@ def _beside(gmsh, faces, edge: np.ndarray) -> tuple[set[int], list[list[float]]]
             [np.mean([gmsh.model.mesh.getNode(int(k))[0] for k in e], axis=0).tolist() for e in edge[:PLACES]])
 
 
+def _off_curve(model, c: int, x: np.ndarray, lines: dict[int, tuple[np.ndarray, float]]) -> np.ndarray:
+    """How far points are from a curve. One with no curve of its own in space (an IGES may draw it on its face alone) cannot
+    be projected on (22 Dec: two aircraft): the points are held to a line through many of its own, kept in `lines` with
+    how far the line cuts its corners."""
+    if c not in lines:
+        try:
+            return np.linalg.norm(np.reshape(model.getClosestPoint(1, c, x.ravel())[0], (-1, 3)) - x, axis=1)
+        except Exception:  # noqa: BLE001 - gmsh: "curve is null in projection"
+            a, b = (float(v[0]) for v in model.getParametrizationBounds(1, c))
+            p = np.reshape(model.getValue(1, c, np.linspace(a, b, 401)), (-1, 3))
+            lines[c] = p, float(np.linalg.norm(p[1:-1] - 0.5 * (p[:-2] + p[2:]), axis=1).max())
+    p, cuts = lines[c]
+    a, along = p[:-1], np.diff(p, axis=0)
+    t = np.einsum("nkj,kj->nk", x[:, None] - a, along) / np.maximum(np.einsum("kj,kj->k", along, along), 1e-300)
+    on = a + np.clip(t, 0.0, 1.0)[..., None] * along
+    return np.maximum(np.linalg.norm(on - x[:, None], axis=2).min(axis=1) - cuts, 0.0)
+
+
+def _met(model, lone: dict[int, np.ndarray]) -> set[int]:
+    """Those of these curves (points along each) that other ones run along, within the tolerance faces are joined at."""
+    from meshpipeline.cad.validity_brep import SEW_TOLERANCE
+    tags = list(lone)
+    if len(tags) < 2:
+        return set()
+    b = np.array([model.getBoundingBox(1, c) for c in tags])
+    near = float(SEW_TOLERANCE) * float(np.linalg.norm(b[:, 3:].max(axis=0) - b[:, :3].min(axis=0)))
+    met: set[int] = set()
+    lines: dict[int, tuple[np.ndarray, float]] = {}
+    for k, c in enumerate(tags):
+        free = np.ones(len(lone[c]), dtype=bool)
+        for o in np.flatnonzero((b[:, :3] <= b[k, 3:] + near).all(axis=1) & (b[:, 3:] >= b[k, :3] - near).all(axis=1)):
+            if o != k and free.any():
+                free[free] = _off_curve(model, tags[o], lone[c][free], lines) > near
+        if not free.any():
+            met.add(c)
+    return met
+
+
 def solid(gmsh) -> None:
     """Raise Stopped when the file gave no solid to fill, only faces, with where they are open (22 Dec, a dome of 77
     faces joined to nothing: two of them were mended before "gmsh made no volume elements"). Asked before any meshing."""
@@ -403,13 +494,16 @@ def solid(gmsh) -> None:
     for _d, f in model.getEntities(2):
         for _k, c in model.getBoundary([(2, f)], combined=False, oriented=False):
             by.setdefault(abs(c), []).append(f)
-    at, faces = [], set()
+    at, faces, lone = [], set(), {}
     for c, of in by.items():
         a, b = (float(v[0]) for v in model.getParametrizationBounds(1, c))
         x = np.reshape(model.getValue(1, c, np.linspace(a, b, 5)), (-1, 3))
         if len(of) == 1 and np.ptp(x, axis=0).max() > 0:       # (not a seam, nor a pole)
-            at.append(x[2].tolist())
-            faces.add(of[0])
+            lone[c] = x[1:4]
+    # (an IGES writes every face with edges of its own: 22 Dec, 739 of 753 said to be open where 54 were)
+    for c in set(lone) - _met(model, lone):
+        at.append(lone[c][1].tolist())
+        faces.add(by[c][0])
     raise Stopped(f"the file holds {len(model.getEntities(2))} faces but no solid, so there is nothing to fill: " + (
         f"{len(at)} of their {len(by)} edges belong to one face only, so the faces do not close" if at else
         "the faces do close, but the file does not say what is inside them"), sorted(faces), [], at, kind="no_solid", count=len(at))
@@ -505,12 +599,21 @@ def fix(gmsh, c: dict[str, Any], *, cores: int) -> str:
         return (f"{', '.join(f'P{p}' for p in parts)} filled on its own, the rest together: faces the parts share stay "
                 "shared, and where they only touch the joints tie them")
     if how == "fill_with":
-        gmsh.option.setNumber("Mesh.Algorithm3D", FILLERS[str(c["volume_mesher"])])
-        return f"the volume filled by {c['volume_mesher']}"
+        gmsh.option.setNumber("Mesh.Algorithm3D", FILLERS[filler_of(c)])
+        return f"the volume filled by {filler_of(c)}"
     if how == "finer":          # (surface_cross.mend, run by gmsh_fea._volume: its rounds are said in the notes)
         return "the places where the surface crosses itself meshed finer, round after round"
+    if how == "cut_out":
+        from meshpipeline.engineer import surface_cross as CROSS
+        did = CROSS.refill(gmsh)
+        if not did:
+            raise RuntimeError("no crossing one part has with itself could be cut out and closed again there")
+        return (f"{did['spots']} small spot(s) where a part's surface crossed itself cut out and closed again between the "
+                f"same points, at most {100 * did['share']:.2g}% of a part's surface" + _rest(gmsh))
     if how == "remesh":
         return _remesh(gmsh, faces, c)
+    if how == "resurface":      # (made before the volume: gmsh_fea._prepared, whose notes say what it did)
+        return "the surface made from the part's triangles, not by gmsh's own faces"
     said = _script(gmsh, faces, str(c.get("code") or ""), cores)
     if rest := _rest(gmsh):
         covers(gmsh, faces)         # (the edges they share with the faces only meshed now)
@@ -540,6 +643,9 @@ def _asked(gmsh, faces: list[int], c: dict[str, Any]) -> str:
         # (gmsh multiplies every size by its factor: the triangles come out at the size asked)
         said.append(f" at {float(size):g} mm")
         size = float(size) / (float(gmsh.option.getNumber("Mesh.MeshSizeFactor")) or 1.0)
+        # (gmsh holds every size between its two limits, without a word: they give way to the size asked)
+        gmsh.option.setNumber("Mesh.MeshSizeMin", min(size, gmsh.option.getNumber("Mesh.MeshSizeMin")))
+        gmsh.option.setNumber("Mesh.MeshSizeMax", max(size, gmsh.option.getNumber("Mesh.MeshSizeMax")))
         near = field.add("Distance")
         field.setNumbers(near, "SurfacesList", faces)
         grow = field.add("MathEval")
@@ -565,8 +671,9 @@ def _remesh(gmsh, faces: list[int], c: dict[str, Any]) -> str:
     said, curves = _asked(gmsh, faces, c), sorted(curves_of(gmsh, faces)) if c.get("size_mm") else []
     # (a curve meshed again takes the faces on both its sides with it; another mesher alone needs no curve again)
     redo = {int(f) for e in curves for f in gmsh.model.getAdjacencies(1, e)[0]} | set(faces)
+    was, state = WS.face_mesh(gmsh, faces), WS.face_states(gmsh)
     CROSS.again(gmsh, [(2, f) for f in sorted(redo)] + [(1, e) for e in curves])
-    return f"{_names(faces)} meshed again{said}, every other face kept" + _rest(gmsh)
+    return f"{_names(faces)} meshed again{said}. " + WS.remeshed_words(gmsh, faces, c.get("size_mm"), was, state, "F") + _rest(gmsh)
 
 
 def _names(faces: list[int]) -> str:
@@ -758,19 +865,34 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
     if crossing or fills and faces:             # (a filler that names faces found their triangles one on another)
         out["size"] = Way("with neither size_mm nor faces: finer where the surface crosses itself, round after round, "
                           "only there (right for two faces of one part closer than the triangles are long); or name "
-                          "faces with a size_mm")
+                          "faces with a size_mm", takes=("faces", "size_mm"))
     elif faces:
-        out["size"] = Way("the stop's faces, or the ones you name; every other face is kept", needs=("size_mm",))
+        out["size"] = Way("the stop's faces, or the ones you name, meshed whole at it; every other face is kept", needs=("size_mm",),
+                          takes=("faces",))
     if crossing or fills:
         out["again"] = Way("no faces named: the volume filled by it, on this same surface (one often takes what another "
                            "cannot, tiny crossings too)" + ("; faces named: those faces" if crossing else ""),
-                           by=tuple(dict.fromkeys([*FILLERS, *(MESHERS if crossing else ())])), needs=("by",))
+                           by=tuple(dict.fromkeys([*FILLERS, *(MESHERS if crossing else ())])), needs=("by",),
+                           takes=("faces", "size_mm"))
     elif faces:
         out["again"] = Way("the stop's faces, or the ones you name (meshadapt takes awkward faces)", by=tuple(MESHERS),
-                           needs=("by",))
+                           needs=("by",), takes=("faces", "size_mm"))
     if len(raw.get("parts") or []) > 1 and raw.get("kind") != "open":      # (an open part is not closed by filling it alone)
         out["apart"] = Way("name parts. Right for two parts that only touch along a line or at a point: their triangles cross "
                            "at any size, and the joints tie them", needs=("parts",))
+    if crossing:
+        out["cut_out"] = Way("the few triangles where one part's surface crosses itself cut out, and the hole closed between the "
+                             "same points: nothing is meshed again, and the mesh stands a little off the CAD there")
+    out["resurface"] = Way(
+        "the whole surface made without gmsh's own faces, for a part whose faces it cannot mesh at all (many of them, a file "
+        "of triangles, a loop that never closes). remeshed: the part's triangles (the CAD kernel's, or the file's own) meshed "
+        "again to every size asked, each face held to its own size and curvature; as_drawn: those triangles as they are, "
+        "crossings mended; wrapped: a closed skin round the outside, for triangles that cross everywhere (edges are rounded "
+        "and narrow gaps closed by about distance_mm: tell the user)" + (
+            "; mended: this surface opened and closed again where the volume mesher stopped on it" if raw.get("surface_made") else "")
+        + ". In more: distance_mm (how far it may stand off) and fold_deg (the turn past which a fold stays an edge), both "
+          "measured on the part when left out", by=tuple(x for x in SURFACES if x != "mended" or raw.get("surface_made")),
+        needs=("by",), more=("distance_mm", "fold_deg"))
     out["repair"] = Way()
     if raw.get("read_from_triangles"):          # (a script is given the part's CAD, and this part has none)
         return out
@@ -781,7 +903,7 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
          "parameters in a model of its own, and put it back with getValue). " if faces else "")
         + "Without faces: the whole part, in place of the build's own meshing: gmsh is open on it, empty, CORES the cores you "
           "have; set your sizes in it (set_* ones do not reach it), leave a linear volume mesh of every part, and print what "
-          "you want to read back", needs=("code",))
+          "you want to read back", needs=("code",), takes=("faces",) if faces else ())
     return out
 
 
@@ -789,13 +911,25 @@ def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     """Opus's answer as this step's own command."""
     how, faces, by = str(a["how"]), list(a.get("faces") or []), a.get("by")
     here = faces or list(raw.get("faces") or [])
+    if how == "size" and faces and not a.get("size_mm"):
+        raise ValueError("faces: say the size_mm they are meshed at; with neither, only the places where the surface crosses are made finer")
     if how == "script":
         return {"op": OP, "how": "script", "faces": faces, "code": a["code"]} if faces else {"op": "script", "code": a["code"]}
     if how == "apart":
         return {"op": OP, "how": "fill_apart", "parts": list(a["parts"])}
+    if how == "cut_out":
+        return {"op": OP, "how": "cut_out"}
+    if how == "resurface":
+        more = {**dict(a.get("more") or {}), **a}
+        fix = {"op": OP, "how": "resurface", "surface": by, **{k: more[k] for k in ("distance_mm", "fold_deg") if more.get(k) is not None}}
+        if bad := problems(fix):
+            raise ValueError("; ".join(bad))
+        return fix
     if how == "size" and not a.get("size_mm"):
         return {"op": OP, "how": "finer"}
     if how == "again" and not faces and (by not in MESHERS or raw.get("kind") == "crossing" or _filling(raw)) and by in FILLERS:
+        if a.get("size_mm"):
+            raise ValueError("size_mm: a filler has no size of its own - name the faces to mesh again at it, or leave it out")
         return {"op": OP, "how": "fill_with", "volume_mesher": by}
     return {"op": OP, "how": "remesh", "faces": here, **({"size_mm": a["size_mm"]} if a.get("size_mm") else {}),
             **({"mesher": by} if by else {})}

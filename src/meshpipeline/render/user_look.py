@@ -25,7 +25,7 @@ reviewer's pictures are byte-identical to the ones drawn with no copy at all (te
 THE BACKGROUND IS THE USER'S (14 Dec): the console lets each user pick the viewport's background (charcoal by default,
 a navy-to-slate one, a light one), so a gradient baked into the picture is often the wrong one. The copy is drawn on
 nothing - alpha 0 wherever there is no part - and the chat paints the viewport's own gradient behind it (ui/css
-theme.css, `img.e-look`). The edges are read back clean: the renderer averages its 8 samples in linear light, so an
+theme.css, `img.e-look`). The edges are read back clean: the renderer averages a pixel's samples as light, so an
 edge pixel is un-premultiplied there (`see_through`), never left with a dark fringe that shows on a light background.
 The sign-off report has no setting: it puts the default charcoal behind each copy (`report_png`).
 """
@@ -285,30 +285,24 @@ def label(img, text: str, xy: tuple[int, int], *, size: int = 18, anchor_bottom:
     return img
 
 
-def _to_linear(x):
-    import numpy as np
-    return np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
-
-
-def _to_srgb(x):
-    import numpy as np
-    return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1.0 / 2.4) - 0.055)
+#: the power the renderer averages a pixel's samples in (VTK's own resolve shader: each sample to the 2.2, their mean
+#: back to the 1/2.2)
+RESOLVE_GAMMA = 2.2
 
 
 def unpremultiply(rgba):
-    """A see-through read-back with clean edges. The renderer averages its samples in linear light over a black,
-    alpha-0 background, so an edge pixel covered `a` of the way holds srgb(a * linear(colour)): left so, it carries a
-    dark fringe that shows on a light page. Each partly covered pixel gets back its own colour, srgb(linear(c) / a);
-    a pixel with nothing in it is black at alpha 0; a full one is untouched."""
+    """A see-through read-back with clean edges. The renderer averages its samples as light (RESOLVE_GAMMA) over a black,
+    alpha-0 background, so an edge pixel covered `a` of the way holds its colour times a^(1/RESOLVE_GAMMA): left so, it
+    carries a dark fringe that shows on a light page. Each partly covered pixel gets back its own colour; a pixel with
+    nothing in it is black at alpha 0; a full one is untouched."""
     import numpy as np
     out = np.array(rgba, dtype=np.uint8, copy=True)
     alpha = out[:, :, 3]
     out[alpha == 0, :3] = 0
     part = (alpha > 0) & (alpha < 255)
     if part.any():
-        a = alpha[part].astype(float)[:, None] / 255.0
-        lin = _to_linear(out[part, :3].astype(float) / 255.0) / a
-        out[part, :3] = np.rint(np.clip(_to_srgb(np.clip(lin, 0.0, 1.0)), 0.0, 1.0) * 255.0).astype(np.uint8)
+        kept = (alpha[part].astype(float)[:, None] / 255.0) ** (1.0 / RESOLVE_GAMMA)
+        out[part, :3] = np.rint(np.clip(out[part, :3] / kept, 0.0, 255.0)).astype(np.uint8)
     return out
 
 

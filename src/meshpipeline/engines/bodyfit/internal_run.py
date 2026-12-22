@@ -24,6 +24,9 @@ import subprocess
 import time
 from pathlib import Path
 
+from meshpipeline.engines import region_size as RS
+from meshpipeline.engines.mesher_stage import note as note_stage
+
 logger = logging.getLogger(__name__)
 
 RULE_ROUTES = "LAD-cfd-25"
@@ -58,7 +61,6 @@ def ladder_order(spec: dict, *, hxt_fills: bool | None = True) -> tuple[str, ...
 def _stage(ws: Path, stage: str, *, threads: int, extra: tuple[str, ...] = ()) -> tuple[int, dict]:
     """One internal native stage (runner._stage on this module's mesher): watched, never clocked (INT-tmp48)."""
     from meshpipeline.engines.bodyfit import runner as R
-    from meshpipeline.engines.mesher_stage import note as note_stage
     # THE STEP IT STARTS WITH, for the run's live line: the wall, the layers (route iP fills after them), else the fill
     note_stage(ws, "wall" if stage == "isurface" else "layers" if stage in ("iP", "iP1") else "cells", stage)
     return R._stage(ws, stage, threads=threads, extra=extra, module=MODULE)
@@ -205,6 +207,7 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
     from meshpipeline.engines.bodyfit import runner as R
     t0 = time.monotonic()
     entry: dict = {"route": route}
+    mended = None
     cubes = filler == HX.CUBES and route in P_ROUTES
     reused = probe_mesh_for_b(ws) if route == "iB" else None
     if reused is not None:
@@ -228,7 +231,7 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
         if cubes:
             # INT-tmp22: the band of tetrahedra stitched to the cubes at the join (as external flow's, LAD-cfd-23)
             from meshpipeline.engines.bodyfit import hexcore_block as HB
-            why = HB.join_core(ws, foam=R._foam, bashrc=bashrc)
+            why, mended = HB.join_core(ws)
             if why:
                 entry.update(why=f"hex core: {why}", seconds=round(time.monotonic() - t0, 1))
                 return entry
@@ -239,6 +242,7 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
             return entry
         shutil.rmtree(pm, ignore_errors=True)
         (ws / "constant").mkdir(exist_ok=True)
+        note_stage(ws, "joining", "joining the pieces")
         crc = R._foam(ws, f"gmshToFoam {msh.name}", f"log.gmshToFoam.{route}", bashrc=bashrc)
         msh.unlink(missing_ok=True)
         missing = [f for f in R._POLYMESH if not (pm / f).is_file() or (pm / f).stat().st_size == 0]
@@ -271,8 +275,9 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
                 return entry
         else:
             shutil.rmtree(fill, ignore_errors=True)
-    shutil.rmtree(pm / "sets", ignore_errors=True)
-    q = R._check(ws, bashrc=bashrc)
+    q, mended = R._check_mended(ws, bashrc=bashrc, mended=mended)
+    if mended:
+        entry["skew_mend"] = mended
     entry.update(mesh_ok=bool(q.get("mesh_ok")), fatal=list(q.get("fatal") or []),
                  failed_checks=int(q.get("failed_checks") or (0 if q.get("mesh_ok") else 1)),
                  severe_non_ortho_faces=int(q.get("severe_non_ortho_faces") or 0),
@@ -369,6 +374,8 @@ def stage_space(ws: Path, sub: Path, spec: dict, space: dict, weight: float) -> 
         shutil.copyfile(ws / str(space["stl"]), sub / "fluid_boundary.stl")
     if spec.get("size_file") and (ws / spec["size_file"]).exists():
         shutil.copyfile(ws / spec["size_file"], sub / spec["size_file"])
+    if (ws / RS.FILE).exists():
+        shutil.copyfile(ws / RS.FILE, sub / RS.FILE)
     return P.write_spec(sub, space_spec(spec, space, weight))
 
 
@@ -526,15 +533,12 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
     return out
 
 
-def cubes_inside(ws: Path, spec: dict, record: dict, *, bashrc: str, threads: int) -> None:
-    """INT-tmp22, ONCE PER RUN, behind its switch (hexcore.internal_cubes_on): the fluid's closed wall written for the
-    core (internal_mesh.core_surface), then the hex core built inside it (hexcore_block.prepare, internal) - sets
-    spec[HX.SPEC_KEY] when it is built, so route iP / iP1 fill with it (_route). record["hexcore"] says what happened."""
+def cubes_inside(ws: Path, spec: dict, record: dict, *, threads: int) -> None:
+    """INT-tmp22, ONCE PER RUN: the fluid's closed wall written for the core (internal_mesh.core_surface), then the hex
+    core built inside it (hexcore_block.prepare, internal) - sets spec[HX.SPEC_KEY] when it is built, so route iP / iP1 fill with it (_route). record["hexcore"] says what happened."""
     from meshpipeline.engines.bodyfit import hexcore as HX
     from meshpipeline.engines.bodyfit import hexcore_block as HB
     from meshpipeline.engines.bodyfit import runner as R
-    if not HX.internal_cubes_on(spec):
-        return
     use, words = HX.choose_inside(spec, None)
     if not use:
         record["hexcore"] = {"ok": False, "why": HX.WHY_RULE, "words": words, "inside": True}
@@ -548,7 +552,7 @@ def cubes_inside(ws: Path, spec: dict, record: dict, *, bashrc: str, threads: in
     if rc != 0:
         record["hexcore"] = {**stop, "why": rec.get("why") or f"the closed wall for the cubes stopped (exit {rc})"}
         return
-    HB.prepare(ws, spec, record, foam=R._foam, bashrc=bashrc, ranks=R._snappy_ranks(), internal=True)
+    HB.prepare(ws, spec, record, stage=R._stage, threads=threads, internal=True)
 
 
 def cubes_settle(ws: Path, spec: dict, record: dict, route: str | None, entry: dict | None, *, bashrc: str,
@@ -589,8 +593,6 @@ def cube_share(ws: Path, q: dict, record: dict, entry: dict | None) -> dict:
     except Exception:  # noqa: BLE001 - a share not measured is left out, never a lost mesh
         logger.warning("bodyfit internal: cell kinds by volume not measured", exc_info=True)
         vol = {}
-    if vol:
-        out["cell_census_volume_pct"] = vol
     filler = (entry or {}).get("filler")
     c = out["cell_census"]
     jc = int(core.get("join_cubes") or 0) if filler == HX.CUBES else 0
@@ -599,6 +601,10 @@ def cube_share(ws: Path, q: dict, record: dict, entry: dict | None) -> dict:
     # the join's cubes are polyhedra to checkMesh: their share of the polyhedra's volume is taken as their share of
     # the polyhedra's count (the stitch's other polyhedra are few)
     vol_join = float(vol.get("polyhedra") or 0.0) * min(1.0, jc / poly) if vol and poly else 0.0
+    if vol:
+        # one figure wherever the share is said: the join's cubes are cubes with one face split
+        out["cell_census_volume_pct"] = {**vol, "hexahedra": round(float(vol.get("hexahedra") or 0.0) + vol_join, 1),
+                                         "polyhedra": round(float(vol.get("polyhedra") or 0.0) - vol_join, 1)} if jc else vol
     hexa = int((c.get("hexahedra") or {}).get("count") or 0)
     out["cube_share"] = {"count_pct": round(100.0 * (hexa + jc) / cells, 1) if cells else 0.0,
                          "volume_pct": round(float(vol.get("hexahedra") or 0.0) + vol_join, 1) if vol else None,
@@ -683,7 +689,7 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
     if rc_s == 0 and driven:
         # the engineer drives (spot_fill): the plan's one way, once, and a stop with its place where a step fails
         spot_built = SF.run(ws, spec, record, route_fn=_route, bashrc=bashrc, threads=threads, log_lines=log_lines,
-                            prepare=lambda: cubes_inside(ws, spec, record, bashrc=bashrc, threads=threads))
+                            prepare=lambda: cubes_inside(ws, spec, record, threads=threads))
         if spot_built is not None:
             built = {"route": spot_built["route"], "why": "the plan's own way, with the engineer's fixes"}
             record["pick"] = {**built, "rule": RULE_ROUTES}
@@ -691,7 +697,7 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
             (ws / HX.JOIN_FILE).unlink(missing_ok=True)
     elif rc_s == 0:
         # INT-tmp22: the cubes inside the wide passages, behind their switch (one core per run, every iP fill uses it)
-        cubes_inside(ws, spec, record, bashrc=bashrc, threads=threads)
+        cubes_inside(ws, spec, record, threads=threads)
         if layers > 0 and str(spec.get("layer_route") or "") == "A":
             # the engineer asked for the layers grown on the wall first (its layers command's builder): iA runs
             # first, and the planned order follows only when it gives no clean mesh
@@ -741,13 +747,15 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
         (ws / f).unlink(missing_ok=True)
     q: dict = {}
     rc = 1
+    chosen = spot_built or {"iA": a, "iB": b, "iP": pr, "iP1": pr}.get(str((built or {}).get("route")))
+    skew_words = R._skew_words([(chosen or {}).get("skew_mend")]) if built is not None else ""
+    if skew_words:
+        record["pick"]["skew_words"] = skew_words
     if built is not None and not finish:
         rc = 0
-        chosen = spot_built or {"iA": a, "iB": b, "iP": pr, "iP1": pr}.get(built["route"])
         record["built"] = {"route": built["route"], "cells": ((chosen or {}).get("quality") or {}).get("cells")}
     elif built is not None:
         rc = 0
-        chosen = spot_built or {"iA": a, "iB": b, "iP": pr, "iP1": pr}.get(built["route"])
         q = dict((chosen or {}).get("quality") or {})
         t = time.monotonic()
         try:

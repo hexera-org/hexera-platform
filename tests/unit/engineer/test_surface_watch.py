@@ -41,6 +41,37 @@ def test_a_quiet_volume_stage_is_not_the_surface_watch_s_business():
     assert not w.due(10_000.0)
 
 
+def test_a_surface_whose_mesher_keeps_growing_is_not_stuck_and_one_that_stopped_growing_is():
+    w = _watch(LINES)
+    for t in range(0, 2000, 10):                    # (no line for 33 minutes, one big face being filled)
+        w.memory(500.0 + 10 * t, float(t))
+        assert not w.due(float(t)), t
+    grew = w.last                                   # (it stands still: as it does while it smooths what it filled)
+    w.memory(20_400.0, grew + 400.0)
+    assert not w.due(grew + 400.0) and w.last == grew and not w.due(grew + (SW.STOP_MULTIPLE - 0.1) * grew)
+    assert w.due(grew + SW.STOP_MULTIPLE * grew) and w.fired == [(2, "MeshAdapt")]
+    small = _watch(LINES)                           # (one that never grew is stopped at the floor)
+    small.memory(500.0, 0.0)
+    small.memory(501.0, 299.0)
+    assert not small.due(299.0) and small.due(300.0)
+
+
+@pytest.mark.skipif(not Path("/proc/self/status").exists(), reason="memory is read from /proc")
+def test_a_program_that_fills_memory_without_a_line_runs_to_its_end_and_one_that_waits_is_stopped(tmp_path):
+    from meshpipeline.engineer.routes.base import STALLED, run_watched
+    from meshpipeline.engines.mesher_log import GmshLogReader
+
+    def run(body: str) -> int:
+        log = tmp_path / "build.log"
+        watch = SW.SurfaceWatch(log, quiet_s=1.0)
+        reader = SW.WatchedReader(GmshLogReader(log), watch, 1.0)
+        code = f"import time\nprint({LINES[2]!r})\nprint({LINES[3]!r}, flush=True)\nkept = []\n{body}"
+        return run_watched([sys.executable, "-c", code], log=log, stall_s=1.0, watch=None, poll_s=0.1, reader=reader)[0]
+
+    assert run("for _ in range(30):\n    kept.append(bytearray(4_000_000))\n    time.sleep(0.1)") == 0
+    assert run("time.sleep(30)") == STALLED
+
+
 def test_the_ladder_gives_each_quiet_surface_each_step_once_then_stops():
     done: dict = {}
     got = [SW.next_steps(done, [(7, "MeshAdapt")]) for _ in range(4)]
@@ -153,6 +184,7 @@ def test_every_rung_shares_one_bound_and_keeps_the_steps_found(tmp_path: Path, m
     monkeypatch.setattr(R.GmshFea, "_parts", staticmethod(lambda _run: 2))
     route = R.GmshFea(tmp_path / "part.step")
     r = route.build(tmp_path, "b1", [])
-    # the first build and its rebuilds, then the parts on their own once: that rung finds the bound already used up
-    assert not r.ok and len(n) == SW.MAX_REBUILDS + 2
+    # the first build and its rebuilds, then the parts on their own once and the CAD kernel's triangles once: those
+    # rungs find the bound already used up
+    assert not r.ok and len(n) == SW.MAX_REBUILDS + 3
     assert set(route._quiet["b1"]["steps"]) == {1, 2, 3}

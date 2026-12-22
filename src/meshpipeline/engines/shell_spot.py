@@ -117,7 +117,7 @@ def ways(spot: dict[str, Any]) -> dict[str, Way]:
     walls = Way("the walls read or joined otherwise, for a face that should not exist (a false wall, a sliver of the join). It "
                 "makes the mid-surface again, which can take minutes. more takes plates false (short plates read as thick "
                 "metal), slivers false (the slivers the join drops are kept), and / or walls_out, pairs of CAD faces that are "
-                "not a wall", needs=("more",))
+                "not a wall", needs=("more",), more=("plates", "slivers", "walls_out"))
     stop = Way("nothing above can work: say in why what stops this part and where")
     if spot["stage"] == "mid-surface":
         return {"walls": walls, "script": Way(
@@ -132,12 +132,13 @@ def ways(spot: dict[str, Any]) -> dict[str, Way]:
             "Right where the metal runs on from one to the other: a step in thickness, a wall that stops short of the one it "
             "meets. It is as long as the gap, so name the wall the metal really runs to, not one across the part. more takes "
             "walls, pairs of names as the gaps give them; every pair in one answer: you are asked again for what is still open",
-            needs=("walls",)),
+            needs=("walls",), more=("walls",)),
             "walls": walls, "leave_out": Way("the edge is where the metal ends, or closing it would add metal that is not there"),
             "give_up": stop}
     alone = bool(spot.get("only_face"))
     out = {"size": Way("this face at its own size", needs=("size_mm",)),
-           "again": Way("this face; meshadapt takes awkward faces, delaunay is robust", by=tuple(sorted(MESHERS)), needs=("by",)),
+           "again": Way("this face; meshadapt takes awkward faces, delaunay is robust", by=tuple(sorted(MESHERS)), needs=("by",),
+                        takes=("size_mm",)),
            "redraw": Way("the same shape redrawn as one smooth surface (a face whose surface closes on itself or has a seam)"),
            "merge": Way("right when the spot's shortest edges are far smaller than an element. A length between the tiny edges "
                         "and the real ones", needs=("size_mm",)),
@@ -254,7 +255,7 @@ def wrong(a: dict[str, Any] | None, spot: dict[str, Any]) -> str:
             return "connect: more takes walls, pairs of two different walls"
         if not {str(w) for p in pairs for w in p} <= named:
             return "connect: name walls that the gaps name"
-    return ""
+    return FX.lost(a, own(a, spot))
 
 
 def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
@@ -371,6 +372,25 @@ def place_for(name: str) -> Path:
     base = Path(str(STATE["out"])) / FOLDER
     base.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(prefix=f"{name}_", dir=base))
+
+
+def measured(mesh) -> None:
+    """What every fix at a face really came to, on its row: the finished shell's elements round the face's middle (a circle
+    of the face's own area) beside the rest of the shell, mm."""
+    from meshpipeline.engines.shell_ai_find import conn_of
+    conn = conn_of(mesh)
+    if not conn:
+        return
+    mid = np.array([mesh.xyz[e].mean(axis=0) for e in conn])
+    edge = np.array([np.linalg.norm(mesh.xyz[e] - mesh.xyz[[*e[1:], e[0]]], axis=1).mean() for e in conn])
+    for name, _wall, (at, area) in STATE["places"]:
+        on = np.linalg.norm(mid - at, axis=1) <= np.sqrt(area / np.pi)
+        got = {"elements_there": int(on.sum()), **({"edge_mm_there": [float(f"{v:.4g}") for v in np.quantile(edge[on], (0.0, 0.5, 1.0))]}
+                                                   if on.any() else {}),
+               **({"edge_mm_elsewhere": float(f"{np.median(edge[~on]):.4g}")} if (~on).any() else {})}
+        for t in STATE["tries"]:
+            if t["spot"] == name:
+                t["measured"] = got
 
 
 def fixes() -> list[dict[str, Any]]:

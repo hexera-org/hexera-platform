@@ -181,6 +181,30 @@ def test_a_pinned_pair_is_reported_not_fixed_and_the_mesh_is_untouched(tmp_path:
     assert (pm / "points").read_bytes() == raw0
 
 
+def test_a_face_whose_cells_are_all_held_is_left_and_told_with_free_points_beside_it(tmp_path: Path, monkeypatch):
+    P, cells = _tets((0.005, 0.005, 0.005))
+    # two tetrahedra under the block: no corner of theirs is free, the block's inner point is one row away
+    P = np.vstack([P, (0.003, 0.008, -0.006), (0.005, -0.0197, -0.0955)])
+    for t in ((0, 2, 3, 9), (2, 3, 9, 10)):
+        cells.append([(t[0], t[1], t[2]), (t[0], t[1], t[3]), (t[0], t[2], t[3]), (t[1], t[2], t[3])])
+    _write(tmp_path, _polymesh(P, cells))
+    m = CM.read(tmp_path)
+    steep = B.face_non_ortho(m, m["points"], CM.volumes_and_centres(m)[1]) > 70
+    assert steep.sum() == 1
+    from meshpipeline.engines.bodyfit import skew_mend
+    looked: list = []
+
+    class Patch(skew_mend.Patch):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            looked.append(self.faces)
+    monkeypatch.setattr(skew_mend, "Patch", Patch)
+    X, rec = B.mend_points(m, 70.0, faces=steep)
+    assert looked and all(np.flatnonzero(steep)[0] in f for f in looked)         # never read where it is not
+    assert np.array_equal(X, m["points"]) and rec["faces_over_after"] == 1 and not rec["changed"]
+    assert "pinned" in rec["left"][0]["why"]
+
+
 def test_the_mesh_is_untouched_when_the_write_fails(bad_case: Path, monkeypatch):
     pm = bad_case / "constant" / "polyMesh"
     raw0 = (pm / "points").read_bytes()

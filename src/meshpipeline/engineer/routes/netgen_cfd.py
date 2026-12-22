@@ -35,24 +35,31 @@ class NetgenCfd(PassageCfd):
         """Opus's fix "cells": Netgen's own size points, brought down round the places (and one put at each of them)."""
         import numpy as np
 
-        from meshpipeline.engineer.surface_fix import cell_spheres
+        from meshpipeline.engineer.surface_fix import cells_where
         from meshpipeline.engines.netgen import plan as P
         f = case / P.SIZE_FILE
         for c in controls:
             if c.get("how") != "cells":
                 continue
-            balls, size = cell_spheres(run_dir, c)
+            where, size = cells_where(run_dir, c)
             rows = np.array([[float(v) for v in ln.split()] for ln in f.read_text().splitlines()[1:-1]]).reshape(-1, 4)
             h, near = size * 1e-3 / P.EDGE_PER_H, np.zeros(len(rows), dtype=bool)
-            for b in balls:
-                near |= np.linalg.norm(rows[:, :3] - np.array(b[:3]) * 1e-3, axis=1) <= b[3] * 1e-3
+            own: list[Any] = []         # (a point of its own in each place: its middle, and a box's corners)
+            for w in where:
+                if b := w.get("sphere"):
+                    near |= np.linalg.norm(rows[:, :3] - np.array(b[:3]) * 1e-3, axis=1) <= b[3] * 1e-3
+                    own.append(b[:3])
+                else:
+                    lo, hi = np.minimum(w["box"][:3], w["box"][3:]), np.maximum(w["box"][:3], w["box"][3:])
+                    near |= ((rows[:, :3] >= lo * 1e-3) & (rows[:, :3] <= hi * 1e-3)).all(axis=1)
+                    own += [(lo + hi) / 2, *(np.where(k, hi, lo) for k in np.ndindex(2, 2, 2))]
             rows[near, 3] = h
-            rows = np.vstack([rows, [[*(v * 1e-3 for v in b[:3]), h] for b in balls]])
+            rows = np.vstack([rows, [[*(float(v) * 1e-3 for v in p), h] for p in own]])
             f.write_text(f"{len(rows)}\n" + "".join(" ".join(f"{v:.10g}" for v in r) + "\n" for r in rows) + "0\n")
             spec = json.loads((case / P.SPEC_FILE).read_text())
             spec["min_edge"] = min(float(spec["min_edge"]), h * P.MIN_EDGE_SHARE)
             (case / P.SPEC_FILE).write_text(json.dumps(spec, indent=1, default=float))
-            _rows(applied, c, True, f"cells of {size:.3g} mm at {len(balls)} place(s), {int(near.sum())} of Netgen's own "
+            _rows(applied, c, True, f"cells of {size:.3g} mm at {len(where)} place(s), {int(near.sum())} of Netgen's own "
                                     "size points brought to it; the rest grades from there")
         super().fix(run_dir, case, controls, got, applied, notes)
 

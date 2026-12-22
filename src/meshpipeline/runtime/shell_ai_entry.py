@@ -14,7 +14,8 @@ import sys
 logger = logging.getLogger(__name__)
 
 #: the runs this entry may start - nothing else
-MODULES = frozenset({"meshpipeline.engines.shell_run", "meshpipeline.engines.surface_run"})
+MODULES = frozenset({"meshpipeline.engines.shell_run", "meshpipeline.engines.surface_run",
+                     "meshpipeline.engineer.routes.sheet_fea"})
 
 
 def install() -> str:

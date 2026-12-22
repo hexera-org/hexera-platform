@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from meshpipeline.application import card_builds as BUILDS
 from meshpipeline.application import study_lead as LEAD
 from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import ws_registry as REG
@@ -37,17 +38,22 @@ _POINT = {"type": "object", "properties": {
     "report": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}, "required": ["commands"]}
 
 
-def _points(items: Any) -> tuple[list[dict[str, Any]], str]:
-    """The points with their commands flat (engineer/ws_tools/_commands), or the refusal that says the shape wanted."""
+def _points(session: Any, items: Any) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
+    """The points with their commands flat and what the user set in them (engineer/ws_tools/_commands), or the refusal that
+    says the shape wanted; and what the answer says of the user's."""
     out = []
     for i, p in enumerate(items or []):
         if not isinstance(p, dict):
             continue
         commands, bad = CMD.read(p.get("commands"), f"points[{i}].commands")
         if bad:
-            return [], bad
+            return [], bad, {}
         out.append({**p, "commands": commands} if "commands" in p else dict(p))
-    return out, ""
+    given = [p for p in out if "commands" in p]
+    lists, kept = CMD.for_builds(session, [p["commands"] for p in given])
+    for p, commands in zip(given, lists, strict=True):
+        p["commands"] = commands
+    return out, "", kept
 
 
 def _run(fn, *args: Any, **kw: Any) -> dict[str, Any]:
@@ -106,7 +112,7 @@ def look_sample_points(session, args: dict[str, Any]) -> dict[str, Any]:
      "points": [{"commands": [{"op": "size", "where": ["all"], "size_mm": 3}]},
                 {"commands": [{"op": "size", "where": ["all"], "size_mm": 6}]}]}))
 def propose_study(session, args: dict[str, Any]) -> dict[str, Any]:
-    points, bad = _points(args.get("points"))
+    points, bad, kept = _points(session, args.get("points"))
     if bad:
         return {"refused": bad}
     if not points:
@@ -123,8 +129,9 @@ def propose_study(session, args: dict[str, Any]) -> dict[str, Any]:
                worker_mode=mode, plan=str(args.get("plan") or ""),
                budget=args.get("budget"), card_numbers=list(args.get("card_numbers") or []),
                engine_name=args.get("engine") or None, user_cells=_whole(args.get("user_cells")), points=points,
-               as_set_said=said)
+               as_set_said=said, of=BUILDS.plan_of(session))
     if not got.get("refused"):
+        got.update(kept)
         from meshpipeline.engineer.ws_tools import lead_promises as LP
         LP.must_say(session, got.get("budget_words") or "", spare=got.get("spare") or 0)
     return got
@@ -165,14 +172,14 @@ def _whole(v: Any) -> int | None:
         {"commands": [{"op": "size", "where": ["all"], "size_mm": 3.5}], "parent": 9},
         {"commands": [{"op": "size", "where": ["all"], "size_mm": 4}], "parent": 9}]}))
 def study_round(session, args: dict[str, Any]) -> dict[str, Any]:
-    points, bad = _points(args.get("points"))
+    points, bad, kept = _points(session, args.get("points"))
     if bad:
         return {"refused": bad}
 
     def go() -> dict[str, Any]:
         study = LEAD.current_study(str(session.session_id), args.get("study") or None)
         briefs = [LEAD.brief(p, study) for p in points]
-        return LEAD.start_round(session, study, briefs, str(args.get("why") or ""))
+        return {**LEAD.start_round(session, study, briefs, str(args.get("why") or "")), **kept}
     return _run(go)
 
 

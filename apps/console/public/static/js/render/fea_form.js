@@ -3,8 +3,8 @@
 // as the result panel (chat flow, 20 Dec): the part's name and its FEA chip; Size with its unit in it; Parts only when
 // there are more than one; the clean check as one line, its detail behind an expander; the thinnest wall; and the
 // part's Features - fillets, holes, sharp inside corners, notches - each a row with its count and range that opens its
-// places and lights them on the part (a kind with none found has no row). A shell (only when the user's words asked for
-// one) and, for an assembly, its joins follow. No unit box, no mesh size, no footnotes, no "Your model": every decision
+// places and lights them on the part (a kind with none found has no row). A file that is a surface
+// says so in one line and, for an assembly, its joins follow. No unit box, no mesh size, no footnotes, no "Your model": every decision
 // is said in the chat, and the chat's plan bar holds the one Proceed. It also builds the body the part's confirmation
 // sends - the part as measured, every answer left to the server's rule.
 // Boundaries: markup and the body. No fluid, no openings, no flow axis and no stickers: an FEA part is meshed as
@@ -471,146 +471,56 @@ function blockedText(f) {
 export const feaHolds = (f) => !!((f && f.single_part_only) || (f && f.waiting));
 
 /* ======================================================================================
- * SHSTAGE-2..4: A SHELL, ONLY WHEN THE USER ASKED FOR ONE IN WORDS.
+ * WALLS AND SIZES IN COLOUR, AND A SURFACE FILE'S LINE.
  *
- * A shell is the part's mid-surface meshed with plate elements. The stage never offers or suggests one:
- * the server sends a `shell` view only when the user's words asked for a shell, and the panel then shows
- * one fold - its header says how much of the part is a shell, or that it is still being made, or that no
- * shell can be made (the part is meshed solid); inside, what is not in the shell, where plates do not meet
- * (red on the part) and the legend of the mid-surface's colours, the wall in mm. No view: nothing at all.
+ * What a part is meshed as (solid, thin sheet, a mix, 2D) is a setting on the card, set by Opus and changed there: the
+ * stage says nothing of it. A file that IS a surface says so here, in one line, while it is read and after.
  * ====================================================================================== */
 
-/** The mid-surface's colours: a muted sequential ramp (cividis-like), thin walls dark blue to thick
+/** The colours of the Thickness and Sizes views: a muted sequential ramp (cividis-like), thin walls dark blue to thick
  *  walls sand. Stops are [r, g, b] in 0..1. */
-export const SHELL_RAMP = [[0.15, 0.24, 0.42], [0.30, 0.36, 0.45], [0.48, 0.48, 0.47], [0.68, 0.62, 0.45], [0.86, 0.79, 0.47]];
+export const WALL_RAMP = [[0.15, 0.24, 0.42], [0.30, 0.36, 0.45], [0.48, 0.48, 0.47], [0.68, 0.62, 0.45], [0.86, 0.79, 0.47]];
 
-/** The colour of a wall `t` between `lo` and `hi` (mm), on SHELL_RAMP. A part of one wall takes the ramp's
- *  light end: the ramp's middle is the part's own grey, and its mid-surface could not be told from it. */
+/** The colour of a wall `t` between `lo` and `hi` (mm), on WALL_RAMP. A part of one wall takes the ramp's
+ *  light end: the ramp's middle is the part's own grey, and the colour could not be told from it. */
 export function wallColour(t, lo, hi) {
   const span = Number(hi) - Number(lo);
   const u = !(span > 1e-9) ? 1 : Math.min(1, Math.max(0, (Number(t) - Number(lo)) / span));
-  const x = u * (SHELL_RAMP.length - 1), i = Math.min(SHELL_RAMP.length - 2, Math.floor(x)), f = x - i;
-  return SHELL_RAMP[i].map((a, k) => a + (SHELL_RAMP[i + 1][k] - a) * f);
+  const x = u * (WALL_RAMP.length - 1), i = Math.min(WALL_RAMP.length - 2, Math.floor(x)), f = x - i;
+  return WALL_RAMP[i].map((a, k) => a + (WALL_RAMP[i + 1][k] - a) * f);
 }
 
-const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
-const mmText = (v) => (v == null || isNaN(v) ? "?" : `${Number(Number(v).toPrecision(3))} mm`);
+const surfaceSig = (s) => `${s.state}/${s.label || ""}/${s.reason || ""}`;
 
-/** The legend: the ramp from the thinnest wall to the thickest, in mm. */
-export function shellLegendHtml(s) {
-  const [lo, hi] = (s && s.legend_mm) || [];
-  if (lo == null || hi == null) return "";
-  const stops = SHELL_RAMP.map((c, i) => `${rgb(c)} ${Math.round(100 * i / (SHELL_RAMP.length - 1))}%`).join(", ");
-  const one = Math.abs(hi - lo) <= 1e-6;
-  return `<div class="fea-shell-legend" aria-label="Wall thickness on the mid-surface" title="The coloured surface on the part is the mid-surface the shell is meshed on">
-      <span class="fea-shell-legend-k">Wall</span>
-      <span class="fea-shell-ramp" style="background:linear-gradient(90deg, ${one ? `${rgb(wallColour(lo, lo, hi))}, ${rgb(wallColour(lo, lo, hi))}` : stops})"></span>
-      <span class="fea-shell-legend-v">${one ? esc(mmText(lo)) : `${esc(mmText(lo))} – ${esc(mmText(hi))}`}</span>
-    </div>`;
+function surfaceBody(s) {
+  const reading = s.state === "measuring";
+  const why = reading ? s.measuring_words : s.reason;
+  return secHtml(`<span class="fea-sec-t">Surface</span><span class="fea-sec-sum">${reading
+    ? `<span class="gc-spin" aria-hidden="true"></span> reading the surface…` : ""}</span>`,
+  `<div class="fea-line fea-surface-v"><b>${esc(s.label || "")}</b></div>
+    ${why ? `<div class="fea-line fea-muted fea-surface-why">${esc(why)}</div>` : ""}`, { cls: "fea-sec-surface" });
 }
 
-/** The marks on the part for what the shell leaves out (S1, S2 ...) and where plates do not meet (O1, O2 ...),
- *  in the hot spots' shape. */
-export function shellMarks(s) {
-  return ((s && s.not_shelled) || []).filter((r) => r.id && r.at_mm && r.at_mm.length === 3).map((r) => ({
-    id: r.id, type: r.kind === "open" ? "shell_open" : "shell_solid",
-    shape: r.kind === "open" ? "plates do not meet" : (r.kept ? "kept as solid" : "not in the mesh"), at_mm: r.at_mm }));
+/** A surface file's fold for the panel; nothing for any other file. */
+export function surfaceHtml(s) {
+  return s ? `<div class="fea-surface" data-sig="${attr(surfaceSig(s))}">${surfaceBody(s)}</div>` : "";
 }
 
-/** One string for what a shell view shows: a later view that says more is drawn again. */
-const meshAsSig = (s) => `${s.state}/${s.mesh_as || ""}/${(s.not_shelled || []).length}/${s.reason || ""}/${s.overlay ? 1 : 0}/${(s.elements || {}).value || ""}`;
-
-/** SHSTAGE-8: A SHELL'S ELEMENTS, said on the shell line - "Elements Quads" - as the server starts them (the notes or
- *  settings when either named an element kind, else Quads). Information only (Areen, 17 Dec): another kind is asked
- *  for in the chat. `e` is the shell view's `elements`; nothing without it (a solid, or a shell that cannot be made). */
-export function elementsHtml(e) {
-  const opts = (e && e.options) || [];
-  if (!opts.length) return "";
-  const v = e.value || opts[0].key;
-  const o = opts.find((x) => x.key === v) || opts[0];
-  const from = e.from && e.from !== "default" && e.from_words ? ` (${e.from_words})` : "";
-  return `<div class="fea-el" title="${attr(`${o.words || o.label}${from}`)}"><span class="fea-el-k">Elements</span><span class="fea-el-v">${esc(o.label)}</span></div>`;
-}
-
-/** Whether the choice draws the mid-surface: a shell (or a shell + solid confirmed before it left the stage). */
-export const showsShell = (eff) => eff === "shell" || eff === "mixed";
-
-/** What the part is meshed as, by the server's view: "shell", "solid" (a shell asked for that cannot be made),
- *  or "" with no view (a plain solid). */
-export function effectiveMeshAs(s) {
-  return (s && s.mesh_as) || "";
-}
-
-/** The shell fold's header line: how much of the part is a shell. */
-function shellSummary(s) {
-  if (!showsShell(effectiveMeshAs(s))) return "not possible · meshed solid";
-  if (s.state === "measuring") return `<span class="gc-spin" aria-hidden="true"></span> ${s.surface ? "reading the surface…" : "making the mid-surface…"}`;
-  const bodies = s.bodies || [];
-  const solid = (s.not_shelled || []).filter((r) => r.kind === "solid" && r.id).length;
-  const open = Number(s.open_edges) > 0 ? (s.not_shelled || []).filter((r) => r.kind === "open" && r.id).length || Number(s.open_edges) : 0;
-  const bits = [];
-  if (bodies.length > 1) {
-    const sh = bodies.filter((b) => b.verdict !== "solid").length;
-    bits.push(`${sh} of ${bodies.length} parts as shell`, `${bodies.length - sh} not in the mesh`);
-  } else {
-    const kept = (s.not_shelled || []).some((r) => r.kind === "solid" && r.id && r.kept);
-    bits.push(solid ? `${plural(solid, "region")} ${kept ? "kept as solid" : "left out"}` : "whole part");
-  }
-  if (open) bits.push(`${open} open`);
-  return esc(bits.join(" · "));
-}
-
-function meshAsBody(s) {
-  const shell = showsShell(effectiveMeshAs(s));
-  const measuring = shell && s.state === "measuring"
-    ? `<div class="fea-line fea-muted fea-meshas-measuring"><span class="gc-spin" aria-hidden="true"></span> ${esc(s.measuring_words || "")}</div>` : "";
-  const reason = s.reason ? `<div class="fea-line fea-muted fea-meshas-why">${esc(s.reason)}</div>` : "";
-  const rows = shell ? (s.not_shelled || []).map((r) => r.id
-    ? `<li class="fea-spot-row fea-shell-row ${attr(r.kind)}" data-spot="${attr(r.id)}" title="${attr(r.words)}"><span class="fea-spot-id">${esc(r.id)}</span><span>${esc(r.short || r.words)}</span></li>`
-    : `<li class="fea-shell-head ${attr(r.kind)}" title="${attr(r.words)}">${esc(r.short || r.words)}</li>`).join("") : "";
-  const nRows = shell ? (s.not_shelled || []).filter((r) => r.id).length : 0;
-  const list = rows ? subFoldHtml("shell-not", `Not in the shell${nRows ? ` <span class="fea-spot-n">${nRows}</span>` : ""}`,
-    `<ul class="fea-spots fea-shell-rows" aria-label="Not in the shell">${rows}</ul>`, "fea-shell-list") : "";
-  const legend = shell && s.overlay ? `<div class="fea-shell-show">${shellLegendHtml(s)}</div>` : "";
-  const said = shell && s.said_words ? ` <span class="fea-muted fea-meshas-said" title="${attr(s.said_words)}">· as you asked</span>` : "";
-  const head = `<span class="fea-sec-t">Shell</span><span class="fea-sec-sum">${shellSummary(s)}</span>`;
-  return secHtml(head,`<div class="fea-line fea-meshas-v"><b>${esc(s.label || "")}</b>${said}</div>
-    ${measuring}${reason}${legend}${list}`, { cls: "fea-sec-shell", aside: shell ? elementsHtml(s.elements) : "" });
-}
-
-/** The shell fold for the panel; nothing without a `shell` view (a solid, as before shell existed). */
-export function meshAsHtml(s) {
-  if (!s) return "";
-  return `<div class="fea-meshas" data-sig="${attr(meshAsSig(s))}">${meshAsBody(s)}</div>`;
-}
-
-/** The purpose tag beside the title: "FEA", "FEA · shell", "FEA · solid" (a shell asked for that cannot be made). */
-function purposeTag(s) {
-  const eff = effectiveMeshAs(s);
-  return showsShell(eff) ? "FEA · shell" : s ? "FEA · solid" : "FEA";
-}
-
-/** THE SHELL CHECK LANDS AFTER THE PANEL WAS DRAWN (it takes minutes): the shell fold is drawn again in place (or
- *  added, for a shell asked for after the stage opened). True when it changed. */
-export function followMeshAs(root, s, changed) {
+/** The surface was read after the panel was drawn: its fold is drawn again in place. True when it changed. */
+export function followSurface(root, s) {
   if (!root || !s) return false;
-  let box = root.querySelector(".fea-meshas");
-  const folds = openFolds(root);
+  const box = root.querySelector(".fea-surface");
   if (!box) {
-    const at = root.querySelector(".fea-assembly") || root.querySelector(".fea-blocked")
-      || root.querySelector(".fea-end");
+    const at = root.querySelector(".fea-assembly") || root.querySelector(".fea-blocked") || root.querySelector(".fea-end");
     if (!at) return false;
-    at.insertAdjacentHTML("beforebegin", meshAsHtml(s));
-    box = root.querySelector(".fea-meshas");
-  } else if (box.dataset.sig === meshAsSig(s)) return false;
+    at.insertAdjacentHTML("beforebegin", surfaceHtml(s));
+  } else if (box.dataset.sig === surfaceSig(s)) return false;
   else {
-    box.dataset.sig = meshAsSig(s);
-    box.innerHTML = meshAsBody(s);
+    const folds = openFolds(root);
+    box.dataset.sig = surfaceSig(s);
+    box.innerHTML = surfaceBody(s);
     reopen(box, folds);
   }
-  const tag = root.querySelector(".fea-tag");
-  if (tag) tag.textContent = purposeTag(s);
-  if (changed) changed(effectiveMeshAs(s));
   return true;
 }
 
@@ -636,7 +546,7 @@ export function feaPanelHtml(f, p, progress = null) {
   const said = blockedText(f);
   const title = titleOf(f, p);
   return `<div class="v-row v-titlerow fea-head"><b class="v-title fea-title" title="${attr(title)}">${esc(title)}</b>
-      <span class="fea-tag" title="Every face is kept as a named group, so you set the supports, loads and materials in your own solver.">${esc(purposeTag(f.shell))}</span></div>
+      <span class="fea-tag" title="Every face is kept as a named group, so you set the supports, loads and materials in your own solver.">FEA</span></div>
     ${statusHtml(readingText(progress))}
     <div class="gc-form fea-form">
       <div class="fea-facts">
@@ -645,7 +555,7 @@ export function feaPanelHtml(f, p, progress = null) {
         <div class="rc-row fea-clean-row"><div class="rc-k">Check</div><div class="rc-v">${cleanHtml(f)}</div></div>
         ${measureHtml(f.measure, p)}
       </div>
-      ${meshAsHtml(f.shell)}
+      ${surfaceHtml(f.surface)}
       ${assemblyHtml(f.assembly)}
       ${said ? `<div class="fea-blocked${f.single_part_only ? "" : " fea-waiting"}" role="alert">${esc(said)}</div>` : ""}
       <div class="fea-end" hidden></div>
@@ -682,8 +592,7 @@ export function followPartPanel(root, p, progress) {
 }
 
 /** The body the part's confirmation sends: the part as measured - its name, size, the unit it was read in and the
- *  scale - and which way is up. Every answer the panel once held (joins, gaps, the mesh size, a shell's elements, the
- *  repair choice) is left out: the server takes its own rule for each, and the user's words in the chat change it. */
+ *  scale - and which way is up. Every answer the panel once held (joins, gaps, the mesh size, the repair choice) is left out: the server takes its own rule for each, and the user's words in the chat change it. */
 export function readFeaForm(root, p) {
   const body = { part: p.part || "", size_mm: p.size_mm || null, unit: unitOf(p),
                  scale_to_m: p.scale_to_m == null ? null : Number(p.scale_to_m) };

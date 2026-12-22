@@ -60,27 +60,28 @@ def _bodyfit_round(controls, tmp, monkeypatch):
 
 def _bodyfit_through(controls, tmp, monkeypatch):
     applied: list = []
-    monkeypatch.setattr(HI, "_points_of_faces", lambda faces, npz: __import__("numpy").zeros((3, 3)))
+    monkeypatch.setattr(HI, "_on_faces", lambda faces, npz, size_m: {"points": [[0.0, 0.0, 0.0]], "m": size_m, "hold_m": 0.0})
     return HI.commands(controls, SCENE, tmp / "none.npz", applied), {r["id"]: r for r in applied}
 
 
 def _foam_round(cls):
     def run(controls, tmp, monkeypatch):
         import meshpipeline.cad.analysis as A
-        monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.064})
+        monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.064, "afford_level": 2})
         applied, notes = [], []
         route = cls.__new__(cls)
         box = F.far_box(BODY, controls, {}, applied, notes)
         got = route.strategy(controls, SCENE, BODY, applied, notes)
+        ground = route.ground(controls, [], None, applied)
         route._last_rows(controls, applied)
-        return {"box": box, "strategy": got}, {r["id"]: r for r in applied}
+        return {"box": box, "strategy": got, "ground": ground}, {r["id"]: r for r in applied}
     return run
 
 
 def _foam_through(cls):
     def run(controls, tmp, monkeypatch):
         import meshpipeline.cad.analysis as A
-        monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.064})
+        monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.064, "afford_level": 2})
         applied: list = []
         route = cls.__new__(cls)
         got = route.inside_strategy(controls, SCENE, REC, applied, [])
@@ -139,7 +140,7 @@ def act(tmp_path, monkeypatch):
 def test_every_mesher_the_card_offers_has_its_row_of_the_table():
     from meshpipeline.engineer import catalog as CAT
     assert set(FLOWS) | {("gmsh", "")} == set(ST.MESHERS)
-    assert {e for e, _f in ST.MESHERS} | {"shell"} == set(CAT.ENGINES) and ST.of("shell") is None
+    assert {e for e, _f in ST.MESHERS} == set(CAT.ENGINES)           # (thin sheet and 2D are settings, no mesher)
     # a row the table can name is a row of the card
     for mesher in ST.MESHERS:
         table = ST.of(*mesher)
@@ -170,6 +171,7 @@ LINES = {
     "auto_refinement.what": ([], {"op": "auto_refinement", "on": False, "where": ALL, "what": ["curvature"]}),
     "ground.up": ([{"op": "ground", "up": "+z", "on": True}], {"op": "ground", "up": "+y", "on": True}),
     "domain.far_cell_mm": ([], {"op": "domain", "unit": "lengths", "far_cell_mm": 9.0}),
+    "domain.wake_cell_mm": ([], {"op": "domain", "unit": "lengths", "wake_cell_mm": 9.0}),
     # (its own inlet and outlet: made when the body stands on a ground)
     "domain.split_box": ([{"op": "ground", "up": "+z", "on": True}], {"op": "domain", "unit": "lengths", "split_box": True})}
 
@@ -266,6 +268,7 @@ def test_a_count_on_cfmesh_round_a_body_sizes_its_wall(tmp_path, monkeypatch):
     import meshpipeline.cad.analysis as A
     monkeypatch.setattr(A, "analyze_surface", lambda s: BODY)
     route = F.CfMeshCfd.__new__(F.CfMeshCfd)
+    route.state = {}
     monkeypatch.setattr(route, "_stage", lambda *a: "", raising=False)
     monkeypatch.setattr(route, "_surface", lambda *a: None, raising=False)
     (tmp_path / "scene.json").write_text(json.dumps(SCENE))
@@ -334,13 +337,73 @@ def test_an_fea_solid_builds_every_row_the_card_shows_for_it(plate):
     count = plate([{"op": "count_target", "elements": 60_000}])
     assert count[1]["C0"]["done"] and abs(count[0]["elements"] / 60_000 - 1.0) < 0.5, count
     table = ST.of("gmsh")
-    assert set(rows) | {"mesher", "volume_mesher", "elements.kind"} == {r for r in table.rows if "@" not in r}
+    # (what it is meshed as: test_mesh_as, test_plane_2d)
+    assert set(rows) | {"mesher", "volume_mesher", "elements.kind", "mesh_as", "mesh_as.thickness"} == {r for r in table.rows if "@" not in r}
     from meshpipeline.engineer.routes.gmsh_fea import _limits
     for metric in LIMIT:
         applied: list = []
         _limits([{"id": "q", "op": "quality_limits", metric: LIMIT[metric]}],
                 {"shape": {"max_aspect": 2.0}, "quality": {"min": 0.5}, "growth": {"max": 1.1}}, applied)
         assert bool(applied[0]["measured"]) == (metric in table.limits), metric
+
+
+#: the rows an FEA part has beside ROWS -> the command with it set
+FEA_ROWS = {**{k: c for k, (_b, c) in ROWS.items() if k in ("size.base", "growth", "refinement", "refinement.points_per_circle",
+                                                            "refinement.through_thickness")},
+            "size.local": {"op": "size", "where": ["F1"], "size_mm": 0.7},
+            "elements.kind": {"op": "elements", "kind": "triangles"}}
+FEA_LINES = {**{k: c for k, (_b, c) in LINES.items() if "." not in k}, "graded_size": {**RAMP, "from": ["F1"]}}
+
+
+def _held_against(table, act):
+    """What of the card is wrong: `act(command)` -> (its row says done, what is built changed)."""
+    wrong = [(k, k in on, *act(c)) for asked, on in ((FEA_ROWS, table.rows), (FEA_LINES, table.details), (
+        {m: {"op": "quality_limits", m: v} for m, v in LIMIT.items()}, table.limits)) for k, c in asked.items()]
+    return [w for w in wrong if w[1] != (w[2] and w[3])]
+
+
+def test_a_thin_sheet_builds_every_row_the_card_shows_for_it_and_no_other(tmp_path):
+    from meshpipeline.engineer.routes.gmsh_fea import GmshFea
+    from meshpipeline.engineer.routes.sheet_fea import Plan
+    scene = json.loads(GmshFea(SP.plate_with_holes(tmp_path), 1.0).scene(tmp_path / "run").read_text())
+    sheet = {"id": "S", "op": "mesh_as", "where": ALL, "as": "thin_sheet"}
+
+    def plan(*more):
+        p = Plan([sheet, *more], scene, {"P1": "Part_1"}, {f["id"]: f["id"] for f in scene["faces"]})
+        return json.dumps([p.inputs(), p.groups], default=str), p.rows.get("X", {"done": True})
+    was, _none = plan()
+
+    def act(command):
+        now, row = plan({"id": "X", **command})
+        return bool(row["done"]), now != was
+    table = ST.meshed_as(ST.of("gmsh"), ["thin_sheet"])
+    assert not (wrong := _held_against(table, act)), wrong
+    assert {"mesh_as", "mesh_as.thickness", "mesh_as@faces"} <= table.rows and ST.meshed_as(ST.of("gmsh"), ["solid"]) == ST.of("gmsh")
+
+
+def test_a_2d_model_builds_every_row_the_card_shows_for_it_and_no_other(tmp_path):
+    from meshpipeline.engineer.routes.gmsh_fea import GmshFea
+    route = GmshFea(SP.plate_with_holes(tmp_path), 1.0)
+    run = tmp_path / "run"
+    route.scene(run)
+    flat = {"id": "S", "op": "mesh_as", "where": ALL, "as": "plane_stress"}
+
+    def build(*more):
+        r = route.build(run, f"b{len(list((run / 'builds').glob('*'))) + 1}", [flat, *more])
+        assert r.ok, r.error
+        kinds = json.loads(open(r.facts_path).read())["kinds"]
+        named = [r.mesh_path and open(r.mesh_path.rsplit("/", 1)[0] + "/plane.json").read().count('"name"')]
+        return (kinds, named), next((a for a in r.applied if a["id"] == "X"), {"done": True, "note": ""})
+    was, _none = build({"id": "B", "op": "size", "where": ["F1"], "size_mm": 0.7})
+
+    def act(command):
+        before = [] if command.get("where") == ["F1"] else [{"id": "B", "op": "size", "where": ["F1"], "size_mm": 0.7}]
+        now, row = build(*before, {"id": "X", **command})
+        if command["op"] == "quality_limits":               # (measured and said met or not: the mesh is as it was)
+            return bool(row.get("measured")), True
+        return bool(row["done"]), now != (was if before else build()[0])
+    table = ST.meshed_as(ST.of("gmsh"), ["plane_stress"])
+    assert not (wrong := _held_against(table, act)), wrong
 
 
 # ------------------------------------------------------------------------------------- one of a size and a count

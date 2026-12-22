@@ -10,6 +10,7 @@ import uuid
 
 import pytest
 from tests.unit.agents.intake import kept_part
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 from meshpipeline.application import job_service as js
 from meshpipeline.errors import SystemFailure
@@ -53,8 +54,8 @@ def _acollect(sink):
 def _kept(**over) -> dict:
     """The run's initial state as the only caller (pipeline_run) passes it: a kept 2D flow with its upload (the
     older reviewer's second look is a kept route's; an Opus run's dispute goes to Opus)."""
-    state = {"purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh",
-             "geometry": {"ref": kept_part.upload_ref("section.step")}, **over}
+    state = {"purpose": "external_cfd", "dimensionality": "2D", **KEPT_UPLOAD, "engine": "gmsh",
+             "geometry": {"ref": kept_part.upload_ref("section.ecxml")}, **over}
     assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
     return state
 
@@ -228,7 +229,7 @@ def test_the_orchestrator_no_longer_seeds_the_dispute_itself():
 async def test_an_opus_runs_state_trips_the_second_look_seed(parent):
     """The same seed on an Opus FEA solid's state (a dispute that should have gone to Opus) trips the wire."""
     state = {"purpose": "structural", "dimensionality": "3D", "engine": "gmsh",
-             "geometry": {"ref": kept_part.upload_ref("bracket.step")}}
+             "geometry": {"ref": kept_part.upload_ref("bracket.ecxml")}}
     assert opus_run.owner_of(state) == opus_run.OWNER_OPUS
     with pytest.raises(opus_run.OpusTripwire, match="second-look seed"):
         await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)

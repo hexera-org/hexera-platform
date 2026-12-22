@@ -1,4 +1,4 @@
-# Responsibility: The addendum's proof C: the loop's stop rules (the same complaint with no gain, a fix already tried, the best kept only when better and no worse), the final code check inside the loop, every number said checked against the record, the record brought back on another worker, the strict delivery bar, the panel's numbers, and an FEA solid's chat and closing being the engineer's alone.
+# Responsibility: The addendum's proof C: the loop's stop rules (a fix already tried, the best kept only when better and no worse), the final code check inside the loop, every number said checked against the record, the record brought back on another worker, the strict delivery bar, the panel's numbers, and an FEA solid's chat and closing being the engineer's alone.
 # Boundaries: real gmsh builds on synthetic parts where a build is needed; recorded model replies; a dict for the object store; no database.
 # Collaborates with: meshpipeline.engineer.*, meshpipeline.engines.fea_engineer, meshpipeline.application.engineer_chat, meshpipeline.api.v1.chat, tests/unit/engineer/recorded.py.
 from __future__ import annotations
@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from tests.unit.engineer.recorded import Recorded, reply
+from tests.unit.said_route import said_route
 
 from meshpipeline.engineer import acceptance as ACC
 from meshpipeline.engineer import numbers as NUM
@@ -159,14 +160,10 @@ def _session(**kw):
                            request_txt="mesh it", geometry_source=None, **kw)
 
 
-def test_an_fea_solid_is_the_engineers_and_a_shell_is_not(monkeypatch):
+def test_every_fea_part_with_a_plan_is_the_engineers():
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     assert EC.applies(_session())
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
-    assert not EC.applies(_session())
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    assert EC.applies(SimpleNamespace(**{**vars(_session()), "dimensionality": "2D"}))      # plane stress too
     assert not EC.applies(SimpleNamespace(**{**vars(_session()), "purpose": "external aerodynamics"}))
     assert not EC.applies(SimpleNamespace(**{**vars(_session()), "intake_gate": {}}))      # no plan yet
 
@@ -180,15 +177,11 @@ def test_an_fea_solid_message_goes_to_the_engineer_never_the_old_replies(monkeyp
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.api.v1 import chat
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     # the part's upload, an FEA solid Opus set (set_route) and planned (its approval on the gate): the real checks say
     # Opus's part at the plan step (engineer_chat.applies / owns)
     held = kept_part.session(sid=_session().id, purpose="structural", dimensionality="3D", request_txt="mesh it",
                              intake_gate=_session().intake_gate,
-                             messages=pm.with_route_set([{"role": "user", "content": "static stress of this bracket"}],
-                                                        "fea"))
+                             messages=said_route([{"role": "user", "content": "static stress of this bracket"}], "fea"))
     assert EC.applies(held) and EC.owns(held)
 
     class _Repo:
@@ -299,7 +292,9 @@ gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gms
 
 
 @gmsh_needed
-def test_the_same_complaint_twice_with_no_gain_gets_no_third_try(tmp_path):
+def test_a_line_missed_twice_is_no_reason_to_stop_only_the_same_commands_again_are(tmp_path):
+    """Live fan, 22 Dec: "the same complaint came back with no gain 2 times" ended a run whose every fix had worked. Opus judges;
+    what was built before is never built again."""
     from tests.unit.engineer import synthetic_parts as SP
     from tests.unit.engineer.recorded import checker_always_fails, decide, derived, session
     cad = SP.two_blocks(tmp_path)
@@ -312,18 +307,18 @@ def test_the_same_complaint_twice_with_no_gain_gets_no_third_try(tmp_path):
         reply(size(6.0), ("state_plan", {"message": "Blocks at about 3 mm.", "acceptance": [line]}), ("build", {})),
         reply(("look_views", {"show": ["iso"]}), decide("deliver")),                                                   # the review fails A1
         reply(("look_views", {"show": ["iso"]}), decide("rebuild", "A1 failed"), size(6.0), ("build", {})),            # the same fix again: refused
-        reply(size(6.5), ("build", {})),                                            # no gain: once
-        reply(("look_views", {"show": ["iso"]}), decide("rebuild", "A1 still off"), size(7.0), ("build", {})),        # no gain: twice
-        reply(("look_views", {"show": ["iso"]}), decide("rebuild", "try once more")),                                  # no third try: refused
+        reply(size(6.5), ("build", {})),
+        reply(("look_views", {"show": ["iso"]}), decide("rebuild", "A1 still off"), size(7.0), ("build", {})),
+        reply(("look_views", {"show": ["iso"]}), decide("rebuild", "try once more")),                                  # its own call
         reply(("look_views", {"show": ["iso"]}), decide("deliver")),
     ], when_empty=reply(("report", {"message": "Delivered the best mesh; A1 is not met: see the note."})))
-    s = session(tmp_path, cad, eng, checker_always_fails(), rebuilds=6, checker_sendbacks=6)
+    s = session(tmp_path, cad, eng, checker_always_fails())
     out = asyncio.run(s.turn("blocks about 3 mm"))
     t = s.s["turns"][-1]
     said = json.dumps([m for r in eng.requests for m in r[0] if m.get("role") == "tool"])
     assert "already built as b1" in said
-    assert "the same complaint came back with no gain" in said
-    assert t["builds"] == ["b1", "b2", "b3"]                     # b1, then two no-gain tries, then no more
+    assert "no gain" not in said and t["decisions"][-2]["action"] == "rebuild" and "decide deliver, with a plain note" not in said
+    assert t["builds"] == ["b1", "b2", "b3"]
     assert out.delivered == "b1"                                 # the best one: none of the tries was better
     assert t["unmet"] and t["decisions"]
 

@@ -137,17 +137,14 @@ def ground_of(tris, state, flow_ax: int) -> dict | None:
     the floor, a little into one that curls down onto it (MIN_/MAX_PENETRATION_SHARE of its height, to
     MIN_CONTACT_ANGLE_DEG). None when no ground was declared."""
     from meshpipeline.engines.ground_contact import measure_contact
-    from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, to_up_frame, up_word
+    from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, into_the_ground, to_up_frame
     name = ground_patch_name((state or {}).get("intake_patches") or [])
     if not name:
         return None
     floor = floor_of((state or {}).get("up_axis"))
     axis, side = int(floor[0]), str(floor[1])
-    if int(flow_ax) == axis:
-        letter = "xyz"[axis]
-        raise GroundUnusable(
-            f"The ground '{name}' lies under the body, across {letter} (up is {up_word(floor)}), but the flow was "
-            f"declared along {letter} - into the ground, so no box can be laid with that ground under the body.")
+    if why := into_the_ground(name, floor, int(flow_ax)):
+        raise GroundUnusable(why)
     c = measure_contact(to_up_frame(tris, floor))
     return {"name": name, "axis": axis, "side": side,
             "at_m": float(c.floor_z) if side == "min" else -float(c.floor_z),
@@ -185,22 +182,25 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
     ax, sign = FF.flow_axis_of(flow_axis)
     # PLAN-cfd-new2: a body flat across the flow (a rotor) is measured in its largest extent across it, said
     ref_m, flat, flat_words = FF.chosen_ruler(bmin, bmax, flow_axis, ff)
-    margins = FF.margins_from(None, ff.get("requested_extents"), flat=flat)
+    ground = ground_of(tris, state, ax)
+    up_axis = ff.get("up_axis") or (state or {}).get("up_axis")
+    # THE BOX THE CARD SHOWS IS THE BOX BUILT: the sides nobody set are this body's own (own_margins, the card's rule);
+    # one that was set stands as it is, however small or large
+    margins = FF.margins_from(None, ff.get("requested_extents"),
+                              own=FF.own_margins(bmin, bmax, flow_axis, ref_m, flat=flat, up_axis=up_axis,
+                                                 floor=bool(ground)))
     ruler = FF.ruler_of(bmin, bmax, flow_axis, ref_m)
     ruler_from = flat_words if flat else reference_length_words(ff, bmin, bmax, ax)
     dmin, dmax = FF.far_field_box(bmin, bmax, margins, flow_axis=flow_axis,
-                                  reference_length_m=ref_m,
-                                  up_axis=ff.get("up_axis") or (state or {}).get("up_axis"))
+                                  reference_length_m=ref_m, up_axis=up_axis)
     dmin, dmax = list(dmin), list(dmax)
-    ground = ground_of(tris, state, ax)
-    fixed: set = set()
     if ground:
         # INS-9 and the snappy route's floor (snappy_runner._lay_floor): the box's floor under the confirmed up axis,
-        # at the height the contact measure gives (a seated body's lowest point, a little into a grazing one); the
-        # blockage growth never moves it
+        # at the height the contact measure gives (a seated body's lowest point, a little into a grazing one)
         (dmin if ground["side"] == "min" else dmax)[ground["axis"]] = ground["at_m"]
-        fixed.add((ground["axis"], ground["side"]))
-    blockage = FF.grow_for_blockage(dmin, dmax, ax, FF.projected_areas(tris)[ax], fixed=fixed, ruler_m=ruler)
+    # (a hollow or folded body's walls project over one another: it never blocks more than its own bounding box)
+    across = [float(bmax[k]) - float(bmin[k]) for k in range(3) if k != ax]
+    blocked = FF.blocked_share(min(FF.projected_areas(tris)[ax], across[0] * across[1]), dmin, dmax, ax)
     width = None if wrap_reason else S.narrowest_width(tris)
     h, why = P.wall_size(facts["extent"], width)
     h_min = max(facts["extent"] / P.MIN_SIZE_DIVISIONS, 0.0)
@@ -261,7 +261,7 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
             "rule_edges": P.RULE_EDGES, "edge_m": edge_m, "edge_triangles": P.edge_triangles(edge_m, h),
             # PLAN-cfd-902: the curved faces' finer wall triangles read on the staged body, and every finer one as meshed
             "curve_triangles": round(curve_tris(h), 1), "fine_triangles": round(P.fine_triangles(edge_m, h, curve_tris(h)), 1),
-            "budget": int(budget), "coarsened": coarse_words, "coarsened_m": h if coarse_words else None, "blockage": blockage, "ground": ground,
+            "budget": int(budget), "coarsened": coarse_words, "coarsened_m": h if coarse_words else None, "blocked_share": blocked, "ground": ground,
             # LAD-cfd-912: the box's own inlet, outlet, sides and top under a body on the ground, when approved
             **_box_fields(state.get("intake_patches") or [], ground),
             # LAD-cfd-30: whether the run may wrap the file when it is not one clean closed solid

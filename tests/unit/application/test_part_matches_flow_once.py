@@ -20,7 +20,7 @@ def _flow_world(world, notes_sec: dict, text: str):  # noqa: F811
     from meshpipeline.contracts import user_notes as UN
     check = {"status": "ready", "session_id": SID, "facts": {PM.PARTS_KEY: {"route": "cfd", "table": TABLE}}}
     world.store.objects[gc.check_object_key(SID, "scout.json")] = json.dumps(check).encode()
-    world.session = kept_session(messages=kept_part.opus_off_2d([{"role": "user", "content": text}], "cfd"),
+    world.session = kept_session(messages=kept_part.opus_off([{"role": "user", "content": text}], "cfd"),
                                  dimensionality="2D")
     world.session.user_notes = UN.clean([UN.make(text, source=UN.SOURCE_CHAT, turn=1)])
     key = PM.key_of(PM.notes_of(world.session.user_notes, ""), TABLE)

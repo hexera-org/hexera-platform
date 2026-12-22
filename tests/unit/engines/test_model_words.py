@@ -71,29 +71,6 @@ def test_an_ask_the_model_applied_is_not_told_not_applied():
     assert MRT.not_taken([rows], no) == [rows]
 
 
-def test_a_hex_ask_is_judged_on_the_delivered_model():
-    from meshpipeline.engines import mesh_requirements as MR
-    from meshpipeline.engines import promises as PK
-
-    (row,) = PK.treatment_rows(SPEC, REC)
-    assert row["met"] is True and MR.bucket(row) == MR.MET
-    assert row["delivered"] == "swept hex mesh: 60,452 hexahedra and 448 wedges (99% hexahedra)"
-    assert "10-node tetrahedra" not in MR.line(row) and "could not be made" not in MR.line(row)
-    allhex = {**REC, "bodies_made": {"Part_1": {"mesh": "swept hexahedra", "hexa": 69504, "penta": 0}}}
-    assert PK.treatment_rows(SPEC, allhex)[0]["delivered"] == "swept hex mesh: 69,504 hexahedra, no wedges"
-    part = {**REC, "bodies_made": {"Part_1": {"mesh": "hex + tet fallback", "hexa": 3000, "tetra": 9000,
-                                              "pyramids": 120}}}
-    (row,) = PK.treatment_rows(SPEC, part)
-    assert row["met"] is None and row["differently"] and MR.bucket(row) == MR.DIFFERENTLY
-    assert "3,000" in row["delivered"] and "9,000 tetrahedra" in row["delivered"]
-    tets = {**REC, "bodies_made": {"Part_1": {"mesh": "tetrahedra (fallback)", "tetra": 9000,
-                                              "fallback": "no prism part"}}}
-    (row,) = PK.treatment_rows(SPEC, tets)
-    assert row["differently"] and row["delivered"] == "meshed with tetrahedra instead: no prism part"
-    gone = {**REC, "bodies_made": {"Part_1": {"treatment": "solid_hex"}}}
-    assert PK.treatment_rows(SPEC, gone)[0]["met"] is False
-
-
 def test_the_sweeps_direction_is_said_in_plain_words():
     assert MRT.along_words({"sweep_axis": [0, 0, 1.0]}) == " The hexahedra are stacked along Z."
     turned = MRT.along_words({"sweep_axis": [1.0, 0, 0], "prism_notes": ["Swept along X, not along the largest ..."]})

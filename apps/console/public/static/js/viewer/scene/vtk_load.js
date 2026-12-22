@@ -1,5 +1,5 @@
-// Responsibility: Load vtk.js once for the whole page, and decode the base64 buffers every scene
-// is handed - point coordinates, connectivity, and per-cell bytes.
+// Responsibility: Load vtk.js once for the whole page, and read the packed buffers every scene
+// is handed (base64 text, or the bytes themselves from a payload api/mesh_wire.js read) - point coordinates, connectivity, and per-cell bytes.
 // Owns: the single <script> tag for /static/vendor/vtk.js and the one promise that stands for it.
 // Boundaries: it builds no scene and reads no DOM but the script tag it appends; it knows nothing
 // about a part, a mesh or a job. It is the vendor boundary and nothing else.
@@ -30,8 +30,10 @@ export function loadVtk() {
   return _vtkP;
 }
 
-/** The raw bytes behind a base64 field - a per-cell lookup is handed over as-is. */
-export function b64u8(b) { const bin = atob(b), n = bin.length, u = new Uint8Array(n);
+/* A field that came as bytes is handed over as it is, not copied: whoever changes its numbers makes a copy first. */
+/** The raw bytes behind a packed field - a per-cell lookup is handed over as-is. */
+export function b64u8(b) { if (b instanceof Uint8Array) return b;
+  const bin = atob(b), n = bin.length, u = new Uint8Array(n);
   for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return u; }
 /** Point coordinates, normals, and the per-cell float fields. */
 export function b64f32(b) { return new Float32Array(b64u8(b).buffer); }

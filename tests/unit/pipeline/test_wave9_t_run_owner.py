@@ -33,24 +33,13 @@ def test_no_upload_and_no_kind_is_not_opus_s_run():
 
 
 @pytest.mark.parametrize("over", [
-    {"dimensionality": "2D"},                                         # a 2D flow / 2D plane stress
-    {"purpose": "external_cfd", "dimensionality": "2D"},
-    {"purpose": "structural", "fea_mesh_as": "shell"},               # a shell
-    {"purpose": "structural", "fea_mesh_as": "mixed"},               # shell + solid
-    {"fea_mesh_as": "shell"},                                        # a shell with no purpose written
+    {"purpose": "conjugate_heat_transfer", "dimensionality": "3D"},
     {"purpose": "conjugate_heat_transfer"},                          # the multi-region thermal run
     {"flow_topology": "multi-region"},
 ])
 def test_a_kept_route_s_kind_is_kept_even_with_an_upload(over):
     st = _uploaded(**over)
     assert OR.owns(st) is False and OR.owner_of(st) == OR.OWNER_KEPT
-
-
-def test_a_thermal_model_file_is_kept_and_a_recorded_hand_off_wins():
-    assert OR.owns(_uploaded("board.ecxml")) is False
-    handed = _uploaded(**{OR.HANDOFF_KEY: {"mesh_as": "shell", "by": "opus"}})
-    assert OR.owns(handed) is False
-    assert OR.owns(_uploaded(purpose="structural", **{OR.HANDOFF_KEY: {"mesh_as": "solid"}})) is True
 
 
 def test_opus_s_kinds_are_still_opus_s():
@@ -82,7 +71,5 @@ def test_the_ladder_is_a_kept_path_only():
     with pytest.raises(OR.OpusTripwire, match="the engine ladder \\(engine_fallback.ladder\\)"):
         EF.ladder(_broken_run())
     OR.FIRED.clear()
-    kept = _broken_run(dimensionality="2D", engine="cfmesh")
-    assert not OR.owns(kept)
-    EF.ladder(kept)                       # a kept 2D flow asks the ladder freely
+    EF.ladder(KP.older_run(_broken_run(dimensionality="2D", engine="cfmesh")))        # the older path's own run asks it
     assert OR.FIRED == []

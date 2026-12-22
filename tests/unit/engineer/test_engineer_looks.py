@@ -116,9 +116,9 @@ def test_the_checker_looks_as_often_as_it_needs_and_stops_on_a_repeated_look():
     assert CHK.LOOKS >= 10
 
 
-def test_rebuild_and_sendback_counts_are_only_a_high_safety_net():
-    from meshpipeline.engineer.session import STUCK_STOP, Caps
-    assert Caps().rebuilds >= 10 and Caps().checker_sendbacks >= 10 and STUCK_STOP == 2
+def test_no_number_of_rebuilds_or_of_misses_ends_a_turn():
+    from meshpipeline.engineer import session as S
+    assert S.Caps().rebuilds is None and not hasattr(S.Caps(), "checker_sendbacks") and not hasattr(S, "STUCK_STOP")
 
 
 def test_every_picture_carries_its_own_scale_strip_and_the_bad_element_is_drawn():

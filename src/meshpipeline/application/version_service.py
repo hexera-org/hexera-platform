@@ -27,55 +27,19 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from meshpipeline.application import gci as G
+from meshpipeline.persistence.models import MeshVersion, VersionProposal
 
 logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------------------------------------------- records
-#: The two tables of revision 0030, in their own metadata (not the ORM Base: the schema stays the migration's).
-_MD = sa.MetaData()
-VERSIONS = sa.Table(
-    "mesh_versions", _MD,
-    sa.Column("id", sa.String(64), primary_key=True),
-    sa.Column("session_id", PG_UUID(as_uuid=True), nullable=False),
-    sa.Column("name", sa.Text(), nullable=False),
-    sa.Column("major", sa.Integer(), nullable=False),
-    sa.Column("minor", sa.Integer(), nullable=False),
-    sa.Column("build_id", sa.String(64), nullable=True),
-    sa.Column("build_number", sa.Integer(), nullable=False),
-    sa.Column("follows_id", sa.String(64), nullable=True),
-    sa.Column("note", sa.Text(), nullable=False),
-    sa.Column("bundle_key", sa.String(1024), nullable=True),
-    sa.Column("bundle", JSONB(), nullable=False),
-    sa.Column("key_numbers", JSONB(), nullable=False),
-    sa.Column("settings", JSONB(), nullable=False),
-    sa.Column("facts", JSONB(), nullable=False),
-    sa.Column("family", JSONB(), nullable=True),
-    sa.Column("study_id", sa.String(64), nullable=True),
-    sa.Column("proposal_id", sa.String(64), nullable=True),
-    sa.Column("created_by", sa.Text(), nullable=False),
-    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
-)
-PROPOSALS = sa.Table(
-    "version_proposals", _MD,
-    sa.Column("id", sa.String(64), primary_key=True),
-    sa.Column("session_id", PG_UUID(as_uuid=True), nullable=False),
-    sa.Column("kind", sa.String(16), nullable=False),
-    sa.Column("status", sa.String(16), nullable=False),
-    sa.Column("study_id", sa.String(64), nullable=True),
-    sa.Column("build_number", sa.Integer(), nullable=True),
-    sa.Column("payload", JSONB(), nullable=False),
-    sa.Column("version_id", sa.String(64), nullable=True),
-    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-)
+#: The two tables of revision 0030, as the ORM declares them (persistence/models.py)
+VERSIONS = cast(sa.Table, MeshVersion.__table__)
+PROPOSALS = cast(sa.Table, VersionProposal.__table__)
 
 
 class VersionError(Exception):
@@ -981,7 +945,7 @@ def _family_name(name: str, rows: Iterable[dict]) -> tuple[str, int]:
 
 #: the keys of a mesher command that are a size in mm, and scale with the mesh (layer heights and the widths of features
 #: to mesh over are the part's own: they stay)
-SIZE_KEYS = {"size": ("size_mm",), "graded_size": ("near_mm", "far_mm"), "domain": ("far_cell_mm",)}
+SIZE_KEYS = {"size": ("size_mm",), "graded_size": ("near_mm", "far_mm"), "domain": ("far_cell_mm", "wake_cell_mm")}
 #: how many builds a family may use past its first round: one more per level (Areen, 19 Dec: every build looks and fixes,
 #: and the same fix goes on every level) - to give a level the family's shared fix, or to put a step right when the
 #: real counts miss the ratio, or both in one build
@@ -1160,7 +1124,8 @@ def scaled_commands(commands: Iterable[Any], scale: float, how: str, *, dims: in
 
 async def propose_family(session_id: str, *, base_build: int | None = None, ratio: float, commands: Iterable[Any],
                          keep: Iterable[Any] = (), count: int = 3, base_as: str = "medium",
-                         name: str | None = None, cells: float | None = None, mode: str = "fix") -> dict:
+                         name: str | None = None, cells: float | None = None, mode: str = "fix",
+                         of: dict[str, Any] | None = None) -> dict:
     """Make the family study (kind "family", waiting for its card's Proceed) and return {"study", "card", "warnings"}.
 
     ON A FRESH PART (Areen, 18 Dec: "give me a coarse, medium and fine mesh" gets this card straight away; no mesh is
@@ -1172,7 +1137,8 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     with commands every level can take, and the same fix then goes on every level; "as_set" (built once, bad spots
     left) only when the user's own words asked for it (the tool checks them).
     EVERY MEMBER IS A VOLUME MESH (wave 12 decision 5): the members are Opus's builds (study_workers.engineer_runner),
-    and Opus builds no shell, so the counts scale in 3D; the 2D "shell" family mode is gone."""
+    and Opus builds no shell, so the counts scale in 3D; the 2D "shell" family mode is gone.
+    `of`: the plan it is proposed from, for the card (card_builds.plan_of)."""
     if mode not in FAMILY_MODES:
         raise VersionError("a family's mode is fix (the default) or as_set (only when the user asked for untouched "
                            "meshes)")
@@ -1271,7 +1237,9 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
                         "user's own words")
     from meshpipeline.application.card_form import family_form
     return {"study": study_id, "card": family_card_proposed(study_id, payload, await _names(session_id)),
-            "form": family_form(payload), "warnings": warnings,
+            "form": family_form(payload, of=of, builds=[
+                (str(m["role"]).capitalize(), _family_brief(payload, m, float(m["scale"]), int(m["cells"]))["commands"])
+                for m in plan if not m.get("kept")]), "warnings": warnings,
             "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
             **({"count_test": probe_words} if count_fit else {})}
 

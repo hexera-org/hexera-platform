@@ -478,7 +478,9 @@ def read_case_boundary(workspace, engine: str) -> CaseBoundary | None:
 
 
 def compare(declared: list[dict], case: CaseBoundary) -> list[str]:
-    """Every way the written case departs from the approved patches, in plain words ([] = none)."""
+    """Every way the written case departs from the approved patches, in plain words ([] = none). A patch nobody named is
+    a departure only where the card names others of its kind (declared_boundary.boundary_of)."""
+    from meshpipeline.engines.declared_boundary import boundary_of
     problems: list[str] = []
     want = {str(p.get("name") or "").strip(): str(p.get("type") or "").strip()
             for p in declared if isinstance(p, dict) and str(p.get("name") or "").strip()}
@@ -500,7 +502,7 @@ def compare(declared: list[dict], case: CaseBoundary) -> list[str]:
         elif role in _OPENINGS and got in {t for ts in _ROLE_OF_TYPES.values() for t in ts}:
             problems.append(f"'{name}' is written as OpenFOAM type {got}, but was approved as an "
                             f"open boundary ({role})")
-    for name in sorted(set(have) - set(want) - case.engine_owned):
+    for name in sorted(set(have) - set(boundary_of(declared, have)) - case.engine_owned):
         problems.append(f"the case writes '{name}', which no approved patch names")
     return problems
 

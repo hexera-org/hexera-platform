@@ -1,74 +1,10 @@
-"""CFDREQ-37 (amended): what the user typed is said back with the values the application stored.
-
-- a typed FEA analysis is said back in one short sentence before the plan's line, on the kept FEA shell route (the
-  intake's rules answer only there: on a CAD upload Opus reads every word of an FEA solid or a flow, lead decision 10);
-- the model writes the sentence under a guard; a wrong one is refused and the code's sentence said; a click on one
-  of our buttons adds nothing.
-(The flow conditions, through-or-around and purpose said back on a CAD upload were the intake's on 3D flow parts and
-before any route - Opus's from the upload on; their sentence pieces keep the unit tests below.)"""
+"""CFDREQ-37 (amended): the pieces of the older intake's "what you typed, said back" - the model writes the sentence
+under a guard, a wrong one is refused and the code's sentence said."""
 from __future__ import annotations
 
 import pytest
-from tests.unit.agents.intake import flow_steps as FS
-from tests.unit.agents.intake.test_standard_questionnaire import (
-    SHELL,
-    SHELL_DECL,
-    _run,
-)
 
-import meshpipeline.agents.intake.approval as ap
 from meshpipeline.agents.intake import step_ack as SA
-
-
-def _last(world) -> str:
-    return str(world.session.messages[-1]["content"])
-
-
-def _model_says(monkeypatch, text: str) -> list:
-    """The step-ack call answered by a stand-in that says `text` (the calls are recorded)."""
-    calls: list = []
-
-    async def _ask(messages, *, job_id, user_id):
-        calls.append(messages)
-        return text
-    monkeypatch.setattr(SA, "_ask", _ask)
-    return calls
-
-
-# ------------------------------------------------------------------------------ the analysis ----
-
-@pytest.mark.asyncio
-async def test_a_typed_analysis_is_said_back_before_the_plan_line(monkeypatch):
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
-                                     ("say", "a modal one please")], kept="shell")
-    assert "vibration (modal) analysis" in world.session.request_txt
-    # RENDER FIRST: the analysis is typed at the plan (nothing asked it) - the plan changes and says so
-    assert _last(world).endswith("\n\nOkay, a vibration (modal) analysis.\n\n" + ap.PROCEED_ASK)
-    assert FS.steps(world.session.messages)[-1] == FS.PLAN
-
-
-@pytest.mark.asyncio
-async def test_an_analysis_buttons_words_stay_the_plan_line(monkeypatch):
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
-                                     ("say", "Vibration (modal)")], kept="shell")
-    assert _last(world).endswith(ap.PROCEED_ASK) and "Okay" not in _last(world)
-
-
-@pytest.mark.asyncio
-async def test_a_wrong_analysis_sentence_is_refused(monkeypatch):
-    _model_says(monkeypatch, "Sure, a buckling analysis.")
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
-                                     ("say", "a modal one please")], kept="shell")
-    assert _last(world).endswith("\n\nOkay, a vibration (modal) analysis.\n\n" + ap.PROCEED_ASK)
-
-
-@pytest.mark.asyncio
-async def test_a_good_analysis_sentence_is_said(monkeypatch):
-    _model_says(monkeypatch, "Sure, a modal analysis then.")
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
-                                     ("say", "a modal one please")], kept="shell")
-    assert _last(world).endswith("\n\nSure, a modal analysis then.\n\n" + ap.PROCEED_ASK)
-
 
 # ------------------------------------------------------------------------------------ the pieces ----
 

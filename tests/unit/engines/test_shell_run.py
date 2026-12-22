@@ -6,7 +6,6 @@
 # textbook cases are tests/unit/engines/test_shell_pipeline.py).
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
 
@@ -134,55 +133,6 @@ class _Run:
     deadline_s = None
 
 
-def test_the_driver_meshes_the_shell_only_when_shell_was_settled(tmp_path, tjoint, monkeypatch):
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "geometry.step").write_bytes((tjoint / "geometry.step").read_bytes())
-    assert asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "solid"}, job_id="j", run=_Run())) is None
-    assert asyncio.run(FD.shell_pass(ws, {}, job_id="j", run=_Run())) is None
-    assert cited == [] and not (ws / "shell.bdf").exists()
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run()))
-    assert rec["made"] is True and (ws / "shell.bdf").exists()
-    (entry,) = cited
-    assert entry["rule"] == "SHSTAGE-6" and entry["decided"] == "shell mesh" and entry["words"] == rec["words"]
-
-
-def test_a_shell_run_that_stops_is_said_and_the_solid_goes_on(tmp_path, monkeypatch):
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "geometry.step").write_text("not a step file")
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run()))
-    assert rec["made"] is False and cited[0]["decided"] == "no shell mesh"
-    assert json.loads((ws / shell_run.RECORD).read_text())["made"] is False
-    # ... and said where the result's words go (the "From your notes" remarks), never only in the record
-    from meshpipeline.contracts.user_notes import read_remarks
-
-    assert read_remarks(ws) == [rec["words"]] and rec["words"].startswith("No shell mesh was made")
-
-
-def test_a_shell_with_no_staged_solid_is_said_and_the_solid_goes_on(tmp_path, monkeypatch):
-    """No staged solid to take a mid-surface from (staged_solid None): no shell, said on the result."""
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run()))
-    from meshpipeline.contracts.user_notes import read_remarks
-
-    assert rec["made"] is False and read_remarks(ws) == [rec["words"]]
-    assert rec["words"].endswith("A solid mesh is delivered instead.")
-
-
-def test_a_shell_asked_for_as_2d_keeps_the_fea_driver():
-    state = {"purpose": "structural", "dimensionality": "2D"}
-    assert FD.applies(state) is False
-    assert FD.applies({**state, "fea_mesh_as": "shell"}) is True
-    assert FD.mesh_as_of({"fea_mesh_as": "SHELL"}) == "shell" and FD.mesh_as_of({}) == "solid"
-
-
 def test_the_downloads_offer_the_shell_files_nastran_first():
     from meshpipeline.engines.fea_writers import EXPORT_ARTIFACTS
     from meshpipeline.engines.registry import get_spec
@@ -239,20 +189,6 @@ def test_the_shell_follows_the_users_element_count(tmp_path, tjoint, rules_count
     assert f"Sized to the {ask:,} elements you asked for" in rec["words"]
     plan = json.loads((ws / "_shell" / "shell_plan.json").read_text())
     assert all(r["rule"].endswith("+SHMESH-23") for r in plan["faces"])
-
-
-def test_the_driver_hands_the_count_to_the_shell(tmp_path, tjoint, rules_count, monkeypatch):
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "geometry.step").write_bytes((tjoint / "geometry.step").read_bytes())
-    ask = 3 * rules_count
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run(),
-                                    target={"elements": ask, "mode": "about", "quote": "", "source": "ai"}))
-    assert rec["made"] is True and rec["target"]["asked"] == ask
-    assert abs(rec["elements"] - ask) <= 0.25 * ask
-    assert cited[0]["inputs"]["target"]["asked"] == ask
 
 
 def test_short_walls_are_said_with_the_shell_and_a_part_with_no_plate_says_why():

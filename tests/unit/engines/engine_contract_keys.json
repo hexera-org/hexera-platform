@@ -79,12 +79,7 @@
   "required_run_files": [
    "bodyfit_spec.json"
   ],
-  "tools": [
-   "list_directory",
-   "read_file",
-   "run_mesh",
-   "submit_mesh"
-  ]
+  "tools": []
  },
  "cfmesh": {
   "axes": [

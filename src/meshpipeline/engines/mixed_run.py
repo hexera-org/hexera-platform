@@ -1,5 +1,5 @@
 # Responsibility: THE MIXED MESH OF AN FEA RUN (MIXED-4..6, placeholders): whether a part is recommended "Mixed"
-# (thin walls as shell, thick regions as solid, joined), and, when the stage settles Mixed, the run itself - the
+# (thin walls as shell, thick regions as solid, joined), and the run itself - the
 # part's mid-surface (cad/midsurface), the split (cad/mixed_split), the shell mesh of the trimmed mid-faces
 # (engines/gmsh/shell_adapter), the solid region meshed by the FEA path's own plan and adapter (engines/fea_driver,
 # engines/gmsh/fea_adapter), the join (engines/mixed_mesh) and every solver's file - with a short record of what was
@@ -8,8 +8,7 @@
 # Boundaries: deterministic, no model call, no store. Writes only into the workspace it is given, under mixed_*
 # names and its own folder. Never raises from run(): a mixed mesh that cannot be made says why, and the solid mesh
 # is delivered.
-# Collaborates with: application/shell_check.py and engines/shell_run.py (the stage's Auto / Shell / Solid, design
-# PR 4 #377, which adds Mixed by calling recommend() and run()), cad/mixed_split.py, engines/mixed_mesh.py.
+# Collaborates with: engines/shell_run.py (calls recommend() and run()), cad/mixed_split.py, engines/mixed_mesh.py.
 """MIXED: SHELL WHERE THIN, SOLID WHERE THICK.
 
 MIXED-4, AUTO RECOMMENDS MIXED when the part is one body the shell check calls mixed (thin walls and thick regions,

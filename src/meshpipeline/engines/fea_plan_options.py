@@ -66,7 +66,7 @@ def row(record: dict, plan: dict, key: str) -> dict:
     process, files = FD.memory_need(float(est))
     memory = MM.choose(process_gib=process, workspace_gib=files, why="memory model")
     rate, cls = FD.fill_rate(record)
-    # THE MACHINE THE RUN WILL USE, decided as the run decides it (fea_driver.drive): memory (RUN-1), time (RUN-5)
+    # THE MACHINE THE RUN WILL USE, decided as a run decides it: memory (RUN-1), time (RUN-5)
     # and speed (RUN-10: a big plan on more cores) - and its time at THAT machine's cores (fea_driver.rate_on)
     machine = MM.for_time(memory, planned_s=FD.planned_seconds(plan, rate), wall_s=FD.ceiling_for(None),
                           elements=float(est))
@@ -123,7 +123,7 @@ def requirements_plan(record: dict, surface, diag_m: float, *, asked: dict | Non
     from meshpipeline.engines import promises as PK
     from meshpipeline.engines.fea_requirements import part_ids
 
-    # NOTE-36: THE RUN'S OWN STEPS, in the run's order (fea_driver.drive): the model spec's sizes, the inputs with the
+    # NOTE-36: THE RUN'S OWN STEPS, in the run's order: the model spec's sizes, the inputs with the
     # notes (a pick's words never size the whole part, NOTE-31), then the promise check - the card said "about 360k,
     # finest 0.442 mm" for the 104k the run built, its cost planned without the notes (dev, 11 Dec)
     part_sizes = FD.spec_sizes(part_sizes, state, one_part=len(part_ids(P.zones(record))) <= 1)
@@ -275,58 +275,6 @@ def bounded(src: Path, *, to_metres: float, budget_s: float = BUDGET_S, plans_ou
     return None
 
 
-# #
-# TIME-21: A BIG SIZING ON A MACHINE OF ITS OWN - the same sizing (`bounded`, the same child, the same code) run from
-# a packed folder: the check's canonical file and its unit go in, the sizing and the kept plan come back
-# #
-#: the packed inputs (the file's name in the folder, its metre scale, the sizing's clock) and what comes back
-PACKED_FILE = "fea_sizing.json"
-OPTIONS_FILE = "fea_options.json"
-
-
-def pack(src: Path, ws: Path, *, to_metres: float, budget_s: float) -> Path:
-    """The sizing's inputs in `ws`: the file under its own name (the assembly reads its part names from it, so the
-    name is kept as the check's) and PACKED_FILE. Returns `ws`."""
-    import shutil
-
-    ws = Path(ws)
-    ws.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, ws / Path(src).name)
-    (ws / PACKED_FILE).write_text(json.dumps({"version": VERSION, "file": Path(src).name,
-                                              "to_metres": float(to_metres), "budget_s": float(budget_s)}))
-    return ws
-
-
-def run_packed(ws: Path, *, workers_cap: int | None = None) -> dict:
-    """Size the part packed in `ws` (pack) exactly as the check sizes it (`bounded`: the same child, its clock, the
-    plans kept in ws/PLANS_FILE), and write OPTIONS_FILE: {"options": the sizing or None, "out_of_time",
-    "planning_code" (the code that sized it: a result from other code is never used), "workers" (the counting
-    processes it had: as many as the machine holds, fea_size_field.machine_workers), "seconds"}. The input file is
-    removed (it need not travel back). `workers_cap`: that count instead of the machine's (tests). Never raises."""
-    import time
-
-    ws = Path(ws)
-    started = time.time()
-    told: dict = {}
-    options = None
-    from meshpipeline.engines.determinism import job_cpus
-    from meshpipeline.engines.fea_size_field import machine_workers
-    cap = int(workers_cap) if workers_cap else machine_workers()
-    try:
-        spec = json.loads((ws / PACKED_FILE).read_text())
-        src = ws / Path(str(spec["file"])).name
-        options = bounded(src, to_metres=float(spec["to_metres"]), budget_s=float(spec["budget_s"]),
-                          plans_out=ws / PLANS_FILE, told=told, workers_cap=cap)
-        src.unlink(missing_ok=True)
-    except Exception as exc:  # noqa: BLE001 - not sized: said in the result, the worker sizes it
-        told["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
-    out = {"options": options, "out_of_time": bool(told.get("out_of_time")), "error": told.get("error", ""),
-           "planning_code": planning_code(), "workers": max(1, min(cap, job_cpus())),
-           "seconds": round(time.time() - started, 1)}
-    (ws / OPTIONS_FILE).write_text(json.dumps(out))
-    return out
-
-
 def _main(argv: list[str]) -> int:
     import os
     import signal
@@ -357,9 +305,9 @@ def _main(argv: list[str]) -> int:
     return 0
 
 
-__all__ = ["BUDGET_S", "FULL", "OPTIONS_FILE", "PACKED_FILE", "PLANS_FILE", "STAND_FILE",
-           "bounded", "kept_plan", "minutes_words", "options_and_plans", "pack", "plan_staged",
-           "planning_code", "plans_key", "requirements_plan", "row", "run_packed", "sized", "stage_file"]
+__all__ = ["BUDGET_S", "FULL", "PLANS_FILE", "STAND_FILE",
+           "bounded", "kept_plan", "minutes_words", "options_and_plans", "plan_staged",
+           "planning_code", "plans_key", "requirements_plan", "row", "sized", "stage_file"]
 
 
 if __name__ == "__main__":

@@ -85,12 +85,6 @@ def facts(step: str, *, words: str, route: str = "", flow: str = "", analysis: s
     if step in (PURPOSE, ANALYSIS) and analysis in _ANALYSIS_SAYS and taken.get("route", "FEA") == "FEA":
         taken["analysis"] = str(analysis_label or analysis).lower()
         taken["analysis_key"] = analysis
-    if step == PURPOSE and taken.get("route") == "FEA":
-        # CHAT-new7: a shell asked in the words is said back as a shell mesh (3 Dec: "FEA shell mesh, static" was
-        # answered "Okay, an FEA mesh" - the one word that decides the mesh left out); the table the stage reads it by
-        from meshpipeline.application import purpose_map as pm
-        if pm.mesh_as_of(str(words or "")).value == pm.MESH_SHELL:
-            taken["mesh"] = "shell"
     file_said: dict[str, Any] = {}
     if step == PURPOSE and taken.get("route") == "FEA" and isinstance(the_file, Mapping) and the_file.get(
             "meshed_as") == "shell":

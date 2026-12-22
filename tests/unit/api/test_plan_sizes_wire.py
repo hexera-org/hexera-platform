@@ -12,11 +12,11 @@ import uuid
 import pytest
 from fastapi import HTTPException
 from tests.unit.agents.intake import kept_part
+from tests.unit.said_route import said_route
 
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import plan_sizes
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.pipeline import opus_run
 
 SID = uuid.UUID("11111111-2222-4333-8444-555555555555")
@@ -45,7 +45,7 @@ def _served(monkeypatch, session) -> tuple[list, list]:
 
 @pytest.mark.asyncio
 async def test_on_opus_s_part_the_rule_planner_s_sizes_are_a_plain_404_and_never_planned(monkeypatch):
-    session = kept_part.session(sid=SID, messages=pm.with_route_set(WORDS, "fea"))
+    session = kept_part.opus_session(sid=SID, messages=said_route(WORDS, "fea"))
     assert EC.owns(session)
     planned, wired = _served(monkeypatch, session)
     with pytest.raises(HTTPException) as got:

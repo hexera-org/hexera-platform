@@ -102,21 +102,6 @@ def test_a_shell_that_kept_parts_solid_counts_elements():
     assert count_noun({"fea": {"plan": True, "shell": True}}) == "shell elements"
 
 
-def test_a_part_is_named_by_its_cad_name_in_the_treatment_rows():
-    from meshpipeline.engines import promises as PK
-
-    spec = {"bodies": {"Part_6": {"treatment": "solid"}, "Part_1": {"treatment": "shell", "name": "Base"}}}
-    rec = {"made": True, "parts": [{"id": "Part_6", "name": "Block", "cad_name": True},
-                                   {"id": "Part_1", "name": "Bottom_Plate", "cad_name": True}],
-           "kept_solid": {"bodies": ["Part_6"], "counts": {"solid_elements": 100, "shell_elements": 7156}},
-           "faces": [{"tag": 1, "name": "Mid_1", "part": "Part_1", "elements": 100}]}
-    asked = {r["body"]: r["asked"] for r in PK.treatment_rows(spec, rec)}
-    # the CAD's name where the model gave none; the model's own name where it did
-    assert asked == {"Part_6": "mesh Block as a solid", "Part_1": "mesh Base as a shell"}
-    bare = {**rec, "parts": [{"id": "Part_6", "name": "Part_6", "cad_name": False}]}
-    assert PK.treatment_rows(spec, bare)[0]["asked"] == "mesh part 6 as a solid"
-
-
 def test_a_model_of_solids_is_held_to_the_cad_and_one_with_plates_says_why_not(tmp_path):
     from meshpipeline.engines import cad_fidelity as CF
 

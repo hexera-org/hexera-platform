@@ -387,6 +387,73 @@ def _under(gmsh, P: np.ndarray, sag: float) -> list[int]:
             out.append(int(s))
     return out
 
+def face_mesh(gmsh, faces: list[int]) -> dict[str, Any]:
+    """These faces' triangles as they are: how many, and their edges' shortest, middle and longest (mm)."""
+    m = gmsh.model.mesh
+    L, n = [], 0
+    tags, xyz, _ = m.getNodes()
+    if len(tags):
+        at = np.full(int(max(tags)) + 1, -1, np.int64)
+        at[np.asarray(tags, np.int64)] = np.arange(len(tags))
+        X = np.asarray(xyz, float).reshape(-1, 3)
+        for f in faces:
+            t = at[np.asarray(m.getElementsByType(2, f)[1], np.int64)].reshape(-1, 3)
+            n += len(t)
+            L.append(np.linalg.norm(X[t] - X[np.roll(t, 1, axis=1)], axis=2).ravel())
+    e = np.concatenate(L) if L else np.zeros(0)
+    return {"triangles": n, "edge_mm": [float(f"{v:.4g}") for v in (e.min(), np.median(e), e.max())] if len(e) else []}
+
+
+def face_states(gmsh) -> dict[int, tuple[int, bytes]]:
+    """Each face's triangles by where their corners are: two alike are the same mesh, node for node."""
+    import hashlib
+    m = gmsh.model.mesh
+    tags, xyz, _ = m.getNodes()
+    if not len(tags):
+        return {}
+    at = np.full(int(max(tags)) + 1, -1, np.int64)
+    at[np.asarray(tags, np.int64)] = np.arange(len(tags))
+    X = np.asarray(xyz, float).reshape(-1, 3)
+    out = {}
+    for _d, f in gmsh.model.getEntities(2):
+        c = X[at[np.asarray(m.getElementsByType(2, f)[1], np.int64)]].reshape(-1, 3, 3)
+        mid = c.mean(axis=1)
+        out[int(f)] = (len(c), hashlib.sha256(np.ascontiguousarray(c[np.lexsort(mid.T)]).tobytes()).digest())
+    return out
+
+
+def remeshed_words(gmsh, faces: list[int], size: Any, was: Mapping[str, Any], state: Mapping[int, Any], letter: str) -> str:
+    """What came out of a face meshed again, measured: its triangles before and after beside the size asked, and which other
+    faces changed."""
+    now, then = face_mesh(gmsh, faces), face_states(gmsh)
+    moved = [f for f in then if f not in faces and then[f] != state.get(f)]
+    b = was.get("edge_mm") or []
+    said = _there(now, size, f" (before: {was.get('triangles') or 0:,}" + (f", middle {b[1]:g} mm)" if b else ")"))
+    beside = ", ".join(f"{letter}{f}" for f in sorted(moved)[:12]) + (f" and {len(moved) - 12} more" if len(moved) > 12 else "")
+    return said + (f". Beside it {beside} changed too, across the edges they share" if moved else "") \
+        + f". The other {len(then) - len(moved) - len(set(faces) & set(then))} faces are as they were, node for node"
+
+
+def _there(now: Mapping[str, Any], size: Any, before: str = "") -> str:
+    """Faces' triangles in words, beside the size asked of them."""
+    e = now["edge_mm"]
+    said = f"measured: {now['triangles']:,} triangles there" + (f", edges {e[0]:g} to {e[2]:g} mm, middle {e[1]:g} mm" if e else "") \
+        + (f" for the {float(size):g} mm asked" if size and e else "") + before
+    if size and e and e[1] < float(size) / 1.5:
+        return said + ": finer than asked, held by another size in force there"
+    return said + (": coarser than asked" if size and e and e[1] > 1.5 * float(size) else "")
+
+
+def after(gmsh, fixes: Any, rec: dict[str, Any]) -> None:
+    """What each fix set before a wall that is made afresh came to (before, set_before), measured on that wall, on its row."""
+    rows = {r.get("id"): r for k in ("fixes_before", "fixes") for r in rec.get(k) or []}
+    for fix in fixes or []:
+        faces = named(gmsh, fix)
+        if faces and (row := rows.get(fix.get("id"))) is not None:
+            row["note"] = "set before the wall was made afresh, so every face has new triangles. " + _there(face_mesh(gmsh, faces), fix.get("size_mm")) + (
+                f". The whole wall was then made coarser {rec['wall_refits']} time(s) to stay under the cell limit" if rec.get("wall_refits") else "")
+
+
 def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[int]:
     """One `remesh` of Opus's on the surface in the model: the faces it names meshed again at its size and / or by its
     mesher, every other face kept triangle for triangle (`again`: surface_cross.again). The faces done; [] when none
@@ -399,7 +466,7 @@ def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[i
         row["note"] = "none of those faces was found on the wall"
         return []
     curves = sorted({abs(int(c)) for f in faces for _d, c in g.getBoundary([(2, f)], combined=False, oriented=False)})
-    said = []
+    said, was, state = [], face_mesh(gmsh, faces), face_states(gmsh)
     if fix.get("size_mm"):
         size = float(fix["size_mm"])
         field, grow = g.mesh.field, _near(gmsh, faces, size, float(fix["growth"]))
@@ -418,7 +485,7 @@ def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[i
     cut = curves if fix.get("size_mm") else []
     redo |= {int(f) for c in cut for f in g.getAdjacencies(1, c)[0]}
     again(gmsh, [(2, f) for f in sorted(redo)] + [(1, c) for c in cut])
-    row["note"] = f"meshed again {' '.join(said)}; every other face kept"
+    row["note"] = f"meshed again {' '.join(said)}. " + remeshed_words(gmsh, faces, fix.get("size_mm"), was, state, "W")
     return faces
 
 
@@ -443,6 +510,7 @@ def _near(gmsh, faces: list[int], size: float, growth: float) -> int:
     asked size does everywhere."""
     field = gmsh.model.mesh.field
     gmsh.option.setNumber("Mesh.MeshSizeMin", min(size, gmsh.option.getNumber("Mesh.MeshSizeMin")))
+    gmsh.option.setNumber("Mesh.MeshSizeMax", max(size, gmsh.option.getNumber("Mesh.MeshSizeMax")))
     near = field.add("Distance")
     field.setNumbers(near, "SurfacesList", faces)
     grow = field.add("MathEval")

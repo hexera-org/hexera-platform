@@ -204,7 +204,10 @@ def test_the_planned_cells_cost_the_wall_at_its_octree_level_and_every_refinemen
            "lengthX": 1.0, "lengthY": 0.2, "lengthZ": 0.2}
     boxed = _external(tmp_path / "c", max_cell_factor=40, wall_cell=level * 1.001, n_layers=3,
                       features=[box])
-    assert boxed["planned_cells"] - on["planned_cells"] == pytest.approx(0.04 / level ** 3, abs=2)
+    # the box at its size, then three cells of twice the size round it, then three of four times (the background is eight)
+    twice, four = 2 * 3 * 2 * box["cellSize"], 2 * 3 * (2 + 4) * box["cellSize"]
+    steps = ((1.0 + twice) * (0.2 + twice) ** 2 / (2 * level) ** 3 + (1.0 + four) * (0.2 + four) ** 2 / (4 * level) ** 3)
+    assert boxed["planned_cells"] - on["planned_cells"] == pytest.approx(0.04 / level ** 3 + steps, abs=2)
 
 
 def test_the_cfmesh_spec_reads_its_planned_cells():

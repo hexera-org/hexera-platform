@@ -93,7 +93,7 @@ def test_the_plan_form_is_opus_record_row_by_row():
     CardForm.model_validate(CF.page_form(form))
     assert form["goal"] == {"analysis": "fea", "text": PLAN}
     keys = [(r["stage"], r["key"], r["value"]) for r in form["settings"]]
-    assert keys == [("Mesher", "mesher", "gmsh"), ("Mesher", "volume_mesher", "hxt"),
+    assert keys == [("Mesher", "mesher", "gmsh"), ("Mesher", "mesh_as", "solid"), ("Mesher", "volume_mesher", "hxt"),
                     ("Elements", "elements.kind", "tetrahedra"), ("Elements", "elements.order", 2),
                     ("Sizes", "size.base", 2.5), ("Sizes", "size.local", 0.8), ("Sizes", "refinement", True),
                     ("Sizes", "refinement.points_per_circle", 12)]
@@ -112,7 +112,7 @@ def test_the_plan_form_is_opus_record_row_by_row():
 
 def test_nothing_the_plan_does_not_have_is_on_the_form():
     form = CF.plan_form(_record([]), purpose="fea")
-    assert [r["key"] for r in form["settings"]] == ["mesher", "volume_mesher", "elements.kind", "elements.order"]
+    assert [r["key"] for r in form["settings"]] == ["mesher", "mesh_as", "volume_mesher", "elements.kind", "elements.order"]
     from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, ELEMENT_KINDS, default_mesher
     # (what the route builds when none is set, from the route's own constants)
     assert _row(form, "elements.kind")["value"] == ELEMENT_KINDS[0]
@@ -141,7 +141,7 @@ def test_a_flow_mesh_form_has_its_layers_its_cells_said_and_its_downloads():
         ("layers.count", 5), ("layers.first", 0.02), ("layers.growth", 1.2)]
     assert _row(form, "elements.kind") is None and form["left_out"] == ""
     inside = CF.plan_form(_record(controls, engine="bodyfit"), purpose="cfd", flow="internal")
-    assert _row(inside, "elements.kind")["editable"] is False       # (cubes in the wide passages: said)
+    assert _row(inside, "elements.kind") is None        # (hexahedra wherever they fit inside too: nothing to choose)
     # (the limits the hex core keeps, and of a count and a base size the ones not set)
     assert [c["metric"] for c in form["limit_choices"]] == ["max_aspect_ratio", "max_growth", "max_skewness",
                                                             "max_non_ortho", "elements", "size.base"]
@@ -205,7 +205,7 @@ async def test_opus_plan_puts_its_form_on_the_card(live):
         o["id"] for o in form["outputs"]} | {x["id"] for d in form["details"] for i in d["items"] for x in (i, *i["rows"])}
     said = CR.said_to_opus(str(SID))
     assert "Named groups: bolt_holes \u00b7 F12, F13" in said
-    assert "Save them" in said and "Base size: 2.5 mm" in said and "Min element shape >= 0.2" in said
+    assert "Save them" in said and "Base size: 2.5 mm" in said and "Min element shape: \u2265 0.2" in said
 
 
 async def test_a_family_card_has_its_range_and_a_study_card_its_aim_limits_and_range(live):
@@ -381,6 +381,65 @@ async def test_a_card_with_no_form_and_a_family_card_take_no_save(live):
     assert "changed through Opus" in fam.value.detail["message"]
 
 
+# ------------------------------------------------------------------------------------ its words follow its rows
+async def test_opus_line_goes_with_a_save_and_the_record_of_the_press_says_what_was_built(live):
+    """Seen on the site, 22 Dec: the card said "Quadratic tetrahedra, 3 mm body" over rows saying linear and 2.4 mm."""
+    _plan_up()
+    before = await live.card()
+    assert before["rows"] == [["Plan", PLAN]] and PLAN in CR.said_to_opus(str(SID))
+    await _save(before, [{"op": "set", "key": "size.base", "value": 2}, {"op": "set", "key": "elements.order", "value": 1}])
+    assert (await live.card())["rows"] == []
+    told = CR.said_to_opus(str(SID))
+    assert PLAN not in told and "Base size: 2 mm" in told and "Linear" in told
+    got = (await live.press()).model_dump(mode="json", by_alias=True)["card"]
+    said = dict(got["rows"])
+    assert got["state"] == "approved" and "Plan" not in said and said["Base size"] == "2 mm"
+    assert "Linear" in said.values() and "2.5" not in str(said["Base size"]) and "base size 2 mm" in got["short"]
+    # (the page's answer and its next read are one record: the conversation keeps it once)
+    now = await live.card()
+    assert (now["rows"], now["short"]) == (got["rows"], got["short"])
+
+
+async def test_an_unchanged_plan_keeps_opus_line_and_every_row_is_in_its_record(live):
+    _plan_up()
+    form = (await live.card())["form"]
+    got = (await live.press()).model_dump(mode="json", by_alias=True)["card"]
+    assert got["rows"][0] == ["Plan", PLAN] and got["short"] == PLAN
+    said = {k for k, _v in got["rows"]}
+    for r in (r for r in form["settings"] if r["value"] not in (None, "")):
+        assert any(k.startswith(r["label"]) for k in said), r
+    assert {x["label"] for x in form["limits"]} | {d["label"] for d in form.get("details") or []} <= said
+
+
+async def test_a_started_card_is_never_said_to_have_changed(live, monkeypatch):
+    _plan_up()
+    card = await live.card()
+    await live.press()
+    for over, why in ((False, CP.STARTED_ASK), (True, CP.STARTED_CHANGE)):
+        monkeypatch.setattr(CR, "can_change", lambda row, over=over: over)
+
+        async def going(*_a):
+            return False
+        monkeypatch.setattr(CP, "_run_going", going)
+        with pytest.raises(HTTPException) as no:
+            await _save(card, [{"op": "set", "key": "size.base", "value": 2}])
+        assert no.value.status_code == 409 and no.value.detail["message"] == why
+    assert CF.changes(str(SID)) == [] and len(live.jobs) == 1
+
+
+async def test_a_plan_made_again_with_nothing_different_is_the_same_revision(live):
+    """The user's Save is taken by Opus's next turn, which puts the same plan up: the card on their screen still works."""
+    s, _change = _saved([{"op": "set", "key": "size.base", "value": 2}])
+    card = await live.card()
+    CF.take(Record(s), str(SID))
+    EC._plan_card(str(SID), SimpleNamespace(s=s, t={}), time.time())
+    now = await live.card()
+    assert (now["id"], now["revision"]) == (card["id"], card["revision"])
+    assert {**now["form"], "goal": None} == {**card["form"], "goal": None}
+    await _save(card, [{"op": "set", "key": "size.base", "value": 3}])
+    assert (await live.card())["revision"] == card["revision"] + 1
+
+
 # ------------------------------------------------------------------------------------- into the record, and built
 def _saved(ops: list) -> tuple[dict, dict]:
     s = _plan_up()
@@ -465,3 +524,25 @@ def test_the_build_takes_the_saves_before_it_builds_and_a_talk_turn_before_opus_
     assert talk.index("CF.take") < talk.index("session.talk(")
     # (no path hands a Save to Opus as a turn of its own)
     assert "ask(" not in inspect.getsource(CP.save_card) and "ask(" not in inspect.getsource(CF)
+
+
+def test_what_a_solid_alone_takes_leaves_the_card_with_it_and_comes_back_with_it():
+    """Mesh as changed on the card: the rows and closed lines a thin sheet does nothing with are named and set aside, the
+    rest of the card stands, and a solid again has them all."""
+    s = {"engine": "gmsh", "goal": "fea", "controls": [
+        {"id": "C1", "op": "size", "where": ["all"], "size_mm": 4.0}, {"id": "C2", "op": "small_features", "merge": True},
+        {"id": "C3", "op": "group", "name": "grip", "faces": ["F1"]},
+        {"id": "C4", "op": "auto_refinement", "on": True, "where": ["all"], "elements_through_thickness": 4}]}
+    solid = CF.plan_form(s, purpose="fea")
+
+    def seen(form):
+        return {r["key"] for r in form["settings"]}, {d["id"] for d in form["details"]}
+    assert "refinement.through_thickness" in seen(solid)[0] and seen(solid)[1] == {"small_features", "group"}
+    row = next(r for r in solid["settings"] if r["key"] == "mesh_as")
+    sheet = CF.edit_form(solid, [{"op": "set", "key": "mesh_as", "where": row["where"], "value": "thin_sheet"}], kind="plan")[0]
+    rows, lines = seen(sheet)
+    assert not {"refinement.through_thickness", "volume_mesher"} & rows and lines == {"group"}
+    assert "Tiny features" in sheet["left_out"] and next(r["value"] for r in sheet["settings"] if r["key"] == "size.base") == 4.0
+    row = next(r for r in sheet["settings"] if r["key"] == "mesh_as")
+    back = CF.edit_form(sheet, [{"op": "set", "key": "mesh_as", "where": row["where"], "value": "solid"}], kind="plan")[0]
+    assert seen(back) == seen(solid) and back["left_out"] == solid["left_out"]

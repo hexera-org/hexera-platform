@@ -24,24 +24,24 @@ def _fr(rec: dict) -> FinalResult:
     return with_mesh_size(fr, rec)
 
 
-def test_a_delivery_says_its_cells_its_machine_and_what_the_part_needs(tmp_path):
+def test_a_delivery_says_its_cells_and_what_the_part_needs(tmp_path):
     ws = tmp_path / "ws"
     ws.mkdir()
     CN.write_need(ws, base_cells=17_600_000, thin=None, limit=20_000_000, theirs=False)
     q = {"cells": 15_230_000, "cell_need": CN.read_need(ws)}
     rec = mesh_size_record(RunOutcome(executor_success=True, quality=q), str(ws))
-    assert rec["cells"] == 15_230_000 and rec["machine"] == "the standard machine"
+    assert rec["cells"] == 15_230_000 and rec["machine_type"] == "cloud_run"
     assert rec["needs_cells"] == 17_600_000 and rec["held"] is False and rec["built_to_cells"] == 20_000_000
     assert "thin_plan" not in rec            # no thin parts planned
     text = render_message(_fr(rec))
     # WORD-tmp7: a built count in full digits, as the result panel says it: one figure for one count (RESULT-1)
-    assert "Size: 15,230,000 cells, built on the standard machine." in text
+    assert "Size: 15,230,000 cells." in text and "machine" not in text
     assert "This part needs about 18 million cells for a good mesh." in text
     # the record survives the round trip the job API takes
     assert FinalResult.from_dict(_fr(rec).to_dict()).mesh_size == rec
 
 
-def test_a_vm_build_names_its_machine_and_a_held_plan_leaves_the_need_to_its_note(tmp_path):
+def test_a_vm_build_records_its_machine_and_a_held_plan_leaves_the_need_to_its_note(tmp_path):
     ws = tmp_path / "ws"
     ws.mkdir()
     (ws / MM.MACHINE_FILE).write_text(json.dumps({"where": "gce", "machine": "n2-highmem-16", "cpus": 16}))
@@ -50,13 +50,12 @@ def test_a_vm_build_names_its_machine_and_a_held_plan_leaves_the_need_to_its_not
                                        "levels": [2], "held": False, "cells": 9_000_000, "knife_triangles": 4}))
     q = {"cells": 20_000_000, "cell_need": {"need": 44_000_000, "limit": 20_000_000, "held": True, "words": "x"}}
     rec = mesh_size_record(RunOutcome(executor_success=True, quality=q), str(ws))
-    assert rec["machine_type"] == "n2-highmem-16" and rec["machine"] == MM.phrase(MM.read(ws))
-    assert rec["machine"].endswith("-core machine")
+    assert rec["machine_type"] == "n2-highmem-16"
     # the thin parts' plan as asked rides in the record (not the message), beside the CAD check's figures
     assert rec["thin_plan"] == {"wall_cell_m": 0.00313, "thinnest_mm": 1.37, "across_at_thinnest": 1.75,
                                 "levels": [2], "held": False, "cells": 9_000_000}
     text = render_message(_fr(rec))
-    assert f"Size: 20,000,000 cells, built on {rec['machine']}." in text
+    assert "Size: 20,000,000 cells." in text
     assert "needs about" not in text          # the held plan's own note (PART_NEEDS_MORE) says it
 
 

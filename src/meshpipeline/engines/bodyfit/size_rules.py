@@ -1,6 +1,6 @@
 # Responsibility: Which rule set the wall's cell size at each place, read off the wall as meshed: the sharp and thin edges' cells, the short edges, the curvature, the sizes asked, an inside flow's passages, else the wall cell itself. And whether a wall came out as an earlier build's did.
 # Boundaries: numpy, and gmsh handed in by the wall stage with its mesh in the model; it meshes nothing and writes no file.
-# Collaborates with: edge_sizing.py and mark_sizing.py (the rules' own sizes), bodyfit_mesh.py and internal_mesh.py (the wall stages that record it), runner.py and internal_run.py (a rebuild that gives the same mesh stops here), engineer/routes/built_sizes.py (what Opus is told).
+# Collaborates with: edge_sizing.py, bend_sizing.py and mark_sizing.py (the rules' own sizes), bodyfit_mesh.py and internal_mesh.py (the wall stages that record it), runner.py and internal_run.py (a rebuild that gives the same mesh stops here), engineer/routes/built_sizes.py (what Opus is told).
 from __future__ import annotations
 
 import hashlib
@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 SIZE_TOLERANCE = 0.25
 #: the wall's triangles read, evenly over it: enough for shares of a per cent, at seconds on any wall
 MOST_READ = 40_000
+#: the wall's triangles read, each with the size wanted there and the rule that wanted it: beside the wall stage's record
+KEPT = "wall_rules.npz"
 #: a face's cells are an earlier build's when their size moved by less than this
 SAME_SIZE = 0.05
 #: the spec's keys for it: the finished builds this one is compared with, and the record of a build stopped as the same
@@ -61,6 +63,7 @@ def read(gmsh, per: Mapping[int, np.ndarray], X: np.ndarray, rec: Mapping, *, h_
     that wanted it. `own(places)`: an inside flow's own size at each place (its passages'); else the wall cell `h_mm`."""
     from scipy.spatial import cKDTree
 
+    from meshpipeline.engines.bodyfit import bend_sizing as BNS
     from meshpipeline.engines.bodyfit import edge_sizing as ES
     try:
         T = np.vstack([t for t in per.values() if len(t)])
@@ -119,6 +122,9 @@ def read(gmsh, per: Mapping[int, np.ndarray], X: np.ndarray, rec: Mapping, *, h_
                 bend = np.zeros(len(X))
                 bend[tags] = k
                 round_[on] = np.maximum(2.0 * np.pi / np.maximum(bend[T[on]].mean(axis=1), 1e-12) / points, floor)
+            inside = BNS.held()
+            size.append(inside[0])
+            at.append(inside[1])
             grown("curvature", _steps(np.concatenate(size), np.vstack(at)) if size and sum(map(len, size)) else [])
             want[-1] = np.minimum(want[-1], round_)
         for m in marks or []:
@@ -175,14 +181,18 @@ def finer(got: Mapping | None, *, asked: float | None = None, where: np.ndarray 
 
 
 def record(gmsh, per: Mapping[int, np.ndarray], X: np.ndarray, rec: dict, *, h_mm: float, points: int, floor: float,
-           rate: float, own=None, marked: list[dict] | None = None) -> None:
+           rate: float, own=None, marked: list[dict] | None = None, case: Path | None = None) -> None:
     """On the wall stage's record: each face's cells (`by_face`), where the wall came out finer than its cell and by
-    which rule (`sizes`), and the same on each size asked (its row in `marks`: `finer_by`)."""
+    which rule (`sizes`), and the same on each size asked (its row in `marks`: `finer_by`). In `case` the triangles
+    themselves (KEPT), so a size asked of the wall is measured where no rule wanted a finer one (engineer/asked_places)."""
     rec["by_face"] = by_face(per, X)
     got = read(gmsh, per, X, rec, h_mm=h_mm, points=points, floor=floor, rate=rate, own=own, marks=marked)
     if got is None:
         return
     rec["sizes"] = finer(got)
+    if case is not None:
+        np.savez_compressed(Path(case) / KEPT, C=got["C"].astype(np.float32), want=got["want"].astype(np.float32),
+                            rule=got["rule"].astype(np.int16), names=np.array(got["names"]))
     for m, row in zip(marked or [], rec.get("marks") or [], strict=False):
         on = np.isin(got["S"], [int(s) for s in m.get("surfaces") or ()])
         if m.get("line_m") and len(m.get("pts_mm", ())) and m.get("target_mm"):
@@ -241,4 +251,4 @@ def same(spec: Mapping, surface: Mapping | None) -> dict | None:
     return None
 
 
-__all__ = ["BEFORE", "SAME_AS", "SAME_SIZE", "SIZE_TOLERANCE", "finer", "finished", "read", "record", "same"]
+__all__ = ["BEFORE", "KEPT", "SAME_AS", "SAME_SIZE", "SIZE_TOLERANCE", "finer", "finished", "read", "record", "same"]

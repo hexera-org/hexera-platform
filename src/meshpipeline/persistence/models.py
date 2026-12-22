@@ -1285,3 +1285,133 @@ class PartCheckList(Base):
         Index("ix_part_check_lists_owner", "owner_id"),
         Index("ix_part_check_lists_organization", "organization_id"),
     )
+
+
+class Study(Base):
+    """A STUDY of a part (workspace package 04, revision 0029): what is varied, the check it aims at, its budget and how it
+    ended. Read and written by application/study_store.py; the allowed words are in settings/study and
+    contracts/workspace, and the revision holds the table to them."""
+
+    __tablename__ = "studies"
+
+    id:              Mapped[str]       = mapped_column(String(64), primary_key=True)
+    session_id:      Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False)
+    owner_id:        Mapped[str]       = mapped_column(String(256), nullable=False)
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True)
+    kind:            Mapped[str]       = mapped_column(String(16), nullable=False, server_default="study")
+    name:            Mapped[str]       = mapped_column(Text, nullable=False, server_default="")
+    status:          Mapped[str]       = mapped_column(String(24), nullable=False, server_default="waiting_proceed")
+    aim:             Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    limits:          Mapped[list]      = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    vary:            Mapped[list]      = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    worker_mode:     Mapped[str]       = mapped_column(String(8), nullable=False)
+    plan:            Mapped[str]       = mapped_column(Text, nullable=False, server_default="")
+    budget_builds:   Mapped[int]       = mapped_column(Integer, nullable=False)
+    used_builds:     Mapped[int]       = mapped_column(Integer, nullable=False, server_default="0")
+    estimate:        Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    card_numbers:    Mapped[list]      = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    best:            Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    #: the cells the user typed, when they did: the only way past CELL_BUILD_WITHOUT_ASKING
+    user_cells:      Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    ended_hook:      Mapped[bool]      = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    started_at:      Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at:        Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at:      Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at:      Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__: tuple = (
+        CheckConstraint("kind IN ('study', 'family', 'region_swarm')", name="ck_studies_kind"),
+        CheckConstraint("status IN ('waiting_proceed', 'running', 'ended', 'stopped')", name="ck_studies_status"),
+        CheckConstraint("worker_mode IN ('as_set', 'fix', 'free')", name="ck_studies_worker_mode"),
+        CheckConstraint("budget_builds >= 0 AND used_builds >= 0 AND used_builds <= budget_builds",
+                        name="ck_studies_budget"),
+        Index("ix_studies_session", "session_id"),
+        Index("ix_studies_owner", "owner_id"),
+        Index("ix_studies_organization", "organization_id"),
+        Index("ix_studies_status", "status"),
+    )
+
+
+class StudyRound(Base):
+    """One round of a study: why it runs and its workers, each with its build, state and numbers (revision 0029)."""
+
+    __tablename__ = "study_rounds"
+
+    id:         Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    study_id:   Mapped[str]       = mapped_column(String(64), ForeignKey("studies.id", ondelete="CASCADE"),
+                                                  nullable=False)
+    n:          Mapped[int]       = mapped_column(Integer, nullable=False)
+    why:        Mapped[str]       = mapped_column(Text, nullable=False, server_default="")
+    workers:    Mapped[list]      = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    done_hook:  Mapped[bool]      = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    created_at: Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__: tuple = (
+        UniqueConstraint("study_id", "n", name="uq_study_rounds_study_n"),
+        CheckConstraint("n >= 1", name="ck_study_rounds_n"),
+    )
+
+
+class MeshVersion(Base):
+    """A TAGGED MESH TO HAND OFF (workspace package 06, revision 0030): the copy of one build's chosen outputs under
+    versions/{id}/, with its name, number, note and key numbers. Read and written by application/version_service.py."""
+
+    __tablename__ = "mesh_versions"
+
+    id:           Mapped[str]       = mapped_column(String(64), primary_key=True)
+    session_id:   Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False)
+    name:         Mapped[str]       = mapped_column(Text, nullable=False)
+    major:        Mapped[int]       = mapped_column(Integer, nullable=False)
+    minor:        Mapped[int]       = mapped_column(Integer, nullable=False)
+    build_id:     Mapped[str | None] = mapped_column(String(64), nullable=True)
+    build_number: Mapped[int]       = mapped_column(Integer, nullable=False)
+    follows_id:   Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("mesh_versions.id", ondelete="SET NULL"), nullable=True)
+    note:         Mapped[str]       = mapped_column(Text, nullable=False, server_default="")
+    #: the archive the download link serves; the copied files sit beside it under versions/{id}/files/
+    bundle_key:   Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    bundle:       Mapped[dict]      = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    key_numbers:  Mapped[dict]      = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    settings:     Mapped[dict]      = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    facts:        Mapped[dict]      = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    family:       Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    study_id:     Mapped[str | None] = mapped_column(String(64), nullable=True)
+    proposal_id:  Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_by:   Mapped[str]       = mapped_column(Text, nullable=False, server_default="")
+    created_at:   Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=func.now())
+    deleted_at:   Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__: tuple = (
+        CheckConstraint("major >= 0 AND minor >= 0", name="ck_mesh_versions_number"),
+        Index("ix_mesh_versions_session", "session_id", "created_at"),
+    )
+
+
+class VersionProposal(Base):
+    """A version or a mesh family put on a card and waiting for its Proceed (workspace package 06, revision 0030)."""
+
+    __tablename__ = "version_proposals"
+
+    id:           Mapped[str]       = mapped_column(String(64), primary_key=True)
+    session_id:   Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False)
+    kind:         Mapped[str]       = mapped_column(String(16), nullable=False)
+    status:       Mapped[str]       = mapped_column(String(16), nullable=False)
+    study_id:     Mapped[str | None] = mapped_column(String(64), nullable=True)
+    build_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    payload:      Mapped[dict]      = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    version_id:   Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at:   Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at:   Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__: tuple = (
+        CheckConstraint("kind IN ('version', 'family', 'offer')", name="ck_version_proposals_kind"),
+        CheckConstraint("status IN ('proposed', 'made', 'pending', 'offered', 'skipped', 'started', 'done')",
+                        name="ck_version_proposals_status"),
+        Index("ix_version_proposals_session", "session_id", "kind", "status"),
+        Index("ix_version_proposals_study", "study_id"),
+    )
