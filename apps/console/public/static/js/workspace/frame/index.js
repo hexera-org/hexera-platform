@@ -48,7 +48,7 @@ reg._bindCardButtons((name, card) => {
       .then((ok) => { if (!ok) window.dispatchEvent(new CustomEvent("hexera:press-refused")); });
     return true;
   }
-  if (name === "show_in_viewer") { reg.openWindow("viewer", { builds: [card.ref] }); return true; }
+  if (name === "show_in_viewer") { reg.openInViewer(card.ref); return true; }
   if (name === "open_outputs") { reg.openWindow("viewer", { builds: [card.ref], outputs: true }); return true; }
   return false;
 });

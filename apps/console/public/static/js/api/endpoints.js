@@ -146,6 +146,24 @@ export async function setCardRepair(sessionId, id, revision, choice) {
   throw err;
 }
 
+/** THE CARD'S SAVE (Areen, 21 Dec: Save, then Proceed): the user's edits as ops against the card's id and the revision
+ *  on screen (set, add_limit, remove_limit, add_local_size, remove_local_size, tick_output - application/card_form). It
+ *  adds nothing to the chat and starts nothing. Resolves to {card, part_reading}: the same card at its next revision.
+ *  Refused: throws with the server's line and the card as it now stands on `card`; values that can't work (422) come
+ *  on `rows` as [{op, id, why}] - `id` is the form row's id, so each is said on its own row. */
+export async function saveCard(sessionId, id, revision, ops) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/save`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision, ops }) });
+  if (r.ok) return r.json();
+  const body = await r.json().catch(() => ({}));
+  const d = body && body.detail;
+  const err = new Error((d && d.message) || (typeof d === "string" ? d : "") || r.statusText);
+  if (d && typeof d === "object" && "card" in d) err.card = d.card;
+  if (d && typeof d === "object" && Array.isArray(d.rows)) err.rows = d.rows;
+  err.status = r.status;
+  throw err;
+}
+
 /** THE CARD'S PROCEED, the only request that starts anything (Areen, 18 Dec): the card's id and the revision on screen.
  *  Resolves to {card, reply, job_id, study_id, change_of}. Refused (an older revision, something missing): throws with
  *  the server's line, and the card as it now stands on `card`. */
@@ -387,6 +405,36 @@ export async function getPlanSizes(sessionId) {
 export async function getShellSurface(sessionId) {
   const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/shell-surface`, { headers: headers() });
   if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** THE BUILD GRAPH (the pipeline canvas): what build `n` of the part really did - {build, status, live, started_at,
+ *  ended_at, now?, nodes: [{id, kind, label, status, build?, tool?, started_at?, ended_at?, seconds?, skipped?, inputs?,
+ *  checks?, outputs?, steps?, log?, pictures?, review?, decision?, delivered?, kept?}], edges: [{from, out, to, in,
+ *  kind?}]} (application/build_graph). A field with no data is absent. While it runs (`live`), read it again on the
+ *  run's pushes. Throws with `status` set when the API refuses. */
+export async function getBuildGraph(sessionId, n) {
+  const r = await apiFetch(`/api/v1/parts/${encodeURIComponent(sessionId)}/builds/${encodeURIComponent(n)}/graph`,
+    { headers: headers() });
+  if (!r.ok) {
+    const err = await readError(r);
+    err.status = r.status;
+    throw err;
+  }
+  return r.json();
+}
+
+/** ONE CANVAS FOR A FAMILY OR A STUDY: {study, kind, of, nodes: [{id, kind, label, finished: {n, of}, running?,
+ *  failed?, tool?, checks?: [{name, passed, of}]}], runs: [{number, status, slot?, slot_name?, try?, at?}], edges}.
+ *  Throws with `status` set when the API refuses. */
+export async function getStudyGraph(sessionId, studyId) {
+  const r = await apiFetch(`/api/v1/parts/${encodeURIComponent(sessionId)}/studies/${encodeURIComponent(studyId)}/graph`,
+    { headers: headers() });
+  if (!r.ok) {
+    const err = await readError(r);
+    err.status = r.status;
+    throw err;
+  }
   return r.json();
 }
 

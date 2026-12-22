@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from conftest import assert_clean
 from test_result_panel import _open
-from test_worst_elements import _clear_of_card, _counts, _shot, _state
+from test_worst_elements import _chosen_in_place, _counts, _shot, _state
 
 pytestmark = pytest.mark.ui
 pytest.importorskip("gmsh")
@@ -114,7 +114,8 @@ def test_every_row_past_a_limit_is_listed_with_its_count_and_goes_to_its_element
     # the elements past the limit: their skin faces outlined, each element ringed, the hint with the row's count
     assert on["sel"]["outlined"] > 0 and on["sel"]["points"] == n and on["rings"] == _rings(n, on["sel"]["outlined"]), on
     assert on["hint"].startswith(words(n)) and on["hint"].endswith("Esc to go back"), on
-    assert on["focal"] != before["focal"] or on["dist"] != before["dist"], (before, on)
+    # chosen in place: the camera has not moved (v3, never an auto-reframe)
+    assert on["focal"] == before["focal"] and on["dist"] == before["dist"], (before, on)
     dim = live.evaluate(f"window._vdbg['{job}:heat'].colorOf('{patch}', {face})")
     assert dim and dim0 and max(dim) < max(dim0), (dim0, dim)     # (a face of an element within the limit)
     # ONE NUMBER, OF ALL THE ELEMENTS: the card, the histogram, every problem area, the row and the hint
@@ -123,7 +124,7 @@ def test_every_row_past_a_limit_is_listed_with_its_count_and_goes_to_its_element
     assert sum(said["areas"]) == n, said
     assert on["words"] == "", on                    # (the card says the count; the words are a pressed bar's)
     # RESULT-6: framed whole, clear of the card and of every edge, on this narrow canvas too
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "v3fix_jump.png")
     live.press("Escape", vk=27)
     live.wait_for(f"!window._vdbg['{job}:heat'].flying()", timeout=10, what="the glide back")
@@ -137,7 +138,7 @@ def test_every_row_past_a_limit_is_listed_with_its_count_and_goes_to_its_element
         n = past[key]["past_count"]
         assert st["sel"]["key"] == key and st["sel"]["points"] == n and st["rings"] == _rings(n, st["sel"]["outlined"]), st
         assert st["hint"].startswith(words(n)), st
-        _clear_of_card(live, job)
+        _chosen_in_place(live, job)
         live.press("Escape", vk=27)
         assert live.evaluate(f"window._vdbg['{job}:heat'].selection()") is None
     assert_clean(live, "a real hex-route result's rows")
@@ -201,7 +202,7 @@ def _jumps_on_a_wide_canvas(live, job, surf, shot=None):
             n = r["past_count"]
             assert st["sel"]["key"] == key and st["sel"]["points"] == n and st["rings"] == _rings(n, st["sel"]["outlined"]), st
             assert st["hint"].startswith(f"{n:,} element"), st
-            _clear_of_card(live, job)
+            _chosen_in_place(live, job)
             if shot and key == "solid_aspect":
                 _shot(live, shot)
             live.press("Escape", vk=27)
@@ -261,7 +262,7 @@ def test_a_mixed_models_rows_count_the_kinds_they_apply_to_and_go_to_them(live, 
         assert st["words"] == "", (key, st["words"])
         said = _counts(live, job)
         assert said["line"].replace(" under ", " past ").replace(" over ", " past ") == words(n) and sum(said["areas"]) <= n, (key, said)
-        _clear_of_card(live, job)
+        _chosen_in_place(live, job)
         if key == shot:
             _shot(live, "v3fix_mixed_jump.png")
         live.press("Escape", vk=27)
@@ -351,7 +352,7 @@ def test_a_typed_limit_on_a_hex_result_goes_to_every_element_past_it(live, typed
     assert on["line"] and on["lim"].startswith("4"), on
     assert on["words"] == "", on
     assert live.evaluate(f"{heat}.spread('{metric}').past") == n
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, f"batch2_typed_limit_{case}.png")
     live.press("Escape", vk=27)
     live.wait_for(f"!{heat}.selection() && !{heat}.flying()", timeout=10, what="back")
@@ -405,7 +406,7 @@ def test_check_against_a_solver_on_a_hex_result_counts_and_jumps_over_every_elem
         n = min(c["past"], 500)
         assert st["sel"]["points"] == n and st["rings"] == _rings(n, st["sel"]["outlined"]), (k, st)
         _hint_says_the_rings(st, rows[k]["cnt"])
-        _clear_of_card(live, job)
+        _chosen_in_place(live, job)
         if c is past[0]:
             _shot(live, f"batch2_{solver}_{case}.png")
         live.press("Escape", vk=27)

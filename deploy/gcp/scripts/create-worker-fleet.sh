@@ -911,6 +911,9 @@ WORKER_METADATA=(
 [ -z "${SHELL_AI_FIX:-}" ] || WORKER_METADATA+=("shell-ai-fix=${SHELL_AI_FIX}")
 [ -z "${SHELL_AI_FIX_MAX_SECONDS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-seconds=${SHELL_AI_FIX_MAX_SECONDS}")
 [ -z "${SHELL_AI_FIX_MAX_CALLS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-calls=${SHELL_AI_FIX_MAX_CALLS}")
+# Opus's pictures (engineer/ws_tools/pictures.py), stated on every deploy (NODE-5): read by the chat's worker, which
+# offers them only where the picture jail's self-test passes on this VM's kernel.
+[ -z "${OPUS_PICTURES:-}" ] || WORKER_METADATA+=("opus-pictures=${OPUS_PICTURES}")
 # THE AI MODEL OF EVERY ROLE, per personal environment and only when stated (the workflow's
 # <ROLE>_PROVIDER/_MODEL/_EFFORT_<SLUG> variables, or AI_MODEL_ALL_<SLUG> for all roles at once - see
 # resolve_ai_models in lib.sh). Absent attributes leave the env object's shipped routes in force.

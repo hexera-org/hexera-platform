@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from conftest import assert_clean
 from test_result_panel import _open
-from test_worst_elements import _clear_of_card, _shot
+from test_worst_elements import _chosen_in_place, _shot
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tests.unit.engines.test_layer_census import HDR, _write_column_mesh  # noqa: E402
@@ -123,7 +123,7 @@ def test_the_wall_layers_row_colours_the_walls_and_frames_the_largest_place_with
               for k, v in (("none", 0), ("fewer", 1), ("all", 2))}
     assert colour == {"none": [226, 44, 44], "fewer": [236, 180, 92], "all": [120, 160, 150]}, colour
     assert live.evaluate(f"getComputedStyle(document.querySelector('#viewer-{job} .rp-lkey')).display") == "flex"
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "featureC_wall_layers.png")
     live.press("Escape", vk=27)
     live.wait_for(f"!{heat}.selection()", what="back")
@@ -202,7 +202,7 @@ def test_an_opening_placed_and_not_meshed_is_ringed_where_the_user_put_it(live, 
       return {{cx: +c.getAttribute('cx'), cy: +c.getAttribute('cy'), r: +c.getAttribute('r'),
                vis: c.getAttribute('visibility')}}; }})()""")
     assert ring["vis"] == "visible" and ring["r"] == pytest.approx(sel["ringPx"]), ring
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "featureC_opening_ring.png")
     live.evaluate(f"document.querySelector('#viewer-{job} button.rp-past[data-row=\"opening:outlet_2\"]').click()")
     live.wait_for(f"!{heat}.selection()", what="back")
@@ -229,7 +229,7 @@ def test_a_real_flow_mesh_says_the_run_boxs_number_and_paints_its_walls(live):
     assert live.evaluate(f"{heat}.layers().counts") == lay["faces"]
     live.evaluate(f"document.querySelector('#viewer-{job} button.rp-past[data-row=layers]').click()")
     live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=20, what="the layer view")
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "featureC_real_wall_layers.png")
     live.press("Escape", vk=27)
     assert_clean(live, "a real flow mesh's wall layers")

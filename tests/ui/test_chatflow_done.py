@@ -163,7 +163,7 @@ PANEL = r"""(() => {
 
 CARD_SLOT = r"""(() => { const el = document.getElementById('live-card'); if (!el || !el.checkVisibility()) return null;
   return {mode: el.dataset.mode, state: el.dataset.state || '', title: (el.querySelector('.lc-title') || {}).textContent || '',
-          buttons: [...el.querySelectorAll('button')].filter((b) => b.checkVisibility() && !b.classList.contains('lc-head'))
+          buttons: [...el.querySelectorAll('button')].filter((b) => b.checkVisibility() && !b.classList.contains('lc-head') && !b.classList.contains('lc-name'))
             .map((b) => [b.textContent.trim(), b.disabled]),
           text: el.innerText.replace(/\s+/g, ' ').trim(), inChat: !!el.closest('#cc')}; })()"""
 
@@ -335,7 +335,8 @@ def test_the_done_bar_one_upload_two_quick_messages_one_mark_streamed_replies_th
     live.settle(1.0)
     card = live.evaluate(CARD_SLOT)
     assert card and card["mode"] == "card" and card["title"] == "Static stress mesh" and not card["inChat"], card
-    assert card["buttons"] == [["Proceed", False]], card                      # Proceed only, and it can be pressed
+    # Proceed can be pressed; the card's Save is there, quiet - nothing was changed on it (Save, then Proceed)
+    assert card["buttons"] == [["Save", True], ["Proceed", False]], card
     p6 = live.evaluate(PANEL)
     assert p6["glass"] and p6["title"] == "bracket" and p6["chip"] == "FEA", p6
     assert p6["rows"] == {"Size": "200 × 100 × 100 mm", "Check": "⚠ 238 gaps in the CAD",

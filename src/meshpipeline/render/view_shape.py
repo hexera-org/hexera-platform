@@ -39,6 +39,9 @@ def for_workspace(surface: Mapping) -> dict:
     if not isinstance(qf, Mapping):
         return out
     qf = dict(qf)
+    # the further measures (render/quality_metrics.MORE) are served one at a time, never in the payload loaded whole
+    from meshpipeline.render.quality_metrics import MORE
+    qf.pop(MORE, None)
     metrics = {k: dict(v) if isinstance(v, Mapping) else v for k, v in (qf.get("metrics") or {}).items()}
     for k, v in (qf.pop(WS_METRICS, None) or {}).items():
         if isinstance(v, Mapping):

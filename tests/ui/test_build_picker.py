@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from conftest import assert_clean
 from test_ws_measures_kit import js, mesh_payload, open_stage
-from test_ws_pipeline_view import BUILD, FIELDS, _pipeline_css
+from test_ws_pipeline_v3 import GRAPH
 from test_ws_plot_chart import PRELUDE
 
 pytestmark = pytest.mark.ui
@@ -190,11 +190,8 @@ SETUP = """(async () => {
   window.__got = [];
   P.setPart('s-pipe-pick'); P.setBuilds(D.rows, []);
   const api = {
-    fields: async () => ({ fields: D.fields }),
     listBuilds: async () => ({ builds: P.rows() }),
-    getBuild: async (sid, n) => { window.__got.push(n); return { ...D.build, number: n, status: n === 10 || n === 11 ? 'building' : 'passed' }; },
-    buildOutputs: async () => ({ outputs: [] }),
-    listStudies: async () => ({ studies: [] }),
+    buildGraph: async (sid, n) => { window.__got.push(n); return { ...D.graph, build: n, status: n === 10 || n === 11 ? 'building' : 'passed' }; },
   };
   const view = createPipelineView({ api, picker: P, setContext: () => {}, getContext: () => ({}),
                                     currentPart: () => ({ sid: 's-pipe-pick', build: null }) });
@@ -204,11 +201,20 @@ SETUP = """(async () => {
 })()"""
 
 
+def _pipeline_css(live):
+    live.evaluate("""new Promise((ok) => {
+      const l = document.createElement('link');      // loaded here, not only asked for by the page
+      l.rel = 'stylesheet'; l.href = '/static/css/ws_pipeline.css';
+      l.onload = () => ok(true); l.onerror = () => ok(false);
+      document.head.appendChild(l);
+    })""")
+
+
 def test_the_pipeline_picker_opens_on_the_newest_and_follows_a_build_that_starts(live):
     _pipeline_css(live)
     live.evaluate("document.documentElement.style.setProperty('color-scheme', 'dark'); true")
     live.evaluate(SETUP.replace("__PRELUDE__", PRELUDE).replace("__D__", json.dumps(
-        {"rows": ROWS, "fields": FIELDS, "build": BUILD})))
+        {"rows": ROWS, "graph": GRAPH})))
     live.wait_for("window.__view.state.build === 10", what="the newest build in the Pipeline")
     assert live.evaluate("document.querySelector('.wpl-head .bp-btn').textContent") == "Build 4 \u25be"
     # a name picked shows that mesh here

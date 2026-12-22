@@ -201,6 +201,9 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
         b = np.where(second >= 0, vals[at[np.maximum(second, 0)]], np.nan)
         # the worse of the two sides
         per_face[s["key"]] = np.fmin(a, b) if s["low"] else np.fmax(a, b)
+    # THE FURTHER MEASURES (UI brief item 2): the same elements' other figures, already in `m` - only packed
+    more = _more_specs(specs, T.shape[1])
+    more_face = {mk["key"]: _behind_value(m[mk["figure"]], first, second, at, mk["low"]) for mk in more}
     # THE WHOLE MESH: the interior's worst elements as hot spots, and the counts where the result has none
     hot: list[dict] = []
     counted: dict[str, int] = {}
@@ -212,16 +215,24 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
     asks = [a for a in typed_asks(q) if (a["measure"], a["op"]) in FIGURES]
     ask_vals: dict[str, np.ndarray] = {}
     largest = None                                          # each element's largest angle between faces, for its plot
+    more_whole: dict[str, np.ndarray] = {}                  # the further measures over every element (when measured)
     if len(T) <= MAX_ELEMENTS_MEASURED:
         ask_vals = {FIGURES[(a["measure"], a["op"])]: np.empty(len(T), dtype=np.float64) for a in asks}
         cand: dict[str, list] = {s["key"]: [] for s in specs}
         whole_vals = {s["key"]: np.empty(len(T), dtype=np.float32) for s in specs}
         largest = np.empty(len(T), dtype=np.float32)
+        # (the largest angle between faces is `largest`, kept for its plot already)
+        more_whole = {mk["key"]: np.empty(len(T), dtype=np.float32) for mk in more if mk["figure"] != "max_dihedral"}
         for s0 in range(0, len(T), _CHUNK):
             X = P[T[s0:s0 + _CHUNK]]
             mm = element_measures(X)
             cen = X[:, :4].mean(axis=1)
             largest[s0:s0 + len(X)] = mm["max_dihedral"]
+            for mk in more:
+                if mk["key"] not in more_whole:
+                    continue
+                more_whole[mk["key"]][s0:s0 + len(X)] = np.nan_to_num(
+                    np.asarray(mm[mk["figure"]], dtype=np.float64), nan=np.nan, posinf=ENDLESS, neginf=-ENDLESS)
             if ask_vals:
                 af = ask_figures(X)
                 for fig, arr in ask_vals.items():
@@ -238,6 +249,8 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
             if len(rows):
                 c = np.array([[h["x"], h["y"], h["z"]] for h in rows])
                 hot += _hot(s["key"], v, c, s["limit"], s["low"], s.get("best", 0.0))
+        if any(mk["key"] == "max_dihedral" for mk in more):
+            more_whole["max_dihedral"] = largest
     metrics = {}
     for s in specs:
         n_over = s["n_over"] if isinstance(s["n_over"], int) and not isinstance(s["n_over"], bool) else counted.get(
@@ -292,11 +305,123 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
         PS.add(plots, "max_dihedral", largest, seen=seen,
                limit=next(r[3] for r in limits_for(1) if r[0] == "fea_max_dihedral_deg"))
         PS.add(plots, "size", size_all, scale=unit_mm, seen=seen)
-        PS.add_step(plots, size_all, [(T[:, :4], _TET_FACES)], seen)
-    return {"basis": "element_behind", "noun": "element", "metrics": metrics, "patches": out_patches,
-            "hotspots": hot, **({"asks": typed} if typed else {}), **plots,
-            **({"element_size": {"min": float(size_all.min()), "max": float(size_all.max())}}
-               if size_all is not None and len(size_all) else {})}
+        step = _step_of(plots, size_all, T, seen)
+        if step is not None:
+            more_face["size_step"] = _behind_value(step, first, second, None, False)
+            more_whole["size_step"] = step
+    out = {"basis": "element_behind", "noun": "element", "metrics": metrics, "patches": out_patches,
+           "hotspots": hot, **({"asks": typed} if typed else {}), **plots,
+           **({"element_size": {"min": float(size_all.min()), "max": float(size_all.max())}}
+              if size_all is not None and len(size_all) else {})}
+    _put_more_solid(out, more, more_face, more_whole, drawn, P, T)
+    return out
+
+
+#: THE FURTHER MEASURES OF A TETRAHEDRON (UI brief item 2: colour by any measure the mesh's own pass computes) - figures
+#: fea_quality.element_measures already returns for every element the heatmap reads, so packing them costs no
+#: measuring: (key, figure, label, unit, low, best, floor, limit row of fea_quality.LIMITS or None, quadratic only)
+_MORE_SOLID: tuple[tuple[Any, ...], ...] = (
+    ("max_dihedral", "max_dihedral", "largest angle between faces", "°", False, None, PERFECT_DIHEDRAL,
+     "fea_max_dihedral_deg", False),
+    ("jac_ratio", "jac_ratio", "Jacobian ratio", "", False, None, 1.0, "fea_max_jacobian_ratio", True),
+    ("edge_ratio", "edge_ratio", "edge ratio", "", False, None, 1.0, None, False),
+    ("min_face_angle", "min_face_angle", "smallest corner angle", "°", True, 60.0, None, None, False),
+    ("max_face_angle", "max_face_angle", "largest corner angle", "°", False, None, 60.0, None, False),
+)
+#: the growth between neighbours, measured with the plot view's spreads (render/plot_spreads.step_between)
+_STEP = {"key": "size_step", "label": "growth between neighbours", "unit": "", "low": False, "best": None,
+         "floor": 1.0, "limit": None}
+
+
+def _more_specs(specs: Sequence[Mapping], nodes: int) -> list[dict]:
+    """The further measures of these tetrahedra: a Jacobian ratio only on a quadratic mesh (a straight one reads 1
+    everywhere), the edge ratio only when the map's aspect ratio is not already it (the user's own limit)."""
+    from meshpipeline.engines.fea_quality import limits_for
+    lim = {k: v for k, _l, _o, v, _s in limits_for(2 if nodes == 10 else 1)}
+    taken = {s["figure"] for s in specs}
+    out = []
+    for key, fig, label, unit, low, best, floor, lim_key, quad in _MORE_SOLID:
+        if (quad and nodes != 10) or fig in taken:
+            continue
+        out.append({"key": key, "figure": fig, "label": label, "unit": unit, "low": low, "best": best,
+                    "floor": floor, "limit": lim.get(lim_key) if lim_key else None})
+    return out
+
+
+def _behind_value(vals: np.ndarray, first: np.ndarray, second: np.ndarray, at: np.ndarray | None,
+                  low: bool) -> np.ndarray:
+    """Each drawn triangle's value of the element behind it - the worse of two where two share it. `vals` indexed by
+    `at` (the measured elements' rows), or by element when `at` is None."""
+    v = np.nan_to_num(np.asarray(vals, dtype=np.float64), nan=np.nan, posinf=ENDLESS, neginf=-ENDLESS)
+    ix = (lambda e: at[np.maximum(e, 0)]) if at is not None else (lambda e: np.maximum(e, 0))
+    a = np.where(first >= 0, v[ix(first)], np.nan)
+    b = np.where(second >= 0, v[ix(second)], np.nan)
+    return np.fmin(a, b) if low else np.fmax(a, b)
+
+
+def _step_of(plots: dict, sizes: np.ndarray, T: np.ndarray, seen: np.ndarray) -> np.ndarray | None:
+    """PS.add_step's count of the growth between neighbouring tetrahedra (into `plots`, as before), with the
+    per-element step kept for the further measures. None when it was not measured. Never raises."""
+    from meshpipeline.render import plot_spreads as PS
+    try:
+        pairs = PS.shared_sides([(T[:, :4], _TET_FACES)])
+        if pairs is None:
+            return None
+        step = PS.step_between(sizes, *pairs)
+        PS.add(plots, "size_step", step, seen=seen)
+        return step
+    except Exception:  # noqa: BLE001 - a plot is never worth the mesh
+        logger.warning("the step in size between neighbours was not counted", exc_info=True)
+        return None
+
+
+def _put_more_solid(out: dict, more: Sequence[Mapping], per_face: Mapping[str, np.ndarray],
+                    whole: Mapping[str, np.ndarray], drawn: Sequence[tuple[str, np.ndarray]], P: np.ndarray,
+                    T: np.ndarray) -> None:
+    """Pack the further measures (render/quality_metrics.put_more): each one's per-face values by patch and its record
+    - range, limit and count past it over every element when the whole mesh was measured (`whole`), else over the
+    elements behind the drawn faces. Never raises: the further measures are never worth the heatmap."""
+    from meshpipeline.render import plot_spreads as PS
+    from meshpipeline.render.quality_metrics import put_more
+    from meshpipeline.render.quality_spread import spread
+    try:
+        for mk in [*more, *([_STEP] if "size_step" in per_face else [])]:
+            key = mk["key"]
+            face = per_face.get(key)
+            if face is None:
+                continue
+            vals = whole.get(key)
+            on = np.asarray(vals if vals is not None else face, dtype=np.float64)
+            fin = on[np.isfinite(on)]
+            if not len(fin):
+                continue
+            meta: dict = {"label": mk["label"], "unit": mk["unit"], "family": "shape", "noun": "element",
+                          "low": bool(mk["low"]), "min": float(fin.min()), "max": float(fin.max()),
+                          "n": int(len(fin)), "measured_on": "whole" if vals is not None else "surface"}
+            if mk.get("best") is not None:
+                meta["best"] = float(mk["best"])
+            if mk.get("floor") is not None:
+                meta["floor"] = float(mk["floor"])
+            limit = mk.get("limit")
+            if limit is not None:
+                meta.update({"limit": float(limit), "from": FROM_RESULT})
+                meta["n_over"] = int(np.count_nonzero(fin < limit if mk["low"] else fin > limit))
+                if vals is not None:
+                    got = spread(vals, limit, low=mk["low"], centres=lambda ix: P[T[ix, :4]].mean(axis=1),
+                                 noun="element")
+                    if got:
+                        meta["spread"] = got
+            if vals is not None and key != "size_step":         # (the growth's bars are the plot view's own already)
+                got = PS.count(key, vals, limit=limit, low=bool(mk["low"]))
+                if got:
+                    meta["counts"] = got
+            at0, rows = 0, {}
+            for name, t in drawn:
+                rows[name] = face[at0:at0 + len(t)]
+                at0 += len(t)
+            put_more(out, key, meta, rows)
+    except Exception:  # noqa: BLE001
+        logger.warning("further FEA quality measures not packed", exc_info=True)
 
 
 def _asks_of_solid(asks: list, ask_vals: Mapping[str, np.ndarray], specs: list[dict], P: np.ndarray,
@@ -783,6 +908,9 @@ def remap(fields: Mapping, full: Mapping, shown: Mapping) -> dict:
     metrics = fields.get("metrics") or {}
     # the workspace's measures beside them (render/surface_extras.WS_METRICS: a CAD distance by its worst, as these)
     metrics = {**metrics, **{k: v for k, v in (fields.get("workspace_metrics") or {}).items() if k not in metrics}}
+    from meshpipeline.render.quality_metrics import MORE
+    more = fields.get(MORE) if isinstance(fields.get(MORE), Mapping) else None
+    more_patches: dict[str, dict] = {}
     out_patches: dict[str, dict] = {}
     for name, polys in shown["patches"]:
         src = (fields.get("patches") or {}).get(name)
@@ -809,7 +937,22 @@ def remap(fields: Mapping, full: Mapping, shown: Mapping) -> dict:
             np.add.at(cnt, near[ok], 1.0)
             row["size_b64"] = _b64(np.where(cnt > 0, tot / np.maximum(cnt, 1.0), np.nan))
         out_patches[name] = row
-    return {**fields, "patches": out_patches, "thinned": True}
+        # the further measures (render/quality_metrics.MORE) the same way, each by its worst
+        mrow = ((more.get("patches") or {}).get(name) or {}) if more else {}
+        for key, md in ((more.get("metrics") or {}).items() if more else ()):
+            b = mrow.get(f"{key}_b64")
+            if not b:
+                continue
+            vals = np.frombuffer(base64.b64decode(b), dtype="<f4").astype(np.float64)
+            if len(vals) != len(near):
+                continue
+            got = np.full(len(polys), np.nan)
+            (np.fmin if md.get("low") else np.fmax).at(got, near, vals)
+            more_patches.setdefault(name, {"count": len(polys)})[f"{key}_b64"] = _b64(got)
+    out = {**fields, "patches": out_patches, "thinned": True}
+    if more:
+        out[MORE] = {"metrics": dict(more.get("metrics") or {}), "patches": more_patches}
+    return out
 
 
 def attach(resp: dict, mesh: Mapping | None, workspace, *, shell: bool, keep: dict | None = None) -> None:

@@ -85,16 +85,34 @@ export function mountScene(glHost, cellEls, builds) {
   });
 
   let locked = true;
-  // until the user takes the camera, a size change re-frames the part (as viewer/scene/canvas.js does)
-  let touched = false;
-  const take = () => { touched = true; };
-  glHost.addEventListener("pointerdown", take, true);
-  glHost.addEventListener("wheel", take, { capture: true, passive: true });
+  // until the user takes the camera, a size change re-frames the part (as viewer/scene/canvas.js does). Taking it is a
+  // drag or a wheel - never a plain click: the click that selects a tile opens the panel and narrows every tile, and
+  // the parts must be framed again in their new tiles (v3 review, 21 Dec: the wing ran off the tiles' left edge)
+  let touched = false, press = null;
+  glHost.addEventListener("pointerdown", (e) => { press = { x: e.clientX, y: e.clientY }; }, true);
+  glHost.addEventListener("pointermove", (e) => {
+    if (press && e.buttons && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) touched = true;
+  }, true);
+  const lift = () => { press = null; };
+  glHost.addEventListener("pointerup", lift, true);
+  glHost.addEventListener("pointercancel", lift, true);
+  glHost.addEventListener("wheel", () => { touched = true; }, { capture: true, passive: true });
+
+  /* the canvas outside every cell's viewport is drawn by no renderer, so a frame from before a layout change (the panel
+     opening narrows every tile) would stay there between the tiles: wipe the whole surface before the cells draw again */
+  function clearAll() {
+    const gl = apiRW.get3DContext && apiRW.get3DContext();
+    if (!gl) return;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  }
 
   function layout() {
     const h = glHost.getBoundingClientRect();
     if (!(h.width > 0 && h.height > 0)) return;
     grw.resize();
+    clearAll();
     cells.forEach((c, i) => {
       const el = cellEls[i];
       if (!el) return;
@@ -191,6 +209,22 @@ export function mountScene(glHost, cellEls, builds) {
     lights: () => cells.map((c) => c.ren.getLights().map((l) => (l.getLightType ? l.getLightType() : ""))),
     sameCamera: () => cells.every((c) => c.ren.getActiveCamera() === cells[0].ren.getActiveCamera()),
     contexts: () => glHost.querySelectorAll("canvas").length,
+    /** Where cell i's part box lands on the page (vtk's own projection of its eight corners): {left, right, top, bottom}
+     *  in CSS px - for the tests that prove each part is framed in its tile. */
+    partBox: (i) => {
+      const c = cells[i];
+      if (!c) return null;
+      const b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+      c.actors.forEach((a) => { const x = a.pd.getBounds(); for (let k = 0; k < 6; k += 2) { b[k] = Math.min(b[k], x[k]); b[k + 1] = Math.max(b[k + 1], x[k + 1]); } });
+      const h = glHost.getBoundingClientRect(), asp = aspectOf(i);
+      const xs = [], ys = [];
+      for (let k = 0; k < 8; k++) {
+        const nd = c.ren.worldToNormalizedDisplay(b[k & 1 ? 1 : 0], b[k & 2 ? 3 : 2], b[k & 4 ? 5 : 4], asp);
+        xs.push(h.left + nd[0] * h.width); ys.push(h.top + (1 - nd[1]) * h.height);
+      }
+      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    },
+    touched: () => touched,
     renderers: () => rw.getRenderers().length,
     dispose() {
       if (disposed) return; disposed = true; ro.disconnect();

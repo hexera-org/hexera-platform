@@ -1622,6 +1622,13 @@ jobs:
       # (on | off), and move its model with SHELL_FIXER_PROVIDER_<SLUG> / SHELL_FIXER_MODEL_<SLUG> /
       # SHELL_FIXER_EFFORT_<SLUG>. Shared dev reads the same names with the suffix _DEV; prod never reads one.
       SHELL_AI_FIX: ${{ github.event.inputs.slug != '' && vars[format('SHELL_AI_FIX_{0}', github.event.inputs.slug)] || 'on' }}
+      # OPUS'S PICTURES (brief item 6): Opus writes Python that draws a picture from the part's own data, run in the
+      # picture jail on the chat's worker (sandbox/picture_jail.py). 'on' on a slug and shared dev, where the jail's
+      # tests passed in the worker image (tests/unit/security/test_picture_jail.py, 21 Dec); 'off' on prod until the
+      # owner turns it on there. Even on, the worker offers the tools only when the jail's self-test passes on its
+      # kernel at start (engineer/ws_tools/pictures.startup_self_test: FAIL CLOSED, logged). A slug may override with
+      # repository variable OPUS_PICTURES_<SLUG> (on | off).
+      OPUS_PICTURES: ${{ github.event.inputs.slug != '' && vars[format('OPUS_PICTURES_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'prod' && 'off' || 'on' }}
       SHELL_FIXER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_PROVIDER_DEV || '' }}
       SHELL_FIXER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_MODEL_DEV || '' }}
       SHELL_FIXER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_EFFORT_DEV || '' }}

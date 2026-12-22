@@ -9,6 +9,7 @@ import json
 import logging
 import math
 import shutil
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -1043,13 +1044,23 @@ def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session:
         except Exception:  # noqa: BLE001 - a line not said is a line not said
             logger.info("engineer: the run box's meshing line was not said", exc_info=True)
         seen: dict[str, Any] = {}
-        with mesh_progress.relayed(publish, here / "builds" / bid, n, unit=unit):
+        # THE BUILD'S OWN STEPS AND TIMES, kept with it (UI brief item 4, the pipeline canvas): what the mesher reported,
+        # each with its wall-clock start and end, and the build's own start and end on the same clock
+        timeline = mesh_progress.Timeline()
+        started = time.time()
+        with mesh_progress.relayed(publish, here / "builds" / bid, n, unit=unit, timeline=timeline):
             try:
                 yield seen
             finally:
                 # (the mesher's last steps go out before the mesh is said built)
                 await asyncio.to_thread(mesh_progress.settle)
         res = seen.get("result")
+        if res is not None:
+            try:
+                res.started_at, res.ended_at = round(started, 3), round(time.time(), 3)
+                res.steps = timeline.close()
+            except Exception:  # noqa: BLE001 - a result that takes no times keeps none
+                logger.info("engineer: the build's times were not kept", exc_info=True)
         cells = int(getattr(res, "elements", 0) or 0) if res is not None and getattr(res, "ok", False) else None
         try:
             meshed = getattr(publish, "ameshed", None)
@@ -1198,6 +1209,13 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     if renamed:
         facts += ("\n[The part was read again for the run; these face / edge numbers changed and your commands "
                   "were renamed to match: " + ", ".join(f"{a} -> {b}" for a, b in renamed.items()) + "]")
+    if sid:
+        # PROCEED BUILDS THE SAVED CARD (Areen, 21 Dec): a Save no talk turn has taken into the record yet is taken now,
+        # before the first build, and told in this turn's facts (application/card_form)
+        from meshpipeline.application import card_form as CF
+        taken = await asyncio.to_thread(lambda: CF.take(session, sid, renamed=renamed, for_next_turn=False))
+        if taken:
+            facts += "\n[" + " ".join(taken) + "]"
     words, pressed = build_turn_input(words, facts, chatted=bool(session.s.get("chat")), first_words=kind.first_words)
     quoted = [w for w in words.splitlines() if w]
     first = [True]
@@ -1288,6 +1306,9 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         if out is None:
             return await _stop(FAULT_BEFORE_BUILD, f"the engineer stopped: {type(exc).__name__}")
     keep_for_ledger(workspace, session, out, flow=kind.purpose == "cfd")
+    # THE RUN'S TRACE, complete (the last build's review, the delivery): the pipeline canvas's record of this run
+    from meshpipeline.engineer.build_trace import keep as keep_trace
+    await asyncio.to_thread(keep_trace, session, done=True)
     # (a part the shell route already handed here as a solid, NODE-2, is never handed back: no ping-pong - the session
     # refuses it; a hand-off that still comes is said plainly, R1, never "no mesh could be built")
     if out.handoff and kind.hands_off and (stopped := shell_stopped(s)):

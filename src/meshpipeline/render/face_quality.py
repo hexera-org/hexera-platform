@@ -540,6 +540,23 @@ def quality_fields(polymesh_dir, *, non_ortho_limit: float,
                              unit_mm=unit_mm)
 
 
+def _more_step(out: dict, step: np.ndarray, owners: dict) -> None:
+    """THE GROWTH BETWEEN NEIGHBOURS AS A COLOUR-BY MEASURE (UI brief item 2): each drawn face carries the step of the
+    cell behind it - the array the plot view's count was just made from, so nothing more is measured - packed beside
+    the heatmap (render/quality_metrics.put_more). Never raises: it is never worth the heatmap."""
+    try:
+        from meshpipeline.render.quality_metrics import put_more
+        fin = step[np.isfinite(step)]
+        if not len(fin):
+            return
+        meta = {"label": "growth between neighbours", "unit": "", "family": "shape", "noun": "cell", "low": False,
+                "floor": 1.0, "min": float(fin.min()), "max": float(fin.max()), "n": int(len(fin)),
+                "measured_on": "whole"}
+        put_more(out, "size_step", meta, {name: step[own].astype(np.float32) for name, own in owners.items()})
+    except Exception:  # noqa: BLE001
+        logger.warning("growth between neighbours not packed for the view", exc_info=True)
+
+
 def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
                       skew_limit: float = INTERNAL_SKEW_LIMIT,
                       aspect_limit: float = ASPECT_RATIO_LIMIT, patch_names=None, asks=None,
@@ -664,7 +681,9 @@ def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
     size = np.cbrt(np.abs(cVols))
     PS.add(out, "size", size, noun="cell", scale=unit_mm, seen=seen)
     if ni:
-        PS.add(out, "size_step", PS.step_between(size, mesh.owner[:ni], mesh.neighbour), noun="cell", seen=seen)
+        step = PS.step_between(size, mesh.owner[:ni], mesh.neighbour)
+        PS.add(out, "size_step", step, noun="cell", seen=seen)
+        _more_step(out, step, {p.name: _patch_faces(mesh, p)[1] for p in patches if p.name in per_patch})
     # RESULT-4: each limit the user typed on the cells, counted and placed cell by cell as the report counts it
     if asks:
         from meshpipeline.render.quality_spread import ask_spread

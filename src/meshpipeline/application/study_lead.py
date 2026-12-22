@@ -447,7 +447,9 @@ def propose(session_id: str, *, name: str, aim: dict[str, Any] | None, limits: l
         logger.warning("study lead: the study card was not sent - session=%s", session_id, exc_info=True)
     # ONE LIVE CARD (Areen, 18 Dec): it says this now; what it said before is replaced
     from meshpipeline.application import card_rule as CR
-    replaced = CR.put_up(str(session_id), "study", study["id"], card["title"], rows=card["rows"], what=CR.finger(first))
+    from meshpipeline.application.card_form import study_form
+    replaced = CR.put_up(str(session_id), "study", study["id"], card["title"], rows=card["rows"], what=CR.finger(first),
+                         form=study_form(study, points=len(first) or None))
     return {"study": study["id"], "status": study.get("status") or "waiting_proceed", "card": card,
             **({"estimate": study["estimate"]} if study.get("estimate") else {"estimate": "not measured"}),
             **({"replaced": [r.get("title") for r in replaced]} if replaced else {}),

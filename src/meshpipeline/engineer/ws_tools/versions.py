@@ -163,11 +163,11 @@ def _refused(text: str) -> dict:
     return {"error": text}
 
 
-def _card_up(session_id: str, kind: str, ref: str, card: dict) -> None:
-    """This is what the part's one live card says now."""
+def _card_up(session_id: str, kind: str, ref: str, card: dict, form: dict | None = None) -> None:
+    """This is what the part's one live card says now (`form`: the same as a form - application/card_form)."""
     from meshpipeline.application import card_rule as CR
     R.emit_card(session_id, card)
-    CR.put_up(session_id, kind, ref, card["title"], rows=card.get("rows") or [])
+    CR.put_up(session_id, kind, ref, card["title"], rows=card.get("rows") or [], form=form)
 
 
 _WAITS = "Nothing has started: only the Proceed button on the card starts it. Say so in one short line."
@@ -209,7 +209,7 @@ async def propose_family(session: Any, args: dict) -> dict:
     from meshpipeline.engineer.ws_tools import lead_promises as LP
     LEAD.adopt(str(session.session_id), got["study"], "family",
                **({"as_set_said": untouched} if untouched else {}))       # (its rounds wake this chat)
-    _card_up(str(session.session_id), "family", got["study"], got["card"])
+    _card_up(str(session.session_id), "family", got["study"], got["card"], form=got.get("form"))
     LP.must_say(session, got["budget_words"], spare=got["spare"])
     return {"on_the_card": "the mesh family", "study": got["study"], "rows": got["card"]["rows"],
             "warnings": got["warnings"], "say": LEAD.say_words(got["mode"], got["budget_words"]), "next": _WAITS,
