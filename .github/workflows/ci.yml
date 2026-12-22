@@ -346,11 +346,14 @@ jobs:
       - name: Both backends of every declared seam
         run: python -m pytest -q -p no:cacheprovider -rs tests/unit/platform
 
-  # BLOCKING ON A PULL REQUEST, A WARNING ON MAIN (owner decision, 2026-11-30). A pull request is where a
-  # change can bring an advisory in, so there the lane still fails. On main (push, the weekly schedule, a
-  # manual run) an advisory is usually published against a pin nobody touched that day: it used to fail the
-  # gate and so every deploy until the pin moved (15 runs, Nov 14-19 the longest). There it is a warning,
-  # and one tracking issue lists what was found (devtools/quality/audit_issue.py), closed again once clean.
+  # A WARNING EVERYWHERE (owner decision, 2026-12-22; it blocked pull requests from 2026-11-30 until then).
+  # An advisory is usually published against a pin nobody touched that day, and one with no upstream fix -
+  # the three orjson ones, #616 - then fails every pull request in the repository until the fix ships, which
+  # stops all work without making anything safer. It used to do the same to main: the gate, and so every
+  # deploy, until the pin moved (15 runs, Nov 14-19 the longest). Nothing is ignored and nothing is skipped:
+  # the lane runs and reports in full, and on main one tracking issue lists what was found
+  # (devtools/quality/audit_issue.py), closed again once clean. What a release may ship with is a decision
+  # for the release, not for whichever pull request happened to be open when an advisory was published.
   dependency-scan:
     name: Dependency audit
     needs: [preflight]
@@ -371,7 +374,11 @@ jobs:
       # dependency nobody pinned is still reported.
       - name: pip-audit the installed environment
         id: audit
-        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        # ADVISORY EVERYWHERE, pull requests included (owner, 2026-12-22). The three orjson advisories
+        # (#616) have no upstream fix, so blocking every pull request on them stopped all work without
+        # making anything safer - it is also how main's red CI went unseen for three days. The lane still
+        # runs, still reports every finding, and main still opens the tracking issue below.
+        continue-on-error: true
         run: |
           set -euo pipefail
           # The runner's own pip and setuptools are part of the audited environment. They are
@@ -383,22 +390,11 @@ jobs:
           # so auditing it is a PyPI lookup that cannot succeed. Its dependencies still are.
           # No --strict: it fails on any distribution that could not be audited, which
           # includes the editable meshpipeline that --skip-editable deliberately skips.
-          # A real advisory still fails this lane on its own exit code.
-          # The accepted exceptions (devtools/quality/audit_exceptions.txt): advisories with no fixed
-          # release, each carrying the issue that revisits it when one ships. An id listed there is
-          # ignored; everything else still fails this lane. The file is the only place to add one, so
-          # the decision is reviewable as a diff rather than buried in this script.
-          ignore=()
-          accepted=0
-          while read -r id _rest; do
-            case "${id}" in ''|'#'*) continue ;; esac
-            ignore+=(--ignore-vuln "${id}")
-            accepted=$((accepted + 1))
-            echo "accepting ${id} (devtools/quality/audit_exceptions.txt)"
-          done < devtools/quality/audit_exceptions.txt
-          echo "${accepted} accepted advisory id(s); every other finding still fails this lane"
+          # NOTHING IS IGNORED HERE. Every advisory is reported, including the three orjson ones
+          # (#616); the step is advisory rather than blocking, which is what continue-on-error above
+          # says. An --ignore-vuln would hide them instead, and a hidden advisory is not a fixed one.
           rc=0
-          pip-audit --skip-editable --progress-spinner off "${ignore[@]}" \
+          pip-audit --skip-editable --progress-spinner off \
             -f json -o "${RUNNER_TEMP}/pip-audit.json" || rc=$?
           # the findings in this log too, as the table the issue carries
           python devtools/quality/audit_issue.py "${RUNNER_TEMP}/pip-audit.json" "${GITHUB_SHA}" "-" || true
