@@ -50,7 +50,7 @@ DEFAULT_CHOICE = CHOICE_MESHING
 
 #: What a run whose customer skipped repair ("Mesh my file as uploaded") says - in the run's
 #: stream, its repair section and its repair report. One sentence, said the same everywhere.
-SKIPPED_TEXT = "Repair skipped at your request; meshing your file as uploaded"
+SKIPPED_TEXT = "Repair not used; meshing your file as uploaded"
 #: The closed word a skipped repair is recorded under (`repair_attempt.outcome`).
 SKIPPED_OUTCOME = "skipped_by_request"
 

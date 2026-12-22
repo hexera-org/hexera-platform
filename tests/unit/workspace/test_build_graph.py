@@ -78,7 +78,7 @@ def test_the_check_and_a_skipped_repair_say_what_was_found():
     assert [(c["code"], c["severity"], c.get("count")) for c in by["check"]["checks"]] == [
         ("open_edges", "error", 2), ("loose_tolerance", "error", 1), ("small_edges", "warning", 6)]
     assert by["repair"] == {"id": "repair", "kind": "repair", "label": "Repair", "status": "skipped",
-                            "skipped": {"why": "Repair skipped at your request; meshing your file as uploaded",
+                            "skipped": {"why": "Repair not used; meshing your file as uploaded",
                                         "by": "request", "check_errors": 3}}
 
 

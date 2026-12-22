@@ -184,33 +184,24 @@ def test_screens_at_1920(page, base_url, name):
     _shot(page, f"{name}_1920")
 
 
-def test_a_fine_mesh_is_seen_close_up_and_the_part_fills_its_room(page, base_url):
-    """Areen, 21 Dec: a fine surface mesh could not be seen, and the large picture left the right of the pane empty.
-    A mesh too fine to read is the part and a large close-up side by side, in the pipeline's small picture too."""
+def test_a_fine_mesh_is_one_picture_that_fills_its_room_and_shows_its_lines(page, base_url):
+    """Areen, 21 Dec: "remove the closeups. Just fill in the frame"; and a fine surface mesh must not look like the bare CAD."""
     _c, got = _show(page, base_url, "fine", "surface")
     _shot(page, "fine_1440")
-    assert got["entries"]["surface"]["room"] < 7 and got["stack"]["big"]["closeUp"] is True, got
-    changes = """(async (sel) => { const im = document.querySelector(sel); await im.decode();
-      const k = document.createElement('canvas'); k.width = im.naturalWidth; k.height = im.naturalHeight;
-      const g = k.getContext('2d'); g.drawImage(im, 0, 0);
-      let best = 0; for (const f of [0.4, 0.5, 0.6]) { const d = g.getImageData(0, Math.floor(k.height * f), k.width, 1).data;
-        let n = 0; for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i] - d[i - 4]) > 12) n++; best = Math.max(best, n); }
-      return best; })"""
-    # many edges cross a row of each close-up: the elements are really there to see
-    assert page.evaluate(changes + "('.sp-close-img')") >= 20
-    assert page.evaluate(changes + "('#rows [data-node=surface] img.sp-near')") >= 6
-    room = """(() => { const s = document.querySelector('.sp-stack').getBoundingClientRect(), r = (q) => {
-        const e = document.querySelector(q); return e && e.getBoundingClientRect(); };
-      const b = r('.sp-big'), c = r('.sp-close'), at = r('.sp-spot');
-      return { left: b.left - s.left, right: s.right - (c || b).right, gap: c ? c.left - b.right : null,
-        inside: !at || (at.left >= b.left && at.right <= b.right && at.top >= b.top && at.bottom <= b.bottom) }; })()"""
-    side = page.evaluate(room)
-    assert abs(side["left"]) <= 1 and abs(side["right"]) <= 1 and 8 <= side["gap"] <= 16 and side["inside"], side
-    # a mesh that reads at this size has the whole width, and a cut half stands in its middle
-    _c, got = _show(page, base_url, "hex_core", "surface")
-    side = page.evaluate(room)
-    assert side["gap"] is None and abs(side["left"]) <= 1 and abs(side["right"]) <= 1, side
-    _c, got = _show(page, base_url, "long_tube", "volume")
+    assert page.evaluate("document.querySelectorAll('.sp-near, .sp-close, .sp-spot').length") == 0
+    differ = """(async () => { const px = async (id) => { const im = document.querySelector(`#rows [data-node=${id}] img`); await im.decode();
+        const k = document.createElement('canvas'); k.width = im.naturalWidth; k.height = im.naturalHeight;
+        const g = k.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, k.width, k.height).data; };
+      const a = await px('cad'), b = await px('surface'); let n = 0, m = 0;
+      for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200 && b[i + 3] > 200) { m++; if (Math.abs(a[i] - b[i]) > 6) n++; }
+      return n / m; })()"""
+    assert page.evaluate(differ) > 0.2
+    room = """(() => { const s = document.querySelector('.sp-stack').getBoundingClientRect(),
+        b = document.querySelector('.sp-big').getBoundingClientRect(); return [b.left - s.left, s.right - b.right]; })()"""
+    for case, node in (("fine", "surface"), ("hex_core", "surface"), ("long_tube", "volume")):
+        _c, got = _show(page, base_url, case, node)
+        assert all(abs(v) <= 1 for v in page.evaluate(room)), case
+    # a cut half stands in the middle of its picture
     x0, y0, x1, y1 = got["stack"]["big"]["rects"][0]
     assert abs((x0 + x1) / 2 - 0.5) < 0.06 and abs((y0 + y1) / 2 - 0.5) < 0.06, got["stack"]["big"]["rects"]
     assert_clean(page, "a fine mesh")

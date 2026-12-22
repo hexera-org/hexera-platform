@@ -238,7 +238,8 @@ function drawXY(svg, host, o) {
     const col = colourOf(p.c);
     if (col) dot.style.fill = col;
     svgEl("circle", { class: "pl-hit", cx: f1(px), cy: f1(py), r: 12 }, g);
-    if (showLabels) text(g, px + 8, py - 8, buildName(p.build), "pl-lab");
+    // (renamed in place when the part's builds are read again: picker.js data-build-name)
+    if (showLabels) text(g, px + 8, py - 8, buildName(p.build), "pl-lab").setAttribute("data-build-name", p.build);
     const bits = [buildName(p.build), `${lowerLabel(fx)} ${withUnit(p.x, fx)}`, `${lowerLabel(fy)} ${withUnit(p.y, fy)}`];
     if (fc && isNum(p.c)) bits.push(`${lowerLabel(fc)} ${withUnit(p.c, fc)}`);
     if (fl && p.line !== null && p.line !== undefined && spec.lines_by !== spec.colour_by)

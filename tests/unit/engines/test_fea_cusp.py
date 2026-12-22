@@ -165,6 +165,8 @@ def test_a_part_with_no_cusp_meshes_as_before(model):
     assert gmsh_fea._generate(gmsh, {}, CUSP.plan(gmsh)) == []
     a = _nodes().copy()
     gmsh.model.mesh.clear()
+    # the surface is its own step before the volume (it is checked for places where it crosses itself)
+    gmsh.model.mesh.generate(2)
     gmsh.model.mesh.generate(3)
     assert np.array_equal(a, _nodes())
 

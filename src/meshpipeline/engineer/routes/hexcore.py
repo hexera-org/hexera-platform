@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMIT
-from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, run_child, write_json
+from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 from meshpipeline.engines.bodyfit.hexcore import L3_FLOOR as _L3_FLOOR
 
@@ -165,7 +165,7 @@ class HexCore(GmshCfd):
             if code != 0 or not res.get("planned"):
                 return failed(str(res.get("error") or (
                     "it made no progress for a long stretch, so it was stopped" if code == STALLED
-                    else f"the hex core could not plan the case (exit {code}): {tail}")))
+                    else f"the hex core could not plan the case ({exit_words(code)}): {tail}")))
         try:
             ran = run_case(out / "case", job_id=self.job_id, pass_no=self._pass(run_dir))
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
@@ -182,7 +182,7 @@ class HexCore(GmshCfd):
         res = _result(out)
         r = BuildResult.from_dict({**res, "build_id": build_id, "seconds": round(time.monotonic() - t0, 1)})
         if code != 0 and r.ok:
-            r.ok, r.error = False, f"the mesh was built but could not be measured (exit {code}): {tail}"
+            r.ok, r.error = False, f"the mesh was built but could not be measured ({exit_words(code)}): {tail}"
         return r
 
 

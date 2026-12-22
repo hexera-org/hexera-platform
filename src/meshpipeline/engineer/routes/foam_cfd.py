@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, run_child, write_json
+from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 
 MODULE = "meshpipeline.engineer.routes.foam_cfd"
@@ -260,7 +260,7 @@ class FoamCfd(GmshCfd):
         res = _result(out)
         r = BuildResult.from_dict({**res, "build_id": build_id, "seconds": round(time.monotonic() - t0, 1)})
         if code != 0 and r.ok:
-            r.ok, r.error = False, f"the mesh was built but could not be measured (exit {code}): {tail}"
+            r.ok, r.error = False, f"the mesh was built but could not be measured ({exit_words(code)}): {tail}"
         if code == STALLED and not r.error:
             r.error = "measuring the mesh made no progress, so it was stopped"
         return r

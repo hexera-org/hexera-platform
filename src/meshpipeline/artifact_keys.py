@@ -88,6 +88,12 @@ def stage_views_index_key(job: str) -> str:
     """Which light views a run's builds kept ({build: {name: bytes}}): the build graph reads it once."""
     return f"{_PREFIX}/{job}/stage_views/index.json"
 
+
+def stage_looks_key(job: str) -> str:
+    """How Opus chose to picture each step of a run (render/stage_looks: {build: {step: look}})."""
+    return f"{_PREFIX}/{job}/stage_views/looks.json"
+
+
 def investigation_trace_key(job: str, digest: str) -> str:
     """Where a repair's investigation trace (JSONL, dev diagnostics) lives. Content-addressed."""
     return f"{_PREFIX}/{job}/investigation-trace-{digest[:16]}.jsonl"

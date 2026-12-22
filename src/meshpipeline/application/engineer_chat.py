@@ -1340,6 +1340,15 @@ def requirement_rows(controls: list[dict] | None, purpose: str = "fea") -> list[
     return list(rows.values())
 
 
+def _scene_facts(session: Any) -> dict[str, Any] | None:
+    """The part's facts as the session plans on them (scene/scene.json), None when it has none yet."""
+    try:
+        got = json.loads((Path(session.dir) / "scene" / "scene.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
 def _plan_card(session_id: str, session, began: float) -> None:
     """OPUS'S PLAN IS THE CARD (Areen, 18 Dec: one live card, started only by its Proceed): what the record would build
     now - the plan told, the commands set, the mesher - changes the card in front in place; the same again leaves it as
@@ -1376,7 +1385,8 @@ def _plan_card(session_id: str, session, began: float) -> None:
         # THE CARD AS A FORM (brief item 5): the same plan, row by row, from the record (application/card_form)
         CR.put_up(sid, "plan", None, title, rows=rows, what=what,
                   **({"data": {CR.OF_DELIVERED: True}} if s.get("delivered") else {}),
-                  form=CF.plan_form(s, purpose=str(getattr(session, "purpose", "") or "fea")))
+                  form=CF.plan_form(s, purpose=str(getattr(session, "purpose", "") or "fea"),
+                                    facts=_scene_facts(session)))
     except Exception:  # noqa: BLE001 - the reply stands; the card in front is unchanged
         logger.warning("engineer chat: the plan's card was not brought up to date - session=%s", sid, exc_info=True)
 

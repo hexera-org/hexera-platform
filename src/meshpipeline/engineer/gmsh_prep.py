@@ -98,6 +98,70 @@ def fix_solid(solid) -> tuple[Any, int]:
     return out, n - left
 
 
+def to_mm(gmsh, k: float) -> None:
+    """The model read, scaled by `k`, every surface kept as the CAD's own (a cylinder a cylinder, a plane a plane).
+    gmsh's dilate is a general transform: it turns each one into a B-spline, on which an assembly's fragment failed and
+    an edge no longer closed on its face (live 21 Dec: a part staged in metres; every lab run read millimetres).
+    Parts keep their names. gmsh's own scaling stands in when the model cannot be written and read back."""
+    if abs(k - 1.0) <= 1e-12:
+        return
+    from meshpipeline.cad.fea_assembly import _scaled as scaled
+
+    vols = gmsh.model.getEntities(3)
+    count = [len(gmsh.model.getEntities(d)) for d in (3, 2)]
+    names = {t: gmsh.model.getEntityName(3, t) for _d, t in vols}
+    centres = {t: np.array(gmsh.model.occ.getCenterOfMass(3, t)) * k for _d, t in vols}
+    try:
+        from OCP.BRep import BRep_Builder
+        from OCP.BRepTools import BRepTools
+        from OCP.TopoDS import TopoDS_Shape
+
+        with tempfile.TemporaryDirectory(prefix="gmsh_mm_") as d:
+            src, dst = Path(d) / "read.brep", Path(d) / "mm.brep"
+            gmsh.write(str(src))
+            shape = TopoDS_Shape()
+            if not BRepTools.Read_s(shape, str(src), BRep_Builder()):
+                raise RuntimeError("the model was not read back")
+            if not BRepTools.Write_s(scaled(shape, k), str(dst)):
+                raise RuntimeError("the scaled model was not written")
+            _read_back(gmsh, dst, names, centres, expect=count)
+    except Exception as exc:  # noqa: BLE001 - gmsh's own scaling, never a stop
+        logger.warning("scale to mm: gmsh's own scaling used (%s)", str(exc)[:200])
+        gmsh.model.occ.dilate(gmsh.model.getEntities(), 0.0, 0.0, 0.0, k, k, k)
+        gmsh.model.occ.synchronize()
+
+
+def _read_back(gmsh, brep: Path, names: dict[int, str], centres: dict[int, Any], expect: list[int] | None = None) -> None:
+    """The model replaced by `brep` (millimetres); each part keeps its name: the solid read back whose centre is
+    nearest the one it was. `expect`: how many volumes and faces it must hold, else the model is left and it raises."""
+    model = gmsh.model.getCurrent()
+    unit = gmsh.option.getString("Geometry.OCCTargetUnit")
+    gmsh.option.setString("Geometry.OCCTargetUnit", "")      # a BREP reader takes no unit
+    try:
+        if expect is not None:
+            gmsh.model.add(model + "_check")
+            try:
+                gmsh.model.occ.importShapes(str(brep))
+                gmsh.model.occ.synchronize()
+                got = [len(gmsh.model.getEntities(d)) for d in (3, 2)]
+            finally:
+                gmsh.model.remove()
+                gmsh.model.setCurrent(model)
+            if got != expect:
+                raise RuntimeError(f"{got} volumes and faces read back, not {expect}")
+        gmsh.model.remove()
+        gmsh.model.add(model)
+        gmsh.model.occ.importShapes(str(brep))
+    finally:
+        gmsh.option.setString("Geometry.OCCTargetUnit", unit)
+    gmsh.model.occ.synchronize()
+    for _d, t in gmsh.model.getEntities(3):
+        c = np.array(gmsh.model.occ.getCenterOfMass(3, t))
+        was = min(centres, key=lambda key: float(np.linalg.norm(centres[key] - c)))
+        if names.get(was):
+            gmsh.model.setEntityName(3, t, names[was])
+
+
 def prepare_solids(gmsh) -> dict[str, Any] | None:
     """THE MESHER'S PREPARATION OF THE SOLIDS READ, before any fragment (ASM9, 21 Dec: a tube whose vent holes sit on its
     seam and whose boss holes are covered by skins; every surface mesher hung on it, the fragment misread it, and the
@@ -164,22 +228,7 @@ def _rewrite(gmsh, vols: list[tuple[int, int]]) -> dict[str, Any] | None:
         for s in solids:
             b.Add(comp, s)
         BRepTools.Write_s(comp, str(dst))
-        model = gmsh.model.getCurrent()
-        unit = gmsh.option.getString("Geometry.OCCTargetUnit")
-        gmsh.model.remove()
-        gmsh.model.add(model)
-        gmsh.option.setString("Geometry.OCCTargetUnit", "")      # a BREP reader takes no unit (already mm)
-        try:
-            gmsh.model.occ.importShapes(str(dst))
-        finally:
-            gmsh.option.setString("Geometry.OCCTargetUnit", unit)
-        gmsh.model.occ.synchronize()
-    # each part keeps its name: the solid read back whose centre is nearest the one it was
-    for _d, t in gmsh.model.getEntities(3):
-        c = np.array(gmsh.model.occ.getCenterOfMass(3, t))
-        was = min(centres, key=lambda k: float(np.linalg.norm(centres[k] - c)))
-        if names.get(was):
-            gmsh.model.setEntityName(3, t, names[was])
+        _read_back(gmsh, dst, names, centres)
     logger.info("mesher preparation: %d degenerate edge(s) dropped on %d part(s), %d skin(s) left out on %d part(s)",
                 dropped, parts, skins, skinned)
     return {"edges": dropped, "parts": parts, "skins": skins, "skin_parts": skinned}
@@ -290,6 +339,43 @@ def _each(gmsh) -> bool:
         return False
 
 
+#: the finished surface mesh of a build whose volume is still being made, in the build's folder (mm): points P, triangles T
+STAGE_SURFACE = "stage_surface.npz"
+
+
+def keep_surface(gmsh, folder) -> None:
+    """The surface mesh written beside the build as it stands before the volume is made, for the step's own picture
+    (engineer/ws_tools/stage_views_hook). Whole or not at all; never fails the build."""
+    from pathlib import Path
+
+    import numpy as np
+    try:
+        tags, xyz, _ = gmsh.model.mesh.getNodes()
+        at = np.zeros(int(tags.max()) + 1, np.int64)
+        at[tags.astype(np.int64)] = np.arange(len(tags))
+        tris = [at[gmsh.model.mesh.getElementsByType(2)[1].astype(np.int64)].reshape(-1, 3)]
+        quads = at[gmsh.model.mesh.getElementsByType(3)[1].astype(np.int64)].reshape(-1, 4)
+        tris += [quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]
+        T = np.concatenate(tris)
+        if not len(T):
+            return
+        used, inv = np.unique(T, return_inverse=True)
+        tmp = Path(folder) / f"{STAGE_SURFACE}.part"
+        with open(tmp, "wb") as fh:
+            np.savez(fh, P=xyz.reshape(-1, 3)[used], T=inv.reshape(-1, 3))
+        tmp.replace(Path(folder) / STAGE_SURFACE)
+    except Exception as exc:  # noqa: BLE001 - a picture, never the build
+        print(f"stage surface: not kept ({type(exc).__name__}: {exc})")
+
+
+def surface_once(gmsh) -> None:
+    """The surface mesh, made only when there is none. gmsh makes it again from nothing every time it is asked for the
+    second dimension, so asking twice threw away what was done to it in between: the cusps closed, the nodes put back
+    on the CAD, the places it crossed itself mended (mesh hunt, 21 Dec)."""
+    if not any(len(e) for e in gmsh.model.mesh.getElements(2)[1]):
+        gmsh.model.mesh.generate(2)
+
+
 def generate_volumes(gmsh) -> None:
     """gmsh's volume mesh, group by group (mesh_groups): a volume mesher that meshes every volume at once (HXT) or
     recovers every boundary together cannot take bodies that touch or overlap without sharing faces, so a body left as
@@ -299,7 +385,7 @@ def generate_volumes(gmsh) -> None:
     if len(groups) < 2:
         gmsh.model.mesh.generate(3)
         return
-    gmsh.model.mesh.generate(2)
+    surface_once(gmsh)
     only = gmsh.option.getNumber("Mesh.MeshOnlyVisible")
     gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
     try:

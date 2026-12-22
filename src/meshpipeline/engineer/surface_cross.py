@@ -1,0 +1,351 @@
+# Responsibility: A surface mesh that passes through itself is mended before the volume is filled: the triangles that
+#   cross are found, the surface is meshed again with a finer size at those spots only, a bounded number of times.
+# Boundaries: runs inside a gmsh child, between the surface and the volume mesh. It never changes the CAD: it only sizes.
+#   A surface with no crossing is left exactly as it was made.
+# Collaborates with: cad/crossings (the search), engineer/routes/gmsh_fea (the volume step), which says the words.
+"""Why: every volume mesher needs a surface that does not cross itself. gmsh meshes each face on its own, so where two
+faces run closer together than a facet's own chord error (a thin wall round a bend, a shaft in its bore, a blade root)
+the facets of one pass through the other. HXT then ends in "HXT 3D mesh failed" and Delaunay in "PLC Error: A segment
+and a facet intersect", whatever 3D algorithm is picked: the volume is never the cause (mesh hunt, 21 Dec: the largest
+class of real FEA failures). The chord error falls with the square of the size, so a few halvings at the spot clear it.
+Faces that cross in the CAD itself keep crossing at any size: that is said, with the faces and the place."""
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+#: the most times the surface is meshed again. Each round halves the size at the spots, so the chord error there falls
+#: 4x a round: 5 rounds is 1000x, past any gap a mesh of the part could resolve
+MAX_ROUNDS = 5
+#: the size asked at a crossing, as a share of the longest edge of the triangles that cross there
+SHRINK = 0.5
+#: how fast the size may grow away from a spot (per unit of distance), the usual volume growth of the route's fields
+GROWTH = 0.3
+#: a spot's finer size is never asked under this share of the part's diagonal: two faces that still cross there cross
+#: in the CAD (or touch), and a finer mesh only costs
+FLOOR_SHARE = 1e-5
+#: two triangles across a shared edge lie on each other under this angle: gmsh's own bar
+#: (Mesh.AngleToleranceFacetOverlap, 0.1 degree), past which its volume meshers refuse the surface
+FLAT_RAD = float(np.radians(0.1))
+#: the most balls of finer size asked at once (every size the mesher asks for reads all of them)
+MAX_BALLS = 300
+#: a round is not made when it would bring the surface past this many times the triangles it began with (mesh hunt, 21 Dec:
+#: every mend that worked asked for under 4.8 times; assemblies whose parts cross in the CAD went from 30 thousand nodes to
+#: 1.8 million, one would have needed 474 million triangles, and the surface mesher ran out the clock) ...
+MAX_TIMES = 5.0
+#: ... and this many triangles are always allowed: a small part meshed coarsely costs little to refine
+FREE_TRIANGLES = 50_000
+#: the most triangles round one edge looked at (a sheet edge shared by many bodies has a few)
+MAX_ROUND_EDGE = 12
+
+
+def surface(gmsh) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(points, triangles, the face each triangle lies on) of the linear surface mesh, nodes shared as gmsh shares
+    them."""
+    tags, xyz, _ = gmsh.model.mesh.getNodes()
+    X = np.asarray(xyz, dtype=float).reshape(-1, 3)
+    idx = np.full(int(tags.max()) + 1 if len(tags) else 1, -1, dtype=np.int64)
+    idx[np.asarray(tags, dtype=np.int64)] = np.arange(len(tags))
+    tris, own = [], []
+    for _d, s in gmsh.model.getEntities(2):
+        up, _down = gmsh.model.getAdjacencies(2, s)
+        if not len(up):
+            continue                     # a face that bounds no volume is not in the volume mesher's way
+        for et, _e, nodes in zip(*gmsh.model.mesh.getElements(2, s), strict=True):
+            if int(et) != 2:
+                continue
+            t = idx[np.asarray(nodes, dtype=np.int64).reshape(-1, 3)]
+            tris.append(t)
+            own.append(np.full(len(t), s, dtype=np.int64))
+    if not tris:
+        return X, np.zeros((0, 3), dtype=np.int64), np.zeros(0, dtype=np.int64)
+    return X, np.vstack(tris), np.concatenate(own)
+
+
+def folded(X: np.ndarray, T: np.ndarray) -> np.ndarray:
+    """(n, 2) triangles that share an edge and lie on each other: the angle between them round that edge is under
+    FLAT_RAD. Two faces that meet at a shallow angle do it: near the edge both make the very same triangle of its
+    nodes, and the wedge between them holds nothing."""
+    m = len(T)
+    e = np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    apex = np.concatenate([T[:, 2], T[:, 0], T[:, 1]])
+    tri = np.tile(np.arange(m), 3)
+    e = np.sort(e, axis=1)
+    order = np.lexsort((e[:, 1], e[:, 0]))
+    e, apex, tri = e[order], apex[order], tri[order]
+    a = X[e[:, 0]]
+    u = X[e[:, 1]] - a
+    u /= np.maximum(np.linalg.norm(u, axis=1), 1e-300)[:, None]
+    w = X[apex] - a
+    w -= np.einsum("ij,ij->i", w, u)[:, None] * u
+    w /= np.maximum(np.linalg.norm(w, axis=1), 1e-300)[:, None]
+    out = []
+    for k in range(1, MAX_ROUND_EDGE):
+        same = np.flatnonzero((e[k:] == e[:-k]).all(axis=1)) if len(e) > k else np.zeros(0, dtype=np.int64)
+        if not len(same):
+            break
+        # (the sine by the difference of unit vectors: a cosine near 1 cannot tell a thousandth of a radian)
+        flat = np.linalg.norm(w[same] - w[same + k], axis=1) < FLAT_RAD
+        out.append(np.column_stack([tri[same[flat]], tri[same[flat] + k]]))
+    return np.unique(np.sort(np.vstack(out), axis=1), axis=0) if out else np.zeros((0, 2), dtype=np.int64)
+
+
+def through_a_corner(X: np.ndarray, T: np.ndarray) -> np.ndarray:
+    """(n, 2) triangles that share exactly one corner and pass through each other: the far edge of one pierces the
+    other (cad/crossings leaves out every pair that shares a corner)."""
+    m = len(T)
+    v = T.ravel()
+    tri = np.repeat(np.arange(m), 3)
+    order = np.argsort(v, kind="stable")
+    v, tri = v[order], tri[order]
+    found = []
+    k = 1
+    while k < len(v):
+        same = np.flatnonzero(v[k:] == v[:-k])
+        if not len(same):
+            break
+        i, j, at = tri[same], tri[same + k], v[same]
+        one = (T[i][:, :, None] == T[j][:, None, :]).sum(axis=(1, 2)) == 1
+        i, j, at = i[one], j[one], at[one]
+        for a, b in ((i, j), (j, i)):
+            found.append(np.column_stack([a, b])[_pierces(X, T, a, b, at)])
+        k += 1
+    return np.unique(np.sort(np.vstack(found), axis=1), axis=0) if found else np.zeros((0, 2), dtype=np.int64)
+
+
+def _pierces(X: np.ndarray, T: np.ndarray, a: np.ndarray, b: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """Whether the edge of triangle a facing the corner `at` goes through the inside of triangle b."""
+    ta, tb = T[a], T[b]
+    far = ta[ta != at[:, None]].reshape(-1, 2)
+    p, q = X[far[:, 0]], X[far[:, 1]]
+    o, r, s = X[tb[:, 0]], X[tb[:, 1]] - X[tb[:, 0]], X[tb[:, 2]] - X[tb[:, 0]]
+    d = q - p
+    h = np.cross(d, s)
+    det = np.einsum("ij,ij->i", r, h)
+    size = np.linalg.norm(d, axis=1) * np.linalg.norm(r, axis=1) * np.linalg.norm(s, axis=1)
+    ok = np.abs(det) > 1e-9 * np.maximum(size, 1e-300)
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    f = p - o
+    g = np.cross(f, r)
+    uu = np.einsum("ij,ij->i", f, h) * inv
+    vv = np.einsum("ij,ij->i", d, g) * inv
+    tt = np.einsum("ij,ij->i", s, g) * inv
+    e = 1e-9
+    return ok & (uu > e) & (vv > e) & (uu + vv < 1 - e) & (tt > e) & (tt < 1 - e)
+
+
+def find(gmsh) -> dict[str, Any]:
+    """The crossings of the surface mesh now: {"count", "at" (n, 3) the middle of each crossing triangle, "edge" (n,)
+    its longest edge, "pairs": {(face, face): [count, a place]}}. Crossing: triangles that pass through each other,
+    or lie on each other across an edge they share."""
+    from meshpipeline.cad.crossings import find_crossings
+
+    X, T, own = surface(gmsh)
+    pairs_ = np.unique(np.vstack([find_crossings(X, T).pairs, folded(X, T), through_a_corner(X, T)]), axis=0) \
+        if len(T) else np.zeros((0, 2), dtype=np.int64)
+    if not len(pairs_):
+        return {"count": 0, "at": np.zeros((0, 3)), "edge": np.zeros(0), "pairs": {}}
+    hit = np.unique(pairs_)
+    P = X[T[hit]]
+    edge = np.max(np.linalg.norm(P - np.roll(P, 1, axis=1), axis=2), axis=1)
+    pairs: dict[tuple[int, int], list[Any]] = {}
+    for i, j in pairs_:
+        key = (int(min(own[i], own[j])), int(max(own[i], own[j])))
+        row = pairs.setdefault(key, [0, X[T[i]].mean(axis=0)])
+        row[0] += 1
+    return {"count": len(pairs_), "at": P.mean(axis=1), "edge": edge, "pairs": pairs}
+
+
+def drop_twins(gmsh, tips: bool = True) -> int:
+    """Triangles made twice, by two faces that meet at a shallow angle (or by one face folded on its own edge), taken
+    out in pairs: the two lie on each other node for node, so the wedge between them holds no volume and the skin
+    closes without them. Only where both faces bound the same volumes and every edge stays shared by an even number of
+    triangles; undone pairs stay for the finer size. tips=False leaves the pairs one face makes with itself: that is a
+    sharp tip meshed flat, and taking it out cuts the tip off (a missile lost the last 10 mm of its nose). Returns how
+    many pairs were taken out."""
+    rows: dict[tuple[int, int, int], list[tuple[int, int, tuple[int, ...]]]] = {}
+    edges: dict[tuple[int, int], int] = {}
+    for _d, s in gmsh.model.getEntities(2):
+        up = tuple(sorted(int(v) for v in gmsh.model.getAdjacencies(2, s)[0]))
+        if not up:
+            continue
+        for et, els, nodes in zip(*gmsh.model.mesh.getElements(2, s), strict=True):
+            if int(et) != 2:
+                continue
+            for e, t in zip(els, np.sort(np.asarray(nodes, dtype=np.int64).reshape(-1, 3), axis=1).tolist(),
+                            strict=True):
+                rows.setdefault(tuple(t), []).append((s, int(e), up))
+                for k in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2])):
+                    edges[k] = edges.get(k, 0) + 1
+    out: dict[int, list[int]] = {}
+    n = 0
+    for t, on in rows.items():
+        if len(on) != 2 or on[0][2] != on[1][2]:
+            continue
+        if any(edges[k] % 2 for k in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2]))):
+            continue
+        if not tips and on[0][0] == on[1][0]:
+            continue
+        n += 1
+        for k in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2])):
+            edges[k] -= 2
+        for s, e, _up in on:
+            out.setdefault(s, []).append(e)
+    for s, els in out.items():
+        gmsh.model.mesh.removeElements(2, s, els)
+    if n:
+        _drop_bare_segments(gmsh, edges)
+    return n
+
+
+def _drop_bare_segments(gmsh, edges: dict[tuple[int, int], int]) -> None:
+    """A curve's segments that lost both their triangles go too: a segment with no triangle is still a line the volume
+    mesher has to put in, through tets that have no reason to hold it."""
+    for _d, c in gmsh.model.getEntities(1):
+        for et, els, nodes in zip(*gmsh.model.mesh.getElements(1, c), strict=True):
+            if int(et) != 1:
+                continue
+            ends = np.sort(np.asarray(nodes, dtype=np.int64).reshape(-1, 2), axis=1).tolist()
+            bare = [int(e) for e, k in zip(els, ends, strict=True) if edges.get(tuple(k), -1) == 0]
+            if bare:
+                gmsh.model.mesh.removeElements(1, c, bare)
+
+
+class Spots:
+    """The finer sizes asked at the crossings, as gmsh's own Ball fields under the size field the route set: each spot
+    its size inside a ball, growing away from it at GROWTH."""
+
+    def __init__(self, floor: float) -> None:
+        self.floor = floor
+        self.at = np.zeros((0, 3))
+        self.h = np.zeros(0)
+        self.r = np.zeros(0)
+
+    def add(self, at: np.ndarray, edge: np.ndarray) -> bool:
+        """Ask SHRINK times the crossing triangles' own edge at each spot; False when every spot is at the floor."""
+        h = np.maximum(SHRINK * edge, self.floor)
+        if not np.any(h < 0.99 * edge):
+            return False
+        self.at = np.vstack([self.at, at])
+        self.h = np.concatenate([self.h, h])
+        self.r = np.concatenate([self.r, edge])
+        return True
+
+    def balls(self) -> list[tuple[np.ndarray, float, float]]:
+        """(centre, radius, size) of at most MAX_BALLS balls that hold every spot: spots in one cell of a grid share a
+        ball with the finest size among them, the cell doubled until they are few enough."""
+        cell = 2.0 * float(np.median(self.r))
+        while True:
+            key = np.floor((self.at - self.at.min(axis=0)) / cell).astype(np.int64)
+            _u, which = np.unique(key, axis=0, return_inverse=True)
+            which = np.asarray(which).ravel()
+            if which.max() < MAX_BALLS:
+                break
+            cell *= 2.0
+        out = []
+        for k in range(int(which.max()) + 1):
+            m = which == k
+            c = self.at[m].mean(axis=0)
+            out.append((c, float(np.max(np.linalg.norm(self.at[m] - c, axis=1) + self.r[m])), float(self.h[m].min())))
+        return out
+
+    def triangles(self, X: np.ndarray, T: np.ndarray) -> float:
+        """How many triangles the surface X, T would have at the sizes asked: each triangle's area over that of an
+        equilateral one of the size asked there (one triangle where it is already as fine)."""
+        P = X[T]
+        area = 0.5 * np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
+        mid = P.mean(axis=1)
+        size = np.full(len(T), np.inf)
+        for c, r, h in self.balls():
+            size = np.minimum(size, h + GROWTH * np.maximum(np.linalg.norm(mid - c, axis=1) - r, 0.0))
+        return float(np.maximum(area / (0.433 * size ** 2), 1.0).sum())
+
+    def ask(self, gmsh, base: int | None, far: float) -> None:
+        """The balls and the route's own field `base`, the smaller of them, as the mesh's sizes."""
+        f = gmsh.model.mesh.field
+        factor = float(gmsh.option.getNumber("Mesh.MeshSizeFactor")) or 1.0
+        ids = [base] if base is not None else []
+        for c, r, h in self.balls():
+            i = f.add("Ball")
+            for name, value in (("XCenter", c[0]), ("YCenter", c[1]), ("ZCenter", c[2]), ("Radius", r),
+                                ("VIn", h / factor), ("VOut", far), ("Thickness", (far - h) / GROWTH)):
+                f.setNumber(i, name, float(value))
+            ids.append(i)
+        top = f.add("Min")
+        f.setNumbers(top, "FieldsList", ids)
+        f.setAsBackgroundMesh(top)
+
+
+def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str, Any] | None:
+    """The surface mesh made free of crossings, or as near as the rounds allow. `remesh()` makes the surface again from
+    nothing (the route's own way); `base` is the size field the route set (None: it set none). None when nothing crossed; else {"rounds", "first", "left", "words"}."""
+    got = find(gmsh)
+    if not got["count"]:
+        return None
+    first = got
+    twins = drop_twins(gmsh, tips=False)
+    if twins:
+        got = find(gmsh)
+    x = gmsh.model.getBoundingBox(-1, -1)
+    diag = float(np.linalg.norm(np.subtract(x[3:], x[:3]))) or 1.0
+    spots = Spots(FLOOR_SHARE * diag)
+    rounds, best = 0, got["count"]
+    stuck = begun = 0
+    edge = float(got["edge"].max()) if got["count"] else 0.0
+    while finer and got["count"] and rounds < MAX_ROUNDS and stuck < 2 and spots.add(got["at"], got["edge"]):
+        X, T, _own = surface(gmsh)
+        begun = begun or len(T)
+        ahead = spots.triangles(X, T)
+        print(f"surface_cross round {rounds + 1}: {got['count']} crossing(s), {len(T)} triangles, about {ahead:.0f} at "
+              "the finer sizes")
+        if ahead > max(MAX_TIMES * begun, FREE_TRIANGLES):
+            break
+        # (the finer sizes stay for the volume, which grows away from the finer faces at the same rate)
+        spots.ask(gmsh, base, diag)
+        remesh()
+        rounds += 1
+        twins = drop_twins(gmsh, tips=False)
+        got = find(gmsh)
+        was, edge = edge, float(got["edge"].max()) if got["count"] else 0.0
+        # (a tip stays two flat triangles at any size: what is lost of it halves each round, which is getting on)
+        stuck = 0 if got["count"] < best or got["count"] == best and edge < 0.75 * was else stuck + 1
+        if got["count"] > 4 * best + 5:
+            # (half the size makes four triangles of one, so a crossing patch may count four times over on the way to
+            # none: 33 -> 89 -> 12 -> 0 on a thin tube. Past that the crossings are in the CAD: 113 -> 1,101 on a cabinet)
+            break
+        best = min(best, got["count"])
+    if rounds and base is not None and got["count"] > first["count"]:
+        # (a pipe fitting's faces cross in the CAD itself: finer triangles only crossed more often, 712 -> 4,061)
+        gmsh.model.mesh.field.setAsBackgroundMesh(base)
+        remesh()
+        twins, rounds = drop_twins(gmsh), 0
+        got = find(gmsh)
+    if got["count"]:
+        # (the last of a sharp tip, by now as short as the finest size: left out, rather than fail the volume)
+        more = drop_twins(gmsh)
+        if more:
+            twins, got = twins + more, find(gmsh)
+    return {"rounds": rounds, "first": first["count"], "left": got["count"], "pairs": len(first["pairs"]),
+            "twins": twins, "words": words(first, got, rounds, twins)}
+
+
+def _where(pairs: dict[tuple[int, int], list[Any]], n: int = 3) -> str:
+    top = sorted(pairs.items(), key=lambda kv: -kv[1][0])[:n]
+    said = "; ".join(f"faces {a} and {b} near ({p[0]:.4g}, {p[1]:.4g}, {p[2]:.4g}) mm" if a != b else
+                     f"face {a} with itself near ({p[0]:.4g}, {p[1]:.4g}, {p[2]:.4g}) mm" for (a, b), (_c, p) in top)
+    return said + (f"; and {len(pairs) - n} more" if len(pairs) > n else "")
+
+
+def words(first: dict[str, Any], left: dict[str, Any], rounds: int, twins: int) -> str:
+    """The one line Opus reads."""
+    did = [f"meshed finer at those spots only ({rounds} round{'s' if rounds != 1 else ''})"] if rounds else []
+    if twins:
+        did.append(f"freed of {twins} pair{'s' if twins != 1 else ''} of triangles that lay on each other in the "
+                   "shallow corners (no volume between them)")
+    done = " and ".join(did) or "left as it was"
+    if not left["count"]:
+        return (f"the surface mesh crossed itself where faces run close together ({_where(first['pairs'])}); it was "
+                f"{done}, and no longer crosses")
+    return (f"the surface mesh still crosses itself at {_where(left['pairs'])}, after it was {done}: these faces cross "
+            "or lie on each other in the CAD, or run closer than this mesh can hold")

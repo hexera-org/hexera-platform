@@ -59,10 +59,9 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
         # THE MESHER'S PREPARATION (ASM9, 21 Dec: a tube's vent holes on its seam left 6-micron edges that hung every
         # surface mesher, and skins over its boss holes made the fragment misread it): edges shorter than their own
         # tolerance dropped, zero-thickness skins left out of the mesh (engineer/gmsh_prep.prepare_solids)
+        # in millimetres first, so every later step sees the same part whatever unit it was staged in
+        PREP.to_mm(gmsh, k)
         dropped = PREP.prepare_solids(gmsh)
-        if abs(k - 1.0) > 1e-12:
-            gmsh.model.occ.dilate(gmsh.model.getEntities(), 0.0, 0.0, 0.0, k, k, k)
-            gmsh.model.occ.synchronize()
         return closed, dropped
 
     def again() -> None:
@@ -196,8 +195,14 @@ def drop_back_to_back(tris: np.ndarray) -> tuple[np.ndarray, int]:
 
 
 def splits_in_time(stl: Path, limit_s: float) -> bool:
-    """Whether gmsh splits this triangle surface into faces within the limit: tried in a child process of its own, which
-    is stopped at the limit (a C loop inside gmsh cannot be stopped from here)."""
+    """Whether gmsh splits this triangle surface into faces within the limit (split_reason says why not)."""
+    return split_reason(stl, limit_s) is None
+
+
+def split_reason(stl: Path, limit_s: float) -> str | None:
+    """None when gmsh splits this triangle surface into faces within the limit, else why not, in words: tried in a
+    child process of its own, which is stopped at the limit (a C loop inside gmsh cannot be stopped from here). (21 Dec,
+    tri: a split that RAISED was said as "did not split within 120 s"; it is now said with gmsh's own error.)"""
     import subprocess
     import sys
     try:
@@ -205,8 +210,13 @@ def splits_in_time(stl: Path, limit_s: float) -> bool:
                             capture_output=True, timeout=limit_s, check=False)
     except subprocess.TimeoutExpired:
         logger.warning("gmsh did not split %s into faces within %.0f s", stl, limit_s)
-        return False
-    return rc.returncode == 0
+        return f"gmsh did not split the surface into faces within {limit_s:.0f} s"
+    if rc.returncode == 0:
+        return None
+    text = (rc.stderr or b"").decode("utf-8", "replace") + (rc.stdout or b"").decode("utf-8", "replace")
+    said = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    last = next((ln for ln in reversed(said) if "Error" in ln or "Exception" in ln), said[-1] if said else "")
+    return f"gmsh's split into faces failed (exit {rc.returncode}): {last[:160]}".rstrip(": ")
 
 
 def _split_only(stl: str) -> None:
@@ -242,13 +252,21 @@ def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, A
     with tempfile.TemporaryDirectory(prefix="engineer_surface_") as tmp:
         mm = Path(tmp) / "surface_mm.stl"
         _write_stl(mm, tris)
-        splits = splits_in_time(mm, limit)
+        why = split_reason(mm, limit)
         gmsh.merge(str(mm))
     gmsh.model.mesh.removeDuplicateNodes()
-    if not splits:
-        # LOCAL FIX, NEVER FATAL: the part is read as one face of its triangles rather than waited on
+    if why is not None:
+        # LOCAL FIX, NEVER FATAL: the part is read as one face of its triangles rather than waited on; a closed one
+        # still bounds its volume (21 Dec, tri: b002_054 got no volume at all, so every build made no elements)
         out["faces_from"] = "the triangle surface as one face (it could not be split into faces)"
-        out["geometry_note"] = f"gmsh did not split the surface into faces within {limit:.0f} s"
+        out["geometry_note"] = why
+        if closed:
+            try:
+                bodies, cavities = surface_volumes(gmsh, tris)
+                if bodies > 1 or cavities:
+                    out["bodies"], out["sealed_cavities"] = bodies, cavities
+            except Exception as exc:      # noqa: BLE001 - faces only, said
+                out["volume_note"] = f"{type(exc).__name__}: {exc}"[:200]
         out["volumes"] = len(gmsh.model.getEntities(3))
         return out
     try:

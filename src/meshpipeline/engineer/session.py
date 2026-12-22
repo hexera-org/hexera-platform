@@ -2396,6 +2396,7 @@ class EngineerSession:
         self.s["next_build"] += 1
         controls = self._with_room([dict(c) for c in self.s["controls"]], route)
         if self.on_build is None:
+            await WS.run_hooks_async("before_build", self, bid)
             res: BuildResult = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
         else:
             async with self.on_build(bid) as seen:
@@ -3329,6 +3330,7 @@ class EngineerSession:
             return None
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
+        await WS.run_hooks_async("before_build", self, bid)
         res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
         rec = {**res.to_dict(), "engine": engine, "controls": controls, "note": "safety build",
                "turn": len(self.s["turns"]), "part": _part_of(route),

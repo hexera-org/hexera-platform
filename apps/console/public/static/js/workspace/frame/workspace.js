@@ -94,11 +94,12 @@ async function load() {
   if (asked) { ws.viewAsked = true; await showInViewer(asked); }
 }
 
-/* building ones change: the list is read again now and then until each has ended (study pushes say it sooner) */
+/* the list is read again now and then: often while something builds, and at rest too, so a run started anywhere (this
+   page's card, another tab) gets its row and its pipeline without a reload */
 function followLive() {
   clearInterval(ws.timer);
   const going = allBuilds().some((b) => b.status === "building") || ws.studies.some((s) => s.status === "running");
-  if (going) ws.timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+  ws.timer = setInterval(() => { if (!document.hidden) refresh(); }, going ? 15000 : 30000);
   // the chat stream stays open while a study runs, so its study and worker pushes arrive
   if (ws.sid) holdPush(ws.sid, ws.studies.some((s) => s.status === "running" || s.status === "waiting_proceed"));
 }
@@ -130,6 +131,18 @@ function refreshSoon(ms = 800) { clearTimeout(ws.refreshT); ws.refreshT = setTim
 
 /* ---------------------------------------------------------------- study and worker pushes (contract 8.7) */
 
+
+/* a run was just started here: its row is asked for until the record has it */
+window.addEventListener("hexera:run-started", async (e) => {
+  const sid = e.detail && e.detail.sessionId, had = (ws.builds || []).length;
+  if (!sid || sid !== ws.sid || !ws.builds) return;
+  for (const wait of [0, 1000, 2000, 4000, 8000]) {
+    await new Promise((r) => setTimeout(r, wait));
+    if (ws.sid !== sid) return;
+    await refresh();
+    if ((ws.builds || []).length > had) return;
+  }
+});
 
 reg.onPush("study", (msg) => {
   const s = msg && msg.study;
