@@ -257,6 +257,19 @@ def early_through(session) -> bool:
     return early_through_data(session_fields(session))
 
 
+def set_flow(session) -> str:
+    """The flow Opus set for this part with its set_route - "internal" (through it) or "external" (around it) - "" when
+    it set none. The part check follows it: its own guess from the shape never stands against it (Areen, 22 Dec: a
+    propeller planned as external flow was shown with an inlet and six outlets). Never raises."""
+    try:
+        from meshpipeline.application import purpose_map as pm
+        _kind, reading = pm.opus_route(list(getattr(session, "messages", None) or []))
+        topology = str(reading.topology or "") if reading.route == pm.ROUTE_FLOW else ""
+        return topology if topology in ("internal", "external") else ""
+    except Exception:  # noqa: BLE001 - unknown: nothing set
+        return ""
+
+
 def through_confirmed(session) -> bool:
     """Through a part: the part check confirmed what the run needs - an inlet and an outlet among the openings
     (intake_patches) and what the file is (input_kind) - nothing assumed in their place."""

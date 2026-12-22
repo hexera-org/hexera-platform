@@ -17,6 +17,9 @@ const CHEV = `<svg class="lc-chev" viewBox="0 0 12 12" aria-hidden="true"><path 
 const TICK = `<svg class="lc-tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9l4.5-5.4"/></svg>`;
 const X = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5m0-5-5 5"/></svg>`;
 
+import { flowOfCard, tellCardFlow } from "../../core/card_flow.js";
+import { get as getState } from "../../core/state.js";
+
 /** The two ways a part can go into the mesher, the first the default. */
 export const REPAIR = {
   direct: { label: "Mesh directly", line: "Uses your file as it is." },
@@ -312,6 +315,7 @@ export function createLiveCard(host, deps) {
   /* what a keystroke changes: the marks, the state word, the line and the two buttons - the inputs stay as typed */
   function refresh() {
     if (!el || mode() !== "card") return;
+    tellCardFlow(getState.sessionId(), flowOfCard(card, ed.edits, numOf));       // (the box round the part follows what is typed)
     const st = status(), changed = new Set(st.changed);
     el.dataset.state = sending ? "starting" : saving ? "saving" : working ? "updating" : st.go ? "ready" : "held";
     el.dataset.dirty = String(st.changed.length);
@@ -331,6 +335,7 @@ export function createLiveCard(host, deps) {
 
   function draw() {
     const m = mode();
+    if (card && card.form && card.form.goal && m !== "card") tellCardFlow(getState.sessionId(), null);
     if (!m) {
       if (el) { el.remove(); el = null; }
       return;

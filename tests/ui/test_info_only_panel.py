@@ -152,9 +152,11 @@ EXTERNAL_SETUP = (".gc-axis", ".gc-ref", ".gc-ext-upstream", ".gc-ext-downstream
 
 
 def _one_panel(live, sid: str, cfd: bool = False) -> None:
-    """One panel beside the part, nothing else; no Proceed or confirm in it; read-only unless it is a flow part's."""
+    """No panel beside an FEA, CFD or shell part (Areen, 22 Dec: "just remove that right panel"): the part alone, every
+    setting on the plan card. A thermal model keeps its one. No Proceed or confirm in what the page holds."""
     rs = _right_side(live, sid)
-    assert len(rs["panels"]) == 1 and "gc-panel" in rs["panels"][0], rs
+    thermal = live.evaluate(f"document.getElementById('gstage-{sid}').classList.contains('tm-stage')")
+    assert len(rs["panels"]) == (1 if thermal else 0), rs
     assert rs["others"] == [] and rs["viewers"] == [f"gstage-{sid}"], rs
     p = _panel(live, sid)
     assert p["proceeds"] == [], p
@@ -204,7 +206,7 @@ def test_fea_the_panel_shows_the_part_and_its_joins_with_no_control(live):
     _shot(live, "fea.png")
     _one_panel(live, sid)
     p = _panel(live, sid)
-    assert p["shown"], p
+    assert not p["shown"], p
     assert p["controls"] == [], p["controls"]
     for fact in ("Size", "Parts", "Check", "Parts & joins", "Bonded"):
         assert fact.lower() in p["text"].lower(), (fact, p["text"])
@@ -231,7 +233,7 @@ def test_cfd_external_the_panel_shows_the_flow_and_its_setup_with_no_proceed(liv
     _shot(live, "cfd_external.png")
     _one_panel(live, sid, cfd=True)
     p = _panel(live, sid)
-    assert p["shown"] and p["proceeds"] == [], p
+    assert not p["shown"] and p["proceeds"] == [], p
     for fact in ("Flow", "Flow along", "Far field", "On the ground"):
         assert fact.lower() in p["text"].lower(), (fact, p["text"])
     assert _setup(live, sid, EXTERNAL_SETUP) == [], "the external set-up is on the panel"
@@ -258,7 +260,7 @@ def test_cfd_internal_the_panel_lists_the_openings_with_their_setup_and_no_proce
     _shot(live, "cfd_internal.png")
     _one_panel(live, sid, cfd=True)
     p = _panel(live, sid)
-    assert p["shown"] and p["proceeds"] == [], p
+    assert not p["shown"] and p["proceeds"] == [], p
     for fact in ("Openings", "Add an opening"):
         assert fact.lower() in p["text"].lower(), (fact, p["text"])
     assert _setup(live, sid, INTERNAL_SETUP) == [], "the openings' set-up is on the panel"
@@ -414,7 +416,7 @@ def test_shell_the_panel_shows_the_shell_reading_with_no_control(live):
     _shot(live, "shell.png")
     _one_panel(live, sid)
     p = _panel(live, sid)
-    assert p["shown"] and p["controls"] == [], p
+    assert not p["shown"] and p["controls"] == [], p
     for fact in ("FEA · shell", "Shell", "Elements", "Quads", "Not in the shell"):
         assert fact.lower() in p["text"].lower(), (fact, p["text"])
     body = _goes_on_and_the_chat_proceeds(live, sid)
@@ -479,7 +481,7 @@ def test_the_same_fea_part_shows_the_same_panel_whatever_the_timing(live, base_u
             # it - and the words then open the FEA screen in its place
             assert live.evaluate(f"!!document.querySelector('#gstage-{sid}.part-view')")
             rs = _right_side(live, sid)
-            assert rs["panels"] == ["v-bar v-glass gc-panel fea-panel"] and rs["others"] == [], rs
+            assert rs["panels"] == [] and rs["others"] == [], rs
         if first is not None:
             live.evaluate(f"window.__check = {json.dumps(check)}")
             live.wait_for(f"!!document.querySelector('#gstage-{sid}.fea-stage')", timeout=30, what="the FEA screen")

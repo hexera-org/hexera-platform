@@ -93,57 +93,6 @@ def _busy_check(file_name: str = "frame assembly") -> dict:
         "unit": "mm", "unit_basis": "file_declared", "notes": [], "openings": [], "faces": [], "holes": []}, "fea": view}
 
 
-def test_the_assembly_panel_is_folded_named_for_its_file_and_lists_each_gap_once(live):
-    sid = "feaasmfold"
-    _open(live, sid, _skin(_tube(R_OUT, R_IN)), _busy_check())
-    s = live.evaluate(f"""(() => {{
-      const root = document.getElementById('gstage-{sid}');
-      const sec = root.querySelector('.fea-sec-asm');
-      const text = root.querySelector('.fea-panel').textContent;
-      return {{title: root.querySelector('.fea-title').textContent, tag: root.querySelector('.fea-tag').textContent,
-               folds: [...root.querySelectorAll('.fea-sec')].map((w) => [w.classList.contains('fea-sec-shown'),
-                 !w.querySelector(':scope > .fea-sec-body').closest('[hidden]')]),
-               partsFold: root.querySelector('.fea-parts-fold > .fea-fold-body').hidden,
-               head: sec.querySelector('.fea-sec-sum').textContent,
-               conn: (sec.querySelector('.fea-conn-said') || {{}}).textContent || '',
-               gapRows: [...root.querySelectorAll('.fea-gap-rows .fea-pair')].map((r) => r.dataset.key),
-               joinRows: [...root.querySelectorAll('.fea-itfs:not(.fea-gap-rows) .fea-pair')].map((r) => r.dataset.key),
-               gapLists: root.querySelectorAll('.fea-gap-list').length,
-               gapBoxes: root.querySelectorAll('input[name="fea-gap-joins"]').length,
-               bossMentions: [...root.querySelectorAll('.fea-pair-name, .fea-gap-rows li, .fea-line')]
-                 .filter((e) => e.textContent.includes('Boss')).length, fuseNote: text.includes('across a small gap'),
-               timeNote: text.includes('not all measured'), clean: root.querySelector('.fea-clean').textContent.trim(),
-               cleanBtn: !!root.querySelector('.fea-clean-btn'),
-               doubt: !!root.querySelector('.gc-unit-hint[data-check], .gc-unit-other'),
-               reachShown: [...root.querySelectorAll('.fea-pair-reach')].filter((r) => !r.closest('[hidden]')).length,
-               question: !!root.querySelector('.fea-q')}}; }})()""")
-    # THE TITLE IS THE FILE'S, never the first body's; the purpose beside it
-    assert s["title"] == "frame assembly" and "Bolt M8x35" not in s["title"] and s["tag"] == "FEA"
-    # THE JOINS ALWAYS SHOWN, no toggle, its header one line: how many parts and joins, and the rule's answer said
-    # under it (never a pick); only the extra (the parts list) folds
-    assert s["folds"] == [[True, True]] and s["partsFold"]
-    assert s["head"] == "4 parts · 3 joins" and s["conn"].startswith("Bonded"), s
-    # THE SMALL GAPS LISTED ONCE: the gap pair under its one line, the others apart; no second list, and the
-    # fuse's note that says the same gaps again is left out (the note about timing stays, folded)
-    assert s["gapRows"] == ["Part_1|Part_3"] and s["joinRows"] == ["Part_1|Part_2", "Part_2|Part_4"]
-    assert s["gapLists"] == 0 and s["gapBoxes"] == 0 and not s["fuseNote"] and s["timeNote"]
-    assert s["bossMentions"] == 2                       # its one gap row (its line and that row), no other line
-    # the clean check in one line; the reach tucked behind each pair; no question paragraph
-    assert s["clean"] == "✓Clean" and not s["cleanBtn"] and s["reachShown"] == 0 and not s["question"]
-    # a unit the file states needs no doubt said
-    assert s["doubt"] is False
-    # a join's mark clicked on the part opens the fold and lights its row; its line opens what is behind it
-    got = live.evaluate(f"""(() => {{
-      const root = document.getElementById('gstage-{sid}');
-      root.querySelector('.fea-spot.fea-itf[data-spot="I2"]').click();
-      const row = root.querySelector('.fea-pair[data-spot="I2"]');
-      const before = [!root.querySelector('.fea-sec-asm').closest('[hidden]'), !!row.closest('[hidden]'),
-                      row.classList.contains('sel'), row.querySelector('.fea-pair-more').hidden];
-      row.querySelector('.fea-pair-name').click();
-      return before.concat([row.querySelector('.fea-pair-more').hidden,
-                            !row.querySelector('.fea-pair-reach').closest('[hidden]')]); }})()""")
-    assert got == [True, False, True, True, False, True]
-    assert_clean(live, "a folded FEA assembly panel")
 
 
 def test_an_assembly_with_no_file_name_is_your_part(live):
