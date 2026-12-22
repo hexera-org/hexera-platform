@@ -177,6 +177,43 @@ def from_polymesh(polymesh_dir: Path | str, *, to_mm: float = 1000.0) -> Volume:
                   wall, patch_of, names)
 
 
+#: how long the reading of one build's mesh.msh may take: it catches a hang, it is not a budget
+READ_MSH_S = 600.0
+
+_READ_MSH = """
+import pickle, sys
+from meshpipeline.engines.gmsh.viewer_surface import read_msh
+got = read_msh(sys.argv[1], by_face=False)
+with open(sys.argv[2], "wb") as f:
+    pickle.dump(got, f, protocol=pickle.HIGHEST_PROTOCOL)
+"""
+
+
+def _read_msh_apart(folder: Path) -> dict | None:
+    """mesh.msh as read_msh gives it, read IN A PROCESS OF ITS OWN. gmsh keeps one model for the whole process and is not
+    thread-safe, and these views are made on a thread of their own while the run goes on to write its delivery with
+    gmsh: two threads in it at once end the worker with a segmentation fault. None when it could not be read (logged)."""
+    import os
+    import pickle
+    import subprocess
+    import sys
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="stage_views_") as tmp:
+        out = Path(tmp) / "mesh.pickle"
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+        try:
+            run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out)], env=env,
+                                 capture_output=True, text=True, timeout=READ_MSH_S)
+        except subprocess.TimeoutExpired:
+            logger.warning("stage views: reading the mesh in %s took over %.0f s", folder, READ_MSH_S)
+            return None
+        if run.returncode or not out.exists():
+            logger.warning("stage views: the mesh in %s was not read (rc %s): %s", folder, run.returncode,
+                           (run.stderr or "")[-400:])
+            return None
+        return pickle.loads(out.read_bytes())  # noqa: S301 - written just now by our own child process
+
+
 def read_build(mesh_path: str | Path, *, scale_hint: float | None = None) -> Volume | None:
     """The build's own mesh (its record's mesh_path): a polyMesh folder or a gmsh mesh.msh. None when there is none to
     read. `scale_hint`: the part's diagonal in mm (the scene's), to tell the mesh's unit when the file does not."""
@@ -186,8 +223,7 @@ def read_build(mesh_path: str | Path, *, scale_hint: float | None = None) -> Vol
             return None
         v = from_polymesh(p)
     elif p.suffix == ".msh" and p.exists() and p.stat().st_size:
-        from meshpipeline.engines.gmsh.viewer_surface import read_msh
-        got = read_msh(p.parent, by_face=False)
+        got = _read_msh_apart(p.parent)
         if not got or not got.get("cells"):
             return None
         order = 2 if any(len(t) and np.asarray(t).shape[1] == 10 for t in got.get("tets") or []) else 1
