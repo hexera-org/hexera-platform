@@ -439,6 +439,12 @@ CRS_V5_SEARCH_WALL_S: float = CRS_SEARCH_WALL_S
 #: on the geometry. Raise it in an eval, not in production, and read the wall cost in the same table.
 CRS_PRODUCT_TIMEOUT_S: float = float(optional_env("CRS_PRODUCT_TIMEOUT_S", "").strip() or "600")
 
+#: CRS: mesher threads for Hexera's own FEA mesh pass inside CRS (`limits.PRODUCT_MESH_THREADS`). Production gives
+#: that mesher every core the job has; inside CRS it shares the machine with the panel, the search's candidates and,
+#: on an eval VM, the other files on the VM. Exposed so a wave can price more threads against the target's timeouts
+#: (69 of 88 calls on 21 Dec) without editing code. Raising it past a unit's vCPU share is oversubscription.
+CRS_PRODUCT_MESH_THREADS: int = int(optional_env("CRS_PRODUCT_MESH_THREADS", "").strip() or "8")
+
 
 def crs_force_fail() -> bool:
     """CRS_FORCE_FAIL (legacy alias: CRS_V5_FORCE_FAIL): verification hook that makes CRS refuse a run."""

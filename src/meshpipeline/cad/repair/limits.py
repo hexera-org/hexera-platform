@@ -103,7 +103,7 @@ PRODUCT_TIMEOUT_S = float(_rcfg.CRS_PRODUCT_TIMEOUT_S)
 #: the product pass's mesher threads (the plan's `mesh.threads`). Production gives the FEA mesher every core the job
 #: has; inside CRS the pass shares the machine with the panel members, the search's candidates and, on an eval VM,
 #: other files, and an every-core HXT fill there measured slower than its budget on parts of 7-90 faces.
-PRODUCT_MESH_THREADS = 8
+PRODUCT_MESH_THREADS = int(_rcfg.CRS_PRODUCT_MESH_THREADS)
 
 
 def deliver_reserve_s(input_verdict_s: float | None, scale: float = 1.0) -> float:

@@ -29,7 +29,7 @@ set -u -o pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(git -C "$HERE" rev-parse --show-toplevel)
 COMMIT_ARG=${1:?usage: launch.sh <commit> <profile> [--dry-run]}; PROFILE=; DRY=0
 for x in "${@:2}"; do case $x in --dry-run) DRY=1;; *) PROFILE=$x;; esac; done
-KEYS="LABEL VM_PREFIX VM_OWNER PRIOR_ROWS PRIOR_WALLS ALLOW_ARM_SUBSET POST REGIONS TARGET_MIN TOTAL_USD MAX_RUN IMAGE IMAGE_COMMIT OPS ARM_GROUPS FILE_TIMEOUT_S SEARCH_WALL_S CRS_PRODUCT_TIMEOUT_S FILE_USD_CAP VCPU_PER_SHARD WORKERS PANEL_THREADS KERNEL_POOL_WORKERS LOAD_FACTOR MEM_RESERVE_MB"
+KEYS="LABEL VM_PREFIX VM_OWNER PRIOR_ROWS PRIOR_WALLS ALLOW_ARM_SUBSET POST REGIONS TARGET_MIN TOTAL_USD MAX_RUN IMAGE IMAGE_COMMIT OPS ARM_GROUPS FILE_TIMEOUT_S SEARCH_WALL_S CRS_PRODUCT_TIMEOUT_S CRS_PRODUCT_MESH_THREADS FILE_USD_CAP VCPU_PER_SHARD WORKERS PANEL_THREADS KERNEL_POOL_WORKERS LOAD_FACTOR MEM_RESERVE_MB"
 for k in $KEYS; do eval "OVR_$k=\${$k:-}"; done
 [ -n "$PROFILE" ] || { echo "usage: launch.sh <commit> <profile> [--dry-run]; profiles: $(ls "$HERE/profiles")" >&2; exit 2; }
 if [ -f "$PROFILE" ]; then source "$PROFILE"; else source "$HERE/profiles/$PROFILE.env"; fi
@@ -250,6 +250,8 @@ FILE_TIMEOUT_S=${FILE_TIMEOUT_S:-}
 SEARCH_WALL_S=${SEARCH_WALL_S:-}
 # the target member's own wall (settings.cad_repair.CRS_PRODUCT_TIMEOUT_S); blank = the commit's own 600 s
 PRODUCT_TIMEOUT_S=${CRS_PRODUCT_TIMEOUT_S:-}
+# the target member's mesher threads (settings.cad_repair.CRS_PRODUCT_MESH_THREADS); blank = the commit's own 8
+PRODUCT_MESH_THREADS=${CRS_PRODUCT_MESH_THREADS:-}
 # D22: concurrent candidate evaluation per file (run_arm --workers) and lane A's panel threads; the product should be
 # <= VCPU_PER_SHARD, or it is oversubscription
 WORKERS=${WORKERS:-1}
