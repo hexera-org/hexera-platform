@@ -96,6 +96,9 @@ fn tagged(key: &Value, measure: &Value) -> R<Value> {
     Ok(dict_value(m))
 }
 
+/// `render/quality_metrics.MORE`: the further measures, served one at a time, never in the payload loaded whole.
+const MORE: &str = "more_fields"; // recorded-literal: render/quality_metrics.MORE, imported by the original
+
 /// Port of `for_workspace`: the new measures beside today's, every one with its family.
 pub fn for_workspace(surface: Value) -> Result<Value, String> {
     let mut out = dict(&surface)?;
@@ -116,7 +119,7 @@ pub fn for_workspace(surface: Value) -> Result<Value, String> {
         *v = tagged(k, v)?;
     }
     let mut qf = dict(&qf)?;
-    qf.retain(|(k, _)| k != WS_METRICS);
+    qf.retain(|(k, _)| k != WS_METRICS && k != MORE);
     put(&mut qf, &json!("metrics"), dict_value(metrics));
     put(&mut out, &fields, dict_value(qf));
     Ok(dict_value(out))

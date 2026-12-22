@@ -1138,3 +1138,7 @@
 {"fn": "regions_of", "args": [{"patches": [{"name": "a", "type": "wall"}, {"name": "a", "type": "wall"}, {"name": "b"}]}]}
 {"fn": "with_regions", "args": [{"patches": [{"name": "a", "type": "wall"}, {"name": "a", "type": "wall"}, {"name": "b"}]}]}
 {"fn": "regions_of", "args": [null]}
+{"fn": "for_workspace", "args": [{"quality_fields": {"metrics": {"aspect": {"label": "Aspect"}}, "workspace_metrics": {"size": {"label": "Size"}}, "more_fields": {"skew_b64": "AAAA"}, "patches": []}, "x": 1}]}
+{"fn": "for_workspace", "args": [{"quality_fields": {"more_fields": null}}]}
+{"fn": "for_workspace", "args": [{"quality_fields": {"more_fields": [1], "metrics": null}}]}
+{"fn": "for_workspace", "args": [{"quality_fields": {"workspace_metrics": {}, "more_fields": {"a": 1}, "metrics": {"jacobian": {"family": "shape"}}}}]}
