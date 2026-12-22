@@ -557,8 +557,9 @@ async def _history_brief(session, owner_id: str, card: dict | None = None) -> di
 
 #: what Opus is told beside the message when the authority did something for it first (the turn's own context does
 #: not show the part check's state); never kept as the user's words
-REOPENED_NOTE = ("[The app did this for the user's message: the part check is open again on the part beside the chat. "
-                 "The user confirms the part there before a new plan can be built.]")
+REOPENED_NOTE = ("[The app did this for the user's message: the part is being checked again for what it is meshed "
+                 "for now. That goes on by itself: there is nothing for the user to open, check or confirm, so never ask "
+                 "them to.]")
 
 
 def _told(outcome) -> str:

@@ -404,6 +404,56 @@ async def _keep_route(session_id: uuid.UUID, *, session_repo: Any, db_factory: C
         return False
 
 
+def _around(record: dict[str, Any]) -> dict[str, Any]:
+    """A stored confirmation of the part check as a flow AROUND the part: no openings, none of its patches."""
+    kind = record.get("input_kind")
+    return {**record, "flow": "external", "openings": [], "patches": [], "openings_reason": "", "seed_point_mm": None,
+            "input_kind": "body-surface" if kind in (None, "", "fluid-domain") else kind}
+
+
+async def _settle_flow(session: Any, *, db_factory: Callable[[], Any]) -> bool:
+    """OPUS'S FLOW IS WHAT THE RUN IS GIVEN (22 Dec: a propeller planned as external flow failed twice on the inlet and
+    six outlets its part check had been confirmed with before). When Opus set a flow around the part, openings an
+    earlier confirmation left on the conversation, and on its stored copy, go before the run is made from them. True
+    when something was put right."""
+    from meshpipeline.application import engineer_chat as EC
+    if not await asyncio.to_thread(_opus, session) or EC.set_flow(session) != "external" \
+            or not list(getattr(session, "intake_patches", None) or []):
+        return False
+    import json
+
+    from meshpipeline.application.geometry_check import check_object_key
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    sid = str(session.id)
+
+    def stored() -> str:
+        key = check_object_key(sid, "confirmed.json")
+        record = _store_json(key)
+        if record is None:
+            return ""
+        import tempfile
+        from pathlib import Path
+
+        from meshpipeline.contracts.object_storage import get_object_store
+        after = _around(record)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "confirmed.json"
+            path.write_bytes(json.dumps(after).encode())
+            get_object_store().upload_file(local_path=path, object_key=key, content_type="application/json")
+        return str(after["input_kind"])
+    kind = await asyncio.to_thread(stored)
+    async with db_factory() as db:
+        row = await SessionRepository().get_internal(db, session.id)
+        if row is None:
+            return False
+        row.intake_patches = []
+        if kind or str(row.input_kind or "") in ("", "fluid-domain"):
+            row.input_kind = kind or "body-surface"
+        await db.commit()
+    logger.info("card press: openings of an earlier confirmation dropped, Opus's flow is around the part - session=%s", sid)
+    return True
+
+
 async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: int, *, organization_id: str = "",
                 plan: str = "", session_repo: Any, db_factory: Callable[[], Any],
                 send_change: Callable[..., Awaitable[Any]] | None = None) -> Pressed:
@@ -428,6 +478,8 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
             return await refused(lacks)
         if (row or {}).get("kind") == "plan" and await _keep_route(session_id, session_repo=session_repo,
                                                                   db_factory=db_factory):
+            session = await held()
+        if (row or {}).get("kind") == "plan" and await _settle_flow(session, db_factory=db_factory):
             session = await held()
     from meshpipeline.agents.intake import message as msg
     got, row = await msg.under_session_lock(session_id, lambda: CR.claim(str(session_id), str(card_id), int(revision)),
