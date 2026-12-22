@@ -8,7 +8,7 @@ use confirmation_openings_rs::port::py::{int_text, str_or};
 use num_bigint::BigInt;
 use num_traits::FromPrimitive;
 use serde_json::{Value, json};
-use turn_rs::port::carry::{out_err, unlone};
+use turn_rs::port::carry::{call, out_err, unlone};
 use turn_rs::port::dicts::py_type;
 use turn_rs::port::{at, is_mapping, items, number, py_int};
 use vocabulary_rs::port::truthy;
@@ -231,6 +231,7 @@ pub fn preview_hold(
     now: serde_json::Value,
     fea: Option<serde_json::Value>,
 ) -> Result<String, String> {
+    let _call = call();
     let got = (|| hold(&opt(stored_check)?, &unlone(now)?, &opt(fea)?))();
     got.map_err(out_err)
 }
@@ -242,6 +243,7 @@ pub fn said_flow_held(
     stored_check: Option<serde_json::Value>,
     messages: serde_json::Value,
 ) -> Result<String, String> {
+    let _call = call();
     let got = (|| {
         let (f, o) = (opt(flow)?, unlone(openings)?);
         said_held(&f, &o, &opt(stored_check)?, &unlone(messages)?)
@@ -260,6 +262,7 @@ pub fn flow_question(
     openings: serde_json::Value,
     surface: Option<serde_json::Value>,
 ) -> Result<String, String> {
+    let _call = call();
     let got = (|| question(&opt(inside)?, &unlone(openings)?, &opt(surface)?))();
     got.map_err(out_err)
 }
@@ -275,5 +278,15 @@ mod tests {
         let early = hold(&check, &json!(100.5), &no).ok();
         assert_eq!(early, Some(STILL_MEASURING.replace("{s}", "60")));
         assert_eq!(hold(&check, &json!(161.0), &yes).ok(), Some(String::new()));
+    }
+
+    #[test]
+    fn nothing_carried_outlives_the_call() {
+        let said = json!([{"role": "system", "content": {"$utf16": [104, 105, 0xD83D]}}]);
+        assert_eq!(
+            said_flow_held(None, json!([]), None, said),
+            Ok(String::new())
+        );
+        assert!(!turn_rs::port::carry::carrying());
     }
 }

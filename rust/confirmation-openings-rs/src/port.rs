@@ -14,7 +14,7 @@ use py::{
     subscript,
 };
 use serde_json::{Map, Value, json};
-use turn_rs::port::carry::{answer, unlone};
+use turn_rs::port::carry::{answer, call, unlone};
 use turn_rs::port::dicts::{dict_value, items_of, py_type};
 use turn_rs::port::{at, at_or, equal, is_mapping, items, number, py_int};
 use vocabulary_rs::port::truthy;
@@ -453,6 +453,7 @@ fn listed(got: R<Vec<Value>>) -> Result<Vec<Value>, String> {
 
 /// Port of `closed_holes_of` (`src/meshpipeline/application/confirmation_openings.py:82`).
 pub fn closed_holes_of(record: serde_json::Value) -> Result<Vec<serde_json::Value>, String> {
+    let _call = call();
     listed(unlone(record).and_then(|r| closed_holes(&r)))
 }
 
@@ -505,5 +506,19 @@ pub fn distinct_opening_names_data(
 
 /// Port of `patches_from_data` (`src/meshpipeline/application/confirmation_openings.py:264`).
 pub fn patches_from_data(body: serde_json::Value) -> Result<Vec<serde_json::Value>, String> {
+    let _call = call();
     listed(unlone(body).and_then(|b| patches_from(&body_of(&b)?)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_carried_outlives_the_call() {
+        let opening = json!({"id": 0, "name": {"$utf16": [0xD83D, 105, 110]}, "role": "inlet"});
+        let record = json!({"flow": "Internal", "openings": [opening], "close_leaks_mm": 0.5});
+        assert_eq!(closed_holes_of(record), Ok(vec![]));
+        assert!(!turn_rs::port::carry::carrying());
+    }
 }

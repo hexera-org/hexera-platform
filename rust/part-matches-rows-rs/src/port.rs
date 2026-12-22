@@ -11,7 +11,7 @@ use num_bigint::BigInt;
 use said_kind_rs::port::{Words, fold};
 use serde_json::{Value, json};
 use std::sync::OnceLock;
-use turn_rs::port::carry::{answer, out_err, relone, unlone};
+use turn_rs::port::carry::{answer, call, out_err, relone, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, items_of, iterate as each, py_type};
 use turn_rs::port::{at, equal, int, items, joined, number, py_int, py_str, sort_keys, text_at};
 use user_notes_rs::port::is_digit;
@@ -563,6 +563,7 @@ pub fn size_words(e: Value) -> Result<Value, String> {
 
 /// Port of `rows_of` (`src/meshpipeline/application/part_matches_rows.py:117`).
 pub fn rows_of(reading: Value, seen: Value, session_id: Value) -> Result<Option<Value>, String> {
+    let _call = call();
     let _ = session_id;
     let got = unlone(reading).and_then(|r| rows_from(&r, &unlone(seen)?));
     got.map(|v| v.map(relone)).map_err(out_err)
@@ -590,8 +591,10 @@ mod tests {
             json!("3–4 mm")
         );
         let e = json!({"quote": "finer at the edges", "ask": "refine", "parts": ["Part_1"]});
-        let seen = json!({"table": [{"id": "Part_1", "name": "Rail"}]});
+        // the part's name carries a lone surrogate (a name cut mid-emoji): nothing carried outlives the call
+        let seen = json!({"table": [{"id": "Part_1", "name": {"$utf16": [82, 0xD83D]}}]});
         let got = rows_of(json!({"status": "used", "entries": [e]}), seen, json!("s")).unwrap();
         assert_eq!(got.unwrap()["rows"][0]["parts_text"], json!("the edges"));
+        assert!(!turn_rs::port::carry::carrying());
     }
 }

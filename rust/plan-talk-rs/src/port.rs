@@ -19,7 +19,7 @@ pub use turn_rs::port::{
     as_float, at, at_or, commas, either, general, int, is_mapping, items, joined, mappings, number,
     text_at,
 };
-use user_notes_rs::port::{capital, is_digit, said as note_said};
+use user_notes_rs::port::{capital, is_digit, said_plain as note_said};
 use vocabulary_rs::port::{engines_named_in, str_or_empty, truthy};
 
 pub const ASK_LINE: &str = "To start the mesh, press Proceed on the card.";

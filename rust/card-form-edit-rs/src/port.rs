@@ -13,7 +13,7 @@ use num_bigint::BigInt;
 use num_traits::Signed;
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
-use turn_rs::port::carry::{out_err, point, relone, unlone};
+use turn_rs::port::carry::{call, out_err, point, relone, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, items_of, py_dict};
 use turn_rs::port::{
     at, at_or, capitalize, commas, either, equal, general, int, items, known_case, number, py_int,
@@ -1701,6 +1701,7 @@ fn row_errors(rows: &[Value]) -> R<String> {
 
 /// Port of `effective` (`src/meshpipeline/application/card_form_edit.py:97`).
 pub fn effective(controls: serde_json::Value) -> Result<Vec<serde_json::Value>, String> {
+    let _call = call();
     let got = unlone(controls).and_then(|c| commands(&c));
     Ok(got.map_err(out_err)?.into_iter().map(relone).collect())
 }
@@ -1710,6 +1711,7 @@ pub fn place_words(
     r#where: serde_json::Value,
     names: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
+    let _call = call();
     let names = unlone(names.unwrap_or(Value::Null));
     let got = unlone(r#where).and_then(|w| place(&w, &names?));
     got.map(relone).map_err(out_err)
@@ -1721,6 +1723,7 @@ pub fn plan_form(
     purpose: String,
     facts: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
+    let _call = call();
     let facts = unlone(facts.unwrap_or(Value::Null));
     unlone(s)
         .and_then(|s| plan(&s, &purpose, &facts?))
@@ -1733,12 +1736,14 @@ pub fn setting_id(
     key: String,
     r#where: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
+    let _call = call();
     let got = unlone(r#where.unwrap_or(Value::Null)).and_then(|w| row_id(&json!(key), &w));
     got.map(relone).map_err(out_err)
 }
 
 /// Port of `finish` (`src/meshpipeline/application/card_form_edit.py:297`).
 pub fn finish(form: &mut serde_json::Value) -> Result<serde_json::Value, String> {
+    let _call = call();
     let mut held = unlone(form.clone()).map_err(out_err)?;
     let done = finish_in(&mut held);
     *form = relone(held);
@@ -1750,6 +1755,7 @@ pub fn study_form(
     study: serde_json::Value,
     points: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
+    let _call = call();
     let points = unlone(points.unwrap_or(Value::Null));
     let got = unlone(study).and_then(|s| study_of(&s, &points?));
     got.map(relone).map_err(out_err)
@@ -1813,6 +1819,7 @@ fn study_of(study: &Value, points: &Value) -> R<Value> {
 
 /// Port of `family_form` (`src/meshpipeline/application/card_form_edit.py:346`).
 pub fn family_form(pay: serde_json::Value) -> Result<serde_json::Value, String> {
+    let _call = call();
     unlone(pay).and_then(family_of).map(relone).map_err(out_err)
 }
 
@@ -1872,6 +1879,7 @@ pub fn actions(
     op: serde_json::Value,
     change_id: String,
 ) -> Result<Vec<serde_json::Value>, String> {
+    let _call = call();
     let got = unlone(s).and_then(|s| record_actions(&s, &unlone(op)?, &change_id));
     Ok(got.map_err(out_err)?.into_iter().map(relone).collect())
 }
@@ -1951,6 +1959,9 @@ mod tests {
         assert!(places(&json!(["F1\n", "P22"])).is_ok());
         assert!(places(&json!(["F1\n\n"])).is_err());
         assert!(places(&json!(["X1"])).is_err());
+        // a carried lone surrogate is given back, and nothing carried outlives the call
+        let words = place_words(json!([{"$utf16": [0xD800]}, "F1"]), None);
+        assert!(words.is_ok() && !turn_rs::port::carry::carrying());
     }
 
     #[test]

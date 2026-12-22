@@ -14,7 +14,7 @@ use said_kind_rs::port::get;
 use serde_json::{Map, Value, json};
 use turn_rs::port::dicts::{dict_value, py_dict};
 use turn_rs::port::equal;
-use user_notes_rs::port::{is_digit, said};
+use user_notes_rs::port::{is_digit, said_plain as said};
 use vocabulary_rs::port::truthy;
 
 /// `MAX_LISTED`: the requirements so far listed in the facts at most.

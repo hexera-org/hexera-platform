@@ -539,7 +539,7 @@ fn system_written_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
     system_written_inner(text).map_err(crate::error)
 }
 
-fn without_lead_inner(text: Bound<'_, PyAny>) -> Result<String, String> {
+fn without_lead_inner(text: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
     let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
     let out = port::without_lead(text)?;
     Ok(out)
@@ -548,8 +548,10 @@ fn without_lead_inner(text: Bound<'_, PyAny>) -> Result<String, String> {
 /// `without_lead`.
 #[pyfunction]
 #[pyo3(name = "without_lead", signature = (text))]
-fn without_lead_py(text: Bound<'_, PyAny>) -> PyResult<String> {
-    without_lead_inner(text).map_err(crate::error)
+fn without_lead_py(py: Python<'_>, text: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    without_lead_inner(text)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn asked_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
@@ -636,7 +638,7 @@ fn shown_py(py: Python<'_>, note: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn check_mark_inner(text: Bound<'_, PyAny>) -> Result<String, String> {
+fn check_mark_inner(text: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
     let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
     let out = port::check_mark(text)?;
     Ok(out)
@@ -645,8 +647,10 @@ fn check_mark_inner(text: Bound<'_, PyAny>) -> Result<String, String> {
 /// `check_mark`.
 #[pyfunction]
 #[pyo3(name = "check_mark", signature = (text))]
-fn check_mark_py(text: Bound<'_, PyAny>) -> PyResult<String> {
-    check_mark_inner(text).map_err(crate::error)
+fn check_mark_py(py: Python<'_>, text: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    check_mark_inner(text)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn for_browser_inner(message: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
@@ -767,7 +771,7 @@ fn make_at_py(
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn said_inner(note: Bound<'_, PyAny>) -> Result<String, String> {
+fn said_inner(note: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
     let note: serde_json::Value = crate::pyconv::FromPy::from_py(&note)?;
     let out = port::said(note)?;
     Ok(out)
@@ -776,8 +780,10 @@ fn said_inner(note: Bound<'_, PyAny>) -> Result<String, String> {
 /// `said`.
 #[pyfunction]
 #[pyo3(name = "said", signature = (note))]
-fn said_py(note: Bound<'_, PyAny>) -> PyResult<String> {
-    said_inner(note).map_err(crate::error)
+fn said_py(py: Python<'_>, note: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    said_inner(note)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn clicked_among_inner(text: Bound<'_, PyAny>, choices: Bound<'_, PyAny>) -> Result<bool, String> {
@@ -890,7 +896,7 @@ fn own_notes_py(py: Python<'_>, notes: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> 
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn render_inner(notes: Bound<'_, PyAny>, limit: Option<i64>) -> Result<String, String> {
+fn render_inner(notes: Bound<'_, PyAny>, limit: Option<i64>) -> Result<serde_json::Value, String> {
     let notes: serde_json::Value = crate::pyconv::FromPy::from_py(&notes)?;
     let out = port::render(notes, limit)?;
     Ok(out)
@@ -899,15 +905,17 @@ fn render_inner(notes: Bound<'_, PyAny>, limit: Option<i64>) -> Result<String, S
 /// `render`.
 #[pyfunction]
 #[pyo3(name = "render", signature = (notes, *, limit=None))]
-fn render_py(notes: Bound<'_, PyAny>, limit: Option<i64>) -> PyResult<String> {
-    render_inner(notes, limit).map_err(crate::error)
+fn render_py(py: Python<'_>, notes: Bound<'_, PyAny>, limit: Option<i64>) -> PyResult<Py<PyAny>> {
+    render_inner(notes, limit)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn prompt_block_inner(
     notes: Bound<'_, PyAny>,
     consumer: String,
     limit: Option<i64>,
-) -> Result<String, String> {
+) -> Result<serde_json::Value, String> {
     let notes: serde_json::Value = crate::pyconv::FromPy::from_py(&notes)?;
     let out = port::prompt_block(notes, consumer, limit)?;
     Ok(out)
@@ -917,18 +925,21 @@ fn prompt_block_inner(
 #[pyfunction]
 #[pyo3(name = "prompt_block", signature = (notes, *, consumer, limit=None))]
 fn prompt_block_py(
+    py: Python<'_>,
     notes: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_consumer)] consumer: String,
     limit: Option<i64>,
-) -> PyResult<String> {
-    prompt_block_inner(notes, consumer, limit).map_err(crate::error)
+) -> PyResult<Py<PyAny>> {
+    prompt_block_inner(notes, consumer, limit)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn context_block_inner(
     notes: Bound<'_, PyAny>,
     consumer: String,
     limit: Option<i64>,
-) -> Result<String, String> {
+) -> Result<serde_json::Value, String> {
     let notes: serde_json::Value = crate::pyconv::FromPy::from_py(&notes)?;
     let out = port::context_block(notes, consumer, limit)?;
     Ok(out)
@@ -938,18 +949,21 @@ fn context_block_inner(
 #[pyfunction]
 #[pyo3(name = "context_block", signature = (notes, *, consumer, limit=None))]
 fn context_block_py(
+    py: Python<'_>,
     notes: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_consumer)] consumer: String,
     limit: Option<i64>,
-) -> PyResult<String> {
-    context_block_inner(notes, consumer, limit).map_err(crate::error)
+) -> PyResult<Py<PyAny>> {
+    context_block_inner(notes, consumer, limit)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn chat_block_inner(
     notes: Bound<'_, PyAny>,
     consumer: String,
     limit: Option<i64>,
-) -> Result<String, String> {
+) -> Result<serde_json::Value, String> {
     let notes: serde_json::Value = crate::pyconv::FromPy::from_py(&notes)?;
     let out = port::chat_block(notes, consumer, limit)?;
     Ok(out)
@@ -959,11 +973,14 @@ fn chat_block_inner(
 #[pyfunction]
 #[pyo3(name = "chat_block", signature = (notes, *, consumer=String::from("chat"), limit=None))]
 fn chat_block_py(
+    py: Python<'_>,
     notes: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_consumer)] consumer: String,
     limit: Option<i64>,
-) -> PyResult<String> {
-    chat_block_inner(notes, consumer, limit).map_err(crate::error)
+) -> PyResult<Py<PyAny>> {
+    chat_block_inner(notes, consumer, limit)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn says_internal_ids_inner(text: Bound<'_, PyAny>) -> Result<bool, String> {
@@ -979,7 +996,7 @@ fn says_internal_ids_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
     says_internal_ids_inner(text).map_err(crate::error)
 }
 
-fn given_remark_inner(engines: Bound<'_, PyAny>) -> Result<String, String> {
+fn given_remark_inner(engines: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
     let engines: serde_json::Value = crate::pyconv::FromPy::from_py(&engines)?;
     let out = port::given_remark(engines)?;
     Ok(out)
@@ -988,11 +1005,16 @@ fn given_remark_inner(engines: Bound<'_, PyAny>) -> Result<String, String> {
 /// `given_remark`.
 #[pyfunction]
 #[pyo3(name = "given_remark", signature = (engines))]
-fn given_remark_py(engines: Bound<'_, PyAny>) -> PyResult<String> {
-    given_remark_inner(engines).map_err(crate::error)
+fn given_remark_py(py: Python<'_>, engines: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    given_remark_inner(engines)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn result_lines_inner(remarks: Bound<'_, PyAny>, consumer: String) -> Result<Vec<String>, String> {
+fn result_lines_inner(
+    remarks: Bound<'_, PyAny>,
+    consumer: String,
+) -> Result<Vec<serde_json::Value>, String> {
     let remarks: serde_json::Value = crate::pyconv::FromPy::from_py(&remarks)?;
     let out = port::result_lines(remarks, consumer)?;
     Ok(out)
@@ -1002,10 +1024,13 @@ fn result_lines_inner(remarks: Bound<'_, PyAny>, consumer: String) -> Result<Vec
 #[pyfunction]
 #[pyo3(name = "result_lines", signature = (remarks, *, consumer=String::from("delivery")))]
 fn result_lines_py(
+    py: Python<'_>,
     remarks: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_consumer)] consumer: String,
-) -> PyResult<Vec<String>> {
-    result_lines_inner(remarks, consumer).map_err(crate::error)
+) -> PyResult<Py<PyAny>> {
+    result_lines_inner(remarks, consumer)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 #[cfg(feature = "python-module")]

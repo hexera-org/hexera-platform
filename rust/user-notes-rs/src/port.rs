@@ -14,6 +14,7 @@ use patch_names_rs::port::casefold;
 pub use said_kind_rs::port::capital;
 use said_kind_rs::port::{asks, get};
 use serde_json::{Map, Value, json};
+use turn_rs::port::carry::{call, out_err, relone, unlone};
 use turn_rs::port::str_or_empty;
 
 const QUESTION: &str = concat!(
@@ -171,6 +172,55 @@ fn is_list(v: &Value) -> bool {
     matches!(type_name(v), "list" | "tuple")
 }
 
+/// An export's answer for the bindings: each lone surrogate it carried back as Python's own.
+trait Back {
+    fn back(self) -> Self;
+}
+
+impl Back for Value {
+    fn back(self) -> Self {
+        relone(self)
+    }
+}
+
+impl Back for bool {
+    fn back(self) -> Self {
+        self
+    }
+}
+
+impl Back for f64 {
+    fn back(self) -> Self {
+        self
+    }
+}
+
+impl<T: Back> Back for Vec<T> {
+    fn back(self) -> Self {
+        self.into_iter().map(Back::back).collect()
+    }
+}
+
+impl<T: Back> Back for Option<T> {
+    fn back(self) -> Self {
+        self.map(Back::back)
+    }
+}
+
+/// An export's call, as turn-rs's `carry` makes one: its arguments with their lone surrogates carried, `f` run on
+/// them, its answer or error with them given back as Python's own, and nothing it carried outliving it. Another port
+/// calls the `_plain` functions instead, which take its values as they are.
+fn export<const N: usize, T: Back>(
+    mut args: [Value; N],
+    f: impl FnOnce([Value; N]) -> Result<T, String>,
+) -> Result<T, String> {
+    let _call = call();
+    for v in &mut args {
+        *v = unlone(std::mem::take(v)).map_err(out_err)?;
+    }
+    f(args).map(Back::back).map_err(out_err)
+}
+
 // ------------------------------------------------------------------------------------------------
 // capture (NOTE-1)
 
@@ -200,6 +250,11 @@ fn lead_of(text: &str) -> Option<(&'static str, &'static str)> {
 
 /// Port of `system_written`: whether a text is the application's own, never the user's words.
 pub fn system_written(text: Value) -> Result<bool, String> {
+    export([text], |[t]| system_written_plain(t))
+}
+
+/// `system_written` of a value as it is.
+pub fn system_written_plain(text: Value) -> Result<bool, String> {
     let text = str_or_empty(&text)?;
     Ok(
         lead_of(text.trim_start_matches(space)).is_some()
@@ -221,8 +276,8 @@ fn unmarked(text: &str) -> String {
 }
 
 /// Port of `without_lead`: a text with the application's own leads taken off its start.
-pub fn without_lead(text: Value) -> Result<String, String> {
-    Ok(unmarked(&str_or_empty(&text)?))
+pub fn without_lead(text: Value) -> Result<Value, String> {
+    export([text], |[t]| Ok(json!(unmarked(&str_or_empty(&t)?))))
 }
 
 /// `_own`: the conversation as the user and the assistant said it, each message with whether it is the user's and its
@@ -238,7 +293,7 @@ fn own(messages: &Value) -> Result<Vec<(Value, bool, String)>, String> {
             Some("assistant") => false,
             _ => continue,
         };
-        if user && system_written(at(&m, "content"))? {
+        if user && system_written_plain(at(&m, "content"))? {
             continue;
         }
         let text = text_at(&m, "content")?;
@@ -260,9 +315,11 @@ fn is_question(text: &str) -> bool {
 
 /// Port of `asked`: whether the application already asked its question in this conversation.
 pub fn asked(messages: Value) -> Result<bool, String> {
-    Ok(own(&messages)?
-        .iter()
-        .any(|(_, user, text)| !user && is_question(text)))
+    export([messages], |[m]| {
+        Ok(own(&m)?
+            .iter()
+            .any(|(_, user, text)| !user && is_question(text)))
+    })
 }
 
 /// `answer`: (user turn, the user's words) answering the question.
@@ -283,14 +340,16 @@ fn answered(own: &[(Value, bool, String)]) -> Option<(usize, &str)> {
 
 /// Port of `answer`.
 pub fn answer(messages: Value) -> Result<Option<Value>, String> {
-    Ok(answered(&own(&messages)?).map(|(turn, text)| json!({ "$tuple": [turn, text] })))
+    export([messages], |[m]| {
+        Ok(answered(&own(&m)?).map(|(turn, text)| json!({ "$tuple": [turn, text] })))
+    })
 }
 
 /// Port of `answers_now`: whether the user's latest message answers the question.
 pub fn answers_now(messages: Value) -> Result<bool, String> {
-    Ok(
-        matches!(own(&messages)?.as_slice(), [.., (_, _, before), (_, true, _)] if is_question(before)),
-    )
+    export([messages], |[m]| {
+        Ok(matches!(own(&m)?.as_slice(), [.., (_, _, before), (_, true, _)] if is_question(before)))
+    })
 }
 
 /// `is_skip` of a text.
@@ -305,7 +364,7 @@ fn skips(text: &str) -> bool {
 
 /// Port of `is_skip`: whether an answer to the question says there is nothing to add.
 pub fn is_skip(text: Value) -> Result<bool, String> {
-    Ok(skips(&str_or_empty(&text)?))
+    export([text], |[t]| Ok(skips(&str_or_empty(&t)?)))
 }
 
 /// `_rows`: the rows with an id, kept only with `keys`.
@@ -351,7 +410,7 @@ fn carries(note: &Value) -> Result<Map<String, Value>, String> {
 
 /// Port of `carried`.
 pub fn carried(note: Value) -> Result<Value, String> {
-    carries(&note).map(Value::Object)
+    export([note], |[n]| carries(&n).map(Value::Object))
 }
 
 /// `shown`: what a note or message carries, as the browser may see it.
@@ -367,19 +426,24 @@ fn shows(note: &Value) -> Result<Map<String, Value>, String> {
 
 /// Port of `shown`.
 pub fn shown(note: Value) -> Result<Value, String> {
-    shows(&note).map(Value::Object)
+    export([note], |[n]| shows(&n).map(Value::Object))
 }
 
 /// Port of `check_mark`: which of the app's marks a text begins with, as the browser is told it.
-pub fn check_mark(text: Value) -> Result<String, String> {
-    let text = str_or_empty(&text)?;
-    Ok(lead_of(text.trim_start_matches(space))
-        .map_or("", |(_, name)| name)
-        .to_owned())
+pub fn check_mark(text: Value) -> Result<Value, String> {
+    export([text], |[t]| Ok(json!(mark_name(&str_or_empty(&t)?))))
+}
+
+fn mark_name(text: &str) -> &'static str {
+    lead_of(text.trim_start_matches(space)).map_or("", |(_, name)| name)
 }
 
 /// Port of `for_browser`: one stored chat message as the browser receives it.
 pub fn for_browser(message: Value) -> Result<Value, String> {
+    export([message], |[m]| for_browser_plain(m))
+}
+
+fn for_browser_plain(message: Value) -> Result<Value, String> {
     if !mapping(&message) {
         return Ok(message);
     }
@@ -389,7 +453,7 @@ pub fn for_browser(message: Value) -> Result<Value, String> {
         let plain = unmarked(&text);
         if plain != text {
             new.insert("content".to_owned(), json!(plain));
-            new.insert("check_mark".to_owned(), json!(check_mark(json!(text))?));
+            new.insert("check_mark".to_owned(), json!(mark_name(&text)));
         }
     }
     if truthy(&at(&message, "attachments"))? {
@@ -504,15 +568,18 @@ fn mark(raw: &Value) -> Result<Option<Value>, String> {
 
 /// Port of `mark_of`: the mark a note was made from, or None.
 pub fn mark_of(note: Value) -> Result<Option<Value>, String> {
-    if mapping(&note) {
-        mark(&at(&note, "mark"))
-    } else {
-        Ok(None)
-    }
+    export([note], |[n]| match mapping(&n) {
+        true => mark(&at(&n, "mark")),
+        false => Ok(None),
+    })
 }
 
 /// Port of `counts_said`: the cell or element counts a text names, each once, in order.
 pub fn counts_said(text: Value) -> Result<Vec<f64>, String> {
+    export([text], |[t]| counts_said_plain(t))
+}
+
+fn counts_said_plain(text: Value) -> Result<Vec<f64>, String> {
     let text = str_or_empty(&text)?;
     let mut out = Vec::new();
     for m in count_said().captures_iter(&text).filter_map(Result::ok) {
@@ -581,25 +648,53 @@ pub fn make_at(
     mark: Option<Value>,
     counts_before: Option<Value>,
 ) -> Result<Value, String> {
+    let [files, faces, mark, counts] =
+        [attachments, faces, mark, counts_before].map(Option::unwrap_or_default);
+    export([files, faces, mark, counts], |[a, f, m, c]| {
+        let held = (text, source, turn, at, answers, change_of);
+        make_at_plain(held, &a, &f, &m, &c)
+    })
+}
+
+/// `make_at` of values as they are: (text, source, turn, at, answers, change_of), then what it carries and marks.
+fn make_at_plain(
+    (text, source, turn, at, answers, change_of): (
+        String,
+        String,
+        Option<i64>,
+        String,
+        String,
+        String,
+    ),
+    attachments: &Value,
+    faces: &Value,
+    mark: &Value,
+    counts_before: &Value,
+) -> Result<Value, String> {
     let mut out = Map::new();
     out.insert("text".to_owned(), json!(head(&text, MAX_NOTE_CHARS)));
     out.insert("source".to_owned(), json!(source));
     out.insert("turn".to_owned(), json!(turn));
     out.insert("at".to_owned(), json!(at));
     out.extend(carries(&json!({
-        "attachments": items(&attachments.unwrap_or_default())?, "faces": items(&faces.unwrap_or_default())?,
+        "attachments": items(attachments)?, "faces": items(faces)?,
     }))?);
     out.extend(beside(
         &json!(answers),
         &json!(change_of),
-        &mark.unwrap_or_default(),
-        &counts_before.unwrap_or_default(),
+        mark,
+        counts_before,
     )?);
     Ok(Value::Object(out))
 }
 
 /// Port of `said`: the words a note stands for, its own and the earlier ones its click answers.
-pub fn said(note: Value) -> Result<String, String> {
+pub fn said(note: Value) -> Result<Value, String> {
+    export([note], |[n]| said_plain(n).map(Value::from))
+}
+
+/// `said` of a value as it is.
+pub fn said_plain(note: Value) -> Result<String, String> {
     if !mapping(&note) {
         return Ok(String::new());
     }
@@ -613,6 +708,11 @@ pub fn said(note: Value) -> Result<String, String> {
 
 /// Port of `clicked_among`: whether a message is one offered button's own words.
 pub fn clicked_among(text: Value, choices: Value) -> Result<bool, String> {
+    export([text, choices], |[t, c]| clicked_among_plain(t, c))
+}
+
+/// `clicked_among` of values as they are.
+pub fn clicked_among_plain(text: Value, choices: Value) -> Result<bool, String> {
     let said = norm(&text)?;
     if said.is_empty() {
         return Ok(false);
@@ -640,9 +740,11 @@ fn turns_of(own: &[(Value, bool, String)]) -> Vec<(&Value, &str, &str)> {
 
 /// Port of `user_turns`.
 pub fn user_turns(messages: Value) -> Result<Vec<Value>, String> {
-    let own = own(&messages)?;
-    let pair = |(_, text, before): (&Value, &str, &str)| json!({ "$tuple": [text, before] });
-    Ok(turns_of(&own).into_iter().map(pair).collect())
+    export([messages], |[m]| {
+        let own = own(&m)?;
+        let pair = |(_, text, before): (&Value, &str, &str)| json!({ "$tuple": [text, before] });
+        Ok(turns_of(&own).into_iter().map(pair).collect())
+    })
 }
 
 /// `str.isdigit()` for one character: a decimal digit, or one of Unicode 15.0's other digits.
@@ -672,8 +774,19 @@ pub fn capture_at(
     turns: Value,
     at: String,
 ) -> Result<Value, String> {
-    let own = own(&messages)?;
-    let (said, told) = (turns_of(&own), iterate(&turns)?);
+    export([messages, quotes, turns], |[m, q, t]| {
+        capture_at_plain(&m, &q, &t, &at)
+    })
+}
+
+fn capture_at_plain(
+    messages: &Value,
+    quotes: &Value,
+    turns: &Value,
+    at: &str,
+) -> Result<Value, String> {
+    let own = own(messages)?;
+    let (said, told) = (turns_of(&own), iterate(turns)?);
     let (mut clicks, mut picked) = (Vec::new(), std::collections::BTreeMap::new());
     for (i, ((_, text, _), told)) in said.iter().zip(&told).enumerate() {
         let is = |key: &str| truthy(&reading(told, key)?);
@@ -715,7 +828,7 @@ pub fn capture_at(
     for (_, text, _) in &said {
         normed.push(norm(&json!(text))?);
     }
-    for q in items(&quotes)? {
+    for q in items(quotes)? {
         let quote = norm(&q)?;
         if quote.is_empty() {
             continue;
@@ -739,22 +852,26 @@ pub fn capture_at(
         if !asks(reading(&told[i], "kind")?)? && !files.contains_key("attachments") {
             continue;
         }
-        let counts: Vec<Value> = counts_said(json!(said[i].2))?
+        let counts: Vec<Value> = counts_said_plain(json!(said[i].2))?
             .into_iter()
             .map(num)
             .collect();
         let turn = i64::try_from(i + 1).ok();
-        notes.push(make_at(
+        let held = (
             text.to_owned(),
             SOURCE_CHAT.to_owned(),
             turn,
-            at.clone(),
-            files.get("attachments").cloned(),
-            files.get("faces").cloned(),
+            at.to_owned(),
             String::new(),
             String::new(),
-            None,
-            Some(json!(counts)),
+        );
+        let file = |key: &str| files.get(key).cloned().unwrap_or_default();
+        notes.push(make_at_plain(
+            held,
+            &file("attachments"),
+            &file("faces"),
+            &Value::Null,
+            &json!(counts),
         )?);
     }
     Ok(json!({ "$tuple": [notes, unmatched] }))
@@ -799,7 +916,11 @@ fn cleaned(raw: &Value) -> Result<Vec<Map<String, Value>>, String> {
 
 /// Port of `clean`.
 pub fn clean(raw: Value) -> Result<Vec<Value>, String> {
-    Ok(cleaned(&raw)?.into_iter().map(Value::Object).collect())
+    export([raw], |[r]| clean_plain(&r))
+}
+
+fn clean_plain(raw: &Value) -> Result<Vec<Value>, String> {
+    Ok(cleaned(raw)?.into_iter().map(Value::Object).collect())
 }
 
 /// A cleaned note's text under `key`, "" for none.
@@ -815,8 +936,12 @@ fn rows_of<'n>(note: &'n Map<String, Value>, key: &str) -> &'n [Value] {
 
 /// Port of `merge`: the notes so far, then each new one not already among them.
 pub fn merge(existing: Value, new: Value) -> Result<Vec<Value>, String> {
+    export([existing, new], |[e, n]| merge_plain(&e, &n))
+}
+
+fn merge_plain(existing: &Value, new: &Value) -> Result<Vec<Value>, String> {
     let (mut out, mut seen) = (Vec::new(), Vec::new());
-    for n in cleaned(&existing)?.into_iter().chain(cleaned(&new)?) {
+    for n in cleaned(existing)?.into_iter().chain(cleaned(new)?) {
         // a turn is an int, or a bool that counts as one
         let turn = match &n["turn"] {
             _ if n["source"] != SOURCE_CHAT => Value::Null,
@@ -845,7 +970,7 @@ pub fn merge(existing: Value, new: Value) -> Result<Vec<Value>, String> {
             out.push(Value::Object(n));
         }
     }
-    clean(json!(out))
+    clean_plain(&json!(out))
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -868,13 +993,18 @@ fn given(note: &Map<String, Value>) -> Result<String, String> {
 
 /// Port of `own_notes`: the notes that are the user's own words.
 pub fn own_notes(notes: Value) -> Result<Vec<Value>, String> {
+    export([notes], |[n]| own_notes_plain(n))
+}
+
+/// `own_notes` of a value as it is.
+pub fn own_notes_plain(notes: Value) -> Result<Vec<Value>, String> {
     let mut own = Vec::new();
-    for n in clean(notes)? {
-        if !system_written(at(&n, "text"))? {
+    for n in clean_plain(&notes)? {
+        if !system_written_plain(at(&n, "text"))? {
             own.push(n);
         }
     }
-    clean(json!(own))
+    clean_plain(&json!(own))
 }
 
 /// `f"{int(v):,}"`.
@@ -934,7 +1064,12 @@ fn carried_lines(note: &Map<String, Value>) -> Result<String, String> {
 }
 
 /// Port of `render`: the notes as a model reads them, each verbatim between markers.
-pub fn render(notes: Value, limit: Option<i64>) -> Result<String, String> {
+pub fn render(notes: Value, limit: Option<i64>) -> Result<Value, String> {
+    export([notes], |[n]| render_plain(n, limit).map(Value::from))
+}
+
+/// `render` of a value as it is.
+pub fn render_plain(notes: Value, limit: Option<i64>) -> Result<String, String> {
     let mut all = Vec::new();
     for n in cleaned(&notes)? {
         let (id, text) = (field(&n, "id"), field(&n, "text"));
@@ -961,7 +1096,7 @@ fn block(
     end: &str,
 ) -> Result<String, String> {
     reader(consumer)?;
-    let text = render(notes, Some(limit.unwrap_or(PROMPT_CHARS)))?;
+    let text = render_plain(notes, Some(limit.unwrap_or(PROMPT_CHARS)))?;
     Ok(if text.is_empty() {
         text
     } else {
@@ -970,13 +1105,16 @@ fn block(
 }
 
 /// Port of `prompt_block`: the notes block a step's prompt carries.
-pub fn prompt_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<String, String> {
+pub fn prompt_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<Value, String> {
     let lead = "THE USER'S OWN NOTES - word for word, as they typed them:\n";
-    block(notes, &consumer, limit, lead, &format!("\n\n{GUIDANCE}"))
+    let end = format!("\n\n{GUIDANCE}");
+    export([notes], |[n]| {
+        block(n, &consumer, limit, lead, &end).map(Value::from)
+    })
 }
 
 /// Port of `context_block`: the notes for a step that judges, as context and never a criterion.
-pub fn context_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<String, String> {
+pub fn context_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<Value, String> {
     let lead = concat!(
         "THE USER'S OWN NOTES (CONTEXT ONLY - not acceptance criteria). Word for word, what the ",
         "user said about their simulation; the builder used them as guidance:\n"
@@ -987,11 +1125,24 @@ pub fn context_block(notes: Value, consumer: String, limit: Option<i64>) -> Resu
         "a note is never a requirement you judge against. You may mention one in a finding as ",
         "context."
     );
-    block(notes, &consumer, limit, lead, end)
+    export([notes], |[n]| {
+        block(n, &consumer, limit, lead, end).map(Value::from)
+    })
 }
 
 /// Port of `chat_block`: the notes for the step that talks to the user about their run.
-pub fn chat_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<String, String> {
+pub fn chat_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<Value, String> {
+    export([notes], |[n]| {
+        chat_block_plain(n, consumer, limit).map(Value::from)
+    })
+}
+
+/// `chat_block` of a value as it is.
+pub fn chat_block_plain(
+    notes: Value,
+    consumer: String,
+    limit: Option<i64>,
+) -> Result<String, String> {
     let lead = concat!(
         "THE USER'S OWN NOTES - word for word, as they typed them. They are part of what the user ",
         "asked for, and every step that builds the mesh is given them as guidance:\n"
@@ -1010,13 +1161,17 @@ pub fn chat_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<
 
 /// Port of `says_internal_ids`: whether a remark names the CAD's own ids or internal ids.
 pub fn says_internal_ids(text: Value) -> Result<bool, String> {
-    Ok(found(internal(), &str_or_empty(&text)?))
+    export([text], |[t]| Ok(found(internal(), &str_or_empty(&t)?)))
 }
 
 /// Port of `given_remark`: the result's line when no step said what it did with the notes.
-pub fn given_remark(engines: Value) -> Result<String, String> {
+pub fn given_remark(engines: Value) -> Result<Value, String> {
+    export([engines], |[e]| given_remark_plain(&e).map(Value::from))
+}
+
+fn given_remark_plain(engines: &Value) -> Result<String, String> {
     let mut seen: Vec<String> = Vec::new();
-    for e in items(&engines)? {
+    for e in items(engines)? {
         let name = str_or_empty(&e)?.trim_matches(space).to_owned();
         if !name.is_empty() && !seen.contains(&name) {
             seen.push(name);
@@ -1033,10 +1188,14 @@ pub fn given_remark(engines: Value) -> Result<String, String> {
 }
 
 /// Port of `result_lines`: the result's "From your notes" lines, one per remark.
-pub fn result_lines(remarks: Value, consumer: String) -> Result<Vec<String>, String> {
-    reader(&consumer)?;
+pub fn result_lines(remarks: Value, consumer: String) -> Result<Vec<Value>, String> {
+    export([remarks], |[r]| result_lines_plain(&r, &consumer))
+}
+
+fn result_lines_plain(remarks: &Value, consumer: &str) -> Result<Vec<Value>, String> {
+    reader(consumer)?;
     let mut out = Vec::new();
-    for r in items(&remarks)? {
+    for r in items(remarks)? {
         let said = py_str(&r)?;
         let said = said.trim_matches(space);
         let own = [
@@ -1046,9 +1205,9 @@ pub fn result_lines(remarks: Value, consumer: String) -> Result<Vec<String>, Str
             "Our default",
         ];
         if own.iter().any(|lead| said.starts_with(lead)) {
-            out.push(said.to_owned());
+            out.push(json!(said));
         } else if !said.is_empty() {
-            out.push(format!("From your notes: {said}"));
+            out.push(json!(format!("From your notes: {said}")));
         }
     }
     Ok(out)
@@ -1319,11 +1478,25 @@ mod tests {
     #[test]
     fn the_apps_mark_is_taken_off_and_a_count_is_read() {
         let marked = format!("{} {} the bracket", SYSTEM_LEADS[0].0, SYSTEM_LEADS[1].0);
-        assert_eq!(without_lead(json!(marked)).as_deref(), Ok("The bracket"));
+        assert_eq!(without_lead(json!(marked)), Ok(json!("The bracket")));
         assert_eq!(
             counts_said(json!("about 800,000 elements, or 1.2 million cells")),
             Ok(vec![800_000.0, 1_200_000.0])
         );
         assert_eq!(with_commas(&json!(1_234_567.9)).as_deref(), Ok("1,234,567"));
+    }
+
+    #[test]
+    fn a_lone_surrogate_in_a_container_is_carried() {
+        let half = json!({"$utf16": [0xd83d]});
+        assert_eq!(without_lead(json!([half])), Ok(json!(r"['\ud83d']")));
+        let note = json!({"text": [half, "keep it"], "answers": ""});
+        assert_eq!(said(note), Ok(json!(r"['\ud83d', 'keep it']")));
+        assert_eq!(
+            said(json!({"text": half})),
+            Ok(json!({"$codepoints": [0xd83d]}))
+        );
+        // nothing carried outlives the call
+        assert!(!turn_rs::port::carry::carrying());
     }
 }

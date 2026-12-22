@@ -11,7 +11,7 @@ use reply_guard_rs::port::is_internal;
 use reply_rules_rs::port::dumps;
 use said_kind_rs::port::{Words, fold};
 use serde_json::{Value, json};
-use user_notes_rs::port::system_written;
+use user_notes_rs::port::system_written_plain as system_written;
 use vocabulary_rs::port::truthy;
 
 /// How much of the conversation the writer sees: messages, and characters of each.

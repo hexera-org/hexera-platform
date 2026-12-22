@@ -8,7 +8,7 @@
 use num_bigint::Sign;
 use sanitizer_rs::port::clean::{dict_items, payload, scrub, text_of};
 use serde_json::{Value, json};
-use turn_rs::port::carry::{answer, unlone};
+use turn_rs::port::carry::{answer, call, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, py_type};
 use turn_rs::port::{int, py_int};
 use vocabulary_rs::port::truthy;
@@ -250,6 +250,7 @@ pub fn project_reasoning(
     data: serde_json::Value,
     mode: String,
 ) -> Result<serde_json::Value, String> {
+    let _call = call();
     carried(data, |d| reasoning(d, &mode))
 }
 
@@ -258,6 +259,7 @@ pub fn project_tool_call(
     data: serde_json::Value,
     mode: String,
 ) -> Result<serde_json::Value, String> {
+    let _call = call();
     carried(data, |d| tool_call(d, &mode))
 }
 
@@ -266,6 +268,7 @@ pub fn project_tool_result(
     data: serde_json::Value,
     mode: String,
 ) -> Result<serde_json::Value, String> {
+    let _call = call();
     carried(data, |d| tool_result(d, &mode))
 }
 
@@ -321,5 +324,13 @@ mod tests {
     fn a_picture_is_dropped_in_safe_mode() {
         let wire = json!({"type": "screenshot", "image": "aGk="});
         assert_eq!(project_in(wire, "safe".into()), Ok(None));
+    }
+
+    #[test]
+    fn nothing_carried_outlives_the_call() {
+        let data = json!({"id": "r1", "content": {"$utf16": [104, 105, 0xD83D]}});
+        let out = project_reasoning(data, RAW.into()).unwrap();
+        assert_eq!(out["content"], json!({"$codepoints": [104, 105, 0xD83D]}));
+        assert!(!turn_rs::port::carry::carrying());
     }
 }

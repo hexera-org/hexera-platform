@@ -15,7 +15,9 @@ use said_kind_rs::port::Words;
 use serde_json::{Value, json};
 use turn_rs::port::carry::{call, relone, unlone};
 use turn_rs::port::{at, at_or, is_mapping, str_or_empty, text_at};
-use user_notes_rs::port::{clicked_among, system_written};
+use user_notes_rs::port::{
+    clicked_among_plain as clicked_among, system_written_plain as system_written,
+};
 use vocabulary_rs::port::truthy;
 
 /// `_ACKS`: the words a bare acknowledgement is made of.

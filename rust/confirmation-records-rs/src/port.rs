@@ -10,7 +10,7 @@ use confirmation_openings_rs::port::py::{
 use confirmation_openings_rs::port::{OPENING_DEFAULTS, RECORD_ONLY, body_of, patches_from};
 use display_names_rs::port::lower;
 use serde_json::{Value, json};
-use turn_rs::port::carry::{answer, out_err, unlone};
+use turn_rs::port::carry::{answer, call, out_err, unlone};
 use turn_rs::port::dicts::{dict_value, items_of, py_type};
 use turn_rs::port::{at, at_or, equal, is_mapping, items, number};
 use vocabulary_rs::port::truthy;
@@ -344,6 +344,7 @@ fn strings(got: R<Vec<String>>) -> Result<Value, String> {
 
 /// Port of `check_said_lines` (`src/meshpipeline/application/confirmation_records.py:21`).
 pub fn check_said_lines(record: serde_json::Value) -> Result<serde_json::Value, String> {
+    let _call = call();
     strings(unlone(record).and_then(|r| check_lines(&r)))
 }
 
@@ -440,6 +441,7 @@ pub fn thermal_fields(
 
 /// Port of `source_regions` (`src/meshpipeline/application/confirmation_records.py:143`).
 pub fn source_regions(facts: serde_json::Value) -> Result<serde_json::Value, String> {
+    let _call = call();
     strings(unlone(facts).and_then(|f| regions(&f)))
 }
 
@@ -462,4 +464,17 @@ pub fn unit_in_force(
     interpretation: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
     answer((|| in_force(opt(corrected)?, &opt(interpretation)?))())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_carried_outlives_the_call() {
+        let facts = json!({"source_regions": ["Board", "  ", {"$utf16": [70, 0xD83D]}]});
+        let regions = source_regions(facts);
+        assert_eq!(regions, Ok(json!(["Board", {"$codepoints": [70, 0xD83D]}])));
+        assert!(!turn_rs::port::carry::carrying());
+    }
 }

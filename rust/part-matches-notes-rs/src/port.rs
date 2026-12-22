@@ -13,12 +13,14 @@ use plan_talk_rs::port::{count_rows, count_words};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::OnceLock;
-use turn_rs::port::carry::{answer, out_err, relone, unlone};
+use turn_rs::port::carry::{answer, call, out_err, relone, unlone};
 use turn_rs::port::dicts::{dict_value, items_of, iterate as each, py_dict, py_type};
 use turn_rs::port::{
     at, at_or, dumps_sorted, equal, int, is_mapping, items, joined, py_int, py_str,
 };
-use user_notes_rs::port::{own_notes, render, said};
+use user_notes_rs::port::{
+    own_notes_plain as own_notes, render_plain as render, said_plain as said,
+};
 use vocabulary_rs::port::truthy;
 
 type R<T> = Result<T, String>;
@@ -326,6 +328,7 @@ fn note_id_of(user_notes: &Value, note: &Value) -> R<String> {
 
 /// Port of `parts_seen` (`src/meshpipeline/application/part_matches_notes.py:24`).
 pub fn parts_seen(check: Option<Value>) -> Result<Option<Value>, String> {
+    let _call = call();
     let got = unlone(check.unwrap_or(Value::Null)).and_then(|c| seen_of(&c));
     got.map(|v| v.map(relone)).map_err(out_err)
 }
@@ -362,6 +365,7 @@ pub fn with_standard(standard: Option<Value>) -> Result<Value, String> {
 
 /// Port of `reader_section` (`src/meshpipeline/application/part_matches_notes.py:62`).
 pub fn reader_section(stored: Option<Value>, route: Value) -> Result<Option<Value>, String> {
+    let _call = call();
     let got = (|| {
         let stored = unlone(stored.unwrap_or(Value::Null))?;
         if !is_mapping(&stored) {
@@ -405,6 +409,7 @@ pub fn with_note_ids(asks: Value, user_notes: Value) -> Result<Value, String> {
 
 /// Port of `covered` (`src/meshpipeline/application/part_matches_notes.py:94`).
 pub fn covered(ask: Value, rows: Value) -> Result<bool, String> {
+    let _call = call();
     let got = unlone(ask).and_then(|a| covered_by(&a, &unlone(rows)?));
     got.map_err(out_err)
 }
@@ -426,6 +431,7 @@ pub fn section_of(stored: Value) -> Result<Value, String> {
 
 /// Port of `with_notes` (`src/meshpipeline/application/part_matches_notes.py:130`).
 pub fn with_notes(got: Option<Value>, user_notes: Value) -> Result<Option<Value>, String> {
+    let _call = call();
     let out = (|| {
         let got = unlone(got.unwrap_or(Value::Null))?;
         if !truthy(&got) || !(truthy(&at(&got, "rows")?) || truthy(&at(&got, "unsure")?)) {
@@ -453,6 +459,7 @@ pub fn with_counts(
     user_notes: Value,
     flow: Value,
 ) -> Result<Option<Value>, String> {
+    let _call = call();
     let out = (|| {
         let got = unlone(got.unwrap_or(Value::Null))?;
         if got.is_null() {
@@ -547,5 +554,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(kept, json!(["keep"]));
+    }
+
+    #[test]
+    fn nothing_carried_outlives_the_call() {
+        let table = json!({"table": [{"$utf16": [114, 32, 0xD83D]}]});
+        let seen = parts_seen(Some(json!({"facts": {"part_words": table}})));
+        assert_eq!(
+            seen,
+            Ok(Some(json!({"table": [{"$codepoints": [114, 32, 0xD83D]}]})))
+        );
+        assert!(!turn_rs::port::carry::carrying());
     }
 }

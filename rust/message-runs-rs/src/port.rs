@@ -9,7 +9,7 @@ use num_bigint::BigInt;
 use serde_json::{Map, Value, json};
 use turn_rs::port::dicts::{dict_value, items_of, marker};
 use turn_rs::port::{at, at_or, is_mapping, items, lone, py_int, py_str};
-use user_notes_rs::port::{own_notes, system_written};
+use user_notes_rs::port::{own_notes_plain as own_notes, system_written_plain as system_written};
 use vocabulary_rs::port::truthy;
 
 /// `REOPEN_WHILE_RUNNING`.

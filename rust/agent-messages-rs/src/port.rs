@@ -9,7 +9,7 @@
 
 use ground_plane_rs::port::{iterate, type_name};
 use serde_json::{Value, json};
-use turn_rs::port::carry::{relone, reprs_back, unlone};
+use turn_rs::port::carry::{call, relone, reprs_back, unlone};
 use turn_rs::port::dicts::{dict_value, items_of, py_dict, py_type};
 use turn_rs::port::{at, at_or, is_mapping, items, py_str, serialise_transcript};
 use vocabulary_rs::port::truthy;
@@ -124,6 +124,7 @@ fn image(url: &Value) -> Value {
 
 /// Port of `mark_of_turn`: the mark on the delivered mesh the newest message was made at, or None.
 pub fn mark_of_turn(state: Value, last_user: Value) -> Result<Option<Value>, String> {
+    let _call = call();
     let (state, last_user) = (unlone(state)?, unlone(last_user)?);
     let said = text_or(&at_or(&last_user, "content")?, "")?;
     if strip(&said).is_empty() {
@@ -141,6 +142,7 @@ pub fn mark_of_turn(state: Value, last_user: Value) -> Result<Option<Value>, Str
 
 /// Port of `picks_named`: the faces or bodies a message carries, named.
 pub fn picks_named(m: Value) -> Result<Value, String> {
+    let _call = call();
     Ok(relone(json!(names(&unlone(m)?)?)))
 }
 
@@ -171,6 +173,7 @@ pub fn build_llm_messages(
     state_messages: Value,
     place_held: bool,
 ) -> Result<Vec<Value>, String> {
+    let _call = call();
     let (system, said) = (unlone(system)?, iterate(&unlone(state_messages)?)?);
     let mut messages = vec![relone(json!({ "role": "system", "content": system }))];
     let mut newest = None;
@@ -201,6 +204,7 @@ pub fn build_llm_messages(
 
 /// Port of `pictures_of`: a message's attached pictures.
 pub fn pictures_of(m: Value) -> Result<Vec<Value>, String> {
+    let _call = call();
     Ok(pictures(&unlone(m)?)?.into_iter().map(relone).collect())
 }
 
@@ -223,6 +227,7 @@ pub fn with_part_views(
     views: Value,
     caption: Option<Value>,
 ) -> Result<Value, String> {
+    let _call = call();
     let (llm, views) = (unlone(llm_messages)?, unlone(views)?);
     let caption = unlone(caption.unwrap_or_else(|| json!("")))?;
     if !truthy(&views) {
@@ -251,6 +256,7 @@ pub fn with_part_views(
 
 /// Port of `shows_a_picture`: whether a picture itself is in what the model is sent.
 pub fn shows_a_picture(llm_messages: Value) -> Result<bool, String> {
+    let _call = call();
     for m in dicts(&unlone(llm_messages)?)? {
         for p in at(&m, "content")?.as_array().into_iter().flatten() {
             if is_mapping(p) && at(p, "type")? == "image_url" {
@@ -267,6 +273,7 @@ pub fn with_no_vision_line(
     state_messages: Value,
     shown: bool,
 ) -> Result<Value, String> {
+    let _call = call();
     let Value::String(reply) = unlone(reply)? else {
         return Err("TypeError: argument 'reply' must be a str".into());
     };
@@ -298,6 +305,7 @@ pub fn with_pictures_data(
     vision: bool,
     loaded: Value,
 ) -> Result<Value, String> {
+    let _call = call();
     let (llm, loaded) = (unlone(llm_messages)?, unlone(loaded)?);
     let mut users = Vec::new();
     for m in dicts(&unlone(state_messages)?)? {
@@ -396,5 +404,12 @@ mod tests {
     fn a_nudge_is_known_by_its_text() {
         assert!(!is_nudge(&json!("hello")).unwrap());
         assert!(!is_nudge(&json!(["hello"])).unwrap());
+    }
+
+    #[test]
+    fn nothing_carried_outlives_the_call() {
+        let named = picks_named(json!({"faces": [{"$utf16": [70, 95, 0xD83D]}]}));
+        assert_eq!(named, Ok(json!({"$codepoints": [70, 95, 0xD83D]})));
+        assert!(!turn_rs::port::carry::carrying());
     }
 }

@@ -376,7 +376,8 @@ pub fn note_rows(notes: Value, rows: Value) -> Result<Value, String> {
             let typed = TYPED
                 .iter()
                 .any(|s| is(&get(&n, "source").unwrap_or_default(), s));
-            if said.is_empty() || !typed || user_notes_rs::port::system_written(json!(said))? {
+            if said.is_empty() || !typed || user_notes_rs::port::system_written_plain(json!(said))?
+            {
                 continue;
             }
             let t = norm(&json!(said))?;

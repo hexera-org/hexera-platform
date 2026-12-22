@@ -6,7 +6,7 @@
 
 use sanitizer_rs::port::clean::text_of;
 use serde_json::{Value, json};
-use turn_rs::port::carry::{answer, unlone};
+use turn_rs::port::carry::{answer, call, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, items_of, py_type};
 use vocabulary_rs::port::truthy;
 
@@ -77,6 +77,7 @@ pub fn closing(text: &Value, event_id: &Value) -> R<Value> {
 
 /// Port of `is_event_type` (`src/meshpipeline/events/wire.py`).
 pub fn is_event_type(kind: serde_json::Value) -> Result<bool, String> {
+    let _call = call();
     known(&unlone(kind)?)
 }
 
@@ -135,5 +136,11 @@ mod tests {
         assert_eq!(is_event_type(json!("note")), Ok(true));
         assert_eq!(is_event_type(json!("log")), Ok(false));
         assert!(is_event_type(json!(["note"])).is_err());
+    }
+
+    #[test]
+    fn nothing_carried_outlives_the_call() {
+        assert_eq!(is_event_type(json!({"$utf16": [0xD83D]})), Ok(false));
+        assert!(!turn_rs::port::carry::carrying());
     }
 }

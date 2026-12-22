@@ -16,7 +16,7 @@ use num_bigint::BigInt;
 use question_rs::port::is_question;
 use said_kind_rs::port::{Words, fold};
 use serde_json::{Value, json};
-use user_notes_rs::port::chat_block;
+use user_notes_rs::port::chat_block_plain as chat_block;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 /// `_CLOSE`: how far a stated size may sit from the measured one and still be that size.
