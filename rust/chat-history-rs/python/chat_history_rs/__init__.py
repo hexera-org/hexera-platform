@@ -173,5 +173,13 @@ collect_answer = _native.collect_answer
 answer_asked = _native.answer_asked
 again_due = _native.again_due
 pending_of = _native.pending_of
+again_answer = _native.again_answer
+after_reply_of = _native.after_reply_of
+with_more = _native.with_more
+reply_ended = _native.reply_ended
+reply_head = _native.reply_head
+followup_start = _native.followup_start
+followup_asked = _native.followup_asked
+followup_ended = _native.followup_ended
 
-__all__ = ['waits', 'opus_brief', 'history_messages', 'history_body', 'last_job_of', 'open_again', 'owed_keys', 'owed_result', 'unasked_kept', 'reply_kept', 'doing_of', 'collect_step', 'with_doing', 'ended_reply', 'planless_reply', 'collect_answer', 'answer_asked', 'again_due', 'pending_of']
+__all__ = ['waits', 'opus_brief', 'history_messages', 'history_body', 'last_job_of', 'open_again', 'owed_keys', 'owed_result', 'unasked_kept', 'reply_kept', 'doing_of', 'collect_step', 'with_doing', 'ended_reply', 'planless_reply', 'collect_answer', 'answer_asked', 'again_due', 'pending_of', 'again_answer', 'after_reply_of', 'with_more', 'reply_ended', 'reply_head', 'followup_start', 'followup_asked', 'followup_ended']

@@ -458,6 +458,7 @@ dependencies = [
 name = "chat-history-rs"
 version = "0.1.0"
 dependencies = [
+ "engine-text-rs",
  "engineer-state-rs",
  "ground-plane-rs",
  "message-runs-rs",

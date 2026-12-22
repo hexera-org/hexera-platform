@@ -20,6 +20,7 @@ ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 engineer-state-rs = { path = "../engineer-state-rs", default-features = false }
 user-notes-rs = { path = "../user-notes-rs", default-features = false }
 message-runs-rs = { path = "../message-runs-rs", default-features = false }
+engine-text-rs = { path = "../engine-text-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

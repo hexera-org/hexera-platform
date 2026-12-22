@@ -554,6 +554,142 @@ pub fn pending_of(row: Option<Value>, key: Option<Value>) -> Result<Value, Strin
     answer(args.and_then(|[r, k]| pending(r, &k)))
 }
 
+// -------------------------------------------------------- the reply's poll (GET /chat/engineer/{session_id}/{key})
+
+/// how long after its run ended a message's follow-up is waited for when the run's end never said it was dealt with
+pub const FOLLOWUP_GIVE_UP_S: f64 = 15.0 * 60.0;
+/// persistence/job_state.TERMINAL_STATES, as their values
+const TERMINAL: [&str; 3] = ["succeeded", FAILED, "cancelled"];
+
+fn again_of(row: &Value) -> R<Value> {
+    let mut out = vec![(json!("restage"), json!(true))];
+    if truthy(&at(row, "reply")?) {
+        let reply = subscript(row, "reply")?;
+        out.push((json!("then"), json!({"reply": reply, "choices": []})));
+    }
+    Ok(dict_value(out))
+}
+
+/// Port of `again_answer` (`src/meshpipeline/application/chat_history.py`).
+pub fn again_answer(row: Value) -> Result<Value, String> {
+    answer(unlone(row).and_then(|r| again_of(&r)))
+}
+
+/// `{**(v or {})}`.
+fn spread_or_empty(v: &Value) -> R<Vec<(Value, Value)>> {
+    if truthy(v) { spread(v) } else { Ok(Vec::new()) }
+}
+
+/// Port of `after_reply_of` (`src/meshpipeline/application/chat_history.py`).
+pub fn after_reply_of(route: Option<Value>, again: Option<Value>) -> Result<Value, String> {
+    let args = carried([given(route), given(again)]);
+    answer(args.and_then(|[r, a]| {
+        Ok(dict_value(merged(
+            spread_or_empty(&r)?,
+            spread_or_empty(&a)?,
+        )))
+    }))
+}
+
+/// Port of `with_more` (`src/meshpipeline/application/chat_history.py`).
+pub fn with_more(got: Value, more: Value) -> Result<Value, String> {
+    answer(carried([got, more]).and_then(|[g, m]| Ok(dict_value(merged(spread(&g)?, spread(&m)?)))))
+}
+
+/// Port of `reply_ended` (`src/meshpipeline/application/chat_history.py`).
+pub fn reply_ended(got: Value) -> Result<bool, String> {
+    let _call = call();
+    let status = at(&unlone(got)?, "status")?;
+    Ok([DONE, FAILED, STOPPED].iter().any(|s| is(&status, s)))
+}
+
+fn head(got: &Value, brief: Value, card: Value) -> R<Value> {
+    let out = spread(got)?;
+    let raw = at(got, "reply")?;
+    let text = if truthy(&raw) {
+        py_str(&raw)?
+    } else {
+        String::new()
+    };
+    let reply = engine_text_rs::port::without_tool_names(text)?;
+    let awaiting = !truthy(&at(got, "restage")?) && waits_of(&card)?;
+    let more = vec![
+        (json!("reply"), json!(reply)),
+        (json!("brief"), brief),
+        (json!("card"), card),
+        (json!("awaiting_confirmation"), json!(awaiting)),
+    ];
+    Ok(dict_value(merged(out, more)))
+}
+
+/// Port of `reply_head` (`src/meshpipeline/application/chat_history.py`).
+pub fn reply_head(got: Value, brief: Option<Value>, card: Option<Value>) -> Result<Value, String> {
+    let args = carried([got, given(brief), given(card)]);
+    answer(args.and_then(|[g, b, c]| head(&g, b, c)))
+}
+
+fn start(got: &Value, messages: Value) -> R<Value> {
+    if !truthy(&at(got, "job_id")?) {
+        return Ok(json!({"answer": null}));
+    }
+    let status = str_or_empty(&at(got, "status")?)?;
+    if status == QUEUED || status == RUNNING {
+        return Ok(json!({"answer": "waiting"}));
+    }
+    let note = str_or_empty(&at(got, "note")?)?;
+    let job = py_str(&at(got, "job_id")?)?;
+    if note.is_empty() {
+        return Ok(json!({"answer": null}));
+    }
+    let line = engineer_state_rs::port::followup_line(
+        relone(messages),
+        relone(json!(job)),
+        relone(json!(note)),
+    )
+    .and_then(unlone)?;
+    if !line.is_null() {
+        return Ok(json!({"answer": line}));
+    }
+    Ok(json!({"note": note, "job": job}))
+}
+
+/// Port of `followup_start` (`src/meshpipeline/application/chat_history.py`).
+pub fn followup_start(got: Value, messages: Value) -> Result<Value, String> {
+    answer(carried([got, messages]).and_then(|[g, m]| start(&g, m)))
+}
+
+fn asked_of(opus: &Value, note: &Value) -> R<Value> {
+    if !truthy(opus) {
+        return Ok(json!({}));
+    }
+    let notes: Vec<String> = items(&at(opus, "notes")?)?
+        .iter()
+        .map(py_str)
+        .collect::<R<_>>()?;
+    if !notes.iter().any(|n| is(note, n)) {
+        return Ok(json!({}));
+    }
+    let key = py_str(&subscript(opus, "key")?)?;
+    Ok(json!({"answer": {"line": "", "reply_key": key, "job_id": null, "change_of": null}}))
+}
+
+/// Port of `followup_asked` (`src/meshpipeline/application/chat_history.py`).
+pub fn followup_asked(opus: Option<Value>, note: Value) -> Result<Value, String> {
+    answer(carried([given(opus), note]).and_then(|[o, n]| asked_of(&o, &n)))
+}
+
+/// Port of `followup_ended` (`src/meshpipeline/application/chat_history.py`).
+pub fn followup_ended(status: Value, at: Option<f64>, now: f64) -> Result<Value, String> {
+    let _call = call();
+    let status = unlone(status)?;
+    let terminal: Vec<String> = TERMINAL.iter().map(|s| (*s).to_owned()).collect();
+    let ended = among(&status, &terminal)?;
+    if ended && at.is_some_and(|at| now - at > FOLLOWUP_GIVE_UP_S) {
+        return Ok(Value::Null);
+    }
+    Ok(json!("waiting"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -608,5 +744,25 @@ mod tests {
             owed_of(&json!([["a", "thinking"], ["b", "done"]])),
             Ok(json!({"$tuple": ["a", true]}))
         );
+    }
+
+    #[test]
+    fn a_followup_reads_its_slot_then_the_run() {
+        let job = "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b";
+        let going = json!({"status": "thinking", "job_id": job, "note": "m7"});
+        assert_eq!(start(&going, json!([])), Ok(json!({"answer": "waiting"})));
+        let ended = json!({"status": "done", "job_id": job, "note": "m7"});
+        assert_eq!(
+            start(&ended, json!([])),
+            Ok(json!({"note": "m7", "job": job}))
+        );
+        let asked = json!({"key": "t-9", "notes": ["m7"]});
+        assert_eq!(
+            asked_of(&asked, &json!("m7")),
+            Ok(
+                json!({"answer": {"line": "", "reply_key": "t-9", "job_id": null, "change_of": null}})
+            )
+        );
+        assert_eq!(asked_of(&asked, &json!("m8")), Ok(json!({})));
     }
 }

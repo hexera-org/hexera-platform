@@ -1,7 +1,10 @@
-# Responsibility: What GET /api/v1/chat/history/{session_id} decides, as plain data (moved out of api/v1/chat.py,
+# Responsibility: What GET /api/v1/chat/history/{session_id} and GET /api/v1/chat/engineer/{session_id}/{key} decide,
+#   as plain data (moved out of api/v1/chat.py,
 #   application/engineer_chat.py, application/chat_extras.py, agents/intake/message.py and engineer/ws_tools/route_set.py,
 #   which import these names back): which owed and unasked replies are kept and how, what a collected reply says, the
-#   messages the browser is shown, the conversation's latest run, whether the part check is open again, and the answer.
+#   messages the browser is shown, the conversation's latest run, whether the part check is open again, and the answer;
+#   for a reply's poll, what its answer says of what the reply set going and what became of the run a message was
+#   sent during (engineer_chat.followup).
 # Owns: nothing stored - every function here takes what its caller read (store objects, the session's columns, the clock)
 #   and decides.
 # Boundaries: no store, no database, no clock, no thread, no model call.
@@ -18,9 +21,11 @@ from meshpipeline.application.engineer_state import (
     GOING,
     RUNNING,
     STOPPED,
+    followup_line,
     has_card,
     overdue_at,
 )
+from meshpipeline.contracts.engine_text import without_tool_names
 from meshpipeline.contracts.user_notes import for_browser, system_written
 
 #: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed). A plain
@@ -230,7 +235,88 @@ def pending_of(row: dict | None, key: str | None = None) -> dict | None:
     return row if key is None or str(row.get("key")) == str(key) else None
 
 
-__all__ = ["NO_ANSWER", "NO_PLAN_YET", "STOPPED_WORD", "again_due", "answer_asked", "collect_answer", "collect_step",
-           "doing_of", "ended_reply", "history_body", "history_messages", "last_job_of", "open_again", "opus_brief",
-           "owed_keys", "owed_result", "pending_of", "planless_reply", "reply_kept", "unasked_kept", "waits",
-           "with_doing"]
+# -------------------------------------------------------- the reply's poll (GET /chat/engineer/{session_id}/{key})
+#: how long after its run ended a message's follow-up is waited for when the run's end never said it was dealt with
+#: (a worker killed outright): the console then stops asking; the message stays for the next run
+FOLLOWUP_GIVE_UP_S = 15 * 60
+
+
+def again_answer(row: dict) -> dict:
+    """What the reply's poll says of the part check its turn opened again (card_rule.part_again's `row`, opened before or
+    now): the console opens the stage, with the line said about it when there is one (api/v1/chat._part_again)."""
+    return {"restage": True, **({"then": {"reply": row["reply"], "choices": []}} if row.get("reply") else {})}
+
+
+def after_reply_of(route: dict | None, again: dict | None) -> dict:
+    """What the poll's answer says of what the reply set going (api/v1/chat._after_reply): the route Opus set
+    (_route_set), then the part check opened again (_part_again)."""
+    return {**(route or {}), **(again or {})}
+
+
+def with_more(got: dict, more: dict) -> dict:
+    """The poll's answer with more fields (a field it has keeps its place)."""
+    return {**got, **more}
+
+
+def reply_ended(got: dict) -> bool:
+    """Whether the poll's answer is of a turn that ended (done, failed or stopped): its reply, the card and the
+    follow-up go with it."""
+    return got.get("status") in ("done", "failed", "stopped")
+
+
+def reply_head(got: dict, brief: dict | None, card: dict | None) -> dict:
+    """An ended turn's answer: its words without tool names, the brief, the card as it now stands and whether a plan on
+    it awaits Proceed (never while the part check opens again). Its follow-up is read after, and put last
+    (with_more)."""
+    return {**got, "reply": without_tool_names(got.get("reply") or ""), "brief": brief, "card": card,
+            "awaiting_confirmation": not got.get("restage") and waits(card)}
+
+
+def followup_start(got: dict, messages: Any) -> dict:
+    """engineer_chat.followup's reading of the message's own slot (`got`, {} when it has none) and the conversation
+    (`messages`): {"answer": what followup answers} when that settles it, else {"note", "job"}: the note the message
+    was kept as during run `job`, for what is read next (engineer_followup.asked)."""
+    if not got.get("job_id"):
+        return {"answer": None}
+    if str(got.get("status") or "") in GOING:
+        return {"answer": "waiting"}
+    note, job = str(got.get("note") or ""), str(got.get("job_id"))
+    if not note:
+        return {"answer": None}
+    line = followup_line(messages, job, note)
+    if line is not None:
+        return {"answer": line}
+    return {"note": note, "job": job}
+
+
+def followup_asked(opus: dict | None, note: str) -> dict:
+    """{"answer": ...} when Opus was asked about the message (`note`) at its run's end (engineer_followup.asked's
+    `opus`); {} otherwise."""
+    if opus and note in [str(i) for i in opus.get("notes") or []]:
+        # (Opus was asked about it at the run's end, R5: the page waits for that turn's reply - its words and its card)
+        return {"answer": {"line": "", "reply_key": str(opus["key"]), "job_id": None, "change_of": None}}
+    return {}
+
+
+def followup_ended(status: Any, at: Any, now: Any) -> str | None:
+    """What followup answers from the run's job row (its status's value, its updated_at as a timestamp or None) at time
+    `now`: "waiting", or None once an ended run's end has said nothing of the message for FOLLOWUP_GIVE_UP_S. `at` and
+    `now` may be given as zero-argument functions: they are called only for an ended run with an updated_at, the clock
+    first, as engineer_chat.followup read them."""
+    from meshpipeline.persistence.job_state import TERMINAL_STATES
+    ended = status in {s.value for s in TERMINAL_STATES}
+    if ended and at is not None and _called(now) - _called(at) > FOLLOWUP_GIVE_UP_S:
+        return None
+    return "waiting"
+
+
+def _called(v: Any) -> Any:
+    """A value given as itself, or as a zero-argument function to call when it is needed."""
+    return v() if callable(v) else v
+
+
+__all__ = ["FOLLOWUP_GIVE_UP_S", "NO_ANSWER", "NO_PLAN_YET", "STOPPED_WORD", "after_reply_of", "again_answer",
+           "again_due", "answer_asked", "collect_answer", "collect_step", "doing_of", "ended_reply", "followup_asked",
+           "followup_ended", "followup_start", "history_body", "history_messages", "last_job_of", "open_again",
+           "opus_brief", "owed_keys", "owed_result", "pending_of", "planless_reply", "reply_ended", "reply_head",
+           "reply_kept", "unasked_kept", "waits", "with_doing", "with_more"]

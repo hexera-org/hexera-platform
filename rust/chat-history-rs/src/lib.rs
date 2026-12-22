@@ -98,7 +98,9 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         const IMPORTED_MODULES: &[&str] = &[
             "meshpipeline.agents.intake.message_runs",
             "meshpipeline.application.engineer_state",
+            "meshpipeline.contracts.engine_text",
             "meshpipeline.contracts.user_notes",
+            "meshpipeline.persistence.job_state",
             "typing",
             "uuid",
         ];
@@ -268,7 +270,9 @@ fn error(message: String) -> PyErr {
     const IMPORTED_MODULES: &[&str] = &[
         "meshpipeline.agents.intake.message_runs",
         "meshpipeline.application.engineer_state",
+        "meshpipeline.contracts.engine_text",
         "meshpipeline.contracts.user_notes",
+        "meshpipeline.persistence.job_state",
         "typing",
         "uuid",
     ];
@@ -929,6 +933,191 @@ fn pending_of_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn again_answer_inner(row: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let row: serde_json::Value = crate::pyconv::FromPy::from_py(&row)?;
+    let out = port::again_answer(row)?;
+    Ok(out)
+}
+
+/// `again_answer`.
+#[pyfunction]
+#[pyo3(name = "again_answer", signature = (row))]
+fn again_answer_py(py: Python<'_>, row: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    again_answer_inner(row)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn after_reply_of_inner(
+    route: Option<Bound<'_, PyAny>>,
+    again: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let route: Option<serde_json::Value> = match &route {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let again: Option<serde_json::Value> = match &again {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::after_reply_of(route, again)?;
+    Ok(out)
+}
+
+/// `after_reply_of`.
+#[pyfunction]
+#[pyo3(name = "after_reply_of", signature = (route, again))]
+fn after_reply_of_py(
+    py: Python<'_>,
+    route: Option<Bound<'_, PyAny>>,
+    again: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    after_reply_of_inner(route, again)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn with_more_inner(
+    got: Bound<'_, PyAny>,
+    more: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let got: serde_json::Value = crate::pyconv::FromPy::from_py(&got)?;
+    let more: serde_json::Value = crate::pyconv::FromPy::from_py(&more)?;
+    let out = port::with_more(got, more)?;
+    Ok(out)
+}
+
+/// `with_more`.
+#[pyfunction]
+#[pyo3(name = "with_more", signature = (got, more))]
+fn with_more_py(
+    py: Python<'_>,
+    got: Bound<'_, PyAny>,
+    more: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    with_more_inner(got, more)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn reply_ended_inner(got: Bound<'_, PyAny>) -> Result<bool, String> {
+    let got: serde_json::Value = crate::pyconv::FromPy::from_py(&got)?;
+    let out = port::reply_ended(got)?;
+    Ok(out)
+}
+
+/// `reply_ended`.
+#[pyfunction]
+#[pyo3(name = "reply_ended", signature = (got))]
+fn reply_ended_py(got: Bound<'_, PyAny>) -> PyResult<bool> {
+    reply_ended_inner(got).map_err(crate::error)
+}
+
+fn reply_head_inner(
+    got: Bound<'_, PyAny>,
+    brief: Option<Bound<'_, PyAny>>,
+    card: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let got: serde_json::Value = crate::pyconv::FromPy::from_py(&got)?;
+    let brief: Option<serde_json::Value> = match &brief {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let card: Option<serde_json::Value> = match &card {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::reply_head(got, brief, card)?;
+    Ok(out)
+}
+
+/// `reply_head`.
+#[pyfunction]
+#[pyo3(name = "reply_head", signature = (got, brief, card))]
+fn reply_head_py(
+    py: Python<'_>,
+    got: Bound<'_, PyAny>,
+    brief: Option<Bound<'_, PyAny>>,
+    card: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    reply_head_inner(got, brief, card)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn followup_start_inner(
+    got: Bound<'_, PyAny>,
+    messages: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let got: serde_json::Value = crate::pyconv::FromPy::from_py(&got)?;
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let out = port::followup_start(got, messages)?;
+    Ok(out)
+}
+
+/// `followup_start`.
+#[pyfunction]
+#[pyo3(name = "followup_start", signature = (got, messages))]
+fn followup_start_py(
+    py: Python<'_>,
+    got: Bound<'_, PyAny>,
+    messages: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    followup_start_inner(got, messages)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn followup_asked_inner(
+    opus: Option<Bound<'_, PyAny>>,
+    note: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let note: serde_json::Value = crate::pyconv::FromPy::from_py(&note)?;
+    let out = port::followup_asked(opus, note)?;
+    Ok(out)
+}
+
+/// `followup_asked`.
+#[pyfunction]
+#[pyo3(name = "followup_asked", signature = (opus, note))]
+fn followup_asked_py(
+    py: Python<'_>,
+    opus: Option<Bound<'_, PyAny>>,
+    note: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    followup_asked_inner(opus, note)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn followup_ended_inner(
+    status: Bound<'_, PyAny>,
+    at: Option<f64>,
+    now: f64,
+) -> Result<serde_json::Value, String> {
+    let status: serde_json::Value = crate::pyconv::FromPy::from_py(&status)?;
+    let out = port::followup_ended(status, at, now)?;
+    Ok(out)
+}
+
+/// `followup_ended`.
+#[pyfunction]
+#[pyo3(name = "followup_ended", signature = (status, at, now))]
+fn followup_ended_py(
+    py: Python<'_>,
+    status: Bound<'_, PyAny>,
+    at: Option<f64>,
+    now: f64,
+) -> PyResult<Py<PyAny>> {
+    followup_ended_inner(status, at, now)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -955,5 +1144,13 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::answer_asked_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::again_due_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::pending_of_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::again_answer_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::after_reply_of_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::with_more_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::reply_ended_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::reply_head_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::followup_start_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::followup_asked_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::followup_ended_py, m)?)?;
     Ok(())
 }

@@ -25,7 +25,10 @@ use crate::stored_json;
 
 type R<T> = Result<T, String>;
 
-pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route.starts_with("GET /api/v1/chat/engineer/") {
+        return engineer(params, req).await;
+    }
     // the `uuid.UUID` path parameter, read as FastAPI reads it before the handler runs
     let params = match crate::validation::path_uuids(&params, &["session_id"]) {
         Ok(canonical) => canonical,
@@ -308,9 +311,10 @@ async fn keep_owed(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<Optio
     }
     let mut collected = Vec::new();
     for key in keys.as_array().into_iter().flatten() {
-        let Some(status) = collect(sid, sid_text, key).await? else {
+        let Some(got) = collect(sid, sid_text, key, false).await? else {
             return Ok(None);
         };
+        let status = status_of(&got)?;
         // ("done": `_after_reply`, which `collect` found has nothing to do)
         collected.push(json!([key, status]));
     }
@@ -331,7 +335,7 @@ async fn keep_owed(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<Optio
 /// ended. None, before anything is written, when the ended turn has a reopen or a route set waiting: the worker writes
 /// those during the turn, before its slot says it ended, so reading them after the slot sees what Python's
 /// `_after_reply` would.
-async fn collect(sid: uuid::Uuid, sid_text: &str, key: &Value) -> R<Option<String>> {
+async fn collect(sid: uuid::Uuid, sid_text: &str, key: &Value, doing: bool) -> R<Option<Value>> {
     let k = key_text(key)?.unwrap_or_default();
     // `slot`: the key's own slot, else the old pointer's (a conversation from before the per-key slots)
     let got = if k.is_empty() {
@@ -355,17 +359,18 @@ async fn collect(sid: uuid::Uuid, sid_text: &str, key: &Value) -> R<Option<Strin
         .map_err(|e| e.to_string())?
         .as_secs_f64();
     let step = chat_history_rs::port::collect_step(key.clone(), got, un, now)?;
-    let status_of = |v: &Value| -> R<String> {
-        match v.get("status").filter(|s| vocabulary_rs::port::truthy(s)) {
-            Some(s) => turn_rs::port::py_str(s),
-            None => Ok(String::new()),
-        }
-    };
     if let Some(answer) = step.get("answer") {
-        // (the page's status line - what Opus is doing now - is not in the history: its status is)
-        return status_of(answer).map(Some);
+        // with what Opus is doing now, in the tool's own plain words (the page's status line; the history reads only
+        // the status, so it does not ask)
+        let words = if doing && vocabulary_rs::port::truthy(&step["doing"]) {
+            doing_now(sid_text, key).await?
+        } else {
+            json!("")
+        };
+        return chat_history_rs::port::with_doing(answer.clone(), words).map(Some);
     }
-    if sets_going(sid_text, key).await? {
+    // (an error here, which the look before counting read as Python's, hands over too: nothing is written yet)
+    if sets_going(sid_text, key).await.unwrap_or(true) {
         return Ok(None);
     }
     let (status, row) = (step["status"].clone(), step["row"].clone());
@@ -380,10 +385,23 @@ async fn collect(sid: uuid::Uuid, sid_text: &str, key: &Value) -> R<Option<Strin
     let extra = vocabulary_rs::port::truthy(&said["stopped"]).then(|| json!({ "stopped": true }));
     keep_reply_once(sid, &reply, key, extra).await?;
     let extras = for_reply(sid_text, &k).await?;
-    status_of(&chat_history_rs::port::collect_answer(
-        status, reply, row, extras,
-    )?)
-    .map(Some)
+    chat_history_rs::port::collect_answer(status, reply, row, extras).map(Some)
+}
+
+/// A collected answer's status, `str(res.get("status") or "")`.
+fn status_of(v: &Value) -> R<String> {
+    match v.get("status").filter(|s| vocabulary_rs::port::truthy(s)) {
+        Some(s) => turn_rs::port::py_str(s),
+        None => Ok(String::new()),
+    }
+}
+
+/// `engineer_chat.doing_now`: the status line of message `key`'s turn ("" when none, or it is another message's).
+async fn doing_now(sid: &str, key: &Value) -> R<Value> {
+    match read(sid, "doing.json").await {
+        Some(got) => chat_history_rs::port::doing_of(got, key.clone()),
+        None => Ok(json!("")),
+    }
 }
 
 /// `message.keep_reply_once` (by the mesh engineer): the reply kept in the conversation exactly once, under the
@@ -517,12 +535,260 @@ fn py_list(v: &Value) -> R<Vec<Value>> {
         Value::Array(items) => Ok(items.clone()),
         Value::String(text) => Ok(text.chars().map(|c| json!(c.to_string())).collect()),
         Value::Object(_) if stored_json::dict(v).is_some() => {
-            let inner = v.get("$object").and_then(Value::as_object).or_else(|| v.as_object());
+            let inner = v
+                .get("$object")
+                .and_then(Value::as_object)
+                .or_else(|| v.as_object());
             Ok(inner.into_iter().flatten().map(|(k, _)| json!(k)).collect())
         }
         Value::Bool(_) => Err("TypeError: 'bool' object is not iterable".into()),
         Value::Number(n) if n.is_f64() => Err("TypeError: 'float' object is not iterable".into()),
-        Value::Object(m) if m.contains_key("$num") => Err("TypeError: 'float' object is not iterable".into()),
+        Value::Object(m) if m.contains_key("$num") => {
+            Err("TypeError: 'float' object is not iterable".into())
+        }
         _ => Err("TypeError: 'int' object is not iterable".into()),
     }
+}
+
+/// `GET /api/v1/chat/engineer/{session_id}/{key}` (api/v1/chat.engineer_reply): the AI mesh engineer's answer to one
+/// message, from its own slot - {"status": "queued"} until its turn begins, {"status": "thinking", "doing"?} while it
+/// works; once it ended (done, failed or stopped), the reply (kept in the conversation once), the plan card as it now
+/// stands, whether the plan awaits Proceed, and what became of a run the message was sent during. Python's, decided
+/// before counting: a part no Opus path owns, and a turn whose collected reply opens the part check again or applies a
+/// route set (looked at again once the slot ends, before any write; a late hand-over gives back its count).
+async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
+    let params = match crate::validation::path_uuids(&params, &["session_id"]) {
+        Ok(canonical) => canonical,
+        Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
+        Err(items) => return crate::validation::refused_for_owner(req, items).await,
+    };
+    let sid = params
+        .get("session_id")
+        .and_then(|s| uuid::Uuid::parse_str(s).ok());
+    // `key: str`: the path segment as Starlette decodes it (an escaped one is Python's, as on every route)
+    let key = params
+        .get("key")
+        .filter(|k| !k.is_empty() && !req.uri().path().contains('%'));
+    let (Some(sid), Some(key)) = (sid, key.cloned()) else {
+        return to_python(req).await;
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let sid_text = sid.hyphenated().to_string();
+    let key = json!(key);
+    let peeked = match card_view::session_of(sid).await {
+        Ok(Some(session)) => match card_view::owner_of(&session, &sid_text).await {
+            Ok(owner) if owner.opus == Some(true) => Some(session),
+            _ => return to_python(req).await,
+        },
+        Ok(None) => None,
+        Err(_) => return to_python(req).await,
+    };
+    if peeked.is_some() && sets_going(&sid_text, &key).await.unwrap_or(true) {
+        return to_python(req).await;
+    }
+    let (method, uri, headers) = (
+        req.method().clone(),
+        req.uri().clone(),
+        req.headers().clone(),
+    );
+    let counted = crate::rate_limit::plan(&req);
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    if peeked.is_none() {
+        return card_view::not_found();
+    }
+    match card_view::owned(&p, sid).await {
+        Ok(true) => {}
+        Ok(false) => return card_view::not_found(),
+        Err(e) => return python_api::server_error("chat_history", e),
+    }
+    match reply_of(&p, sid, &sid_text, &key).await {
+        Ok(Some(body)) if !stored_json::unsendable(&body, true) => {
+            python_api::json(StatusCode::OK, &body)
+        }
+        Ok(Some(_)) => {
+            python_api::server_error("chat_history", "the reply cannot be written as JSON")
+        }
+        Ok(None) => {
+            let mut again = Request::new(axum::body::Body::empty());
+            *again.method_mut() = method;
+            *again.uri_mut() = uri;
+            *again.headers_mut() = headers;
+            crate::rate_limit::refund(crate::rate_limit::plan(&again)).await;
+            to_python(again).await
+        }
+        Err(e) => python_api::server_error("chat_history", e),
+    }
+}
+
+/// `engineer_reply` after the session was found: the collected answer, what the reply set going (writing nothing:
+/// anything that writes is Python's, none when so), and the ended turn's card, brief and follow-up.
+async fn reply_of(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    key: &Value,
+) -> R<Option<Value>> {
+    let Some(mut got) = collect(sid, sid_text, key, true).await? else {
+        return Ok(None);
+    };
+    if got.get("status") == Some(&json!("done")) {
+        // `_after_reply`: `_part_again` then `_route_set`, read again after the keep
+        let row = card_rules_rs::port::again_asked(
+            read_dict(sid_text, "part_again.json").await,
+            Some(key.clone()),
+        )?;
+        let row = (!row.is_null()).then_some(row);
+        let due = chat_history_rs::port::again_due(row.clone())?;
+        let again = match due.as_str() {
+            "" => None,
+            "open" => return Ok(None),
+            _ => Some(chat_history_rs::port::again_answer(
+                row.unwrap_or(Value::Null),
+            )?),
+        };
+        // (`_route_set` never raises: an error reads as nothing set)
+        let pending = chat_history_rs::port::pending_of(
+            read_dict(sid_text, "route_set.json").await,
+            Some(key.clone()),
+        )
+        .unwrap_or(Value::Null);
+        if !pending.is_null() {
+            return Ok(None);
+        }
+        got = chat_history_rs::port::with_more(
+            got,
+            chat_history_rs::port::after_reply_of(None, again)?,
+        )?;
+    }
+    if !chat_history_rs::port::reply_ended(got.clone())? {
+        return Ok(Some(stored_json::from_port(got)));
+    }
+    // the ended turn: the conversation read again (`get_for_owner`), its card and brief
+    let held = if card_view::owned(p, sid).await? {
+        card_view::session_of(sid).await?
+    } else {
+        None
+    };
+    let (card, brief, messages) = match &held {
+        None => (None, None, json!([])),
+        Some(session) => {
+            // (`EC.owns` never raises: an owner Rust cannot read is Python's to answer, the keep being once-only)
+            let Ok(owner) = card_view::owner_of(session, sid_text).await else {
+                return Ok(None);
+            };
+            if owner.opus != Some(true) {
+                return Ok(None);
+            }
+            let card = match card_view::current(session, sid_text, &owner).await {
+                Ok(card) => (!card.is_null()).then_some(card),
+                Err(e) => {
+                    eprintln!("chat: the part's card was not read: {e}");
+                    None
+                }
+            };
+            let messages = messages_of(session);
+            let messages = if vocabulary_rs::port::truthy(&messages) {
+                messages
+            } else {
+                json!([])
+            };
+            (card, Some(chat_history_rs::port::opus_brief()?), messages)
+        }
+    };
+    let head = chat_history_rs::port::reply_head(got, brief, card)?;
+    let Some(followup) = followup(sid_text, key, messages).await? else {
+        return Ok(None);
+    };
+    let got = chat_history_rs::port::with_more(head, json!({ "followup": followup }))?;
+    Ok(Some(stored_json::from_port(got)))
+}
+
+/// `engineer_chat.slot`: the key's own reply slot, else the old pointer's.
+async fn slot(sid: &str, key: &Value) -> R<Option<Value>> {
+    let k = key_text(key)?.unwrap_or_default();
+    if k.is_empty() {
+        return Ok(None);
+    }
+    if let Some(own) = read_dict(sid, &format!("reply/{k}.json")).await {
+        return Ok(Some(own));
+    }
+    let row =
+        engineer_state_rs::port::slot_of(key.clone(), None, read_dict(sid, "owed.json").await)?;
+    Ok((!row.is_null()).then_some(row))
+}
+
+/// `engineer_chat.followup`: what became of the run the message was sent during, read lazily in the original's order.
+/// None (Python's) for a run id `uuid.UUID` reads past ASCII.
+async fn followup(sid: &str, key: &Value, messages: Value) -> R<Option<Value>> {
+    let got = slot(sid, key).await?.unwrap_or_else(|| json!({}));
+    let start = chat_history_rs::port::followup_start(got, messages)?;
+    if let Some(answer) = start.get("answer") {
+        return Ok(Some(answer.clone()));
+    }
+    let (note, job) = (
+        start["note"].clone(),
+        start["job"].as_str().unwrap_or_default().to_owned(),
+    );
+    let midrun = |name: String| format!("sessions/{sid}/engineer/midrun/{name}");
+    // `engineer_followup.asked`: never raises
+    let asked = match crate::storage::exists(&midrun(format!("asked/{job}.json"))).await {
+        Ok(true) => crate::storage::get_bytes(&midrun(format!("asked/{job}.json")))
+            .await
+            .ok()
+            .and_then(|raw| stored_json::loads_for_ports(&raw)),
+        _ => None,
+    };
+    let asked = asked.filter(|a| {
+        stored_json::dict(a).is_some_and(|m| m.get("key").is_some_and(vocabulary_rs::port::truthy))
+    });
+    let said = chat_history_rs::port::followup_asked(asked, note)?;
+    if let Some(answer) = said.get("answer") {
+        return Ok(Some(answer.clone()));
+    }
+    // `engineer/record.settled`: a store error is not caught
+    if crate::storage::exists(&midrun(format!("settled/{job}.json"))).await? {
+        return Ok(Some(Value::Null));
+    }
+    let id = match crate::validation::stdlib_uuid(&job) {
+        None => return Ok(None),
+        Some(None) => {
+            return Err(format!(
+                "ValueError: badly formed hexadecimal UUID string: {job:?}"
+            ));
+        }
+        Some(Some(id)) => id,
+    };
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let row =
+        sqlx::query("SELECT status::text AS status, updated_at FROM simulation_jobs WHERE id = $1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await
+            .map_err(|e| e.to_string())?;
+    let Some(row) = row else {
+        return Ok(Some(Value::Null));
+    };
+    let col = |e: sqlx::Error| e.to_string();
+    let status: Option<String> = row.try_get("status").map_err(col)?;
+    let at: Option<chrono::DateTime<chrono::Utc>> = row.try_get("updated_at").map_err(col)?;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "timedelta.total_seconds(): the microseconds as a float"
+    )]
+    let at = at.map(|t| t.timestamp_micros() as f64 / 1e6);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs_f64();
+    chat_history_rs::port::followup_ended(json!(status), at, now).map(Some)
 }

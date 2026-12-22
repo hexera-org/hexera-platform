@@ -13,6 +13,8 @@ from meshpipeline.agents.intake.agent import _extract_reply
 from meshpipeline.api.schemas.chat import AttachmentOut, ChatMessageIn, ChatResponse
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.application.chat_history import (  # noqa: F401 - moved there; every caller reads them here
+    after_reply_of,
+    again_answer,
     again_due,
     history_body,
     history_messages,
@@ -21,6 +23,9 @@ from meshpipeline.application.chat_history import (  # noqa: F401 - moved there;
     opus_brief,
     owed_keys,
     owed_result,
+    reply_ended,
+    reply_head,
+    with_more,
 )
 from meshpipeline.application.chat_history import waits as _waits
 from meshpipeline.application.intake_brief import build_brief
@@ -115,7 +120,7 @@ async def _part_again(session_id, key: str, repo, owner_id: str, organization_id
         await asyncio.to_thread(CR.withdraw, str(session_id))
         row = {**row, "reply": line}
         await asyncio.to_thread(CR.part_again_settled, str(session_id), row, CR.DONE, line)
-    return {"restage": True, **({"then": {"reply": row["reply"], "choices": []}} if row.get("reply") else {})}
+    return again_answer(row)
 
 
 async def _route_set(session_id, key: str, repo, owner_id: str, organization_id: str = "") -> dict | None:
@@ -191,7 +196,7 @@ async def _after_reply(session_id, key: str, repo, owner_id: str, organization_i
     What the poll's answer says of it."""
     again = await _part_again(session_id, key, repo, owner_id, organization_id)
     route = await _route_set(session_id, key, repo, owner_id, organization_id)
-    return {**(route or {}), **(again or {})}
+    return after_reply_of(route, again)
 
 
 async def _stage_open_again(session_id, messages) -> bool:
@@ -698,17 +703,15 @@ async def engineer_reply(session_id: uuid.UUID, key: str, owner_id: str = Depend
         raise HTTPException(404, "Session not found")
     got = await EC.collect(session_id, str(key), session_repo=repo, db_factory=get_db)
     if got.get("status") == "done":
-        got = {**got, **await _after_reply(session_id, str(key), repo, owner_id, organization_id)}
-    if got.get("status") in ("done", "failed", "stopped"):
+        got = with_more(got, await _after_reply(session_id, str(key), repo, owner_id, organization_id))
+    if reply_ended(got):
         async with get_db() as db:
             held = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-        from meshpipeline.contracts.engine_text import without_tool_names
         card = await _live_card(held)
         brief = await _brief(held, owner_id, card)
-        got = {**got, "reply": without_tool_names(got.get("reply") or ""), "brief": brief, "card": card,
-               "awaiting_confirmation": not got.get("restage") and _waits(card),
-               "followup": await EC.followup(session_id, str(key), db_factory=get_db,
-                                             messages=getattr(held, "messages", None) or [])}
+        got = reply_head(got, brief, card)
+        got = with_more(got, {"followup": await EC.followup(session_id, str(key), db_factory=get_db,
+                                                            messages=getattr(held, "messages", None) or [])})
     return got
 
 

@@ -3322,6 +3322,935 @@
 {"fn": "pending_of", "args": [0, "aⅠb Ⅻ"], "ok": null, "post": true}
 {"fn": "pending_of", "args": [0, "a𐐀b 𝐀bc"], "ok": null, "post": true}
 {"fn": "pending_of", "args": [0, "कि ٣٤"], "ok": null, "post": true}
+{"fn": "again_answer", "args": [{}], "ok": {"restage": true}, "post": true}
+{"fn": "again_answer", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "again_answer", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "again_answer", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "again_answer", "args": [0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "again_answer", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "again_answer", "args": [{"a": {"b": "c"}}], "ok": {"restage": true}, "post": true}
+{"fn": "again_answer", "args": [{"a": "b"}], "ok": {"restage": true}, "post": true}
+{"fn": "again_answer", "args": [[]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [{}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [null, []], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{}, {"$undefined": true}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, 0], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [true, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{}, []], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, {"$undefined": true}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [null, {}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, 0], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": ["x", {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, {"$undefined": true}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [true, {"a": "b"}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, null], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [null, {"$undefined": true}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [true, {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, null], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [0, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [[], {"$undefined": true}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [[], 0], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": ["x", "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, {}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [0, {"$undefined": true}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [0, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [true, ["a", 1]], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [true, {}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [null, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], null], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [null, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, []], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [{"$undefined": true}, []], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [[], null], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": ["x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, 0], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [{}, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [0, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [null, null], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{}, 0], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [[], []], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [[], {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [[], ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [[], true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": ["x", 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [0, 0], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [0, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": ["x", null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [null, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [null, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [0, []], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [0, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [true, 0], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [null, 0], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": ["x", true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [[], "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": ["x", {}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [[], {}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, {}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [{}, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [true, null], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [[], {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{}, {}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": ["x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [true, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [0, null], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], true], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": ["x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [true, []], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, null], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": {"b": "c"}}, {}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "after_reply_of", "args": [{"a": "b"}, []], "ok": {"a": "b"}, "post": true}
+{"fn": "after_reply_of", "args": [["a", 1], ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [true, "x"], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [0, {}], "ok": {}, "post": true}
+{"fn": "after_reply_of", "args": [null, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": ["x", {"a": "b"}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": ["X", "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "after_reply_of", "args": [{}, null], "ok": {}, "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "with_more", "args": [true, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [null, []], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, []], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], true], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, null], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, {"a": "b"}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, {"a": "b"}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, {}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "with_more", "args": [null, 0], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, {}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, {}], "ok": {}, "post": true}
+{"fn": "with_more", "args": [null, {"a": {"b": "c"}}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", {"a": "b"}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, {"a": {"b": "c"}}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, 0], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, null], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [null, "x"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], null], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [null, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "with_more", "args": [0, "x"], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, []], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "with_more", "args": [null, ["a", 1]], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, {"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "with_more", "args": [{}, []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [null, true], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], true], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, "x"], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, {}], "ok": {"a": "b"}, "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [null, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, ["a", 1]], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [null, {}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", {}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": "b"}, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, true], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [0, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [{"a": {"b": "c"}}, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [[], null], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [["a", 1], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "with_more", "args": [true, {}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["x", "X"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "with_more", "args": ["X", "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_ended", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "reply_ended", "args": [0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "reply_ended", "args": [{}], "ok": false, "post": true}
+{"fn": "reply_ended", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "reply_ended", "args": [{"a": "b"}], "ok": false, "post": true}
+{"fn": "reply_ended", "args": [{"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "reply_ended", "args": [[]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "reply_ended", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "reply_ended", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "reply_head", "args": [true, {"a": "b"}, []], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"$undefined": true}, "x"], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, [], {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"a": "b"}, {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], "x", []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", {}, {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, {"$undefined": true}, true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, null, {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [[], {"$undefined": true}, {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"a": "b"}, null], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"$undefined": true}, 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", [], {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], 0, {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, {}, {"$undefined": true}], "ok": {"reply": "", "brief": {}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, [], {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": [], "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"$undefined": true}, {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, ["a", 1], {"a": "b"}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [{}, {"a": {"b": "c"}}, {"$undefined": true}], "ok": {"reply": "", "brief": {"a": {"b": "c"}}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{}, {"$undefined": true}, {"$undefined": true}], "ok": {"reply": "", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": ["x", ["a", 1], "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, {"$undefined": true}, {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, [], {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}, {"$undefined": true}], "ok": {"a": {"b": "c"}, "reply": "", "brief": {"a": {"b": "c"}}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [true, {"$undefined": true}, {}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"$undefined": true}, null], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", {"$undefined": true}, true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], ["a", 1], true], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"$undefined": true}, []], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, "x", []], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, {"$undefined": true}, {}], "ok": {"reply": "", "brief": null, "card": {}, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [0, {"a": {"b": "c"}}, "x"], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, ["a", 1], null], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, {"$undefined": true}, {"$undefined": true}], "ok": {"a": {"b": "c"}, "reply": "", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [true, {"$undefined": true}, {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {}, true], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", ["a", 1], []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, 0, {"$undefined": true}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], null, {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"$undefined": true}, []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {}, ["a", 1]], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"a": {"b": "c"}}, {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, true, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, {"a": {"b": "c"}}, {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, true, {"a": "b"}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, null, ["a", 1]], "error": "TypeError: list indices must be integers or slices, not str", "post": true}
+{"fn": "reply_head", "args": ["x", {"$undefined": true}, {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], true, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, 0, 0], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, {"a": "b"}, {"$undefined": true}], "ok": {"reply": "", "brief": {"a": "b"}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [[], [], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"$undefined": true}, {"$undefined": true}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"$undefined": true}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"$undefined": true}, {"a": "b"}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [true, {"$undefined": true}, []], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, {"a": "b"}, {"$undefined": true}], "ok": {"a": {"b": "c"}, "reply": "", "brief": {"a": "b"}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": ["x", [], {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, [], {"$undefined": true}], "ok": {"reply": "", "brief": [], "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, {}, {"$undefined": true}], "ok": {"a": {"b": "c"}, "reply": "", "brief": {}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"$undefined": true}, []], "ok": {"a": "b", "reply": "", "brief": null, "card": [], "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{}, 0, true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, 0, null], "ok": {"a": "b", "reply": "", "brief": 0, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [null, [], {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, 0, []], "ok": {"reply": "", "brief": 0, "card": [], "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": ["x", {"a": "b"}, 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"$undefined": true}, {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", "x", {}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {}, {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"$undefined": true}, {}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], [], {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"a": {"b": "c"}}, {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": {"a": {"b": "c"}}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [true, ["a", 1], {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, true, {"a": "b"}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"a": "b"}, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], null, "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"a": {"b": "c"}}, null], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"$undefined": true}, {}], "ok": {"a": "b", "reply": "", "brief": null, "card": {}, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"a": "b"}, {"a": "b"}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [0, {"$undefined": true}, "x"], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], 0, null], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"$undefined": true}, true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"$undefined": true}, 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, ["a", 1], {"a": "b"}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [[], "x", {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"a": "b"}, true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": [null, "x", ["a", 1]], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"a": "b"}, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, 0, {"$undefined": true}], "ok": {"a": {"b": "c"}, "reply": "", "brief": 0, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"a": {"b": "c"}}, {"a": "b"}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [0, {"$undefined": true}, []], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", ["a", 1], {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, 0, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"$undefined": true}, {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [null, true, {"$undefined": true}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {}, {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": {}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [null, null, {"$undefined": true}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, {"$undefined": true}, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", {"$undefined": true}, ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"a": {"b": "c"}}, ["a", 1]], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], 0, {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", true, null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", null, {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, 0, {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": 0, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, [], ["a", 1]], "error": "TypeError: list indices must be integers or slices, not str", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, ["a", 1], {"a": {"b": "c"}}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": ["x", null, 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, true, []], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", {"a": {"b": "c"}}, null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, "x", true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"a": {"b": "c"}}, {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, true, {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": true, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": ["x", true, true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", "x", "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"a": "b"}, 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, [], "x"], "error": "TypeError: string indices must be integers, not 'str'", "post": true}
+{"fn": "reply_head", "args": [0, "x", {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, 0, {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, [], {"$undefined": true}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, {}, {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"a": "b"}, []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"$undefined": true}, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", {}, []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, ["a", 1], "x"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, null, {"a": "b"}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": ["x", {"a": {"b": "c"}}, []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], 0, 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}, {}], "ok": {"a": {"b": "c"}, "reply": "", "brief": {"a": {"b": "c"}}, "card": {}, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": ["x", {}, null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"$undefined": true}, true], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, {"$undefined": true}, null], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, true, {"a": {"b": "c"}}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, null, ["a", 1]], "error": "TypeError: list indices must be integers or slices, not str", "post": true}
+{"fn": "reply_head", "args": [0, {"a": "b"}, {"a": "b"}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"$undefined": true}, 0], "ok": {"a": "b", "reply": "", "brief": null, "card": 0, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, ["a", 1], {"$undefined": true}], "ok": {"a": "b", "reply": "", "brief": ["a", 1], "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": ["x", {"a": {"b": "c"}}, ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, {"$undefined": true}, {"a": "b"}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"$undefined": true}, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"a": "b"}, ["a", 1]], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, ["a", 1], {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"$undefined": true}, {"a": {"b": "c"}}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {}, {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"$undefined": true}, ["a", 1]], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], "x", {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, {"a": "b"}, {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"$undefined": true}, {"a": {"b": "c"}}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [["a", 1], 0, {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {"$undefined": true}, "x"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, null, {"$undefined": true}], "ok": {"reply": "", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [true, 0, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"$undefined": true}, {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], null, []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, {"$undefined": true}, ["a", 1]], "error": "TypeError: list indices must be integers or slices, not str", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, ["a", 1], true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": ["x", true, {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, true, "x"], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", {}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, [], null], "ok": {"a": {"b": "c"}, "reply": "", "brief": [], "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"$undefined": true}, {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", null, {"a": "b"}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, null, {"$undefined": true}], "ok": {"a": {"b": "c"}, "reply": "", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [true, ["a", 1], {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, {"$undefined": true}, true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": ["x", {"a": {"b": "c"}}, {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, {"a": "b"}, {}], "ok": {"a": {"b": "c"}, "reply": "", "brief": {"a": "b"}, "card": {}, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{}, true, "x"], "error": "TypeError: string indices must be integers, not 'str'", "post": true}
+{"fn": "reply_head", "args": [[], ["a", 1], {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, null, {"a": "b"}], "error": "KeyError: 'kind'", "post": true}
+{"fn": "reply_head", "args": [true, {"a": {"b": "c"}}, {}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, 0, {"a": "b"}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, "x", {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, "x", {"$undefined": true}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, 0, {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [null, {}, {"$undefined": true}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, null, ["a", 1]], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"a": {"b": "c"}}, {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], null, "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, 0, "x"], "error": "TypeError: string indices must be integers, not 'str'", "post": true}
+{"fn": "reply_head", "args": [null, {"a": "b"}, {"$undefined": true}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, [], true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": ["x", "x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [true, "x", "x"], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": {"b": "c"}}, true, {"$undefined": true}], "ok": {"a": {"b": "c"}, "reply": "", "brief": true, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [[], ["a", 1], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, "x", 0], "ok": {"reply": "", "brief": "x", "card": 0, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{}, {}, true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "reply_head", "args": [{}, ["a", 1], []], "ok": {"reply": "", "brief": ["a", 1], "card": [], "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [null, {"a": {"b": "c"}}, 0], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", {"$undefined": true}, "x"], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], [], {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{"a": "b"}, {"a": {"b": "c"}}, null], "ok": {"a": "b", "reply": "", "brief": {"a": {"b": "c"}}, "card": null, "awaiting_confirmation": false}, "post": true}
+{"fn": "reply_head", "args": [{}, {"a": "b"}, "x"], "error": "TypeError: string indices must be integers, not 'str'", "post": true}
+{"fn": "reply_head", "args": [0, null, {"$undefined": true}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"a": {"b": "c"}}, {"$undefined": true}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"$undefined": true}, "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"$undefined": true}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [0, {"$undefined": true}, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": ["x", "x", {"$undefined": true}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [[], {"$undefined": true}, ["a", 1]], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [["a", 1], {"a": "b"}, {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "reply_head", "args": [{}, {"$undefined": true}, "x"], "error": "TypeError: string indices must be integers, not 'str'", "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"a": "b"}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [0, 0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": ["x", 0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, {"a": "b"}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, []], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [["a", 1], {}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [0, {"a": {"b": "c"}}], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": ["x", {"a": {"b": "c"}}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [[], ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{}, true], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, 0], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [true, true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, "x"], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [true, {}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [true, ["a", 1]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [["a", 1], {"a": "b"}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, true], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [0, null], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [[], 0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, {}], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [true, 0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [true, {"a": {"b": "c"}}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": ["x", ["a", 1]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [true, {"a": "b"}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{}, {}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{}, {"a": {"b": "c"}}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [null, {"a": {"b": "c"}}], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [true, "x"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, ["a", 1]], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [0, true], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, ["a", 1]], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": ["x", []], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, "x"], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [0, {}], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [0, ["a", 1]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [true, []], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{}, []], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{}, "x"], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, 0], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [0, []], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [[], []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [true, null], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [["a", 1], null], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [["a", 1], ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [["a", 1], 0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": ["x", {}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, true], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": ["x", true], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [[], "x"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [0, "x"], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [[], null], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": ["x", "X"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{}, {"a": "b"}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [[], true], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{}, null], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [[], {"a": {"b": "c"}}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": ["x", null], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [0, {"a": "b"}], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, ["a", 1]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, null], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": ["x", "x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"a": {"b": "c"}}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [["a", 1], true], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, "x"], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{}, 0], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, {}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{}, ["a", 1]], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [["a", 1], "x"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, 0], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [[], {"a": "b"}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [["a", 1], {"a": {"b": "c"}}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [["a", 1], []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, []], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [[], {}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [null, {"a": "b"}], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, null], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": {"b": "c"}}, true], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, []], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": ["x", {"a": "b"}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": ["X", "x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"extra": {"keep": "v1"}}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"extra": {"keep": "v1"}, "value": null}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"extra": {"keep": "v1"}, "value": false}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, {"extra": {"keep": "v1"}, "value": 0}], "ok": {"answer": null}, "post": true}
+{"fn": "followup_start", "args": [{"a": "b"}, [3, 1, 2]], "ok": {"answer": null}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "emoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "hello world"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "trailing."], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "é"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "hello"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "ab"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "helloΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ünïcödéab"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "  padded  "], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a.b.c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "İstanbul"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "key_name-1"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "a"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "{name} has {count} items"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "key_name-1Hello World"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": ["x", "日本語のテキスト"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "a.b.c{name} has {count} items"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [0, "﻿bom"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "tab\tseparatedab"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "  padded  "], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ns:key.path./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "😀"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "key_name-1key_name-1"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "a.b.c{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "ns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": ["x", ""], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{}, "a..b"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "{name} has {count} itemsns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "HELLO"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "hello world"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, ".leading"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "日本語のテキスト"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "a:b:c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "😀ΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, ".leading"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [[], "ΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "ab"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "  padded  key_name-1"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "日本語のテキスト  padded  "], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "trailing."], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "ünïcödé"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "abcabc"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, ".leading"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, ""], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], ""], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a..b"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, ":"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "hello world"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "hello worldünïcödé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "ns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "line1\nline2"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "ns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a:b:cΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "İstanbul{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "key_name-1ns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "line1\nline2Hello World"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "abc"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "key_name-1.leading"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [[], "{name} has {count} items.leading"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "﻿bom"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "Hello Worldkey_name-1"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "abns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "key_name-1"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "😀a..b"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "trailing."], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ab"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "😀"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "ünïcödé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "./x/**/*.json﻿bom"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [true, "a..b"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": ["x", "a😀b😀c"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "tab\tseparated"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "src/a/b.ts"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "src/a/b.tsemoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "src/a/b.ts"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "İstanbul"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, ":"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "😀line1\nline2"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "abΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "abca"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "src/a/b.ts"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "İstanbul"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "straßehello world"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "hello"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "a"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, ".leadinga"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "﻿bom:"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "a..b"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "ab"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "abc"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "trailing."], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a😀b😀c😀"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "{name} has {count} itemsHELLO"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": ["x", "日本語のテキストkey_name-1"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ΣΊΣΥΦΟΣa"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, ".leadingab"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "tab\tseparated"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ünïcödésrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "﻿bom"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "hello"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": ["x", "straßetrailing."], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "tab\tseparated{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, ":ΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": ["x", "{name} has {count} items"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "helloa😀b😀c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": ["x", "a:b:c"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ünïcödé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "ünïcödé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "a:b:c:"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "aé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "a😀b😀c"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": ["x", "x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [null, "tab\tseparated"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "ünïcödé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ünïcödé./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "a.b.ca😀b😀c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "hello{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "  padded  straße"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "é./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], ""], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{}, "a😀b😀c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a.b.chello"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, ":"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "a.b.c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "tab\tseparatedtab\tseparated"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "hello worldHello World"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "a.b.cline1\nline2"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "aΣΊΣΥΦΟΣ"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [[], "line1\nline2"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "emoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "a😀b😀c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": ["x", "hello world"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "Hello World"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "😀"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "line1\nline2"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [true, "a:b:c"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "line1\nline2"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "straße"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "a.b.c"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "./x/**/*.json"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{}, "a😀b😀cünïcödé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "tab\tseparatedé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "﻿bom"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], ".leading"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "straße"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "emoji 👍🏽 mixHELLO"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "straße"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": ["x", "Hello Worldline1\nline2"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{}, "key_name-1"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "trailing."], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ab.leading"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "a😀b😀c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "é"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "line1\nline2"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a:b:c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ΣΊΣΥΦΟΣa:b:c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "İstanbul﻿bom"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "key_name-1:"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "hello worldHELLO"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "hello world"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "hello"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a😀b😀c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "line1\nline2a:b:c"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [true, "Hello World"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "key_name-1.leading"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "HELLO"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": "b"}, "Hello Worldünïcödé"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [["a", 1], "é"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [0, "a..b"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "a.b.ca😀b😀c"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, ":Hello World"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, ":HELLO"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "😀"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [{}, "helloΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "key_name-1"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{}, "a"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "tab\tseparated"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "./x/**/*.jsonns:key.path"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ΣΊΣΥΦΟΣHELLO"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "line1\nline2é"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "HELLO"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": ["x", "src/a/b.ts"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [0, "::"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"a": {"b": "c"}}, "日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [true, "Hello Worlda.b.c"], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "followup_asked", "args": [null, "  padded  .leading"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "é"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [[], "src/a/b.ts"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [null, "emoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "emoji 👍🏽 mixHello World"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [0, "src/a/b.ts"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "héllo wörld"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "👍🏽 thumbs"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "日本語"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "straße"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "ılık ırmak"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "👨‍👩‍👧 family"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a b"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a😀b"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a²b x½ y①"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "aⅠb Ⅻ"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "a𐐀b 𝐀bc"], "ok": {}, "post": true}
+{"fn": "followup_asked", "args": [{"$undefined": true}, "कि ٣٤"], "ok": {}, "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 2.0, 2147483648.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [0, 1000.0, 0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, {"$num": "-0"}, 2.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [null, 9007199254740992.0, -1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 2.0, 10], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [true, 3.0, {"$num": "-0"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 42.0, 1000.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$num": "-0"}, 1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$undefined": true}, {"$num": "-Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$num": "NaN"}, {"$num": "Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, {"$undefined": true}, 2147483648.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, 10.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, 9007199254740992.0, 1000000], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$undefined": true}, 0.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$num": "NaN"}, {"$num": "-Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], -1.0, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$undefined": true}, 9007199254740992.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, {"$undefined": true}, -1.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$num": "NaN"}, {"$num": "-0"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$undefined": true}, 0.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", 9007199254740992.0, 10], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, -2.5, 0.5], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], 9007199254740992.0, -2.5], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, {"$num": "-0"}, 9007199254740992.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$undefined": true}, 2147483648.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, 1.0, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 1000000.0, 0.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, 42.0, -1], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, {"$num": "NaN"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 3.0, 1000000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, 2147483648.0, 10.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, 1.0, 10], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], -2.5, 1.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [null, 1000000.0, 10.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 1000000.0, 0.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$undefined": true}, 2], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, 1000.0, {"$num": "-Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, 2147483648.0, 2.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$undefined": true}, 100.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, 1000.0, 0.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, 3.0, 2.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, 1000000.0, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, 100.0, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": ["x", 0.0, 2147483648.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, 10.0, 10.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, 100.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [[], -2.5, 1], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 2147483648.0, 42.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 1.0, 1000000.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [true, -1.0, 2.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 10.0, 3], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{}, -1.0, 10.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [0, -2.5, -1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$undefined": true}, {"$num": "-Infinity"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], {"$num": "-Infinity"}, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [[], 0.0, -2.5], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, 1000000.0, 0.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, 1000000.0, 10.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 0.5, -2.5], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$num": "-0"}, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, {"$num": "NaN"}, 100.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, {"$num": "Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, {"$num": "NaN"}, 10], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, -2.5, 0.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": ["x", 9007199254740992.0, 9007199254740992.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, 3.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", 2147483648.0, 0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 9007199254740992.0, {"$num": "-0"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [0, 1000000.0, 9007199254740992.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$num": "-0"}, 2.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [0, 0.5, 1000], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 3.0, 1000.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 1.0, 2.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, 1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], 42.0, 42], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{}, 10.0, 0.5], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$undefined": true}, 9007199254740992.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 1000000.0, 1.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, {"$num": "-Infinity"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$num": "Infinity"}, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, 10.0, 2147483648.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, 2.0, 0.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 2147483648.0, 10], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$num": "-0"}, 100.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$num": "-0"}, 2.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, 3.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [[], 1000000.0, 10], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$num": "-Infinity"}, 0.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, 3.0, 1000000.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$undefined": true}, 1000000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, 100], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", 10.0, 1000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", 1.0, 1000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$undefined": true}, {"$num": "-0"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], 1000.0, 1000], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [null, 2147483648.0, 100.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 1.0, -2.5], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, {"$undefined": true}, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$undefined": true}, 42], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, 2.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$num": "-0"}, -1.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$num": "-0"}, -1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 1000.0, 0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": ["x", 0.5, 0.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], -2.5, 2147483648.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$undefined": true}, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, 42], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [true, 2.0, 9007199254740992.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", 10.0, {"$num": "NaN"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, 100.0, 1000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, 10.0, 3], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 100.0, 1000000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$undefined": true}, 0.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, 1000.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$num": "NaN"}, 9007199254740992.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], 9007199254740992.0, 2.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, 2.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, 0.5, 2.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [0, 1000.0, 1000000], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], 1.0, {"$num": "-Infinity"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, -1.0, -1.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 1000000.0, 2.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 0.0, {"$num": "-0"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [true, -2.5, 0.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, 0.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 0.5, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$num": "-Infinity"}, 0.5], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, -2.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, 1000000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, -1.0, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, -2.5, 42], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, 0.5], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [0, 2.0, 3.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], 100.0, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$undefined": true}, 2], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 1.0, 100.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, {"$undefined": true}, 1000000.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 2.0, 3.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, {"$undefined": true}, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, 9007199254740992.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [true, 3.0, 0.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, 1.0, {"$num": "-0"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, {"$num": "NaN"}, 0.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], 100.0, 1.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [null, 3.0, 100.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 0.0, 0.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$num": "Infinity"}, {"$num": "Infinity"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 2.0, 2.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [[], {"$num": "-Infinity"}, 1.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{}, 42.0, 10.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": ["x", -2.5, -2.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", -2.5, 100.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 2.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$undefined": true}, 0.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], 2.0, {"$num": "-0"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$undefined": true}, {"$num": "NaN"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, -2.5, 1.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, -2.5], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], 10.0, {"$num": "-Infinity"}], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, 3.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": ["x", 2147483648.0, {"$num": "-Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", {"$num": "-Infinity"}, 2147483648.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, {"$undefined": true}, 42], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, 42.0, {"$num": "NaN"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, -1.0, {"$num": "NaN"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, 1.0, -2.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 2147483648], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, 1.0, {"$num": "-Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 100.0, 2147483648.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 1000.0, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, -2.5, {"$num": "-Infinity"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [[], {"$undefined": true}, 100.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": {"b": "c"}}, 10.0, -1.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [0, 100.0, 1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, 2147483648.0, 1], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [true, 0.5, {"$num": "-0"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": ["x", 0.5, 3.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 9007199254740992.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [true, -1.0, -1], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$undefined": true}, 2.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, 10.0, 2.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, 1000000.0, 1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$num": "-Infinity"}, -2.5], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{}, 1000.0, -1.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], 9007199254740992.0, 1.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [null, 2147483648.0, {"$num": "NaN"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], {"$undefined": true}, 2147483648], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, {"$num": "Infinity"}, 42.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[], 0.0, 1000.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [true, 100.0, 0.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [null, -2.5, 1000000], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [["a", 1], -1.0, 10.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [true, 0.5, 1.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"a": "b"}, -1.0, {"$num": "-Infinity"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [null, 2147483648.0, {"$num": "-0"}], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, {"$undefined": true}, 42.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, {"$undefined": true}, 42.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"extra": {"keep": "v1"}}, {"$undefined": true}, 42.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"extra": {"keep": "v1"}, "value": null}, {"$undefined": true}, 42], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"extra": {"keep": "v1"}, "value": false}, {"$undefined": true}, 42.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [{"extra": {"keep": "v1"}, "value": 0}, {"$undefined": true}, 42.0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [[3, 1, 2], {"$undefined": true}, 42.0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "followup_ended", "args": [{}, {"$undefined": true}, 42], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "followup_ended", "args": [0, -7.5, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 0.1, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 0.30000000000000004, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 1e+21, 42], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 1e-07, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 5e-324, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 1.7976931348623157e+308, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, 9007199254740992.0, 42], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$num": "-0"}, 42.0], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, -7.5], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 0.1], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 0.30000000000000004], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 1e+21], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 1e-07], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 5e-324], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, 1.7976931348623157e+308], "ok": "waiting", "post": true}
+{"fn": "followup_ended", "args": [0, {"$undefined": true}, {"$num": "-0"}], "ok": "waiting", "post": true}
 {"fn": "waits", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":1,"file":"rust/chat-history-rs/inputs.jsonl"}}
 {"fn": "waits", "args": [{}], "ok": false, "post": true,"from":{"source":"inputs","line":2,"file":"rust/chat-history-rs/inputs.jsonl"}}
 {"fn": "waits", "args": [{"kind": "plan", "can_approve": true, "title": "Plan: 2 mm tets", "rows": [["Size", "2 mm"]]}], "ok": true, "post": true,"from":{"source":"inputs","line":3,"file":"rust/chat-history-rs/inputs.jsonl"}}
@@ -3663,6 +4592,146 @@
 {"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": {"$utf16": [72, 105, 32, 55357]}, "analysis": "fea", "opus": true, "at": 1766400500.0}, null], "ok": null, "post": true,"from":{"source":"inputs","line":339,"file":"rust/chat-history-rs/inputs.jsonl"}}
 {"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}], "ok": {"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": {"$float": "1766400500.0"}}, "post": true,"from":{"source":"inputs","line":340,"file":"rust/chat-history-rs/inputs.jsonl"}}
 {"fn": "pending_of", "args": [{"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}], "kwargs": {"key": "t-5d1c2e"}, "ok": {"key": "t-5d1c2e", "state": "asked", "analysis": "fea", "opus": true, "at": {"$float": "1766400500.0"}}, "post": true,"from":{"source":"inputs","line":341,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"key": "t-5d1c2e", "state": "done", "said": "actually it is CFD", "analysis": "cfd_external", "why": "the user said it is for airflow", "reply": "The part check is open again beside the chat: confirm the openings for the flow there."}], "ok": {"restage": true, "then": {"reply": "The part check is open again beside the chat: confirm the openings for the flow there.", "choices": []}}, "post": true,"from":{"source":"inputs","line":342,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"key": "t-5d1c2e", "state": "done", "said": "actually it is CFD", "analysis": "cfd_external"}], "ok": {"restage": true}, "post": true,"from":{"source":"inputs","line":343,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"key": "t-5d1c2e", "state": "done", "reply": ""}], "ok": {"restage": true}, "post": true,"from":{"source":"inputs","line":344,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"key": "t-5d1c2e", "state": "asked", "reply": null}], "ok": {"restage": true}, "post": true,"from":{"source":"inputs","line":345,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"key": "t-5d1c2e", "state": "done", "reply": {"$utf16": [79, 112, 101, 110, 32, 55357]}}], "ok": {"restage": true, "then": {"reply": {"$utf16": [79, 112, 101, 110, 32, 55357]}, "choices": []}}, "post": true,"from":{"source":"inputs","line":346,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"state": "done", "reply": 5}], "ok": {"restage": true, "then": {"reply": 5, "choices": []}}, "post": true,"from":{"source":"inputs","line":347,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"state": "done", "reply": ["The part check is open again."]}], "ok": {"restage": true, "then": {"reply": ["The part check is open again."], "choices": []}}, "post": true,"from":{"source":"inputs","line":348,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{}], "ok": {"restage": true}, "post": true,"from":{"source":"inputs","line":349,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [[1, 2]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":350,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": ["done"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":351,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":352,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"$dict": [[1, "x"], ["reply", "Open again."]]}], "ok": {"restage": true, "then": {"reply": "Open again.", "choices": []}}, "post": true,"from":{"source":"inputs","line":353,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "again_answer", "args": [{"$object": {"$tuple": 1, "reply": "Open again."}}], "ok": {"restage": true, "then": {"reply": "Open again.", "choices": []}}, "post": true,"from":{"source":"inputs","line":354,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [null, null], "ok": {}, "post": true,"from":{"source":"inputs","line":355,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [{}, null], "ok": {}, "post": true,"from":{"source":"inputs","line":356,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [{"restage": true}, null], "ok": {"restage": true}, "post": true,"from":{"source":"inputs","line":357,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [null, {"restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}}], "ok": {"restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}}, "post": true,"from":{"source":"inputs","line":358,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [{"restage": true}, {"restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}}], "ok": {"restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}}, "post": true,"from":{"source":"inputs","line":359,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [{"then": {"reply": "Route set: internal flow.", "choices": []}, "restage": false}, {"restage": true}], "ok": {"then": {"reply": "Route set: internal flow.", "choices": []}, "restage": true}, "post": true,"from":{"source":"inputs","line":360,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [{}, {}], "ok": {}, "post": true,"from":{"source":"inputs","line":361,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [[1], null], "error": "TypeError: 'list' object is not a mapping", "post": true,"from":{"source":"inputs","line":362,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": ["route", null], "error": "TypeError: 'str' object is not a mapping", "post": true,"from":{"source":"inputs","line":363,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [0, ""], "ok": {}, "post": true,"from":{"source":"inputs","line":364,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [null, [1, 2]], "error": "TypeError: 'list' object is not a mapping", "post": true,"from":{"source":"inputs","line":365,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [{"$dict": [[1, "a"], ["restage", true]]}, {"restage": false}], "ok": {"$dict": [[1, "a"], ["restage", false]]}, "post": true,"from":{"source":"inputs","line":366,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "after_reply_of", "args": [{"restage": {"$utf16": [55357]}}, null], "ok": {"restage": {"$utf16": [55357]}}, "post": true,"from":{"source":"inputs","line":367,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done", "reply": "Here is the plan: 2 mm tets on the whole part.", "plan": "2 mm tets", "steps": [], "cards": [], "answered": null}, {"restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}}], "ok": {"status": "done", "reply": "Here is the plan: 2 mm tets on the whole part.", "plan": "2 mm tets", "steps": [], "cards": [], "answered": null, "restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}}, "post": true,"from":{"source":"inputs","line":368,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done", "reply": "Here is the plan.", "plan": "", "followup": null, "brief": null}, {"followup": "waiting"}], "ok": {"status": "done", "reply": "Here is the plan.", "plan": "", "followup": "waiting", "brief": null}, "post": true,"from":{"source":"inputs","line":369,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "failed", "reply": "Opus could not answer that just now."}, {}], "ok": {"status": "failed", "reply": "Opus could not answer that just now."}, "post": true,"from":{"source":"inputs","line":370,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{}, {"followup": {"line": "Here's the mesh. Now making the change…", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "change_of": null}}], "ok": {"followup": {"line": "Here's the mesh. Now making the change…", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "change_of": null}}, "post": true,"from":{"source":"inputs","line":371,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [null, {}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true,"from":{"source":"inputs","line":372,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done"}, 3], "error": "TypeError: 'int' object is not a mapping", "post": true,"from":{"source":"inputs","line":373,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [[["status", "done"]], {}], "error": "TypeError: 'list' object is not a mapping", "post": true,"from":{"source":"inputs","line":374,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done", "reply": {"$utf16": [72, 105, 55357]}}, {"followup": null}], "ok": {"status": "done", "reply": {"$utf16": [72, 105, 55357]}, "followup": null}, "post": true,"from":{"source":"inputs","line":375,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"$dict": [[2, "two"], ["status", "done"]]}, {"status": "failed"}], "ok": {"$dict": [[2, "two"], ["status", "failed"]]}, "post": true,"from":{"source":"inputs","line":376,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": "done", "reply": "Here is the plan."}], "ok": true, "post": true,"from":{"source":"inputs","line":377,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": "failed", "reply": "Opus could not answer that just now."}], "ok": true, "post": true,"from":{"source":"inputs","line":378,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": "stopped", "reply": "Stopped.", "stopped": true}], "ok": true, "post": true,"from":{"source":"inputs","line":379,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": "queued"}], "ok": false, "post": true,"from":{"source":"inputs","line":380,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": "thinking", "doing": "Reading the part's faces"}], "ok": false, "post": true,"from":{"source":"inputs","line":381,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": "gone"}], "ok": false, "post": true,"from":{"source":"inputs","line":382,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{}], "ok": false, "post": true,"from":{"source":"inputs","line":383,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": null}], "ok": false, "post": true,"from":{"source":"inputs","line":384,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": 1}], "ok": false, "post": true,"from":{"source":"inputs","line":385,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": "Done"}], "ok": false, "post": true,"from":{"source":"inputs","line":386,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": ["done"]}], "ok": false, "post": true,"from":{"source":"inputs","line":387,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [[1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":388,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":389,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_ended", "args": [{"status": {"$utf16": [100, 111, 110, 101, 55357]}}], "ok": false, "post": true,"from":{"source":"inputs","line":390,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "I'd mesh this with snappyHexMesh. cfMesh would also work.", "plan": "a snapped cube mesh at 2 mm", "steps": [], "cards": [], "answered": null}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": true, "title": "Plan: 2 mm snapped cube mesh", "rows": [["Size", "2 mm"]]}], "ok": {"status": "done", "reply": "I'd mesh this with a snapped cube mesh. An even-layer cube mesh would also work.", "plan": "a snapped cube mesh at 2 mm", "steps": [], "cards": [], "answered": null, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 2 mm snapped cube mesh", "rows": [["Size", "2 mm"]]}, "awaiting_confirmation": true}, "post": true,"from":{"source":"inputs","line":391,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "the cfMesh layers grow from the inlet; Netgen's tets fill the rest.", "plan": "", "restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": true}], "ok": {"status": "done", "reply": "the even-layer cube mesh layers grow from the inlet; the tetrahedral mesh with wall layers's tets fill the rest.", "plan": "", "restage": true, "then": {"reply": "The part check is open again beside the chat.", "choices": []}, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": true}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":392,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "failed", "reply": "Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it stands.", "plan": ""}, {"mesh_plan": {"engineer": true}}, null], "ok": {"status": "failed", "reply": "Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it stands.", "plan": "", "brief": {"mesh_plan": {"engineer": true}}, "card": null, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":393,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "stopped", "reply": "Stopped.", "plan": "", "stopped": true}, null, {}], "ok": {"status": "stopped", "reply": "Stopped.", "plan": "", "stopped": true, "brief": null, "card": {}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":394,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "Here is the plan.", "plan": "2 mm tets"}, {"mesh_plan": {"engineer": true}}, {"kind": "plan"}], "error": "KeyError: 'can_approve'", "post": true,"from":{"source":"inputs","line":395,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "Here is the plan.", "plan": "2 mm tets", "restage": true}, {"mesh_plan": {"engineer": true}}, {"kind": "plan"}], "ok": {"status": "done", "reply": "Here is the plan.", "plan": "2 mm tets", "restage": true, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan"}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":396,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "Here is the plan.", "restage": false}, null, {"kind": "repair", "can_approve": true}], "ok": {"status": "done", "reply": "Here is the plan.", "restage": false, "brief": null, "card": {"kind": "repair", "can_approve": true}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":397,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "Here is the plan.", "restage": 0}, null, {"kind": "plan", "can_approve": 0}], "ok": {"status": "done", "reply": "Here is the plan.", "restage": 0, "brief": null, "card": {"kind": "plan", "can_approve": 0}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":398,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": null, "brief": "old", "card": "old", "awaiting_confirmation": true, "followup": null}, null, null], "ok": {"status": "done", "reply": "", "brief": null, "card": null, "awaiting_confirmation": false, "followup": null}, "post": true,"from":{"source":"inputs","line":399,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": 5}, null, null], "ok": {"status": "done", "reply": "5", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":400,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": ["snappyHexMesh", 2]}, null, null], "ok": {"status": "done", "reply": "['a snapped cube mesh', 2]", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":401,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": {"$utf16": [85, 115, 101, 32, 115, 110, 97, 112, 112, 121, 72, 101, 120, 77, 101, 115, 104, 32, 55357, 46]}}, null, null], "ok": {"status": "done", "reply": {"$utf16": [85, 115, 101, 32, 97, 32, 115, 110, 97, 112, 112, 101, 100, 32, 99, 117, 98, 101, 32, 109, 101, 115, 104, 32, 55357, 46]}, "brief": null, "card": null, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":402,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": [{"$utf16": [55357]}]}, null, null], "ok": {"status": "done", "reply": "['\\ud83d']", "brief": null, "card": null, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":403,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done"}, null, [1]], "error": "TypeError: list indices must be integers or slices, not str", "post": true,"from":{"source":"inputs","line":404,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done"}, null, "plan"], "error": "TypeError: string indices must be integers, not 'str'", "post": true,"from":{"source":"inputs","line":405,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [null, null, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true,"from":{"source":"inputs","line":406,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [[1], null, null], "error": "TypeError: 'list' object is not a mapping", "post": true,"from":{"source":"inputs","line":407,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"$dict": [[1, "one"], ["reply", "with cfMesh"]]}, null, null], "ok": {"$dict": [[1, "one"], ["reply", "with an even-layer cube mesh"], ["brief", null], ["card", null], ["awaiting_confirmation", false]]}, "post": true,"from":{"source":"inputs","line":408,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{}, []], "ok": {"answer": null}, "post": true,"from":{"source":"inputs","line":409,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"key": "t-5d1c2e", "status": "thinking", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b"}, []], "ok": {"answer": "waiting"}, "post": true,"from":{"source":"inputs","line":410,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"key": "t-5d1c2e", "status": "queued", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m7"}, []], "ok": {"answer": "waiting"}, "post": true,"from":{"source":"inputs","line":411,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"key": "t-5d1c2e", "status": "done", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b"}, []], "ok": {"answer": null}, "post": true,"from":{"source":"inputs","line":412,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"key": "t-5d1c2e", "status": "done", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m7"}, []], "ok": {"note": "m7", "job": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b"}, "post": true,"from":{"source":"inputs","line":413,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"key": "t-5d1c2e", "status": "done", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m7"}, [{"role": "user", "content": "make the inlet finer"}, {"role": "assistant", "content": "Here's the mesh. Now making the change…", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m7"]}]], "ok": {"answer": {"line": "Here's the mesh. Now making the change…", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b"}}, "post": true,"from":{"source":"inputs","line":414,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"key": "t-5d1c2e", "status": "failed", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m8"}, [{"role": "assistant", "content": "Your note was read into this run.", "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m7"]}]], "ok": {"note": "m8", "job": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b"}, "post": true,"from":{"source":"inputs","line":415,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "stopped", "job_id": 7, "note": 5}, [{"role": "assistant", "content": "Done.", "followup_of": "7", "followup": [5]}]], "ok": {"answer": {"line": "Done.", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":416,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": null, "job_id": "j-1", "note": "m7"}, null], "ok": {"note": "m7", "job": "j-1"}, "post": true,"from":{"source":"inputs","line":417,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "done", "job_id": "j-1", "note": "m7"}, 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":418,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "done", "job_id": "j-1", "note": "m7"}, ["not a message", 3, {"role": "assistant"}]], "ok": {"note": "m7", "job": "j-1"}, "post": true,"from":{"source":"inputs","line":419,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "done", "job_id": "j-1", "note": {"$utf16": [109, 55357]}}, [{"role": "assistant", "content": {"$utf16": [72, 105, 55357]}, "followup_of": "j-1", "followup": [{"$utf16": [109, 55357]}]}]], "ok": {"answer": {"line": {"$utf16": [72, 105, 55357]}, "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":420,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "done", "job_id": "j-1", "note": {"$utf16": [109, 55357]}}, []], "ok": {"note": {"$utf16": [109, 55357]}, "job": "j-1"}, "post": true,"from":{"source":"inputs","line":421,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "done", "job_id": "", "note": "m7"}, []], "ok": {"answer": null}, "post": true,"from":{"source":"inputs","line":422,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": ["thinking"], "job_id": "j-1", "note": "m7"}, []], "ok": {"note": "m7", "job": "j-1"}, "post": true,"from":{"source":"inputs","line":423,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [[1], []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":424,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [null, []], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":425,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [null, "m7"], "ok": {}, "post": true,"from":{"source":"inputs","line":426,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c", "notes": ["m7", "m8"]}, "m7"], "ok": {"answer": {"line": "", "reply_key": "t-9a8b7c", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":427,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c", "notes": ["m8"]}, "m7"], "ok": {}, "post": true,"from":{"source":"inputs","line":428,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c", "notes": [7]}, "7"], "ok": {"answer": {"line": "", "reply_key": "t-9a8b7c", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":429,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c", "notes": null}, "m7"], "ok": {}, "post": true,"from":{"source":"inputs","line":430,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c"}, "m7"], "ok": {}, "post": true,"from":{"source":"inputs","line":431,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c", "notes": "m7"}, "m"], "ok": {"answer": {"line": "", "reply_key": "t-9a8b7c", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":432,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": 5, "notes": ["m7"]}, "m7"], "ok": {"answer": {"line": "", "reply_key": "5", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":433,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"notes": ["m7"]}, "m7"], "error": "KeyError: 'key'", "post": true,"from":{"source":"inputs","line":434,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"notes": ["m8"]}, "m7"], "ok": {}, "post": true,"from":{"source":"inputs","line":435,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{}, "m7"], "ok": {}, "post": true,"from":{"source":"inputs","line":436,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [[1], "m7"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":437,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c", "notes": 5}, "m7"], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":438,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-9a8b7c", "notes": ["m7"]}, 7], "ok": {}, "post": true,"from":{"source":"inputs","line":439,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": {"$utf16": [116, 55357]}, "notes": [{"$utf16": [109, 55357]}]}, {"$utf16": [109, 55357]}], "ok": {"answer": {"line": "", "reply_key": {"$utf16": [116, 55357]}, "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":440,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-1", "notes": [null, true, 1.5]}, "None"], "ok": {"answer": {"line": "", "reply_key": "t-1", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":441,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_asked", "args": [{"key": "t-1", "notes": {"m7": 1}}, "m7"], "ok": {"answer": {"line": "", "reply_key": "t-1", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":442,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["succeeded", 1766400000.25, 1766401000.5], "ok": null, "post": true,"from":{"source":"inputs","line":443,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["succeeded", 1766400000.25, 1766400899.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":444,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["failed", 1766400000.0, 1766400900.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":445,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["failed", 1766400000.0, 1766400900.0001], "ok": null, "post": true,"from":{"source":"inputs","line":446,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["cancelled", 1766400000.0, 1766409000.0], "ok": null, "post": true,"from":{"source":"inputs","line":447,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["cancelled", null, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":448,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["running", 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":449,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["pending_review", 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":450,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["queued", null, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":451,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["Succeeded", 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":452,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": [null, 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":453,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": [1, 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":454,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": [["succeeded"], 1766400000.0, 1766409000.0], "error": "TypeError: unhashable type: 'list'", "post": true,"from":{"source":"inputs","line":455,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": [{"status": "succeeded"}, 1766400000.0, 1766409000.0], "error": "TypeError: unhashable type: 'dict'", "post": true,"from":{"source":"inputs","line":456,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": [{"$set": ["succeeded"]}, 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":457,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": [{"$tuple": ["succeeded"]}, 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":458,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": [{"$utf16": [115, 55357]}, 1766400000.0, 1766409000.0], "ok": "waiting", "post": true,"from":{"source":"inputs","line":459,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_ended", "args": ["succeeded", 1766409000, 1766400000], "ok": "waiting", "post": true,"from":{"source":"inputs","line":460,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "I would fill this bracket with TetGen at 3 mm; Gmsh can follow if the fillets need it.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "done", "reply": "I would fill this bracket with the tetrahedral fill at 3 mm; a tetrahedral or shell mesh can follow if the fillets need it.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": true}, "post": true,"from":{"source":"inputs","line":461,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "failed", "reply": "snappy handles the outer air well, and the cartesianMesh layers keep the walls tidy.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "restage": true}, null, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "failed", "reply": "A snapped cube mesh handles the outer air well, and the even-layer cube mesh layers keep the walls tidy.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "restage": true, "brief": null, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":462,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "stopped", "reply": "fTetWild's repair is what makes this STEP mesh at all. Then MMG refines the inlet.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "corrected": true}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": false}], "ok": {"status": "stopped", "reply": "The last-resort fill's repair is what makes this STEP mesh at all. Then the mesh improvement refines the inlet.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "corrected": true, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": false}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":463,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "The plan:\n- VMTK for the vessel centreline\n- Netgen for the solid\nPress Proceed when ready.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null}, null, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "done", "reply": "The plan:\n- a tube mesh for the vessel centreline\n- a tetrahedral mesh with wall layers for the solid\nPress Proceed when ready.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "brief": null, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": true}, "post": true,"from":{"source":"inputs","line":464,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "failed", "reply": "Use the Snap-grid route here (the splitMeshRegions step splits the fluid from the solid).", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "failed", "reply": "Use the cube mesh, one per part route here (the region split step splits the fluid from the solid).", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": true}, "post": true,"from":{"source":"inputs","line":465,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "stopped", "reply": "Your part is ready. the the snappyHexMesh run takes about four minutes.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "restage": true}, null, {"kind": "plan", "can_approve": false}], "ok": {"status": "stopped", "reply": "Your part is ready. the snapped cube mesh run takes about four minutes.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "restage": true, "brief": null, "card": {"kind": "plan", "can_approve": false}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":466,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "Gmsh mesh mesh at 2 mm would also work, but a cfMesh fill fill is quicker.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "done", "reply": "A tetrahedral or shell mesh mesh at 2 mm would also work, but a even-layer cube mesh fill is quicker.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": true}, "post": true,"from":{"source":"inputs","line":467,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "failed", "reply": "\"cfMesh\" (as you asked) gives even layers; (Netgen) does not.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "corrected": true}, null, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "failed", "reply": "\"An even-layer cube mesh\" (as you asked) gives even layers; (a tetrahedral mesh with wall layers) does not.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "corrected": true, "brief": null, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": true}, "post": true,"from":{"source":"inputs","line":468,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "stopped", "reply": "Hier ist der Plan: Netgen mit 2 mm — überall gleich.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": false}], "ok": {"status": "stopped", "reply": "Hier ist der Plan: a tetrahedral mesh with wall layers mit 2 mm — überall gleich.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": false}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":469,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "done", "reply": "", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "restage": true}, null, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "done", "reply": "", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "restage": true, "brief": null, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": false}, "post": true,"from":{"source":"inputs","line":470,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "reply_head", "args": [{"status": "failed", "reply": "Stopped.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null}, {"mesh_plan": {"engineer": true}}, {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}], "ok": {"status": "failed", "reply": "Stopped.", "plan": "3 mm tets", "steps": [{"tool": "read_part"}], "cards": [], "answered": null, "brief": {"mesh_plan": {"engineer": true}}, "card": {"kind": "plan", "can_approve": true, "title": "Plan: 3 mm tetrahedral fill", "rows": [["Size", "3 mm"], ["Layers", "4"]]}, "awaiting_confirmation": true}, "post": true,"from":{"source":"inputs","line":471,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done", "reply": "Here is the plan.", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": false}, {"restage": true}], "ok": {"status": "done", "reply": "Here is the plan.", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": true}, "post": true,"from":{"source":"inputs","line":472,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done", "reply": "Here is the plan.", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": false}, {"followup": {"line": "", "reply_key": "t-77aa", "job_id": null, "change_of": null}}], "ok": {"status": "done", "reply": "Here is the plan.", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": false, "followup": {"line": "", "reply_key": "t-77aa", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":473,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done", "reply": "Here is the plan.", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": false}, {"status": "failed", "new": 1}], "ok": {"status": "failed", "reply": "Here is the plan.", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": false, "new": 1}, "post": true,"from":{"source":"inputs","line":474,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "with_more", "args": [{"status": "done", "reply": "Here is the plan.", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": false}, {"reply": "again"}], "ok": {"status": "done", "reply": "again", "plan": "3 mm tets", "steps": [], "cards": [], "answered": null, "restage": false}, "post": true,"from":{"source":"inputs","line":475,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "done", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m3", "key": "t-1"}, [{"role": "assistant", "content": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null, "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m2", "m3"]}, {"role": "assistant", "content": "The newer line.", "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m3"], "job_id": "", "change_of": ""}]], "ok": {"answer": {"line": "The newer line.", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":476,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "done", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m3", "key": "t-1"}, [{"role": "assistant", "content": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null, "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m2", "m3"]}]], "ok": {"answer": {"line": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null}}, "post": true,"from":{"source":"inputs","line":477,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "failed", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m3"}, [{"role": "assistant", "content": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null, "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m2", "m3"]}, {"role": "assistant", "content": "The newer line.", "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m3"], "job_id": "", "change_of": ""}]], "ok": {"answer": {"line": "The newer line.", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":478,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "failed", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m3"}, [{"role": "assistant", "content": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null, "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m2", "m3"]}]], "ok": {"answer": {"line": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null}}, "post": true,"from":{"source":"inputs","line":479,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "stopped", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m3"}, [{"role": "assistant", "content": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null, "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m2", "m3"]}, {"role": "assistant", "content": "The newer line.", "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m3"], "job_id": "", "change_of": ""}]], "ok": {"answer": {"line": "The newer line.", "job_id": null, "change_of": null}}, "post": true,"from":{"source":"inputs","line":480,"file":"rust/chat-history-rs/inputs.jsonl"}}
+{"fn": "followup_start", "args": [{"status": "stopped", "job_id": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "note": "m3"}, [{"role": "assistant", "content": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null, "followup_of": "4b8e2f8a-9c1d-4e5f-8a7b-0c1d2e3f4a5b", "followup": ["m2", "m3"]}]], "ok": {"answer": {"line": "Here's the mesh. The change you asked for is in run 2.", "job_id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "change_of": null}}, "post": true,"from":{"source":"inputs","line":481,"file":"rust/chat-history-rs/inputs.jsonl"}}
 {"fn": "pending_of", "args": [{"key": [1], "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "[-7]"], "ok": null, "post": true}
 {"fn": "pending_of", "args": [{"key": [1], "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "[-1]"], "ok": null, "post": true}
 {"fn": "pending_of", "args": [{"key": [1], "state": "asked", "analysis": "fea", "opus": true, "at": 1766400500.0}, "[0]"], "ok": null, "post": true}

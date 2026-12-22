@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.application.chat_history import (  # noqa: F401 - moved there; every caller reads them here
+    FOLLOWUP_GIVE_UP_S,
     NO_ANSWER,
     NO_PLAN_YET,
     STOPPED_WORD,
@@ -30,6 +31,9 @@ from meshpipeline.application.chat_history import (  # noqa: F401 - moved there;
     collect_step,
     doing_of,
     ended_reply,
+    followup_asked,
+    followup_ended,
+    followup_start,
     planless_reply,
     unasked_kept,
     with_doing,
@@ -877,9 +881,6 @@ async def keep_unasked(session_id, *, session_repo, db_factory, messages=None) -
 #: a message sent during a run that could not be kept beside it (the store refused it)
 NOT_KEPT = ("Your message could not be kept for this run, so it will not be built. Please send it again once the run "
             "has ended.")
-#: how long after its run ended a message's follow-up is waited for when the run's end never said it was dealt with
-#: (a worker killed outright): the console then stops asking; the message stays for the next run
-FOLLOWUP_GIVE_UP_S = 15 * 60
 
 
 async def followup(session_id, key: str, *, messages, db_factory) -> dict | str | None:
@@ -890,35 +891,26 @@ async def followup(session_id, key: str, *, messages, db_factory) -> dict | str 
     when there is nothing to wait for (not a mid-run message, nothing kept, or the message went into the run's own
     mesh)."""
     got = await asyncio.to_thread(slot, str(session_id), str(key)) or {}
-    if not got.get("job_id"):
-        return None
-    if str(got.get("status") or "") in GOING:
-        return "waiting"
-    note, job = str(got.get("note") or ""), str(got.get("job_id"))
-    if not note:
-        return None
-    line = followup_line(messages, job, note)
-    if line is not None:
-        return line
+    step = followup_start(got, messages)
+    if "answer" in step:
+        return step["answer"]
+    note, job = step["note"], step["job"]
     from meshpipeline.application import engineer_followup as FU
     opus = await asyncio.to_thread(FU.asked, str(session_id), job)
-    if opus and note in [str(i) for i in opus.get("notes") or []]:
-        # (Opus was asked about it at the run's end, R5: the page waits for that turn's reply - its words and its card)
-        return {"line": "", "reply_key": str(opus["key"]), "job_id": None, "change_of": None}
+    step = followup_asked(opus, note)
+    if "answer" in step:
+        return step["answer"]
     from meshpipeline.engineer import record as REC
     if await asyncio.to_thread(REC.settled, str(session_id), job):
         return None
-    from meshpipeline.persistence.job_state import TERMINAL_STATES
     from meshpipeline.persistence.models import SimulationJob
     async with db_factory() as db:
         row = await db.get(SimulationJob, uuid.UUID(job))
     if row is None:
         return None
-    ended = getattr(row.status, "value", row.status) in {s.value for s in TERMINAL_STATES}
+    status = getattr(row.status, "value", row.status)
     at = getattr(row, "updated_at", None)
-    if ended and at is not None and time.time() - at.timestamp() > FOLLOWUP_GIVE_UP_S:
-        return None
-    return "waiting"
+    return followup_ended(status, None if at is None else (lambda: at.timestamp()), time.time)
 
 
 async def collect(session_id, key: str, *, session_repo, db_factory) -> dict:

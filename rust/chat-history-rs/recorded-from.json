@@ -1,17 +1,26 @@
 {
   "unit": "src/meshpipeline/application/chat_history.py",
-  "files": 9,
-  "fingerprint": "46c4960d149d384a",
+  "files": 18,
+  "fingerprint": "dbbe35d740c77596",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
     "src/meshpipeline/agents/intake/message_runs.py": "6c1dc622d34258f9875067222e5c38e6b2161d4b193aa1c7d6e1447f810fdeca",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/chat_history.py": "a3571f0acccd4b032f9ea769299834a0d888147efdd85ef283d0c5403080fa1f",
+    "src/meshpipeline/application/chat_history.py": "f3964dcadad01a11028c1f94a2da22bff7728d744913f24f8a7e6c280c7c2803",
     "src/meshpipeline/application/engineer_state.py": "3650eabe8c0a49e3109ed53611376c05514637b54176fff013b665ea9964c9da",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2"
+    "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
+    "src/meshpipeline/contracts/engine_text.py": "ba6568ee3120ef0f5208adf61370390da74cfc60cb30b8c87538419716638334",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/persistence/__init__.py": "d55cd182edfb64a02cd14bad881d84f4b06f4a3406fd6c33dab8cb718d337d48",
+    "src/meshpipeline/persistence/job_state.py": "7cbe2910a50a480090658513982c8dbddecf9b249de693076ed2be3354a06040",
+    "src/meshpipeline/persistence/models.py": "6071972b24725b6a761d2cf374423f1a1e58943d01b55d75cf70c220c430e0b2",
+    "src/meshpipeline/persistence/session.py": "757db90879130dd9d06d91fa970ae1af8a6c7c9f58c16dc1624d4b084fdb0730",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d",
+    "src/meshpipeline/settings/providers.py": "7e5c146cb4e5a6508f7ad9d2feba9bf06fada89921935b8d6c42c5f485248b04"
   },
   "closure": 2,
   "loosened": {
@@ -30,21 +39,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 3682,
-  "cases_hash": "172b39e63a186cba",
+  "cases": 4751,
+  "cases_hash": "8856d4bd2c86550c",
   "coverage": {
-    "lines": 117,
-    "reached": 117,
+    "lines": 154,
+    "reached": 154,
     "files": [
       {
         "file": "src/meshpipeline/application/chat_history.py",
-        "lines": 117,
-        "reached": 117,
+        "lines": 154,
+        "reached": 154,
         "missed": ""
       }
     ]
   },
-  "generated": 3682,
+  "generated": 4751,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -57,7 +66,16 @@
     "src/meshpipeline/application/__init__.py",
     "src/meshpipeline/application/engineer_state.py",
     "src/meshpipeline/contracts/__init__.py",
-    "src/meshpipeline/contracts/user_notes.py"
+    "src/meshpipeline/contracts/display_names.py",
+    "src/meshpipeline/contracts/engine_text.py",
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/persistence/__init__.py",
+    "src/meshpipeline/persistence/job_state.py",
+    "src/meshpipeline/persistence/models.py",
+    "src/meshpipeline/persistence/session.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/env.py",
+    "src/meshpipeline/settings/providers.py"
   ],
   "runtime": {
     "program": "python3",

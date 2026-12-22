@@ -235,7 +235,8 @@
       "path": "../chat-history-rs",
       "commands": [],
       "routes": [
-        "GET /api/v1/chat/history/{session_id}"
+        "GET /api/v1/chat/history/{session_id}",
+        "GET /api/v1/chat/engineer/{session_id}/{key}"
       ],
       "switch": "RUST_ANYTHING_UNIT_CHAT_HISTORY"
     }

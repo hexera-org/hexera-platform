@@ -7,7 +7,10 @@
 # (drawn from rust/chat-extras-view-rs/inputs.jsonl), now and then a part check opened again or a route Opus set (those
 # are Python's), and the card's own records; times around now, with missing, cut-off and non-dict records among them.
 # The same part is asked of the Python API alone and of the Rust front door, the conversation put back between the two:
-# status and body must be the same bytes, and so must the conversation each one keeps (the replies it collected).
+# status and body must be the same bytes, and so must the conversation each one keeps (the replies it collected). Then
+# the reply's own poll, `GET /api/v1/chat/engineer/{session_id}/{key}` (chat.engineer_reply), on one of the part's turns
+# or one it never had, with messages sent during a run (their run-end records and settled marks) and the status line:
+# compared the same way.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -122,8 +125,8 @@ def get(k):
 WRITTEN = ["front_card.json", "part_again.json", "route_set.json", "plan.json"]
 
 
-def ask(port, sid):
-    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/history/{sid}", method="GET",
+def ask(port, sid, path="history/{sid}"):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/" + path.format(sid=sid), method="GET",
                                  headers={"X-User-Id": "recorder-user"})
     try:
         res = urllib.request.urlopen(req, timeout=60)
@@ -161,6 +164,13 @@ async def seed(db, sid):
         slot = moved(r.choice(SLOTS), now) if r.random() < 0.8 else None
         if isinstance(slot, dict):
             slot = {**slot, "key": k}
+            if r.random() < 0.35:  # a message sent while a run went (engineer_chat.followup)
+                job = r.choice(JOBS + ["not-a-run"])
+                slot = {**slot, "job_id": job, "note": r.choice(["n1", "n2", ""])}
+                mid = f"sessions/{sid}/engineer/midrun/"
+                keep(mid + f"asked/{job}.json", {"key": r.choice(["t-ask", ""]), "notes": r.choice([["n1"], ["n2"], []])}
+                     if r.random() < 0.4 else None)
+                keep(mid + f"settled/{job}.json", {"at": ago()} if r.random() < 0.3 else None)
         keep(key(sid, f"reply/{k}.json"), slot)
         keep(key(sid, f"extras/turn-{k}.json"), r.choice(TURNS) if r.random() < 0.6 else None)
         keep(key(sid, f"extras/answer-{k}.json"), r.choice(ANSWERS) if r.random() < 0.4 else None)
@@ -175,11 +185,14 @@ async def seed(db, sid):
         keep(key(sid, f"extras/unasked-{u}.json"), row)
     card = moved(r.choice(CARDS), now, 1766300060.75) if r.random() < 0.6 else None
     keep(key(sid, "front_card.json"), {**card, "state": "waiting"} if card and r.random() < 0.5 else card)
+    keep(key(sid, "doing.json"), {"key": r.choice(keys or ["k9"]), "doing": r.choice(["Building mesh 2", "Reading the part"]),
+                                   "at": ago()} if r.random() < 0.4 else None)
     keep(key(sid, "extras/contexts.json"), r.choice(CONTEXTS) if r.random() < 0.5 else None)
     keep(key(sid, "extras/loose.json"), r.choice(LOOSE) if r.random() < 0.5 else None)
     # a part check opened again, or a route Opus set, by one of the turns: Python's (now and then)
     keep(key(sid, "part_again.json"), {"key": r.choice(keys or ["k9"]), "state": r.choice(["asked", "done", "failed"]),
-                                        "said": "it is CFD", "analysis": "internal_cfd", "at": ago()}
+                                        "said": "it is CFD", "analysis": "internal_cfd", "at": ago(),
+                                        **({"reply": "Opening the part check again."} if r.random() < 0.5 else {})}
          if r.random() < 0.15 else None)
     keep(key(sid, "route_set.json"), {"key": r.choice(keys or ["k9"]), "state": r.choice(["asked", "done"]),
                                        "route": "fea", "in_turn": True, "at": ago()} if r.random() < 0.1 else None)
@@ -192,7 +205,7 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
-    bad, asked, seen, tally = 0, 0, {}, {}
+    bad, asked, seen, tally, polled, ptally = 0, 0, {}, {}, 0, {}
     for rnd in range(int(os.environ.get("ROUNDS", "100"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 6 == 0 else [])
         for sid in sids:
@@ -230,8 +243,43 @@ async def main():
                 bad += 1
                 if bad < 8:
                     print("DIFF", rnd, sid, "\n  python", py, py_kept, "\n  rust  ", rs, rs_kept)
+            # the reply's own poll (GET /chat/engineer/{sid}/{key}) on one of the part's turns (typed or not), or one it
+            # never had; another tenant's part or no session id at all now and then
+            if not canon:
+                pa, pr = await asyncio.to_thread(ask, 18100, sid, "engineer/{sid}/k1"), \
+                    await asyncio.to_thread(ask, 18200, sid, "engineer/{sid}/k1")
+                polled += 1
+                ptally[f"poll: no part of ours {pa[0]}"] = ptally.get(f"poll: no part of ours {pa[0]}", 0) + 1
+                if pa != pr:
+                    bad += 1
+                    print("POLL DIFF", rnd, sid, "\n  python", pa, "\n  rust  ", pr)
+                continue
+            await seed(db, canon)
+            k = r.choice(KEYS + ["u1", "u2", "u3", "t-none"])
+            before = await db.fetchval("SELECT messages::text FROM chat_sessions WHERE id = $1", uuid.UUID(canon))
+            records = {n: get(key(canon, n)) for n in WRITTEN}
+            py = await asyncio.to_thread(ask, 18100, sid, "engineer/{sid}/" + k)
+            py_kept = await db.fetchval("SELECT messages::text FROM chat_sessions WHERE id = $1", uuid.UUID(canon))
+            await db.execute("UPDATE chat_sessions SET messages = $2::jsonb WHERE id = $1", uuid.UUID(canon), before)
+            for n, raw in records.items():
+                put(key(canon, n), raw) if raw is not None else drop(key(canon, n))
+            had = lines()
+            rs = await asyncio.to_thread(ask, 18200, sid, "engineer/{sid}/" + k)
+            rs_kept = await db.fetchval("SELECT messages::text FROM chat_sessions WHERE id = $1", uuid.UUID(canon))
+            polled += 1
+            who = "Rust" if lines() == had else "Python"
+            body = json.loads(py[2]) if py[0] == 200 else {}
+            k2 = f"poll: {who} answered {py[0]} {body.get('status', '')}"
+            ptally[k2] = ptally.get(k2, 0) + 1
+            if who == "Rust" and body.get("followup") is not None:
+                ptally["poll: a follow-up"] = ptally.get("poll: a follow-up", 0) + 1
+            if (py, py_kept) != (rs, rs_kept):
+                bad += 1
+                if bad < 8:
+                    print("POLL DIFF", rnd, sid, k, "\n  python", py, py_kept, "\n  rust  ", rs, rs_kept)
     await db.close()
     print(f"asked {asked}, statuses {seen}, differ {bad}; {tally}")
+    print(f"polls {polled}: {ptally}")
     return 1 if bad else 0
 
 
