@@ -41,7 +41,7 @@ def view_basis(camera: dict[str, Any] | None, box: list[float]) -> dict[str, Any
 
 
 #: the named views a picture may ask for besides the user's own camera
-NAMED_VIEWS = {
+NAMED_VIEWS: dict[str, tuple[list[float], list[float]]] = {
     "front": ([0, -1, 0], [0, 0, 1]), "back": ([0, 1, 0], [0, 0, 1]), "left": ([-1, 0, 0], [0, 0, 1]),
     "right": ([1, 0, 0], [0, 0, 1]), "top": ([0, 0, 1], [0, 1, 0]), "bottom": ([0, 0, -1], [0, 1, 0]),
     "iso": ([1, -1, 0.8], [0, 0, 1]), "iso_back": ([-1, 1, 0.8], [0, 0, 1]),
