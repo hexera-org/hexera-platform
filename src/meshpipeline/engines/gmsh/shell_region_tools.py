@@ -71,8 +71,10 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -421,7 +423,8 @@ def split_region(mesh: ShellMesh, region, p0_xyz, p1_xyz) -> tuple[Region, Regio
     p0, p1 = np.asarray(p0_xyz, dtype=float), np.asarray(p1_xyz, dtype=float)
     n = np.mean([_normal(X[conn[e]]) for e in reg], axis=0)
     across = np.cross(n, p1 - p0)
-    a, b = set(), set()
+    a: set[int] = set()
+    b: set[int] = set()
     for e in reg:
         (a if float((X[conn[e]].mean(axis=0) - p0) @ across) >= 0 else b).add(e)
     return Region(frozenset(a)), Region(frozenset(b))
@@ -460,8 +463,8 @@ def _rebuild(mesh: ShellMesh, drop: frozenset[int], new_xyz: np.ndarray, quads: 
     new_ids = list(range(len(keep_q), len(keep_q) + len(quads))) + list(
         range(nq_new + len(keep_t), nq_new + len(keep_t) + len(trias)))
     old_to_new = {e: i for i, e in enumerate(old_order) if e is not None}
-    for g, es in mesh.groups.items():
-        es = [int(x) for x in np.asarray(es).ravel()]
+    for g, g_es in mesh.groups.items():
+        es = [int(x) for x in np.asarray(g_es).ravel()]
         got = [old_to_new[e] for e in es if e in old_to_new]
         if any(e in drop for e in es):
             got += new_ids
@@ -479,8 +482,18 @@ def _rebuild(mesh: ShellMesh, drop: frozenset[int], new_xyz: np.ndarray, quads: 
         notes=list(mesh.notes), part_names=dict(mesh.part_names))
     fl = getattr(mesh, "_flip", None)
     if fl is not None:
-        out._flip = np.asarray([bool(fl[e]) if e is not None else False for e in old_order], dtype=bool)
+        _tag(out, "_flip", np.asarray([bool(fl[e]) if e is not None else False for e in old_order], dtype=bool))
     return out, new_ids, remap[:n0]
+
+
+def _tag(mesh: ShellMesh, name: str, value: object) -> None:
+    """Hang a tool-private tag (`_flip`, `_keep`) on a mesh. Tags are plain instance attributes, not ShellMesh
+    fields, so `dataclasses.replace` deliberately drops them; read them back with `getattr(mesh, name, None)`."""
+    setattr(mesh, name, value)
+
+
+def _untag(mesh: ShellMesh, name: str) -> None:
+    delattr(mesh, name)
 
 
 def _flip_set(conn: list[list[int]]) -> np.ndarray:
@@ -526,7 +539,7 @@ def _turned(mesh: ShellMesh, flip: np.ndarray) -> ShellMesh:
     Q[fq] = Q[fq][:, [0, 3, 2, 1]]
     T[ft] = T[ft][:, [0, 2, 1]]
     out = dataclasses.replace(mesh, quads=Q, trias=T)
-    out._flip = np.asarray(flip, dtype=bool).copy()
+    _tag(out, "_flip", np.asarray(flip, dtype=bool).copy())
     return out
 
 
@@ -543,7 +556,7 @@ def _turn_back(out: ShellMesh) -> ShellMesh:
     if flip is None:
         return out
     back = _turned(out, flip)
-    del back._flip
+    _untag(back, "_flip")
     return back
 
 
@@ -601,7 +614,7 @@ def _mend(mesh: ShellMesh, cad, touched) -> ShellMesh:
     fl = getattr(mesh, "_flip", None)
     out = dataclasses.replace(mesh, xyz=np.asarray(X2, dtype=float))
     if fl is not None:
-        out._flip = fl
+        _tag(out, "_flip", fl)
     return out
 
 
@@ -614,7 +627,7 @@ def _keep_at(out: ShellMesh, new_ids, Pk: np.ndarray) -> ShellMesh:
         return out
     d, i = cKDTree(out.xyz[vs]).query(np.asarray(Pk, dtype=float).reshape(-1, 3))
     scale = float(np.ptp(out.xyz[vs], axis=0).max()) or 1.0
-    out._keep = {vs[int(j)] for dd, j in zip(d, i, strict=True) if dd <= 1e-6 * scale}
+    _tag(out, "_keep", {vs[int(j)] for dd, j in zip(d, i, strict=True) if dd <= 1e-6 * scale})
     return out
 
 
@@ -793,6 +806,12 @@ class FourSided(tuple):
     """four_sided_area's answer. Unpacks as (region, corners); also .counts (elements along each side; side k runs
     corners[k] -> corners[k+1]), .stops (why each side stopped growing), .left_out (picked triangles outside it)."""
 
+    region: Region
+    corners: list[int]
+    counts: list[int]
+    stops: list[str]
+    left_out: int
+
     def __new__(cls, region: Region, corners: list[int], counts: list[int], stops: list[str], left_out: int):
         t = super().__new__(cls, (region, corners))
         t.region, t.corners, t.counts, t.stops, t.left_out = region, corners, counts, stops, left_out
@@ -935,7 +954,9 @@ def _four_sided(mesh: ShellMesh, cad, pick, seed, size):
         if len(history) == 1 or _rows_lay_out(mesh, cad, b_, c_):
             blk, cs = b_, c_
             break
-    sd = _sides_of(_cycle(conn, blk), cs)
+    lp = _cycle(conn, blk)
+    sd = _sides_of(lp, cs) if lp is not None else None
+    assert sd is not None, "a block in the history is always rows-ready"
     return FourSided(Region(frozenset(blk)), [int(v) for v in cs], [len(x) - 1 for x in sd],
                      [x or "still growing" for x in stops], len(tri_pick - blk))
 
@@ -960,14 +981,15 @@ def _grow_area(mesh: ShellMesh, conn, ee, ne, faces, pick_ids, seed: int, size):
     else:
         ed = sorted(((c[k], c[(k + 1) % 3]) for k in range(3)),
                     key=lambda ab: -float(np.linalg.norm(X[ab[0]] - X[ab[1]])))
-        block = None
+        pair: set[int] | None = None
         for a, b in ed:
             oth = [f for f in ee[(min(a, b), max(a, b))] if f != seed and not why_not([f])]
             if oth:
-                block = {seed, oth[0]}
+                pair = {seed, oth[0]}
                 break
-        if block is None:
+        if pair is None:
             return "the seed triangle has no neighbour on its face to make a four-sided start"
+        block = pair
         lp = _cycle(conn, block)
         if lp is None or len(lp) not in (4, 5):
             return "the seed and its neighbour do not make a four-sided start"
@@ -1054,6 +1076,7 @@ def _grow_area(mesh: ShellMesh, conn, ee, ne, faces, pick_ids, seed: int, size):
                 continue
             stops[k], soft[k] = "", 0
             sd, _w = shape(block, corners)
+            assert sd is not None, "the block grown so far is always rows-ready"
             if size is not None:
                 ext = 0.5 * sum(float(np.sum(np.linalg.norm(np.diff(X[sd[j]], axis=0), axis=1)))
                                 for j in ((k + 1) % 4, (k + 3) % 4))
@@ -1649,7 +1672,7 @@ def _rows_resplit(mesh, cad, reg: frozenset[int], sides: list[list[int]], which,
             m2 = list(m)
             m2[k] = n
             c = _row_cost(m2)
-            if nsides:
+            if m_far is not None:          # (m_far is set exactly when there are sides beyond)
                 f_, g_ = max(n, m_far), min(n, m_far)
                 if _row_counts(f_, g_, taken) is None:
                     continue
@@ -1807,7 +1830,8 @@ def _strip_corners(mesh: ShellMesh, reg: frozenset[int], lp: Loop) -> list[int]:
         pairs = [(a, b) for a in side[0] for b in side[1] if a != b]
         if not pairs:
             return []
-        out += list(max(pairs, key=lambda ab: t[ab[0]] + t[ab[1]]))
+        best_a, best_b = max(pairs, key=lambda ab: t[ab[0]] + t[ab[1]])
+        out += [best_a, best_b]
     if len(set(out)) != 4:
         return _four_corners(mesh, reg, lp) if len(lp.corners) >= 4 else []
     return sorted(out)
@@ -1963,7 +1987,7 @@ def _rows_transition_gmsh(mesh, cad, reg: frozenset[int], sides: list[list[int]]
         key[(0, j)], key[(nu, j)] = sides[3][::-1][j], sides[1][j]
     for i in range(nu + 1):
         key[(i, nv)] = sides[2][::-1][i]
-    pts = []
+    pts: list[np.ndarray] = []
     for j in range(1, nv):
         for i in range(1, nu):
             u, v = st[i], sl[j]
@@ -2237,7 +2261,7 @@ def _junction_ring(mesh, cad, reg: frozenset[int], face: dict, fs: list[int], lo
         past = _past_of(fin[0], fin[1])
         if past > past_was:
             mended = _mend(fin[0], cad, fin[1])
-            mended._keep = getattr(fin[0], "_keep", None)
+            _tag(mended, "_keep", getattr(fin[0], "_keep", None))
             past_m = _past_of(mended, fin[1])
             if past_m < past:
                 fin, past = (mended,) + tuple(fin[1:]), past_m
@@ -2470,7 +2494,7 @@ def _junction_rows(mesh, cad, args) -> ToolResult:
         opts, bad = [], ""
         for k, (ch, cc, _U) in enumerate(parts):
             line = J[::-1] if k == 0 else J
-            mine = []
+            mine: list[tuple[Any, ...]] = []
             if cc is not None and not side_holes[k]:
                 i, j = cc
                 pts: list = []
@@ -2552,10 +2576,10 @@ def _junction_rows(mesh, cad, args) -> ToolResult:
                                      set(), {}, set(), _flat_past(at4, got[0], got[1]), 3))
             if cc is None or not mine or min(o[8] + 10 * len(o[2]) for o in mine) > 0:
                 loop = list(ch) + line[1:-1]
-                got = _gmsh_fill([[(x, at_j(x)) for x in loop]] + [[(v, at_j(v)) for v in hl] for hl in side_holes[k]],
-                                 None)
-                if got is not None:
-                    new_uv, Qk, Tk = got
+                filled = _gmsh_fill([[(x, at_j(x)) for x in loop]] + [[(v, at_j(v)) for v in hl] for hl in side_holes[k]],
+                                    None)
+                if filled is not None:
+                    new_uv, Qk, Tk = filled
 
                     def rk(x):
                         return ("ring", x[1]) if isinstance(x, tuple) and x[0] == "new" else x
@@ -2583,7 +2607,8 @@ def _junction_rows(mesh, cad, args) -> ToolResult:
                                                                    sum(len(c[2]) for c in cb), sum(c[0] for c in cb),
                                                                    sum(c[9] for c in cb), sum(c[8] for c in cb)))
         for combo in combos[:JUNCTION_BUILDS]:
-            quads, trias, P_all, notes, drop, fixed, fz = [], [], [], [], set(reg), {}, set()
+            P_all: list[np.ndarray] = []
+            quads, trias, notes, drop, fixed, fz = [], [], [], set(reg), {}, set()
             for _rank, _Q, _T, _P, _note, dr, fx, fzo, _past, _c in combo:
                 fixed.update(fx)
                 drop |= dr
@@ -2616,7 +2641,7 @@ def _junction_rows(mesh, cad, args) -> ToolResult:
             if past > past_was and (best is None or len(trias) < best[0][2]):
                 # (apply_tool mends the new elements' inside nodes before it judges the limits: judge as it will)
                 mended = _mend(fin[0], cad, fin[1])
-                mended._keep = getattr(fin[0], "_keep", None)
+                _tag(mended, "_keep", getattr(fin[0], "_keep", None))
                 past_m = _past_of(mended, fin[1])
                 if past_m < past:
                     fin, past = (mended,) + tuple(fin[1:]), past_m
@@ -2641,6 +2666,7 @@ def _junction_rows(mesh, cad, args) -> ToolResult:
     for k, c in enumerate(combo):
         if "far side resplit" in c[4]:              # (a resplit far side: its inner nodes are gone)
             ch, cc, _U = parts[k]
+            assert cc is not None, "only a side with two corners has its far side resplit"
             gone |= set(ch[cc[0] + 1:cc[1]])
     frozen = (set(lp) - gone) | fz | {v for hl in holes_in for v in hl}
     return ToolResult(True, out, touched=new_ids, frozen_ok=_frozen_ok(mesh, out, frozen, remap),
@@ -2709,10 +2735,10 @@ def _flatten(mesh: ShellMesh, reg: frozenset[int]) -> tuple[dict[int, np.ndarray
     from scipy.sparse.linalg import lsqr
     conn = _conn(mesh)
     X = mesh.xyz
-    tris = []
+    tris: list[list[int]] = []
     for e in reg:
-        c = conn[e]
-        tris += [[c[0], c[1], c[2]], [c[0], c[2], c[3]]] if len(c) == 4 else [list(c)]
+        ce = conn[e]
+        tris += [[ce[0], ce[1], ce[2]], [ce[0], ce[2], ce[3]]] if len(ce) == 4 else [list(ce)]
     nodes = sorted({v for t in tris for v in t})
     k = {v: i for i, v in enumerate(nodes)}
     n = len(nodes)
@@ -2776,6 +2802,7 @@ def _lift(mesh: ShellMesh, uv: dict[int, np.ndarray], tris: list[list[int]], Q: 
             w = np.array([1 - l1 - l2, l1, l2])
             if float(w.min()) > best:
                 best, bw, bt = float(w.min()), w, t
+        assert bw is not None and bt is not None, "no flattened triangle could hold the point"
         bw = np.clip(bw, 0, None)
         bw = bw / bw.sum()
         out[i] = bw @ X[tris[bt]]
@@ -2789,7 +2816,7 @@ GMSH_SECONDS_PER_POINT = 0.1
 GMSH_ALGOS = (8, 6)
 
 
-def _gmsh_fill(loops_uv: list[list[tuple[int, np.ndarray]]], size: float, quads: bool = True
+def _gmsh_fill(loops_uv: Sequence[Sequence[tuple[object, Any]]], size: float | None, quads: bool = True
                ) -> tuple[list[np.ndarray], list[list], list[list]] | None:
     """_gmsh_fill_here bounded in time: run in a child process (fork) with a limit scaled to the area's edge points;
     a stall stops the child and the next algorithm is tried. None when every try fails or stalls (the caller then
@@ -2836,7 +2863,8 @@ def _fill_child(conn_w, loops_uv, size, quads, algo) -> None:
         conn_w.close()
 
 
-def _gmsh_fill_here(loops_uv: list[list[tuple[int, np.ndarray]]], size: float, quads: bool = True, algo: int = 8
+def _gmsh_fill_here(loops_uv: Sequence[Sequence[tuple[object, Any]]], size: float | None, quads: bool = True,
+                    algo: int = 8
                     ) -> tuple[list[np.ndarray], list[list], list[list]] | None:
     """A flat area meshed by gmsh with its boundary points fixed (no node added on a boundary edge). loops_uv: the
     outer loop first, then holes, each [(key, (u, v)), ...]. Returns (new interior points, quads, trias) with each
@@ -2880,11 +2908,12 @@ def _gmsh_fill_here(loops_uv: list[list[tuple[int, np.ndarray]]], size: float, q
             nt = gmsh.model.mesh.getNodes(0, t)[0]
             node_key[int(nt[0])] = key
         nt, xyz, _p = gmsh.model.mesh.getNodes(2, srf, includeBoundary=False)
-        new = []
+        new: list[np.ndarray] = []
         for j, tg in enumerate(np.asarray(nt, dtype=np.int64).tolist()):
             node_key[tg] = ("new", len(new))
             new.append(np.asarray(xyz[3 * j:3 * j + 2], dtype=float))
-        Q, T = [], []
+        Q: list[list] = []
+        T: list[list] = []
         types, _et, enodes = gmsh.model.mesh.getElements(2, srf)
         for ty, en in zip(types, enodes, strict=True):
             k = 4 if int(ty) == 3 else 3
@@ -3297,14 +3326,14 @@ def _rings_free(mesh, cad, reg, loops, outer, inner, uv, tris, rim, U, rings: in
     """The old rings: `rings` rings offset from the rim, the rest of the area refilled free."""
     t_prev = U - np.roll(U, 1, axis=0)
     t_next = np.roll(U, -1, axis=0) - U
-    nrm = []
+    nrm_l: list[np.ndarray] = []
     for a, b in zip(t_prev, t_next, strict=True):
         na = np.array([a[1], -a[0]]) / max(float(np.linalg.norm(a)), 1e-300)
         nb = np.array([b[1], -b[0]]) / max(float(np.linalg.norm(b)), 1e-300)
         m = na + nb
         m = m / max(float(np.linalg.norm(m)), 1e-300)
-        nrm.append(m / max(float(m @ na), 0.5))
-    nrm = np.asarray(nrm)
+        nrm_l.append(m / max(float(m @ na), 0.5))
+    nrm = np.asarray(nrm_l)
     n = len(rim)
     # (the room each rim node has along its ring direction before the face's edge or another hole)
     segs = []
@@ -3464,14 +3493,14 @@ def _box_block(mesh, cad, reg, loops, outer, inner, uv, tris, rim, U, rings: int
         nxt = dense[(k + 1) % len(dense)]
         f = (t - dl[k]) / max(dl[k + 1] - dl[k], 1e-300)
         return dense[k] + f * (nxt - dense[k])
-    rim_new = []
+    rim_pts: list[np.ndarray] = []
     for k in range(4):
         t0, t1 = tc[k], tc[(k + 1) % 4]
         span = (t1 - t0) % L
         if span <= 0:
             return "the rim does not run round the box's corners in turn"
-        rim_new += [at_len(t0 + span * i / qs[k]) for i in range(qs[k])]
-    rim_new = np.asarray(rim_new)
+        rim_pts += [at_len(t0 + span * i / qs[k]) for i in range(qs[k])]
+    rim_new = np.asarray(rim_pts)
     h_mean = 0.5 * (per / M + float(np.mean(np.linalg.norm(np.roll(Bx, -1, axis=0) - Bx, axis=1))))
     dist = float(np.mean(np.linalg.norm(Bx - rim_new, axis=1)))
     nr = int(min(6, max(rings, round(dist / max(h_mean, 1e-9)))))
@@ -3731,7 +3760,7 @@ def _zone_walks(conn, reg, uv, rim: list[int], c: np.ndarray, r_h: float, h_out:
                             continue
                         lp = [p0] + r0[:i0 + 1] + r1[:i1 + 1] + r2[:i2 + 1] + r3[:i3]
                         if (len(set(lp)) == len(lp) and not set(lp) & rim_set
-                                and MPath(np.asarray([uv[v] for v in lp])).contains_point(c)):
+                                and MPath(np.asarray([uv[v] for v in lp])).contains_point((float(c[0]), float(c[1])))):
                             loops.append(lp)
                             if len(loops) >= ZONE_WALKS_MAX:
                                 return loops
@@ -3981,9 +4010,9 @@ def _o_zone(mesh, cad, rim: list[int], rings: int, args) -> ToolResult | str:
         if frozenset(lp) in done:
             continue
         done.add(frozenset(lp))
-        S = _zone_inside(conn, reg, rim, lp)
-        if S is not None:
-            keep(S, lp)
+        inside = _zone_inside(conn, reg, rim, lp)
+        if inside is not None:
+            keep(inside, lp)
         else:
             _trace("walk not a ring", len(lp), lp)
     if not cands:
@@ -4975,7 +5004,7 @@ def _zone_nudge(mesh: ShellMesh, cad, touched) -> ShellMesh:
     fl = getattr(mesh, "_flip", None)
     out = dataclasses.replace(mesh, xyz=X)
     if fl is not None:
-        out._flip = fl
+        _tag(out, "_flip", fl)
     return out
 
 
@@ -5216,22 +5245,22 @@ def _per_face(mesh: ShellMesh, cad, name: str, args: dict, reg: frozenset[int], 
     flip = getattr(cur, "_flip", None)
     cur = dataclasses.replace(cur, groups=groups)
     if flip is not None:
-        cur._flip = flip
+        _tag(cur, "_flip", flip)
     spec = REGION_TOOLS[name]
     notes, done = [], 0
     what = "face part" if by_face else "piece"
     for i in range(len(parts)):
         part = frozenset(int(e) for e in cur.groups[f"__part{i}__"])
-        a = {k: v for k, v in args.items() if k not in ("corners", "cross_features")}
-        a["region"] = Region(part)
-        res = spec["run"](cur, cad, a)
+        part_args = {k: v for k, v in args.items() if k not in ("corners", "cross_features")}
+        part_args["region"] = Region(part)
+        res = spec["run"](cur, cad, part_args)
         if res.ok and res.frozen_ok:
             g = dict(res.mesh.groups)
             g["__new__"] = np.asarray(sorted({int(x) for x in g["__new__"]} | set(res.touched)), dtype=np.int64)
             fl = getattr(res.mesh, "_flip", None)
             cur = dataclasses.replace(res.mesh, groups=g)
             if fl is not None:
-                cur._flip = fl
+                _tag(cur, "_flip", fl)
             done += 1
             notes.append(f"{what} {i + 1} ({len(part)} el): {res.note}")
         else:
@@ -5243,7 +5272,7 @@ def _per_face(mesh: ShellMesh, cad, name: str, args: dict, reg: frozenset[int], 
     fl = getattr(cur, "_flip", None)
     out = dataclasses.replace(cur, groups=g)
     if fl is not None:
-        out._flip = fl
+        _tag(out, "_flip", fl)
     keys = {out.xyz[i].tobytes() for i in range(len(out.xyz))}
     frozen_ok = all(X[v].tobytes() in keys for v in outer)
     head = (f"across {len(parts)} face parts, the feature line between them kept as a mesh line"
@@ -5267,13 +5296,13 @@ def _elem_gap(mesh: ShellMesh, cad, ids) -> float:
     """SHMESH-182: the largest distance to the mid-surface at the new elements' centres and edge middles (the
     nodes are on it by construction; what lies between them is the check)."""
     conn = _conn(mesh)
-    P = []
+    pts: list[np.ndarray] = []
     for e in ids:
         c = conn[int(e)]
         X = mesh.xyz[c]
-        P.append(X.mean(axis=0))
-        P += [(X[k] + X[(k + 1) % len(c)]) / 2 for k in range(len(c))]
-    P = np.asarray(P, dtype=float)
+        pts.append(X.mean(axis=0))
+        pts += [(X[k] + X[(k + 1) % len(c)]) / 2 for k in range(len(c))]
+    P = np.asarray(pts, dtype=float)
     return float(np.max(np.linalg.norm(cad.project(P) - P, axis=1))) if len(P) else 0.0
 
 
@@ -5452,11 +5481,12 @@ def _graded_fill_here(loops_uv, target: float, growth: float, algo: int = 8):
             nt = gmsh.model.mesh.getNodes(0, t)[0]
             node_key[int(nt[0])] = key
         nt, xyz, _p = gmsh.model.mesh.getNodes(2, srf, includeBoundary=False)
-        new = []
+        new: list[np.ndarray] = []
         for j, tg in enumerate(np.asarray(nt, dtype=np.int64).tolist()):
             node_key[tg] = ("new", len(new))
             new.append(np.asarray(xyz[3 * j:3 * j + 2], dtype=float))
-        Q, T = [], []
+        Q: list[list] = []
+        T: list[list] = []
         types, _et, enodes = gmsh.model.mesh.getElements(2, srf)
         for ty, en in zip(types, enodes, strict=True):
             k = 4 if int(ty) == 3 else 3
@@ -5586,7 +5616,7 @@ def _spot_grid(mesh, cad, args, h: float, g: float) -> ToolResult | str:
     blk = frozenset(fs.region.elements)
     lp = _cycle(conn, blk)
     sides = _sides_of(lp, list(fs.corners)) if lp is not None else None
-    if sides is None:
+    if lp is None or sides is None:
         return "the block round the spot has no four clean sides"
     uv, tris = _flatten(mesh, blk)
     c_uv = np.mean([uv[v] for v in conn[seed]], axis=0)
@@ -6315,7 +6345,7 @@ def _hole_size_free(mesh, cad, args) -> ToolResult:
     U = np.asarray([uv[v] for v in rim])
     M = np.linalg.lstsq(B, U, rcond=None)[0]
     new_uv = np.c_[(new_xyz - c0) @ vt[0], (new_xyz - c0) @ vt[1], np.ones(n)] @ M
-    loops_uv = []
+    loops_uv: list[list[tuple[object, Any]]] = []
     for lp in loops_all:
         if set(lp.nodes) & rim_set:
             # (the rim's loop as the region walks it: the new points in the same turn)

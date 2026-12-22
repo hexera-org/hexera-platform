@@ -327,10 +327,10 @@ def _flip(V: np.ndarray, T: np.ndarray, t: int, k: int, edges: dict) -> tuple[np
     if len(other) != 1:
         return None
     u = other[0]
-    d = [int(x) for x in T[u] if x not in (a, b)]
-    if len(d) != 1 or (min(c, d[0]), max(c, d[0])) in edges:
+    ds = [int(x) for x in T[u] if x not in (a, b)]
+    if len(ds) != 1 or (min(c, ds[0]), max(c, ds[0])) in edges:
         return None
-    d = d[0]
+    d = ds[0]
     T2 = T.copy()
     T2[t] = (a, d, c)        # (a,b,c) and (b,a,d) -> (a,d,c) and (b,c,d): every outer edge keeps its direction
     T2[u] = (b, c, d)
@@ -410,12 +410,12 @@ def _remove(V: np.ndarray, T: np.ndarray, v: int, edges: dict, fixed: np.ndarray
     start = next(iter(nxt))
     loop = [start]
     while len(loop) <= len(nxt):
-        y = nxt.get(loop[-1])
-        if y is None:
+        ny = nxt.get(loop[-1])
+        if ny is None:
             return None
-        if y == start:
+        if ny == start:
             break
-        loop.append(y)
+        loop.append(ny)
     if len(loop) != len(nxt) or len(loop) < 3:
         return None
     k = len(loop)
@@ -522,12 +522,12 @@ def fold_mend(ws: Path, spec: dict) -> dict:
                 continue
             # then a corner taken out and its ring laid again, when it lies within FOLD_MOVE_MAX_MM of the new ring
             for v in sorted((int(x) for x in T[t]), key=lambda x: x):
-                got = _remove(V, T, v, edges, fixed, cell)
-                if got is not None and got[2] <= FOLD_MOVE_MAX_MM and _better(V, T, V, got[0], got[1], before, cell):
-                    T = got[0]
+                rm = _remove(V, T, v, edges, fixed, cell)
+                if rm is not None and rm[2] <= FOLD_MOVE_MAX_MM and _better(V, T, V, rm[0], rm[1], before, cell):
+                    T = rm[0]
                     removed += 1
                     taken += 2
-                    moved_max = max(moved_max, got[2])
+                    moved_max = max(moved_max, rm[2])
                     changed = done = True
                     break
             if done:

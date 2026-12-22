@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 
@@ -68,7 +69,7 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
     out: list[dict] = []
     for m in marks or ():
         pts = np.asarray(m.get("pts_m") or [], float).reshape(-1, 3) * 1000.0
-        rec = {"id": m.get("id"), "surfaces": [], "what": m.get("what")}
+        rec: dict[str, Any] = {"id": m.get("id"), "surfaces": [], "what": m.get("what")}
         if not len(pts):
             out.append(rec)
             continue

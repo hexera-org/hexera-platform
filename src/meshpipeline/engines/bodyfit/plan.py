@@ -460,12 +460,12 @@ def thin_layers_words(built) -> str:
     if not few and not low:
         return ""
     bits = []
-    if few:
+    if few and half is not None:                 # (few implies half)
         need = int(built.get("half_of_asked") or math.ceil(n / 2))
         med = built.get("median_built")
         bits.append(f"{n} layer{'s were' if n != 1 else ' was'} asked; only {float(half):.0f}% of the wall has at "
                     f"least {need}" + (f", and the middle value built is {int(med)}" if med is not None else ""))
-    if low:
+    if low and tall is not None:                 # (low implies tall)
         bits.append(f"the layers were planned {_mm(float(built['stack_planned_m']))} deep; only {float(tall):.0f}% of "
                     f"the wall has at least half that, and the middle depth built is "
                     f"{_mm(float(built.get('stack_built_p50_m') or 0.0))}")
