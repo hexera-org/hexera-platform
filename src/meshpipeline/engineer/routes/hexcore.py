@@ -77,6 +77,8 @@ def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bod
     from meshpipeline.contracts.native_time import run_off_the_wall
     from meshpipeline.engines.runtime import get_engine
     note_native_pass(ws, pass_no)
+    from meshpipeline.contracts import mesh_machine
+    mesh_machine.use_ready(ws, job_id)          # RUN-20: the machine made ready before Proceed, when the job has one
     runner = get_engine(engine)
     return dict(run_off_the_wall(ws, lambda cap: runner.run_cartesian_mesh(ws, timeout=cap), engine=engine,
                                  job_id=job_id) or {})

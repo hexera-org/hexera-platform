@@ -156,16 +156,10 @@ def _where_key(where: Any) -> str:
 
 
 def effective(controls: Any) -> list[dict[str, Any]]:
-    """The commands that build: a later command of the same kind on the same places replaces the earlier (as
-    engineer/session._effective reads them), in the order each was last set."""
-    seen: dict[str, dict[str, Any]] = {}
-    for c in controls or []:
-        if not isinstance(c, dict) or not c.get("op"):
-            continue
-        key = json.dumps([c.get("op"), c.get("where")], sort_keys=True, default=str)
-        seen.pop(key, None)
-        seen[key] = c
-    return list(seen.values())
+    """The commands that build: a later command of the same kind on the same places replaces the earlier, in the order
+    each was last set (engineer/controls.latest: what a build is given too)."""
+    from meshpipeline.engineer.controls import latest
+    return latest(controls)
 
 
 def _last(controls: list[dict[str, Any]], op: str, where: Any = None, *, any_where: bool = False) -> dict | None:

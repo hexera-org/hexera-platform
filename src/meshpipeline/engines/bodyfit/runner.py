@@ -830,11 +830,11 @@ def _route_p(ws: Path, spec: dict, *, bashrc: str, threads: int, record: dict,
 
 def _snappy_ranks(spec: dict | None = None) -> int:
     """REPEATABLE (engines/determinism.py): route B's snappy ranks. LAD-cfd-tmp73: from the vCPUs of the machine the
-    product gives this plan (bodyfit_mesh.tier_cpus) - never the box's CPU quota: a 10-CPU lab slot and the plan's
-    32-vCPU machine decomposed differently, and the decomposition is part of the result."""
+    run has (bodyfit_mesh.tier_cpus, engines/mesher_cores)."""
     from meshpipeline.engines import determinism as det
     from meshpipeline.engines.bodyfit.bodyfit_mesh import tier_cpus
-    ranks, basis = det.snappy_ranks(tier_cpus(spec or {}), 0)
+    from meshpipeline.engines.mesher_cores import CORES
+    ranks, basis = det.snappy_ranks(tier_cpus(spec or {}), 0, hard_max=CORES["hexcore"])
     det.note_setting("bodyfit_snappy_ranks", ranks, basis)
     return int(ranks)
 
@@ -1097,8 +1097,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     if not spec or not ((ws / "bodyfit_cad.json").exists() or tri_file):
         return {"rc": 1, "timed_out": False,
                 "log_tail": "bodyfit: no plan (bodyfit_spec.json) or no staged CAD - the mesher was not started"}
-    # LAD-cfd-tmp73: the threads of the machine the product gives this plan (bodyfit_mesh.tier_cpus), never the box's
-    # cores - the same count on every box; the fill itself stays on one thread (LAD-cfd-tmp28)
+    # (the machine's cores, up to the measured best: engines/mesher_cores)
     from meshpipeline.engines.bodyfit.bodyfit_mesh import tier_cpus
     threads = tier_cpus(spec)
     _write_system(ws)

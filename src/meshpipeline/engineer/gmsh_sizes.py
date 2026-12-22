@@ -334,11 +334,16 @@ class Sizer:
 
     # -- the commands --------------------------------------------------------------------------------------------
     def run(self, controls: list[dict[str, Any]]) -> int | None:
+        # (the whole part's, then a part's, then a face's: a place's own stands whichever was set last - 22 Dec, a base
+        # size set after a part's own took that part with it)
+        widest = {"all": 0, "part": 1}
+        controls = sorted(controls, key=lambda c: min((widest.get(_ref_kind(r)[0], 2) for r in c.get("where") or ["all"]),
+                                                      default=0))
         for c in controls:
             if c.get("op") == "growth":
                 self.growth = float(c["rate"])
                 self._done(c, True, f"sizes grow {self.growth:g}x per element away from a finer place")
-        # part sizes first (later commands on the same part win), so every other size knows what is under it
+        # part sizes first, so every other size knows what is under it
         for c in controls:
             if c.get("op") != "size":
                 continue
@@ -357,7 +362,11 @@ class Sizer:
                 spec = self._ramp_spec(c)
                 if spec:
                     self.ramps.append(spec)
+        # (whether each face is refined by itself, and to how many elements round a circle and through its wall: a place
+        # named on its own has its own, 22 Dec - one hole at 48 took every hole on the part with it)
         face_auto = dict.fromkeys(self.face, True)
+        self.turns: dict[int, float] = dict.fromkeys(self.face, float(self.ppc))
+        self.walls: dict[int, float] = dict.fromkeys(self.face, float(self.through))
         level_scale = 1.0
         for c in controls:
             op = c.get("op")
@@ -369,10 +378,6 @@ class Sizer:
                 self._expression(c)
             elif op == "auto_refinement":
                 on = bool(c.get("on"))
-                if c.get("points_per_circle"):
-                    self.ppc = float(c["points_per_circle"])
-                if c.get("elements_through_thickness"):
-                    self.through = float(c["elements_through_thickness"])
                 if c.get("level_scale"):
                     level_scale = float(c["level_scale"])
                 touched = 0
@@ -382,6 +387,8 @@ class Sizer:
                              else [v] if kind == "face" else [])
                     for s in faces:
                         face_auto[s] = on
+                        self.turns[s] = float(c.get("points_per_circle") or self.turns[s])
+                        self.walls[s] = float(c.get("elements_through_thickness") or self.walls[s])
                         touched += 1
                         if on and kind == "face":
                             self.auto_said_on.add(s)
@@ -393,7 +400,8 @@ class Sizer:
             # A MESH FAMILY'S LEVEL (application/version_service, 19 Dec lab plate: the coarse level took 2.5 mm on its
             # 5 mm faces from "half the wall" while the medium took none, and came out with more cells than the
             # medium): the automatic sizes step with the level, as every size the family sets does
-            self.ppc, self.through = self.ppc / level_scale, self.through / level_scale
+            self.turns = {s: n / level_scale for s, n in self.turns.items()}
+            self.walls = {s: n / level_scale for s, n in self.walls.items()}
         auto_fields = self._automatic(face_auto)
         return self._combine(auto_fields)
 
@@ -597,9 +605,9 @@ class Sizer:
             under = self._owner_base(faces=[s])
             want = []
             if f.get("radius_mm") and f.get("kind") != "Plane":
-                want.append(2 * math.pi * float(f["radius_mm"]) / self.ppc)
+                want.append(2 * math.pi * float(f["radius_mm"]) / self.turns[s])
             if f.get("thickness_mm"):
-                want.append(float(f["thickness_mm"]) / self.through)
+                want.append(float(f["thickness_mm"]) / self.walls[s])
             if not want:
                 continue
             size = max(min(want), under * AUTO_FLOOR_SHARE)

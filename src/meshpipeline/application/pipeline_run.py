@@ -1299,7 +1299,9 @@ async def _run_async(req: JobRequest) -> dict:
 
                 # THE MESHING RUN HOLDS ITS BIG-MACHINE VMS (RUN-4) for as long as it runs: one taken
                 # for a run stays up for the next remesh, never deleted for waiting on the builder
-                from meshpipeline.contracts.mesh_execution import hold_job_machines
+                from meshpipeline.contracts.mesh_execution import adopt_for_job, hold_job_machines
+                # RUN-20: the machine made ready while the plan was discussed is the job's from now
+                await asyncio.to_thread(adopt_for_job, job_id, session_id)
                 with execution_ownership(ownership, session_factory=AsyncSessionLocal), \
                         hold_job_machines(job_id):
                     return await run_unless_draining(

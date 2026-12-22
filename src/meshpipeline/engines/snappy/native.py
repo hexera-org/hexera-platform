@@ -12,6 +12,7 @@ import subprocess
 import time as _time
 from pathlib import Path
 
+from meshpipeline.engines.mesher_cores import CORES
 from meshpipeline.engines.snappy.foam_exec import (
     _DEFAULT_BASHRC,
     _foam_env,
@@ -204,7 +205,7 @@ def _container_mem_bytes() -> int:
 #: The most MPI ranks one snappy run takes: the biggest mesh VM's cores (contracts/mesh_machine,
 #: n2-highmem-64). The Cloud Run job's quota (8) sets its own count far below it. It was 12, which
 #: left 52 of a 64-core VM's cores idle on the very meshes that were sent there for their size.
-RANKS_MAX = 64
+RANKS_MAX = CORES["snappy"]
 #: TIME-tmp1, THE KEPT PASS: a snappyHexMesh run stopped by its time after it wrote its SNAPPED mesh (the castellated
 #: cells snapped to the wall, no layers yet) hands that mesh back - a real, body-fitted mesh, its missing layers a note -
 #: instead of nothing. The castellated mesh alone (a staircase wall) and blockMesh's background box are never kept.

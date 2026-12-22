@@ -195,14 +195,18 @@ class TurnOutcome:
 
 
 def _effective(controls: list[dict[str, Any]]) -> set[str]:
-    """What a list of commands builds: a later command of the same kind on the same places wins, and a command's id,
-    sources and note do not change the mesh."""
-    seen: dict[str, str] = {}
-    for c in reversed(controls or []):
-        what = {k: v for k, v in c.items() if k not in ("id", "sources", "note", "warnings")}
-        key = json.dumps([what.get("op"), what.get("where")], sort_keys=True, default=str)
-        seen.setdefault(key, json.dumps(what, sort_keys=True, default=str))
-    return set(seen.values())
+    """What a list of commands builds: a later command of the same kind on the same places wins (controls.latest), and a
+    command's id, sources and note do not change the mesh."""
+    return {json.dumps({k: v for k, v in c.items() if k not in ("id", "sources", "note", "warnings")}, sort_keys=True,
+                       default=str) for c in CTL.latest(controls)}
+
+
+def _went(old: dict[str, Any], new: dict[str, Any]) -> str:
+    """A command set again, in words for Opus: what the one before it had that this one does not is automatic now."""
+    lost = {k: v for k, v in old.items() if k not in ("id", "op", "sources", "note", "warnings") and new.get(k) is None}
+    return f"{old.get('id')} is gone: {new['id']} is set on the same places" + (
+        f", without its {', '.join(f'{k} {v}' for k, v in lost.items())} (the mesher's own now: set it again to keep it)"
+        if lost else "")
 
 
 def _size_or_count(c: dict[str, Any]) -> str:
@@ -1723,7 +1727,8 @@ class EngineerSession:
             return {"refused": [f"{_size_or_count(other)} is in force ({other.get('id')}) and a base size and an element "
                                 "count set the same thing: remove it first to use this instead"]}
         self.s["next_control"] += 1
-        self.s["controls"] = kept
+        self.s["controls"] = CTL.latest(kept)
+        warnings = [*warnings, *(_went(c, control) for c in kept if not any(c is k for k in self.s["controls"]))]
         if gone:
             warnings = [*warnings, f"{', '.join(_size_or_count(c) for c in gone)} is gone: a base size and an element "
                                    "count set the same thing, and this one is in force now"]
@@ -2688,7 +2693,7 @@ class EngineerSession:
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
         self.s["controls"] = CTL.one_size(self.s["controls"])[0]         # (a record from before the rule)
-        controls = self._with_room([dict(c) for c in self.s["controls"]], route)
+        controls = self._with_room([dict(c) for c in CTL.in_force(self.s["controls"])], route)
         if hasattr(route, "spots"):
             route.spots = True          # (a build that fails at a spot stops there: fix_spot, fix_wall)
         if self.on_build is None:
@@ -3593,7 +3598,7 @@ class EngineerSession:
         await WS.run_hooks_async("before_build", self, bid)
         if hasattr(route, "spots"):
             route.spots = False         # (Opus is past its fixes: this build gets itself through, every way it has)
-        res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
+        res = await asyncio.to_thread(route.build, self.dir, bid, CTL.in_force(controls), stall_s=self.caps.stall_s)
         rec = {**res.to_dict(), "engine": engine, "controls": controls, "note": "safety build",
                "turn": len(self.s["turns"]), "part": _part_of(route),
                "safety": {"why": why, "size_mm": size, "size_from": size_from, "mesher": engine, "reviewed": False}}

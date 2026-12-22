@@ -156,6 +156,11 @@ def result_key_beside(output_object_key: str) -> str:
     return output_object_key.rsplit("/", 1)[0] + "/result.json"
 
 
+def stop_key_beside(output_object_key: str) -> str:
+    """Where the waiting worker asks a running remote build to stop (RUN-20, runtime/mesh_runner reads it)."""
+    return output_object_key.rsplit("/", 1)[0] + "/stop"
+
+
 def progress_key_beside(output_object_key: str) -> str:
     """Where a running remote mesher says which stage it is at (runtime/mesh_runner's beacon)."""
     return output_object_key.rsplit("/", 1)[0] + "/progress.json"

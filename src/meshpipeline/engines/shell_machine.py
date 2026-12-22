@@ -152,7 +152,9 @@ def _remote(argv: list[str], ws: Path, *, base_s: float, cap_s: float) -> dict |
     before = machine_file.read_bytes() if machine_file.exists() else None
     try:
         (ws / SHELL_JOB_FILE).write_text(json.dumps(job, indent=1))
-        MM.write(ws, _decision())
+        from meshpipeline.contracts import mesh_execution as ME
+        up = ME.machine_up_now()                # RUN-20: the machine the job holds, when it is up
+        MM.write(ws, MM.held(up) if up else _decision())
         timeout = int(min(float(cap_s) + JOB_MARGIN_S, CLOUD_RUN_WALL_S))
         return get_engine("gmsh").run_cartesian_mesh(ws, timeout=timeout)
     except Exception as exc:  # noqa: BLE001 - then it runs here, as before

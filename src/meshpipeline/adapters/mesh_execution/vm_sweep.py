@@ -46,6 +46,8 @@ STOPPED = frozenset({"TERMINATED", "STOPPED", "STOPPING", "SUSPENDED"})
 WORKING_S = 900 + 300
 #: A held VM whose job's hold has not been renewed for this long should have ended itself (gce_vm.HOLD_STALE_S).
 HELD_STALE_S = 300 + WORKING_S
+#: A VM ready for a conversation should have ended itself after gce_vm.WARM_IDLE_S; this much later it is swept.
+WARM_STALE_S = 600 + 300
 
 
 def _meta(vm: dict, key: str) -> str:
@@ -85,6 +87,9 @@ def decide(vm: dict, *, now: float, bucket: str, result_written: Callable[[str, 
     (whether a result object exists; how long ago its beacon was written; whether the VM's job is still
     running), asked only when they matter."""
     vm_bucket, out_key = exchange_of(vm)
+    warm = str((vm.get("labels") or {}).get("warm") or "")
+    if warm and not out_key:
+        vm_bucket = _meta(vm, "exchange-bucket")      # RUN-20: made ready before Proceed, no run on it yet
     if not vm_bucket or vm_bucket != bucket:
         return ""                                   # another deployment's VM (or one we cannot place)
     if str(vm.get("status") or "") in STOPPED:
@@ -94,6 +99,12 @@ def decide(vm: dict, *, now: float, bucket: str, result_written: Callable[[str, 
     if heard is not None and heard <= WORKING_S:
         return ""          # working, sending its result back, or finishing after it: never swept
     job = str((vm.get("labels") or {}).get("job") or "")
+    if warm and not job:
+        # RUN-20: ready for a conversation; past its idle limit it should have ended itself
+        held = (hold_age or _hold_age)(warm)
+        if age_s(vm, now) >= WARM_STALE_S and (held is None or held > WARM_STALE_S):
+            return "nobody has written in its conversation, and it did not end itself"
+        return ""
     if job:
         # HELD FOR ITS JOB: judged by its job, never by its last run's result
         held = (hold_age or _hold_age)(job)
@@ -230,5 +241,5 @@ def run_forever(stop=None) -> None:
         stop.wait(SWEEP_EVERY_S)
 
 
-__all__ = ["HELD_STALE_S", "OWNER_GRACE_S", "STOPPED", "SWEEP_EVERY_S", "WORKING_S", "age_s", "decide", "exchange_of", "reference_of",
+__all__ = ["HELD_STALE_S", "WARM_STALE_S", "OWNER_GRACE_S", "STOPPED", "SWEEP_EVERY_S", "WORKING_S", "age_s", "decide", "exchange_of", "reference_of",
            "run_forever", "sweep"]

@@ -574,13 +574,14 @@ def machine_cpus() -> int:
 
 
 def _machine_threads(gmsh, mesher: str, job: dict[str, Any]) -> None:
-    """HXT RUNS ON EVERY vCPU OF THE MACHINE (Areen, 20 Dec: "use the machine"): its fill is parallel, so with HXT gmsh
+    """HXT RUNS ON THE MACHINE'S vCPUs, up to its measured best (engines/mesher_cores; Areen, 20 Dec: "use the machine"): its fill is parallel, so with HXT gmsh
     is given the machine's vCPUs (the job's `machine_cpus`, else this machine's quota). Delaunay fills on one thread;
     it keeps the route's own thread count."""
     if (mesher or DEFAULT_VOLUME_MESHER) != "hxt":
         return
     n = int(job.get("machine_cpus") or 0) or machine_cpus()
-    gmsh.option.setNumber("General.NumThreads", max(1, n))
+    from meshpipeline.engines.mesher_cores import cores
+    gmsh.option.setNumber("General.NumThreads", cores("hxt", n))
 
 
 def _optimise(gmsh, controls: list[dict[str, Any]], result: dict[str, Any]) -> None:

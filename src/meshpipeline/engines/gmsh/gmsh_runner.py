@@ -525,7 +525,10 @@ def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
 
 def _run_gmsh_local(workspace, *, timeout: int, **_ignored) -> dict:
     ws = Path(workspace)
-    from meshpipeline.engines import shell_machine
+    from meshpipeline.engines import build_machine, shell_machine
+    if build_machine.is_job(ws):
+        # ONE BUILD OF THE ENGINEER'S (RUN-20): its own child program, here
+        return build_machine.run_job(ws)
     if shell_machine.is_job(ws):
         # A SHELL, SURFACE OR MIXED RUN sent by the worker (engines/shell_machine): its own process, here
         return shell_machine.run_job(ws, timeout=timeout)

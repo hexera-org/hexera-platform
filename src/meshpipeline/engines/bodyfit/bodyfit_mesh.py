@@ -585,7 +585,8 @@ def _volume_threads(spec: dict | None = None) -> int:
     cells."""
     from meshpipeline.engines import determinism as det
     n = det.fill_threads(int((spec or {}).get("estimated_cells") or 0) or None)
-    return n if det._GMSH_THREADS else max(1, n // 2)
+    from meshpipeline.engines.mesher_cores import cores
+    return n if det._GMSH_THREADS else min(n, cores("hexcore_fill", det.job_cpus()))
 
 
 def _wall_threads() -> int:
@@ -2685,10 +2686,12 @@ def tier_decision(spec: dict) -> dict:
 
 
 def tier_cpus(spec: dict) -> int:
-    """LAD-cfd-tmp73: the threads a stage of this plan runs on - the vCPUs of the plan's machine (tier_decision), never
-    the cores of the box the job happens to be on (the fill itself stays on one thread, LAD-cfd-tmp28)."""
-    from meshpipeline.contracts import mesh_machine as MM
-    return max(1, int(MM.cpus_of(tier_decision(spec))))
+    """The threads and ranks a stage of this plan runs on: the measured count (engines/mesher_cores), as many as the
+    machine it is on has. It was the count of the machine the PLAN would be sent to, so a small plan ran 8 ranks on a
+    32-vCPU machine; that kept the same mesh on every box, a rule Areen ended on 21 Dec."""
+    from meshpipeline.engines.determinism import job_cpus
+    from meshpipeline.engines.mesher_cores import cores
+    return cores("hexcore", job_cpus())
 
 
 #: LAD-cfd-tmp77, A PLAN TOO BIG FOR ITS MACHINE GOES UP A MACHINE, NEVER DOWN A SIZE: when route P's planned memory
