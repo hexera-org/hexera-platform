@@ -899,10 +899,10 @@ def _job_picture(spec: dict[str, Any]) -> None:
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
     from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad.occ_box import incremental_mesh
     shape, mm = _read(spec["brep"]), float(spec["mm"])
     faces = ms._faces(shape)
     spot = (_nearest(faces, np.asarray(spec["centre"], dtype=float) / mm, float(spec["area"]) / mm ** 2)
@@ -914,7 +914,7 @@ def _job_picture(spec: dict[str, Any]) -> None:
     fine = PICTURE_ALL * size(shape)
     # (the spot's own face as finely as its own size asks; what is drawn already is not drawn again more coarsely)
     for f, h in [*([(spot, min(fine, PICTURE_FACE * size(spot)))] if spot is not None else []), *((f, fine) for f in faces)]:
-        BRepMesh_IncrementalMesh(f, h, False, 0.3, False)
+        incremental_mesh(f, h, 0.3, parallel=False)
         _moved()
     soups: list[tuple[np.ndarray, np.ndarray]] = []
     hit = -1

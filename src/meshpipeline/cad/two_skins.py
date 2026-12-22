@@ -1072,10 +1072,11 @@ def _cut_took_too_much(made: list, cut: list, worst: float, t_u: float) -> str |
 def _middles_past(face, skin, t_u: float) -> float:
     """How far past the skin the middles of the face's own triangles lie, at the median (own units)."""
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
-    BRepMesh_IncrementalMesh(face, 0.05 * t_u, False, 0.3)
+    from meshpipeline.cad.occ_box import incremental_mesh
+
+    incremental_mesh(face, 0.05 * t_u, 0.3, parallel=False)
     tri = BRep_Tool.Triangulation_s(face, TopLoc_Location())
     if tri is None or tri.NbTriangles() == 0:
         return 0.0
@@ -1484,10 +1485,11 @@ def _over(pts: np.ndarray, face, t_u: float) -> np.ndarray:
 def _middles_over(face, other, t_u: float) -> float:
     """The share of the face's own triangles whose middles lie over `other`."""
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
-    BRepMesh_IncrementalMesh(face, 0.05 * t_u, False, 0.3)
+    from meshpipeline.cad.occ_box import incremental_mesh
+
+    incremental_mesh(face, 0.05 * t_u, 0.3, parallel=False)
     tri = BRep_Tool.Triangulation_s(face, TopLoc_Location())
     if tri is None or tri.NbTriangles() == 0:
         return 0.0
@@ -2366,13 +2368,13 @@ def _free_length(faces: list, floor: float) -> float:
 def _meshes(face, t_u: float) -> bool:
     """The face meshes: OCC's own mesher covers it (its triangles' area within 3% of the face's own)."""
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
     from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad.occ_box import incremental_mesh
 
     try:
-        BRepMesh_IncrementalMesh(face, 0.1 * t_u, False, 0.3)
+        incremental_mesh(face, 0.1 * t_u, 0.3, parallel=False)
         tri = BRep_Tool.Triangulation_s(face, TopLoc_Location())
     except Exception:  # noqa: BLE001 - not meshed
         return False
@@ -2458,7 +2460,6 @@ def _fill_patch(es: list, grp: list, t_u: float, dev_max: float | None = None, c
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepOffsetAPI import BRepOffsetAPI_MakeFilling
     from OCP.GeomAbs import GeomAbs_C0
     from OCP.gp import gp_Pnt
@@ -2466,13 +2467,14 @@ def _fill_patch(es: list, grp: list, t_u: float, dev_max: float | None = None, c
     from OCP.TopoDS import TopoDS
 
     from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad.occ_box import incremental_mesh
 
     rim = np.vstack([_edge_samples(e, 40)[0] for e in es])
     # (points of the faces themselves, off the rim, hold the patch to them: a plate on the loop alone bulged 1.2
     # walls off a corner)
     inner: list[list[float]] = []
     for f in grp:
-        BRepMesh_IncrementalMesh(f, 0.08 * t_u, False, 0.3)
+        incremental_mesh(f, 0.08 * t_u, 0.3, parallel=False)
         tri = BRep_Tool.Triangulation_s(f, TopLoc_Location())
         if tri is not None:
             inner.extend([tri.Node(k).X(), tri.Node(k).Y(), tri.Node(k).Z()] for k in range(1, tri.NbNodes() + 1))
@@ -2497,7 +2499,7 @@ def _fill_patch(es: list, grp: list, t_u: float, dev_max: float | None = None, c
     if patch is None or patch.IsNull() or not BRepCheck_Analyzer(patch).IsValid():
         return None, "one patch could not be made"
     a_new, a_old = abs(ms._area(patch)), sum(abs(ms._area(f)) for f in grp)
-    BRepMesh_IncrementalMesh(patch, 0.08 * t_u, False, 0.3)
+    incremental_mesh(patch, 0.08 * t_u, 0.3, parallel=False)
     tri = BRep_Tool.Triangulation_s(patch, TopLoc_Location())
     dev = 0.0
     if tri is not None:

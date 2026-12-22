@@ -301,11 +301,12 @@ def _translated(shape, v: np.ndarray):
 def interior_point(face) -> np.ndarray:
     """A point strictly inside a face: the middle of its largest triangle."""
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
+    from meshpipeline.cad.occ_box import incremental_mesh
+
     lo, hi = bbox(face)
-    BRepMesh_IncrementalMesh(face, max(float(np.linalg.norm(hi - lo)) / 50, 1e-3), False, 0.5, False)
+    incremental_mesh(face, max(float(np.linalg.norm(hi - lo)) / 50, 1e-3), 0.5, parallel=False)
     loc = TopLoc_Location()
     tri = BRep_Tool.Triangulation_s(face, loc)
     if tri is None:
