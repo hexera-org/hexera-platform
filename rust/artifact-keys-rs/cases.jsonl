@@ -1709,6 +1709,217 @@
 {"fn": "engineer_midrun_key", "args": ["src/a/b.ts", "aⅠb Ⅻ"], "ok": "sessions/src/a/b.ts/engineer/midrun/aⅠb Ⅻ", "post": true}
 {"fn": "engineer_midrun_key", "args": ["src/a/b.ts", "a𐐀b 𝐀bc"], "ok": "sessions/src/a/b.ts/engineer/midrun/a𐐀b 𝐀bc", "post": true}
 {"fn": "engineer_midrun_key", "args": ["src/a/b.ts", "कि ٣٤"], "ok": "sessions/src/a/b.ts/engineer/midrun/कि ٣٤", "post": true}
+{"fn": "build_trace_key", "args": ["abc"], "ok": "jobs/abc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["HELLOab"], "ok": "jobs/HELLOab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello"], "ok": "jobs/hello/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mixa"], "ok": "jobs/emoji 👍🏽 mixa/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["trailing."], "ok": "jobs/trailing./build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["日本語のテキストtrailing."], "ok": "jobs/日本語のテキストtrailing./build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} items./x/**/*.json"], "ok": "jobs/{name} has {count} items./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":  padded  "], "ok": "jobs/:  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a.b.cline1\nline2"], "ok": "jobs/a.b.cline1\nline2/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a.b.c"], "ok": "jobs/a.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["./x/**/*.json"], "ok": "jobs/./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a..b"], "ok": "jobs/a..b/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":"], "ok": "jobs/:/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["key_name-1"], "ok": "jobs/key_name-1/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b😀c"], "ok": "jobs/a😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["src/a/b.ts  padded  "], "ok": "jobs/src/a/b.ts  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2"], "ok": "jobs/line1\nline2/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["😀a"], "ok": "jobs/😀a/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["HELLO"], "ok": "jobs/HELLO/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["src/a/b.ts"], "ok": "jobs/src/a/b.ts/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ΣΊΣΥΦΟΣ"], "ok": "jobs/ΣΊΣΥΦΟΣ/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} items"], "ok": "jobs/{name} has {count} items/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a:b:cünïcödé"], "ok": "jobs/a:b:cünïcödé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["é"], "ok": "jobs/é/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿bom"], "ok": "jobs/﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [""], "ok": "jobs//build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [".leading"], "ok": "jobs/.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["Hello World"], "ok": "jobs/Hello World/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["é日本語のテキスト"], "ok": "jobs/é日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mix"], "ok": "jobs/emoji 👍🏽 mix/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  "], "ok": "jobs/  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ab"], "ok": "jobs/ab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":tab\tseparated"], "ok": "jobs/:tab\tseparated/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["İstanbul"], "ok": "jobs/İstanbul/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a.b.chello world"], "ok": "jobs/a.b.chello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straße"], "ok": "jobs/straße/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":hello"], "ok": "jobs/:hello/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["tab\tseparated"], "ok": "jobs/tab\tseparated/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":﻿bom"], "ok": "jobs/:﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello worldsrc/a/b.ts"], "ok": "jobs/hello worldsrc/a/b.ts/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello world"], "ok": "jobs/hello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello worldab"], "ok": "jobs/hello worldab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ns:key.path"], "ok": "jobs/ns:key.path/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a"], "ok": "jobs/a/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} itemsemoji 👍🏽 mix"], "ok": "jobs/{name} has {count} itemsemoji 👍🏽 mix/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödétrailing."], "ok": "jobs/ünïcödétrailing./build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mixabc"], "ok": "jobs/emoji 👍🏽 mixabc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["日本語のテキスト"], "ok": "jobs/日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a:b:c"], "ok": "jobs/a:b:c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödéHello World"], "ok": "jobs/ünïcödéHello World/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["日本語のテキストab"], "ok": "jobs/日本語のテキストab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["helloab"], "ok": "jobs/helloab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödéabc"], "ok": "jobs/ünïcödéabc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b😀ca"], "ok": "jobs/a😀b😀ca/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a..bns:key.path"], "ok": "jobs/a..bns:key.path/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["./x/**/*.jsona.b.c"], "ok": "jobs/./x/**/*.jsona.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["src/a/b.ts.leading"], "ok": "jobs/src/a/b.ts.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödé"], "ok": "jobs/ünïcödé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a:b:cns:key.path"], "ok": "jobs/a:b:cns:key.path/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["😀é"], "ok": "jobs/😀é/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a.b.cab"], "ok": "jobs/a.b.cab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":trailing."], "ok": "jobs/:trailing./build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello worldabc"], "ok": "jobs/hello worldabc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  HELLO"], "ok": "jobs/  padded  HELLO/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello.leading"], "ok": "jobs/hello.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["aline1\nline2"], "ok": "jobs/aline1\nline2/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["😀  padded  "], "ok": "jobs/😀  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b😀ca😀b😀c"], "ok": "jobs/a😀b😀ca😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ns:key.pathİstanbul"], "ok": "jobs/ns:key.pathİstanbul/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b😀chello"], "ok": "jobs/a😀b😀chello/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": "jobs/ΣΊΣΥΦΟΣ﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["atab\tseparated"], "ok": "jobs/atab\tseparated/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a..btab\tseparated"], "ok": "jobs/a..btab\tseparated/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿boma"], "ok": "jobs/﻿boma/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["İstanbul{name} has {count} items"], "ok": "jobs/İstanbul{name} has {count} items/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["trailing.straße"], "ok": "jobs/trailing.straße/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straßea.b.c"], "ok": "jobs/straßea.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿bomhello"], "ok": "jobs/﻿bomhello/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ab﻿bom"], "ok": "jobs/ab﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["helloa.b.c"], "ok": "jobs/helloa.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mix日本語のテキスト"], "ok": "jobs/emoji 👍🏽 mix日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  key_name-1"], "ok": "jobs/  padded  key_name-1/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["tab\tseparatedtrailing."], "ok": "jobs/tab\tseparatedtrailing./build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mixhello world"], "ok": "jobs/emoji 👍🏽 mixhello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["Hello Worlda:b:c"], "ok": "jobs/Hello Worlda:b:c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["tab\tseparatedsrc/a/b.ts"], "ok": "jobs/tab\tseparatedsrc/a/b.ts/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ns:key.patha:b:c"], "ok": "jobs/ns:key.patha:b:c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a.b.c  padded  "], "ok": "jobs/a.b.c  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2src/a/b.ts"], "ok": "jobs/line1\nline2src/a/b.ts/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["./x/**/*.json.leading"], "ok": "jobs/./x/**/*.json.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["😀"], "ok": "jobs/😀/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["src/a/b.ts{name} has {count} items"], "ok": "jobs/src/a/b.ts{name} has {count} items/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2HELLO"], "ok": "jobs/line1\nline2HELLO/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ab日本語のテキスト"], "ok": "jobs/ab日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿boma😀b😀c"], "ok": "jobs/﻿boma😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["./x/**/*.jsonünïcödé"], "ok": "jobs/./x/**/*.jsonünïcödé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b😀cemoji 👍🏽 mix"], "ok": "jobs/a😀b😀cemoji 👍🏽 mix/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ΣΊΣΥΦΟΣns:key.path"], "ok": "jobs/ΣΊΣΥΦΟΣns:key.path/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödéé"], "ok": "jobs/ünïcödéé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ΣΊΣΥΦΟΣa:b:c"], "ok": "jobs/ΣΊΣΥΦΟΣa:b:c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b😀cab"], "ok": "jobs/a😀b😀cab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2İstanbul"], "ok": "jobs/line1\nline2İstanbul/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [".leadinga.b.c"], "ok": "jobs/.leadinga.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b😀cé"], "ok": "jobs/a😀b😀cé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} items.leading"], "ok": "jobs/{name} has {count} items.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ΣΊΣΥΦΟΣ日本語のテキスト"], "ok": "jobs/ΣΊΣΥΦΟΣ日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["é./x/**/*.json"], "ok": "jobs/é./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["helloΣΊΣΥΦΟΣ"], "ok": "jobs/helloΣΊΣΥΦΟΣ/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödé﻿bom"], "ok": "jobs/ünïcödé﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["HELLO{name} has {count} items"], "ok": "jobs/HELLO{name} has {count} items/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":a"], "ok": "jobs/:a/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2ünïcödé"], "ok": "jobs/line1\nline2ünïcödé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2日本語のテキスト"], "ok": "jobs/line1\nline2日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a:b:ca.b.c"], "ok": "jobs/a:b:ca.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [".leadinga😀b😀c"], "ok": "jobs/.leadinga😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödéline1\nline2"], "ok": "jobs/ünïcödéline1\nline2/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["Hello Worlda..b"], "ok": "jobs/Hello Worlda..b/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mix.leading"], "ok": "jobs/emoji 👍🏽 mix.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  straße"], "ok": "jobs/  padded  straße/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":日本語のテキスト"], "ok": "jobs/:日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello worlda"], "ok": "jobs/hello worlda/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mixline1\nline2"], "ok": "jobs/emoji 👍🏽 mixline1\nline2/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ΣΊΣΥΦΟΣHELLO"], "ok": "jobs/ΣΊΣΥΦΟΣHELLO/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["İstanbulHELLO"], "ok": "jobs/İstanbulHELLO/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["Hello Worlda.b.c"], "ok": "jobs/Hello Worlda.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["😀a.b.c"], "ok": "jobs/😀a.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["日本語のテキストline1\nline2"], "ok": "jobs/日本語のテキストline1\nline2/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  ab"], "ok": "jobs/  padded  ab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  ./x/**/*.json"], "ok": "jobs/  padded  ./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2Hello World"], "ok": "jobs/line1\nline2Hello World/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [".leadingİstanbul"], "ok": "jobs/.leadingİstanbul/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["tab\tseparatedhello world"], "ok": "jobs/tab\tseparatedhello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["./x/**/*.jsona😀b😀c"], "ok": "jobs/./x/**/*.jsona😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["😀tab\tseparated"], "ok": "jobs/😀tab\tseparated/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a:b:chello world"], "ok": "jobs/a:b:chello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a..b./x/**/*.json"], "ok": "jobs/a..b./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a:b:csrc/a/b.ts"], "ok": "jobs/a:b:csrc/a/b.ts/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["Hello Worlda😀b😀c"], "ok": "jobs/Hello Worlda😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} items😀"], "ok": "jobs/{name} has {count} items😀/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mixΣΊΣΥΦΟΣ"], "ok": "jobs/emoji 👍🏽 mixΣΊΣΥΦΟΣ/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["tab\tseparated﻿bom"], "ok": "jobs/tab\tseparated﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straße./x/**/*.json"], "ok": "jobs/straße./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ns:key.pathkey_name-1"], "ok": "jobs/ns:key.pathkey_name-1/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["éhello world"], "ok": "jobs/éhello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿bomé"], "ok": "jobs/﻿bomé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["abc.leading"], "ok": "jobs/abc.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["abctrailing."], "ok": "jobs/abctrailing./build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":.leading"], "ok": "jobs/:.leading/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["日本語のテキストabc"], "ok": "jobs/日本語のテキストabc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straßeİstanbul"], "ok": "jobs/straßeİstanbul/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["éa:b:c"], "ok": "jobs/éa:b:c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello  padded  "], "ok": "jobs/hello  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["tab\tseparated:"], "ok": "jobs/tab\tseparated:/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["src/a/b.tssrc/a/b.ts"], "ok": "jobs/src/a/b.tssrc/a/b.ts/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ab:"], "ok": "jobs/ab:/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straßeab"], "ok": "jobs/straßeab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ababc"], "ok": "jobs/ababc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["HELLOa"], "ok": "jobs/HELLOa/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  ﻿bom"], "ok": "jobs/  padded  ﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} items﻿bom"], "ok": "jobs/{name} has {count} items﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["./x/**/*.jsonline1\nline2"], "ok": "jobs/./x/**/*.jsonline1\nline2/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [":ab"], "ok": "jobs/:ab/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mixa😀b😀c"], "ok": "jobs/emoji 👍🏽 mixa😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} itemsa.b.c"], "ok": "jobs/{name} has {count} itemsa.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [".leadingemoji 👍🏽 mix"], "ok": "jobs/.leadingemoji 👍🏽 mix/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": [".leadinga..b"], "ok": "jobs/.leadinga..b/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["HELLOsrc/a/b.ts"], "ok": "jobs/HELLOsrc/a/b.ts/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["aa😀b😀c"], "ok": "jobs/aa😀b😀c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["helloHELLO"], "ok": "jobs/helloHELLO/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["key_name-1ünïcödé"], "ok": "jobs/key_name-1ünïcödé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straße  padded  "], "ok": "jobs/straße  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a..bhello world"], "ok": "jobs/a..bhello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} itemshello world"], "ok": "jobs/{name} has {count} itemshello world/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["éHELLO"], "ok": "jobs/éHELLO/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿bom日本語のテキスト"], "ok": "jobs/﻿bom日本語のテキスト/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["trailing.key_name-1"], "ok": "jobs/trailing.key_name-1/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello world  padded  "], "ok": "jobs/hello world  padded  /build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿bom:"], "ok": "jobs/﻿bom:/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödéünïcödé"], "ok": "jobs/ünïcödéünïcödé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["abemoji 👍🏽 mix"], "ok": "jobs/abemoji 👍🏽 mix/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["tab\tseparatedns:key.path"], "ok": "jobs/tab\tseparatedns:key.path/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["HELLOa.b.c"], "ok": "jobs/HELLOa.b.c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["HELLOΣΊΣΥΦΟΣ"], "ok": "jobs/HELLOΣΊΣΥΦΟΣ/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["emoji 👍🏽 mixa:b:c"], "ok": "jobs/emoji 👍🏽 mixa:b:c/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["İstanbulabc"], "ok": "jobs/İstanbulabc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["src/a/b.tstab\tseparated"], "ok": "jobs/src/a/b.tstab\tseparated/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["abc./x/**/*.json"], "ok": "jobs/abc./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["{name} has {count} itemsns:key.path"], "ok": "jobs/{name} has {count} itemsns:key.path/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["key_name-1straße"], "ok": "jobs/key_name-1straße/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["abc﻿bom"], "ok": "jobs/abc﻿bom/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["line1\nline2hello"], "ok": "jobs/line1\nline2hello/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straßehello"], "ok": "jobs/straßehello/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["hello./x/**/*.json"], "ok": "jobs/hello./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["straßeΣΊΣΥΦΟΣ"], "ok": "jobs/straßeΣΊΣΥΦΟΣ/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["./x/**/*.jsona..b"], "ok": "jobs/./x/**/*.jsona..b/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["aemoji 👍🏽 mix"], "ok": "jobs/aemoji 👍🏽 mix/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["  padded  ünïcödé"], "ok": "jobs/  padded  ünïcödé/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["key_name-1ns:key.path"], "ok": "jobs/key_name-1ns:key.path/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["﻿bom./x/**/*.json"], "ok": "jobs/﻿bom./x/**/*.json/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ünïcödéstraße"], "ok": "jobs/ünïcödéstraße/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["héllo wörld"], "ok": "jobs/héllo wörld/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["👍🏽 thumbs"], "ok": "jobs/👍🏽 thumbs/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["日本語"], "ok": "jobs/日本語/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["ılık ırmak"], "ok": "jobs/ılık ırmak/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["👨‍👩‍👧 family"], "ok": "jobs/👨‍👩‍👧 family/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a b"], "ok": "jobs/a b/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a😀b"], "ok": "jobs/a😀b/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a²b x½ y①"], "ok": "jobs/a²b x½ y①/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["aⅠb Ⅻ"], "ok": "jobs/aⅠb Ⅻ/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["a𐐀b 𝐀bc"], "ok": "jobs/a𐐀b 𝐀bc/build_trace.json", "post": true}
+{"fn": "build_trace_key", "args": ["कि ٣٤"], "ok": "jobs/कि ٣٤/build_trace.json", "post": true}
 {"fn": "engineer_chat_key", "args": ["trailing.a", "ünïcödé"], "ok": "sessions/trailing.a/engineer/ünïcödé", "post": true}
 {"fn": "engineer_chat_key", "args": ["日本語のテキスト", "./x/**/*.json"], "ok": "sessions/日本語のテキスト/engineer/./x/**/*.json", "post": true}
 {"fn": "engineer_chat_key", "args": ["﻿bom", "é"], "ok": "sessions/﻿bom/engineer/é", "post": true}
@@ -2643,6 +2854,467 @@
 {"fn": "signoff_report_key", "args": ["hello", "aⅠb Ⅻ"], "ok": "jobs/hello/signoff-report-aⅠb Ⅻ.html", "post": true}
 {"fn": "signoff_report_key", "args": ["hello", "a𐐀b 𝐀bc"], "ok": "jobs/hello/signoff-report-a𐐀b 𝐀bc.html", "post": true}
 {"fn": "signoff_report_key", "args": ["hello", "कि ٣٤"], "ok": "jobs/hello/signoff-report-कि ٣٤.html", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ😀", "ΣΥΦ", "😀"], "ok": "jobs/ΣΊΣΥΦΟΣ😀/stage_views/ΣΥΦ/😀.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["./x/**/*.json", "ns:key.path", "a.b.cHELLO"], "ok": "jobs/./x/**/*.json/stage_views/ns:key.path/a.b.cHELLO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a😀", "a😀b😀c", "src/a/b.ts"], "ok": "jobs/a😀/stage_views/a😀b😀c/src/a/b.ts.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["./x/**/*.json", "O ", "hello world"], "ok": "jobs/./x/**/*.json/stage_views/O /hello world.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["trailing.", "日本語のテキスト", "a.b.c"], "ok": "jobs/trailing./stage_views/日本語のテキスト/a.b.c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["./x/**/*.jsonstraße", "HELLO", "ab"], "ok": "jobs/./x/**/*.jsonstraße/stage_views/HELLO/ab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["src/a/b.ts", "emoji 👍🏽 mixns:key.path", "./x/**/*.json"], "ok": "jobs/src/a/b.ts/stage_views/emoji 👍🏽 mixns:key.path/./x/**/*.json.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["Hello Worldhello world", " pa", "  padded  "], "ok": "jobs/Hello Worldhello world/stage_views/ pa/  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["emoji 👍🏽 mix", "  padded  ", "é"], "ok": "jobs/emoji 👍🏽 mix/stage_views/  padded  /é.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [".leadin", "😀.leading", "abc"], "ok": "jobs/.leadin/stage_views/😀.leading/abc.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello日本語のテキスト", "aba..b", "テキスト"], "ok": "jobs/hello日本語のテキスト/stage_views/aba..b/テキスト.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:b:c", "tab\tseparated", "ünïcödé"], "ok": "jobs/a:b:c/stage_views/tab\tseparated/ünïcödé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["RL", "abc", "hello world"], "ok": "jobs/RL/stage_views/abc/hello world.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["", ":", ":"], "ok": "jobs//stage_views/:/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", "﻿bom", "ns:key.path"], "ok": "jobs/key_name-1/stage_views/﻿bom/ns:key.path.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["lin", "a.b.c{name} has {count} items", "étrailing."], "ok": "jobs/lin/stage_views/a.b.c{name} has {count} items/étrailing..json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", "ünïcödé{name} has {count} items", "﻿bom"], "ok": "jobs/:/stage_views/ünïcödé{name} has {count} items/﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["  padded  ", "emoji 👍🏽 mix", "trailing."], "ok": "jobs/  padded  /stage_views/emoji 👍🏽 mix/trailing..json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["  padded  ", "ns:key.path", "ünïcödéa"], "ok": "jobs/  padded  /stage_views/ns:key.path/ünïcödéa.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["line1\nline2", "./x/**/*.json", "Hello World"], "ok": "jobs/line1\nline2/stage_views/./x/**/*.json/Hello World.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:b:c", "", "﻿bom"], "ok": "jobs/a:b:c/stage_views//﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["Hello World", "./x/**/*.json﻿bom", "ΣΊΣΥΦΟΣ"], "ok": "jobs/Hello World/stage_views/./x/**/*.json﻿bom/ΣΊΣΥΦΟΣ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straße", "trailing.", "./x/**/*.json"], "ok": "jobs/straße/stage_views/trailing././x/**/*.json.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["2", "line1\nline2", "key_name-1"], "ok": "jobs/2/stage_views/line1\nline2/key_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello worldhello", "ΣΊΣΥΦΟΣ", "ΦΟΣ"], "ok": "jobs/hello worldhello/stage_views/ΣΊΣΥΦΟΣ/ΦΟΣ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "é", "Hello World"], "ok": "jobs/é/stage_views/é/Hello World.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["😀", "aab", "ΣΊΣΥΦΟΣ"], "ok": "jobs/😀/stage_views/aab/ΣΊΣΥΦΟΣ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["line1\nline2", "key_name-1  padded  ", "1"], "ok": "jobs/line1\nline2/stage_views/key_name-1  padded  /1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [".leading", "emoji 👍🏽 mixns:key.path", "emoji 👍🏽 mixns:k"], "ok": "jobs/.leading/stage_views/emoji 👍🏽 mixns:key.path/emoji 👍🏽 mixns:k.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["d", "Hello World", "﻿bom"], "ok": "jobs/d/stage_views/Hello World/﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["trailing.", "{name} has {count} items", "İstanbul"], "ok": "jobs/trailing./stage_views/{name} has {count} items/İstanbul.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["́", "é", "{name} has {count} items"], "ok": "jobs/́/stage_views/é/{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["src/a/b.ts", "{name} has {count} items", "Hello World"], "ok": "jobs/src/a/b.ts/stage_views/{name} has {count} items/Hello World.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", "İstanbul", "tab\tseparated"], "ok": "jobs/:/stage_views/İstanbul/tab\tseparated.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", "HELLOHello World", "a😀b😀c"], "ok": "jobs/:/stage_views/HELLOHello World/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [".leadinghello", ".leadingtab\tseparated", "a..b"], "ok": "jobs/.leadinghello/stage_views/.leadingtab\tseparated/a..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["abc", "ΣΊΣΥΦΟΣ", "Hello Worldé"], "ok": "jobs/abc/stage_views/ΣΊΣΥΦΟΣ/Hello Worldé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ", "hello world", "ünïcödé"], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/hello world/ünïcödé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["  padded  İstanbul", "", "日本語のテキスト"], "ok": "jobs/  padded  İstanbul/stage_views//日本語のテキスト.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a", "a:b:c😀", "a"], "ok": "jobs/a/stage_views/a:b:c😀/a.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:b:c", "src/a/b.ts", "hello"], "ok": "jobs/a:b:c/stage_views/src/a/b.ts/hello.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["﻿bomİstanbul", "abc", "日本語のテキスト"], "ok": "jobs/﻿bomİstanbul/stage_views/abc/日本語のテキスト.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["./x/**/*.json", "trailing.", "/*.JSO"], "ok": "jobs/./x/**/*.json/stage_views/trailing.//*.JSO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a..b", ".", "Hello World"], "ok": "jobs/a..b/stage_views/./Hello World.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["./x/**/*.jsonsrc/a/b.ts", "straßea.b.c", "😀"], "ok": "jobs/./x/**/*.jsonsrc/a/b.ts/stage_views/straßea.b.c/😀.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "src/a/b.ts", "ΣΊΣΥΦΟΣ"], "ok": "jobs/é/stage_views/src/a/b.ts/ΣΊΣΥΦΟΣ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a😀b😀c", "😀b😀c", "hello world"], "ok": "jobs/a😀b😀c/stage_views/😀b😀c/hello world.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["C", "key_name-1", "a:b:c"], "ok": "jobs/C/stage_views/key_name-1/a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "ab", "b"], "ok": "jobs/é/stage_views/ab/b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["HELLO", "trailing.src/a/b.ts", ":日本語のテキスト"], "ok": "jobs/HELLO/stage_views/trailing.src/a/b.ts/:日本語のテキスト.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", ":", ":"], "ok": "jobs/:/stage_views/:/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["İstanbul", "straße", "abcsrc/a/b.ts"], "ok": "jobs/İstanbul/stage_views/straße/abcsrc/a/b.ts.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a😀b😀c", "﻿bom", ""], "ok": "jobs/a😀b😀c/stage_views/﻿bom/.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "./x/**/*.json", "hello"], "ok": "jobs/tab\tseparated/stage_views/./x/**/*.json/hello.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello worlda😀b😀c", " worl", "HELLO"], "ok": "jobs/hello worlda😀b😀c/stage_views/ worl/HELLO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["﻿bom", "a", "a"], "ok": "jobs/﻿bom/stage_views/a/a.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a😀b😀c", "  padded  ", "straße"], "ok": "jobs/a😀b😀c/stage_views/  padded  /straße.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["﻿bomünïcödé", "HELLO", "OMÜNÏCÖ"], "ok": "jobs/﻿bomünïcödé/stage_views/HELLO/OMÜNÏCÖ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straße", "😀a..b", ""], "ok": "jobs/straße/stage_views/😀a..b/.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["日本語のテキスト", "😀", "a😀b😀c"], "ok": "jobs/日本語のテキスト/stage_views/😀/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["s", ":", "./x/**/*.json"], "ok": "jobs/s/stage_views/:/./x/**/*.json.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["😀", "ünïcödé", "{name} has {count} items"], "ok": "jobs/😀/stage_views/ünïcödé/{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:b:cHello World", "d", "abckey_name-1"], "ok": "jobs/a:b:cHello World/stage_views/d/abckey_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["src/a/b.ts:", "a..b", "a"], "ok": "jobs/src/a/b.ts:/stage_views/a..b/a.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ab", "  padded  ", "a:b:c"], "ok": "jobs/ab/stage_views/  padded  /a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "😀﻿bom", "a"], "ok": "jobs/tab\tseparated/stage_views/😀﻿bom/a.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["leadi", ".leadinga", "ab"], "ok": "jobs/leadi/stage_views/.leadinga/ab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["abc", "line1\nline2", "a:b:c"], "ok": "jobs/abc/stage_views/line1\nline2/a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straßehello", "tab\tseparated", "a:b:c"], "ok": "jobs/straßehello/stage_views/tab\tseparated/a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["  padded  ", "﻿bom", "﻿"], "ok": "jobs/  padded  /stage_views/﻿bom/﻿.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ab./x/**/*.json", "ΣΊΣΥΦΟΣ", "﻿bom"], "ok": "jobs/ab./x/**/*.json/stage_views/ΣΊΣΥΦΟΣ/﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["İstanbul", "straße", "src/a/b.tsé"], "ok": "jobs/İstanbul/stage_views/straße/src/a/b.tsé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["line1\nline2abc", "a:b:c", "line1\nline2"], "ok": "jobs/line1\nline2abc/stage_views/a:b:c/line1\nline2.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["{name} has {count} items", "ab", "key_name-1"], "ok": "jobs/{name} has {count} items/stage_views/ab/key_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", "line1\nline2", "hello"], "ok": "jobs/key_name-1/stage_views/line1\nline2/hello.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["abc", "Hello World", "ünïcödé"], "ok": "jobs/abc/stage_views/Hello World/ünïcödé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["./x/**/*.json", ".leading", "key_name-1"], "ok": "jobs/./x/**/*.json/stage_views/.leading/key_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "😀", "line1\nline2"], "ok": "jobs/a.b.c/stage_views/😀/line1\nline2.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["abc", ":", "ünïcödéa..b"], "ok": "jobs/abc/stage_views/:/ünïcödéa..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:b:c", "a.b.cİstanbul", ":b:c"], "ok": "jobs/a:b:c/stage_views/a.b.cİstanbul/:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["İstanbul", "日本語のテキストns:key.path", ""], "ok": "jobs/İstanbul/stage_views/日本語のテキストns:key.path/.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "😀", "ab"], "ok": "jobs/tab\tseparated/stage_views/😀/ab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["2", "line1\nline2", "﻿bom"], "ok": "jobs/2/stage_views/line1\nline2/﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["emoji 👍🏽 mix", "﻿boma..b", "a"], "ok": "jobs/emoji 👍🏽 mix/stage_views/﻿boma..b/a.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ns:key.path", "ünïcödé", "a😀b😀chello world"], "ok": "jobs/ns:key.path/stage_views/ünïcödé/a😀b😀chello world.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straße", "a..b", "a"], "ok": "jobs/straße/stage_views/a..b/a.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ab", "a", "abc"], "ok": "jobs/ab/stage_views/a/abc.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "line1\nline2", ".leading"], "ok": "jobs/tab\tseparated/stage_views/line1\nline2/.leading.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["emoji 👍🏽 mix", "abc", "HELLO"], "ok": "jobs/emoji 👍🏽 mix/stage_views/abc/HELLO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ab", "..", "a..b"], "ok": "jobs/ab/stage_views/../a..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ😀", "a..b", "a  padded  "], "ok": "jobs/ΣΊΣΥΦΟΣ😀/stage_views/a..b/a  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ILIN", "tab\tseparated", "trailing."], "ok": "jobs/ILIN/stage_views/tab\tseparated/trailing..json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a..b  padded  ", "tab\tseparated", "é"], "ok": "jobs/a..b  padded  /stage_views/tab\tseparated/é.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello world", "hello world", "HELLO W"], "ok": "jobs/hello world/stage_views/hello world/HELLO W.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", ".leadingtab\tseparated", ":"], "ok": "jobs/ünïcödé/stage_views/.leadingtab\tseparated/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", "trailing.", "{name} has {count} items"], "ok": "jobs/key_name-1/stage_views/trailing./{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":Hello World", "emoji 👍🏽 mix", "./x/**/*.json"], "ok": "jobs/:Hello World/stage_views/emoji 👍🏽 mix/./x/**/*.json.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["日本語のテキスト:", "ΣΊΣΥΦΟΣsrc/a/b.ts", "hello"], "ok": "jobs/日本語のテキスト:/stage_views/ΣΊΣΥΦΟΣsrc/a/b.ts/hello.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["İstanbulline1\nline2", "😀", "abc"], "ok": "jobs/İstanbulline1\nline2/stage_views/😀/abc.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello world./x/**/*.json", "key_name-1", "a:b:c"], "ok": "jobs/hello world./x/**/*.json/stage_views/key_name-1/a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["{name} has {count} items", "src/a/b.tsa", "a:b:c"], "ok": "jobs/{name} has {count} items/stage_views/src/a/b.tsa/a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΥΦΟΣ", "ΣΊΣΥΦΟΣ", ":﻿bom"], "ok": "jobs/ΣΥΦΟΣ/stage_views/ΣΊΣΥΦΟΣ/:﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["abc", "ns:key.pathünïcödé", "hellohello world"], "ok": "jobs/abc/stage_views/ns:key.pathünïcödé/hellohello world.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a😀b😀cHELLO", "abc", "hello worldabc"], "ok": "jobs/a😀b😀cHELLO/stage_views/abc/hello worldabc.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", "😀", "a:b:cab"], "ok": "jobs/key_name-1/stage_views/😀/a:b:cab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", "ns:key.pat", "ns:key.path"], "ok": "jobs/key_name-1/stage_views/ns:key.pat/ns:key.path.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a..ba.b.c", "./x/**/*.json", "ab"], "ok": "jobs/a..ba.b.c/stage_views/./x/**/*.json/ab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "src/a/b.ts", "src/a/b.ts"], "ok": "jobs/é/stage_views/src/a/b.ts/src/a/b.ts.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:", "İstanbul", "Hello Worlda..b"], "ok": "jobs/a:/stage_views/İstanbul/Hello Worlda..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello world", "日本語のテキスト", ":"], "ok": "jobs/hello world/stage_views/日本語のテキスト/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "日本語のテキスト", "{name} has {count} items"], "ok": "jobs/ünïcödé/stage_views/日本語のテキスト/{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", "Hello World", "straße"], "ok": "jobs/key_name-1/stage_views/Hello World/straße.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["HELLO", "é", "  padded  "], "ok": "jobs/HELLO/stage_views/é/  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello", "trailing.", "a"], "ok": "jobs/hello/stage_views/trailing./a.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello:", "aabc", "emoji 👍🏽 mix"], "ok": "jobs/hello:/stage_views/aabc/emoji 👍🏽 mix.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "İstanbulé", ":"], "ok": "jobs/a.b.c/stage_views/İstanbulé/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["Hello World", "emoji 👍🏽 mix", "é"], "ok": "jobs/Hello World/stage_views/emoji 👍🏽 mix/é.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "ab", "key_name-1"], "ok": "jobs/ünïcödé/stage_views/ab/key_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["﻿bom", ".leadingline1\nline2", "a😀b😀c"], "ok": "jobs/﻿bom/stage_views/.leadingline1\nline2/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["trailing..leading", "key_name-1", "a😀b😀c"], "ok": "jobs/trailing..leading/stage_views/key_name-1/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ", "./x/**/*.json", "ΣΊΣΥΦ"], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/./x/**/*.json/ΣΊΣΥΦ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["{name} has {count} items", "a", "T} ITE"], "ok": "jobs/{name} has {count} items/stage_views/a/T} ITE.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":a😀b😀c", "C", "a..b"], "ok": "jobs/:a😀b😀c/stage_views/C/a..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a", "ünïcödé", "a😀b😀c"], "ok": "jobs/a/stage_views/ünïcödé/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["İstanbul", "ab", "İstanbulemoji 👍🏽 mix"], "ok": "jobs/İstanbul/stage_views/ab/İstanbulemoji 👍🏽 mix.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["b", "{name} has {count} itemsHELLO", "a..b"], "ok": "jobs/b/stage_views/{name} has {count} itemsHELLO/a..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["😀", "日本語のテキストa😀b😀c", "😀"], "ok": "jobs/😀/stage_views/日本語のテキストa😀b😀c/😀.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["TS", "src/a/b.ts", ".leading"], "ok": "jobs/TS/stage_views/src/a/b.ts/.leading.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a", "a", "😀"], "ok": "jobs/a/stage_views/a/😀.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["trailing.", "😀", "ΣΊΣΥΦΟΣHELLO"], "ok": "jobs/trailing./stage_views/😀/ΣΊΣΥΦΟΣHELLO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "src/a/b.ts", "{name} has {count} items"], "ok": "jobs/ünïcödé/stage_views/src/a/b.ts/{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["{name} has {count} items", "trailing.", "a😀b😀c"], "ok": "jobs/{name} has {count} items/stage_views/trailing./a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["日本語のテキスト", "src/a/b.tsline1\nline2", "ünïcödé"], "ok": "jobs/日本語のテキスト/stage_views/src/a/b.tsline1\nline2/ünïcödé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a..b", ":", "ab"], "ok": "jobs/a..b/stage_views/:/ab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello", "日本語のテキスト", "a.b.ca:b:c"], "ok": "jobs/hello/stage_views/日本語のテキスト/a.b.ca:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ell", "a", "hello"], "ok": "jobs/ell/stage_views/a/hello.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", "ab", "ünïcödé"], "ok": "jobs/key_name-1/stage_views/ab/ünïcödé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["trailing.", "b", "ab"], "ok": "jobs/trailing./stage_views/b/ab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "tab\tseparat", "tab\tseparated"], "ok": "jobs/tab\tseparated/stage_views/tab\tseparat/tab\tseparated.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["", "é", "﻿bom"], "ok": "jobs//stage_views/é/﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straße", ":", "a..b"], "ok": "jobs/straße/stage_views/:/a..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "tab\tseparated", "d"], "ok": "jobs/ünïcödé/stage_views/tab\tseparated/d.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a", "ab", "A"], "ok": "jobs/a/stage_views/ab/A.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a", "a", "日本語のテキスト"], "ok": "jobs/a/stage_views/a/日本語のテキスト.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["HELLO", "ab", "{name} has {count} items"], "ok": "jobs/HELLO/stage_views/ab/{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["de", "İstanbula😀b😀c", "  padded  "], "ok": "jobs/de/stage_views/İstanbula😀b😀c/  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["Wo", "Hello World", "a😀b😀c"], "ok": "jobs/Wo/stage_views/Hello World/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["HELLO", "trailing.", "a:b:c"], "ok": "jobs/HELLO/stage_views/trailing./a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ", "ΣΥ", "key_name-1"], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/ΣΥ/key_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["emoji 👍🏽 mix", "straßeline1\nline2", "a.b.c"], "ok": "jobs/emoji 👍🏽 mix/stage_views/straßeline1\nline2/a.b.c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["  padded  ab", "./x/**/*.json", "日本語のテキスト"], "ok": "jobs/  padded  ab/stage_views/./x/**/*.json/日本語のテキスト.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ns:key.path", "key_name-1{name} has {count} items", "s"], "ok": "jobs/ns:key.path/stage_views/key_name-1{name} has {count} items/s.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ", "hello world", "wor"], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/hello world/wor.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "a😀b😀c", "{name} has {count} items"], "ok": "jobs/tab\tseparated/stage_views/a😀b😀c/{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:b:c", "abc😀", "a..b{name} has {count} items"], "ok": "jobs/a:b:c/stage_views/abc😀/a..b{name} has {count} items.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["﻿bom", "😀straße", "ns:key.path"], "ok": "jobs/﻿bom/stage_views/😀straße/ns:key.path.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ns:key.path", "key_name-1:", "abcünïcödé"], "ok": "jobs/ns:key.path/stage_views/key_name-1:/abcünïcödé.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", "tab\tseparated", ":"], "ok": "jobs/:/stage_views/tab\tseparated/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "hello", "a.b.c"], "ok": "jobs/ünïcödé/stage_views/hello/a.b.c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "./x/**/*.json", "a😀b😀c"], "ok": "jobs/é/stage_views/./x/**/*.json/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "line1\nline2", "a:b:c"], "ok": "jobs/ünïcödé/stage_views/line1\nline2/a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straße", ":Hello World", "é"], "ok": "jobs/straße/stage_views/:Hello World/é.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straßeline1\nline2", "Hello World", "é"], "ok": "jobs/straßeline1\nline2/stage_views/Hello World/é.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["emoji 👍🏽 mixİstanbul", "line1\nline2", "Hello World"], "ok": "jobs/emoji 👍🏽 mixİstanbul/stage_views/line1\nline2/Hello World.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "DÉ", "a.b.c"], "ok": "jobs/ünïcödé/stage_views/DÉ/a.b.c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödé", "ünïcödéHello World", "key_name-1😀"], "ok": "jobs/ünïcödé/stage_views/ünïcödéHello World/key_name-1😀.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a:b:c", "", "a.b.c"], "ok": "jobs/a:b:c/stage_views//a.b.c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["trailing.", "ns:key.path", "a..b"], "ok": "jobs/trailing./stage_views/ns:key.path/a..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a..b", "B", "a.b.c"], "ok": "jobs/a..b/stage_views/B/a.b.c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ns:key.path", "tab\tseparated", "😀"], "ok": "jobs/ns:key.path/stage_views/tab\tseparated/😀.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", "HELLO", "abca"], "ok": "jobs/:/stage_views/HELLO/abca.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ab", "😀", ":"], "ok": "jobs/ab/stage_views/😀/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["😀", "ünïcödé", "ns:key.path"], "ok": "jobs/😀/stage_views/ünïcödé/ns:key.path.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "a", "a😀b😀c"], "ok": "jobs/a.b.c/stage_views/a/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", "İstanbul", ":"], "ok": "jobs/:/stage_views/İstanbul/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "﻿bom", "hellons:key.path"], "ok": "jobs/é/stage_views/﻿bom/hellons:key.path.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello", "  padded  ns:key.path", "key_name-1"], "ok": "jobs/hello/stage_views/  padded  ns:key.path/key_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a..b", "ns:key.pathΣΊΣΥΦΟΣ", ":"], "ok": "jobs/a..b/stage_views/ns:key.pathΣΊΣΥΦΟΣ/:.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "😀", "😀"], "ok": "jobs/é/stage_views/😀/😀.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ELL", "hello", ".leadingHELLO"], "ok": "jobs/ELL/stage_views/hello/.leadingHELLO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["日本語のテキスト", "ab", "é"], "ok": "jobs/日本語のテキスト/stage_views/ab/é.json.gz", "post": true}
+{"fn": "stage_view_key", "args": [":", "İstanbul", "a:b:c"], "ok": "jobs/:/stage_views/İstanbul/a:b:c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["trailing.", "😀", "key_name-1"], "ok": "jobs/trailing./stage_views/😀/key_name-1.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["hello", ":", "ll"], "ok": "jobs/hello/stage_views/:/ll.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["./x/**/*.json", "line1\nline2", "HELLO"], "ok": "jobs/./x/**/*.json/stage_views/line1\nline2/HELLO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["M", "﻿bom", "./x/**/*.json"], "ok": "jobs/M/stage_views/﻿bom/./x/**/*.json.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ", "éΣΊΣΥΦΟΣ", "éΣΊ"], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/éΣΊΣΥΦΟΣ/éΣΊ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["HELLO", "İstanbulns:key.path", "emoji 👍🏽 mix"], "ok": "jobs/HELLO/stage_views/İstanbulns:key.path/emoji 👍🏽 mix.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "﻿bom", "a.b.c"], "ok": "jobs/tab\tseparated/stage_views/﻿bom/a.b.c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["Hello World", "HELLO", "a..b"], "ok": "jobs/Hello World/stage_views/HELLO/a..b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödéa:b:c", "./x/**/*.json", "line1\nline2"], "ok": "jobs/ünïcödéa:b:c/stage_views/./x/**/*.json/line1\nline2.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["emoji 👍🏽 mixHELLO", "line1\nline2", "HELLO"], "ok": "jobs/emoji 👍🏽 mixHELLO/stage_views/line1\nline2/HELLO.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ünïcödéa.b.c", "a:b:c", "hello world"], "ok": "jobs/ünïcödéa.b.c/stage_views/a:b:c/hello world.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["key_name-1", ":", "ns:key.pathhello"], "ok": "jobs/key_name-1/stage_views/:/ns:key.pathhello.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["tab\tseparated", "tab\tseparated", "ns:key.path"], "ok": "jobs/tab\tseparated/stage_views/tab\tseparated/ns:key.path.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["HELLO", "a", "日本語のテキスト"], "ok": "jobs/HELLO/stage_views/a/日本語のテキスト.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["Hello Worldkey_name-1", "ΟΣ", "ΣΊΣΥΦΟΣab"], "ok": "jobs/Hello Worldkey_name-1/stage_views/ΟΣ/ΣΊΣΥΦΟΣab.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["src/a/b.ts", "hello world", "straße"], "ok": "jobs/src/a/b.ts/stage_views/hello world/straße.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "😀", "a😀b😀c"], "ok": "jobs/a.b.c/stage_views/😀/a😀b😀c.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["héllo wörld", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/héllo wörld/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["👍🏽 thumbs", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/👍🏽 thumbs/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["日本語", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/日本語/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs//stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["é", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/é/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["İstanbul", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/İstanbul/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["straße", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/straße/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ılık ırmak", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/ılık ırmak/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["👨‍👩‍👧 family", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/👨‍👩‍👧 family/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a b", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/a b/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["ΣΊΣΥΦΟΣ", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a😀b", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/a😀b/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["﻿bom", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/﻿bom/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a²b x½ y①", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/a²b x½ y①/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["aⅠb Ⅻ", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/aⅠb Ⅻ/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a𐐀b 𝐀bc", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/a𐐀b 𝐀bc/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["कि ٣٤", "ΣΊΣΥΦΟΣ", "line1\nline2  padded  "], "ok": "jobs/कि ٣٤/stage_views/ΣΊΣΥΦΟΣ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "héllo wörld", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/héllo wörld/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "👍🏽 thumbs", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/👍🏽 thumbs/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "日本語", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/日本語/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views//line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "é", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/é/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "İstanbul", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/İstanbul/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "straße", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/straße/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ılık ırmak", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/ılık ırmak/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "👨‍👩‍👧 family", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/👨‍👩‍👧 family/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "a b", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/a b/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "a😀b", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/a😀b/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "﻿bom", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/﻿bom/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "a²b x½ y①", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/a²b x½ y①/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "aⅠb Ⅻ", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/aⅠb Ⅻ/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "a𐐀b 𝐀bc", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/a𐐀b 𝐀bc/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "कि ٣٤", "line1\nline2  padded  "], "ok": "jobs/a.b.c/stage_views/कि ٣٤/line1\nline2  padded  .json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "héllo wörld"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/héllo wörld.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "👍🏽 thumbs"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/👍🏽 thumbs.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "日本語"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/日本語.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", ""], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "é"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/é.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "İstanbul"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/İstanbul.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "straße"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/straße.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "ılık ırmak"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/ılık ırmak.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "👨‍👩‍👧 family"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/👨‍👩‍👧 family.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "a b"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/a b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "ΣΊΣΥΦΟΣ"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/ΣΊΣΥΦΟΣ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "a😀b"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/a😀b.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "﻿bom"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/﻿bom.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "a²b x½ y①"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/a²b x½ y①.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "aⅠb Ⅻ"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/aⅠb Ⅻ.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "a𐐀b 𝐀bc"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/a𐐀b 𝐀bc.json.gz", "post": true}
+{"fn": "stage_view_key", "args": ["a.b.c", "ΣΊΣΥΦΟΣ", "कि ٣٤"], "ok": "jobs/a.b.c/stage_views/ΣΊΣΥΦΟΣ/कि ٣٤.json.gz", "post": true}
+{"fn": "stage_views_index_key", "args": [""], "ok": "jobs//stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ab"], "ok": "jobs/ab/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßens:key.path"], "ok": "jobs/straßens:key.path/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["src/a/b.ts"], "ok": "jobs/src/a/b.ts/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:c"], "ok": "jobs/a:b:c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mix"], "ok": "jobs/emoji 👍🏽 mix/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["﻿bom"], "ok": "jobs/﻿bom/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["é"], "ok": "jobs/é/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  a"], "ok": "jobs/  padded  a/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a😀b😀c"], "ok": "jobs/a😀b😀c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straße"], "ok": "jobs/straße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparated"], "ok": "jobs/tab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":"], "ok": "jobs/:/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [".leading"], "ok": "jobs/.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ünïcödé"], "ok": "jobs/ünïcödé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing../x/**/*.json"], "ok": "jobs/trailing../x/**/*.json/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abc"], "ok": "jobs/abc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["key_name-1"], "ok": "jobs/key_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["./x/**/*.json"], "ok": "jobs/./x/**/*.json/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a..b"], "ok": "jobs/a..b/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["{name} has {count} items"], "ok": "jobs/{name} has {count} items/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣ.leading"], "ok": "jobs/ΣΊΣΥΦΟΣ.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["İstanbul"], "ok": "jobs/İstanbul/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["Hello World"], "ok": "jobs/Hello World/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["HELLO"], "ok": "jobs/HELLO/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparatedkey_name-1"], "ok": "jobs/tab\tseparatedkey_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["日本語のテキスト"], "ok": "jobs/日本語のテキスト/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["😀"], "ok": "jobs/😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣ"], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mixhello world"], "ok": "jobs/emoji 👍🏽 mixhello world/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":tab\tseparated"], "ok": "jobs/:tab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing."], "ok": "jobs/trailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2"], "ok": "jobs/line1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a"], "ok": "jobs/a/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  "], "ok": "jobs/  padded  /stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abünïcödé"], "ok": "jobs/abünïcödé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abcİstanbul"], "ok": "jobs/abcİstanbul/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["Hello World./x/**/*.json"], "ok": "jobs/Hello World./x/**/*.json/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mixkey_name-1"], "ok": "jobs/emoji 👍🏽 mixkey_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello world"], "ok": "jobs/hello world/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.path"], "ok": "jobs/ns:key.path/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello"], "ok": "jobs/hello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [".leadingtab\tseparated"], "ok": "jobs/.leadingtab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["İstanbul.leading"], "ok": "jobs/İstanbul.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["key_name-1trailing."], "ok": "jobs/key_name-1trailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["İstanbulabc"], "ok": "jobs/İstanbulabc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßeé"], "ok": "jobs/straßeé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a.b.c"], "ok": "jobs/a.b.c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  emoji 👍🏽 mix"], "ok": "jobs/  padded  emoji 👍🏽 mix/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["İstanbula:b:c"], "ok": "jobs/İstanbula:b:c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["😀  padded  "], "ok": "jobs/😀  padded  /stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣab"], "ok": "jobs/ΣΊΣΥΦΟΣab/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:cHELLO"], "ok": "jobs/a:b:cHELLO/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2abc"], "ok": "jobs/line1\nline2abc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello world./x/**/*.json"], "ok": "jobs/hello world./x/**/*.json/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing.HELLO"], "ok": "jobs/trailing.HELLO/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mixünïcödé"], "ok": "jobs/emoji 👍🏽 mixünïcödé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abhello world"], "ok": "jobs/abhello world/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2straße"], "ok": "jobs/line1\nline2straße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparatedab"], "ok": "jobs/tab\tseparatedab/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["日本語のテキストkey_name-1"], "ok": "jobs/日本語のテキストkey_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["日本語のテキストns:key.path"], "ok": "jobs/日本語のテキストns:key.path/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2line1\nline2"], "ok": "jobs/line1\nline2line1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["src/a/b.ts﻿bom"], "ok": "jobs/src/a/b.ts﻿bom/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abcΣΊΣΥΦΟΣ"], "ok": "jobs/abcΣΊΣΥΦΟΣ/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a..bΣΊΣΥΦΟΣ"], "ok": "jobs/a..bΣΊΣΥΦΟΣ/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["aline1\nline2"], "ok": "jobs/aline1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["{name} has {count} itemstab\tseparated"], "ok": "jobs/{name} has {count} itemstab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["😀a😀b😀c"], "ok": "jobs/😀a😀b😀c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["src/a/b.ts:"], "ok": "jobs/src/a/b.ts:/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":a😀b😀c"], "ok": "jobs/:a😀b😀c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:cemoji 👍🏽 mix"], "ok": "jobs/a:b:cemoji 👍🏽 mix/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣ{name} has {count} items"], "ok": "jobs/ΣΊΣΥΦΟΣ{name} has {count} items/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßekey_name-1"], "ok": "jobs/straßekey_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.path😀"], "ok": "jobs/ns:key.path😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßea😀b😀c"], "ok": "jobs/straßea😀b😀c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ünïcödéé"], "ok": "jobs/ünïcödéé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:cstraße"], "ok": "jobs/a:b:cstraße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparateda..b"], "ok": "jobs/tab\tseparateda..b/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["aé"], "ok": "jobs/aé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßeline1\nline2"], "ok": "jobs/straßeline1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["Hello Worldtab\tseparated"], "ok": "jobs/Hello Worldtab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:ctab\tseparated"], "ok": "jobs/a:b:ctab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a😀b😀cline1\nline2"], "ok": "jobs/a😀b😀cline1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello world:"], "ok": "jobs/hello world:/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello worldtab\tseparated"], "ok": "jobs/hello worldtab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a..b﻿bom"], "ok": "jobs/a..b﻿bom/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.patha😀b😀c"], "ok": "jobs/ns:key.patha😀b😀c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  HELLO"], "ok": "jobs/  padded  HELLO/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abcabc"], "ok": "jobs/abcabc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":ünïcödé"], "ok": "jobs/:ünïcödé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.path{name} has {count} items"], "ok": "jobs/ns:key.path{name} has {count} items/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abline1\nline2"], "ok": "jobs/abline1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":src/a/b.ts"], "ok": "jobs/:src/a/b.ts/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello worldHello World"], "ok": "jobs/hello worldHello World/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing.﻿bom"], "ok": "jobs/trailing.﻿bom/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßea:b:c"], "ok": "jobs/straßea:b:c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":日本語のテキスト"], "ok": "jobs/:日本語のテキスト/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ünïcödé😀"], "ok": "jobs/ünïcödé😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a.b.ctrailing."], "ok": "jobs/a.b.ctrailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["src/a/b.tsabc"], "ok": "jobs/src/a/b.tsabc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["﻿bomabc"], "ok": "jobs/﻿bomabc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["😀ns:key.path"], "ok": "jobs/😀ns:key.path/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ünïcödéhello world"], "ok": "jobs/ünïcödéhello world/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ünïcödéİstanbul"], "ok": "jobs/ünïcödéİstanbul/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["éhello"], "ok": "jobs/éhello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2hello"], "ok": "jobs/line1\nline2hello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßestraße"], "ok": "jobs/straßestraße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.patha:b:c"], "ok": "jobs/ns:key.patha:b:c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mixa..b"], "ok": "jobs/emoji 👍🏽 mixa..b/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["Hello Worldline1\nline2"], "ok": "jobs/Hello Worldline1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["HELLOab"], "ok": "jobs/HELLOab/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["Hello Worldünïcödé"], "ok": "jobs/Hello Worldünïcödé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßesrc/a/b.ts"], "ok": "jobs/straßesrc/a/b.ts/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a.b.c﻿bom"], "ok": "jobs/a.b.c﻿bom/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßehello"], "ok": "jobs/straßehello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ünïcödékey_name-1"], "ok": "jobs/ünïcödékey_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":ab"], "ok": "jobs/:ab/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a.b.cab"], "ok": "jobs/a.b.cab/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.path日本語のテキスト"], "ok": "jobs/ns:key.path日本語のテキスト/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["helloabc"], "ok": "jobs/helloabc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straße日本語のテキスト"], "ok": "jobs/straße日本語のテキスト/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a.b.c./x/**/*.json"], "ok": "jobs/a.b.c./x/**/*.json/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["aa:b:c"], "ok": "jobs/aa:b:c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello worldns:key.path"], "ok": "jobs/hello worldns:key.path/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["src/a/b.ts.leading"], "ok": "jobs/src/a/b.ts.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["aa..b"], "ok": "jobs/aa..b/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a😀b😀c.leading"], "ok": "jobs/a😀b😀c.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ünïcödéemoji 👍🏽 mix"], "ok": "jobs/ünïcödéemoji 👍🏽 mix/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.path  padded  "], "ok": "jobs/ns:key.path  padded  /stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a..b😀"], "ok": "jobs/a..b😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abcline1\nline2"], "ok": "jobs/abcline1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straße{name} has {count} items"], "ok": "jobs/straße{name} has {count} items/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mix{name} has {count} items"], "ok": "jobs/emoji 👍🏽 mix{name} has {count} items/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  hello world"], "ok": "jobs/  padded  hello world/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing.hello"], "ok": "jobs/trailing.hello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2  padded  "], "ok": "jobs/line1\nline2  padded  /stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:cab"], "ok": "jobs/a:b:cab/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["İstanbul{name} has {count} items"], "ok": "jobs/İstanbul{name} has {count} items/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["{name} has {count} itemsabc"], "ok": "jobs/{name} has {count} itemsabc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":a.b.c"], "ok": "jobs/:a.b.c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a😀b😀c{name} has {count} items"], "ok": "jobs/a😀b😀c{name} has {count} items/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["./x/**/*.jsonstraße"], "ok": "jobs/./x/**/*.jsonstraße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abc:"], "ok": "jobs/abc:/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":line1\nline2"], "ok": "jobs/:line1\nline2/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2./x/**/*.json"], "ok": "jobs/line1\nline2./x/**/*.json/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abkey_name-1"], "ok": "jobs/abkey_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2trailing."], "ok": "jobs/line1\nline2trailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a.b.ca😀b😀c"], "ok": "jobs/a.b.ca😀b😀c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a😀b😀c日本語のテキスト"], "ok": "jobs/a😀b😀c日本語のテキスト/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing.a😀b😀c"], "ok": "jobs/trailing.a😀b😀c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:ca.b.c"], "ok": "jobs/a:b:ca.b.c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straße😀"], "ok": "jobs/straße😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  a.b.c"], "ok": "jobs/  padded  a.b.c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  trailing."], "ok": "jobs/  padded  trailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["./x/**/*.jsonns:key.path"], "ok": "jobs/./x/**/*.jsonns:key.path/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [":😀"], "ok": "jobs/:😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a..b./x/**/*.json"], "ok": "jobs/a..b./x/**/*.json/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["abca..b"], "ok": "jobs/abca..b/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣhello"], "ok": "jobs/ΣΊΣΥΦΟΣhello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a..bhello"], "ok": "jobs/a..bhello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a.b.c.leading"], "ok": "jobs/a.b.c.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparatedHELLO"], "ok": "jobs/tab\tseparatedHELLO/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["日本語のテキストHello World"], "ok": "jobs/日本語のテキストHello World/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ns:key.pathtrailing."], "ok": "jobs/ns:key.pathtrailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["line1\nline2é"], "ok": "jobs/line1\nline2é/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  hello"], "ok": "jobs/  padded  hello/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": "jobs/ΣΊΣΥΦΟΣünïcödé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello worlda.b.c"], "ok": "jobs/hello worlda.b.c/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing.tab\tseparated"], "ok": "jobs/trailing.tab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [".leadingstraße"], "ok": "jobs/.leadingstraße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparatedHello World"], "ok": "jobs/tab\tseparatedHello World/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["Hello Worldemoji 👍🏽 mix"], "ok": "jobs/Hello Worldemoji 👍🏽 mix/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["İstanbulkey_name-1"], "ok": "jobs/İstanbulkey_name-1/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣhello world"], "ok": "jobs/ΣΊΣΥΦΟΣhello world/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["key_name-1emoji 👍🏽 mix"], "ok": "jobs/key_name-1emoji 👍🏽 mix/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ΣΊΣΥΦΟΣns:key.path"], "ok": "jobs/ΣΊΣΥΦΟΣns:key.path/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["{name} has {count} items:"], "ok": "jobs/{name} has {count} items:/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["./x/**/*.jsonsrc/a/b.ts"], "ok": "jobs/./x/**/*.jsonsrc/a/b.ts/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["﻿bom😀"], "ok": "jobs/﻿bom😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparated日本語のテキスト"], "ok": "jobs/tab\tseparated日本語のテキスト/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["key_name-1﻿bom"], "ok": "jobs/key_name-1﻿bom/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["﻿bomé"], "ok": "jobs/﻿bomé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["./x/**/*.jsona"], "ok": "jobs/./x/**/*.jsona/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["src/a/b.ts  padded  "], "ok": "jobs/src/a/b.ts  padded  /stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["straßeHELLO"], "ok": "jobs/straßeHELLO/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mixé"], "ok": "jobs/emoji 👍🏽 mixé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": [".leading.leading"], "ok": "jobs/.leading.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["İstanbul😀"], "ok": "jobs/İstanbul😀/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  tab\tseparated"], "ok": "jobs/  padded  tab\tseparated/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a😀b😀c:"], "ok": "jobs/a😀b😀c:/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a:b:chello world"], "ok": "jobs/a:b:chello world/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["  padded  straße"], "ok": "jobs/  padded  straße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["hello:"], "ok": "jobs/hello:/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["emoji 👍🏽 mix.leading"], "ok": "jobs/emoji 👍🏽 mix.leading/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["trailing.Hello World"], "ok": "jobs/trailing.Hello World/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["{name} has {count} itemsé"], "ok": "jobs/{name} has {count} itemsé/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["./x/**/*.jsontrailing."], "ok": "jobs/./x/**/*.jsontrailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["HELLOtrailing."], "ok": "jobs/HELLOtrailing./stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["tab\tseparatedstraße"], "ok": "jobs/tab\tseparatedstraße/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["héllo wörld"], "ok": "jobs/héllo wörld/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["👍🏽 thumbs"], "ok": "jobs/👍🏽 thumbs/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["日本語"], "ok": "jobs/日本語/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["ılık ırmak"], "ok": "jobs/ılık ırmak/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["👨‍👩‍👧 family"], "ok": "jobs/👨‍👩‍👧 family/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a b"], "ok": "jobs/a b/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a😀b"], "ok": "jobs/a😀b/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a²b x½ y①"], "ok": "jobs/a²b x½ y①/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["aⅠb Ⅻ"], "ok": "jobs/aⅠb Ⅻ/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["a𐐀b 𝐀bc"], "ok": "jobs/a𐐀b 𝐀bc/stage_views/index.json", "post": true}
+{"fn": "stage_views_index_key", "args": ["कि ٣٤"], "ok": "jobs/कि ٣٤/stage_views/index.json", "post": true}
 {"fn": "investigation_trace_key", "args": [".leadingns:key.path", "HELLO"], "ok": "jobs/.leadingns:key.path/investigation-trace-HELLO.jsonl", "post": true}
 {"fn": "investigation_trace_key", "args": ["abc日本語のテキスト", "a.b.c"], "ok": "jobs/abc日本語のテキスト/investigation-trace-a.b.c.jsonl", "post": true}
 {"fn": "investigation_trace_key", "args": ["ΣΊΣΥΦΟΣ", "ünïcödé"], "ok": "jobs/ΣΊΣΥΦΟΣ/investigation-trace-ünïcödé.jsonl", "post": true}

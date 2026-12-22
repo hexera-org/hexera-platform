@@ -386,6 +386,65 @@ pub(super) async fn picture(sid: uuid::Uuid, n: i64, name: &str) -> Served<Respo
     Ok(python_api::with_security_headers(res))
 }
 
+/// `render/stage_views.FILES`: the light views a build's rounds keep.
+const STAGE_FILES: [&str; 4] = ["surface", "volume_cut", "far_field", "layers"];
+
+/// `render/stage_views.BUILD_ID_RE.match`: `^[A-Za-z0-9_.-]{1,40}$` (its `$` also before a final newline).
+fn stage_build_id(id: &str) -> bool {
+    let id = id.strip_suffix('\n').unwrap_or(id);
+    (1..=40).contains(&id.chars().count())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
+}
+
+/// `build_stage_view`: one step's light view of one round of this build, gzipped JSON as stored.
+pub(super) async fn stage_view(
+    sid: uuid::Uuid,
+    n: i64,
+    build_id: &str,
+    name: &str,
+) -> Served<Response> {
+    if !STAGE_FILES.contains(&name) || !stage_build_id(build_id) {
+        return Err(missing("There is no such view of this build.".into()));
+    }
+    let build = listed(sid, n).await?;
+    if text(&build, "status") == "building" {
+        return Err(missing(format!(
+            "Build #{n} is still running: its views show once it is done."
+        )));
+    }
+    let job = text(&build, "job_id");
+    if job.is_empty() {
+        return Err(missing("This build has no mesh yet.".into()));
+    }
+    let job = uuid::Uuid::parse_str(&job).map_err(|e| e.to_string())?;
+    let key = artifact_keys_rs::port::stage_view_key(
+        job.hyphenated().to_string(),
+        build_id.to_owned(),
+        name.to_owned(),
+    )?;
+    let Ok(data) = crate::storage::get_bytes(&key).await else {
+        return Err(missing(format!(
+            "Build #{n} kept no {} view of that round.",
+            name.replace('_', " ")
+        )));
+    };
+    let mut res = (StatusCode::OK, Body::from(data)).into_response();
+    let h = res.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    h.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    h.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=3600"),
+    );
+    res.extensions_mut().insert(python_api::AnsweredHere);
+    Ok(python_api::with_security_headers(res))
+}
+
 // ------------------------------------------------------------------------------------- the spreads
 /// `plot_spreads.stored`: the counts kept beside the mesh, else made from a job's view and kept.
 async fn counted(m: &Mesh) -> Result<Option<Value>, String> {

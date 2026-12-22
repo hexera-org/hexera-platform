@@ -93,6 +93,11 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             "histogram" => build_views::histogram(&principal, sid, n, said("measure")).await,
             "details" => build_views::details(&principal, sid, n, said("vs")).await,
             "quality" => build_views::quality(sid, n, said("metric")).await,
+            "stage-views/{build_id}/{name}" => {
+                return build_views::stage_view(sid, n, said("build_id"), said("name"))
+                    .await
+                    .unwrap_or_else(build_views::refused);
+            }
             _ => {
                 return build_views::picture(sid, n, said("name"))
                     .await

@@ -157,6 +157,24 @@
       "uses_instanceof": false
     },
     {
+      "name": "build_trace_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "engineer_chat_key",
       "file": "src/meshpipeline/artifact_keys.py",
       "line": 52,
@@ -242,6 +260,54 @@
         },
         {
           "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stage_view_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 81,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "build",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stage_views_index_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 87,
+      "params": [
+        {
+          "name": "job",
           "ts_type": "string",
           "optional": false,
           "rest": false

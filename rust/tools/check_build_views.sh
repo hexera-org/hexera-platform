@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A build's stored view through the front door: `GET /parts/{sid}/builds/{n}/surface`, `/grid-surface`, `/spreads`, `/details`, `/quality`,
+# A build's stored view through the front door: `GET /parts/{sid}/builds/{n}/surface`, `/grid-surface`, `/spreads`, `/details`, `/quality`, `/stage-views/{build_id}/{name}`,
 # `/histogram` and `/compare/{name}.png`, for a pipeline job's build and a study's. Random stored views (what json.dumps
 # writes and strict JSON cannot hold, cut-off files and views with nothing to show among them) are asked of the Python
 # API alone and of the Rust front door, each from the same store with nothing kept yet: status, headers and body must be
@@ -47,12 +47,16 @@ KEPT = ("viewer_grid.json", "viewer_spreads.json")
 r, g, bad, seen = random.Random(5), np.random.default_rng(5), 0, {}
 few = lambda *a: r.choice(a)
 
+# a signed link's own text: its date and signature are minted per request (as check_raw_bodies.py reads them)
+import re
+SIGNED = re.compile(rb"(X-Amz-Date=|X-Amz-Signature=|X-Amz-Credential=minioadmin%2F)[0-9A-Za-z]+")
+
 def ask(port, path):
     try:
         res = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"X-User-Id": "recorder-user"}), timeout=200)
     except urllib.error.HTTPError as e:
         res = e
-    return res.status, res.headers.get("Content-Type"), res.headers.get("Cache-Control"), res.read()
+    return res.status, res.headers.get("Content-Type"), res.headers.get("Cache-Control"), SIGNED.sub(rb"\1[..]", res.read())
 
 def put(key, raw):
     store.put_object(BUCKET, key, io.BytesIO(raw), len(raw))
@@ -166,6 +170,27 @@ for at, folder, name in PLACES:
         a, b = (ask(port, at + f"compare/{pic}.png") for port in (18100, 18200))
         bad += a != b
         print("SAME" if a == b else "DIFF", "picture", pic[:12], a[0], b[0], a[2])
+# the light stage views (main #635): stored gzipped under the job, served as kept, never guessed
+import gzip
+def ask2(port, path):
+    try:
+        res = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"X-User-Id": "recorder-user", "Accept-Encoding": "identity"}), timeout=60)
+    except urllib.error.HTTPError as e:
+        res = e
+    return res.status, res.headers.get("Content-Type"), res.headers.get("Content-Encoding"), res.headers.get("Cache-Control"), res.read()
+JOB = "jobs/0a10b000-0000-4000-8000-000000000001/stage_views/"
+for bid in ("b1", "fix.2", "r-3"):
+    for name in ("surface", "volume_cut", "layers"):
+        put(JOB + f"{bid}/{name}.json.gz", gzip.compress(json.dumps({"v": 1, "build": bid, "name": name, "faces": r.randint(0, 99)}).encode()))
+for at in (P + "1/builds/1/", P + "3/builds/7/", P + "1/builds/99/"):
+    for bid in ("b1", "fix.2", "r-3", "gone", "a" * 41, "a%20b", "x%0A", "b1%0A", "%C3%A9"):
+        for name in ("surface", "volume_cut", "layers", "far_field", "nope", "Surface"):
+            a, b = (ask2(port, at + f"stage-views/{bid}/{name}") for port in (18100, 18200))
+            seen[("stage-views", a[0])] = seen.get(("stage-views", a[0]), 0) + 1
+            if a != b:
+                bad += 1
+                print("DIFF stage view", at[-12:], bid, name, a[:4], a[4][:120], b[:4], b[4][:120])
+print("SAME" if not bad else "DIFF", "stage views", sorted(k for k in seen.items() if k[0][0] == "stage-views"))
 if os.environ.get("FULL"):  # both wait at once: neither view is ever made
     with ThreadPoolExecutor(4) as pool:
         got = list(pool.map(lambda x: ask(*x), [(port, P + "3/builds/6/" + v) for v in ("surface", "grid-surface") for port in (18100, 18200)]))
@@ -173,7 +198,7 @@ if os.environ.get("FULL"):  # both wait at once: neither view is ever made
         bad += a != b
         print("SAME" if a == b else "DIFF", "a view never made", a[0], a[3])
 log = open(os.environ["FALLBACKS"]).read().splitlines() if os.path.exists(os.environ["FALLBACKS"]) else []
-left = [x for x in log if "%0A" not in x]  # (an escaped path is Python's to read)
+left = [x for x in log if "%" not in x]  # (an escaped path is Python's to read)
 print("PROXIED, expected Rust:" if left else "nothing left to Python", sorted(set(left))[:5])
 sys.exit(1 if bad or left else 0)
 EOF

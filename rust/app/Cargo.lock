@@ -43,6 +43,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "artifact-keys-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde_json",
+]
+
+[[package]]
 name = "atoi"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1966,6 +1975,7 @@ name = "run_api"
 version = "0.1.0"
 dependencies = [
  "api-key-rs",
+ "artifact-keys-rs",
  "axum",
  "billing-service-rs",
  "build-details-rs",

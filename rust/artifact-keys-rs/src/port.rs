@@ -66,6 +66,21 @@ pub fn engineer_midrun_key(session: String, name: String) -> Result<String, Stri
     Ok(format!("sessions/{session}/engineer/midrun/{name}"))
 }
 
+/// Port of `build_trace_key`: what one Opus run really did, build by build.
+pub fn build_trace_key(job: String) -> Result<String, String> {
+    Ok(format!("{PREFIX}/{job}/build_trace.json"))
+}
+
+/// Port of `stage_view_key`: one step's light view of one build of a run, gzipped JSON.
+pub fn stage_view_key(job: String, build: String, name: String) -> Result<String, String> {
+    Ok(format!("{PREFIX}/{job}/stage_views/{build}/{name}.json.gz"))
+}
+
+/// Port of `stage_views_index_key`: which light views a run's builds kept.
+pub fn stage_views_index_key(job: String) -> Result<String, String> {
+    Ok(format!("{PREFIX}/{job}/stage_views/index.json"))
+}
+
 /// Port of `engineer_chat_key` (`src/meshpipeline/artifact_keys.py:47`).
 pub fn engineer_chat_key(session: String, name: String) -> Result<String, String> {
     Ok(format!("sessions/{session}/engineer/{name}"))

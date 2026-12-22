@@ -375,6 +375,20 @@ fn encoded_error(message: &str) -> Option<PyErr> {
 
         const IMPORTED_MODULES: &[&str] = &[];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+        /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+        /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+        /// class's module itself is never imported, so error text reaches only what the original loads.
+        fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+            for imported in IMPORTED_MODULES {
+                let _ = py.import(*imported);
+            }
+            py.import("sys")
+                .ok()?
+                .getattr("modules")
+                .ok()?
+                .get_item(module)
+                .ok()
+        }
         let builtins = py.import("builtins").ok()?;
         let text = pyconv::to_py(py, encoded)
             .ok()?
@@ -393,7 +407,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 };
                 target.getattr(name).ok()?.cast_into::<PyType>().ok()?
             }
@@ -525,6 +539,20 @@ fn error(message: String) -> PyErr {
     use pyo3::exceptions as e;
     const IMPORTED_MODULES: &[&str] = &[];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+    /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+    /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+    /// class's module itself is never imported, so error text reaches only what the original loads.
+    fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+        for imported in IMPORTED_MODULES {
+            let _ = py.import(*imported);
+        }
+        py.import("sys")
+            .ok()?
+            .getattr("modules")
+            .ok()?
+            .get_item(module)
+            .ok()
+    }
     /// The class made without running its `__init__`, for a constructor that takes other arguments
     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
@@ -590,7 +618,7 @@ fn error(message: String) -> PyErr {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 }
             };
             let class = target_mod.getattr(name).ok()?;
@@ -733,6 +761,10 @@ mod py_str {
         })
     }
 
+    pub fn one_build(obj: &Bound<'_, PyAny>) -> PyResult<String> {
+        one(obj, "build")
+    }
+
     pub fn one_digest(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "digest")
     }
@@ -867,6 +899,50 @@ fn engineer_midrun_key_py(
     #[pyo3(from_py_with = crate::py_str::one_name)] name: String,
 ) -> PyResult<String> {
     engineer_midrun_key_inner(session, name).map_err(crate::error)
+}
+
+fn build_trace_key_inner(job: String) -> Result<String, String> {
+    let out = port::build_trace_key(job)?;
+    Ok(out)
+}
+
+/// `build_trace_key`.
+#[pyfunction]
+#[pyo3(name = "build_trace_key", signature = (job))]
+fn build_trace_key_py(
+    #[pyo3(from_py_with = crate::py_str::one_job)] job: String,
+) -> PyResult<String> {
+    build_trace_key_inner(job).map_err(crate::error)
+}
+
+fn stage_view_key_inner(job: String, build: String, name: String) -> Result<String, String> {
+    let out = port::stage_view_key(job, build, name)?;
+    Ok(out)
+}
+
+/// `stage_view_key`.
+#[pyfunction]
+#[pyo3(name = "stage_view_key", signature = (job, build, name))]
+fn stage_view_key_py(
+    #[pyo3(from_py_with = crate::py_str::one_job)] job: String,
+    #[pyo3(from_py_with = crate::py_str::one_build)] build: String,
+    #[pyo3(from_py_with = crate::py_str::one_name)] name: String,
+) -> PyResult<String> {
+    stage_view_key_inner(job, build, name).map_err(crate::error)
+}
+
+fn stage_views_index_key_inner(job: String) -> Result<String, String> {
+    let out = port::stage_views_index_key(job)?;
+    Ok(out)
+}
+
+/// `stage_views_index_key`.
+#[pyfunction]
+#[pyo3(name = "stage_views_index_key", signature = (job))]
+fn stage_views_index_key_py(
+    #[pyo3(from_py_with = crate::py_str::one_job)] job: String,
+) -> PyResult<String> {
+    stage_views_index_key_inner(job).map_err(crate::error)
 }
 
 fn engineer_chat_key_inner(session: String, name: String) -> Result<String, String> {
@@ -1079,6 +1155,9 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::engineer_record_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engineer_timings_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engineer_midrun_key_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::build_trace_key_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::stage_view_key_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::stage_views_index_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engineer_chat_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::export_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::repair_report_key_py, m)?)?;

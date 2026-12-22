@@ -23,21 +23,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 4688,
-  "cases_hash": "915865d2b071f8bf",
+  "cases": 5360,
+  "cases_hash": "4dafc1ee51bb3d15",
   "coverage": {
     "lines": 56,
-    "reached": 51,
+    "reached": 54,
     "files": [
       {
         "file": "src/meshpipeline/artifact_keys.py",
         "lines": 56,
-        "reached": 51,
-        "missed": "49, 84, 89, 130-131"
+        "reached": 54,
+        "missed": "130-131"
       }
     ]
   },
-  "generated": 4688,
+  "generated": 5360,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

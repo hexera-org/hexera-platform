@@ -162,6 +162,9 @@ review_seed_key = _native.review_seed_key
 engineer_record_key = _native.engineer_record_key
 engineer_timings_key = _native.engineer_timings_key
 engineer_midrun_key = _native.engineer_midrun_key
+build_trace_key = _native.build_trace_key
+stage_view_key = _native.stage_view_key
+stage_views_index_key = _native.stage_views_index_key
 engineer_chat_key = _native.engineer_chat_key
 export_key = _native.export_key
 repair_report_key = _native.repair_report_key
@@ -176,4 +179,4 @@ repair_viewer_key = _native.repair_viewer_key
 result_key_beside = _native.result_key_beside
 progress_key_beside = _native.progress_key_beside
 
-__all__ = ['input_key', 'output_key', 'result_key', 'mesh_artifact_key', 'review_seed_key', 'engineer_record_key', 'engineer_timings_key', 'engineer_midrun_key', 'engineer_chat_key', 'export_key', 'repair_report_key', 'signoff_report_key', 'investigation_trace_key', 'repaired_cad_key', 'returned_cad_key', 'held_cad_key', 'held_record_key', 'mesh_hints_key', 'repair_viewer_key', 'result_key_beside', 'progress_key_beside']
+__all__ = ['input_key', 'output_key', 'result_key', 'mesh_artifact_key', 'review_seed_key', 'engineer_record_key', 'engineer_timings_key', 'engineer_midrun_key', 'build_trace_key', 'stage_view_key', 'stage_views_index_key', 'engineer_chat_key', 'export_key', 'repair_report_key', 'signoff_report_key', 'investigation_trace_key', 'repaired_cad_key', 'returned_cad_key', 'held_cad_key', 'held_record_key', 'mesh_hints_key', 'repair_viewer_key', 'result_key_beside', 'progress_key_beside']
