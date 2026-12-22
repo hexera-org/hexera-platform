@@ -27,6 +27,9 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 : "${STRIPE_KEY:?set STRIPE_KEY to a restricted key (rk_...) for the target account}"
 
+# Set when any price was repriced, so the run can warn that the old ids are now archived.
+REPRICED_ANY=""
+
 api() { stripe "$@" --api-key "$STRIPE_KEY"; }
 
 # EVERYTHING THE CLI PRINTS BEFORE THE FIRST `{` IS DROPPED. The Stripe CLI is not guaranteed to
@@ -84,6 +87,7 @@ ensure_price() {
     local old_id
     old_id="$(price_id_for "$key")"
     echo "    $key: REPRICED \$$(dollars "$have") -> \$$(dollars "$want") (was $old_id)"
+    REPRICED_ANY=1
     api prices create --product "$product" --currency usd --unit-amount "$want" \
       --lookup-key "$key" -d "transfer_lookup_key=true" "$@" >/dev/null
     # Archived only AFTER the key has moved, so a failure above leaves the old price still sellable
@@ -196,5 +200,13 @@ echo "  STRIPE_PRICE_EXTRA_CREDITS=$(price_id_for "$pack_key")"
 echo "  EXTRA_CREDITS_AMOUNT=$EXTRA_CREDITS_AMOUNT"
 
 echo
+if [ -n "$REPRICED_ANY" ]; then
+  echo "WARNING: prices changed, and the OLD price ids are archived."
+  echo "  A deployment still binding an old id CANNOT START A NEW CHECKOUT until it is redeployed"
+  echo "  with the ids above - Stripe refuses an archived price in a new Checkout Session. Existing"
+  echo "  subscriptions keep billing on the old price and are unaffected."
+  echo "  So: set the variables below FIRST, redeploy, and only then announce the new prices."
+  echo
+fi
 echo "Done. Put the ids above in the environment's GitHub variables (billing.md §4), then deploy app=true."
 echo "Still to do by hand (billing.md §2): the webhook endpoint, the restricted key and the customer portal."

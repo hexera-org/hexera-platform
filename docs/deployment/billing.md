@@ -106,3 +106,75 @@ drops the Stripe bindings and price ids without needing `API_ENV_PRUNE`, and the
 return `503`. The sweep stage **pauses** the existing schedule rather than deleting the job, so
 turning billing back on resumes it. Existing subscriptions keep billing in Stripe until they are
 cancelled there.
+
+---
+
+## 7. Changing a price in an environment that is already selling
+
+Run `scripts/stripe/provision-billing.sh` with `STRIPE_KEY` set to that account's restricted key.
+The numbers it writes live in `scripts/stripe/pricing.env`, and the reasoning behind them in
+[the cost analysis](../pricing/subscription-cost-analysis.md).
+
+**A Stripe price is immutable.** `unit_amount` cannot be edited, so the script reprices by creating
+a new price with `transfer_lookup_key=true` and archiving the old one. That has one consequence
+worth planning around:
+
+> An **archived price cannot start a new Checkout Session**. Between the moment the script runs and
+> the moment the environment is redeployed with the new ids, **new subscriptions fail** while the
+> deployment still names the archived price. **Existing subscriptions are unaffected** - they keep
+> billing against the old price object, which survives archived and keyless.
+
+So the order is: run the script, set the variables it prints, **redeploy**, then announce. The
+script prints this warning itself whenever it repriced anything.
+
+If an environment is caught mid-way and needs to keep selling at the old price until a redeploy is
+possible, reactivate the old prices - they are archived, not deleted:
+
+```bash
+stripe prices update <old_price_id> --api-key "$STRIPE_KEY" --active=true
+```
+
+Never archive a price an **active subscription** still references without checking
+`stripe subscriptions list` first.
+
+## 8. A free account, for internal testing
+
+A 100% off coupon on the subscription, not a bypass: the subscription is real, Stripe marks the $0
+invoice **paid**, `invoice.paid` fires, and the period's allowance is granted. So this exercises the
+whole path rather than stepping around it, which is the point of a test account.
+
+```bash
+coupon=$(stripe coupons create --api-key "$STRIPE_KEY" \
+  --percent-off 100 --duration forever --name "Hexera internal testing (100% off)" \
+  -d "metadata[purpose]=internal_test_account" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+
+# ON THE SUBSCRIPTION. `discounts[0][coupon]`, NOT `coupon`: a subscription on
+# `billing_mode.type=flexible` rejects the older parameter outright.
+stripe post /v1/subscriptions/<sub_id> --api-key "$STRIPE_KEY" -d "discounts[0][coupon]=$coupon"
+```
+
+The discount covers the metered overage item too, so an overage month also invoices $0.
+
+Confirm it took by reading the coupon rather than the subscription - expanding `discounts.coupon` on
+a subscription comes back empty on the pinned API version:
+
+```bash
+stripe get /v1/coupons/$coupon --api-key "$STRIPE_KEY"   # percent_off 100, valid, times_redeemed 1
+```
+
+**Without Stripe at all** - which is the only option in a personal environment, where the deploy
+forces every Stripe and admin variable empty - the operator endpoints do the same job and charge
+nothing, because no subscription exists:
+
+```bash
+curl -X POST "$API/api/v1/admin/ops/organizations/<org_id>/manual-plan" \
+  -H "X-Admin-Key: $ADMIN_API_KEY" -H 'content-type: application/json' \
+  -d '{"plan":"team"}'
+curl -X POST "$API/api/v1/admin/ops/organizations/<org_id>/credit-grants" \
+  -H "X-Admin-Key: $ADMIN_API_KEY" -H 'content-type: application/json' \
+  -d '{"amount":4500,"operation_id":"'"$(uuidgen)"'","reason":"internal testing"}'
+```
+
+`manual-plan` **refuses while a provider subscription is live**, so cancel the Stripe subscription
+first or use the coupon route instead. A manual plan grants no allowance by itself: nothing invoices,
+so nothing triggers the grant, which is what the credit grant beside it is for.
