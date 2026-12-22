@@ -56,7 +56,8 @@ class MeshFacts:
 
     def _region(self, ref: dict[str, Any]) -> dict[str, Any]:
         # a CFD mesh's cells in the air (cube-equivalent sizes) when the route measured them, else the wall's
-        C, H = (self.VC, self.VH) if getattr(self, "VC", None) is not None and len(self.VC) else (self.C, self.H)
+        VC, VH = getattr(self, "VC", None), getattr(self, "VH", None)
+        C, H = (VC, VH) if VC is not None and len(VC) else (self.C, self.H)
         return _stats(H[self._inside(ref, C)]) if len(C) else {"count": 0}
 
     def _inside(self, ref: dict[str, Any], C: np.ndarray) -> np.ndarray:

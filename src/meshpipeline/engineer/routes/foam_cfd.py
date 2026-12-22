@@ -820,7 +820,7 @@ def _bore_m(rec: dict[str, Any]) -> float:
     return max(min(float(hi[i]) - float(lo[i]) for i in range(3)) / 4.0, 1e-6)
 
 
-class _Inside:
+class _Inside(FoamCfd):
     """Flow through a part on an OpenFOAM mesher the user named: the fluid the run found once (engines/bodyfit/
     internal.stage_fluid, the same staging the hex core plans from), each opening its own patch under the user's
     name, the wall the fluid touches; the case written by that mesher's own internal configure step from the

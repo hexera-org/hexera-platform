@@ -766,7 +766,8 @@ def _can_be_structured(gmsh, dim: int, tag: int) -> bool:
 def _structured_built(gmsh, asked: list[dict[str, Any]], applied: list[dict[str, Any]]) -> None:
     """Which of the asked faces / parts came out structured (quadrilaterals / hexahedra on them)."""
     for a in asked:
-        took, left = [], []
+        took: list[str] = []
+        left: list[str] = []
         for d, t in a["tags"]:
             types = [int(x) for x in gmsh.model.mesh.getElements(d, t)[0]]
             want = (3, 10, 16) if d == 2 else (5, 12, 17)
@@ -999,7 +1000,8 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
     # on this mesh grows at (clean-out fea R1, 20 Dec: it was the region tools' own 1.3 whatever Opus set)
     rate = build_growth(controls)
     in_base = [c for c in base_job.get("controls") or [] if c.get("op") == "rework"]
-    changed, opened = False, None
+    changed = False
+    opened: Callable[[], str] | None = None
     try:
         for c in reworks:
             if str(c.get("base")) != base:
@@ -1312,7 +1314,7 @@ def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merge
     kept = base is not None and keeps and SPOT.restore(gmsh, base)
     done: list[dict[str, Any]] = []
     try:
-        if kept:
+        if kept and base is not None:
             said = [SPOT.fix(gmsh, c, cores=cores) if c is fixes[-1] or c.get("how") in ("fill_apart", "fill_with")
                     else "kept from the build before" for c in fixes]
             done = (SPOT.read(base) or {}).get("cusps") or []
@@ -1458,10 +1460,12 @@ def _joints(gmsh, controls: list[dict[str, Any]], facts: dict[str, Any], result:
     from meshpipeline.engines.gmsh.abaqus_deck import from_gmsh, non_tet
 
     done = False
+    block: dict[str, Any]
     try:
+        # (from_gmsh always gives a mesh: none is read only when the joints were kept)
         mesh = None if kept else from_gmsh(gmsh, vols, by_tag=True)
-        if mesh is None:
-            block, done = kept, True
+        if kept or mesh is None:
+            block, done = kept or {}, True
         elif non_tet(mesh):
             block = {"parts": len(vols), "words": "the parts hold hexahedra, prisms or pyramids: the solver files are "
                                                   "one mesh (the parts share their nodes where they touch, each part "

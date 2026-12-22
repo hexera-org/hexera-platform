@@ -109,8 +109,8 @@ def unfold(gmsh) -> dict[str, Any] | None:
             bent = nodes[(own == v) & off[nodes[:, corners:]].any(axis=1)]
             if len(bent):
                 # (one kind may be numbered inside out: its size counts, as it always did)
-                a, b, c = (_signed(gmsh, kind, bent, X) for X in (at, now_at, middle))
-                true, now, flat = true + abs(a), now + abs(b), flat + abs(c)
+                sa, sb, sc = (_signed(gmsh, kind, bent, X) for X in (at, now_at, middle))
+                true, now, flat = true + abs(sa), now + abs(sb), flat + abs(sc)
         if abs(now - true) > abs(flat - true) + 1e-9 * true:
             whole.append(v)
     if whole:

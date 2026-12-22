@@ -576,7 +576,8 @@ def _names(faces: list[int]) -> str:
 def afresh(gmsh, fixes: list[dict[str, Any]], surface: Any) -> list[str]:
     """The surface made from nothing with the fixes on it: sizes and meshers are set before the faces are meshed, and a
     face a script meshes is never given to gmsh (it may be the very face that hangs it). `surface()` makes the rest."""
-    said, own = {}, set()
+    said: dict[int, str] = {}
+    own: set[int] = set()
     for i, c in enumerate(fixes):
         if c.get("how") == "remesh":
             said[i] = f"{', '.join(c.get('faces') or [])} meshed{_asked(gmsh, tags_of(c.get('faces')), c)}"

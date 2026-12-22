@@ -27,6 +27,11 @@ logger = logging.getLogger(__name__)
 Box = tuple[tuple[float, float, float], tuple[float, float, float]]
 
 
+def _float(v: Any) -> float:
+    """float(v): TypeError or ValueError on anything that is not a number, None included (the callers catch both)."""
+    return float(v)
+
+
 def _floats(v: Any, n: int) -> list[float] | None:
     try:
         got = [float(x) for x in v]
@@ -81,7 +86,7 @@ def area_box(rework: dict[str, Any], faces: dict[str, dict[str, Any]]) -> tuple[
     if where.get("point") is not None:
         p = _floats(where.get("point"), 3)
         try:
-            r = float(where.get("radius_mm"))
+            r = _float(where.get("radius_mm"))
         except (TypeError, ValueError):
             r = float("nan")
         if p is None or not math.isfinite(r) or r < 0:
@@ -147,7 +152,7 @@ def margin_mm(reworks: list[dict[str, Any]], base_facts: dict[str, Any] | None =
     got: list[tuple[float, str]] = []
     for i, r in enumerate(reworks):
         try:
-            s = float((r.get("args") or {}).get("size_mm"))
+            s = _float((r.get("args") or {}).get("size_mm"))
             if math.isfinite(s) and s > 0:
                 got.append((s, f"{label(r, i)}'s size_mm"))
         except (TypeError, ValueError):
@@ -156,7 +161,7 @@ def margin_mm(reworks: list[dict[str, Any]], base_facts: dict[str, Any] | None =
     for key, words in (("size_median_mm", "the base build's median element size"),
                        ("base_size_mm", "the base build's base size")):
         try:
-            s = float(facts.get(key))
+            s = _float(facts.get(key))
         except (TypeError, ValueError):
             continue
         if math.isfinite(s) and s > 0:

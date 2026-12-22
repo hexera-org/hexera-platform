@@ -96,7 +96,8 @@ def diff(builds: list[Any]) -> tuple[list[dict], list[dict]]:
             if k not in keys:
                 keys.append(k)
     settings_keys = _settings_keys()
-    settings, numbers = [], []
+    settings: list[dict[str, Any]] = []
+    numbers: list[dict[str, Any]] = []
     for k in keys:
         vals = [f.get(k) for f in facts]
         shown = [v for v in vals if v is not None]
@@ -348,7 +349,9 @@ async def compare_builds(session, args: Mapping):
             if info.get("colour"):
                 result["pictures_colour"] = info["colour"]
             name = picture_name(nums[:2], measure, camera)
-            for n, m, png, url in zip(nums, meshes, pngs, urls, strict=False):
+            # (every mesh is there: each build compared has its stored grid)
+            stored = [m for m in meshes if m is not None]
+            for n, m, png, url in zip(nums, stored, pngs, urls, strict=False):
                 try:   # the card links the stored picture; inline only when it could not be stored
                     await asyncio.to_thread(BM.put_compare_picture, m, name, png)
                     linked.append({"url": picture_url(sid, n, name), "caption": said(names, n, start=True)})

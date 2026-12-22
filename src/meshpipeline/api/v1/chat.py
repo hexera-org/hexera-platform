@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import TYPE_CHECKING, cast
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
@@ -15,6 +16,9 @@ from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.application.intake_brief import build_brief
 from meshpipeline.errors import classify_api_failure, user_message_for
 from meshpipeline.persistence.session import get_db
+
+if TYPE_CHECKING:
+    from meshpipeline.contracts.pipeline_state import PipelineState
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -44,7 +48,7 @@ async def _live_card(session) -> dict | None:
 
 def _waits(card: dict | None) -> bool:
     """Whether a single mesh plan waits for its Proceed and can be pressed now."""
-    return bool(card) and card["kind"] == "plan" and bool(card["can_approve"])
+    return bool(card and card["kind"] == "plan" and card["can_approve"])
 
 
 async def _no_card_yet(session) -> bool:
@@ -171,7 +175,7 @@ async def _stage_open_again(session_id, messages) -> bool:
     from meshpipeline.application import card_rule as CR
     try:
         row = await asyncio.to_thread(CR.part_again, str(session_id))
-        return bool(row) and row.get("state") == CR.DONE and not flow.latest_declaration(messages)
+        return bool(row and row.get("state") == CR.DONE and not flow.latest_declaration(messages))
     except Exception:  # noqa: BLE001 - unknown: the page watches the check as it always did
         logger.warning("chat history: the reopened part check was not read - session=%s", session_id, exc_info=True)
         return False
@@ -258,7 +262,8 @@ async def get_chat_history(session_id: uuid.UUID, owner_id: str = Depends(owner_
     if kept or kept_owed:
         # (a reply that ended while no page watched is in the conversation now)
         async with get_db() as db:
-            session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+            session = _require_session(
+                await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id), session_id)
     from meshpipeline.contracts.user_notes import for_browser, system_written
     card = await _live_card(session)
     return {
@@ -623,12 +628,9 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
     key = ""
     for _ in range(2):          # (asked once more when it could not be queued)
         key = await asyncio.to_thread(EC.ask, session, owner_id=owner_id, text=text, faces=list(faces or ()),
-                                      images=images, running=running,
-                                      **({"first": True} if first else {}),
-                                      **({"told": told} if told else {}),
-                                      **({"pressed": True} if pressed else {}),
-                                      **({"context": context} if context and not first else {}),
-                                      **({"job_id": str(job_id)} if running else {}))
+                                      images=images, running=running, first=bool(first), told=told or "",
+                                      pressed=bool(pressed), context=context if context and not first else None,
+                                      job_id=str(job_id) if running else "")
         if key:
             break
     if not key:
@@ -975,7 +977,9 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     state = _build_intake_state(session, owner_id, previous_run=previous_run)
     # The turn after submit_requirements: the user is answering "shall I proceed?".
     state["awaiting_confirmation"] = bool(session.request_txt)
-    result = await node_intake(state)
+    # an intake-only working dict (it carries `awaiting_confirmation` and `previous_run`, keys the
+    # PipelineState TypedDict does not declare); node_intake reads it as the state
+    result = await node_intake(cast("PipelineState", state))
 
     await msg.persist_turn(inbound, result, session_repo=session_repo, db_factory=get_db)
     if result.get("send_back_change"):
@@ -1001,8 +1005,8 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     # re-read on the organisation cannot widen who reaches this line; it only keeps this read
     # consistent with the same rule everywhere else.
     async with get_db() as db:
-        _sess = await session_repo.get_for_owner(db, session_id, owner_id,
-                                                  organization_id=organization_id)
+        _sess = _require_session(await session_repo.get_for_owner(db, session_id, owner_id,
+                                                                   organization_id=organization_id), session_id)
     from meshpipeline.application.purpose_map import choices_for
     _reply = _extract_reply(result)
     import asyncio

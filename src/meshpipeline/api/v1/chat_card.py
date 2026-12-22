@@ -35,7 +35,9 @@ async def _out(session_id: uuid.UUID, card: Any) -> CardOut:
     import asyncio
 
     from meshpipeline.application import card_press as CP
-    return CardOut(card=card, part_reading=await asyncio.to_thread(CP.part_reading, str(session_id)))
+    # (pydantic validates the read's dict into a PartReading, as the keyword form always did)
+    reading = await asyncio.to_thread(CP.part_reading, str(session_id))
+    return CardOut.model_validate({"card": card, "part_reading": reading})
 
 
 class PressIn(BaseModel):
@@ -110,7 +112,9 @@ async def approve_card(session_id: uuid.UUID, body: PressIn, owner_id: str = Dep
         raise HTTPException(404, "Session not found")
     if not got.ok:
         raise HTTPException(409, {"message": got.reply, "card": got.card})
-    return PressOut(card=got.card, reply=got.reply, job_id=got.job_id, study_id=got.study_id, change_of=got.change_of)
+    # (pydantic validates the card dict and the id strings into LiveCard and UUIDs, as the keyword form always did)
+    return PressOut.model_validate({"card": got.card, "reply": got.reply, "job_id": got.job_id,
+                                    "study_id": got.study_id, "change_of": got.change_of})
 
 
 @router.post("/card/{session_id}/change", response_model=CardOut,

@@ -102,7 +102,7 @@ def lowered_by(case: Path, q: dict[str, Any], plan: dict[str, Any]) -> list[dict
         return []
     n, g, first = int(plan.get("layers") or 0), float(plan.get("layer_growth") or 1.0), float(plan.get("first_m") or 0.0)
     last = f" ({first * 1e3 * g ** (n - 1):.3g} mm)" if n > 0 and first > 0 and not plan.get("layer_groups") else ""
-    rows = [{"why": why.format(last=last, flat=float(rec.get("flat_top") or 0.0)), "wall_pct": round(100.0 * int(rec.get(k) or 0) / nodes, 1),
+    rows: list[dict[str, Any]] = [{"why": why.format(last=last, flat=float(rec.get("flat_top") or 0.0)), "wall_pct": round(100.0 * int(rec.get(k) or 0) / nodes, 1),
              "lets_it_stand": lets} for k, (why, lets) in LOWERED.items() if nodes and rec.get(k)]
     return sorted((r for r in rows if r["wall_pct"] >= 1.0), key=lambda r: -r["wall_pct"])
 
