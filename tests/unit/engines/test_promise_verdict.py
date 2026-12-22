@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from meshpipeline.contracts.narration import asks_missed_words
 from meshpipeline.engines import fea_requirements as FR
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines.gmsh.abaqus_deck import SolidMesh
@@ -77,7 +78,7 @@ def test_tonights_tally_reads_as_asks_not_met_in_the_record_the_console_reads():
     assert review_outcome_of(record) == "asks_not_met"
     asks = asks_of(record)                          # what GET .../review_asks hands apps/console/public/static/js/viewer/result_panel.js
     assert asks == {"missed": 1, "total": 2}
-    assert MR.asks_missed_words(asks["missed"], asks["total"]) == "1 of the 2 things you asked for was not met"
+    assert asks_missed_words(asks["missed"], asks["total"]) == "1 of the 2 things you asked for was not met"
 
 
 def test_a_place_on_an_area_is_measured_there_and_the_whole_mesh_must_not_take_it():
@@ -103,8 +104,8 @@ def test_asks_that_could_not_be_checked_are_said_so_and_never_a_pass():
     rep = FR.unchecked(TONIGHT_REQ)
     assert MR.asks_tally(rep) == {"total": 2, "missed": 2, "unchecked": 2}
     assert all(MR.bucket(r) == MR.NOT_MET and MR.UNCHECKED_WORDS in r["delivered"] for r in rep["rows"])
-    assert MR.asks_missed_words(2, 2, 2) == "the 2 things you asked for could not be checked"
-    assert MR.asks_missed_words(3, 3, 1) == "2 of the 3 things you asked for were not met and 1 could not be checked"
+    assert asks_missed_words(2, 2, 2) == "the 2 things you asked for could not be checked"
+    assert asks_missed_words(3, 3, 1) == "2 of the 3 things you asked for were not met and 1 could not be checked"
     assert FR.unchecked(None) is None
 
 

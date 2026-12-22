@@ -1270,7 +1270,7 @@ def _render_outcome(fr: FinalResult) -> str:
             asks = asks_of(record) if said_outcome == "asks_not_met" else None
             if asks:
                 # WORD-tmp1: the headline's own words, the count from the one tally
-                from meshpipeline.engines.mesh_requirements import asks_missed_words
+                from meshpipeline.contracts.narration import asks_missed_words
                 verdict = f"delivered, but {asks_missed_words(asks['missed'], asks['total'], asks.get('unchecked', 0))}"
             elif measured is not None and measured.get("outcome") == "concerns" and GATE_CONCERN not in all_kinds:
                 # VER-new3: a limit missed is never "passed": the verdict says how many were not met (a check that
@@ -2360,7 +2360,7 @@ def measured_concerns_closing(fr: FinalResult) -> str:
     missed it says that first, in the headline's words - never only "the limits we aim for" over the user's own."""
     asks = asks_of(fr.to_dict())
     if asks and asks["missed"]:
-        from meshpipeline.engines.mesh_requirements import asks_missed_words
+        from meshpipeline.contracts.narration import asks_missed_words
         w = asks_missed_words(asks["missed"], asks["total"], asks.get("unchecked", 0))
         return f"{_valid_words(fr)}, but {w}: each is listed above. Weigh them before you rely on the results. {GO_AGAIN}"
     return (f"{_valid_words(fr)}. The figures above are past the mesh's limits: weigh them before you rely on the "

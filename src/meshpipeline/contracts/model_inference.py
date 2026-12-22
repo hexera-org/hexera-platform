@@ -348,7 +348,7 @@ async def call_intake_model(
 
 
 async def call_chat_model(messages: Conversation, job_id: str = "", user_id: str = "",
-                          name: str = "ChatReply", tools: Sequence[ToolSchema] | None = None) -> ModelRoundResult:
+                          name: str = "ChatReply", tools: Sequence[ToolDefinition] | None = None) -> ModelRoundResult:
     """CHAT-llm7: the chat writer's own role (the words the user reads). A router with no chat role asks the intake's,
     which is what the chat role is by default. `tools` (CHAT-llm13): offered only to a call that takes them."""
     router = _r()
