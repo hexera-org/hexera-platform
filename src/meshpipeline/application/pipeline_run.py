@@ -973,10 +973,10 @@ async def _run_async(req: JobRequest) -> dict:
         # one that cannot mesh this flow starts on the hex core, said with why (cfd_engineer.not_routed_line); a typed
         # gmsh is gmsh's own plan, said as not Opus's (GMSH_TYPED_LINE); a 2D case keeps its own route (None)
         from meshpipeline.engines import cfd_engineer as _CE
-        _start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
-                                  dimensionality=str(getattr(req, "dimensionality", "") or ""))
-        if _start is not None:
-            _asked_engine, _engine_why = _start
+        _engine_start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
+                                         dimensionality=str(getattr(req, "dimensionality", "") or ""))
+        if _engine_start is not None:
+            _asked_engine, _engine_why = _engine_start
         _pinned_engine = await pin_selected_engine(initial_state, _asked_engine, jlog=jlog,
                                                    publish=_announce_engine)
 
@@ -1183,13 +1183,13 @@ async def _run_async(req: JobRequest) -> dict:
         # terminal_finalize persists the refusal. This routes between them and owns neither.
         from meshpipeline.application import fenced_checkpointer as _fc
         from meshpipeline.application import pipeline_budget as _pb
-        _budget_start = _pb.decide_start(ownership, _claimed.job_created_at)
-        _pipeline_deadline = _budget_start.deadline_epoch
+        _start = _pb.decide_start(ownership, _claimed.job_created_at)
+        _pipeline_deadline = _start.deadline_epoch
         initial_state["pipeline_deadline_epoch"] = _pipeline_deadline
         # the generation every side effect namespaces on (workspace dir, artifact binding).
         initial_state["execution_generation"] = (
             ownership.execution_generation if ownership is not None else 0)
-        if _budget_start.exhausted:
+        if _start.exhausted:
             from meshpipeline.application.terminal_finalize import refuse_before_execution
             from meshpipeline.errors import FailureClass
             jlog.error("Pipeline budget exhausted before start - failing job_id=%s", job_id)
@@ -1197,7 +1197,7 @@ async def _run_async(req: JobRequest) -> dict:
                 AsyncSessionLocal, job_id=job_id, failure_class=FailureClass.INTERNAL,
                 dependency="pipeline",
                 detail="pipeline total budget exhausted before start",
-                user_message=_pb.EXHAUSTED_MESSAGE, reason=_budget_start.reason,
+                user_message=_pb.EXHAUSTED_MESSAGE, reason=_start.reason,
                 job_repo=job_repo, jlog=jlog, category="timed_out",
                 publish=lambda msg: _pub(job_id).closing(msg, _terminal_event_id(job_id)))
             await _worker_engine.dispose()

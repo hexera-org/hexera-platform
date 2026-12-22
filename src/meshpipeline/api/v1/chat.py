@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
@@ -626,11 +626,23 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
     from meshpipeline.application import chat_attachments as ca
     images = [r for r in ca.resolve(session, attachments or ()) if r.get("kind") == "image"]
     key = ""
+    # Only what this turn actually carries is named: EC.ask's defaults stand for the rest, and a caller that
+    # names them all instead would pass keys this turn does not have (test_engineer_addendum reads the call).
+    # The dict is dict[str, Any] rather than a splat of mixed literals, which is what mypy could not check.
+    turn: dict[str, Any] = {}
+    if first:
+        turn["first"] = True
+    if told:
+        turn["told"] = told
+    if pressed:
+        turn["pressed"] = True
+    if context and not first:
+        turn["context"] = context
+    if running:
+        turn["job_id"] = str(job_id)
     for _ in range(2):          # (asked once more when it could not be queued)
         key = await asyncio.to_thread(EC.ask, session, owner_id=owner_id, text=text, faces=list(faces or ()),
-                                      images=images, running=running, first=bool(first), told=told or "",
-                                      pressed=bool(pressed), context=context if context and not first else None,
-                                      job_id=str(job_id) if running else "")
+                                      images=images, running=running, **turn)
         if key:
             break
     if not key:

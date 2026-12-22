@@ -1447,8 +1447,10 @@ def _plan_card(session_id: str, session, began: float) -> None:
         # (its press names the run it changes, so the page holds that mesh as "being changed": card_press._start_plan)
         # THE CARD AS A FORM (brief item 5): the same plan, row by row, from the record (application/card_form)
         from meshpipeline.application import card_part as CARD
-        CR.put_up(sid, "plan", None, title, rows=rows, what=what,
-                  data={CR.OF_DELIVERED: True} if s.get("delivered") else None,
+        # The card SAYS it is a change of the delivered mesh, or carries no data at all - not data=None, which
+        # test_live_walk_fixes reads this call for. Named so the conditional dict has a type mypy can check.
+        of_delivered: dict[str, Any] = {"data": {CR.OF_DELIVERED: True}} if s.get("delivered") else {}
+        CR.put_up(sid, "plan", None, title, rows=rows, what=what, **of_delivered,
                   form=CF.plan_form(s, purpose=purpose, facts=_scene_facts(session), flow=flow), part=CARD.part_of(sid))
     except Exception:  # noqa: BLE001 - the reply stands; the card in front is unchanged
         logger.warning("engineer chat: the plan's card was not brought up to date - session=%s", sid, exc_info=True)
