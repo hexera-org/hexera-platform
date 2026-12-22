@@ -12,7 +12,7 @@ from meshpipeline.adapters.model_inference.routes import all_routes
 # `deepinfra_planner`, `deepinfra_reviewer`, `deepseek`) until the OpenAI cutover, at which point
 # they would have pointed an incident at a vendor this deployment no longer calls; `summarizer`
 # was role-named from the start and is the precedent the other four were brought onto.
-STABLE_GROUPS = {"builder", "planner", "reviewer", "intake", "summarizer"}
+STABLE_GROUPS = {"builder", "planner", "reviewer", "intake", "summarizer", "chat", "shell_fixer"}
 
 # The declared circuit each role owns. the planner is INDEPENDENT of the builder - a builder
 # outage must not open the planner's circuit, and its failures are attributed to the planner.

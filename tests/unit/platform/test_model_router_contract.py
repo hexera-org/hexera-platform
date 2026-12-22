@@ -17,6 +17,8 @@ ROLE_OPERATIONS = [
     "call_reviewer_with_tools",
     "call_summarizer_model",
     "call_repair_v4_propose",
+    "call_chat_model",
+    "call_shell_fixer",
 ]
 
 
