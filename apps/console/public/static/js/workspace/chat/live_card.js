@@ -283,8 +283,9 @@ export function createLiveCard(host, deps) {
     // the files
     const files = (f.outputs || []).map((o) => {
       const on = ed.edits.has(o.id) ? !!ed.edits.get(o.id) : !!o.ticked;
-      return `<label class="lc-file${o.editable ? "" : " lc-fixed"}" data-row="${esc(o.id)}"><input type="checkbox" data-tick="${esc(o.id)}"`
-        + `${on ? " checked" : ""}${o.editable ? "" : " disabled"}><span>${esc(o.label)}</span></label>`;
+      if (!o.editable) return `<span class="lc-file lc-fixed" data-row="${esc(o.id)}"><span>${esc(o.label)}</span><span class="lc-always">always</span></span>`;
+      return `<label class="lc-file" data-row="${esc(o.id)}"><input type="checkbox" data-tick="${esc(o.id)}"`
+        + `${on ? " checked" : ""}><span>${esc(o.label)}</span></label>`;
     }).join("");
     if (files) out += `<section class="lc-sec" data-sec="Outputs"><h4 class="lc-sh">Outputs</h4><div class="lc-files">${files}</div>`
       + (f.outputs || []).map((o) => why(o.id)).join("") + "</section>";

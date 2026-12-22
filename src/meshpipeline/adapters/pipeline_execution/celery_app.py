@@ -57,6 +57,7 @@ celery_app = Celery(
     broker=provcfg.REDIS_URL,
     backend=provcfg.REDIS_URL,
     include=["meshpipeline.adapters.pipeline_execution.celery",
+             "meshpipeline.adapters.pipeline_execution.stop_reading",
              "meshpipeline.adapters.pipeline_execution.maintenance_tasks"],
 )
 

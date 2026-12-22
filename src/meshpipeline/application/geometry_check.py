@@ -329,6 +329,10 @@ def start_scout(session_id: str, owner_id: str, *, source: dict, interpretation:
     from meshpipeline.application.engineer_part import queue_preread
     from meshpipeline.contracts.geometry_check import enqueue_scout
 
+    if where != "upload":
+        from meshpipeline.application.reading_stop import clear
+        clear(session_id)                  # (read again after the user stopped it)
+
     # THE ENGINEER'S READING STARTS NOW TOO, beside the check and for every file (Areen, 18 Dec): the chat answers
     # without it until it lands (application/engineer_part)
     queue_preread(session_id, owner_id, source, (interpretation or {}).get("scale_to_metres"))

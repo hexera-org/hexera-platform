@@ -204,8 +204,8 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-file input:checked::after{content:"";width:7px;height:4px;margin-top:-2px;border:solid var(--primary-ink);border-width:0 0 1.6px 1.6px;
   transform:rotate(-45deg)}
 .lc-file.lc-fixed{cursor:default}
-.lc-file.lc-fixed input{cursor:default;opacity:.55}
-.lc-file:not(:has(input:checked)) span{color:var(--text-faint)}
+.lc-always{color:var(--text-faint)}
+.lc-file:not(.lc-fixed):not(:has(input:checked)) span{color:var(--text-faint)}
 .lc-file.lc-changed span{color:var(--text-bright)}
 /* the foot: one quiet line, Save (dim until something differs from the saved card), Proceed */
 .lc-foot{display:flex;align-items:center;gap:10px;padding:11px 18px 12px;border-top:1px solid var(--divider)}

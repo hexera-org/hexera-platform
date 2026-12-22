@@ -28,8 +28,8 @@ export const DIRECT_UPLOAD_FROM_BYTES = 20 * 1024 * 1024;
 
 /** Upload a geometry file; resolves to {session_id, step_filename, intake_greeting}. `onProgress`
  *  hears {phase: "sending", sent, total} while a large file travels, then {phase: "checking"}. */
-export async function uploadGeometry(file, { onProgress } = {}) {
-  if (file.size > DIRECT_UPLOAD_FROM_BYTES) return uploadGeometryDirect(file, { onProgress });
+export async function uploadGeometry(file, { onProgress, signal } = {}) {
+  if (file.size > DIRECT_UPLOAD_FROM_BYTES) return uploadGeometryDirect(file, { onProgress, signal });
   const fd = new FormData();
   fd.append("file", file);
   const r = await apiFetch("/api/v1/upload/step-file",
@@ -52,13 +52,13 @@ export async function uploadAssembly(files) {
   return r.json();
 }
 
-export async function uploadGeometryDirect(file, { onProgress, makeRequest } = {}) {
+export async function uploadGeometryDirect(file, { onProgress, makeRequest, signal } = {}) {
   const r = await apiFetch("/api/v1/upload/direct", {
     method: "POST", headers: headers(),
     body: JSON.stringify({ filename: file.name, size_bytes: file.size }) });
   if (!r.ok) throw await readError(r);
   const begun = await r.json();
-  await putToStorage(begun, file, onProgress, { makeRequest });
+  await putToStorage(begun, file, onProgress, { makeRequest, signal });
   if (onProgress) onProgress({ phase: "checking" });
   const f = await apiFetch(begun.finalize_url, {
     method: "POST", headers: headers(), body: JSON.stringify({ filename: file.name }) });
@@ -69,7 +69,7 @@ export async function uploadGeometryDirect(file, { onProgress, makeRequest } = {
 /** Send the file to the signed URL, reporting the browser's own upload progress. NOT apiFetch:
  *  this goes to the object store, not the API, and carries no identity header - the URL is the
  *  permission. So a 403 here is an expired or refused link, never a signed-out session. */
-export function putToStorage(begun, file, onProgress, { makeRequest } = {}) {
+export function putToStorage(begun, file, onProgress, { makeRequest, signal } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = makeRequest ? makeRequest() : new XMLHttpRequest();
     xhr.open(begun.method || "PUT", begun.upload_url);
@@ -86,6 +86,10 @@ export function putToStorage(begun, file, onProgress, { makeRequest } = {}) {
     xhr.onerror = () => reject(new Error("the file could not be sent to storage. Check your "
       + "connection and try again"));
     xhr.onabort = () => reject(new Error("the upload was stopped before it finished"));
+    if (signal) {
+      if (signal.aborted) { reject(new Error("the upload was stopped before it finished")); return; }
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
     xhr.send(file);
   });
 }
@@ -355,6 +359,13 @@ export async function confirmGeometryCheck(sessionId, body) {
  *  has started. */
 export async function amendGeometryCheck(sessionId, body) {
   return confirmGeometryCheck(sessionId, { ...body, amend: true });
+}
+
+/** Stop reading the part: the check, the naming and Opus's reading end on the server. Resolves to {ok, ended}. */
+export async function stopReading(sessionId) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/stop`, { method: "POST", headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
 }
 
 /** Run a step of the geometry check again - the scout when the part was never measured, the

@@ -78,6 +78,10 @@ def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bod
                                  job_id=job_id) or {})
 
 
+#: the row of a flow plan's `exports` command
+LEFT_OUT = "the downloads the user unticked are not written"
+
+
 class HexCore(GmshCfd):
     """CFD on the hex core: hexahedra in the air, prism layers on the wall, tetrahedra between (an OpenFOAM case).
     `base` is the run's staged workspace (its CAD, its far-field request, the openings, the leak closing): each build
@@ -167,6 +171,8 @@ class HexCore(GmshCfd):
                     "it made no progress for a long stretch, so it was stopped" if code == STALLED
                     else f"the hex core could not plan the case ({exit_words(code)}): {tail}")))
         try:
+            from meshpipeline.engines import cfd_exports
+            cfd_exports.ask(out / "case", controls)
             ran = run_case(out / "case", job_id=self.job_id, pass_no=self._pass(run_dir))
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
@@ -402,6 +408,8 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                                    "layers)")
             done(f"{n} layers on the whole wall, growing {g:g}x, first layer {first / m:.3g} mm"
                  + (f", {builder.replace('_', ' ')} first" if builder in LAYER_BUILDERS else ""))
+        elif op == "exports":
+            done(LEFT_OUT)
         elif op == "flow":
             done(f"the flow runs along {c.get('direction')} (the far-field box is laid along it)")
         elif op == "growth":

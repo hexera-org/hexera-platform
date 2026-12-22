@@ -299,7 +299,12 @@ class Checker:
                 add(self.places(places, "faces" if c.get("faces") else "parts"))
         elif op == "exports":
             got = [str(f).lower() for f in c.get("formats") or []]
-            if not got or any(f not in EXPORT_FORMATS for f in got):
+            left = c.get("leave_out")
+            if left:
+                from meshpipeline.engines.cfd_exports import EXPORT_ARTIFACTS
+                if got or any(k not in {a[0] for a in EXPORT_ARTIFACTS} for k in left):
+                    add("leave_out: a flow mesh's downloads, " + ", ".join(a[0] for a in EXPORT_ARTIFACTS))
+            elif not got or any(f not in EXPORT_FORMATS for f in got):
                 add("formats: one or more of " + ", ".join(EXPORT_FORMATS))
         elif op == "group":
             if not str(c.get("name") or "").strip():

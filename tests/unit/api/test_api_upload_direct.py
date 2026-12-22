@@ -581,7 +581,7 @@ def test_the_console_sends_a_large_file_straight_to_storage_with_progress():
     # the object store is not the API: no identity header, and a 403 there is not a sign-out
     assert "apiFetch" not in put and "headers()" not in put
     composer = _ui("shell/composer.js")
-    assert "uploadGeometry(file, { onProgress: progress })" in composer
+    assert "uploadGeometry(file, { onProgress: progress, signal })" in composer
     assert "Checking the file" in composer and "Upload failed: " in composer
 
 

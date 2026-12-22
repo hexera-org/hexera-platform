@@ -223,7 +223,14 @@ def test_the_flow_panel_shows_what_opus_sets_and_takes_none_of_it_on_its_part(li
     # an opening - none is taken on the panel
     assert got["said"] >= 9 and got["saidOff"] == got["said"], got
     assert got["titles"] == ["Opus sets this from the chat."], got
-    assert got["axis"] == "+x", got                       # still shown, as the check measured it
+    assert got["axis"] == "+x", got                       # still held, as the check measured it
+    # A FACT IS TEXT (Areen, 22 Dec): no box or list is seen, and the flow's set-up is the plan card's, not said twice
+    seen = live.evaluate("""(() => { const f = document.querySelector('#gstage-or-panel-opus .gc-form');
+      return {boxes: [...f.querySelectorAll('input, select, button')].filter((e) => e.offsetParent).length,
+              said: [...f.querySelectorAll('.gc-said')].filter((e) => e.offsetParent).map((e) => e.textContent),
+              text: f.innerText}; })()""")
+    assert seen["boxes"] == 0 and "around the part" in seen["said"], seen
+    assert "Far field" not in seen["text"] and "Flow along" not in seen["text"], seen
     assert got["kept"] == 3 and got["keptOff"] == 3 and got["addHint"] is False, got
     assert_clean(live, "the flow panel on Opus's part")
 
