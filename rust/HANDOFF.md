@@ -109,6 +109,10 @@ at most 20 path dependencies, counting those of dependencies.
 
 ## Known pre-existing failures on main (not caused by the port)
 
+- `tests/unit/workspace/test_build_graph_detail.py::test_every_step_carries_its_own_detail_from_the_records` fails on
+  main #635 itself (it expects no `units` on the check detail; the code keeps them). Also failing on main before #635:
+  `test_shell_requirements.py` (2), `test_meshing_standard_routes.py` (1), `test_shell_local_truth.py` (1),
+  `dev/test_repair_corpus_meshing.py` (1). The slow engineer tests pass in 2-6 minutes; give them `LIM=600`.
 - `make lint`: 21 ruff errors in 13 files (`tests/ui/*`, two `src` files).
 - `make typecheck` with the full venv: 3 new errors (`runtime/shell_ai_entry.py`,
   `render/user_look.py`, `render/surface_extras.py`).
