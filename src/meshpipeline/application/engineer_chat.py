@@ -21,12 +21,47 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.application.engineer_state import (  # noqa: F401 - moved there; every caller reads them here
+    ANSWERED,
+    DONE,
+    ENDED,
+    FAILED,
+    FIRST_ASK,
+    GOING,
+    NOT_ASKED,
+    OVERDUE_S,
+    QUEUED,
+    RUNNING,
+    STOPPED,
+    THINKING,
+    TURN_STOP_S,
+    UNKNOWN,
+    UP,
+    card_state_of,
+    followup_line,
+    going_at,
+    last_answered_of,
+    latest_of,
+    overdue_at,
+    requirement_rows,
+    running_key_of,
+    slot_of,
+    superseded_of,
+    through_confirmed_data,
+    turn_keys_of,
+    turns_of,
+    unworded,
+)
+from meshpipeline.application.engineer_state import (
+    has_card as _has_card,
+)
+from meshpipeline.application.engineer_state import (
+    image_rows as _image_rows,
+)
+
 logger = logging.getLogger(__name__)
 
 OWED = "owed.json"
-#: A TURN'S OWN CLOCK: the chat's worker runs its turns as threads (runtime/celery_worker), which a task's time limit
-#: cannot stop. Past it the user is told, as for any turn that fails.
-TURN_STOP_S = 900
 #: THE PART HAS BEEN READ (18 Dec; 20 Dec, Areen: Opus goes on by itself with ONE message): the kind and the words of
 #: the turn nobody typed that gives Opus the part, when a message was answered while it was still being read
 #: (_continue). Opus has the whole record, so it answers whatever was sent meanwhile in the same message.
@@ -45,19 +80,6 @@ NO_ANSWER = ("Opus could not answer that just now. Send the message again, or pr
              "stands.")
 #: the same before any plan was given: there is nothing to press Proceed on
 NO_PLAN_YET = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again."
-#: the engineer's first turn at the plan step, when the conversation has no talk yet: told to Opus as a fact of a turn
-#: nobody typed (the `pressed` slot), never as the user's words (wave 12 decision 1)
-FIRST_ASK = "[The user just set up this job. Their words so far are above. Reply with your plan, as targets.]"
-
-
-def unworded(images: list | None, picks: list | None) -> str:
-    """What a turn with no typed words is, told to Opus as a fact of the turn (never kept as the user's words): the
-    pictures or picked faces they sent with no words, else the first turn at the plan step (FIRST_ASK)."""
-    sent = ([f"{len(images)} picture{'s' if len(images) != 1 else ''}"] if images else []) + \
-        (["faces they picked"] if picks else [])
-    if sent:
-        return f"[The user sent {' and '.join(sent)} with no words. Look at what they sent and answer it.]"
-    return FIRST_ASK
 
 
 # --------------------------------------------------------------------------------------------------- which session
@@ -185,8 +207,7 @@ def early_through(session) -> bool:
 def through_confirmed(session) -> bool:
     """Through a part: the part check confirmed what the run needs - an inlet and an outlet among the openings
     (intake_patches) and what the file is (input_kind) - nothing assumed in their place."""
-    kinds = {str(p.get("type") or "") for p in getattr(session, "intake_patches", None) or [] if isinstance(p, dict)}
-    return {"inlet", "outlet"} <= kinds and bool(str(getattr(session, "input_kind", "") or "").strip())
+    return through_confirmed_data(getattr(session, "intake_patches", None), getattr(session, "input_kind", ""))
 
 
 def purpose_of(session) -> str:
@@ -344,10 +365,6 @@ PLAN = "plan.json"
 TURNS = "turns.json"
 #: how many turns the line remembers
 MAX_TURNS = 60
-#: a slot's statuses: asked, the worker not on it yet -> the worker on it -> its end
-QUEUED, RUNNING, DONE, STOPPED = "queued", "thinking", "done", "stopped"
-GOING = (QUEUED, RUNNING)
-ENDED = (DONE, "failed", STOPPED)
 
 
 def _key(session_id: str) -> str:
@@ -381,10 +398,7 @@ def slot(session_id: str, key: str) -> dict | None:
     if not key:
         return None
     got = _read_json(session_id, SLOT.format(key=key))
-    if got is None:
-        old = _read_json(session_id, OWED) or {}
-        got = old if old.get("key") == key and old.get("status") else None
-    return got
+    return got if got is not None else slot_of(key, None, _read_json(session_id, OWED))
 
 
 def _write_slot(session_id: str, key: str, row: dict) -> None:
@@ -423,18 +437,7 @@ def owed(session_id: str) -> dict | None:
 def _latest(session_id: str, pointer: dict) -> dict:
     key = str(pointer.get("key") or "")
     own = _read_json(session_id, SLOT.format(key=key)) if key else None
-    out = {**pointer, **(own or {})}
-    plan = _plan_row(session_id)
-    if plan:
-        # (a plan another turn gave after this one's own - or this one has given none yet - is the chat's plan now)
-        newer = plan.get("key") != key and float(plan.get("at") or 0.0) > float(out.get("ended") or 0.0)
-        if plan.get("plan") and (not str(out.get("plan") or "") or newer):
-            out["plan"] = str(plan["plan"])
-            if newer:
-                out["proceed"] = bool(plan.get("proceed"))
-        if plan.get("card"):
-            out["card"] = True
-    return out
+    return latest_of(pointer, own, _plan_row(session_id))
 
 
 #: what the engineer is doing now, beside the reply slot (never in it: a status line can never overwrite a newer
@@ -476,34 +479,14 @@ def _write_owed(session_id: str, row: dict) -> None:
         store.upload_file(local_path=p, object_key=_key(session_id), content_type="application/json")
 
 
-#: WHETHER THE USER HAS SEEN A PLAN OF OPUS'S (dev, 18 Dec, session 518ad6c4: "Proceed" typed while Opus was still on
-#: its first answer started a plain mesh nobody had been shown). card_state's values:
-UP = "up"                  # a plan was given: Proceed has something to build
-THINKING = "thinking"      # Opus is working (or the message is queued for it) and no plan has been given yet
-FAILED = "failed"          # its turn failed (or is stuck past its limit) and no plan has been given yet
-ANSWERED = "answered"      # it answered without a plan (a question of its own, or another kind of card)
-NOT_ASKED = "not_asked"    # it was never asked in this conversation
-UNKNOWN = "unknown"        # the record cannot be read: the caller keeps the old behaviour
-
-
-def _has_card(row: dict) -> bool:
-    return bool(row.get("card") or row.get("plan") or (row.get("status") == "done" and row.get("proceed")))
-
-
-#: how long after it was asked a thinking turn counts as lost: the turn's own clock (TURN_STOP_S) and some slack for its
-#: queue and its write. Before (TALK_LIMIT_S + 120 = 720 s) a turn still inside its 900 s clock was read as lost, its
-#: NO_ANSWER kept once, and a real late reply dropped (re-audit #2 side note). (TALK_LIMIT_S itself is gone.)
-OVERDUE_S = TURN_STOP_S + 120
-
-
 def overdue(row: dict) -> bool:
     """A turn past its limit: from when the worker began it, or (still queued) from when it was sent."""
-    return time.time() - float(row.get("began") or row.get("since") or 0.0) > OVERDUE_S
+    return overdue_at(row, time.time())
 
 
 def going(row: dict | None) -> bool:
     """A slot (or the latest view) still queued or being answered, not past its limit."""
-    return row is not None and bool(row) and str(row.get("status") or "") in GOING and not overdue(row)
+    return going_at(row, time.time())
 
 
 def busy(session_id: str) -> bool:
@@ -520,8 +503,7 @@ def superseded(session_id: str, key: str) -> bool:
     (open the part check again, set the route) was not in that answer, so it is dropped. A newer message still queued
     or being answered does not drop it - it is answered after it, in order. Never raises."""
     try:
-        now = owed(str(session_id)) or {}
-        return bool(now.get("key")) and str(now["key"]) != str(key) and str(now.get("status") or "") in ENDED
+        return superseded_of(owed(str(session_id)) or {}, key)
     except Exception:  # noqa: BLE001 - unknown: applied
         return False
 
@@ -536,14 +518,7 @@ def card_state(session_id: str) -> str:
         return NOT_ASKED
     except Exception:  # noqa: BLE001 - unreadable
         return UNKNOWN
-    if not isinstance(row, dict):
-        return UNKNOWN
-    if _has_card(row):
-        return UP
-    status = str(row.get("status") or "")
-    if status in GOING:
-        return FAILED if overdue(row) else THINKING
-    return FAILED if status == "failed" else ANSWERED
+    return card_state_of(row, time.time())
 
 
 def no_card_yet(session_id: str) -> bool:
@@ -553,9 +528,7 @@ def no_card_yet(session_id: str) -> bool:
 
 # ------------------------------------------------------------------------------------- the worker's line of turns
 def _turns(session_id: str) -> dict:
-    got = _read_json(session_id, TURNS) or {}
-    return {"turns": [t for t in got.get("turns") or [] if isinstance(t, dict) and t.get("key")],
-            "running": got.get("running") or None}
+    return turns_of(_read_json(session_id, TURNS))
 
 
 def _turn_began(session_id: str, key: str, kind: str = "") -> None:
@@ -578,29 +551,17 @@ def _turn_ended(session_id: str, key: str, *, status: str, unread: bool) -> None
 
 def running_key(session_id: str) -> str:
     """The key of the turn the worker is on now ('' when none, or it was lost past its own clock)."""
-    run = _turns(session_id).get("running") or {}
-    if not run.get("key") or time.time() - float(run.get("at") or 0.0) > TURN_STOP_S + 120:
-        return ""
-    return str(run["key"])
+    return running_key_of(_turns(session_id), time.time())
 
 
 def turn_keys(session_id: str) -> list[str]:
     """The user's turns, oldest first: those the worker began, and those asked lately (the latest pointer's list) - the
     history keeps each ended one's reply and hands back the one being answered."""
-    began = [str(t["key"]) for t in _turns(session_id)["turns"] if not t.get("kind")]
-    pointer = _read_json(session_id, OWED) or {}
-    asked = [str(k) for k in pointer.get("asked") or [] if k]
-    return list(dict.fromkeys([*began, *asked]))
+    return turn_keys_of(_turns(session_id), _read_json(session_id, OWED))
 
 
 def _last_answered(session_id: str) -> dict | None:
-    ended = [t for t in _turns(session_id)["turns"] if t.get("ended")]
-    return ended[-1] if ended else None
-
-
-def _image_rows(images) -> list[dict]:
-    return [{k: r.get(k) for k in ("id", "kind", "mime", "name")} for r in images or ()
-            if isinstance(r, dict) and r.get("kind") == "image"]
+    return last_answered_of(_turns(session_id))
 
 
 # --------------------------------------------------------------------------------------------------- the API side
@@ -898,11 +859,9 @@ async def followup(session_id, key: str, *, messages, db_factory) -> dict | str 
     note, job = str(got.get("note") or ""), str(got.get("job_id"))
     if not note:
         return None
-    for m in reversed(list(messages or [])):
-        if (isinstance(m, dict) and m.get("role") == "assistant" and str(m.get("followup_of") or "") == job
-                and note in [str(i) for i in m.get("followup") or []]):
-            return {"line": str(m.get("content") or ""), "job_id": m.get("job_id") or None,
-                    "change_of": m.get("change_of") or None}
+    line = followup_line(messages, job, note)
+    if line is not None:
+        return line
     from meshpipeline.application import engineer_followup as FU
     opus = await asyncio.to_thread(FU.asked, str(session_id), job)
     if opus and note in [str(i) for i in opus.get("notes") or []]:
@@ -1268,69 +1227,6 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
         except Exception:  # noqa: BLE001 - the reading's end goes on instead (wake_reading)
             logger.warning("engineer chat: the part read did not go on - session=%s", session_id, exc_info=True)
     return {"status": row["status"]}
-
-
-#: what a command sets, as a card row's label when it applies to no place
-_OP_WORDS = {"quality_limits": "Quality limits", "growth": "Growth", "elements": "Elements",
-             "exports": "Export", "joints": "Joints", "flow": "Flow", "domain": "Domain", "engine": "Mesher",
-             "layers": "Layers", "auto_refinement": "Refinement", "optimise": "Shape pass", "ground": "Ground"}
-
-
-def _count_noun(purpose: Any) -> str:
-    """What the mesh's count is counted in on this job (wave 11, decision 13): cells on a CFD job, elements on FEA - as
-    the run box says it (engines/fea_engineer)."""
-    return "cells" if str(purpose or "").lower().startswith("cfd") else "elements"
-
-
-def _op_label(op: str, purpose: Any) -> str:
-    """A command's row label when it applies to no place. count_target is a target Opus aims at, never a limit:
-    "Element target" on FEA, "Cell target" on CFD."""
-    if op == "count_target":
-        return "Cell target" if _count_noun(purpose) == "cells" else "Element target"
-    return _OP_WORDS.get(op, op.replace("_", " ").capitalize())
-
-
-def _user_quotes(command: dict) -> list[str]:
-    """The user's own words a command's numbers came from (its sources that quote the user)."""
-    src = command.get("sources")
-    found = [src] if isinstance(src, dict) and "from" in src else list((src or {}).values()) if isinstance(src, dict) \
-        else []
-    return list(dict.fromkeys(str(s.get("quote")).strip() for s in found
-                              if isinstance(s, dict) and s.get("from") == "user" and str(s.get("quote") or "").strip()))
-
-
-def _place(where: Any, names: dict[str, str]) -> str:
-    """Where a command applies, in the user's terms: a named group, the whole part, or what it was called."""
-    items = where if isinstance(where, (list, tuple)) else [where] if where else []
-    said = []
-    for w in items:
-        w = w.get("name") or w.get("label") or "" if isinstance(w, dict) else str(w)
-        word = "the whole part" if w == "all" else names.get(w, w)
-        if word and word not in said:
-            said.append(word)
-    text = ", ".join(said)
-    return text[:1].upper() + text[1:]
-
-
-def requirement_rows(controls: list[dict] | None, purpose: str = "fea") -> list[list[str]]:
-    """EVERY REQUIREMENT THE USER GAVE, A ROW EACH IN THEIR OWN WORDS (18 Dec: the card is the only place the list
-    shows): each command whose numbers came from the user's words, labelled by the place it applies to (a named group,
-    the whole part) or by what it sets ("Element target" on FEA, "Cell target" on CFD). A later command on the same place and kind replaces the earlier."""
-    controls = [c for c in controls or [] if isinstance(c, dict)]
-    names: dict[str, str] = {}
-    for c in controls:
-        if c.get("op") == "group" and c.get("name"):
-            for f in [*(c.get("faces") or []), *(c.get("parts") or [])]:
-                names[str(f)] = str(c["name"])
-    rows: dict[str, list[str]] = {}
-    for c in controls:
-        quotes = _user_quotes(c)
-        if c.get("op") == "group" or not quotes:
-            continue
-        where = c.get("where") or c.get("faces") or c.get("parts")
-        label = _place(where, names) or _op_label(str(c.get("op") or ""), purpose)
-        rows[json.dumps([c.get("op"), where], sort_keys=True, default=str)] = [label, "; ".join(quotes)[:200]]
-    return list(rows.values())
 
 
 def _plan_card(session_id: str, session, began: float) -> None:

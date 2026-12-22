@@ -1,0 +1,451 @@
+{"fn": "notes_of", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [[], "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [null, "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": ["notes", "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [{"a": 1}, "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [5, "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [[5, "x"], "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [[{"text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}], "Mesh the bracket for static stress."]}
+{"fn": "notes_of", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], null]}
+{"fn": "parts_seen", "args": [null]}
+{"fn": "parts_seen", "args": [{}]}
+{"fn": "parts_seen", "args": [{"status": "done"}]}
+{"fn": "parts_seen", "args": [{"facts": null}]}
+{"fn": "parts_seen", "args": [{"facts": {"fea_measure": {"part_words": {"table": [{"id": "Part_1"}], "pictures": []}}}}]}
+{"fn": "parts_seen", "args": [{"facts": {"fea_measure": {"part_words": {"table": []}}, "part_words": {"table": [{"id": "Part_2"}]}}}]}
+{"fn": "parts_seen", "args": [{"facts": {"part_words": {"route": "cfd", "table": [{"id": "Part_1"}, {"id": "Part_2"}]}}}]}
+{"fn": "parts_seen", "args": [{"facts": {"fea_measure": {"part_words": ["Part_1"]}}}]}
+{"fn": "parts_seen", "args": [{"facts": {"fea_measure": "yes"}}]}
+{"fn": "parts_seen", "args": [{"facts": ["fea_measure"]}]}
+{"fn": "parts_seen", "args": [{"facts": {"fea_measure": {}, "part_words": {"table": "x"}}}]}
+{"fn": "parts_seen", "args": ["check"]}
+{"fn": "parts_seen", "args": [{"facts": {"fea_measure": null, "part_words": {"table": [{"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}]}}}]}
+{"fn": "key_of", "args": ["3-4 mm on the frame rail", [{"id": "Part_1", "name": "Rail", "volume_mm3": 12.5}]]}
+{"fn": "key_of", "args": ["3-4 mm on the frame rail", []]}
+{"fn": "key_of", "args": ["3-4 mm on the frame rail", [{"id": "Part_1", "n": {"$num": "NaN"}}]]}
+{"fn": "key_of", "args": ["3-4 mm on the frame rail", [{"$dict": [[1, "a"], ["b", 2]]}]]}
+{"fn": "key_of", "args": ["3-4 mm on the frame rail", [{"$set": [1]}]]}
+{"fn": "key_of", "args": ["3-4 mm on the frame rail", [{"b": [1, 2.0, null, true], "a": "é\n"}]]}
+{"fn": "key_of", "args": ["", [{"id": "Part_1", "name": "Rail", "volume_mm3": 12.5}]]}
+{"fn": "key_of", "args": ["", []]}
+{"fn": "key_of", "args": ["", [{"id": "Part_1", "n": {"$num": "NaN"}}]]}
+{"fn": "key_of", "args": ["", [{"$dict": [[1, "a"], ["b", 2]]}]]}
+{"fn": "key_of", "args": ["", [{"$set": [1]}]]}
+{"fn": "key_of", "args": ["", [{"b": [1, 2.0, null, true], "a": "é\n"}]]}
+{"fn": "key_of", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, [{"id": "Part_1", "name": "Rail", "volume_mm3": 12.5}]]}
+{"fn": "key_of", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, []]}
+{"fn": "key_of", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, [{"id": "Part_1", "n": {"$num": "NaN"}}]]}
+{"fn": "key_of", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, [{"$dict": [[1, "a"], ["b", 2]]}]]}
+{"fn": "key_of", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, [{"$set": [1]}]]}
+{"fn": "key_of", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, [{"b": [1, 2.0, null, true], "a": "é\n"}]]}
+{"fn": "key_of", "args": [5, [{"id": "Part_1", "name": "Rail", "volume_mm3": 12.5}]]}
+{"fn": "key_of", "args": [5, []]}
+{"fn": "key_of", "args": [5, [{"id": "Part_1", "n": {"$num": "NaN"}}]]}
+{"fn": "key_of", "args": [5, [{"$dict": [[1, "a"], ["b", 2]]}]]}
+{"fn": "key_of", "args": [5, [{"$set": [1]}]]}
+{"fn": "key_of", "args": [5, [{"b": [1, 2.0, null, true], "a": "é\n"}]]}
+{"fn": "with_standard", "args": [null]}
+{"fn": "with_standard", "args": [{"elements": 2000000, "name": "Team standard"}]}
+{"fn": "with_standard", "args": [{}]}
+{"fn": "with_standard", "args": [["x"]]}
+{"fn": "with_standard", "args": ["std"]}
+{"fn": "with_standard", "args": [[["a", 1]]]}
+{"fn": "reader_section", "args": [null, "cfd"]}
+{"fn": "reader_section", "args": [null, "fea"]}
+{"fn": "reader_section", "args": [null, ""]}
+{"fn": "reader_section", "args": [{"key": "abc", "status": "done", "notes": {"status": "used", "requirements": {}}, "fea_inputs": {"asked": {"status": "used", "requirements": {"rows": []}}}}, "cfd"]}
+{"fn": "reader_section", "args": [{"key": "abc", "status": "done", "notes": {"status": "used", "requirements": {}}, "fea_inputs": {"asked": {"status": "used", "requirements": {"rows": []}}}}, "fea"]}
+{"fn": "reader_section", "args": [{"key": "abc", "status": "done", "notes": {"status": "used", "requirements": {}}, "fea_inputs": {"asked": {"status": "used", "requirements": {"rows": []}}}}, ""]}
+{"fn": "reader_section", "args": [{"notes": "x", "fea_inputs": "y"}, "cfd"]}
+{"fn": "reader_section", "args": [{"notes": "x", "fea_inputs": "y"}, "fea"]}
+{"fn": "reader_section", "args": [{"notes": "x", "fea_inputs": "y"}, ""]}
+{"fn": "reader_section", "args": [{"fea_inputs": {"asked": null}}, "cfd"]}
+{"fn": "reader_section", "args": [{"fea_inputs": {"asked": null}}, "fea"]}
+{"fn": "reader_section", "args": [{"fea_inputs": {"asked": null}}, ""]}
+{"fn": "reader_section", "args": [{"fea_inputs": {}}, "cfd"]}
+{"fn": "reader_section", "args": [{"fea_inputs": {}}, "fea"]}
+{"fn": "reader_section", "args": [{"fea_inputs": {}}, ""]}
+{"fn": "reader_section", "args": [["notes"], "cfd"]}
+{"fn": "reader_section", "args": [["notes"], "fea"]}
+{"fn": "reader_section", "args": [["notes"], ""]}
+{"fn": "reader_section", "args": ["stored", "cfd"]}
+{"fn": "reader_section", "args": ["stored", "fea"]}
+{"fn": "reader_section", "args": ["stored", ""]}
+{"fn": "with_note_ids", "args": [[{"what": "5 boundary layers", "quote": "5 boundary layers please", "how": "set", "field": "layers:count"}, {"what": "global element size 2 mm", "quote": "Fine at the bolt holes", "how": "not_here", "field": "global"}, {"what": "x", "quote": "", "how": "set"}, {"what": "y", "quote": "KEEP IT UNDER 1.5 MILLION", "how": "set"}], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [[{"what": "5 boundary layers", "quote": "5 boundary layers please", "how": "set", "field": "layers:count"}, {"what": "global element size 2 mm", "quote": "Fine at the bolt holes", "how": "not_here", "field": "global"}, {"what": "x", "quote": "", "how": "set"}, {"what": "y", "quote": "KEEP IT UNDER 1.5 MILLION", "how": "set"}], []]}
+{"fn": "with_note_ids", "args": [[{"what": "5 boundary layers", "quote": "5 boundary layers please", "how": "set", "field": "layers:count"}, {"what": "global element size 2 mm", "quote": "Fine at the bolt holes", "how": "not_here", "field": "global"}, {"what": "x", "quote": "", "how": "set"}, {"what": "y", "quote": "KEEP IT UNDER 1.5 MILLION", "how": "set"}], [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": [[], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [[], []]}
+{"fn": "with_note_ids", "args": [[], [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": [null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [null, []]}
+{"fn": "with_note_ids", "args": [null, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": [[{"quote": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "how": "set"}], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [[{"quote": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "how": "set"}], []]}
+{"fn": "with_note_ids", "args": [[{"quote": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "how": "set"}], [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": [["ask"], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [["ask"], []]}
+{"fn": "with_note_ids", "args": [["ask"], [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": [[5], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [[5], []]}
+{"fn": "with_note_ids", "args": [[5], [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": [[[["a", 1]]], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [[[["a", 1]]], []]}
+{"fn": "with_note_ids", "args": [[[["a", 1]]], [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": ["ab", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": ["ab", []]}
+{"fn": "with_note_ids", "args": ["ab", [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_note_ids", "args": [[{"quote": "frame‐rail"}], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_note_ids", "args": [[{"quote": "frame‐rail"}], []]}
+{"fn": "with_note_ids", "args": [[{"quote": "frame‐rail"}], [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, []]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, null]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, "rows"]}
+{"fn": "covered", "args": [{"field": "cells:max", "quote": "x"}, [{"quote": "   "}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, []]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, null]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, "rows"]}
+{"fn": "covered", "args": [{"field": "global", "quote": "Fine at the bolt holes"}, [{"quote": "   "}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, []]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, null]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, "rows"]}
+{"fn": "covered", "args": [{"field": "local", "quote": "3-4 mm"}, [{"quote": "   "}]]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, []]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, null]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, "rows"]}
+{"fn": "covered", "args": [{"field": "", "quote": "frame rail"}, [{"quote": "   "}]]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, []]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, null]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, "rows"]}
+{"fn": "covered", "args": [{"field": "layers:count", "quote": "frame rail"}, [{"quote": "   "}]]}
+{"fn": "covered", "args": [{"quote": "   "}, [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": [{"quote": "   "}, [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": [{"quote": "   "}, [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": [{"quote": "   "}, []]}
+{"fn": "covered", "args": [{"quote": "   "}, null]}
+{"fn": "covered", "args": [{"quote": "   "}, [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": [{"quote": "   "}, "rows"]}
+{"fn": "covered", "args": [{"quote": "   "}, [{"quote": "   "}]]}
+{"fn": "covered", "args": [{"field": "global"}, [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": [{"field": "global"}, [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": [{"field": "global"}, [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": [{"field": "global"}, []]}
+{"fn": "covered", "args": [{"field": "global"}, null]}
+{"fn": "covered", "args": [{"field": "global"}, [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": [{"field": "global"}, "rows"]}
+{"fn": "covered", "args": [{"field": "global"}, [{"quote": "   "}]]}
+{"fn": "covered", "args": ["ask", [{"count": {"what": "ceiling"}}]]}
+{"fn": "covered", "args": ["ask", [{"quote": "3-4 mm on the frame rail"}]]}
+{"fn": "covered", "args": ["ask", [5, {"quote": "fine at the BOLT holes, 1 mm"}]]}
+{"fn": "covered", "args": ["ask", []]}
+{"fn": "covered", "args": ["ask", null]}
+{"fn": "covered", "args": ["ask", [{"count": 0, "quote": "frame rail"}]]}
+{"fn": "covered", "args": ["ask", "rows"]}
+{"fn": "covered", "args": ["ask", [{"quote": "   "}]]}
+{"fn": "ask_lines", "args": [[{"how": "set", "what": "5 boundary layers"}, {"how": "dropped", "why": "a skew limit"}, {"how": "not_here", "what": "boundary layers", "why": "a solid mesh has none"}, {"how": "no_setting", "what": "x"}, {"how": "no_setting", "what": 5, "why": null}, {"what": ["a"], "why": {"k": 1}}]]}
+{"fn": "ask_lines", "args": [[{"how": "set"}]]}
+{"fn": "ask_lines", "args": [[{"how": "dropped"}]]}
+{"fn": "ask_lines", "args": [[{"how": "x"}]]}
+{"fn": "ask_lines", "args": [["ask"]]}
+{"fn": "ask_lines", "args": [null]}
+{"fn": "ask_lines", "args": [[]]}
+{"fn": "ask_lines", "args": [[{"how": "set", "what": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}}]]}
+{"fn": "section_of", "args": [{"section": {"status": "used", "entries": []}}]}
+{"fn": "section_of", "args": [{"section": [["a", 1]]}]}
+{"fn": "section_of", "args": [{"section": null}]}
+{"fn": "section_of", "args": [{}]}
+{"fn": "section_of", "args": [{"section": 5}]}
+{"fn": "section_of", "args": [{"section": "ab"}]}
+{"fn": "section_of", "args": [{"section": ["abc"]}]}
+{"fn": "section_of", "args": ["stored"]}
+{"fn": "section_of", "args": [{"section": {"$dict": [[1, "x"]]}}]}
+{"fn": "with_notes", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, []]}
+{"fn": "with_notes", "args": [null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [null, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [null, []]}
+{"fn": "with_notes", "args": [{}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [{}, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [{}, []]}
+{"fn": "with_notes", "args": [{"rows": []}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [{"rows": []}, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [{"rows": []}, []]}
+{"fn": "with_notes", "args": [{"unsure": [{"quote": "Keep it under"}]}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [{"unsure": [{"quote": "Keep it under"}]}, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [{"unsure": [{"quote": "Keep it under"}]}, []]}
+{"fn": "with_notes", "args": [{"rows": ["row"]}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [{"rows": ["row"]}, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [{"rows": ["row"]}, []]}
+{"fn": "with_notes", "args": [{"rows": [5]}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [{"rows": [5]}, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [{"rows": [5]}, []]}
+{"fn": "with_notes", "args": ["got", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": ["got", [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": ["got", []]}
+{"fn": "with_notes", "args": [{"status": "done"}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "with_notes", "args": [{"status": "done"}, [{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}]]}
+{"fn": "with_notes", "args": [{"status": "done"}, []]}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [null, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [null, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [null, []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [null, []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [null, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [null, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{}, []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{}, []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": null}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": null}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": null}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": null}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": null}, []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": null}, []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": null}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": null}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": "ab"}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": 5}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": 5}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": 5}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": 5}, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": 5}, []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": 5}, []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"rows": 5}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [{"rows": 5}, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [["got"], [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [["got"], [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [["got"], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [["got"], [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [["got"], []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [["got"], []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [["got"], [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [["got"], [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": ["got", [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": ["got", [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": ["got", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": ["got", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": ["got", []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": ["got", []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": ["got", [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": ["got", [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [0, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [0, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [0, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [0, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [0, []], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [0, []], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [0, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": true}}
+{"fn": "with_counts", "args": [0, [{"text": "at least 300k elements", "source": "notes"}]], "kwargs": {"flow": false}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": 1}}
+{"fn": "with_counts", "args": [{"status": "done", "rows": [{"phrase": "rail", "quote": "3-4 mm on the frame rail", "size": "3–4 mm"}, {"phrase": "web", "quote": "2 mm on the rail web"}], "unsure": [{"phrase": "holes", "quote": "fine at the bolt holes"}, {"quote": null}]}, [{"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2}, {"text": "about 2 million cells please", "source": "chat", "turn": 3}]], "kwargs": {"flow": ""}}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": 1450000}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": 0, "plan": {"not_applied": ["x"]}}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": 0, "plan": {}}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": null}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": "120000"}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": "lots"}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": ["x"]}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": 2.9}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": {"$int": "10000000000000000000000000"}}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": {"$num": "Infinity"}}}]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, null]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, "cost"]}
+{"fn": "with_cost", "args": [{"status": "done", "rows": [{"count": {"what": "ceiling", "typed": "1.5 million"}, "size": "at most 1.5 million elements"}, {"size": "2 mm"}]}, {"after": {"elements": true}}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": 1450000}}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": 0, "plan": {"not_applied": ["x"]}}}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": 0, "plan": {}}}]}
+{"fn": "with_cost", "args": [{}, {"after": null}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": "120000"}}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": "lots"}}]}
+{"fn": "with_cost", "args": [{}, {"after": ["x"]}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": 2.9}}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": {"$int": "10000000000000000000000000"}}}]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": {"$num": "Infinity"}}}]}
+{"fn": "with_cost", "args": [{}, null]}
+{"fn": "with_cost", "args": [{}, "cost"]}
+{"fn": "with_cost", "args": [{}, {"after": {"elements": true}}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": 1450000}}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": 0, "plan": {"not_applied": ["x"]}}}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": 0, "plan": {}}}]}
+{"fn": "with_cost", "args": [null, {"after": null}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": "120000"}}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": "lots"}}]}
+{"fn": "with_cost", "args": [null, {"after": ["x"]}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": 2.9}}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": {"$int": "10000000000000000000000000"}}}]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": {"$num": "Infinity"}}}]}
+{"fn": "with_cost", "args": [null, null]}
+{"fn": "with_cost", "args": [null, "cost"]}
+{"fn": "with_cost", "args": [null, {"after": {"elements": true}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": 1450000}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": 0, "plan": {"not_applied": ["x"]}}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": 0, "plan": {}}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": null}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": "120000"}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": "lots"}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": ["x"]}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": 2.9}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": {"$int": "10000000000000000000000000"}}}]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": {"$num": "Infinity"}}}]}
+{"fn": "with_cost", "args": [{"rows": null}, null]}
+{"fn": "with_cost", "args": [{"rows": null}, "cost"]}
+{"fn": "with_cost", "args": [{"rows": null}, {"after": {"elements": true}}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": 1450000}}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": 0, "plan": {"not_applied": ["x"]}}}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": 0, "plan": {}}}]}
+{"fn": "with_cost", "args": [["x"], {"after": null}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": "120000"}}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": "lots"}}]}
+{"fn": "with_cost", "args": [["x"], {"after": ["x"]}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": 2.9}}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": {"$int": "10000000000000000000000000"}}}]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": {"$num": "Infinity"}}}]}
+{"fn": "with_cost", "args": [["x"], null]}
+{"fn": "with_cost", "args": [["x"], "cost"]}
+{"fn": "with_cost", "args": [["x"], {"after": {"elements": true}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": 1450000}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": 0, "plan": {"not_applied": ["x"]}}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": 0, "plan": {}}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": null}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": "120000"}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": "lots"}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": ["x"]}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": 2.9}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": {"$int": "10000000000000000000000000"}}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": {"$num": "Infinity"}}}]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, null]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, "cost"]}
+{"fn": "with_cost", "args": [{"rows": ["x"]}, {"after": {"elements": true}}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": 1450000}}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": 0, "plan": {"not_applied": ["x"]}}}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": 0, "plan": {}}}]}
+{"fn": "with_cost", "args": ["got", {"after": null}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": "120000"}}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": "lots"}}]}
+{"fn": "with_cost", "args": ["got", {"after": ["x"]}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": 2.9}}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": {"$int": "10000000000000000000000000"}}}]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": {"$num": "Infinity"}}}]}
+{"fn": "with_cost", "args": ["got", null]}
+{"fn": "with_cost", "args": ["got", "cost"]}
+{"fn": "with_cost", "args": ["got", {"after": {"elements": true}}]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], [{"count": {"what": "target"}}]]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], [{"count": {"what": "ceiling"}}, {"count": {"what": "floor"}}]]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], [{"count": {"what": "odd"}}]]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], [{"count": {}}]]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], [{"count": 0}]]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], []]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], null]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], ["row"]]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], [{"count": "yes"}]]}
+{"fn": "listed_once", "args": [["From your notes: about 2 million cells.", "From your settings: at most 8 million cells.", "From your notes: at least 1,000 elements here", "From your notes: about 2 millions cells.", "Not applied: x.", "From your notes: about ٢ million cells.", "From your notes: about 2 million cellsx", 5, null], [{"count": {"what": null}}]]}
+{"fn": "listed_once", "args": [null, [{"count": {"what": "target"}}]]}
+{"fn": "listed_once", "args": [null, []]}
+{"fn": "listed_once", "args": ["From", [{"count": {"what": "target"}}]]}
+{"fn": "listed_once", "args": ["ab", []]}
+{"fn": "note_id", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], {"source": "chat", "turn": 2}]}
+{"fn": "note_id", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], {"source": "chat", "turn": 2}]}
+{"fn": "note_id", "args": [[], {"source": "chat", "turn": 2}]}
+{"fn": "note_id", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], {"source": "chat", "turn": 2.0}]}
+{"fn": "note_id", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], {"source": "chat", "turn": 2.0}]}
+{"fn": "note_id", "args": [[], {"source": "chat", "turn": 2.0}]}
+{"fn": "note_id", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], {"source": "notes", "text": "3-4 mm on the frame rail"}]}
+{"fn": "note_id", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], {"source": "notes", "text": "3-4 mm on the frame rail"}]}
+{"fn": "note_id", "args": [[], {"source": "notes", "text": "3-4 mm on the frame rail"}]}
+{"fn": "note_id", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], {"source": "chat", "turn": null, "text": "keep it under 1.5 million elements"}]}
+{"fn": "note_id", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], {"source": "chat", "turn": null, "text": "keep it under 1.5 million elements"}]}
+{"fn": "note_id", "args": [[], {"source": "chat", "turn": null, "text": "keep it under 1.5 million elements"}]}
+{"fn": "note_id", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], {"text": "nothing"}]}
+{"fn": "note_id", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], {"text": "nothing"}]}
+{"fn": "note_id", "args": [[], {"text": "nothing"}]}
+{"fn": "note_id", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], {"source": "chat", "turn": 99}]}
+{"fn": "note_id", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], {"source": "chat", "turn": 99}]}
+{"fn": "note_id", "args": [[], {"source": "chat", "turn": 99}]}
+{"fn": "note_id", "args": [[{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}], "note"]}
+{"fn": "note_id", "args": [[{"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "2 mm on the rail web", "source": "chat", "turn": 3}, {"text": "at least 300k elements", "source": "notes"}, {"text": {"$utf16": [114, 97, 105, 108, 32, 55357, 32, 50, 32, 109, 109]}, "source": "chat", "turn": 8}], "note"]}
+{"fn": "note_id", "args": [[], "note"]}
+{"fn": "kept_notes_due_data", "args": ["Mesh the bracket", null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": ["Mesh the bracket", null, []]}
+{"fn": "kept_notes_due_data", "args": ["Mesh the bracket", null, null]}
+{"fn": "kept_notes_due_data", "args": ["Mesh the bracket", "job-1", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": ["Mesh the bracket", "job-1", []]}
+{"fn": "kept_notes_due_data", "args": ["Mesh the bracket", "job-1", null]}
+{"fn": "kept_notes_due_data", "args": ["", null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": ["", null, []]}
+{"fn": "kept_notes_due_data", "args": ["", null, null]}
+{"fn": "kept_notes_due_data", "args": ["", "job-1", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": ["", "job-1", []]}
+{"fn": "kept_notes_due_data", "args": ["", "job-1", null]}
+{"fn": "kept_notes_due_data", "args": [null, null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": [null, null, []]}
+{"fn": "kept_notes_due_data", "args": [null, null, null]}
+{"fn": "kept_notes_due_data", "args": [null, "job-1", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": [null, "job-1", []]}
+{"fn": "kept_notes_due_data", "args": [null, "job-1", null]}
+{"fn": "kept_notes_due_data", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, null, [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, null, []]}
+{"fn": "kept_notes_due_data", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, null, null]}
+{"fn": "kept_notes_due_data", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, "job-1", [{"text": "3-4 mm on the frame rail", "source": "notes"}, {"text": "GEOMETRY CHECK (confirmed by the user): a solid part", "source": "chat", "turn": 1}, {"text": "keep it under 1.5 million elements", "source": "chat", "turn": 2, "at": "2026-12-01T10:00:00Z"}, {"text": "Fine at the bolt holes, 1 mm", "source": "chat", "turn": 4, "faces": [{"id": "Face_12", "label": "round Ø15 mm"}]}, {"text": "   ", "source": "chat", "turn": 5}, {"text": "about 2 million cells please", "source": "chat", "turn": 6}]]}
+{"fn": "kept_notes_due_data", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, "job-1", []]}
+{"fn": "kept_notes_due_data", "args": [{"$utf16": [51, 32, 109, 109, 32, 55357]}, "job-1", null]}
+{"fn": "covered", "args": [{"field": "global", "quote": " x"}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": " x"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "﻿x"}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": "﻿x"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": " x"}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": " x"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "\r\n\tx\u000b"}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": "\r\n\tx\u000b"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": " "}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": " "}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "﻿"}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": "﻿"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "\u001c\u001f"}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": "\u001c\u001f"}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": ""}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": ""}]]}
+{"fn": "covered", "args": [{"field": "global", "quote": "​"}, [{"quote": "x"}]]}
+{"fn": "covered", "args": [{"field": "local", "quote": "x"}, [{"quote": "​"}]]}

@@ -1,0 +1,131 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/confirmation_holds.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "confirmation-holds-rs",
+  "exports": [
+    {
+      "name": "preview_hold",
+      "file": "src/meshpipeline/application/confirmation_holds.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "stored_check",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fea",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "said_flow_held",
+      "file": "src/meshpipeline/application/confirmation_holds.py",
+      "line": 71,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "openings",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "stored_check",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "needs_cad_repair",
+      "file": "src/meshpipeline/application/confirmation_holds.py",
+      "line": 104,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "flow_question",
+      "file": "src/meshpipeline/application/confirmation_holds.py",
+      "line": 117,
+      "params": [
+        {
+          "name": "inside",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "openings",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "surface",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

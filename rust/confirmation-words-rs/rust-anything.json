@@ -1,0 +1,257 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/confirmation_words.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "confirmation-words-rs",
+  "exports": [
+    {
+      "name": "leak_closing_answer",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 354,
+      "params": [
+        {
+          "name": "leaks",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "asked_mm",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repair_choice_sentence",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 385,
+      "params": [
+        {
+          "name": "choice",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "auto_accept",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "gap_summary",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 393,
+      "params": [
+        {
+          "name": "asm",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declared_message",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 401,
+      "params": [
+        {
+          "name": "declaration",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "renamed",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "reference_note",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "repair_goal",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "auto_accept",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "confirmation_message_data",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 416,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unit_sentence_data",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 422,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "assembly_sentence_data",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 427,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "setup_said_data",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 432,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposal",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_said_data",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 437,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposal",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reference_length_along_the_flow_data",
+      "file": "src/meshpipeline/application/confirmation_words.py",
+      "line": 442,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "stored_size_mm",
+          "ts_type": "unknown[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "proposed_mm",
+          "ts_type": "unknown[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

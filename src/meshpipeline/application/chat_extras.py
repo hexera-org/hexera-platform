@@ -31,35 +31,37 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.application.chat_extras_view import (  # noqa: F401 - moved there; every caller reads them here
+    CARD_FIELDS,
+    CARD_KINDS,
+    CONTEXT_CHARS,
+    CONTEXT_FIELDS,
+    MAX_STEPS,
+    NOT_STEPS,
+    PAST,
+    SAID_DONE,
+    answered_of,
+    asked_of,
+    clean_card,
+    clean_context,
+    clean_view,
+    context_text,
+    decorated,
+    ended_in_order,
+    reply_extras,
+    reply_keys,
+    step_to_add,
+    step_words,
+    stop_keys,
+)
+
 logger = logging.getLogger(__name__)
 
 #: the folder under the session's engineer key where the extras live
 FOLDER = "extras"
-#: the most step lines one turn keeps (a turn of 60 rounds says much the same thing many times)
-MAX_STEPS = 40
 #: the most cards one turn or the loose list keeps
 MAX_CARDS = 60
 MAX_LOOSE = 400
-#: the context fields a message may carry (8.3), and the longest text one holds
-CONTEXT_FIELDS = ("build", "step", "input", "version", "study")
-CONTEXT_CHARS = 120
-#: the card fields kept (8.7); anything else a package sends is dropped
-#: a card's fields the history always carries; "pictures" (a compare card's) and "round" (a swarm card's) only when set
-CARD_FIELDS = ("kind", "ref", "title", "rows", "more", "buttons")
-CARD_KINDS = ("build", "step", "compare", "version", "study", "plot", "family", "picture")
-#: the status words of tools that ARE the answer (the reply, the question): not a step the user needs to read
-NOT_STEPS = frozenset({"reply", "ask_user", "report"})
-
-#: the status line of each engineer tool, said once it is done (engineer/session.DOING says it while it runs)
-PAST = {"look_parts": "Looked at the part", "look_faces_edges": "Looked at the faces and edges",
-        "look_picture": "Looked at a picture", "look_record": "Read what was built so far",
-        "look_plan": "Read the plan", "look_engines": "Weighed the engines",
-        "look_mesh_sizes": "Measured the element sizes", "look_bad_elements": "Looked at the worst elements",
-        "state_plan": "Wrote the plan", "decide": "Checked the mesh against your request"}
-#: status lines that are not one tool's (engineer/session.doing_words), said done
-SAID_DONE = {"Setting up the mesh…": "Set up the mesh"}
-
-
 # --------------------------------------------------------------------------------------------------------- store
 def _key(session_id: str, name: str) -> str:
     from meshpipeline.artifact_keys import engineer_chat_key
@@ -84,82 +86,6 @@ def _write(session_id: str, name: str, value: Any) -> None:
 
 
 _lock = threading.Lock()
-
-
-# ------------------------------------------------------------------------------------------------------- shapes
-def clean_context(raw: Any) -> dict[str, Any] | None:
-    """The context a message carries (8.3), as kept: only its own fields, plain values; None when it carries none."""
-    if not isinstance(raw, dict):
-        return None
-    out: dict[str, Any] = {}
-    b = raw.get("build")
-    if isinstance(b, int) and not isinstance(b, bool) and b > 0:
-        out["build"] = b
-    for f in CONTEXT_FIELDS[1:]:
-        v = raw.get(f)
-        if isinstance(v, str) and v.strip():
-            out[f] = " ".join(v.split())[:CONTEXT_CHARS]
-    return out or None
-
-
-def context_text(ctx: dict[str, Any] | None) -> str | None:
-    """The context said to Opus as a fact at the start of its turn (the turn_context hook), None with none."""
-    ctx = clean_context(ctx)
-    if not ctx:
-        return None
-    bits = []
-    if "build" in ctx:
-        bits.append(f"build #{ctx['build']}")
-    if "step" in ctx:
-        bits.append(f"its step \"{ctx['step']}\"")
-    if "input" in ctx:
-        bits.append(f"the input \"{ctx['input']}\"")
-    if "version" in ctx:
-        bits.append(f"the version \"{ctx['version']}\"")
-    if "study" in ctx:
-        bits.append(f"the study \"{ctx['study']}\"")
-    return ("The user sent this message from the workspace about " + ", ".join(bits)
-            + ". Read their words with that in mind.")
-
-
-def clean_card(card: Any) -> dict[str, Any] | None:
-    """A card as the history keeps it: the contract's shape (contracts/workspace.Card, 8.7), every field it sets kept.
-    None when it is not a card."""
-    if not isinstance(card, dict) or card.get("kind") not in CARD_KINDS or not str(card.get("title") or "").strip():
-        return None
-    from meshpipeline.contracts.workspace import Card
-    try:
-        # a field the contract does not have is dropped, not a reason to lose the card
-        shaped = Card.model_validate({k: v for k, v in card.items() if k in Card.model_fields}).model_dump(mode="json")
-    except Exception:  # noqa: BLE001 - not the contract's card: not kept
-        logger.warning("chat history: a card that is not the contract's shape was not kept")
-        return None
-    out = {k: shaped[k] for k in CARD_FIELDS}
-    out["ref"] = shaped.get("ref")
-    if shaped.get("pictures"):
-        out["pictures"] = shaped["pictures"]
-    if shaped.get("round") is not None:
-        out["round"] = shaped["round"]
-    return out
-
-
-def step_words(doing: str, tool: str = "") -> str:
-    """A status line as a kept step: the tool's own words said done ("Looking at the part…" -> "Looked at the part");
-    a line the table does not know keeps its words, without the running dots."""
-    if tool in NOT_STEPS:
-        return ""
-    if tool in PAST:
-        return PAST[tool]
-    if doing in SAID_DONE:
-        return SAID_DONE[doing]
-    try:
-        from meshpipeline.engineer.session import DOING
-        for name, words in DOING.items():
-            if words == doing:
-                return "" if name in NOT_STEPS else PAST.get(name, "")
-    except Exception:  # noqa: BLE001 - the words as they came
-        pass
-    return str(doing or "").strip().rstrip("…").rstrip(".").strip()
 
 
 # ------------------------------------------------------------------------------------------------- the turn now
@@ -221,18 +147,18 @@ def add_step(session_id: str, key: str, doing: str, tool: str = "") -> None:
     t = current(session_id)
     if t is None or t.key != str(key):
         return
-    words = step_words(doing, tool)
-    if not words or (t.steps and t.steps[-1] == words) or len(t.steps) >= MAX_STEPS:
-        return
-    t.steps.append(words)
+    words = step_to_add(t.steps, doing, tool)
+    if words:
+        t.steps.append(words)
 
 
 def set_asked(session_id: str, question: str, choices: Any = None) -> None:
     t = current(session_id)
-    q = " ".join(str(question or "").split())
-    if t is None or not q:
+    if t is None:
         return
-    t.asked = {"question": q, "choices": [str(c) for c in choices or [] if str(c).strip()][:6]}
+    asked = asked_of(question, choices)
+    if asked is not None:
+        t.asked = asked
 
 
 # ------------------------------------------------------------------------------------------------------- cards
@@ -259,21 +185,6 @@ def keep_card(session_id: str, card: Any) -> None:
             _write(session_id, "loose.json", loose[-MAX_LOOSE:])
         except Exception:  # noqa: BLE001 - a card not kept is said in the log; the page showed it live
             logger.warning("chat extras: a loose card was not kept - session=%s", session_id, exc_info=True)
-
-
-# ------------------------------------------------------------------------------------------------------- views
-def clean_view(view: Any) -> dict[str, Any] | None:
-    """A "show it" command as the history keeps it: the contract's ViewShow (8.7), only the fields it sets. None when it
-    is not one."""
-    if not isinstance(view, dict):
-        return None
-    from meshpipeline.contracts.workspace import ViewShow
-    try:
-        shaped = ViewShow.model_validate({k: v for k, v in view.items() if k in ViewShow.model_fields})
-    except Exception:  # noqa: BLE001 - not the contract's view: not kept
-        logger.warning("chat history: a view that is not the contract's shape was not kept")
-        return None
-    return shaped.model_dump(mode="json", exclude_none=True)
 
 
 def keep_view(session_id: str, view: Any) -> None:
@@ -328,27 +239,22 @@ def keep_answer(session_id: str, asked_key: str, answer: str) -> bool:
 
 def answered(session_id: str, key: str, rec: dict[str, Any] | None = None) -> dict[str, Any] | None:
     rec = rec if rec is not None else turn_record(session_id, key)
+    return answered_of(rec, _answer(session_id, key, rec))
+
+
+def _answer(session_id: str, key: str, rec: dict[str, Any]) -> Any:
+    """The answer object of turn `key`, read only when its record asked a question (None otherwise)."""
     asked = rec.get("asked")
     if not isinstance(asked, dict) or not asked.get("question"):
         return None
-    ans = _read(session_id, f"answer-{key}.json")
-    return {"question": str(asked["question"]), "choices": list(asked.get("choices") or []),
-            "answer": str(ans["answer"]) if isinstance(ans, dict) and ans.get("answer") else None}
+    return _read(session_id, f"answer-{key}.json")
 
 
 def for_reply(session_id: str, key: str) -> dict[str, Any]:
     """What one Opus reply carries beside its words (8.8): {steps, cards, answered}; empty lists and None when its
     turn kept nothing."""
     rec = turn_record(session_id, key)
-    about = clean_context(rec.get("context"))
-    views = [v for v in (clean_view(v) for v in rec.get("views") or []) if v]
-    return {"steps": [str(s) for s in rec.get("steps") or []],
-            "cards": [c for c in (clean_card(c) for c in rec.get("cards") or []) if c],
-            "answered": answered(session_id, key, rec),
-            # (what Opus showed in a window during the turn: its viewer card, only when there is one)
-            **({"views": views} if views else {}),
-            # (what the message it answers was about: the page marks that message with it)
-            **({"about": about} if about else {})}
+    return reply_extras(rec, _answer(session_id, key, rec))
 
 
 # ----------------------------------------------------------------------------------------- turns nobody typed
@@ -392,7 +298,7 @@ def _unasked_rows(session_id: str) -> list[dict[str, Any]]:
 
 def unasked_done(session_id: str) -> list[dict[str, Any]]:
     """Every turn nobody typed that has ended, in the order they ended."""
-    return sorted((r for r in _unasked_rows(session_id) if r.get("reply")), key=lambda r: float(r.get("ended") or 0))
+    return ended_in_order(_unasked_rows(session_id))
 
 
 # -------------------------------------------------------------------------------------------------------- stop
@@ -400,15 +306,13 @@ def request_stop(session_id: str) -> bool:
     """Stop the talk turn running now (POST /chat/engineer/{sid}/stop) - the user's own, or one nobody typed: Opus
     is stopped before its next call, and the next queued message then runs (20 Dec). True when a turn was running to
     stop."""
-    from meshpipeline.application.engineer_chat import RUNNING, owed, running_key
+    from meshpipeline.application.engineer_chat import owed, running_key
     key = running_key(str(session_id))
     keys = [key] if key else []
     if not keys:
         # (the worker's line not known: the newest message's turn when it is being answered, and any turn nobody typed
         # that has not ended)
-        o = owed(str(session_id)) or {}
-        keys = [str(o["key"])] if str(o.get("status") or "") == RUNNING and o.get("key") else []
-        keys += [r["key"] for r in _unasked_rows(session_id)[-10:] if not r.get("reply")]
+        keys = stop_keys(owed(str(session_id)), _unasked_rows(session_id))
     if not keys:
         return False
     _write(session_id, "stop.json", {"keys": keys, "at": round(time.time(), 3)})
@@ -438,21 +342,10 @@ def decorate(session_id: str, messages: list[Any]) -> list[Any]:
     msgs = list(messages or [])
     try:
         contexts = _read(session_id, "contexts.json")
-        contexts = contexts if isinstance(contexts, dict) else {}
         loose = _read(session_id, "loose.json")
-        loose = loose if isinstance(loose, list) else []
     except Exception:  # noqa: BLE001
         contexts, loose = {}, []
-    by_key: dict[str, list[dict]] = {}
-    tail: list[dict] = []
-    for row in loose:
-        card = clean_card((row or {}).get("card"))
-        if card is None:
-            continue
-        a = (row or {}).get("anchor") or {}
-        k = str(a.get("key") or "")
-        (by_key.setdefault(f"{'before' if a.get('running') else 'after'}:{k}", []) if k else tail).append(card)
-    keys = {str(m.get("reply_key")) for m in msgs if isinstance(m, dict) and m.get("reply_key")}
+    keys = reply_keys(msgs)
     # (each turn's object read at once, a few at a time: a long conversation is one wait, not one per reply)
     from concurrent.futures import ThreadPoolExecutor
 
@@ -463,40 +356,8 @@ def decorate(session_id: str, messages: list[Any]) -> list[Any]:
             logger.info("chat extras: turn %s not read - session=%s", k, session_id, exc_info=True)
             return k, {"steps": [], "cards": [], "answered": None}
     with ThreadPoolExecutor(max_workers=8) as pool:
-        extras_of = dict(pool.map(read, sorted(keys))) if keys else {}
-    for slot in list(by_key):             # an anchor whose reply never came: the cards go last, in their order
-        if slot.split(":", 1)[1] not in keys:
-            tail += by_key.pop(slot)
-
-    def loose_msg(card: dict) -> dict:
-        return {"role": "assistant", "content": "", "by": "card", "steps": [], "cards": [card], "answered": None}
-
-    out: list[Any] = []
-    users = 0
-    about: dict | None = None
-    for m in msgs:
-        if not isinstance(m, dict):
-            out.append(m)
-            continue
-        role = m.get("role")
-        if role == "user":
-            users += 1
-            ctx = contexts.get(str(users))
-            about = ctx or None
-            out.append({**m, "context": ctx} if ctx else m)
-            continue
-        if role != "assistant":
-            out.append(m)
-            continue
-        k = str(m.get("reply_key") or "")
-        out += [loose_msg(c) for c in by_key.get(f"before:{k}", [])] if k else []
-        extra = extras_of.get(k) or {"steps": [], "cards": [], "answered": None}
-        if about and "about" not in extra:
-            extra = {**extra, "about": about}
-        about = None
-        out.append({**m, **extra})
-        out += [loose_msg(c) for c in by_key.get(f"after:{k}", [])] if k else []
-    return out + [loose_msg(c) for c in tail]
+        extras_of = dict(pool.map(read, keys)) if keys else {}
+    return decorated(msgs, contexts, loose, extras_of)
 
 
 __all__ = ["PAST", "Turn", "add_step", "answered", "begin_turn", "clean_card", "clean_context", "context_text",

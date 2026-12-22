@@ -1,0 +1,118 @@
+{
+  "unit": "src/meshpipeline/application/chat_extras_view.py",
+  "files": 30,
+  "fingerprint": "38e94432c3287eb5",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/chat_extras_view.py": "1baa072a53eb1fd4e1dbc566cd5d8f7727acd00e8898df5ea0cf400f5345bf90",
+    "src/meshpipeline/application/engineer_state.py": "3650eabe8c0a49e3109ed53611376c05514637b54176fff013b665ea9964c9da",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/model_inference.py": "7c29b47a1f5b9cd7d68b69708ad05da0d39de8f0019dd387ec63d8d38a899375",
+    "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
+    "src/meshpipeline/contracts/workspace.py": "1837efe2a75af7b400a0042a235dbf88fd8ca850773418c7482940a2a732fdb2",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/acceptance.py": "e26d0860a4ff95af2b3df3dbb613f6083dcf59312c6a55b9d2f5044e7bae69e5",
+    "src/meshpipeline/engineer/cad_gap.py": "747cd5db2fdbdfed7da4b438ebe373d10fff9f28795bea44986f5f9862a9ebb5",
+    "src/meshpipeline/engineer/catalog.py": "17a5ed81b461182dd7e1fdeb65392842b93b6ec4ab1229e078ab53f5779e4e83",
+    "src/meshpipeline/engineer/checker.py": "c0a243511c4f45814e9a6d5bf28868d2d320ccde2618022c89ae64862b9a9723",
+    "src/meshpipeline/engineer/controls.py": "46092e0f4b2468aafc7e8650347ed048cb3af07dcec43aa80a6c8dfede1dbf8d",
+    "src/meshpipeline/engineer/drawing.py": "624d5bb9baae48a82e88ebc9fc95999f434c81568404246027a995d851d8401d",
+    "src/meshpipeline/engineer/mesh_facts.py": "d539c0fc30693bd85db73347f888dd1459311376b18da67497673084757c8a02",
+    "src/meshpipeline/engineer/numbers.py": "38f4ab303033dbbf32d794e815e3767b5f2a8ba306be8949b15b11d800d1b13e",
+    "src/meshpipeline/engineer/picture_set.py": "133949ea2c06be8ec10ac98f1ac84d66445ef2ffa30f3668437ae45ae644e3df",
+    "src/meshpipeline/engineer/pictures.py": "5fdcf734afa08118ad5e633b088a2d01a4b058d2ff0d598c4d2a7390ea61b462",
+    "src/meshpipeline/engineer/ports.py": "5dae027facaba9ad01e1fa8b80ed7cba3e0e2a1e0a64af458ff75dd688e47e08",
+    "src/meshpipeline/engineer/prompts.py": "8573c5ab5f061d3a40ce2eb981a67b700719af972c2162cc02f4cbf2ca46d356",
+    "src/meshpipeline/engineer/record.py": "5c0c8b5999036234b7b107047aed64e9b81673e35e6b43a8c8b6b72535f491ca",
+    "src/meshpipeline/engineer/routes/__init__.py": "3882311b7547a29ef9a11dbd92f0f4853779727987ad1b8c4b1b358b4a26ccc1",
+    "src/meshpipeline/engineer/routes/base.py": "a92ad1823b6d5f5c93e8e88719187ae5d12d04a6e6fcf701dbfd537c3c0f3bbb",
+    "src/meshpipeline/engineer/scene.py": "5c907e8c0a6ab9c6d29dad3d47eae9adf55e036f08fca885fcc8a6a84099a4ad",
+    "src/meshpipeline/engineer/session.py": "5bc1a79da39569d2ebd6f2bf4e4f355ce1e195a85cffd2d9c929f57785fe0ab3",
+    "src/meshpipeline/engineer/tools.py": "a9dc673413ccf581e05d7ee9c7761d186954078de85f760accd9d43f10445627",
+    "src/meshpipeline/engineer/ws_registry.py": "1d7afa60129183bf78767bf976e44f7db568f0e1b2aab3b9b2945e1b5b85d170",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/size_claims.py": "c8890848b7af0a1fcb9981a1122c72555fa927e4b60b33589baa588a4c84c715"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2683,
+  "cases_hash": "4840cbd330619bb6",
+  "coverage": {
+    "lines": 166,
+    "reached": 164,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/chat_extras_view.py",
+        "lines": 166,
+        "reached": 164,
+        "missed": "110-111"
+      }
+    ]
+  },
+  "generated": 2683,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/engineer_state.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/model_inference.py",
+    "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/contracts/workspace.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/acceptance.py",
+    "src/meshpipeline/engineer/cad_gap.py",
+    "src/meshpipeline/engineer/catalog.py",
+    "src/meshpipeline/engineer/checker.py",
+    "src/meshpipeline/engineer/controls.py",
+    "src/meshpipeline/engineer/drawing.py",
+    "src/meshpipeline/engineer/mesh_facts.py",
+    "src/meshpipeline/engineer/numbers.py",
+    "src/meshpipeline/engineer/picture_set.py",
+    "src/meshpipeline/engineer/pictures.py",
+    "src/meshpipeline/engineer/ports.py",
+    "src/meshpipeline/engineer/prompts.py",
+    "src/meshpipeline/engineer/record.py",
+    "src/meshpipeline/engineer/routes/__init__.py",
+    "src/meshpipeline/engineer/routes/base.py",
+    "src/meshpipeline/engineer/scene.py",
+    "src/meshpipeline/engineer/session.py",
+    "src/meshpipeline/engineer/tools.py",
+    "src/meshpipeline/engineer/ws_registry.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/size_claims.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "chat-extras-view-rs",
+      "--messages",
+      "--inputs",
+      "chat-extras-view-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

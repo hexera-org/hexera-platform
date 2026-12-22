@@ -368,6 +368,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat-extras-view-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engineer-state-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -590,6 +608,20 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "engineer-state-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
  "vocabulary-rs",
 ]
 
@@ -2117,10 +2149,12 @@ dependencies = [
  "build-ledger-data-rs",
  "build-ledger-record-rs",
  "build-slots-rs",
+ "chat-extras-view-rs",
  "chrono",
  "decision-record-rs",
  "delivery-manifest-rs",
  "edge-health-rs",
+ "engineer-state-rs",
  "fea-check-rs",
  "final-result-rs",
  "flate2",
@@ -2152,10 +2186,12 @@ dependencies = [
  "tenant-scope-rs",
  "tokio",
  "triage-rs",
+ "turn-rs",
  "upload-rs",
  "uuid",
  "version-service-rs",
  "view-shape-rs",
+ "vocabulary-rs",
  "vtk-export-rs",
 ]
 
@@ -2960,6 +2996,7 @@ name = "turn-rs"
 version = "0.1.0"
 dependencies = [
  "consent-rs",
+ "display-names-rs",
  "ground-plane-rs",
  "measured-setup-rs",
  "mimalloc",

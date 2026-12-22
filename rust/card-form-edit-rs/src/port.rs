@@ -13,6 +13,7 @@ use num_bigint::BigInt;
 use num_traits::Signed;
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
+use turn_rs::port::carry::{out_err, point, relone, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, items_of, py_dict};
 use turn_rs::port::{
     at, at_or, capitalize, commas, either, equal, general, int, items, known_case, number, py_int,
@@ -128,17 +129,8 @@ fn limit_range(metric: &str) -> Value {
 // ------------------------------------------------------------------------------------------------
 // Python's values
 
-/// A lone surrogate U+D800+k travels inside the port as U+10F800+k (a Rust str cannot hold one); a string that
-/// holds a character of that range itself is refused, since the port could not tell the two apart.
-const LONE: u32 = 0x10F800;
 /// The first surrogate, just past the last character of the Basic Multilingual Plane's first part.
 const SURROGATE: u32 = 0xD7FF + 1;
-
-/// A character's code point as Python's str holds it.
-fn point(c: char) -> u32 {
-    let n = u32::from(c);
-    if n >= LONE { n - LONE + SURROGATE } else { n }
-}
 
 /// Two strs in Python's order (by code point).
 fn py_order(a: Option<&str>, b: Option<&str>) -> Ordering {
@@ -149,106 +141,6 @@ fn py_order(a: Option<&str>, b: Option<&str>) -> Ordering {
             .collect::<Vec<u32>>()
     };
     points(a).cmp(&points(b))
-}
-
-fn own_text(s: &str) -> R<String> {
-    match s.chars().any(|c| u32::from(c) >= LONE) {
-        true => Err("ValueError: a str holding U+10F800..U+10FFFF is not read by this port".into()),
-        false => Ok(s.to_owned()),
-    }
-}
-
-/// A value from the bindings with its lone-surrogate strs (`$utf16`, `$codepoints`) as the port carries them.
-fn unlone(v: Value) -> R<Value> {
-    if let Some(points) = turn_rs::port::lone(&v) {
-        let carry = |p: u32| match p {
-            SURROGATE..=0xDFFF => char::from_u32(p - SURROGATE + LONE),
-            _ => char::from_u32(p),
-        };
-        let carried: Option<String> = points.into_iter().map(carry).collect();
-        return carried
-            .map(Value::String)
-            .ok_or_else(|| "ValueError: not a code point".into());
-    }
-    if let Some(p) = items_of(&v).filter(|_| marker_of(&v).is_some_and(|(k, _)| k == "$dict")) {
-        let pairs: R<Vec<(Value, Value)>> = p
-            .into_iter()
-            .map(|(k, x)| Ok((unlone(k)?, unlone(x)?)))
-            .collect();
-        return Ok(dict_value(pairs?));
-    }
-    Ok(match v {
-        Value::String(s) => Value::String(own_text(&s)?),
-        Value::Array(a) => Value::Array(a.into_iter().map(unlone).collect::<R<_>>()?),
-        Value::Object(m) => Value::Object(
-            m.into_iter()
-                .map(|(k, x)| Ok((own_text(&k)?, unlone(x)?)))
-                .collect::<R<_>>()?,
-        ),
-        other => other,
-    })
-}
-
-/// An error for the bindings: a carried lone surrogate back as Python writes it (`'\\ud800'` in a repr; in the
-/// message itself it travels as the bindings' `$error`, since a Rust str cannot hold it).
-fn out_err(e: String) -> String {
-    let chars: Vec<char> = e.chars().collect();
-    let (mut out, mut i) = (String::new(), 0);
-    while i < chars.len() {
-        let escaped = chars[..i].iter().rev().take_while(|c| **c == '\\').count() % 2 == 1;
-        let hex: String = chars[i..].iter().skip(2).take(8).collect();
-        let carried = u32::from_str_radix(&hex, 16)
-            .ok()
-            .filter(|p| *p >= LONE && hex.len() == 8);
-        match carried {
-            Some(p) if chars[i] == '\\' && chars.get(i + 1) == Some(&'U') && !escaped => {
-                out.push_str(&format!("\\u{:04x}", p - LONE + SURROGATE));
-                i += 10;
-            }
-            _ => {
-                out.push(chars[i]);
-                i += 1;
-            }
-        }
-    }
-    match out
-        .split_once(": ")
-        .filter(|_| out.chars().any(|c| u32::from(c) >= LONE))
-    {
-        Some((kind, message)) => {
-            json!({"$error": {"type": kind, "message": relone(json!(message))}}).to_string()
-        }
-        None => out,
-    }
-}
-
-/// A str holding a carried lone surrogate, as the bindings' `$codepoints`.
-fn lone_text(s: &str) -> Option<Value> {
-    let points: Vec<u32> = s.chars().map(point).collect();
-    s.chars()
-        .any(|c| u32::from(c) >= LONE)
-        .then(|| json!({"$codepoints": points}))
-}
-
-/// A value for the bindings: each lone surrogate back as Python's own (`$codepoints`).
-fn relone(v: Value) -> Value {
-    let lone_key = |p: &Vec<(Value, Value)>| {
-        p.iter()
-            .any(|(k, _)| k.as_str().and_then(lone_text).is_some())
-    };
-    if let Some(p) = items_of(&v).filter(lone_key) {
-        let pairs: Vec<Value> = p
-            .into_iter()
-            .map(|(k, x)| json!([relone(k), relone(x)]))
-            .collect();
-        return json!({"$dict": pairs});
-    }
-    match v {
-        Value::String(s) => lone_text(&s).unwrap_or(Value::String(s)),
-        Value::Array(a) => Value::Array(a.into_iter().map(relone).collect()),
-        Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, relone(x))).collect()),
-        other => other,
-    }
 }
 
 /// What a refused edit is: the card's own refusal (EditError), or any other Python error.

@@ -1,0 +1,292 @@
+{"fn": "unworded", "args": [null, null]}
+{"fn": "unworded", "args": [[], []]}
+{"fn": "unworded", "args": [[{"id": "a1", "name": "bracket.png"}], null]}
+{"fn": "unworded", "args": [[{}, {}], [{"label": "f1"}]]}
+{"fn": "unworded", "args": [null, [{"id": "F3", "label": "hole"}]]}
+{"fn": "unworded", "args": [[{"id": "x"}, {"id": "x"}, {"id": "x"}], []]}
+{"fn": "unworded", "args": ["ab", null]}
+{"fn": "unworded", "args": [{"a": 1}, true]}
+{"fn": "unworded", "args": [5, null]}
+{"fn": "unworded", "args": [1.5, null]}
+{"fn": "unworded", "args": [true, null]}
+{"fn": "unworded", "args": [[1], "x"]}
+{"fn": "unworded", "args": [{"$tuple": [1, 2]}, null]}
+{"fn": "unworded", "args": [{"$utf16": [55357]}, null]}
+{"fn": "has_card", "args": [{"card": true}]}
+{"fn": "has_card", "args": [{"plan": "Tet mesh 2 mm"}]}
+{"fn": "has_card", "args": [{"status": "done", "proceed": true}]}
+{"fn": "has_card", "args": [{"status": "done", "proceed": false}]}
+{"fn": "has_card", "args": [{"status": "thinking"}]}
+{"fn": "has_card", "args": [{}]}
+{"fn": "has_card", "args": [{"card": 0, "plan": "", "status": "done", "proceed": 1}]}
+{"fn": "has_card", "args": [{"status": "failed", "proceed": true}]}
+{"fn": "has_card", "args": [[]]}
+{"fn": "has_card", "args": [null]}
+{"fn": "has_card", "args": ["done"]}
+{"fn": "has_card", "args": [5]}
+{"fn": "has_card", "args": [{"status": ["done"], "proceed": true}]}
+{"fn": "has_card", "args": [{"card": {"$utf16": [55357]}}]}
+{"fn": "image_rows", "args": [null]}
+{"fn": "image_rows", "args": [[]]}
+{"fn": "image_rows", "args": [[{"id": "att1", "kind": "image", "mime": "image/png", "name": "crack.png", "size": 2048}]]}
+{"fn": "image_rows", "args": [[{"id": "att2", "kind": "file", "mime": "application/pdf", "name": "spec.pdf"}, {"id": "att3", "kind": "image", "mime": "image/jpeg"}]]}
+{"fn": "image_rows", "args": [["att1", 3, null, {"kind": "image"}]]}
+{"fn": "image_rows", "args": [{"$tuple": [{"kind": "image", "id": "t1"}]}]}
+{"fn": "image_rows", "args": ["abc"]}
+{"fn": "image_rows", "args": [{"kind": "image"}]}
+{"fn": "image_rows", "args": [7]}
+{"fn": "image_rows", "args": [0]}
+{"fn": "image_rows", "args": [""]}
+{"fn": "image_rows", "args": [[{"kind": "image", "name": {"$utf16": [119, 105, 110, 103, 32, 55357, 46, 112, 110, 103]}, "id": "z"}]]}
+{"fn": "overdue_at", "args": [{"status": "queued", "since": 1766299900.5}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "queued", "since": 1766299900.5}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "thinking", "began": 1766298000.5, "since": 1766297900.5}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "thinking", "began": 1766298000.5, "since": 1766297900.5}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "thinking", "began": 1766298981.5}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "thinking", "began": 1766298981.5}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "queued", "since": 1766298979.5}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "queued", "since": 1766298979.5}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "done"}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "done"}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{}, 1766300000.5]}
+{"fn": "going_at", "args": [{}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "thinking", "began": "1766298000.0"}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "thinking", "began": "1766298000.0"}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "queued", "since": "soon"}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "queued", "since": "soon"}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "thinking", "began": [1]}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "thinking", "began": [1]}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "thinking", "began": 0, "since": 1766299995.5}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "thinking", "began": 0, "since": 1766299995.5}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "queued", "since": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "queued", "since": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "queued", "since": {"$num": "NaN"}}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "queued", "since": {"$num": "NaN"}}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "queued", "since": true}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "queued", "since": true}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": "queued", "since": " 1766299990 "}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": "queued", "since": " 1766299990 "}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": null, "since": 1766300000.5}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": null, "since": 1766300000.5}, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"status": 0, "since": 1766300000.5}, 1766300000.5]}
+{"fn": "going_at", "args": [{"status": 0, "since": 1766300000.5}, 1766300000.5]}
+{"fn": "going_at", "args": [null, 1766300000.5]}
+{"fn": "going_at", "args": [{}, 1766300000.5]}
+{"fn": "going_at", "args": [[], 1766300000.5]}
+{"fn": "going_at", "args": ["thinking", 1766300000.5]}
+{"fn": "going_at", "args": [[["status", "queued"]], 1766300000.5]}
+{"fn": "overdue_at", "args": [[], 1766300000.5]}
+{"fn": "overdue_at", "args": [null, 1766300000.5]}
+{"fn": "overdue_at", "args": [{"since": 1766300000.5}, {"$num": "Infinity"}]}
+{"fn": "going_at", "args": [{"status": "queued", "since": 1766300000.5}, 1766301021.5]}
+{"fn": "slot_of", "args": ["k1", {"key": "k1", "status": "queued", "since": 1766300000.5}, null]}
+{"fn": "slot_of", "args": ["k1", null, {"key": "k1", "status": "done", "reply": "Here is the plan."}]}
+{"fn": "slot_of", "args": ["k1", null, {"key": "k2", "status": "done"}]}
+{"fn": "slot_of", "args": ["k1", null, {"key": "k1"}]}
+{"fn": "slot_of", "args": ["k1", null, null]}
+{"fn": "slot_of", "args": ["k1", null, {}]}
+{"fn": "slot_of", "args": ["k1", {}, {"key": "k1", "status": "done"}]}
+{"fn": "slot_of", "args": ["k1", 0, {"key": "k1", "status": "done"}]}
+{"fn": "slot_of", "args": ["k1", null, [1]]}
+{"fn": "slot_of", "args": ["k1", null, "x"]}
+{"fn": "slot_of", "args": [5, null, {"key": 5.0, "status": "x"}]}
+{"fn": "slot_of", "args": [{"$utf16": [55357]}, null, {"key": {"$utf16": [55357]}, "status": "thinking"}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"key": "k2", "status": "done", "reply": "Done.", "plan": "", "ended": 1766299990.5}, {"key": "k1", "plan": "Tet 2 mm", "card": true, "proceed": true, "at": 1766299995.5}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"key": "k2", "status": "done", "plan": "Mine", "ended": 1766300000.5}, {"key": "k1", "plan": "Old", "card": true, "proceed": true, "at": 1766299995.5}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"key": "k2", "status": "thinking"}, {"key": "k2", "plan": "Same turn", "card": true, "proceed": false, "at": 1766300000.5}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, null, {}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, null, {"card": true}]}
+{"fn": "latest_of", "args": [{"since": 1766300000.5}, null, {"key": "", "plan": "P", "at": 1}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"plan": "x"}, {"key": "k9", "plan": "", "at": 1766300000.5, "card": 0}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"key": "k2", "ended": "later"}, {"key": "k1", "plan": "Q", "at": 1766300000.5}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"key": "k2"}, {"key": "k1", "plan": "Q", "at": "nope"}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, [1], {}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, "abc", {}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, 0, {}]}
+{"fn": "latest_of", "args": [[], null, {}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, null, [1]]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, null, "plan"]}
+{"fn": "latest_of", "args": [{"$dict": [[1, "one"], ["key", "k3"]]}, {"$dict": [[1.0, "uno"], [true, "t"]]}, {"key": "k3", "plan": "Z", "at": 0, "proceed": 1}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"key": "k2", "ended": null}, {"key": "k1", "plan": 5, "at": 1766300000.5, "proceed": "yes", "card": "y"}]}
+{"fn": "latest_of", "args": [{"key": "k2", "since": 1766299950.5, "asked": ["k1", "k2"]}, {"key": "k2", "ended": 1766300000.5}, {"key": "k1", "plan": {"$utf16": [55357, 32, 112, 108, 97, 110]}, "at": 1766300001.5}]}
+{"fn": "superseded_of", "args": [{"key": "k2", "status": "done"}, "k1"]}
+{"fn": "superseded_of", "args": [{"key": "k2", "status": "done"}, "k2"]}
+{"fn": "superseded_of", "args": [{"key": "k2", "status": "thinking"}, "k1"]}
+{"fn": "superseded_of", "args": [{"key": "k2", "status": "stopped"}, "k1"]}
+{"fn": "superseded_of", "args": [{"key": "k2", "status": "failed"}, "k1"]}
+{"fn": "superseded_of", "args": [{}, "k1"]}
+{"fn": "superseded_of", "args": [{"key": 5, "status": "done"}, 5]}
+{"fn": "superseded_of", "args": [{"key": 5, "status": "done"}, "5"]}
+{"fn": "superseded_of", "args": [[], "k1"]}
+{"fn": "superseded_of", "args": ["x", "k1"]}
+{"fn": "superseded_of", "args": [{"key": "", "status": "done"}, "k1"]}
+{"fn": "card_state_of", "args": [{"card": true}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "thinking", "began": 1766299990.5}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "thinking", "began": 1766295000.5}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "queued", "since": 1766300000.5}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "failed"}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "done", "reply": "Hi"}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "stopped"}, 1766300000.5]}
+{"fn": "card_state_of", "args": [null, 1766300000.5]}
+{"fn": "card_state_of", "args": [[], 1766300000.5]}
+{"fn": "card_state_of", "args": ["x", 1766300000.5]}
+{"fn": "card_state_of", "args": [{}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "done", "proceed": true}, 1766300000.5]}
+{"fn": "card_state_of", "args": [{"status": "queued", "since": "bad"}, 1766300000.5]}
+{"fn": "turns_of", "args": [null]}
+{"fn": "turns_of", "args": [{}]}
+{"fn": "turns_of", "args": [{"turns": [{"key": "k1", "began": 1766299940.5, "ended": 1766299970.5, "status": "done"}, {"key": "", "began": 1}, "junk", {"began": 2}, {"key": "k2", "kind": "part read"}], "running": {"key": "k2", "at": 1766299997.5}}]}
+{"fn": "turns_of", "args": [{"turns": null, "running": null}]}
+{"fn": "turns_of", "args": [{"turns": "ab", "running": 0}]}
+{"fn": "turns_of", "args": [{"turns": 5}]}
+{"fn": "turns_of", "args": [[]]}
+{"fn": "turns_of", "args": ["x"]}
+{"fn": "turns_of", "args": [{"turns": {"k": 1}}]}
+{"fn": "turns_of", "args": [{"turns": [{"key": 0}, {"key": {"$utf16": [55357]}}]}]}
+{"fn": "running_key_of", "args": [{"turns": [], "running": {"key": "k7", "at": 1766299970.5}}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{"turns": [], "running": {"key": "k7", "at": 1766298979.5}}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{"turns": [], "running": null}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{"turns": [], "running": {"key": "", "at": 1766300000.5}}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{"turns": [], "running": {"key": "k7"}}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{"turns": [], "running": {"key": 7, "at": "x"}}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{"turns": [], "running": "k7"}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{}, 1766300000.5]}
+{"fn": "running_key_of", "args": [[], 1766300000.5]}
+{"fn": "running_key_of", "args": [{"running": {"key": ["a"], "at": 1766300000.5}}, 1766300000.5]}
+{"fn": "running_key_of", "args": [{"running": {"key": {"$utf16": [107, 55357]}, "at": 1766300000.5}}, 1766300000.5]}
+{"fn": "last_answered_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "study round", "began": 3}, {"key": "k3", "began": 4}], "running": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "study round", "began": 3}, {"key": "k3", "began": 4}], "running": null}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "study round", "began": 3}, {"key": "k3", "began": 4}], "running": null}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "study round", "began": 3}, {"key": "k3", "began": 4}], "running": null}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "study round", "began": 3}, {"key": "k3", "began": 4}], "running": null}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "study round", "began": 3}, {"key": "k3", "began": 4}], "running": null}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "began": 1, "ended": 2}, {"key": "k2", "kind": "study round", "began": 3}, {"key": "k3", "began": 4}], "running": null}, []]}
+{"fn": "last_answered_of", "args": [{"turns": [], "running": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [], "running": null}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": [], "running": null}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [], "running": null}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [], "running": null}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": [], "running": null}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [], "running": null}, []]}
+{"fn": "last_answered_of", "args": [{"turns": [{"key": "k1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": "k1", "ended": 5}, {"key": "k2", "ended": 0}, {"key": "k3", "ended": 7}]}, []]}
+{"fn": "last_answered_of", "args": [{"turns": "ab"}]}
+{"fn": "turn_keys_of", "args": [{"turns": "ab"}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": "ab"}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": "ab"}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": "ab"}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": "ab"}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": "ab"}, []]}
+{"fn": "last_answered_of", "args": [{}]}
+{"fn": "turn_keys_of", "args": [{}, null]}
+{"fn": "turn_keys_of", "args": [{}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{}, []]}
+{"fn": "last_answered_of", "args": [{"turns": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": null}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": null}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": null}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": null}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": null}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": null}, []]}
+{"fn": "last_answered_of", "args": [{"turns": [{"kind": ""}]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"kind": ""}]}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"kind": ""}]}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"kind": ""}]}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"kind": ""}]}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"kind": ""}]}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"kind": ""}]}, []]}
+{"fn": "last_answered_of", "args": [{"turns": [5]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [5]}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": [5]}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [5]}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [5]}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": [5]}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [5]}, []]}
+{"fn": "last_answered_of", "args": [[]]}
+{"fn": "turn_keys_of", "args": [[], null]}
+{"fn": "turn_keys_of", "args": [[], {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [[], {"asked": null}]}
+{"fn": "turn_keys_of", "args": [[], {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [[], {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [[], []]}
+{"fn": "last_answered_of", "args": [null]}
+{"fn": "turn_keys_of", "args": [null, null]}
+{"fn": "turn_keys_of", "args": [null, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [null, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [null, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [null, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [null, []]}
+{"fn": "last_answered_of", "args": ["x"]}
+{"fn": "turn_keys_of", "args": ["x", null]}
+{"fn": "turn_keys_of", "args": ["x", {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": ["x", {"asked": null}]}
+{"fn": "turn_keys_of", "args": ["x", {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": ["x", {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": ["x", []]}
+{"fn": "last_answered_of", "args": [{"turns": [{"key": 4, "ended": true}]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, null]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, {"key": "k4", "asked": ["k3", "k4", "k1", ""]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, {"asked": null}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, {"asked": "xy"}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, {"asked": [0, 1, "k1", null]}]}
+{"fn": "turn_keys_of", "args": [{"turns": [{"key": 4, "ended": true}]}, []]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet", "name": "in"}, {"type": "outlet", "name": "out"}], "step"]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "wall"}], "step"]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], ""]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], "  "]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], null]}
+{"fn": "through_confirmed_data", "args": [null, "stl"]}
+{"fn": "through_confirmed_data", "args": [[], "stl"]}
+{"fn": "through_confirmed_data", "args": [["inlet", "outlet"], "stl"]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}, {"type": null}], "\u001c"]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], 5]}
+{"fn": "through_confirmed_data", "args": [5, "x"]}
+{"fn": "through_confirmed_data", "args": [{"type": "inlet"}, "x"]}
+{"fn": "through_confirmed_data", "args": [[{"type": "inlet"}, {"type": "outlet"}], "　cad　"]}
+{"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "5b1d6c3e-0000-4000-8000-000000000001", "m1-aa"]}
+{"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "5b1d6c3e-0000-4000-8000-000000000001", "m2-bb"]}
+{"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "5b1d6c3e-0000-4000-8000-000000000001", "m3-cc"]}
+{"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "other", "m1-aa"]}
+{"fn": "followup_line", "args": [null, "5b1d6c3e-0000-4000-8000-000000000001", "m1-aa"]}
+{"fn": "followup_line", "args": [[], "5b1d6c3e-0000-4000-8000-000000000001", "x"]}
+{"fn": "followup_line", "args": ["ab", "5b1d6c3e-0000-4000-8000-000000000001", "x"]}
+{"fn": "followup_line", "args": [[{"role": "assistant", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": [1, 2]}], "5b1d6c3e-0000-4000-8000-000000000001", "1"]}
+{"fn": "followup_line", "args": [[{"role": "assistant", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": 5}], "5b1d6c3e-0000-4000-8000-000000000001", "1"]}
+{"fn": "followup_line", "args": [[{"role": "assistant", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["n"], "job_id": "", "change_of": 0}], "5b1d6c3e-0000-4000-8000-000000000001", "n"]}
+{"fn": "followup_line", "args": [5, "5b1d6c3e-0000-4000-8000-000000000001", "n"]}
+{"fn": "followup_line", "args": [[{"role": "assistant", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": [{"$utf16": [110, 55357]}], "content": {"$utf16": [120, 55357]}}], "5b1d6c3e-0000-4000-8000-000000000001", {"$utf16": [110, 55357]}]}
+{"fn": "followup_line", "args": [[{"role": "user", "content": "make the hole finer"}, {"role": "assistant", "content": "Noted for the next run.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa"], "job_id": "job-2", "change_of": "job-1"}, {"role": "assistant", "content": "Older line.", "followup_of": "5b1d6c3e-0000-4000-8000-000000000001", "followup": ["m1-aa", "m2-bb"]}, {"role": "assistant", "content": "Other run.", "followup_of": "other", "followup": ["m1-aa"]}], "5b1d6c3e-0000-4000-8000-000000000001", 5]}
+{"fn": "requirement_rows", "args": [[{"op": "group", "name": "Holes", "faces": ["F12", "F13"], "parts": []}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.5, "sources": {"size_mm": {"from": "user", "quote": "12 elements around each"}}}, {"op": "size", "where": ["all"], "size_mm": 3, "sources": {"size_mm": {"from": "user", "quote": "about 3 mm overall"}}}, {"op": "count_target", "target": 200000, "sources": {"from": "user", "quote": "200k elements"}}, {"op": "layers", "where": [], "count": 5, "sources": {"count": {"from": "user", "quote": "5 layers"}, "first": {"from": "model", "quote": "x"}}}, {"op": "quality_limits", "sources": {"a": {"from": "user", "quote": "  skew below 0.8 "}, "b": {"from": "user", "quote": "skew below 0.8"}}}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.4, "sources": {"size_mm": {"from": "user", "quote": "finer on holes"}}}, {"op": "growth", "sources": {"from": "user", "quote": ""}}, {"op": "mesh_order", "sources": {"size_mm": {"from": "user", "quote": "second order"}}}, "not a command", null], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "group", "name": "Holes", "faces": ["F12", "F13"], "parts": []}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.5, "sources": {"size_mm": {"from": "user", "quote": "12 elements around each"}}}, {"op": "size", "where": ["all"], "size_mm": 3, "sources": {"size_mm": {"from": "user", "quote": "about 3 mm overall"}}}, {"op": "count_target", "target": 200000, "sources": {"from": "user", "quote": "200k elements"}}, {"op": "layers", "where": [], "count": 5, "sources": {"count": {"from": "user", "quote": "5 layers"}, "first": {"from": "model", "quote": "x"}}}, {"op": "quality_limits", "sources": {"a": {"from": "user", "quote": "  skew below 0.8 "}, "b": {"from": "user", "quote": "skew below 0.8"}}}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.4, "sources": {"size_mm": {"from": "user", "quote": "finer on holes"}}}, {"op": "growth", "sources": {"from": "user", "quote": ""}}, {"op": "mesh_order", "sources": {"size_mm": {"from": "user", "quote": "second order"}}}, "not a command", null], "cfd"]}
+{"fn": "requirement_rows", "args": [[{"op": "group", "name": "Holes", "faces": ["F12", "F13"], "parts": []}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.5, "sources": {"size_mm": {"from": "user", "quote": "12 elements around each"}}}, {"op": "size", "where": ["all"], "size_mm": 3, "sources": {"size_mm": {"from": "user", "quote": "about 3 mm overall"}}}, {"op": "count_target", "target": 200000, "sources": {"from": "user", "quote": "200k elements"}}, {"op": "layers", "where": [], "count": 5, "sources": {"count": {"from": "user", "quote": "5 layers"}, "first": {"from": "model", "quote": "x"}}}, {"op": "quality_limits", "sources": {"a": {"from": "user", "quote": "  skew below 0.8 "}, "b": {"from": "user", "quote": "skew below 0.8"}}}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.4, "sources": {"size_mm": {"from": "user", "quote": "finer on holes"}}}, {"op": "growth", "sources": {"from": "user", "quote": ""}}, {"op": "mesh_order", "sources": {"size_mm": {"from": "user", "quote": "second order"}}}, "not a command", null], "CFD-external"]}
+{"fn": "requirement_rows", "args": [[{"op": "group", "name": "Holes", "faces": ["F12", "F13"], "parts": []}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.5, "sources": {"size_mm": {"from": "user", "quote": "12 elements around each"}}}, {"op": "size", "where": ["all"], "size_mm": 3, "sources": {"size_mm": {"from": "user", "quote": "about 3 mm overall"}}}, {"op": "count_target", "target": 200000, "sources": {"from": "user", "quote": "200k elements"}}, {"op": "layers", "where": [], "count": 5, "sources": {"count": {"from": "user", "quote": "5 layers"}, "first": {"from": "model", "quote": "x"}}}, {"op": "quality_limits", "sources": {"a": {"from": "user", "quote": "  skew below 0.8 "}, "b": {"from": "user", "quote": "skew below 0.8"}}}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.4, "sources": {"size_mm": {"from": "user", "quote": "finer on holes"}}}, {"op": "growth", "sources": {"from": "user", "quote": ""}}, {"op": "mesh_order", "sources": {"size_mm": {"from": "user", "quote": "second order"}}}, "not a command", null], null]}
+{"fn": "requirement_rows", "args": [[{"op": "group", "name": "Holes", "faces": ["F12", "F13"], "parts": []}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.5, "sources": {"size_mm": {"from": "user", "quote": "12 elements around each"}}}, {"op": "size", "where": ["all"], "size_mm": 3, "sources": {"size_mm": {"from": "user", "quote": "about 3 mm overall"}}}, {"op": "count_target", "target": 200000, "sources": {"from": "user", "quote": "200k elements"}}, {"op": "layers", "where": [], "count": 5, "sources": {"count": {"from": "user", "quote": "5 layers"}, "first": {"from": "model", "quote": "x"}}}, {"op": "quality_limits", "sources": {"a": {"from": "user", "quote": "  skew below 0.8 "}, "b": {"from": "user", "quote": "skew below 0.8"}}}, {"op": "size", "where": ["F12", "F13"], "size_mm": 0.4, "sources": {"size_mm": {"from": "user", "quote": "finer on holes"}}}, {"op": "growth", "sources": {"from": "user", "quote": ""}}, {"op": "mesh_order", "sources": {"size_mm": {"from": "user", "quote": "second order"}}}, "not a command", null], ""]}
+{"fn": "requirement_rows", "args": [null, "fea"]}
+{"fn": "requirement_rows", "args": [[], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "count_target", "sources": {"size_mm": {"from": "user", "quote": "1M cells"}}}], "cfd_internal"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": {"name": "Inlet ring"}, "sources": {"size_mm": {"from": "user", "quote": "1 mm at the inlet"}}}], "cfd"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": [{"label": "Bolt face"}, {"name": "Bolt face"}, "F9", {"x": 1}], "sources": {"size_mm": {"from": "user", "quote": "0.2 mm"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": "ßeam", "sources": {"size_mm": {"from": "user", "quote": "2 mm"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": [{"name": 5}], "sources": {"size_mm": {"from": "user", "quote": "2 mm"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": [{"name": [1]}], "sources": {"size_mm": {"from": "user", "quote": "2 mm"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "group", "name": "G", "faces": 5}, {"op": "size", "where": ["F1"], "sources": {"size_mm": {"from": "user", "quote": "q"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "group", "name": "G", "faces": ["F1"], "parts": ["P1"]}, {"op": "size", "faces": ["F1", "P1"], "sources": {"size_mm": {"from": "user", "quote": "q"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "parts": "P1", "sources": {"size_mm": {"from": "user", "quote": "q"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": ["x"], "sources": {"size_mm": {"from": "user", "quote": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": ["x"], "sources": {"from": "user", "quote": 5}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": ["x"], "sources": ["from"]}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": [{"$num": "NaN"}], "sources": {"size_mm": {"from": "user", "quote": "n"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": {"$tuple": ["F1", "all"]}, "sources": {"size_mm": {"from": "user", "quote": "t"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": 5, "sources": {"size_mm": {"from": "user", "quote": "five"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": [{"name": {"a": 1}}], "sources": {"size_mm": {"from": "user", "quote": "d"}}}], "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": ["F1"], "sources": {"size_mm": {"from": "user", "quote": {"$utf16": [101, 109, 111, 106, 105, 32, 55357]}}}}], "fea"]}
+{"fn": "requirement_rows", "args": ["abc", "fea"]}
+{"fn": "requirement_rows", "args": [5, "fea"]}

@@ -1084,11 +1084,12 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         # (its set_joints), and the older route (a shell or shell + solid, engines/fea_driver) joins by its own rule
         # when nothing is confirmed - bonded, small gaps joined, every pair by the rule (fea_check.confirmed_*)
         asm = fea_check.assembly_view(facts)
+        from meshpipeline.application.confirmation_records import parts_apart
         body = body.model_copy(update={
             "parts_summary": (fea_check.parts_words(asm) or "several parts") if asm else "",
             "joints_summary": fea_check.joints_words(asm.get("interfaces")) if asm else "",
             # PLAN-fea-17: MEASURED and nothing touches - said on the card, never "bonded"
-            "parts_apart": bool(asm and asm.get("measured") and asm.get("parts") and not asm.get("interfaces"))})
+            "parts_apart": parts_apart(asm)})
         # SHSTAGE-5: SHELL OR SOLID, SETTLED NOW - a shell only when the user's words asked for one (never the
         # form's: it has no pick), else a solid as before shell existed. The run never waits on the user after this.
         from meshpipeline.application import shell_check, surface_check
@@ -1105,11 +1106,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         _settled = shell_check.settle(_view)
         if _settled["mesh_as"] != "solid" and asm is not None:
             # the older route's joins, said as its rule makes them (nothing is written into the run for them)
-            gaps = list(asm.get("gap_joins") or [])
-            body = body.model_copy(update={
-                "joined_by_rule": True,
-                "gap_summary": ("Joined across small gaps: " + "; ".join(g["words"].split(" - ")[0] for g in gaps[:8])
-                                + (f" and {len(gaps) - 8} more" if len(gaps) > 8 else "") + ".") if gaps else ""})
+            from meshpipeline.application.confirmation_words import gap_summary
+            body = body.model_copy(update={"joined_by_rule": True, "gap_summary": gap_summary(asm)})
         if _settled["mesh_as"] == "solid":
             # BACKGROUND MID-SURFACE: settled solid - the mid-surface started when FEA was picked stops, quietly
             await asyncio.to_thread(shell_check.cancel_quietly, str(session_id))
@@ -1144,12 +1142,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         # the panel sends only the detail level: a thermal model is always an assembly of solid
         # parts with the air among them, so its kind and flow are the server's to fill - and its
         # name and size are the file's, as the check read them
-        proposed = _stored_check.get("proposal") or {}
-        body = body.model_copy(update={
-            "input_kind": "solid-assembly", "flow": "internal",
-            "part": body.part or str(proposed.get("part") or "")[:80],
-            "size_mm": body.size_mm or proposed.get("size_mm"),
-            "scale_to_m": body.scale_to_m or proposed.get("scale_to_m")})
+        from meshpipeline.application.confirmation_records import thermal_fields
+        body = body.model_copy(update=thermal_fields(body.part, body.size_mm, body.scale_to_m, _stored_check))
     elif body.input_kind is None or body.flow is None:
         raise HTTPException(422, "Say what the file is (input_kind) and whether the fluid flows "
                                  "through it or around it (flow).")
@@ -1191,8 +1185,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
                                    "check_said": check_said(body, _shown.get("proposal"))})
     if body.input_kind == "solid-assembly" and not body.regions:
         # an assembly's regions are the file's, as the check read them: named in the declaration
+        from meshpipeline.application.confirmation_records import source_regions
         facts = (_read_json(check_object_key(str(session_id), "scout.json")) or {}).get("facts") or {}
-        names = [str(n) for n in facts.get("source_regions") or [] if str(n).strip()]
+        names = source_regions(facts)
         if names:
             body = body.model_copy(update={"regions": names})
     # WHY THE OPENINGS ARE WHAT THEY ARE, when the file declares them - said only while the user
@@ -1202,8 +1197,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     _why = declared_reason_kept(_scout, body.openings)
     if _why:
         body = body.model_copy(update={"openings_reason": _why})
-    current = str(interpretation.get("unit")) if interpretation else None
-    corrected = body.unit if body.unit and body.unit != current else None
+    from meshpipeline.application.confirmation_records import unit_corrected, unit_in_force
+    corrected = unit_corrected(interpretation, body.unit)
     if corrected is None and interpretation is None and silent:
         # (Opus asks for the unit in its own words and records it with its set_unit; the card holds Proceed meanwhile)
         raise HTTPException(409, UNIT_FIRST)
@@ -1223,7 +1218,7 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     scale = scale_to_metres(LengthUnit(corrected)) if corrected else float(interpretation["scale_to_metres"])  # type: ignore[index]
     body = in_confirmed_unit(body, scale)
     # the declaration says which unit the file is in, so the intake is told the scale in words
-    in_force = corrected or (str(interpretation["unit"]) if interpretation else None)
+    in_force = unit_in_force(corrected, interpretation)
     if in_force and body.unit != in_force:
         body = body.model_copy(update={"unit": in_force})
     if body.up_axis is None:
@@ -1241,15 +1236,10 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     if body.flow == "external" and not body.reference_length_typed:
         stored_size, proposed = stored_lengths(_read_json(check_object_key(str(session_id), "scout.json")), scale)
         body, reference_note = reference_length_along_the_flow(body, stored_size, proposed)
-    message = confirmation_message(body)
-    if renamed:
-        message = f"{message} {renamed}"             # never silent: the chat shows it
-    if reference_note:
-        message = f"{message} {reference_note}"      # said in the declaration, never silent
-    from meshpipeline.application.geometry_confirmation import repair_choice_sentence
-    _repair_said = repair_choice_sentence(body.repair_goal, body.repair_auto_accept)
-    if _repair_said:
-        message = f"{message} {_repair_said}"        # the intake reads the form's repair choice
+    # the openings named apart and the reference length turned are said in it, never silent; so is the repair choice
+    from meshpipeline.application.confirmation_words import declared_message
+    message = declared_message(confirmation_message(body), renamed, reference_note, body.repair_goal,
+                               body.repair_auto_accept)
     patches = patches_from(body)
 
     # The stored copy goes first. If the store is down the user sees an error and nothing has
@@ -1260,9 +1250,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     earlier = _stored_bytes(store, key)
     # the copy says the scale its sizes are in - the unit in force, which every length above was
     # re-read into - so a later change of unit re-reads it from that, never from a guess
-    record = {"confirmed_at": time.time(), "owner_id": owner_id, "message": message,
-              "patches": patches, **body.model_dump(), "scale_to_m": float(scale),
-              "source_id": str(getattr(session, "geometry_source_id", "") or "")}
+    from meshpipeline.application.confirmation_records import confirmed_record
+    record = confirmed_record(time.time(), owner_id, message, patches, body.model_dump(), scale,
+                              getattr(session, "geometry_source_id", ""))
     ours = json.dumps(record).encode()
     _put_bytes(store, key, ours)
 

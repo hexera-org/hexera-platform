@@ -17,6 +17,7 @@ mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 unicode-general-category = "=0.6.0"
 num-bigint = "0.4"
 num-traits = "0.2"
+display-names-rs = { path = "../display-names-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }

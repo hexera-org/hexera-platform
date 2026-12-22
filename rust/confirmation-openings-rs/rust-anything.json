@@ -1,0 +1,158 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/confirmation_openings.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "confirmation-openings-rs",
+  "exports": [
+    {
+      "name": "closed_holes_of",
+      "file": "src/meshpipeline/application/confirmation_openings.py",
+      "line": 82,
+      "params": [
+        {
+          "name": "record",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "leak_closing_of",
+      "file": "src/meshpipeline/application/confirmation_openings.py",
+      "line": 110,
+      "params": [
+        {
+          "name": "record",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_locations",
+      "file": "src/meshpipeline/application/confirmation_openings.py",
+      "line": 124,
+      "params": [
+        {
+          "name": "patches",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "located",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declared_reason_kept_data",
+      "file": "src/meshpipeline/application/confirmation_openings.py",
+      "line": 249,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "openings",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "renamed_openings_sentence_data",
+      "file": "src/meshpipeline/application/confirmation_openings.py",
+      "line": 254,
+      "params": [
+        {
+          "name": "before",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "after",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "distinct_opening_names_data",
+      "file": "src/meshpipeline/application/confirmation_openings.py",
+      "line": 259,
+      "params": [
+        {
+          "name": "openings",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "patches_from_data",
+      "file": "src/meshpipeline/application/confirmation_openings.py",
+      "line": 264,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

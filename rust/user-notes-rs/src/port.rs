@@ -1054,9 +1054,248 @@ pub fn result_lines(remarks: Value, consumer: String) -> Result<Vec<String>, Str
     Ok(out)
 }
 
+/// Python's values as the ports read them, shared (first written for card-rules-rs and card-view-rs): `v.get(key)`,
+/// `str(v)`, `int(v or n)`, `{**v, ...}`, `for x in v`, `v[key]`, `a, b = x`, and an export's arguments and answer with
+/// lone surrogates carried (turn-rs's `carry`).
+pub mod py {
+    use num_bigint::BigInt;
+    use serde_json::{Value, json};
+    use turn_rs::port::carry::{answer, unlone};
+    use turn_rs::port::dicts::{dict_value, items_of, iterate};
+    use turn_rs::port::{at, equal, number, py_int, py_str};
+    use vocabulary_rs::port::{str_or_empty, truthy};
+
+    pub type R<T> = Result<T, String>;
+    pub type Pairs = Vec<(Value, Value)>;
+
+    /// An argument as the port carries it (`None` when it was not given), or with its default.
+    pub fn arg(v: Option<Value>) -> R<Value> {
+        unlone(v.unwrap_or_default())
+    }
+
+    pub fn arg_or(v: Option<Value>, default: Value) -> R<Value> {
+        unlone(v.unwrap_or(default))
+    }
+
+    /// A port's answer for the bindings: lone surrogates back as Python's own.
+    pub fn go(got: R<Value>) -> R<Value> {
+        answer(got)
+    }
+
+    /// Python's type name.
+    pub fn kind(v: &Value) -> &'static str {
+        ground_plane_rs::port::type_name(v)
+    }
+
+    pub fn is_number(v: &Value) -> bool {
+        matches!(kind(v), "int" | "float" | "bool")
+    }
+
+    /// `v.get(key)`.
+    pub fn get(v: &Value, key: &str) -> R<Value> {
+        at(v, key)
+    }
+
+    /// `str.strip()` and `" ".join(s.split())`.
+    pub fn strip(s: &str) -> &str {
+        s.trim_matches(display_names_rs::port::py_space)
+    }
+
+    pub fn words(s: &str) -> String {
+        s.split(display_names_rs::port::py_space)
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// `v == "text"`.
+    pub fn is(v: &Value, text: &str) -> bool {
+        v.as_str() == Some(text)
+    }
+
+    /// `v.get(key) in words`.
+    pub fn among(v: &Value, key: &str, words: &[&str]) -> R<bool> {
+        let got = get(v, key)?;
+        Ok(words.iter().any(|w| is(&got, w)))
+    }
+
+    /// `str(v)` and `str(v or "")`.
+    pub fn text(v: &Value) -> R<String> {
+        py_str(v)
+    }
+
+    pub fn text_or(v: &Value) -> R<String> {
+        str_or_empty(v)
+    }
+
+    /// `int(v or default)`.
+    pub fn int_or(v: &Value, default: i64) -> R<BigInt> {
+        if truthy(v) {
+            py_int(v)
+        } else {
+            Ok(BigInt::from(default))
+        }
+    }
+
+    /// `float(v or 0.0)`.
+    pub fn float_or0(v: &Value) -> R<f64> {
+        if truthy(v) { number(v) } else { Ok(0.0) }
+    }
+
+    /// `now - x` for a number `now`: Python's float of an int, or its TypeError.
+    pub fn minus(now: &Value, x: f64) -> R<f64> {
+        match is_number(now) {
+            true => Ok(number(now)? - x),
+            false => Err(format!(
+                "TypeError: unsupported operand type(s) for -: '{}' and 'float'",
+                kind(now)
+            )),
+        }
+    }
+
+    /// `{**v}`: a mapping's items, or Python's TypeError.
+    pub fn spread(v: &Value) -> R<Pairs> {
+        items_of(v).ok_or_else(|| format!("TypeError: '{}' object is not a mapping", kind(v)))
+    }
+
+    /// `{**row, key: x, ...}`, less the keys in `drop`.
+    pub fn with(row: &Value, drop: &[&str], set: Vec<(&str, Value)>) -> R<Value> {
+        let mut p: Pairs = spread(row)?
+            .into_iter()
+            .filter(|(k, _)| !drop.iter().any(|d| is(k, d)))
+            .collect();
+        for (key, x) in set {
+            match p.iter_mut().find(|(k, _)| is(k, key)) {
+                Some(slot) => slot.1 = x,
+                None => p.push((json!(key), x)),
+            }
+        }
+        Ok(dict_value(p))
+    }
+
+    /// `for x in v` and `for x in v or []`, or Python's TypeError.
+    pub fn each(v: &Value) -> R<Vec<Value>> {
+        iterate(v).ok_or_else(|| format!("TypeError: '{}' object is not iterable", kind(v)))
+    }
+
+    pub fn each_or(v: &Value) -> R<Vec<Value>> {
+        if truthy(v) { each(v) } else { Ok(Vec::new()) }
+    }
+
+    /// `for a, b in v`: each item unpacked into two, or Python's error.
+    pub fn pairs_of(v: &Value) -> R<Vec<(Value, Value)>> {
+        let mut out = Vec::new();
+        for item in each(v)? {
+            let got = iterate(&item).ok_or_else(|| {
+                format!(
+                    "TypeError: cannot unpack non-iterable {} object",
+                    kind(&item)
+                )
+            })?;
+            match got.len() {
+                2 => out.push((got[0].clone(), got[1].clone())),
+                n if n > 2 => {
+                    return Err("ValueError: too many values to unpack (expected 2)".into());
+                }
+                n => {
+                    return Err(format!(
+                        "ValueError: not enough values to unpack (expected 2, got {n})"
+                    ));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// `v[key]`: a dict's value, or a sequence's item at an int; Python's error otherwise.
+    pub fn subscript(v: &Value, key: &Value) -> R<Value> {
+        let (k, t) = (kind(v), kind(key));
+        if k == "dict" {
+            let found = items_of(v)
+                .unwrap_or_default()
+                .into_iter()
+                .find(|(x, _)| is_number(x) == is_number(key) && equal(x, key));
+            let shown = || {
+                vocabulary_rs::port::str_or_empty(&json!([key]))
+                    .map(|l| l[1..l.len() - 1].to_owned())
+            };
+            return found
+                .map(|(_, x)| x)
+                .ok_or_else(|| shown().map_or_else(|e| e, |s| format!("KeyError: {s}")));
+        }
+        let items = match k {
+            "str" | "list" | "tuple" | "bytes" => iterate(v).unwrap_or_default(),
+            _ => return Err(format!("TypeError: '{k}' object is not subscriptable")),
+        };
+        let at = match (t, k) {
+            ("int" | "bool", _) => py_int(key)?,
+            (_, "str") => {
+                return Err(format!(
+                    "TypeError: string indices must be integers, not '{t}'"
+                ));
+            }
+            (_, "bytes") => {
+                return Err(format!(
+                    "TypeError: byte indices must be integers or slices, not {t}"
+                ));
+            }
+            _ => {
+                return Err(format!(
+                    "TypeError: {k} indices must be integers or slices, not {t}"
+                ));
+            }
+        };
+        let at = if at < BigInt::from(0) {
+            at + items.len()
+        } else {
+            at
+        };
+        let found = usize::try_from(at).ok().and_then(|i| items.get(i).cloned());
+        let named = match k {
+            "str" => "string ",
+            "bytes" => "",
+            _ => k,
+        };
+        found.ok_or_else(|| {
+            format!(
+                "IndexError: {named}{}index out of range",
+                if k == "list" || k == "tuple" { " " } else { "" }
+            )
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn python_values_as_the_ports_read_them() {
+        use py::*;
+        let row = json!({"a": 1, "b": [1, 2]});
+        assert_eq!(
+            with(&row, &["a"], vec![("c", json!(2))]).unwrap(),
+            json!({"b": [1, 2], "c": 2})
+        );
+        assert_eq!(subscript(&row, &json!("z")).unwrap_err(), "KeyError: 'z'");
+        assert_eq!(subscript(&json!([1, 2]), &json!(-1)).unwrap(), json!(2));
+        assert_eq!(
+            subscript(&json!("ab"), &json!(5)).unwrap_err(),
+            "IndexError: string index out of range"
+        );
+        assert_eq!(
+            subscript(&json!([1]), &json!("k")).unwrap_err(),
+            "TypeError: list indices must be integers or slices, not str"
+        );
+        assert_eq!(
+            pairs_of(&json!([[1, 2], [3]])).unwrap_err(),
+            "ValueError: not enough values to unpack (expected 2, got 1)"
+        );
+        assert_eq!(
+            minus(&json!("x"), 1.0).unwrap_err(),
+            "TypeError: unsupported operand type(s) for -: 'str' and 'float'"
+        );
+    }
 
     #[test]
     fn a_question_is_no_note_and_an_answer_is_kept_as_typed() {

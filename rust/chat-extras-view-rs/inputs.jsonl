@@ -1,0 +1,512 @@
+{"fn": "clean_context", "args": [{"build": 3, "step": "Volume mesh", "input": "bracket_v2.step", "version": "v2", "study": "Hole sizes"}]}
+{"fn": "context_text", "args": [{"build": 3, "step": "Volume mesh", "input": "bracket_v2.step", "version": "v2", "study": "Hole sizes"}]}
+{"fn": "clean_context", "args": [{"build": 0}]}
+{"fn": "context_text", "args": [{"build": 0}]}
+{"fn": "clean_context", "args": [{"build": -2}]}
+{"fn": "context_text", "args": [{"build": -2}]}
+{"fn": "clean_context", "args": [{"build": true}]}
+{"fn": "context_text", "args": [{"build": true}]}
+{"fn": "clean_context", "args": [{"build": "3"}]}
+{"fn": "context_text", "args": [{"build": "3"}]}
+{"fn": "clean_context", "args": [{"build": 3.0}]}
+{"fn": "context_text", "args": [{"build": 3.0}]}
+{"fn": "clean_context", "args": [{"build": {"$int": "1000000000000000000000000000000"}}]}
+{"fn": "context_text", "args": [{"build": {"$int": "1000000000000000000000000000000"}}]}
+{"fn": "clean_context", "args": [{"step": "   "}]}
+{"fn": "context_text", "args": [{"step": "   "}]}
+{"fn": "clean_context", "args": [{"step": "  Surface\n mesh  \t step "}]}
+{"fn": "context_text", "args": [{"step": "  Surface\n mesh  \t step "}]}
+{"fn": "clean_context", "args": [{"step": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn": "context_text", "args": [{"step": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn": "clean_context", "args": [{"input": 5}]}
+{"fn": "context_text", "args": [{"input": 5}]}
+{"fn": "clean_context", "args": [{"version": ["v1"]}]}
+{"fn": "context_text", "args": [{"version": ["v1"]}]}
+{"fn": "clean_context", "args": [{"study": "Study A"}]}
+{"fn": "context_text", "args": [{"study": "Study A"}]}
+{"fn": "clean_context", "args": [{"other": "x"}]}
+{"fn": "context_text", "args": [{"other": "x"}]}
+{"fn": "clean_context", "args": [{}]}
+{"fn": "context_text", "args": [{}]}
+{"fn": "clean_context", "args": [null]}
+{"fn": "context_text", "args": [null]}
+{"fn": "clean_context", "args": [[]]}
+{"fn": "context_text", "args": [[]]}
+{"fn": "clean_context", "args": ["build 3"]}
+{"fn": "context_text", "args": ["build 3"]}
+{"fn": "clean_context", "args": [{"build": 7, "step": {"$utf16": [55357, 32, 104, 97, 108, 102]}}]}
+{"fn": "context_text", "args": [{"build": 7, "step": {"$utf16": [55357, 32, 104, 97, 108, 102]}}]}
+{"fn": "clean_context", "args": [{"$dict": [[1, "x"], ["build", 4]]}]}
+{"fn": "context_text", "args": [{"$dict": [[1, "x"], ["build", 4]]}]}
+{"fn": "clean_context", "args": [{"build": {"$int": "99999999999999999999999"}, "step": "Mesh\u001c\u001d"}]}
+{"fn": "context_text", "args": [{"build": {"$int": "99999999999999999999999"}, "step": "Mesh\u001c\u001d"}]}
+{"fn": "clean_context", "args": [{"step": " "}]}
+{"fn": "context_text", "args": [{"step": " "}]}
+{"fn": "clean_context", "args": [{"build": 2, "study": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"}]}
+{"fn": "context_text", "args": [{"build": 2, "study": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "compare", "ref": [2, 3], "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "pictures": [{"url": "https://example.com/p/1.png", "caption": "Before"}, {"url": "https://example.com/p/2.png"}]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "round": 2, "state": "waiting", "builds": [1, 2, 3], "extra": "dropped"}]}
+{"fn": "clean_card", "args": [{"kind": "plan", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "Build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "   ", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": null, "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": 5, "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": {"$bytes": [79, 75]}, "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": null, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "3", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": true, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3.0, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3.5, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": ["1", 2, true], "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$tuple": ["4"]}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"a": 1}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$bytes": [49]}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$bytes": [120]}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": [1.5], "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$int": "10000000000000000000000000"}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "12", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": " 7 ", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "0-5", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1_000", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1.0", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1e3", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 1.5, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": true, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": null, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 9.223372036854776e+18, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": -1e+18, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "+0_1", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "0__1", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "-_1", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["a", 1]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [{"$tuple": ["a", "b"]}], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": "ab", "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": {"a": 1}, "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": null, "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": {"$tuple": ["Go"]}}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": [null]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "pictures": [{"url": "u", "x": 1}]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "pictures": [{"caption": "c"}]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "pictures": ["https://example.com/a.png"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "pictures": []}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "round": null}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "round": "4"}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "round": 0}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "state": "Waiting"}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "state": "replaced"}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "builds": ["1", "x"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"], "builds": {"$set": [1, 2]}}]}
+{"fn": "clean_card", "args": [{"kind": "study", "ref": "study-7f3a", "title": "Study: hole sizes", "rows": [["Round", "2 of 3"]]}]}
+{"fn": "clean_card", "args": [{"kind": "picture", "ref": null, "title": "Section A-A", "pictures": [{"url": "https://example.com/s.png", "caption": "Section"}]}]}
+{"fn": "clean_card", "args": [{"kind": "version", "ref": "v3", "title": {"$utf16": [86, 101, 114, 115, 105, 111, 110, 32, 51, 32, 55357]}, "rows": [["Note", {"$utf16": [102, 105, 120, 32, 55357]}]]}]}
+{"fn": "clean_card", "args": [{"kind": "family", "ref": [1, 2, 3], "title": "Family", "builds": [1, 2, 3]}]}
+{"fn": "clean_card", "args": [{"kind": "plot", "ref": 1, "title": "Skew histogram", "more": 0}]}
+{"fn": "clean_card", "args": [null]}
+{"fn": "clean_card", "args": [[]]}
+{"fn": "clean_card", "args": ["card"]}
+{"fn": "clean_card", "args": [5]}
+{"fn": "clean_card", "args": [{"$dict": [[1, "x"], ["kind", "build"], ["ref", 1], ["title", "T"]]}]}
+{"fn": "clean_card", "args": [{"kind": ["build"], "ref": 1, "title": "T"}]}
+{"fn": "clean_card", "args": [{"kind": "step", "title": "T", "ref": 1, "rows": [[{"$bytes": [255]}]]}]}
+{"fn": "clean_view", "args": [{"window": "viewer", "builds": [2, 3], "colour_by": "skew", "camera": "iso", "step": "volume"}]}
+{"fn": "clean_view", "args": [{"window": "compare", "builds": [1, 2], "parts": ["Body 1", "Body 2"]}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "histogram", "measure": "skew", "builds": [3], "checks": false}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "scatter", "x": "size", "y": "quality", "colour_by": "engine", "lines_by": "build"}}]}
+{"fn": "clean_view", "args": [{}]}
+{"fn": "clean_view", "args": [{"window": "Viewer"}]}
+{"fn": "clean_view", "args": [{"window": null}]}
+{"fn": "clean_view", "args": [{"range": [0.1, 0.9]}]}
+{"fn": "clean_view", "args": [{"range": [1, "2", " 3 ", "1.5", "1_0.5", "nan", "-inf", "1e3", "1.0", "-0.0", "0-5", "x"]}]}
+{"fn": "clean_view", "args": [{"range": ["1.5", "0x1"]}]}
+{"fn": "clean_view", "args": [{"range": [true, false, 2.0, -0.0]}]}
+{"fn": "clean_view", "args": [{"range": [{"$int": "1000000000000000000000000000000"}, {"$num": "NaN"}, {"$num": "Infinity"}]}]}
+{"fn": "clean_view", "args": [{"range": null}]}
+{"fn": "clean_view", "args": [{"range": "0.1"}]}
+{"fn": "clean_view", "args": [{"range": {"$tuple": [1, "2.5"]}}]}
+{"fn": "clean_view", "args": [{"range": ["_1.5"]}]}
+{"fn": "clean_view", "args": [{"range": ["1.5_"]}]}
+{"fn": "clean_view", "args": [{"range": ["1__5"]}]}
+{"fn": "clean_view", "args": [{"range": [" 1_5"]}]}
+{"fn": "clean_view", "args": [{"range": [{"$bytes": [49, 46, 53]}]}]}
+{"fn": "clean_view", "args": [{"range": [[1]]}]}
+{"fn": "clean_view", "args": [{"builds": "12"}]}
+{"fn": "clean_view", "args": [{"builds": ["3", 4.0, true]}]}
+{"fn": "clean_view", "args": [{"builds": [4.5]}]}
+{"fn": "clean_view", "args": [{"parts": "Body"}]}
+{"fn": "clean_view", "args": [{"parts": [1]}]}
+{"fn": "clean_view", "args": [{"parts": {"$tuple": ["a"]}}]}
+{"fn": "clean_view", "args": [{"colour_by": 5}]}
+{"fn": "clean_view", "args": [{"colour_by": {"$bytes": [115]}}]}
+{"fn": "clean_view", "args": [{"camera": null, "step": null}]}
+{"fn": "clean_view", "args": [{"plot": null}]}
+{"fn": "clean_view", "args": [{"plot": "histogram"}]}
+{"fn": "clean_view", "args": [{"plot": {"kind": "pie"}}]}
+{"fn": "clean_view", "args": [{"plot": {}}]}
+{"fn": "clean_view", "args": [{"plot": {"kind": "bar", "extra": 1}}]}
+{"fn": "clean_view", "args": [{"plot": {"kind": "line"}}]}
+{"fn": "clean_view", "args": [{"window": "study", "unknown": "dropped"}]}
+{"fn": "clean_view", "args": [null]}
+{"fn": "clean_view", "args": [[]]}
+{"fn": "clean_view", "args": ["viewer"]}
+{"fn": "clean_view", "args": [{"$dict": [[1, "x"], ["window", "builds"]]}]}
+{"fn": "clean_view", "args": [{"window": "pipeline", "step": {"$utf16": [55357]}}]}
+{"fn": "clean_view", "args": [{"camera": {"$utf16": [99, 97, 109, 32, 55357]}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": true}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": false}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": 0}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": 1}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": 2}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": 1.0}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": 0.0}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": -0.0}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": 0.5}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "true"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "False"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "YES"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "no"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "on"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "OFF"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "t"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "F"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "y"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "N"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "1"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "0"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": " true"}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": ""}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": "yes "}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": null}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": [1]}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": {"$bytes": [116, 114, 117, 101]}}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": {"$int": "1000000000000000000000000000000"}}}]}
+{"fn": "clean_view", "args": [{"window": "plot", "plot": {"kind": "line", "checks": {"$num": "NaN"}}}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "0", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "0", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "00", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "00", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "-0", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "-0", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "+5", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "+5", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": " 42 ", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": " 42 ", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "4_2", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "4_2", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "0_4_2", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "0_4_2", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "0__42", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "0__42", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "-0_1", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "-0_1", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1__2", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "1__2", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "_1", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "_1", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1_", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "1_", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "9223372036854775807", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "9223372036854775807", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "9223372036854775808", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "9223372036854775808", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "-9223372036854775809", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "-9223372036854775809", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "123456789012345678901234567890", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "123456789012345678901234567890", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "00000000000000000000123", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "00000000000000000000123", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1.00", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "1.00", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1.", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "1.", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "1.01", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "1.01", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "-1.0", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "-1.0", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "0-0", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "0-0", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "0+1", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "0+1", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "+-1", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "+-1", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "٤٢", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "٤٢", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": " 42 ", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": " 42 ", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": "42\u001c", "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": "42\u001c", "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 9.2e+18, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 9.2e+18, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": -9.2e+18, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": -9.2e+18, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 9.3e+18, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 9.3e+18, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 1e+300, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 1e+300, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": {"$num": "Infinity"}, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$num": "Infinity"}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": {"$num": "-Infinity"}, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$num": "-Infinity"}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": -0.0, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": -0.0, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2.5, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 2.5, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": {"$bytes": [52, 50]}, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$bytes": [52, 50]}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": {"$bytes": [255]}, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {"$bytes": [255]}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": [], "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": [], "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": {}, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": {}, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": null, "buttons": ["Open", "Compare"]}]}
+{"fn": "clean_card", "args": [{"kind": "build", "ref": null, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}]}
+{"fn": "step_words", "args": ["Looking at the part…", "look_parts"]}
+{"fn": "step_words", "args": ["Looking at the part…", ""]}
+{"fn": "step_words", "args": ["Checking the answer…", ""]}
+{"fn": "step_words", "args": ["Writing a question…", "ask_user"]}
+{"fn": "step_words", "args": ["Setting up the mesh…", ""]}
+{"fn": "step_words", "args": ["Measuring the element sizes…", "look_mesh_sizes"]}
+{"fn": "step_words", "args": ["Running gmsh on the part…", "run_mesh"]}
+{"fn": "step_words", "args": ["Saving the record...", ""]}
+{"fn": "step_words", "args": ["  Checking the mesh…  ", ""]}
+{"fn": "step_words", "args": ["", ""]}
+{"fn": "step_words", "args": [null, ""]}
+{"fn": "step_words", "args": [5, ""]}
+{"fn": "step_words", "args": ["Drawing a picture…", ""]}
+{"fn": "step_words", "args": ["x", "reply"]}
+{"fn": "step_words", "args": ["x", "look_plan"]}
+{"fn": "step_words", "args": [["a"], ""]}
+{"fn": "step_words", "args": ["x", ["a"]]}
+{"fn": "step_words", "args": ["Uploading…", 5]}
+{"fn": "step_words", "args": [{"$utf16": [82, 101, 97, 100, 105, 110, 103, 32, 55357, 8230]}, ""]}
+{"fn": "step_words", "args": ["…", ""]}
+{"fn": "step_words", "args": ["Done.…..", ""]}
+{"fn": "step_words", "args": ["Looking at the part…"]}
+{"fn": "step_to_add", "args": [[], "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [[], "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [[], "", ""]}
+{"fn": "step_to_add", "args": [[], "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [["Looked at the part"], "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [["Looked at the part"], "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [["Looked at the part"], "", ""]}
+{"fn": "step_to_add", "args": [["Looked at the part"], "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "", ""]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "", ""]}
+{"fn": "step_to_add", "args": [["Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan", "Read the plan"], "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": ["Looked at the part", "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": ["Looked at the part", "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": ["Looked at the part", "", ""]}
+{"fn": "step_to_add", "args": ["Looked at the part", "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [{"a": 1}, "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [{"a": 1}, "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [{"a": 1}, "", ""]}
+{"fn": "step_to_add", "args": [{"a": 1}, "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [null, "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [null, "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [null, "", ""]}
+{"fn": "step_to_add", "args": [null, "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [0, "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [0, "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [0, "", ""]}
+{"fn": "step_to_add", "args": [0, "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [5, "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [5, "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [5, "", ""]}
+{"fn": "step_to_add", "args": [5, "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [{"$tuple": ["Read the plan"]}, "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [{"$tuple": ["Read the plan"]}, "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [{"$tuple": ["Read the plan"]}, "", ""]}
+{"fn": "step_to_add", "args": [{"$tuple": ["Read the plan"]}, "Checking the answer…", "reply"]}
+{"fn": "step_to_add", "args": [{"$bytes": [1]}, "Reading the plan…", "look_plan"]}
+{"fn": "step_to_add", "args": [{"$bytes": [1]}, "Looking at the part…", ""]}
+{"fn": "step_to_add", "args": [{"$bytes": [1]}, "", ""]}
+{"fn": "step_to_add", "args": [{"$bytes": [1]}, "Checking the answer…", "reply"]}
+{"fn": "asked_of", "args": ["Is the load on the top face?", ["Yes", "No, the side"]]}
+{"fn": "asked_of", "args": ["  Which hole?\n", ["A", "B", "C", "D", "E", "F", "G"]]}
+{"fn": "asked_of", "args": ["", ["x"]]}
+{"fn": "asked_of", "args": [null, null]}
+{"fn": "asked_of", "args": ["q", null]}
+{"fn": "asked_of", "args": ["q", ["", "  ", 0, null, "ok"]]}
+{"fn": "asked_of", "args": ["q", "abc"]}
+{"fn": "asked_of", "args": ["q", 5]}
+{"fn": "asked_of", "args": ["q", {"a": 1, "b": 2}]}
+{"fn": "asked_of", "args": [5, [1.5]]}
+{"fn": "asked_of", "args": [{"$utf16": [113, 55357]}, [{"$utf16": [99, 55357]}]]}
+{"fn": "asked_of", "args": ["q", {"$tuple": ["t"]}]}
+{"fn": "asked_of", "args": ["only a question"]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, null]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, null]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"key": "k2", "steps": [], "cards": [{"kind": "nope", "title": "x", "ref": 1}], "asked": {"question": ""}, "views": [{"window": "nope"}, {"window": "plot", "plot": {"kind": "histogram", "measure": "skew"}}]}, null]}
+{"fn": "reply_extras", "args": [{"key": "k2", "steps": [], "cards": [{"kind": "nope", "title": "x", "ref": 1}], "asked": {"question": ""}, "views": [{"window": "nope"}, {"window": "plot", "plot": {"kind": "histogram", "measure": "skew"}}]}, null]}
+{"fn": "answered_of", "args": [{"key": "k2", "steps": [], "cards": [{"kind": "nope", "title": "x", "ref": 1}], "asked": {"question": ""}, "views": [{"window": "nope"}, {"window": "plot", "plot": {"kind": "histogram", "measure": "skew"}}]}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"key": "k2", "steps": [], "cards": [{"kind": "nope", "title": "x", "ref": 1}], "asked": {"question": ""}, "views": [{"window": "nope"}, {"window": "plot", "plot": {"kind": "histogram", "measure": "skew"}}]}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"key": "k2", "steps": [], "cards": [{"kind": "nope", "title": "x", "ref": 1}], "asked": {"question": ""}, "views": [{"window": "nope"}, {"window": "plot", "plot": {"kind": "histogram", "measure": "skew"}}]}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"key": "k2", "steps": [], "cards": [{"kind": "nope", "title": "x", "ref": 1}], "asked": {"question": ""}, "views": [{"window": "nope"}, {"window": "plot", "plot": {"kind": "histogram", "measure": "skew"}}]}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{}, null]}
+{"fn": "reply_extras", "args": [{}, null]}
+{"fn": "answered_of", "args": [{}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": null}}, null]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": null}}, null]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": null}}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": null}}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": null}}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": null}}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": "ab"}}, null]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": "ab"}}, null]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": "ab"}}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": "ab"}}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": "ab"}}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": "ab"}}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"asked": "Q?"}, null]}
+{"fn": "reply_extras", "args": [{"asked": "Q?"}, null]}
+{"fn": "answered_of", "args": [{"asked": "Q?"}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"asked": "Q?"}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"asked": "Q?"}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"asked": "Q?"}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"asked": {"question": 5, "choices": {"a": 1}}}, null]}
+{"fn": "reply_extras", "args": [{"asked": {"question": 5, "choices": {"a": 1}}}, null]}
+{"fn": "answered_of", "args": [{"asked": {"question": 5, "choices": {"a": 1}}}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": 5, "choices": {"a": 1}}}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"asked": {"question": 5, "choices": {"a": 1}}}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": 5, "choices": {"a": 1}}}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": 5}}, null]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": 5}}, null]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": 5}}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": 5}}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"asked": {"question": "Q?", "choices": 5}}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"asked": {"question": "Q?", "choices": 5}}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"steps": "ab", "cards": null}, null]}
+{"fn": "reply_extras", "args": [{"steps": "ab", "cards": null}, null]}
+{"fn": "answered_of", "args": [{"steps": "ab", "cards": null}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"steps": "ab", "cards": null}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"steps": "ab", "cards": null}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"steps": "ab", "cards": null}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"steps": 5}, null]}
+{"fn": "reply_extras", "args": [{"steps": 5}, null]}
+{"fn": "answered_of", "args": [{"steps": 5}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"steps": 5}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"steps": 5}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"steps": 5}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"views": 5}, null]}
+{"fn": "reply_extras", "args": [{"views": 5}, null]}
+{"fn": "answered_of", "args": [{"views": 5}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"views": 5}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"views": 5}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"views": 5}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"cards": [null, 5]}, null]}
+{"fn": "reply_extras", "args": [{"cards": [null, 5]}, null]}
+{"fn": "answered_of", "args": [{"cards": [null, 5]}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"cards": [null, 5]}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"cards": [null, 5]}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"cards": [null, 5]}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"context": "x", "steps": [1, null]}, null]}
+{"fn": "reply_extras", "args": [{"context": "x", "steps": [1, null]}, null]}
+{"fn": "answered_of", "args": [{"context": "x", "steps": [1, null]}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"context": "x", "steps": [1, null]}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"context": "x", "steps": [1, null]}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"context": "x", "steps": [1, null]}, {"answer": ""}]}
+{"fn": "answered_of", "args": [[], null]}
+{"fn": "reply_extras", "args": [[], null]}
+{"fn": "answered_of", "args": [[], {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [[], {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [[], {"answer": ""}]}
+{"fn": "reply_extras", "args": [[], {"answer": ""}]}
+{"fn": "answered_of", "args": [null, null]}
+{"fn": "reply_extras", "args": [null, null]}
+{"fn": "answered_of", "args": [null, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [null, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [null, {"answer": ""}]}
+{"fn": "reply_extras", "args": [null, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"steps": [{"$utf16": [76, 111, 111, 107, 101, 100, 32, 55357]}], "asked": {"question": {"$utf16": [81, 32, 55357, 63]}}}, null]}
+{"fn": "reply_extras", "args": [{"steps": [{"$utf16": [76, 111, 111, 107, 101, 100, 32, 55357]}], "asked": {"question": {"$utf16": [81, 32, 55357, 63]}}}, null]}
+{"fn": "answered_of", "args": [{"steps": [{"$utf16": [76, 111, 111, 107, 101, 100, 32, 55357]}], "asked": {"question": {"$utf16": [81, 32, 55357, 63]}}}, {"answer": "Yes, the top face"}]}
+{"fn": "reply_extras", "args": [{"steps": [{"$utf16": [76, 111, 111, 107, 101, 100, 32, 55357]}], "asked": {"question": {"$utf16": [81, 32, 55357, 63]}}}, {"answer": "Yes, the top face"}]}
+{"fn": "answered_of", "args": [{"steps": [{"$utf16": [76, 111, 111, 107, 101, 100, 32, 55357]}], "asked": {"question": {"$utf16": [81, 32, 55357, 63]}}}, {"answer": ""}]}
+{"fn": "reply_extras", "args": [{"steps": [{"$utf16": [76, 111, 111, 107, 101, 100, 32, 55357]}], "asked": {"question": {"$utf16": [81, 32, 55357, 63]}}}, {"answer": ""}]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": 5}]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": 5}]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, "Yes"]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, "Yes"]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, []]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, []]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"other": 1}]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"other": 1}]}
+{"fn": "answered_of", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": {"$utf16": [55357]}}]}
+{"fn": "reply_extras", "args": [{"key": "k1", "steps": ["Looked at the part", "Wrote the plan"], "cards": [{"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}], "asked": {"question": "Is the load on the top face?", "choices": ["Yes", "No"]}, "context": {"build": 3, "step": "Volume mesh"}, "views": [{"window": "viewer", "builds": [3], "camera": "iso"}]}, {"answer": {"$utf16": [55357]}}]}
+{"fn": "ended_in_order", "args": [[{"key": "u1", "kind": "study round", "reply": "Round 1 done.", "status": "done", "ended": 1766299950.25}, {"key": "u2", "kind": "part read", "reply": "", "ended": 1766299940.25}, {"key": "u3", "reply": "Earlier", "ended": 1766299900.25}, {"key": "u4", "reply": "Same time", "ended": 1766299950.25}, {"key": "u5", "reply": "No end"}, {"key": "u6", "reply": "s", "ended": "1766299000"}]]}
+{"fn": "ended_in_order", "args": [[]]}
+{"fn": "ended_in_order", "args": [[{"key": "u6", "reply": "s", "ended": "1766299000"}, {"key": "u5", "reply": "No end"}, {"key": "u4", "reply": "Same time", "ended": 1766299950.25}, {"key": "u3", "reply": "Earlier", "ended": 1766299900.25}, {"key": "u2", "kind": "part read", "reply": "", "ended": 1766299940.25}, {"key": "u1", "kind": "study round", "reply": "Round 1 done.", "status": "done", "ended": 1766299950.25}]]}
+{"fn": "ended_in_order", "args": [[{"reply": "x", "ended": "bad"}]]}
+{"fn": "ended_in_order", "args": [[{"reply": "x", "ended": "bad"}, "junk"]]}
+{"fn": "ended_in_order", "args": [["junk"]]}
+{"fn": "ended_in_order", "args": [null]}
+{"fn": "ended_in_order", "args": [[{"reply": "x", "ended": {"$num": "NaN"}}, {"reply": "y", "ended": 1}, {"reply": "z", "ended": 0.5}]]}
+{"fn": "ended_in_order", "args": [[{"reply": "x", "ended": [1]}]]}
+{"fn": "ended_in_order", "args": [{"$tuple": [{"reply": "x", "ended": 2}, {"reply": "y", "ended": 1}]}]}
+{"fn": "stop_keys", "args": [{"key": "k9", "status": "thinking"}, [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [{"key": "k9", "status": "thinking"}, []]}
+{"fn": "stop_keys", "args": [{"key": "k9", "status": "queued"}, [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [{"key": "k9", "status": "queued"}, []]}
+{"fn": "stop_keys", "args": [{"key": "", "status": "thinking"}, [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [{"key": "", "status": "thinking"}, []]}
+{"fn": "stop_keys", "args": [null, [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [null, []]}
+{"fn": "stop_keys", "args": [{}, [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [{}, []]}
+{"fn": "stop_keys", "args": [{"key": 5, "status": "thinking"}, [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [{"key": 5, "status": "thinking"}, []]}
+{"fn": "stop_keys", "args": [[], [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [[], []]}
+{"fn": "stop_keys", "args": ["x", [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": ["x", []]}
+{"fn": "stop_keys", "args": [{"status": "thinking"}, [{"key": "u0", "kind": "study round", "at": 1766300000.25, "reply": "done"}, {"key": "u1", "kind": "study round", "at": 1766299999.25}, {"key": "u2", "kind": "study round", "at": 1766299998.25}, {"key": "u3", "kind": "study round", "at": 1766299997.25, "reply": "done"}, {"key": "u4", "kind": "study round", "at": 1766299996.25}, {"key": "u5", "kind": "study round", "at": 1766299995.25}, {"key": "u6", "kind": "study round", "at": 1766299994.25, "reply": "done"}, {"key": "u7", "kind": "study round", "at": 1766299993.25}, {"key": "u8", "kind": "study round", "at": 1766299992.25}, {"key": "u9", "kind": "study round", "at": 1766299991.25, "reply": "done"}, {"key": "u10", "kind": "study round", "at": 1766299990.25}, {"key": "u11", "kind": "study round", "at": 1766299989.25}, {"key": "u12", "kind": "study round", "at": 1766299988.25, "reply": "done"}, {"key": "u13", "kind": "study round", "at": 1766299987.25}]]}
+{"fn": "stop_keys", "args": [{"status": "thinking"}, []]}
+{"fn": "stop_keys", "args": [null, null]}
+{"fn": "stop_keys", "args": [null, "abc"]}
+{"fn": "stop_keys", "args": [null, {"a": 1}]}
+{"fn": "stop_keys", "args": [null, 5]}
+{"fn": "stop_keys", "args": [null, {"$tuple": [{"key": "t1"}]}]}
+{"fn": "stop_keys", "args": [null, [{"reply": ""}]]}
+{"fn": "stop_keys", "args": [null, [{"key": ["l"]}]]}
+{"fn": "stop_keys", "args": [null, [5]]}
+{"fn": "stop_keys", "args": [null, {"$bytes": [1, 2]}]}
+{"fn": "stop_keys", "args": [null, {"$set": [1]}]}
+{"fn": "reply_keys", "args": [[{"role": "user", "content": "Mesh it at 2 mm"}, {"role": "assistant", "content": "Plan: 2 mm tets.", "reply_key": "b7f1"}, {"role": "assistant", "content": "Again", "reply_key": "a3c9"}, {"role": "assistant", "content": "dup", "reply_key": "b7f1"}, {"role": "assistant", "content": "n", "reply_key": 5}, {"role": "assistant", "reply_key": ""}, "text", null]]}
+{"fn": "reply_keys", "args": [[]]}
+{"fn": "reply_keys", "args": [null]}
+{"fn": "reply_keys", "args": ["ab"]}
+{"fn": "reply_keys", "args": [[{"reply_key": {"$utf16": [55357]}}, {"reply_key": ""}, {"reply_key": "😀"}]]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, [{"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": {"key": "k1", "running": true}, "at": 1766299910.25}, {"card": {"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}, "anchor": {"key": "k1", "running": false}, "at": 1766299920.25}, {"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": {"key": "gone", "running": true}}, {"card": {"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}, "anchor": {"key": ""}}, {"card": {"kind": "bad"}, "anchor": {"key": "k2"}}, {"card": {"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}, "anchor": {"key": "k2", "running": 0}}, null, {}, {"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}}], {"k1": {"steps": ["Looked at the part"], "cards": [], "answered": null}, "k2": {"steps": [], "cards": [{"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}], "answered": {"question": "Q?", "choices": [], "answer": "Yes"}, "about": {"build": 9}}, "u1": {"steps": ["Weighed the engines"], "cards": [], "answered": null, "views": [{"window": "viewer", "builds": [1]}]}}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], null, null, {}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], [], {"x": 1}, {"k1": {"steps": ["Looked at the part"], "cards": [], "answered": null}, "k2": {"steps": [], "cards": [{"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}], "answered": {"question": "Q?", "choices": [], "answer": "Yes"}, "about": {"build": 9}}, "u1": {"steps": ["Weighed the engines"], "cards": [], "answered": null, "views": [{"window": "viewer", "builds": [1]}]}}]}
+{"fn": "decorated", "args": [[], {}, [], {}]}
+{"fn": "decorated", "args": [null, {}, [{"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": {"key": "k1", "running": true}, "at": 1766299910.25}, {"card": {"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}, "anchor": {"key": "k1", "running": false}, "at": 1766299920.25}, {"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": {"key": "gone", "running": true}}, {"card": {"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}, "anchor": {"key": ""}}, {"card": {"kind": "bad"}, "anchor": {"key": "k2"}}, {"card": {"kind": "step", "ref": "volume", "title": "Volume mesh", "rows": [["Elements", "41,200"]]}, "anchor": {"key": "k2", "running": 0}}, null, {}, {"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}}], {}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, "loose", {"k1": null, "k2": [], "u1": 0}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, [], {"k1": ["about"], "k2": "xx", "u1": {"about": 1}}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, [], {"k1": "has about", "k2": {"steps": []}, "u1": 5}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, [], {"k1": [1]}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, ["row"], {}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, [{"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": "k1"}], {}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2}}, [], {"k1": {"steps": [], "about": null}}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "a", "context": {"old": 1}}, {"role": "assistant", "reply_key": "k1"}], {"1": {"step": "New"}}, [], {}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, [{"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": {"key": 5, "running": "yes"}}], {"5": {"steps": []}}]}
+{"fn": "decorated", "args": [[{"role": "assistant", "reply_key": "a:b"}], {}, [{"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": {"key": "a:b"}}], {}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": "Make the holes finer"}, {"role": "assistant", "content": "Plan: 0.5 mm on the holes.", "reply_key": "k1", "by": "mesh_engineer"}, {"role": "user", "content": "Go"}, {"role": "system", "content": "note"}, {"role": "assistant", "content": "Built.", "reply_key": "k2"}, {"role": "assistant", "content": "Study round 1 done.", "reply_key": "u1"}, {"role": "user", "content": "Thanks"}, "odd", {"role": "assistant", "content": "no key"}], {"1": {"build": 2, "step": "Volume mesh"}, "3": {"study": "Hole sizes"}, "9": {"build": 1}}, [{"card": {"kind": "build", "ref": 3, "title": "Build 3 · Medium", "rows": [["Elements", "182,400"], ["Worst skew", "0.71"]], "more": 2, "buttons": ["Open", "Compare"]}, "anchor": {"key": "k1", "running": true}}], []]}
+{"fn": "decorated", "args": [5, {}, [], {}]}
+{"fn": "decorated", "args": [[{"role": "user", "content": {"$utf16": [55357]}}, {"role": "assistant", "reply_key": {"$utf16": [107, 55357]}, "content": "r"}], {"1": {"step": {"$utf16": [115, 55357]}}}, [], {"$dict": [[{"$utf16": [107, 55357]}, {"steps": [{"$utf16": [120, 55357]}]}]]}]}
+{"fn": "decorated", "args": [[{"$dict": [[1, "x"], ["role", "user"]]}, {"role": "assistant", "reply_key": "k1"}], {"1": {"build": 1}}, [], {}]}

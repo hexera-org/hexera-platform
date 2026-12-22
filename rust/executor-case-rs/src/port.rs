@@ -8,8 +8,9 @@ use display_names_rs::port::{INPUT_KINDS, py_space};
 use geometry_declaration_rs::port::is_declaration;
 use patch_names_rs::port::casefold;
 use serde_json::{Value, json};
+use turn_rs::port::carry::{relone, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, items_of, iterate, py_type};
-use turn_rs::port::{at, at_or, equal, is_mapping, items, joined, lone, mappings, py_str, text_at};
+use turn_rs::port::{at, at_or, equal, is_mapping, items, joined, mappings, py_str, text_at};
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 /// `INTAKE_CATEGORIES`: each intake tool's category.
@@ -35,64 +36,9 @@ const ROUTES: [&str; 3] = ["flow", ROUTE_FEA, "electronics"];
 const REPAIR_CASE: (&str, &str) = (STRUCTURAL, SOLID_BODY);
 /// What `_plain_words` strips from both ends.
 const QUOTE_ENDS: &str = " \"'.,;:!?";
-/// A lone surrogate U+D800+k travels inside the port as U+10F800+k, which a Rust str can hold.
-const CARRIED: u32 = 0x10F800;
-const SHIFT: u32 = CARRIED - 0xD800;
 
 // ------------------------------------------------------------------------------------------------
 // Python's values
-
-fn carry(p: u32) -> Option<char> {
-    char::from_u32(if (0xD800..0xE000).contains(&p) {
-        p + SHIFT
-    } else {
-        p
-    })
-}
-
-/// A str as the port carries it; one holding the carried range itself is refused (the two could not be told apart).
-fn own(s: String) -> Result<String, String> {
-    match s.chars().any(|c| u32::from(c) >= CARRIED) {
-        true => Err("ValueError: a str holding U+10F800..U+10FFFF is not read by this port".into()),
-        false => Ok(s),
-    }
-}
-
-/// A value from the bindings with every str holding a lone surrogate carried.
-fn carried(v: Value) -> Result<Value, String> {
-    if let Some(points) = lone(&v) {
-        return Ok(Value::String(
-            points.into_iter().filter_map(carry).collect(),
-        ));
-    }
-    let pair = |(k, x): (String, Value)| -> Result<_, String> { Ok((own(k)?, carried(x)?)) };
-    Ok(match v {
-        Value::String(s) => Value::String(own(s)?),
-        Value::Array(a) => Value::Array(a.into_iter().map(carried).collect::<Result<_, _>>()?),
-        Value::Object(m) => Value::Object(m.into_iter().map(pair).collect::<Result<_, String>>()?),
-        other => other,
-    })
-}
-
-/// A value for the bindings: every carried lone surrogate back as Python's own (`$codepoints`).
-fn back(v: Value) -> Value {
-    let point = |c: char| u32::from(c) - if u32::from(c) >= CARRIED { SHIFT } else { 0 };
-    let held = |s: &str| s.chars().any(|c| u32::from(c) >= CARRIED);
-    let keyed = |p: &Vec<(Value, Value)>| p.iter().any(|(k, _)| k.as_str().is_some_and(held));
-    match v {
-        Value::String(s) if held(&s) => {
-            json!({ "$codepoints": s.chars().map(point).collect::<Vec<_>>() })
-        }
-        Value::Array(a) => Value::Array(a.into_iter().map(back).collect()),
-        Value::Object(m) => match items_of(&Value::Object(m.clone())).filter(keyed) {
-            Some(p) => {
-                json!({ "$dict": p.into_iter().map(|(k, x)| [back(k), back(x)]).collect::<Vec<_>>() })
-            }
-            None => Value::Object(m.into_iter().map(|(k, x)| (k, back(x))).collect()),
-        },
-        other => other,
-    }
-}
 
 /// `str.strip()`.
 fn strip(s: &str) -> &str {
@@ -142,7 +88,7 @@ fn tuple(items: Vec<Value>) -> Value {
 /// Port of `same_submission`: every value equal, and the same notes in the same words.
 pub fn same_submission(a: Value, b: Value) -> Result<bool, String> {
     fn plain(p: Value) -> Result<Vec<(Value, Value)>, String> {
-        let mut p = turn_rs::port::dicts::py_dict(&Some(carried(p)?))?;
+        let mut p = turn_rs::port::dicts::py_dict(&Some(unlone(p)?))?;
         let notes = p.iter().find(|(k, _)| k.as_str() == Some("user_notes"));
         let notes = notes.map_or(Value::Null, |(_, v)| v.clone());
         let mut texts = Vec::new();
@@ -188,7 +134,7 @@ fn same(a: &Value, b: &Value) -> bool {
 
 /// Port of `category_of`: `INTAKE_CATEGORIES.get(tool, "unknown")`.
 pub fn category_of(tool: Value) -> Result<String, String> {
-    let tool = carried(tool)?;
+    let tool = unlone(tool)?;
     hashable(&tool)?;
     let found = INTAKE_CATEGORIES.iter().find(|(t, _)| tool == *t);
     Ok(found.map_or("unknown", |(_, c)| c).to_owned())
@@ -196,7 +142,7 @@ pub fn category_of(tool: Value) -> Result<String, String> {
 
 /// Port of `said_after_stage`: the user's own messages after the latest stage confirmation; None without one.
 pub fn said_after_stage(conversation: Value) -> Result<Value, String> {
-    Ok(back(json!(after_stage(&carried(conversation)?)?)))
+    Ok(relone(json!(after_stage(&unlone(conversation)?)?)))
 }
 
 /// `said_after_stage` of a carried conversation.
@@ -225,23 +171,23 @@ fn after_stage(conversation: &Value) -> Result<Option<Vec<String>>, String> {
 
 /// Port of `plan_line`: the plan step's line for this plan (`flow.plan_line`).
 pub fn plan_line(conversation: Value, payload: Option<Value>) -> Result<String, String> {
-    let conversation = carried(conversation)?;
+    let conversation = unlone(conversation)?;
     let conversation = if truthy(&conversation) {
         conversation
     } else {
         tuple(Vec::new())
     };
-    flow_rs::port::plan_line(Some(conversation), payload.map(carried).transpose()?)
+    flow_rs::port::plan_line(Some(conversation), payload.map(unlone).transpose()?)
 }
 
 /// Port of `fea_part_kind`: a structural request's input kind is the part itself, whatever the model wrote.
 pub fn fea_part_kind(given: Value) -> Result<Value, String> {
-    let args = carried(given.clone())?;
+    let args = unlone(given.clone())?;
     if is_mapping(&args)
         && text_at(&args, "purpose")? == STRUCTURAL
         && !STRUCTURAL_KEPT.contains(&text_at(&args, "input_kind")?.as_str())
     {
-        return Ok(back(with_key(&args, "input_kind", json!(SOLID_BODY))));
+        return Ok(relone(with_key(&args, "input_kind", json!(SOLID_BODY))));
     }
     Ok(given)
 }
@@ -249,7 +195,7 @@ pub fn fea_part_kind(given: Value) -> Result<Value, String> {
 /// Port of `stage_part_kind`: the input kind the user confirmed on the stage, over any other word the model wrote
 /// for it; (args, note).
 pub fn stage_part_kind(given: Value, declared_case: Value) -> Result<Value, String> {
-    let (args, declared_case) = (carried(given.clone())?, carried(declared_case)?);
+    let (args, declared_case) = (unlone(given.clone())?, unlone(declared_case)?);
     let unchanged = Ok(tuple(vec![given, json!("")]));
     if !is_mapping(&args) || !truthy(&declared_case) {
         return unchanged;
@@ -277,7 +223,7 @@ pub fn stage_part_kind(given: Value, declared_case: Value) -> Result<Value, Stri
          input_kind_user_words set to their words, copied exactly."
     );
     let args = with_key(&args, "input_kind", json!(d_kind));
-    Ok(back(tuple(vec![args, json!(note)])))
+    Ok(relone(tuple(vec![args, json!(note)])))
 }
 
 /// `_plain_words`: casefolded, curly quotes made straight, spaces collapsed, quote marks and punctuation stripped.
@@ -296,8 +242,8 @@ pub fn kind_said_by_user(
     quote: Value,
     said_after: Value,
 ) -> Result<bool, String> {
-    let (args, declared_case) = (carried(args)?, carried(declared_case)?);
-    let (quote, said_after) = (carried(quote)?, carried(said_after)?);
+    let (args, declared_case) = (unlone(args)?, unlone(declared_case)?);
+    let (quote, said_after) = (unlone(quote)?, unlone(said_after)?);
     if !is_mapping(&args) || !truthy(&declared_case) || !truthy(&said_after) {
         return Ok(false);
     }
@@ -328,8 +274,7 @@ pub fn authorization_signature_of(
     pending: Value,
     approval: Value,
 ) -> Result<Value, String> {
-    let (selection, pending, approval) =
-        (carried(selection)?, carried(pending)?, carried(approval)?);
+    let (selection, pending, approval) = (unlone(selection)?, unlone(pending)?, unlone(approval)?);
     let field = |v: &Value, key: &str| str_or_empty(&at_or(v, key)?);
     let signature = [
         field(&selection, "id")?,
@@ -341,7 +286,7 @@ pub fn authorization_signature_of(
         field(&approval, "status")?,
     ]
     .join("|");
-    Ok(back(json!(signature)))
+    Ok(relone(json!(signature)))
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -358,9 +303,9 @@ struct Session {
 impl Session {
     fn of(case: Value, conversation: Value, user_texts: Value) -> Result<Self, String> {
         Ok(Self {
-            declared: carried(case)?,
-            conversation: carried(conversation)?,
-            user_texts: carried(user_texts)?,
+            declared: unlone(case)?,
+            conversation: unlone(conversation)?,
+            user_texts: unlone(user_texts)?,
         })
     }
 
@@ -448,7 +393,7 @@ pub fn current_purpose_data(
     conversation: Value,
     user_texts: Value,
 ) -> Result<Value, String> {
-    Ok(back(
+    Ok(relone(
         Session::of(declared_case, conversation, user_texts)?.purpose()?,
     ))
 }
@@ -479,7 +424,7 @@ pub fn case_now_data(
     user_texts: Value,
 ) -> Result<Option<Value>, String> {
     let st = Session::of(declared_case, conversation, user_texts)?;
-    let pair = |p: &Value, k: &Value| Ok(Some(back(tuple(vec![p.clone(), k.clone()]))));
+    let pair = |p: &Value, k: &Value| Ok(Some(relone(tuple(vec![p.clone(), k.clone()]))));
     let said = match truthy(&st.conversation) {
         true => st.conversation.clone(),
         false => tuple(Vec::new()),
@@ -517,7 +462,7 @@ pub fn analysis_changed_since_naming_data(
     engine: Value,
 ) -> Result<bool, String> {
     let st = Session::of(declared_case, conversation, user_texts)?;
-    let engine = carried(engine)?;
+    let engine = unlone(engine)?;
     let conv = mappings(&st.conversation)?;
     let mut named = None;
     for (i, m) in conv.iter().enumerate() {
@@ -557,7 +502,7 @@ mod tests {
         assert_eq!(flow_purpose("around"), SOME_FLOW);
         let lone = json!({"$utf16": [104, 55357]});
         assert_eq!(
-            carried(lone).map(back),
+            unlone(lone).map(relone),
             Ok(json!({"$codepoints": [104, 55357]}))
         );
         assert_eq!(flow_purpose("internal"), "internal_cfd");

@@ -13,8 +13,8 @@ use plan_talk_rs::port::words_of;
 use purpose_map_rs::port::{opus_route_data, own_choices, reading_for_data};
 use said_kind_rs::port::Words;
 use serde_json::{Value, json};
-use turn_rs::port::dicts::{dict_value, items_of, marker};
-use turn_rs::port::{at, at_or, is_mapping, lone, text_at};
+use turn_rs::port::carry::{relone, unlone};
+use turn_rs::port::{at, at_or, is_mapping, text_at};
 use user_notes_rs::port::{clicked_among, system_written};
 use vocabulary_rs::port::{str_or_empty, truthy};
 
@@ -38,74 +38,6 @@ const CHECK_FAILED_CHOICES: [(&str, &str); 2] = [
     ("Check again", "Check again"),
     ("Carry on without it", "Carry on without the part check"),
 ];
-
-/// A lone surrogate (a message cut mid-emoji) travels inside the port as U+10F800+k, as card-form-edit-rs carries it.
-const LONE: u32 = 0x10F800;
-const SURROGATE: u32 = 0xD800;
-
-/// A value from the bindings with its lone-surrogate strs (`$utf16`, `$codepoints`) carried; a str holding a character
-/// of the carrying range itself is refused, since the port could not tell the two apart.
-fn unlone(v: Value) -> Result<Value, String> {
-    let own = |s: String| match s.chars().any(|c| u32::from(c) >= LONE) {
-        true => {
-            Err("ValueError: a str holding U+10F800..U+10FFFF is not read by this port".to_owned())
-        }
-        false => Ok(s),
-    };
-    if let Some(points) = lone(&v) {
-        let carry = |p: u32| match p {
-            SURROGATE..=0xDFFF => char::from_u32(p - SURROGATE + LONE),
-            _ => char::from_u32(p),
-        };
-        let carried: Option<String> = points.into_iter().map(carry).collect();
-        return carried
-            .map(Value::String)
-            .ok_or_else(|| "ValueError: not a code point".to_owned());
-    }
-    if let Some(pairs) = items_of(&v).filter(|_| marker(&v).is_some_and(|(k, _)| k == "$dict")) {
-        let pairs: Result<Vec<_>, String> = pairs
-            .into_iter()
-            .map(|(k, x)| Ok((unlone(k)?, unlone(x)?)))
-            .collect();
-        return Ok(dict_value(pairs?));
-    }
-    Ok(match v {
-        Value::String(s) => Value::String(own(s)?),
-        Value::Array(a) => Value::Array(a.into_iter().map(unlone).collect::<Result<_, _>>()?),
-        Value::Object(m) => Value::Object(
-            m.into_iter()
-                .map(|(k, x)| Ok((own(k)?, unlone(x)?)))
-                .collect::<Result<_, String>>()?,
-        ),
-        other => other,
-    })
-}
-
-/// A value for the bindings: each carried lone surrogate back as Python's own (`$codepoints`).
-fn relone(v: Value) -> Value {
-    let point = |c: char| match u32::from(c) {
-        n if n >= LONE => n - LONE + SURROGATE,
-        n => n,
-    };
-    let carries = |s: &str| s.chars().any(|c| u32::from(c) >= LONE);
-    if let Some(pairs) =
-        items_of(&v).filter(|p| p.iter().any(|(k, _)| k.as_str().is_some_and(carries)))
-    {
-        let pairs: Vec<Value> = pairs
-            .into_iter()
-            .map(|(k, x)| json!([relone(k), relone(x)]))
-            .collect();
-        return json!({ "$dict": pairs });
-    }
-    match v {
-        Value::String(s) if carries(&s) => {
-            json!({ "$codepoints": s.chars().map(point).collect::<Vec<u32>>() })
-        }
-        Value::Array(a) => Value::Array(a.into_iter().map(relone).collect()),
-        Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, relone(x))).collect()),
-        other => other,
-    }
-}
 
 /// `str.isspace` for one character.
 fn space(c: char) -> bool {

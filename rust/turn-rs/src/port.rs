@@ -4,12 +4,12 @@
 
 #![forbid(unsafe_code)]
 
+pub use display_names_rs::port::{capitalize, known_case, title_case, unknown_letter};
 use ground_plane_rs::port::{iterate, type_name};
 use measured_setup_rs::port::float;
 use num_bigint::BigInt;
 use num_traits::FromPrimitive;
 use serde_json::{Map, Value, json};
-use unicode_general_category::{GeneralCategory as G, get_general_category};
 use vocabulary_rs::port::marker;
 
 const MAX_TURNS: usize = 12;
@@ -472,64 +472,6 @@ pub fn py_int(v: &Value) -> Result<BigInt, String> {
     }
 }
 
-/// A character Unicode 15 (CPython 3.12) leaves unassigned.
-pub fn unknown_letter(c: char) -> bool {
-    get_general_category(c) == G::Unassigned
-}
-
-/// A case mapping as Unicode 15 (CPython 3.12) has it: a character Unicode 15 leaves unassigned,
-/// or a newer mapping onto one, keeps the character as it is.
-pub fn known_case(c: char, mapped: String) -> String {
-    if unknown_letter(c) || mapped.chars().any(unknown_letter) {
-        c.into()
-    } else {
-        mapped
-    }
-}
-
-/// The title case of a first letter where it is not its upper case (Unicode 15, as CPython 3.12).
-fn title(c: char) -> String {
-    const SPECIAL: &str = "ßSs ﬀFf ﬁFi ﬂFl ﬃFfi ﬄFfl ﬅSt ﬆSt ﬓՄն ﬔՄե ﬕՄի ﬖՎն ﬗՄխ \u{587}Եւ ᾲᾺ\u{345} ᾴΆ\u{345} \
-                           ᾷ\u{391}\u{342}\u{345} ῂῊ\u{345} ῄΉ\u{345} ῇ\u{397}\u{342}\u{345} ῲῺ\u{345} ῴΏ\u{345} ῷ\u{3a9}\u{342}\u{345} ᾳᾼ ῃῌ ῳῼ";
-    let special = SPECIAL
-        .split(' ')
-        .find(|t| t.starts_with(c))
-        .map(|t| t[c.len_utf8()..].to_string());
-    let n = c as u32;
-    match n {
-        0x1C4..=0x1CC => {
-            char::from_u32(n - (n - 0x1C4) % 3 + 1).map_or(String::new(), String::from)
-        }
-        0x1F1..=0x1F3 => "ǲ".into(),
-        0x10D0..=0x10FA | 0x10FD..=0x10FF | 0x1FBC | 0x1FCC | 0x1FFC => c.into(),
-        0x1F80..=0x1FAF => char::from_u32(n | 8).map_or(String::new(), String::from),
-        _ => special.unwrap_or_else(|| known_case(c, c.to_uppercase().collect())),
-    }
-}
-
-/// `s.capitalize()`: the first character in title case, the rest in lower case (final sigma
-/// judged on the whole string).
-pub fn capitalize(s: &str) -> String {
-    // a character Unicode 15 leaves unassigned is neither cased nor case-ignorable there, as U+0378
-    let sub = |c: char| if unknown_letter(c) { '\u{378}' } else { c };
-    let (lower, mut chars) = (
-        s.chars().map(sub).collect::<String>().to_lowercase(),
-        s.chars(),
-    );
-    let Some(first) = chars.next() else {
-        return String::new();
-    };
-    // `σ` and `ς` are both two bytes, so where each character's lower case starts does not
-    // depend on the final-sigma context
-    let len = |c: char| sub(c).to_lowercase().map(char::len_utf8).sum::<usize>();
-    let (mut at, mut out) = (len(first), title(first));
-    for c in chars {
-        out += &known_case(c, lower[at..at + len(c)].to_string());
-        at += len(c);
-    }
-    out
-}
-
 /// A whole number as its digits, whatever type of number holds it.
 fn digits(v: &Value) -> Option<String> {
     match (type_name(v), v) {
@@ -881,9 +823,264 @@ pub mod dicts {
     }
 }
 
+/// A lone surrogate (a text cut mid-emoji) as the ports carry it: U+D800+k travels as U+10F800+k, which a Rust str can
+/// hold, and goes back to the bindings as Python's own (`$codepoints`). A str holding that range itself is refused,
+/// since the two could not be told apart.
+pub mod carry {
+    use super::dicts::{dict_value, items_of, marker};
+    use serde_json::{Value, json};
+
+    pub const LONE: u32 = 0x10F800;
+    /// The UTF-16 surrogates, Unicode's own range.
+    const SURROGATES: std::ops::Range<u32> = 0xD800..0xE000; // recorded-literal: Unicode's surrogate range
+    const SHIFT: u32 = LONE - SURROGATES.start;
+    const REFUSED: &str = "ValueError: a str holding U+10F800..U+10FFFF is not read by this port";
+
+    /// A character's code point as Python's str holds it.
+    pub fn point(c: char) -> u32 {
+        let n = u32::from(c);
+        if n >= LONE { n - SHIFT } else { n }
+    }
+
+    fn held(s: &str) -> bool {
+        s.chars().any(|c| u32::from(c) >= LONE)
+    }
+
+    fn own(s: String) -> Result<String, String> {
+        if held(&s) { Err(REFUSED.into()) } else { Ok(s) }
+    }
+
+    /// A value from the bindings with its lone-surrogate strs (`$utf16`, `$codepoints`) carried.
+    pub fn unlone(v: Value) -> Result<Value, String> {
+        if let Some(points) = super::lone(&v) {
+            let carry = |p: u32| char::from_u32(p + u32::from(SURROGATES.contains(&p)) * SHIFT);
+            let text: Option<String> = points.into_iter().map(carry).collect();
+            return text
+                .map(Value::String)
+                .ok_or_else(|| "ValueError: not a code point".into());
+        }
+        if matches!(marker(&v), Some(("$dict", _))) {
+            let pairs = items_of(&v)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(k, x)| Ok((unlone(k)?, unlone(x)?)));
+            return Ok(dict_value(pairs.collect::<Result<_, String>>()?));
+        }
+        Ok(match v {
+            Value::String(s) => Value::String(own(s)?),
+            Value::Array(a) => Value::Array(a.into_iter().map(unlone).collect::<Result<_, _>>()?),
+            Value::Object(m) => Value::Object(
+                m.into_iter()
+                    .map(|(k, x)| Ok((own(k)?, unlone(x)?)))
+                    .collect::<Result<_, String>>()?,
+            ),
+            other => other,
+        })
+    }
+
+    /// A value for the bindings: each carried lone surrogate back as Python's own (`$codepoints`).
+    pub fn relone(v: Value) -> Value {
+        if let Some(p) =
+            items_of(&v).filter(|p| p.iter().any(|(k, _)| k.as_str().is_some_and(held)))
+        {
+            return json!({ "$dict": p.into_iter().map(|(k, x)| json!([relone(k), relone(x)])).collect::<Vec<_>>() });
+        }
+        match v {
+            Value::String(s) if held(&s) => {
+                json!({ "$codepoints": s.chars().map(point).collect::<Vec<_>>() })
+            }
+            Value::Array(a) => Value::Array(a.into_iter().map(relone).collect()),
+            Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, relone(x))).collect()),
+            other => other,
+        }
+    }
+
+    /// A repr's text with each carried lone surrogate written as Python writes it (`\ud83d`, not `\U0010f83d`).
+    pub fn reprs_back(text: &str) -> String {
+        let chars: Vec<char> = text.chars().collect();
+        let (mut out, mut i) = (String::new(), 0);
+        while i < chars.len() {
+            let escaped = chars[..i].iter().rev().take_while(|c| **c == '\\').count() % 2 == 1;
+            let hex: String = chars[i..].iter().skip(2).take(8).collect();
+            let p = u32::from_str_radix(&hex, 16)
+                .ok()
+                .filter(|p| *p >= LONE && hex.len() == 8);
+            match p.filter(|_| chars[i] == '\\' && chars.get(i + 1) == Some(&'U') && !escaped) {
+                Some(p) => (out, i) = (out + &format!("\\u{:04x}", p - SHIFT), i + 10),
+                None => (out, i) = (out + &chars[i].to_string(), i + 1),
+            }
+        }
+        out
+    }
+
+    /// An error for the bindings: lone surrogates in a repr as Python writes them; held in the message itself, the
+    /// error travels as the bindings' `$error`.
+    pub fn out_err(e: String) -> String {
+        let out = reprs_back(&e);
+        match out.split_once(": ").filter(|_| held(&out)) {
+            Some((kind, message)) => {
+                json!({"$error": {"type": kind, "message": relone(json!(message))}}).to_string()
+            }
+            None => out,
+        }
+    }
+
+    /// An export's answer for the bindings: its value and its error with lone surrogates back as Python's own.
+    pub fn answer(got: Result<Value, String>) -> Result<Value, String> {
+        got.map(relone).map_err(out_err)
+    }
+}
+
+/// `json.dumps(v, sort_keys=True)` (with `default=str` when `default`): Python's separators, float repr and ASCII
+/// escapes, keys sorted as CPython 3.12's list sort compares them, so keys that cannot be compared raise on the same pair.
+pub fn dumps_sorted(v: &Value, default: bool) -> Result<String, String> {
+    let quoted = |t: &str| {
+        let one = |c: char| match c {
+            '"' | '\\' => format!("\\{c}"),
+            '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => {
+                let i = "\n\r\t\u{8}\u{c}".find(c).unwrap_or_default();
+                format!("\\{}", &"nrtbf"[i..=i])
+            }
+            ' '..='~' => c.into(),
+            c if u32::from(c) >= carry::LONE => format!("\\u{:04x}", carry::point(c)),
+            c => c
+                .encode_utf16(&mut [0; 2])
+                .iter()
+                .map(|u| format!("\\u{u:04x}"))
+                .collect(),
+        };
+        format!("\"{}\"", t.chars().map(one).collect::<String>())
+    };
+    let seq = |a: &[Value]| -> Result<String, String> {
+        Ok(format!(
+            "[{}]",
+            a.iter()
+                .map(|x| dumps_sorted(x, default))
+                .collect::<Result<Vec<_>, _>>()?
+                .join(", ")
+        ))
+    };
+    match (dicts::marker(v), v) {
+        (Some(("$tuple", Value::Array(a))), _) | (None, Value::Array(a)) => seq(a),
+        (Some(("$num", n)), _) if n == "-0" => Ok("-0.0".into()),
+        (Some(("$num" | "$float" | "$int", Value::String(n))), _) => Ok(n.clone()),
+        (Some(("$dict" | "$object", _)), _) | (None, Value::Object(_)) => {
+            let mut items = dicts::items_of(v).unwrap_or_default();
+            sort_keys(&mut items)?;
+            let mut body = Vec::new();
+            for (k, x) in &items {
+                let key = match (type_name(k), k) {
+                    (_, Value::String(s)) => s.clone(),
+                    ("float" | "int" | "bool" | "NoneType", _) => dumps_sorted(k, default)?,
+                    (t, _) => {
+                        return Err(format!(
+                            "TypeError: keys must be str, int, float, bool or None, not {t}"
+                        ));
+                    }
+                };
+                body.push(format!("{}: {}", quoted(&key), dumps_sorted(x, default)?));
+            }
+            Ok(format!("{{{}}}", body.join(", ")))
+        }
+        (None, Value::String(s)) => Ok(quoted(s)),
+        (None, Value::Null) => Ok("null".into()),
+        (None, Value::Bool(b)) => Ok(b.to_string()),
+        (None, Value::Number(_)) => py_str(v),
+        (Some(("$bytes", Value::Array(b))), _) if default => Ok(quoted(&repr_bytes(
+            &b.iter()
+                .filter_map(|x| u8::try_from(x.as_u64()?).ok())
+                .collect::<Vec<_>>(),
+        ))),
+        _ if default => Ok(quoted(&py_str(v)?)),
+        _ => Err(format!(
+            "TypeError: Object of type {} is not JSON serializable",
+            type_name(v)
+        )),
+    }
+}
+
+/// `a < b` of two dict keys, or Python's TypeError.
+fn key_lt(a: &Value, b: &Value) -> Result<bool, String> {
+    let number = |v: &Value| matches!(type_name(v), "int" | "float" | "bool");
+    match (a, b) {
+        (Value::String(x), Value::String(y)) => {
+            Ok(x.chars().map(carry::point).lt(y.chars().map(carry::point)))
+        }
+        _ if number(a) && number(b) && type_name(a) != "float" && type_name(b) != "float" => {
+            Ok(py_int(a)? < py_int(b)?)
+        }
+        _ if number(a) && number(b) => Ok(self::number(a)? < self::number(b)?),
+        _ => {
+            let (x, y) = (type_name(a), type_name(b));
+            Err(format!(
+                "TypeError: '<' not supported between instances of '{x}' and '{y}'"
+            ))
+        }
+    }
+}
+
+/// A dict's items sorted by key as CPython 3.12's list sort does it (a run, then binary insertion), so a key that
+/// cannot be compared raises on the same pair as in Python. (Past 64 keys CPython merges runs: the order is the same.)
+pub fn sort_keys(xs: &mut [(Value, Value)]) -> Result<(), String> {
+    let (n, mut run) = (xs.len(), xs.len().min(2));
+    let down = n > 1 && key_lt(&xs[1].0, &xs[0].0)?;
+    while run < n && key_lt(&xs[run].0, &xs[run - 1].0)? == down {
+        run += 1;
+    }
+    if down {
+        xs[..run].reverse();
+    }
+    for start in run..n {
+        let (mut l, mut r) = (0, start);
+        while l < r {
+            let p = l + (r - l) / 2;
+            let before = key_lt(&xs[start].0, &xs[p].0)?;
+            (l, r) = if before { (l, p) } else { (p + 1, r) };
+        }
+        xs[l..=start].rotate_right(1);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_helpers_read_as_python_does() {
+        let carried = carry::unlone(json!({"$utf16": [0x63, 0xd83d]})).unwrap();
+        assert_eq!(
+            carry::relone(carried),
+            json!({"$codepoints": [0x63, 0xd83d]})
+        );
+        assert_eq!(
+            carry::reprs_back("'c\\U0010f83d' \\\\U0010f83d"),
+            "'c\\ud83d' \\\\U0010f83d"
+        );
+        assert!(carry::unlone(json!("\u{10f800}")).is_err());
+        let mixed = "TypeError: '<' not supported between instances of 'str' and 'int'";
+        let cases = [
+            (
+                json!({"$dict": [[2, "b"], [1.5, {"z": [1, 2.0], "a": "é\n\u{8}"}]]}),
+                false,
+                r#"{"1.5": {"a": "\u00e9\n\b", "z": [1, 2.0]}, "2": "b"}"#,
+            ),
+            (json!({"$dict": [[1, "a"], ["b", 2]]}), true, mixed),
+            (
+                json!({"$set": []}),
+                false,
+                "TypeError: Object of type set is not JSON serializable",
+            ),
+            (
+                json!([{"$bytes": [104, 39]}, {"$set": []}, null]),
+                true,
+                r#"["b\"h'\"", "set()", null]"#,
+            ),
+        ];
+        for (v, default, said) in cases {
+            assert_eq!(dumps_sorted(&v, default).unwrap_or_else(|e| e), said);
+        }
+    }
 
     #[test]
     fn a_turn_reads_its_messages() {

@@ -1,0 +1,393 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/engineer_state.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "engineer-state-rs",
+  "exports": [
+    {
+      "name": "unworded",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 20,
+      "params": [
+        {
+          "name": "images",
+          "ts_type": "unknown[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "picks",
+          "ts_type": "unknown[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "has_card",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 46,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "image_rows",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "images",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "overdue_at",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 61,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "going_at",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 67,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "slot_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 72,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "own",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "old",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "latest_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 82,
+      "params": [
+        {
+          "name": "pointer",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "own",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "plan",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "superseded_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 99,
+      "params": [
+        {
+          "name": "now",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "card_state_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 104,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "turns_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 116,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "running_key_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 123,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "turn_keys_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 131,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "pointer",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "last_answered_of",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 139,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "through_confirmed_data",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 145,
+      "params": [
+        {
+          "name": "intake_patches",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "followup_line",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 151,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "note",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "requirement_rows",
+      "file": "src/meshpipeline/application/engineer_state.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "controls",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "purpose",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"fea\""
+        }
+      ],
+      "returns": "string[][]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

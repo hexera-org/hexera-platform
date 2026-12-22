@@ -462,6 +462,7 @@ name = "turn-rs"
 version = "0.1.0"
 dependencies = [
  "consent-rs",
+ "display-names-rs",
  "ground-plane-rs",
  "measured-setup-rs",
  "mimalloc",
@@ -490,16 +491,19 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "user-notes-rs"
 version = "0.1.0"
 dependencies = [
+ "display-names-rs",
  "engine-text-rs",
  "fancy-regex",
  "ground-plane-rs",
  "measured-setup-rs",
  "mimalloc",
+ "num-bigint",
  "patch-names-rs",
  "pyo3",
  "said-kind-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "unicode-general-category",
  "vocabulary-rs",
 ]

@@ -157,9 +157,104 @@ pub fn lower(s: &str) -> String {
     out
 }
 
+/// A character Unicode 15 (CPython 3.12) leaves unassigned.
+pub fn unknown_letter(c: char) -> bool {
+    get_general_category(c) == G::Unassigned
+}
+
+/// A case mapping as Unicode 15 (CPython 3.12) has it: a character Unicode 15 leaves unassigned,
+/// or a newer mapping onto one, keeps the character as it is.
+pub fn known_case(c: char, mapped: String) -> String {
+    if unknown_letter(c) || mapped.chars().any(unknown_letter) {
+        c.into()
+    } else {
+        mapped
+    }
+}
+
+/// The title case of a first letter where it is not its upper case (Unicode 15, as CPython 3.12).
+pub fn title(c: char) -> String {
+    const SPECIAL: &str = "ßSs ﬀFf ﬁFi ﬂFl ﬃFfi ﬄFfl ﬅSt ﬆSt ﬓՄն ﬔՄե ﬕՄի ﬖՎն ﬗՄխ \u{587}Եւ ᾲᾺ\u{345} ᾴΆ\u{345} \
+                           ᾷ\u{391}\u{342}\u{345} ῂῊ\u{345} ῄΉ\u{345} ῇ\u{397}\u{342}\u{345} ῲῺ\u{345} ῴΏ\u{345} ῷ\u{3a9}\u{342}\u{345} ᾳᾼ ῃῌ ῳῼ";
+    let special = SPECIAL
+        .split(' ')
+        .find(|t| t.starts_with(c))
+        .map(|t| t[c.len_utf8()..].to_string());
+    let n = c as u32;
+    match n {
+        0x1C4..=0x1CC => {
+            char::from_u32(n - (n - 0x1C4) % 3 + 1).map_or(String::new(), String::from)
+        }
+        0x1F1..=0x1F3 => "ǲ".into(),
+        0x10D0..=0x10FA | 0x10FD..=0x10FF | 0x1FBC | 0x1FCC | 0x1FFC => c.into(),
+        0x1F80..=0x1FAF => char::from_u32(n | 8).map_or(String::new(), String::from),
+        _ => special.unwrap_or_else(|| known_case(c, c.to_uppercase().collect())),
+    }
+}
+
+/// `s.capitalize()`: the first character in title case, the rest in lower case (final sigma
+/// judged on the whole string).
+pub fn capitalize(s: &str) -> String {
+    // a character Unicode 15 leaves unassigned is neither cased nor case-ignorable there, as U+0378
+    let sub = |c: char| if unknown_letter(c) { '\u{378}' } else { c };
+    let (lower, mut chars) = (
+        s.chars().map(sub).collect::<String>().to_lowercase(),
+        s.chars(),
+    );
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    // `σ` and `ς` are both two bytes, so where each character's lower case starts does not
+    // depend on the final-sigma context
+    let len = |c: char| sub(c).to_lowercase().map(char::len_utf8).sum::<usize>();
+    let (mut at, mut out) = (len(first), title(first));
+    for c in chars {
+        out += &known_case(c, lower[at..at + len(c)].to_string());
+        at += len(c);
+    }
+    out
+}
+
+/// `s.title()`: each character after a cased one lowered (final sigma read in the whole string), the others in title
+/// case (Unicode 15, as CPython 3.12).
+pub fn title_case(s: &str) -> String {
+    let sub = |c: char| if unknown_letter(c) { '\u{378}' } else { c };
+    let (lower, mut at, mut out, mut cased) = (
+        s.chars().map(sub).collect::<String>().to_lowercase(),
+        0,
+        String::new(),
+        false,
+    );
+    for c in s.chars() {
+        let n = sub(c).to_lowercase().map(char::len_utf8).sum::<usize>();
+        out += &if cased {
+            known_case(c, lower[at..at + n].to_owned())
+        } else {
+            title(c)
+        };
+        at += n;
+        // cased: lower, upper or title case (Lt)
+        cased = !unknown_letter(c)
+            && (c.is_lowercase()
+                || c.is_uppercase()
+                || "ǅǈǋǲᾼῌῼ".contains(c)
+                || (0x1F88..0x1FB0).contains(&u32::from(c)) && u32::from(c) & 8 != 0);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_case_reads_as_python_does() {
+        assert_eq!(
+            title_case("hELLO wORLD o'neil ΣΊΣΥΦΟΣ ǆx ﬁne"),
+            "Hello World O'Neil Σίσυφος ǅx Fine"
+        );
+        assert_eq!(capitalize("ßtraße"), "Sstraße");
+    }
 
     #[test]
     fn builds_then_short_name_then_the_key() {

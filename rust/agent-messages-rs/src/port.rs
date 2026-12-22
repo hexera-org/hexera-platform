@@ -9,8 +9,9 @@
 
 use ground_plane_rs::port::{iterate, type_name};
 use serde_json::{Value, json};
+use turn_rs::port::carry::{relone, reprs_back, unlone};
 use turn_rs::port::dicts::{dict_value, items_of, py_dict, py_type};
-use turn_rs::port::{at, at_or, is_mapping, items, lone, py_str, serialise_transcript};
+use turn_rs::port::{at, at_or, is_mapping, items, py_str, serialise_transcript};
 use vocabulary_rs::port::truthy;
 
 /// The newest turn's pictures the model is shown at most.
@@ -21,10 +22,7 @@ const PICKED_NUMBERS: &str = concat!(
     " [Their measured numbers on the delivered mesh are in the system text under ",
     "at_the_place_they_picked: \"this face\", \"here\" and \"this hole\" mean these.]",
 );
-const LONE: u32 = 0x10F800;
-const REFUSED: &str = "ValueError: a str holding U+10F800..U+10FFFF is not read by this port";
 const UNSEEN: &str = "You cannot see pictures here; the application tells the user so. A number they want applied must be typed.]";
-const SURROGATE: u32 = 0xD800;
 
 /// A dict's items, in order, with keys of any kind.
 type Pairs = Vec<(Value, Value)>;
@@ -33,82 +31,10 @@ type R<T> = Result<T, String>;
 // ------------------------------------------------------------------------------------------------
 // Python's values
 
-/// Every str of a value, dict keys too, through `f` (a dict whose keys stop being strs crosses as `$dict`).
-fn walk(v: Value, f: &dyn Fn(Value) -> R<Value>) -> R<Value> {
-    if v.is_string() || lone(&v).is_some() {
-        return f(v);
-    }
-    if let Some(pairs) = items_of(&v) {
-        let pairs = pairs
-            .into_iter()
-            .map(|(k, x)| Ok((walk(k, f)?, walk(x, f)?)));
-        return Ok(dict_value(pairs.collect::<R<_>>()?));
-    }
-    Ok(match v {
-        Value::Array(a) => Value::Array(a.into_iter().map(|x| walk(x, f)).collect::<R<_>>()?),
-        Value::Object(m) => Value::Object(
-            m.into_iter()
-                .map(|(k, x)| Ok((k, walk(x, f)?)))
-                .collect::<R<_>>()?,
-        ),
-        other => other,
-    })
-}
-
-/// A value from the bindings with each lone surrogate carried; a str holding the carried range itself is refused.
-fn unlone(v: Value) -> R<Value> {
-    let refused = |t: &str| t.chars().any(|c| u32::from(c) >= LONE);
-    walk(v, &|s| match lone(&s) {
-        Some(points) => Ok(json!(
-            points.into_iter().filter_map(carry).collect::<String>()
-        )),
-        None if s.as_str().is_some_and(refused) => Err(REFUSED.into()),
-        None => Ok(s),
-    })
-}
-
-/// A value for the bindings: each carried lone surrogate back as Python's own (`$codepoints`).
-fn relone(v: Value) -> Value {
-    let back = |s: Value| {
-        let text = s.as_str().unwrap_or_default();
-        Ok(match text.chars().any(|c| u32::from(c) >= LONE) {
-            true => json!({ "$codepoints": text.chars().map(point).collect::<Vec<_>>() }),
-            false => s,
-        })
-    };
-    walk(v.clone(), &back).unwrap_or(v)
-}
-
-/// A character's code point as Python's str holds it.
-fn point(c: char) -> u32 {
-    let n = u32::from(c);
-    if n >= LONE { n - LONE + SURROGATE } else { n }
-}
-
-/// A code point as the port carries it.
-fn carry(p: u32) -> Option<char> {
-    char::from_u32(p + u32::from((SURROGATE..0xE000).contains(&p)) * (LONE - SURROGATE))
-}
-
 /// `str(v)`: in a repr, a carried lone surrogate written as Python writes it (`\ud83d`).
 fn text(v: &Value) -> R<String> {
     let s = py_str(v)?;
-    if v.is_string() {
-        return Ok(s);
-    }
-    let fix = |piece: &str| {
-        let mut parts = piece.split("\\U");
-        let mut out = parts.next().unwrap_or_default().to_owned();
-        for part in parts {
-            let p = part.get(..8).and_then(|h| u32::from_str_radix(h, 16).ok());
-            match p.filter(|p| *p >= LONE) {
-                Some(p) => out += &format!("\\u{:04x}{}", p - LONE + SURROGATE, &part[8..]),
-                None => out += &format!("\\U{part}"),
-            }
-        }
-        out
-    };
-    Ok(s.split("\\\\").map(fix).collect::<Vec<_>>().join("\\\\"))
+    Ok(if v.is_string() { s } else { reprs_back(&s) })
 }
 
 /// `str(v or alt)`.
@@ -461,7 +387,7 @@ mod tests {
             json!([{"role": "user", "content": {"$utf16": [104, 55357]}, "faces": ["Face_1"]}]);
         let out = build_llm_messages(json!("s"), said, false).unwrap();
         assert_eq!(out[1]["content"]["$codepoints"][1], json!(55357));
-        let carried = String::from(char::from_u32(LONE).unwrap_or_default());
+        let carried = String::from(char::from_u32(turn_rs::port::carry::LONE).unwrap_or_default());
         assert_eq!(text(&json!([carried])).unwrap(), "['\\ud800']");
         assert_eq!(text(&json!(["\\U0010f800"])).unwrap(), "['\\\\U0010f800']");
     }

@@ -195,6 +195,16 @@
         "GET /api/v1/parts/{sid}/pictures/{name}.png"
       ],
       "switch": "RUST_ANYTHING_UNIT_BUILD_LEDGER_RECORD"
+    },
+    {
+      "name": "engineer-state",
+      "crate": "engineer-state-rs",
+      "path": "../engineer-state-rs",
+      "commands": [],
+      "routes": [
+        "POST /api/v1/chat/engineer/{session_id}/stop"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_ENGINEER_STATE"
     }
   ],
   "kind": "http",

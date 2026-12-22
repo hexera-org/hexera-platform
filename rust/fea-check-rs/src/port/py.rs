@@ -5,6 +5,8 @@ use std::cmp::Ordering;
 use num_bigint::BigInt;
 use num_traits::FromPrimitive;
 use serde_json::{Value, json};
+pub use turn_rs::port::carry::unlone as un;
+use turn_rs::port::carry::{out_err, point, relone as re};
 use turn_rs::port::dicts::{hashable, items_of, marker, py_type};
 use turn_rs::port::{at, equal, known_case, number, py_int, py_str};
 use vocabulary_rs::port::{str_or_empty, truthy};
@@ -285,108 +287,9 @@ pub fn shown(v: &Value) -> R<String> {
     py_str(v)
 }
 
-/// A lone surrogate U+D800+k travels inside the port as U+10F800+k (a Rust str cannot hold one), as in
-/// card-form-edit-rs; a str that holds a character of that range itself is refused, as the two could not be told apart.
-const LONE: u32 = 0x10F800;
-const SURROGATE: u32 = 0xD800; // recorded-literal: the first UTF-16 surrogate, Unicode's own constant
-
-/// A character's code point as Python's str holds it.
-fn point(c: char) -> u32 {
-    let n = u32::from(c);
-    if n >= LONE { n - LONE + SURROGATE } else { n }
-}
-
-/// A value from the bindings with its lone-surrogate strs (`$utf16`, `$codepoints`) as the port carries them.
-pub fn un(v: Value) -> R<Value> {
-    if let Some(points) = turn_rs::port::lone(&v) {
-        // a code point no char holds is a surrogate: it travels as its stand-in
-        let carry = |p: u32| {
-            let stand_in = p
-                .checked_sub(SURROGATE)
-                .filter(|k| *k < 0x800)
-                .map(|k| k + LONE);
-            char::from_u32(p).or_else(|| stand_in.and_then(char::from_u32))
-        };
-        return points
-            .into_iter()
-            .map(carry)
-            .collect::<Option<String>>()
-            .map(Value::String)
-            .ok_or_else(|| "ValueError: not a code point".into());
-    }
-    let own = |s: String| match s.chars().any(|c| u32::from(c) >= LONE) {
-        true => {
-            Err("ValueError: a str holding U+10F800..U+10FFFF is not read by this port".to_owned())
-        }
-        false => Ok(s),
-    };
-    if let Some(("$dict", _)) = marker(&v) {
-        let pairs = items_of(&v)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(k, x)| Ok((un(k)?, un(x)?)));
-        return Ok(turn_rs::port::dicts::dict_value(pairs.collect::<R<_>>()?));
-    }
-    Ok(match v {
-        Value::String(s) => Value::String(own(s)?),
-        Value::Array(a) => Value::Array(a.into_iter().map(un).collect::<R<_>>()?),
-        Value::Object(m) => Value::Object(
-            m.into_iter()
-                .map(|(k, x)| Ok((own(k)?, un(x)?)))
-                .collect::<R<_>>()?,
-        ),
-        other => other,
-    })
-}
-
 /// `un` of an optional argument (None as None).
 pub fn un_o(v: Option<Value>) -> R<Value> {
     un(v.unwrap_or_default())
-}
-
-/// A str holding a carried lone surrogate, as the bindings' `$codepoints`.
-fn lone_text(s: &str) -> Option<Value> {
-    s.chars()
-        .any(|c| u32::from(c) >= LONE)
-        .then(|| json!({ "$codepoints": s.chars().map(point).collect::<Vec<_>>() }))
-}
-
-/// A value for the bindings: each carried lone surrogate back as Python's own.
-fn re(v: Value) -> Value {
-    let lone_key = |p: &Vec<(Value, Value)>| {
-        p.iter()
-            .any(|(k, _)| k.as_str().and_then(lone_text).is_some())
-    };
-    if let Some(p) = items_of(&v).filter(lone_key) {
-        return json!({ "$dict": p.into_iter().map(|(k, x)| json!([re(k), re(x)])).collect::<Vec<_>>() });
-    }
-    match v {
-        Value::String(s) => lone_text(&s).unwrap_or(Value::String(s)),
-        Value::Array(a) => Value::Array(a.into_iter().map(re).collect()),
-        Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, re(x))).collect()),
-        other => other,
-    }
-}
-
-/// An error for the bindings: a carried lone surrogate back as Python writes it in a repr (`\ud800`), or, held in
-/// the message itself, through the bindings' `$error`.
-fn out_err(e: String) -> String {
-    let mut out = e;
-    for c in out.clone().chars().filter(|c| u32::from(*c) >= LONE) {
-        out = out.replace(
-            &format!("\\U{:08x}", u32::from(c)),
-            &format!("\\u{:04x}", point(c)),
-        );
-    }
-    match out
-        .split_once(": ")
-        .filter(|_| out.chars().any(|c| u32::from(c) >= LONE))
-    {
-        Some((kind, message)) => {
-            json!({ "$error": { "type": kind, "message": re(json!(message)) } }).to_string()
-        }
-        None => out,
-    }
 }
 
 /// An export's answer for the bindings: its value with lone surrogates back as Python's, its error as Python's.

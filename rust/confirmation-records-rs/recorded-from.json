@@ -1,0 +1,80 @@
+{
+  "unit": "src/meshpipeline/application/confirmation_records.py",
+  "files": 11,
+  "fingerprint": "3542171128340011",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/confirmation_openings.py": "af42a8edb387072dffa231b48ec89d0cf4a134feae30a2c6e4f97ed39eaea9b0",
+    "src/meshpipeline/application/confirmation_records.py": "30e7d766c125cd6d02876478f738ba144bf28cd2bc41032453f98a608828b900",
+    "src/meshpipeline/application/confirmation_words.py": "099e79a97caab526f717b504d3ff9047d91c265d9af6a66cef8e9ce9580882be",
+    "src/meshpipeline/application/geometry_declaration.py": "e39e2f9af71d8bbbdff1feced620c77151961acb0ec940804959143f6902b54d",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/geometry_fields.py": "877fdc73aa60e8d01b5c4a5951720062f5878999d540a9b26b0b28ec8752d904",
+    "src/meshpipeline/contracts/geometry_units.py": "fdd3c6b110e725b6d2f879dc7be5c69b875629874842cc202e2cef69ea1260f7",
+    "src/meshpipeline/contracts/patch_names.py": "887bf9bcc292a2dcf98c629e9cfe4f8c0cf6e4272d437ac59328a639d3b751b8",
+    "src/meshpipeline/contracts/unit_plausibility.py": "01a035419567099ebad6f9262726b835a0b51167447c42fc361da5973fadb99c"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 7765,
+  "cases_hash": "9e9eb4cd58ceb6f7",
+  "coverage": {
+    "lines": 83,
+    "reached": 83,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/confirmation_records.py",
+        "lines": 83,
+        "reached": 83,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 7765,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/confirmation_openings.py",
+    "src/meshpipeline/application/confirmation_words.py",
+    "src/meshpipeline/application/geometry_declaration.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/geometry_fields.py",
+    "src/meshpipeline/contracts/geometry_units.py",
+    "src/meshpipeline/contracts/patch_names.py",
+    "src/meshpipeline/contracts/unit_plausibility.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/confirmation-records-rs",
+      "--messages",
+      "--inputs",
+      "rust/confirmation-records-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
