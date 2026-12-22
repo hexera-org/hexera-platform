@@ -197,3 +197,44 @@ def test_the_delivered_quality_records_carry_the_gap(tmp_path):
     deliver_case(ws, case, build={"numbers": {"gap_to_cad": gap}}, report="r", floor={}, delivered="b2")
     q = json.loads((ws / "mesh_quality.json").read_text())
     assert q["gap_to_cad"] == gap and q[MARK_KEY]["numbers"]["gap_to_cad"] == gap and q["max_non_ortho"] == 40
+
+
+def test_the_distance_is_to_the_surface_beside_a_long_strip_whatever_the_triangles_round_it():
+    """A CAD kernel's flat face is a few long triangles beside a curve's many tiny ones: a point on the long one is on
+    the surface, though every centre near it is a tiny one's (22 Dec: a heat sink read 9.3 mm off for 0.13)."""
+    import numpy as np
+
+    from meshpipeline.engineer.cad_gap import distances
+    long = np.array([[[0, 0, 0], [100, 0, 0], [100, 1, 0]], [[0, 0, 0], [100, 1, 0], [0, 1, 0]]], float)
+    at = np.linspace(0, 1, 40)
+    tiny = np.array([[[5 + x, 0.5, 3], [5 + x + 0.01, 0.5, 3], [5 + x, 0.51, 3]] for x in at])
+    pts = np.array([[5.5, 0.5, 0], [5.5, 0.5, 0.25], [5.5, 0.5, 0], [101, 0.5, 0]], float)
+    assert np.allclose(distances(pts, np.concatenate([long, tiny])), [0, 0.25, 0, 1], atol=1e-9)
+
+
+def test_the_fine_copy_of_the_cad_holds_a_tiny_round_on_a_long_part(tmp_path):
+    """The fine tessellation is the kernel's, so a small hole in a long plate costs seconds and is still followed."""
+    import time
+
+    import numpy as np
+    import pytest
+    gmsh = pytest.importorskip("gmsh")
+    pytest.importorskip("OCP")
+    from meshpipeline.engineer.routes import gmsh_fea
+    gmsh.initialize(["-noenv"], readConfigFiles=False)
+    gmsh.option.setNumber("General.Terminal", 0)
+    plate = gmsh.model.occ.addBox(0, 0, 0, 1000, 50, 5)
+    hole = gmsh.model.occ.addCylinder(20, 25, -1, 0, 0, 7, 0.5)
+    gmsh.model.occ.cut([(3, plate)], [(3, hole)])
+    gmsh.model.occ.synchronize()
+    gmsh.write(str(tmp_path / "p.step"))
+    gmsh.finalize()
+    t = time.monotonic()
+    gmsh_fea._fine({"cad": str(tmp_path / "p.step"), "out": str(tmp_path)})
+    assert time.monotonic() - t < 30
+    got = np.load(tmp_path / "cad_fine.npz")
+    X = got[got.files[0]]
+    r = np.hypot(X[:, 0] - 20, X[:, 1] - 25)
+    round_ = r < 0.6
+    assert round_.sum() >= 2 * 60 and np.abs(r[round_] - 0.5).max() < 1e-6
+    assert not (tmp_path / "cad_fine.brep").exists()
