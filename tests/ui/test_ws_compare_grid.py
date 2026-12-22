@@ -1,7 +1,7 @@
-# Responsibility: The Compare window in a real browser: 2-6 builds in ONE WebGL context, cameras locked together,
+# Responsibility: The Compare window in a real browser: the ticked builds, any number, in ONE WebGL context, cameras locked together,
 #                 one shared key (v3: the long thin bar for a shape measure, 0 at the left, 1 at the right), a click on
 #                 a cell selects it and opens the panel of its details (v3 e3), and every state (nothing ticked, one, a
-#                 build that will not load, more than six). The tiles' shape ramp is the Viewer's own module.
+#                 build that will not load, more than fit on the screen). The tiles' shape ramp is the Viewer's own module.
 # Boundaries: the shipped modules under apps/console/public/static/js/workspace/compare; the registry and the API answers are stood in for.
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def _shaped(payload: dict, shape: str | None) -> dict:
 
 
 def _open(live, builds, *, fail=(), width=1440, chat=420, stacks=60, slices=120, colour_by=None, rng=None, details=None,
-          shape=None):
+          shape=None, kept_bytes=None):
     """`details`: {n: the details record} the panel's route answers (absent n: null, as a failed read). `shape`: the
     part's form (_shaped)."""
     open_stage(live, width, chat=chat)
@@ -50,12 +50,14 @@ def _open(live, builds, *, fail=(), width=1440, chat=420, stacks=60, slices=120,
       const {{ loadVtk }} = await import('/static/js/viewer/scene/vtk_load.js');
       const api = {{
         gridSurface: async (sid, n) => {{ if (FAIL.includes(n)) throw new Error('503'); return P[String(n)]; }},
-        listBuilds: async () => ({{builds: Object.keys(P).map(Number).concat(FAIL).map((n) => ({{number: n, status_words: 'Passed',
-                                    facts: {{cells: 1800000 + n * 410000}}}}))}}),
       }};
       if (D) api.buildDetails = async (sid, n, vs) => {{ (window.__dcalls = window.__dcalls || []).push([sid, n, vs]); return D[String(n)] || null; }};
-      const win = install(window.__reg, api, {{ loadVtk }});
-      window.__cw = win;
+      const picker = await import('/static/js/workspace/builds/picker.js');
+      // (the part's builds with their counts, as the frame hands them to the picker)
+      picker.setBuilds(Array.from({{length: 30}}, (_, i) => ({{number: i + 1, status: 'passed', facts: {{cells: 1800000 + (i + 1) * 410000}}}})), []);
+      window.__P = picker;
+      const win = install(window.__reg, api, {{ loadVtk{', keptBytes: ' + str(kept_bytes) if kept_bytes else ''} }});
+      window.__cw = win; window.__meshes = P;
       const el = document.getElementById('ws07-win');
       win.mount(el, {{sid: 's1'}});
       const t0 = performance.now();
@@ -83,7 +85,7 @@ def test_six_builds_render_in_one_webgl_context_under_five_seconds(live):
     assert state["same"] is True and state["lock"] == "true" and state["shared"] == "true", state
     assert state["keys"] == 1 and state["cellKeys"] == 0, state
     assert state["title"] == "Compare"
-    assert live.evaluate("document.querySelector('.ws-cmp-pick .bp-btn').textContent") == "6 builds \u25be"
+    assert live.evaluate("document.querySelectorAll('.ws-cmp .bp-btn, .ws-cmp .bp-tick').length") == 0, "the tree's ticks are the only selector"
     assert state["facts"][0].startswith("2.2 M cells · lowest "), state
     assert got["ms"] < 5000, f"six builds took {got['ms']:.0f} ms"
     # the bar's words sit inside the key and never on each other (the limit's among the round ticks)
@@ -186,20 +188,18 @@ def test_click_a_cell_selects_it_and_enter_or_the_button_opens_it(live):
     assert len(live.evaluate("window.__reg.R.opened")) == 2, "Enter with nothing selected opens nothing"
 
 
-def test_empty_one_failed_and_more_than_six(live):
+def test_nothing_finished_none_ticked_and_a_build_that_will_not_load(live):
     open_stage(live, 1440)
     live.evaluate("""(async () => {
       const { install } = await import('/static/js/workspace/compare/install.js');
-      window.__cw = install(window.__reg, {gridSurface: async () => null, listBuilds: async () => ({builds: []})}, {});
+      window.__P = await import('/static/js/workspace/builds/picker.js');
+      window.__P.setPart('s-none'); window.__P.setBuilds([], []);
+      window.__cw = install(window.__reg, {gridSurface: async () => null}, {});
       window.__cw.mount(document.getElementById('ws07-win'), {sid: 's1'});
       return true; })()""")
-    none = live.evaluate("(async () => { await window.__cw.show({builds: []}, {sid: 's1'}); return document.querySelector('.ws-cmp-empty').textContent; })()")
-    assert none == "No finished build yet. Each one appears here when it finishes."
-    # (one build alone, with its quiet line, is test_build_picker's; here its mesh cannot be read)
-    one = live.evaluate("(async () => { await window.__cw.show({builds: [4]}, {sid: 's1'}); return document.querySelector('.ws-cmp-empty').textContent; })()")
-    assert one == "None of these builds could be loaded. Open Builds and tick others."
+    line = "document.querySelector('.ws-cmp-empty').hidden ? '' : document.querySelector('.ws-cmp-empty').textContent"
+    assert live.evaluate(line) == "No finished build yet. Each one appears here when it finishes."
     assert live.evaluate("[...document.querySelectorAll('.ws-cmp-tg')].every((b) => b.hidden)") is True
-    shot(live, "compare_empty_1440")
     # one build that will not load: the others still show, the failed one says so and offers to try again
     _open(live, [2, 3, 4], fail=(3,))
     bad = live.evaluate("""(() => { const c = document.querySelector('.ws-cmp-cell[data-n="3"]');
@@ -208,10 +208,106 @@ def test_empty_one_failed_and_more_than_six(live):
     assert "is-error" in bad["cls"] and bad["text"] == "Could not be loaded." and bad["again"], bad
     assert bad["renderers"] == 2, bad
     shot(live, "compare_one_failed_1440")
-    # eight ticked: the first six, and a plain note
-    _open(live, [1, 2, 3, 4, 5, 6, 7, 8], stacks=12, slices=24)
-    many = live.evaluate("[document.querySelectorAll('.ws-cmp-cell').length, document.querySelector('.ws-cmp-note').textContent]")
-    assert many == [6, "the first 6 of 8 ticked"], many
+    # none ticked: one plain line; the camera is as it was when a build comes back
+    live.evaluate("window.__P.setTicked([]); true")
+    assert live.evaluate(line) == "Tick a build in the list to compare it."
+    assert live.evaluate("document.querySelectorAll('.ws-cmp-cell').length") == 0
+    shot(live, "compare_none_ticked_1440")
+    live.evaluate("window.__P.setTicks([4], true); true")
+    assert live.evaluate(line) == ""
+    assert live.evaluate("window.__cw._scene().drawn()") == [4]
+
+
+def test_ticking_a_build_keeps_the_camera_the_colour_and_the_other_tiles(live):
+    _open(live, [1, 2], colour_by="first_layer_mm")
+    r = live.evaluate("""(() => { const r = document.querySelector('.ws-cmp-cell').getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2]; })()""")
+    live._send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": r[0], "y": r[1], "button": "left", "clickCount": 1})
+    for k in range(1, 6):
+        live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": r[0] + 14 * k, "y": r[1] + 4 * k, "button": "left", "buttons": 1})
+    live._send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": r[0] + 70, "y": r[1] + 20, "button": "left", "clickCount": 1})
+    live.settle(0.2)
+    cam = "window.__cw._scene().camera(0).position.map((v) => +v.toFixed(4))"
+    was = live.evaluate(cam)
+    live.evaluate("window.__keep = document.querySelector('.ws-cmp-cell[data-n=\"2\"]'); window.__one = window.__cw._scene(); true")
+    _add(live, 3)
+    live.wait_for("window.__cw._scene().drawn().length === 3", what="the third build drawn")
+    live.evaluate("window.__P.setTicks([1], false); true")
+    assert live.evaluate("window.__cw._scene().drawn()") == [2, 3]
+    assert live.evaluate(cam) == was, "the camera moved when a build was ticked"
+    assert live.evaluate("window.__cw._scene() === window.__one && document.querySelector('.ws-cmp-cell[data-n=\"2\"]') === window.__keep")
+    assert live.evaluate("document.querySelector('.ws-menu--colour .ws-menu-l').textContent") == "Colour by First layer"
+    assert_clean(live, "ticking a build in Compare")
+
+
+def _add(live, n):
+    """Give the stand-in server build `n`'s mesh, then tick it."""
+    live.evaluate(f"window.__meshes[{n}] = {js(mesh_payload(stacks=20, slices=40, seed=n))}; window.__P.setTicks([{n}], true); true")
+
+
+#: every buffer the page has on the graphics card, with its size (vtk.js itself does not say)
+CARD = """(() => { const P = WebGL2RenderingContext.prototype, o = {}, at = {}, live = new Map();
+  for (const k of ['createBuffer', 'deleteBuffer', 'bindBuffer', 'bufferData']) o[k] = P[k];
+  P.createBuffer = function () { const b = o.createBuffer.call(this); live.set(b, 0); return b; };
+  P.deleteBuffer = function (b) { live.delete(b); return o.deleteBuffer.call(this, b); };
+  P.bindBuffer = function (t, b) { at[t] = b; return o.bindBuffer.call(this, t, b); };
+  P.bufferData = function (t, d, ...r) { if (at[t]) live.set(at[t], typeof d === 'number' ? d : d.byteLength); return o.bufferData.call(this, t, d, ...r); };
+  window.__card = () => [live.size, [...live.values()].reduce((s, x) => s + x, 0)]; return true; })()"""
+
+
+def test_a_mesh_let_go_gives_its_memory_on_the_card_back(live):
+    """vtk.js leaves a removed mesh's buffers on the card: every tick and every scroll would add to them."""
+    live.evaluate(CARD)
+    _open(live, [3, 5, 7, 9])
+    live.settle(0.6)
+    full = live.evaluate("window.__card()")
+    assert full[0] > 0 and full[1] > 0, full
+    for _ in range(3):
+        live.evaluate("window.__P.setTicked([3]); true")
+        live.wait_for("window.__cw._scene().drawn().length === 1", what="one mesh")
+        live.settle(0.3)
+        one = live.evaluate("window.__card()")
+        assert one[0] == full[0] / 4 and one[1] < 0.3 * full[1], (one, full)
+        live.evaluate("window.__P.setTicked([3, 5, 7, 9]); true")
+        live.wait_for("window.__cw._scene().drawn().length === 4", what="four meshes")
+        live.settle(0.6)
+        assert live.evaluate("window.__card()") == full
+    assert_clean(live, "meshes let go and taken back")
+
+
+def test_many_builds_scroll_and_only_the_ones_in_sight_are_held(live):
+    ns = list(range(1, 25))
+    live.evaluate(CARD)
+    _open(live, ns, stacks=30, slices=60, kept_bytes=2_000_000)
+    # (waited for in the page: the first draw of so many tiles can hold a busy machine past one poll's own limit)
+    live.evaluate("""(async () => { const t0 = Date.now(); const said = () => (document.querySelector('.ws-cmpk-h') || {}).textContent || '';
+      while (!said().includes('all 24 builds')) { if (Date.now() - t0 > 60000) throw new Error('not every mesh was read: ' + said());
+        await new Promise((r) => setTimeout(r, 100)); } return true; })()""", timeout=90)
+    got = live.evaluate("""(() => { const s = window.__cw._scene(), b = document.querySelector('.ws-cmp-scroll');
+      return {cells: document.querySelectorAll('.ws-cmp-cell').length, drawn: s.drawn(), held: window.__cw._held().length, scrolls: b.scrollHeight > b.clientHeight + 50,
+              facts: [...document.querySelectorAll('.ws-cmp-facts')].map((f) => f.textContent), card: window.__card(),
+              small: [...document.querySelectorAll('.ws-cmp-cell')].some((c) => c.offsetWidth < 199 || c.offsetHeight < 149)}; })()""", timeout=30)
+    assert got["cells"] == 24 and got["scrolls"] and not got["small"], got
+    assert len(got["drawn"]) <= 18 and got["drawn"][0] == 1, got["drawn"]
+    assert got["held"] < 24, "the meshes out of sight stayed in memory past the share kept"
+    assert all(" cells \u00b7 lowest " in f for f in got["facts"]), got["facts"]     # each one's worst value is known all the same
+    shot(live, "compare_many_1440")
+    # the wheel scrolls the grid (Ctrl zooms), the far ones are read again and drawn, the first let go; the camera stays
+    cam = live.evaluate("window.__cw._scene().camera(0).position")
+    r = live.evaluate("(() => { const r = document.querySelector('.ws-cmp-gl').getBoundingClientRect(); return [r.left + 80, r.top + 80]; })()")
+    for _ in range(12):
+        live._send("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": r[0], "y": r[1], "deltaX": 0, "deltaY": 900})
+    live.wait_for("window.__cw._scene().drawn().includes(24) && !window.__cw._scene().drawn().includes(1)", timeout=30, what="the last build drawn")
+    end = live.evaluate("({cam: window.__cw._scene().camera(0).position, card: window.__card(), touched: window.__cw._scene().touched()})")
+    assert end["cam"] == cam and end["touched"] is False, (cam, end)
+    assert 0 < end["card"][1] < 1.6 * got["card"][1], ("the meshes scrolled away stayed on the card", got["card"], end["card"])
+    live.settle(0.3)
+    shot(live, "compare_many_scrolled_1440")
+    live._send("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": r[0], "y": r[1], "deltaX": 0, "deltaY": -120, "modifiers": 2})
+    live.settle(0.3)
+    assert live.evaluate("window.__cw._scene().touched()") is True
+    assert live.evaluate("document.querySelectorAll('#ws07-win canvas').length") == 1
+    assert_clean(live, "24 builds compared")
 
 
 def test_shape_ramp_is_one_ramp_shared_with_the_viewer():
@@ -465,19 +561,20 @@ def test_each_part_is_framed_in_its_tile_from_its_own_bounds(live, shape, width)
     # framed, not lost in the tile: the part fills most of it one way (fitBounds' 0.9 of the view)
     assert all(t["fill"] >= 0.6 for t in at_load), at_load
     assert live.evaluate("window.__cw._scene().sameCamera()") is True, "one camera across the tiles while locked"
-    # a click selects a tile and opens the panel: every tile narrows, and every part is framed again in its new tile
+    # a click selects a tile and opens the panel: every tile changes, and every part is framed again in its new tile
     _click_cell(live, 1)
     live.wait_for("!document.querySelector('.ws-cmpp').hidden", what="the panel")
     live.settle(0.4)
     narrowed = live.evaluate(FRAMED)
-    assert narrowed[0]["tile"][2] < at_load[0]["tile"][2] - 50, "the panel should narrow the tiles"
+    assert narrowed[0]["tile"] != at_load[0]["tile"], "the panel should leave the tiles less room"
+    assert max(t["tile"][2] for t in narrowed) < max(t["tile"][2] for t in at_load) - 50, narrowed
     assert all(t["inside"] for t in narrowed), narrowed
     assert live.evaluate("window.__cw._scene().touched()") is False, "a click is not a camera move"
     out = shot(live, f"compare_framed_{shape}_{width}")
     # nothing left over between the tiles from the wider frame before the panel opened: the gap is one flat colour
     from PIL import Image
     gap = live.evaluate("""(() => { const a = document.querySelectorAll('.ws-cmp-cell')[0].getBoundingClientRect(),
-      b = document.querySelectorAll('.ws-cmp-cell')[1].getBoundingClientRect(); return [a.right + 1, a.top + 4, b.left - 1, a.bottom - 4]; })()""")
+      b = document.querySelectorAll('.ws-cmp-cell')[1].getBoundingClientRect(); return b.left > a.right ? [a.right + 1, a.top + 4, b.left - 1, a.bottom - 4] : [a.left + 4, a.bottom + 1, a.right - 4, b.top - 1]; })()""")
     px = Image.open(out).convert("RGB").crop(tuple(round(v) for v in gap)).getdata()
     assert max(max(c) for c in px) - min(min(c) for c in px) < 12, f"a part drawn in the gap between tiles: {gap}"
     # once the user turns the part, a size change never reframes it

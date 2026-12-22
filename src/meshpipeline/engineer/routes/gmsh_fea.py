@@ -636,6 +636,8 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
     own length, both read at the smallest part size. Returns the merges (for the surface stage and the naming).
     `estimate`: the plan's measured count (the session's count probe), budgeting MESH-24 (_short_plan)."""
     c = next((c for c in reversed(controls) if c.get("op") == "small_features"), None)
+    from meshpipeline.engineer.surface_cross import GROWTH_ATTRIBUTE
+    gmsh.model.setAttribute(GROWTH_ATTRIBUTE, [repr(float(sizer.growth))])      # (a spot's finer size grows at it too)
     if c is None:
         return {}
     from meshpipeline.engineer import gmsh_sizes as SIZES_NOW

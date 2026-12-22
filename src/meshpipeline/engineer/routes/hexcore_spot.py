@@ -98,24 +98,10 @@ def clusters(P: np.ndarray, near: float) -> list[tuple[np.ndarray, float]]:
 
 def _faces_at(P: np.ndarray, scene_npz: Path) -> list[tuple[str, float]]:
     """The CAD face nearest each place and how far off it is (mm)."""
-    from meshpipeline.engines.bodyfit.hexcore_block import WallDistance
+    from meshpipeline.engineer.cad_gap import nearest
     a = np.load(scene_npz)
-    X, T, F = np.asarray(a["X"], dtype=float), a["T"], a["F"]
-    tris = X[T]
-    out = []
-    lo, hi = tris.min(axis=1), tris.max(axis=1)
-    for p in P:
-        gap = np.linalg.norm(np.maximum(0.0, np.maximum(lo - p, p - hi)), axis=1)
-        best, face, done = np.inf, 0, 0
-        order = np.argsort(gap)
-        while done < len(order) and gap[order[done]] <= best:       # (no triangle further on can be nearer)
-            for k in order[done:done + 64]:
-                d = float(WallDistance(tris[[k]])(p[None])[0])
-                if d < best:
-                    best, face = d, int(F[k])
-            done += 64
-        out.append((f"F{face}", best))
-    return out
+    off, tri = nearest(np.asarray(P, dtype=float), np.asarray(a["X"], dtype=float)[a["T"]])
+    return [(f"F{int(a['F'][k])}", float(d)) for d, k in zip(off, tri, strict=True)]
 
 
 def sample(n: int, most: int) -> list[int]:
@@ -391,9 +377,11 @@ def fix_rows(controls: list[dict[str, Any]], record: dict[str, Any]) -> list[dic
             low = int((r or {}).get("lower_already") or 0)
             note = ("no column of layers stands there: nothing changed" if not r or not r["columns"] + low else
                     f"all {low} layer columns there were that low already: nothing changed" if not r["columns"] else
-                    f"{r['columns']} of {r['of']} layer columns set, {r['tapered']} beside them tapered, "
-                    f"{r['bare_now']} with no layers now" + (f", {low} there were lower already" if low else "")
-                    + "; every other column as it was")
+                    f"{r['columns']} of {r['of']} layer columns set"
+                    + (f", {r['tapered']} beside them tapered" if r["tapered"] else "")
+                    + (f", {r['bare_now']} with no layers now" if r["bare_now"] else "") + (f", {low} there were lower already" if low else "")
+                    + ("; gmsh's own extrusion cannot leave layers out at a place, so all the layers were built column by "
+                       "column" if r.get("by_columns") else "; every other column as it was"))
             done = bool(r and r["columns"])
         elif how == "finer_cells":
             note, done = f"cells of {float(c['size_mm']):g} mm round the place; the cubes were cut again", True

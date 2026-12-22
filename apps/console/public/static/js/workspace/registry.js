@@ -42,7 +42,7 @@ export function openWindow(id, args = {}) {
 }
 
 /** THE ONE WAY A USER OPENS ONE BUILD'S MESH (brief item 1: a Compare tile, a build picker row, a card's picture): the
- *  Viewer tab shown, build `n`'s own mesh loaded in it and `n` ticked in the build picker. A build still building does
+ *  Viewer tab shown, build `n`'s own mesh loaded in it. A build still building does
  *  not open (no mid-run mesh). args: anything the Viewer's show takes (colour_by, outputs) and chip: true to put
  *  "About #n" above the chat box. Resolves to whether it opened. */
 export function openInViewer(n, args = {}) {

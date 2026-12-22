@@ -1900,7 +1900,7 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
             # PLAN-cfd-901: every face's cells grow from its curves' cells at the edge rate, never a jump
             e_ids.append(ES.grade_field(gmsh, h=h, floor=hmin))
             if not kept_on:
-                e_ids += WS.before(gmsh, spec.get(WS.FIXES) or [], rec)
+                e_ids += WS.before(gmsh, spec.get(WS.FIXES) or [], rec, float(spec.get("growth_rate") or P.GROWTH_RATE))
             ES.set_background(gmsh, e_ids)
             if kept_on:
                 if WS.restore(gmsh, ws):
@@ -1953,7 +1953,8 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
             ES.clear_fields(gmsh)
         if shared_log:
             rec["edges"]["shared_edge_retries"] = shared_log
-        fixes = [dict(f) for f in spec.get(WS.FIXES) or []]
+        fixes = [{**f, "growth_rate": float(spec.get("growth_rate") or P.GROWTH_RATE)}
+                 for f in spec.get(WS.FIXES) or []]
         if rec.get("resumed"):
             _fix_faces(gmsh, fixes, rec)        # (the build before stopped here: its last fix first, then the checks)
             bare_left = _still_bare(gmsh, spec)
@@ -2782,10 +2783,23 @@ def _collapse(ws: Path, Xn: np.ndarray, sc: np.ndarray, rec: dict) -> np.ndarray
         c = json.loads((ws / COLLAPSE_FILE).read_text())
     except (OSError, ValueError):
         return sc
+    from scipy.spatial import cKDTree
+    if c.get("fixes"):                  # (the engineer's own: each place its reach and its height)
+        sc, tree = sc.copy(), cKDTree(Xn)
+        rec["spot_layers"] = []
+        for f in c["fixes"]:
+            to = np.full(len(Xn), np.inf)
+            for x, y, z, r, share in f["places_mm"]:
+                near = tree.query_ball_point([x, y, z], r) or [int(tree.query([x, y, z])[1])]
+                to[near] = np.minimum(to[near], share)
+            hit = np.isfinite(to) & (sc > to)
+            rec["spot_layers"].append({"id": f.get("id"), "columns": int(hit.sum()), "of": len(Xn), "bare_now": 0,
+                                       "tapered": 0, "lower_already": int((np.isfinite(to) & ~hit).sum())})
+            sc[hit] = to[hit]
+        return sc
     pts = np.asarray(c.get("points_m") or [], dtype=float).reshape(-1, 3) * MM
     if not len(pts):
         return sc
-    from scipy.spatial import cKDTree
     d, _ = cKDTree(pts).query(Xn, k=1)
     near = d < float(c.get("radius_m") or 0.0) * MM
     sc = sc.copy()
@@ -3936,6 +3950,7 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
                       "not run on a body on the ground")
         return FAILED
     from meshpipeline.engines.bodyfit import spot_fill as SF
+    again = bool(tries)
     if SF.driven(spec):
         tries = max(tries, HXT_RETRIES)         # (no column is lowered by itself: the engineer is told the place)
     if stack is None:
@@ -3944,9 +3959,9 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
         if route in P_ROUTES:
             note_stage(ws, "layers", "adding wall layers")
         stack = layered_wall(ws, spec, rec) if route in P_ROUTES else None
-    # THE FILL, for the live line (engines/mesher_stage): by cubes when the hex core fills it; a fill again when the
-    # layers were lowered where gmsh stopped
-    note_stage(ws, "fill_again" if tries else ("cubes" if HEXCORE[0] else "cells"), route)
+    # THE FILL, for the live line (engines/mesher_stage; the cubes said their own: hexcore_block.build_core); a fill
+    # again when the layers were lowered where gmsh stopped
+    note_stage(ws, "fill_again" if again else "cells", route)
     _give_back_memory()
     rec["fill_threads"] = _volume_threads(spec)
     rec["fill_threads_rule"] = RULE_FILL_THREADS

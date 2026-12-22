@@ -20,8 +20,8 @@ import numpy as np
 MAX_ROUNDS = 5
 #: the size asked at a crossing, as a share of the longest edge of the triangles that cross there
 SHRINK = 0.5
-#: how fast the size may grow away from a spot (per unit of distance), the usual volume growth of the route's fields
-GROWTH = 0.3
+#: the model attribute the route leaves its own growth in (a ratio from one cell to the next)
+GROWTH_ATTRIBUTE = "Build growth"
 #: a spot's finer size is never asked under this share of the part's diagonal: two faces that still cross there cross
 #: in the CAD (or touch), and a finer mesh only costs
 FLOOR_SHARE = 1e-5
@@ -318,12 +318,22 @@ def _area(P: np.ndarray) -> np.ndarray:
     return 0.5 * np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
 
 
+def growth_rate(gmsh) -> float:
+    """How much sizes grow a unit of distance away from a spot: the growth this build's own sizes have."""
+    from meshpipeline.engineer.gmsh_sizes import DEFAULT_GROWTH
+    try:
+        said = gmsh.model.getAttribute(GROWTH_ATTRIBUTE)
+    except Exception:  # noqa: BLE001 - this route left none
+        said = []
+    return max(float(said[0]) if len(said) else DEFAULT_GROWTH, 1.0 + 1e-2) - 1.0
+
+
 class Spots:
     """The finer sizes asked at the crossings, as gmsh's own Ball fields under the size field the route set: each spot
-    its size inside a ball, growing away from it at GROWTH."""
+    its size inside a ball, growing away from it at the build's own `rate`."""
 
-    def __init__(self, floor: float) -> None:
-        self.floor = floor
+    def __init__(self, floor: float, rate: float) -> None:
+        self.floor, self.rate = floor, rate
         self.at = np.zeros((0, 3))
         self.h = np.zeros(0)
         self.r = np.zeros(0)
@@ -372,7 +382,7 @@ class Spots:
             for f, h in walls.size.items():
                 size[own == f] = h
         for c, r, h in self.balls():
-            size = np.minimum(size, h + GROWTH * np.maximum(np.linalg.norm(at - c, axis=1) - r, 0.0))
+            size = np.minimum(size, h + self.rate * np.maximum(np.linalg.norm(at - c, axis=1) - r, 0.0))
         return size
 
     def stale(self, gmsh, X: np.ndarray, T: np.ndarray, own: np.ndarray, walls: Walls,
@@ -413,7 +423,7 @@ class Spots:
         for c, r, h in self.balls():
             i = f.add("Ball")
             for name, value in (("XCenter", c[0]), ("YCenter", c[1]), ("ZCenter", c[2]), ("Radius", r),
-                                ("VIn", h / factor), ("VOut", far), ("Thickness", (far - h) / GROWTH)):
+                                ("VIn", h / factor), ("VOut", far), ("Thickness", (far - h) / self.rate)):
                 f.setNumber(i, name, float(value))
             ids.append(i)
         top = f.add("Min")
@@ -490,7 +500,7 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True, undo: Any = 
         got = find(gmsh, leave)
     x = gmsh.model.getBoundingBox(-1, -1)
     diag = float(np.linalg.norm(np.subtract(x[3:], x[:3]))) or 1.0
-    spots, walls = Spots(FLOOR_SHARE * diag), Walls(FLOOR_SHARE * diag)
+    spots, walls = Spots(FLOOR_SHARE * diag, growth_rate(gmsh)), Walls(FLOOR_SHARE * diag)
 
     def finer_sizes() -> bool:
         """The next round's sizes, from the crossings now; False when nothing finer is left to ask."""

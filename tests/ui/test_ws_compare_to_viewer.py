@@ -1,8 +1,7 @@
 # Responsibility: Verify brief item 1 (Compare -> Viewer, V2 21 Dec) on the demo part (?mock=1) in a real browser: a
 #                 click on a Compare tile SELECTS that mesh and stays in Compare; Enter or "Open in Viewer" then opens it,
 #                 and a build picker row opens its build at once - each through the registry's one way (openInViewer):
-#                 the Viewer tab shown, that build's own mesh asked for and drawn, the build ticked and shown in the
-#                 picker. A build still building opens nothing (no mid-run mesh). The panel's data route answers too.
+#                 the Viewer tab shown, that build's own mesh asked for and drawn, and the ticks left as they are. A build still building opens nothing (no mid-run mesh). The panel's data route answers too.
 #                 v3 (e3_compare_selected): the selected tile wears the crimson mark, the panel on the right says what
 #                 the mock's details record says (and nothing it does not), and Open in Viewer sits in that panel.
 # Boundaries: the page is the shipped one; ?mock=1 (the shipped mock layer) stands in for the server, and its
@@ -135,34 +134,16 @@ def test_the_panels_data_for_the_selected_mesh(page, base_url):
     assert any(c.endswith(f"/builds/{pick}/details") for c in page.evaluate("globalThis.__wsMock.calls"))
 
 
-def test_a_picker_row_in_compare_opens_an_unticked_build_ticked_in_the_viewer(page, base_url):
-    tiles = _compare(page, base_url)
-    # a finished single build that is not a tile now: untick it first, so its tick comes from the open
-    target = page.evaluate(f"""(async () => {{
-      const P = await import('/static/js/workspace/builds/picker.js');
-      const g = P.groups().find((g) => g.kind === 'single' && ['Done'].includes(g.status) && !{tiles}.includes(g.meshes[0].n))
-        || P.groups().find((g) => g.kind === 'single' && g.status === 'Done');
-      const n = g.meshes[0].n;
-      P.setTicks([n], false);
-      return n;
-    }})()""")
-    assert target not in page.evaluate("globalThis._wsdbg.frameContext().ticked")
-    page.evaluate("document.querySelector('.ws-cmp-pick .bp-btn').click(); true")
-    page.wait_for("!!document.querySelector('.bp-pop:not([hidden]) .bp-build')", what="Compare's build list")
-    name = f".bp-pop:not([hidden]) .bp-build[data-key=\"b:{target}\"] .bp-name"
-    assert page.evaluate(f"document.querySelector('{name}').title") == "Open in Viewer"
-    _shot(page, "3_compare_picker_open")
-    page.evaluate("globalThis.__wsMock.calls.length = 0; true")
-    page.evaluate(f"document.querySelector('{name}').click(); true")
-    got = _wait_viewer(page, target, f"#{target} in the Viewer from Compare's list")
-    assert got["surfaces"] == [target], got
-    assert target in got["ticked"] and got["shownRows"] == [target], got
-    tick = page.evaluate(f"document.querySelector('#workbench > .viewer:not([hidden]) .v-bar .ws-builds-list "
-                         f".bp-build[data-key=\"b:{target}\"] .bp-tick').getAttribute('aria-checked')")
-    assert tick == "true"
-    page.settle(0.8)
-    _shot(page, "4_viewer_after_picker_row")
-    assert_clean(page, "a Compare list row opened in the Viewer")
+def test_opening_a_mesh_in_the_viewer_leaves_the_ticks_as_they_are(page, base_url):
+    tiles, pick = _select(page, base_url)
+    page.evaluate(f"""(async () => {{ const P = await import('/static/js/workspace/builds/picker.js');
+      P.setTicks([{tiles[0]}], false); return true; }})()""")
+    want = page.evaluate("globalThis._wsdbg.frameContext().ticked")
+    assert tiles[0] not in want
+    page.evaluate(f"globalThis.__hexeraWorkspace.openInViewer({tiles[0]}); true")
+    got = _wait_viewer(page, tiles[0], f"#{tiles[0]} in the Viewer")
+    assert got["ticked"] == want and got["shownRows"] == [tiles[0]], got
+    assert_clean(page, "an unticked build opened in the Viewer")
 
 
 def test_the_viewer_header_row_of_another_build_loads_that_builds_mesh(page, base_url):
@@ -192,14 +173,14 @@ def test_a_build_still_building_opens_nothing(page, base_url):
     assert running, "the demo part has a build still building"
     key, n = running
     before = page.evaluate(STATE)
-    page.evaluate("globalThis.__wsMock.calls.length = 0; document.querySelector('.ws-cmp-pick .bp-btn').click(); true")
-    page.wait_for("!!document.querySelector('.bp-pop:not([hidden]) .bp-build')", what="Compare's build list")
-    page.evaluate(f"""(() => {{ const f = document.querySelector('.bp-pop:not([hidden]) .bp-fold[data-fold="{key}"]');
-      if (f && f.getAttribute('aria-expanded') !== 'true') f.click(); return true; }})()""")
-    row = f".bp-pop:not([hidden]) .bp-row[data-n=\"{n}\"] .bp-name"
+    page.evaluate("globalThis.__wsMock.calls.length = 0; true")
+    page.evaluate(f"""(() => {{ const f = document.querySelector('.ws-cmp .wpl-folder[data-fold="{key}"]');
+      if (f && f.getAttribute('aria-expanded') !== 'true') f.querySelector('.wpl-chev').click(); return true; }})()""")
+    row = f".ws-cmp .wpl-mesh[data-mesh=\"{n}\"]"
     page.wait_for(f"!!document.querySelector('{row}')", what=f"#{n}'s row")
-    assert page.evaluate(f"document.querySelector('{row}').hasAttribute('title')") is False, "a running row says it opens"
-    _shot(page, "5_compare_picker_running_row")
+    assert page.evaluate(f"(() => {{ const r = document.querySelector('{row}'); return [r.getAttribute('aria-disabled'), r.getAttribute('aria-checked'), r.title]; }})()") \
+        == ["true", "false", "Still building, no mesh yet"]
+    _shot(page, "5_compare_tree_running_row")
     page.evaluate(f"document.querySelector('{row}').click(); true")
     page.settle(1.0)
     after = page.evaluate(STATE)
@@ -300,20 +281,22 @@ def test_v3_the_panel_shows_opus_only_for_the_build_it_reviewed(page, base_url):
 
 @pytest.mark.parametrize("w,h", [(1440, 900), (1920, 1080)])
 def test_v3_screens_with_a_mesh_selected(page, base_url, w, h):
-    tiles = _compare(page, base_url)
+    _compare(page, base_url)
     page._send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
     page.settle(1.0)
+    page.evaluate("document.querySelector('.ws-cmp-cell[data-n=\"14\"]').scrollIntoView({block: 'center'}); true")
+    page.settle(0.5)
     page.click(*_tile(page, 14))
     _panel_for(page, 14)
     page.settle(1.0)
     # nothing spills: the header, the tiles, the bar and the panel all inside the window, the bar under the tiles
     got = page.evaluate("""(() => { const w = document.querySelector('.ws-cmp').getBoundingClientRect();
-      const out = [...document.querySelectorAll('.ws-cmp-h > *:not([hidden]), .ws-cmp-cell, .ws-cmpk, .ws-cmpp, .ws-cmpp-foot > *')]
+      const out = [...document.querySelectorAll('.ws-cmp-h > *:not([hidden]), .ws-cmp-scroll, .ws-cmp-cell[data-selected], .ws-cmpk, .ws-cmpp, .ws-cmpp-foot > *')]
         .filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < w.left - 1 || r.right > w.right + 1 || r.bottom > w.bottom + 1); })
         .map((e) => e.className);
-      const last = [...document.querySelectorAll('.ws-cmp-cell')].pop().getBoundingClientRect(), bar = document.querySelector('.ws-cmpk-bar').getBoundingClientRect();
-      const h = document.querySelector('.ws-cmp-h').getBoundingClientRect(), c = document.querySelector('.ws-cmp-cell').getBoundingClientRect();
-      return {out, under: bar.top > last.bottom, header: c.top >= h.bottom - 1,
+      const last = document.querySelector('.ws-cmp-scroll').getBoundingClientRect(), bar = document.querySelector('.ws-cmpk-bar').getBoundingClientRect();
+      const h = document.querySelector('.ws-cmp-h').getBoundingClientRect(), c = document.querySelector('.ws-cmp-scroll').getBoundingClientRect();
+      return {out, under: bar.top >= last.bottom, header: c.top >= h.bottom - 1,
               panel: getComputedStyle(document.querySelector('.ws-cmpp')).backgroundColor}; })()""")
     assert got == {"out": [], "under": True, "header": True, "panel": "rgb(17, 17, 16)"}, got
     # THE HEADER IS ONE ROW (e3): every item on the title's line, in sentence case, the measure's name the one to give way
@@ -321,24 +304,26 @@ def test_v3_screens_with_a_mesh_selected(page, base_url, w, h):
       const items = [...h.children].filter((e) => !e.hidden && e.getBoundingClientRect().width > 0);
       const mid = (r) => r.top + r.height / 2;
       return { one: items.every((e) => Math.abs(mid(e.getBoundingClientRect()) - mid(t)) < 4), height: Math.round(h.getBoundingClientRect().height),
-               title: document.querySelector('.ws-cmp-t').textContent, pick: document.querySelector('.ws-cmp-pick .bp-btn').textContent,
+               title: document.querySelector('.ws-cmp-t').textContent,
                colour: document.querySelector('.ws-cmp-colour .ws-menu-l').textContent,
                caps: getComputedStyle(document.querySelector('.ws-cmp-colour .ws-menu-b')).textTransform }; })()""")
     assert row["one"] and row["height"] < 60, row   # one row (a second would be ~85 px)
-    assert row["title"] == "Compare" and row["pick"] == f"{len(tiles)} builds \u25be", row
+    assert row["title"] == "Compare", row
     assert row["colour"].startswith("Colour by ") and row["caps"] == "none", row
     # every wing framed inside its narrowed tile (the click that selected one is not a camera move)
     framed = page.evaluate("""(async () => { const reg = await import('/static/js/workspace/registry.js');
       const s = reg.windowSpec('compare')._scene();
-      return [...document.querySelectorAll('.ws-cmp-cell')].map((c, i) => { const t = c.querySelector('.ws-cmp-view').getBoundingClientRect(), b = s.partBox(i);
+      return s.drawn().map((d, i) => { const n = d.n ?? d; const t = document.querySelector(`.ws-cmp-cell[data-n="${n}"] .ws-cmp-view`).getBoundingClientRect(), b = s.partBox(i);
         return b.left >= t.left + t.width * 0.02 && b.right <= t.right - t.width * 0.02 && b.top >= t.top && b.bottom <= t.bottom; }); })()""")
     assert all(framed), framed
     out = _shot(page, f"v3_compare_selected_{w}x{h}")
     # nothing left over between the tiles from the wider frame before the panel opened: every gap is one flat colour
     from PIL import Image
     im = Image.open(out).convert("RGB")
-    gaps = page.evaluate("""(() => { const c = [...document.querySelectorAll('.ws-cmp-cell')].map((e) => e.getBoundingClientRect());
-      return c.slice(1).filter((b, i) => Math.abs(b.top - c[i].top) < 2).map((b, i) => [c[c.indexOf(b) - 1].right + 1, b.top + 4, b.left - 1, b.bottom - 4]); })()""")
+    gaps = page.evaluate("""(() => { const w = document.querySelector('.ws-cmp-scroll').getBoundingClientRect();
+      const c = [...document.querySelectorAll('.ws-cmp-cell')].map((e) => e.getBoundingClientRect()).filter((r) => r.top >= w.top && r.bottom <= w.bottom);
+      return c.slice(1).map((b, i) => (Math.abs(b.top - c[i].top) < 2 ? [c[i].right + 1, b.top + 4, b.left - 1, b.bottom - 4]
+        : b.top > c[i].bottom ? [Math.max(b.left, c[i].left) + 4, c[i].bottom + 1, Math.min(b.right, c[i].right) - 4, b.top - 1] : null)).filter((g) => g && g[2] > g[0] && g[3] > g[1]); })()""")
     assert gaps, "no gap between tiles found"
     for g in gaps:
         px = im.crop(tuple(round(v) for v in g)).getdata()

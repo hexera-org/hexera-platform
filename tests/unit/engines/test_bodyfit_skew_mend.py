@@ -312,24 +312,13 @@ def test_runner_check_leaves_a_broken_or_clean_mesh_alone(tmp_path, monkeypatch)
     assert R._check_mended(tmp_path, bashrc="x")[1] == {}
 
 
-def test_gate_runs_the_mend_only_on_few_faces_just_past_the_line():
-    assert SM.gate(4, 4.2) == "" and SM.gate(SM.GATE_FACES, SM.GATE_WORST) == "" and SM.gate(3, None) == ""
-    assert "more than" in SM.gate(SM.GATE_FACES + 1, 4.1)
-    assert "worst skewness" in SM.gate(3, 4.95)
-
-
-def test_runner_check_skips_a_mesh_far_past_the_line_and_says_nothing(tmp_path, monkeypatch):
+def test_a_mesh_far_past_the_line_is_mended_too(tmp_path, monkeypatch):
+    # (a small fan, 22 Dec: 138 faces up to 4.88 were left as built past a fixed 4.6; the mend squares every one)
     from meshpipeline.engines.bodyfit import runner as R
     bad = _runner_case(tmp_path, monkeypatch)
-    orig = (tmp_path / "constant" / "polyMesh" / "points").read_text()
-    calls = []
-
-    def check(ws, bashrc):
-        calls.append(1)
-        return {"mesh_ok": False, "failed_checks": 1, "skew_faces": len(bad), "max_skewness": 6.25, "fatal": []}
-    monkeypatch.setattr(R, "_check", check)
-    monkeypatch.setattr(SM, "mend", lambda *a, **k: (_ for _ in ()).throw(AssertionError("mend ran")))
+    found = iter([{"mesh_ok": False, "failed_checks": 1, "skew_faces": len(bad), "max_skewness": 6.25, "fatal": []},
+                  {"mesh_ok": True, "failed_checks": 0, "skew_faces": 0, "max_skewness": 3.9, "fatal": []}])
+    monkeypatch.setattr(R, "_check", lambda ws, bashrc: next(found))
+    monkeypatch.setattr(SM, "mend", lambda ws: {"changed": True, "faces_mended": len(bad)})
     q, rec = R._check_mended(tmp_path, bashrc="x")
-    assert len(calls) == 1 and rec["skipped"] and rec["changed"] is False
-    assert (tmp_path / "constant" / "polyMesh" / "points").read_text() == orig
-    assert R._skew_words([rec]) == ""
+    assert q["mesh_ok"] and rec["max_skewness_before"] == 6.25 and rec["skew_faces_after"] == 0

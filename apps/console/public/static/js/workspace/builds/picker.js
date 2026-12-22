@@ -1,11 +1,11 @@
 // Responsibility: THE ONE BUILD PICKER (Areen, 21 Dec; wave 8 lead decisions 1 and 2): a part's builds grouped the way
 //                 they were made - Build 1, 2, 3 in start order, each a single mesh, a family or a mesh study, a family's
 //                 or study's meshes inside it (the server's slot name - Coarse / Medium / Fine - or "Mesh k"), a rebuild on its slot's row with
-//                 its replaced tries folded under it - drawn as the same plain list in the Pipeline and Viewer headers
-//                 (a dropdown), the Builds list (inline) and the Compare tab (a dropdown). Its tick boxes are ONE
-//                 shared state: every finished mesh is ticked unless the user unticked it (the newest MAX_CELLS when
-//                 there are more), kept per part.
-// Owns: the grouping (groupBuilds), the ticks (effectiveTicks and the part's store), the list's DOM (renderList) and the
+//                 its replaced tries folded under it - drawn as a plain list in the Viewer's header (a dropdown) and the
+//                 Builds list (inline). It holds THE TICKS: the builds Compare and Plot draw, one choice for both, made
+//                 in the tree of builds (builds/tree.js) or by a view Opus opens, kept per part. Every finished mesh is
+//                 ticked, new ones as they finish, until somebody chooses.
+// Owns: the grouping (groupBuilds), the ticks (tickedOf and the part's store), the list's DOM (renderList) and the
 //       dropdown (mountPicker).
 // Boundaries: no network. The rows and studies come in through setBuilds (the workspace frame reads them); a click
 //             goes out through the caller's onShow(ledger number). A ledger row keeps its own number (the chat's
@@ -14,8 +14,6 @@
 import { esc } from "../../core/format.js";
 import { WITH_MESH, statusWord } from "../frame/format.js";
 
-/** The most meshes Compare draws at once (compare/window.js reads it from here). */
-export const MAX_CELLS = 6;
 const KIND_WORDS = { single: "Single mesh", family: "Family", study: "Mesh study" };
 
 const cap = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
@@ -179,16 +177,23 @@ export function finishedMeshes(groups) {
   return (groups || []).flatMap((g) => g.meshes).filter((m) => delivered(m.row)).map((m) => m.n).sort((a, b) => a - b);
 }
 
-/** THE TICKS: the newest `max` finished meshes the user did not untick, plus every mesh the user ticked. */
-export function effectiveTicks(groups, on = new Set(), off = new Set(), max = MAX_CELLS) {
-  const auto = finishedMeshes(groups).slice(-max).filter((n) => !off.has(n));
-  const all = new Set((groups || []).flatMap((g) => g.meshes.map((m) => m.n)));
-  return new Set([...auto, ...[...on].filter((n) => all.has(n))]);
+/** THE TICKS: the finished meshes that are chosen, all of them when nobody has chosen (`chosen` null). A try that a
+ *  rebuild replaced stands for its slot: the mesh that is there now is the one ticked. */
+export function tickedOf(groups, chosen = null) {
+  const done = finishedMeshes(groups);
+  if (!chosen) return done;
+  const now = new Set([...chosen].map((n) => slotNow(groups, n)));
+  return done.filter((n) => now.has(n));
+}
+/* the mesh now in the slot of ledger row `n` (itself, unless a rebuild replaced it) */
+function slotNow(groups, n) {
+  const at = findRow(groups, Number(n));
+  return at ? at.mesh.n : Number(n);
 }
 
 /* ---------------------------------------------------------------- the part's one shared state */
 
-const S = { sid: null, rows: [], studies: [], groups: [], on: new Set(), off: new Set(), seen: null, subs: new Set() };
+const S = { sid: null, rows: [], studies: [], groups: [], chosen: null, seen: null, subs: new Set() };
 const KEY = (sid) => `hexera.picks.${sid}`;
 
 function emit(what, n) { for (const fn of [...S.subs]) { try { fn(what, n); } catch (e) { console.warn("build picker", e); } } }
@@ -196,10 +201,10 @@ function emit(what, n) { for (const fn of [...S.subs]) { try { fn(what, n); } ca
 /** A new part: its kept ticks are read; nothing is known of its builds yet. */
 export function setPart(sid) {
   if (sid === S.sid) return;
-  Object.assign(S, { sid, rows: [], studies: [], groups: [], on: new Set(), off: new Set(), seen: null });
+  Object.assign(S, { sid, rows: [], studies: [], groups: [], chosen: null, seen: null });
   try {
-    const kept = JSON.parse(localStorage.getItem(KEY(sid)) || "{}") || {};
-    S.on = new Set((kept.on || []).map(Number)); S.off = new Set((kept.off || []).map(Number));
+    const kept = JSON.parse(localStorage.getItem(KEY(sid)) || "null");
+    if (kept && Array.isArray(kept.chosen)) S.chosen = new Set(kept.chosen.map(Number));
   } catch { /* none kept */ }
   emit("builds");
 }
@@ -221,18 +226,28 @@ export function setBuilds(rows, studies = S.studies) {
 
 export const groups = () => S.groups;
 export const rows = () => S.rows;
-/** The ticked ledger numbers, ascending. */
-export function ticked() { return [...effectiveTicks(S.groups, S.on, S.off)].sort((a, b) => a - b); }
-/** The ticked meshes that finished: what Compare shows. */
-export function tickedFinished() { const t = new Set(ticked()); return finishedMeshes(S.groups).filter((n) => t.has(n)); }
+/** The ticked meshes' ledger numbers, ascending: what Compare and Plot draw. */
+export function ticked() { return tickedOf(S.groups, S.chosen); }
 
-/** Tick or untick ledger rows (a build's row ticks all its meshes). Kept per part. */
-export function setTicks(numbers, on) {
-  for (const n of numbers) {
-    if (on) { S.on.add(n); S.off.delete(n); } else { S.off.add(n); S.on.delete(n); }
-  }
-  try { if (S.sid) localStorage.setItem(KEY(S.sid), JSON.stringify({ on: [...S.on], off: [...S.off] })); } catch { /* not kept */ }
+/** Tick exactly these ledger rows (a view Opus opens names its builds). Every finished mesh ticked is nobody's choice:
+ *  the next one to finish arrives ticked too. Kept per part. */
+export function setTicked(numbers) {
+  const want = new Set([...numbers].map((n) => slotNow(S.groups, n)));
+  const done = finishedMeshes(S.groups), all = done.length > 0 && done.every((n) => want.has(n));
+  const next = all ? null : want, was = S.chosen;
+  S.chosen = next;
+  if ((!next && !was) || (next && was && next.size === was.size && [...next].every((n) => was.has(n)))) return;
+  try {
+    if (S.sid && next) localStorage.setItem(KEY(S.sid), JSON.stringify({ chosen: [...next] }));
+    else if (S.sid) localStorage.removeItem(KEY(S.sid));
+  } catch { /* not kept */ }
   emit("ticks");
+}
+/** Tick or untick ledger rows, the others left as they are. */
+export function setTicks(numbers, on) {
+  const now = new Set(S.chosen ? [...S.chosen].map((n) => slotNow(S.groups, n)) : finishedMeshes(S.groups));
+  for (const n of numbers) { if (on) now.add(slotNow(S.groups, n)); else now.delete(slotNow(S.groups, n)); }
+  setTicked(now);
 }
 
 /** fn(what, n): "builds" (the rows changed), "ticks", "started" (n: the build that just started). Returns the off. */
@@ -240,26 +255,18 @@ export function subscribe(fn) { S.subs.add(fn); return () => S.subs.delete(fn); 
 
 /* ---------------------------------------------------------------- the list */
 
-function tickHtml(state, nums, label) {
-  return `<span class="bp-tick" role="checkbox" tabindex="0" aria-checked="${state}" aria-label="${esc(label)}"`
-    + ` data-ticks="${nums.join(",")}"></span>`;
-}
-
-/** The list's HTML. `o`: {groups, ticked:Set, shown (ledger n), open:Set (group keys opened), nameTitle (the words a
+/** The list's HTML. `o`: {groups, shown (ledger n), open:Set (group keys opened), nameTitle (the words a
  *  name says on hover when a click opens it in the Viewer: on every row but one still building, which opens nothing)}. */
 export function listHtml(o) {
-  const t = o.ticked || new Set(), open = o.open || new Set();
+  const open = o.open || new Set();
   const tip = (row) => (o.nameTitle && row && row.status !== "building" ? ` title="${esc(o.nameTitle)}"` : "");
   if (!(o.groups || []).length) return `<p class="bp-none">No builds yet.</p>`;
   const rowsHtml = [];
   for (const g of o.groups) {
-    const nums = g.meshes.map((m) => m.n), on = nums.filter((n) => t.has(n)).length;
-    const state = on === 0 ? "false" : on === nums.length ? "true" : "mixed";
     const many = g.kind !== "single";
     const isOpen = many && (open.has(g.key) || g.meshes.some((m) => m.n === o.shown || m.earlier.some((e) => e.n === o.shown)));
     const shown = !many && g.meshes[0].n === o.shown;
     rowsHtml.push(`<div class="bp-row bp-build${shown ? " is-shown" : ""}" data-key="${esc(g.key)}" data-n="${g.newest}">`
-      + tickHtml(state, nums, `Tick Build ${g.k}`)
       + `<button type="button" class="bp-name" data-show="${many ? g.meshes[g.meshes.length - 1].n : g.meshes[0].n}"`
       + (many && g.study ? ` data-group="${esc(g.study)}"` : "")
       + `${tip((many ? g.meshes[g.meshes.length - 1] : g.meshes[0]).row)}>Build ${g.k}</button>`
@@ -270,7 +277,6 @@ export function listHtml(o) {
     if (!isOpen) continue;
     for (const m of g.meshes) {
       rowsHtml.push(`<div class="bp-row bp-mesh${m.n === o.shown ? " is-shown" : ""}" data-n="${m.n}">`
-        + tickHtml(t.has(m.n) ? "true" : "false", [m.n], `Tick Build ${g.k} ${m.name}`)
         + `<button type="button" class="bp-name" data-show="${m.n}"${tip(m.row)}>${esc(m.name)}</button><span class="bp-kind"></span>`
         + `<span class="bp-status">${esc(m.status)}</span><span class="bp-count">${esc(m.count)}</span></div>`);
       if (!m.earlier.length) continue;
@@ -279,7 +285,7 @@ export function listHtml(o) {
         + ` aria-expanded="${tryOpen}">${tryOpen ? "\u25BE" : "\u25B8"} ${m.earlier.length === 1 ? "1 earlier try" : `${m.earlier.length} earlier tries`}</button></div>`);
       if (tryOpen) {
         for (const e of m.earlier) {
-          rowsHtml.push(`<div class="bp-row bp-try${e.n === o.shown ? " is-shown" : ""}" data-n="${e.n}"><span></span>`
+          rowsHtml.push(`<div class="bp-row bp-try${e.n === o.shown ? " is-shown" : ""}" data-n="${e.n}">`
             + `<button type="button" class="bp-name bp-try-name" data-show="${e.n}"${tip(e.row)}>${esc(e.words)}</button></div>`);
         }
       }
@@ -289,23 +295,13 @@ export function listHtml(o) {
 }
 
 /** Draw the list into `host` and wire it: a name shows that row (onShow(n, {study?}): `study` when the name is a
- *  family's or study's own row), a tick box ticks through the shared
- *  state, a fold opens a family. `o`: {shown, onShow, open: Set (kept by the caller, so a redraw keeps it), groups
+ *  family's or study's own row), a fold opens a family. `o`: {shown, onShow, open: Set (kept by the caller, so a redraw keeps it), groups
  *  (default: the part's, from the shared state)}. */
 export function renderList(host, o = {}) {
   const open = o.open || (host.__bpOpen = host.__bpOpen || new Set());
   const draw = () => {
-    host.innerHTML = listHtml({ groups: o.groups || S.groups, ticked: new Set(ticked()), shown: o.shown, open,
+    host.innerHTML = listHtml({ groups: o.groups || S.groups, shown: o.shown, open,
                                 nameTitle: o.nameTitle });
-    host.querySelectorAll(".bp-tick").forEach((el) => {
-      const go = (e) => {
-        e.preventDefault(); e.stopPropagation();
-        const nums = el.dataset.ticks.split(",").filter(Boolean).map(Number);
-        setTicks(nums, el.getAttribute("aria-checked") !== "true");
-      };
-      el.addEventListener("click", go);
-      el.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") go(e); });
-    });
     host.querySelectorAll(".bp-name").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
       // (a family's or study's own row says so: the Pipeline shows the whole family for it, a mesh's row that mesh)
@@ -324,19 +320,18 @@ export function renderList(host, o = {}) {
 
 /* ---------------------------------------------------------------- the dropdown */
 
-/** One dropdown in a window's header: a button naming the shown build ("Build 2 ▾", or `label` when the caller has
- *  its own words) that opens the list under it. `o`: {shown: () => n, onShow(n), label?: () => text, nameTitle?}. Redraws itself
- *  on every change of the rows or the ticks. Returns {redraw, close, destroy}. */
+/** One dropdown in a window's header: a button naming the shown build ("Build 2 ▾") that opens the list
+ *  under it. `o`: {shown: () => n, onShow(n), nameTitle?}. Redraws itself on every change of the rows. Returns {redraw, close, destroy}. */
 export function mountPicker(host, o = {}) {
   host.classList.add("bp");
   host.innerHTML = `<button type="button" class="bp-btn" aria-haspopup="true" aria-expanded="false"></button>`
     + `<div class="bp-pop" hidden></div>`;
   const btn = host.querySelector(".bp-btn"), pop = host.querySelector(".bp-pop"), open = new Set();
   const shown = () => (o.shown ? o.shown() : null);
-  const label = () => (o.label ? o.label() : rowLabel(S.groups, shown())) || "Builds";
+  const label = () => rowLabel(S.groups, shown()) || "Builds";
   const draw = () => {
     btn.textContent = `${label()} \u25BE`;
-    btn.hidden = !S.groups.length && !o.label;
+    btn.hidden = !S.groups.length;
     if (!pop.hidden) { renderList(pop, { shown: shown(), open, onShow: pick, nameTitle: o.nameTitle }); place(); }
   };
   // while open, the list lives on the page's body, fixed under its button: a panel that scrolls, clips or has a glass
