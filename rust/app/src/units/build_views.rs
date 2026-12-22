@@ -259,6 +259,29 @@ pub(super) async fn surface(sid: uuid::Uuid, n: i64) -> Served<Value> {
     Ok(view_shape_rs::port::with_regions(&mut Value::Object(out))?)
 }
 
+/// `build_quality`: every measure build `n`'s mesh can be coloured by, and with `metric` that measure's per-face values.
+pub(super) async fn quality(sid: uuid::Uuid, n: i64, metric: &str) -> Served<Value> {
+    let m = mesh(sid, n).await?;
+    let surface = surface_of(&m).await?;
+    let mut out = Map::new();
+    out.insert("job_id".into(), json!(m.job_id()));
+    out.insert("build".into(), json!(n));
+    out.insert(
+        "metrics".into(),
+        json!(quality_metrics_rs::port::available(Some(surface.clone()))?),
+    );
+    if !metric.is_empty() {
+        let Some(got) = quality_metrics_rs::port::field(Some(surface), metric.to_owned())? else {
+            let what = metric.replace('_', " ");
+            return Err(missing(format!(
+                "This build has no per-element {what} to colour its mesh by."
+            )));
+        };
+        out.insert("field".into(), got);
+    }
+    Ok(Value::Object(out))
+}
+
 // ------------------------------------------------------------------------------------- the light grid
 /// `grid_of` of a view under the cap: the view as it is, saying so. None past the cap (the thinning is geometry).
 fn unthinned(surface: &Value) -> Result<Option<Value>, String> {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A build's stored view through the front door: `GET /parts/{sid}/builds/{n}/surface`, `/grid-surface`, `/spreads`, `/details`,
+# A build's stored view through the front door: `GET /parts/{sid}/builds/{n}/surface`, `/grid-surface`, `/spreads`, `/details`, `/quality`,
 # `/histogram` and `/compare/{name}.png`, for a pipeline job's build and a study's. Random stored views (what json.dumps
 # writes and strict JSON cannot hold, cut-off files and views with nothing to show among them) are asked of the Python
 # API alone and of the Rust front door, each from the same store with nothing kept yet: status, headers and body must be
@@ -116,7 +116,8 @@ def compare(label, at, folder):
     """Both sides from a store with nothing kept, then both from what the last one kept."""
     global bad
     routes = ["surface", "grid-surface", "spreads", "histogram?measure=" + r.choice(METRICS).replace(" ", "_"), "histogram",
-              "details", "details?vs=" + few("1,2", "2,%203,3,x", "", "1,1,1", ",".join(str(k) for k in range(20)))]
+              "details", "details?vs=" + few("1,2", "2,%203,3,x", "", "1,1,1", ",".join(str(k) for k in range(20))),
+              "quality", "quality?metric=" + few(r.choice(METRICS).replace(" ", "_"), "size", "skewness", "no_such", "")]
     answers = []
     for port in (18100, 18200):
         clear(folder)

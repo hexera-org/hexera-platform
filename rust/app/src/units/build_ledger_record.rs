@@ -92,6 +92,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             "spreads" => build_views::spreads(sid, n).await,
             "histogram" => build_views::histogram(&principal, sid, n, said("measure")).await,
             "details" => build_views::details(&principal, sid, n, said("vs")).await,
+            "quality" => build_views::quality(sid, n, said("metric")).await,
             _ => {
                 return build_views::picture(sid, n, said("name"))
                     .await
@@ -252,6 +253,9 @@ async fn int_path(
             let number = v.int("n");
             if let Some(measure) = v.str("measure") {
                 params.insert("measure".into(), measure.to_owned());
+            }
+            if let Some(metric) = v.str("metric") {
+                params.insert("metric".into(), metric.to_owned());
             }
             if let Some(vs) = v.str("vs") {
                 // (`str.isdigit` takes digits `int` then refuses, "²": Python's own 500 for those)
