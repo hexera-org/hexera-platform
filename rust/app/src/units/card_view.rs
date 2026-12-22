@@ -100,6 +100,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
 /// there is no such session; Err when the part is not Opus's (or its row cannot be read): Python's, whose older routes
 /// sync their plan card first.
 async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner)>, ()> {
+    if !CARD_READ_HERE {
+        return Err(());
+    }
     let Some(session) = session_of(sid).await.map_err(|_| ())? else {
         return Ok(None);
     };
@@ -170,6 +173,7 @@ pub(super) async fn session_of(sid: uuid::Uuid) -> Result<Option<Session>, Strin
         "intake_gate": doc("intake_gate")?,
         "intake_patches": doc("intake_patches")?,
         "geometry_source_id": source_id.map(|s| s.hyphenated().to_string()),
+        "analysis": analysis_of(&sid.hyphenated().to_string()).await,
     });
     Ok(Some(Session {
         fields,
@@ -183,9 +187,37 @@ pub(super) async fn session_of(sid: uuid::Uuid) -> Result<Option<Session>, Strin
 }
 
 /// The upload (`engineer_chat.source_fields`) and the stage's stored choice (`shell_check._stored_choice`).
-/// Whether the ownership check is read here. Off while engineer-owner-rs catches up with main #650-#652 (the plan
-/// record's analysis now decides the route): every caller then hands its request to Python, which answers as main does.
-const OWNERS_READ_HERE: bool = false;
+/// Whether the ownership check is read here (engineer-owner-rs follows main #650-#652: the plan record's analysis).
+const OWNERS_READ_HERE: bool = true;
+
+/// Whether the card is drawn here: off until this file's card read and Save follow main #650-#652 (`_row` now settles
+/// the plan record and holds the part on Opus's part; the live rows, `due`, the "missed" and "lacks" facts; the Save's
+/// part rows and re-plan). The card, the history and the reply poll (which draw it) are Python's meanwhile.
+pub(super) const CARD_READ_HERE: bool = false;
+
+/// `plan_record.analysis(plan_record.read(sid))`: what the plan record says the part is meshed for - its "analysis"
+/// when it is one of the four, else its older "flow" (external, internal) as the analysis - "" when none is kept or
+/// it cannot be read (`geometry_check.read_opus_stage`: any failure, or no dict, is `{}`).
+async fn analysis_of(sid: &str) -> String {
+    let raw = crate::storage::get_bytes(&format!("sessions/{sid}/geometry_check/opus_stage.json")).await;
+    let record = raw
+        .ok()
+        .and_then(|raw| stored_json::loads_for_ports(&raw))
+        .filter(|v| stored_json::dict(v).is_some());
+    let Some(record) = record else {
+        return String::new();
+    };
+    let text = |name: &str| record.get(name).and_then(Value::as_str).unwrap_or_default();
+    let got = text("analysis");
+    if matches!(got, "fea" | "external_cfd" | "internal_cfd" | "cfd") {
+        return got.to_owned();
+    }
+    match text("flow") {
+        "external" => "external_cfd".into(),
+        "internal" => "internal_cfd".into(),
+        _ => String::new(),
+    }
+}
 
 pub(super) async fn owner_of(session: &Session, sid: &str) -> Result<Owner, String> {
     if !OWNERS_READ_HERE {

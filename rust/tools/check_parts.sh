@@ -303,6 +303,13 @@ async def apply(db, case, now):
         put(gc + "part_matches.json", case["matches"])
     if case["said"] is not None:
         put(gc + "part_cost_said.json", case["said"])
+    # the plan record (main #652: its analysis decides the route Opus owns the part on), now and then
+    import zlib
+    stage = random.Random(zlib.crc32(json.dumps(case, sort_keys=True, default=str).encode())).choice([
+        None, None, {"analysis": "fea"}, {"analysis": "external_cfd"}, {"analysis": "internal_cfd"},
+        {"analysis": "cfd"}, {"flow": "external"}, {"flow": "internal"}, {"analysis": "shell"}, {"analysis": 5}, [1]])
+    if stage is not None:
+        put(gc + "opus_stage.json", stage)
 
 
 def ask(port, sid):

@@ -96,6 +96,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
 /// The session, when the part is Opus's and no owed turn's reply would set the part check or the route going; none when
 /// there is no such session; Err when the request is Python's.
 async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner)>, ()> {
+    if !card_view::CARD_READ_HERE {
+        return Err(()); // (the history draws the card)
+    }
     let Some(session) = card_view::session_of(sid).await.map_err(|_| ())? else {
         return Ok(None);
     };
@@ -577,6 +580,9 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
     }
     let sid_text = sid.hyphenated().to_string();
     let key = json!(key);
+    if !card_view::CARD_READ_HERE {
+        return to_python(req).await; // (the poll draws the card)
+    }
     let peeked = match card_view::session_of(sid).await {
         Ok(Some(session)) => match card_view::owner_of(&session, &sid_text).await {
             Ok(owner) if owner.opus == Some(true) => Some(session),

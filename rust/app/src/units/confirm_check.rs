@@ -500,7 +500,15 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
 /// The part, read before counting: none when there is no such session; Err when the request is Python's - the part is
 /// not Opus's, its upload's converter fixed the unit (`gh.ensure_fixed_unit` writes first), or a column holds a shape
 /// this glue does not read as Python does.
+/// Whether the confirm is served here: off until this file follows main #650-#652 (no `set_flow` override; the early
+/// answer for an Opus flow part's opening edits, `stage_inputs.user_openings` and `gh.record_unit`; main's UNIT_FIRST
+/// and UNIT_FIXED texts). Python's meanwhile.
+const CONFIRM_READ_HERE: bool = false;
+
 async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner)>, ()> {
+    if !CONFIRM_READ_HERE {
+        return Err(());
+    }
     let Some(session) = card_view::session_of(sid).await.map_err(|_| ())? else {
         return Ok(None);
     };
