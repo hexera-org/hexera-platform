@@ -14,6 +14,7 @@ import base64
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -115,7 +116,7 @@ def _moved_by_the_user(zone: Mapping) -> bool:
 
 
 def _in_typed(zone: Mapping, plan: Mapping) -> bool:
-    whole = plan.get("whole_mm")
+    whole: Any = plan.get("whole_mm")             # (anything else than two numbers: the except below)
     try:
         return float(whole[0]) - 1e-6 <= float(zone["size_m"]) * 1e3 <= float(whole[1]) + 1e-6
     except (TypeError, ValueError, KeyError, IndexError):
@@ -209,7 +210,7 @@ def _marks(plan: Mapping, where_of) -> list[dict]:
     out: list[dict] = []
     for kind, group, words in (("wall", walls, lambda z: f"{length(float(z['thickness_m']) * 1e3)} wall"),
                                ("hole", holes, lambda z: f"{length(2e3 * float(z['radius_m']))} hole")):
-        seen: set[str] = set()
+        seen: set[tuple[str, tuple[Any, ...]]] = set()
         n = 0
         for z in group:
             at = next((p for p in (where_of(str(f)) for f in z.get("faces") or ()) if p is not None), None)

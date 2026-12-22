@@ -341,7 +341,7 @@ def study_builds(study: dict[str, Any]) -> list[dict[str, Any]]:
     """Every build of the study's rounds, from the study engine's round results."""
     out: list[dict[str, Any]] = []
     for r in study.get("rounds") or []:
-        n = _dict(r).get("n")
+        n: Any = _dict(r).get("n")                  # (None or a word: the except below)
         try:
             out.extend(_dict(b) for b in engine().round_results(study["id"], int(n)) or [])
         except Exception:  # noqa: BLE001 - a round that cannot be read is said
@@ -1033,19 +1033,21 @@ def end(session: Any, study: dict[str, Any], best: Any, why: str) -> dict[str, A
 MAX_SAMPLE = 64
 
 
-def sample_points(n: int, vary: list[dict[str, Any]], *, tries: int = 200) -> list[dict[str, float]]:
+def sample_points(n: Any, vary: list[dict[str, Any]], *, tries: int = 200) -> list[dict[str, float]]:
     """A SPREAD-OUT SAMPLE (Latin hypercube, the most spread of `tries` draws): `n` points over the ranges in `vary`
     ({field, from, to, step?, log?}). The same question gives the same points. A fact only: Opus decides whether to
     use it. `step` rounds a field to its step (1 for a layer count); `log` spreads it evenly in ratio."""
     import random
-    n = int(n)
+    n = int(n)                                      # (a tool's argument: a number or its words; not one raises)
     if n < 1 or n > MAX_SAMPLE:
         raise Refused(f"n must be 1 to {MAX_SAMPLE}")
     rows = []
     for v in vary or []:
         v = _dict(v)
         try:
-            lo, hi = float(v.get("from")), float(v.get("to"))
+            lo_at: Any = v.get("from")              # (absent or not a number: the except below)
+            hi_at: Any = v.get("to")
+            lo, hi = float(lo_at), float(hi_at)
         except (TypeError, ValueError) as exc:
             raise Refused("each vary row needs a field with numbers from and to") from exc
         if not v.get("field") or not (math.isfinite(lo) and math.isfinite(hi)):

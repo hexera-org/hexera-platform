@@ -61,7 +61,8 @@ def as_command(c: Any) -> dict[str, Any] | None:
 
 def as_commands(items: Iterable[Any]) -> tuple[list[dict[str, Any]], list[Any]]:
     """(the commands in the engineer's shape, the items that could not be read as one)."""
-    good, bad = [], []
+    good: list[dict[str, Any]] = []
+    bad: list[Any] = []
     for c in items or []:
         got = as_command(c)
         (good if got is not None else bad).append(got if got is not None else c)

@@ -27,7 +27,7 @@ VER-any8   "Make the mesh smoother here", "the size jumps here": kind "smooth" -
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -353,7 +353,7 @@ def asks_of(ask: MarkAsk | Mapping | None) -> list[dict]:
     return [d, *[dict(a) for a in also]]
 
 
-def for_flags(flags: list[Mapping], comment: Any) -> list[MarkAsk | None]:
+def for_flags(flags: Sequence[Mapping], comment: Any) -> list[MarkAsk | None]:
     """Each flag's ask (VER-mark1): its button and own words; a flag with neither takes the shared words; a bare mark (no
     button, no words anywhere) asks for a look there - never a change nobody named."""
     shared = _words(comment)

@@ -24,7 +24,7 @@ import math
 import re
 import time
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, overload
 
 from meshpipeline.contracts import body_names as BN
 from meshpipeline.contracts import model_spec as MS
@@ -586,6 +586,10 @@ def run_mesh_as(spec: Mapping | None, settled: str, *, edited: bool, texts: Sequ
     return said
 
 
+@overload
+def for_shell_run(spec: Mapping, bodies: Sequence[str] | None = None) -> dict: ...
+@overload
+def for_shell_run(spec: None, bodies: Sequence[str] | None = None) -> None: ...
 def for_shell_run(spec: Mapping | None, bodies: Sequence[str] | None = None) -> dict | None:
     """The spec a shell run obeys when the words asked for a shell but the reading kept no body a shell (run_mesh_as
     held the shell): the body treatments dropped - a shell of every body that can be one, the rest kept solid by the
@@ -688,7 +692,9 @@ def run_engine_line(spec: Mapping | None) -> str:
 
 def _held(record: Mapping | None) -> bool:
     """NOTE-spec30: whether a reading of the user's words is held (current or not)."""
-    return bool(record) and isinstance(record.get("read"), Mapping) and bool(record.get("key"))
+    if not record:
+        return False
+    return isinstance(record.get("read"), Mapping) and bool(record.get("key"))
 
 
 def plan_kinds(session: Any) -> list[str]:

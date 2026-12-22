@@ -484,9 +484,9 @@ async def for_chat(job_id: str, session_id: str = "", *, told: str = "", reader=
                 block["at_the_place_they_picked"] = at
                 # CHAT-F1: "what changed there?" - the same place in the mesh the run before delivered (a change
                 # run's: the mesh the change was asked on), so before and after are both measured, never guessed
-                before = await _earlier_at(earlier_job_id, picked, reader)
-                if before:
-                    block["at_the_place_they_picked_in_the_run_before"] = before
+                earlier = await _earlier_at(earlier_job_id, picked, reader)
+                if earlier:
+                    block["at_the_place_they_picked_in_the_run_before"] = earlier
             there = mesh_lookup.at_mark(index, mark)
             if there:
                 block["at_the_mark_they_made"] = there
@@ -547,7 +547,7 @@ def place_wall_figures(block: dict, seen: Mapping) -> None:
                 row["wall_mm_there"] = placed.get("wall_mm")
                 if placed.get("your_size_held"):
                     row["your_size_held"] = placed["your_size_held"]
-        measured = block.get("measured") if isinstance(block.get("measured"), dict) else {}
+        measured = _measured if isinstance(_measured := block.get("measured"), dict) else {}
         tw = measured.get("through_the_wall")
         if isinstance(tw, dict):
             if isinstance(tw.get("min"), (int, float)) and "not measured" in str(tw.get("words") or "").lower():
