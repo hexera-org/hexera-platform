@@ -22,7 +22,6 @@ ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }
 said-kind-rs = { path = "../said-kind-rs", default-features = false }
-flow-conditions-rs = { path = "../flow-conditions-rs", default-features = false }
 flow-rs = { path = "../flow-rs", default-features = false }
 
 [features]

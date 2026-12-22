@@ -1,7 +1,9 @@
-# Responsibility: NOTE-26, WHAT A TYPED REQUIREMENT COSTS, said at the plan step of an FEA solid: the count the run
-#       would plan with every requirement so far (`planned` - the run's own inputs, its AI step's decision and its own
-#       planning, no number of its own) against the count as it stood just before this message, kept beside the
-#       checklist's reading for the count line that follows the reply.
+# Responsibility: NOTE-26, WHAT A TYPED REQUIREMENT COSTS, said at the plan step of a kept part the stage sized (a shell
+#       or shell + solid off Opus's part: geometry_check.rule_sizing_due): the count the run would build with every
+#       requirement so far against the count with nothing typed - the shell plan's own (shell_side) or the mix's
+#       (mix_side), never the solid planner's - kept beside the checklist's reading for the count line that follows the
+#       reply. The solid planner (`planned`: the run's own inputs, its AI step's decision and its own planning) still
+#       runs for the AI step's decision the run reuses and for the stage card's count (stand).
 # Boundaries: runs on the geometry worker after the checklist's reading is kept (application/part_matches.run_reading),
 #       never on a request and never before the reply; it stores nothing itself and never fails the reading - what
 #       cannot be costed is None.
@@ -149,8 +151,7 @@ def _ai(record: dict, diag_m: float, asked: Mapping | None, ai_state: Mapping, *
 
 
 def planned(record: dict, surface, diag_m: float, *, section: Mapping | None, asked: Mapping | None, user_notes,
-            ai_state: Mapping, state: Mapping, kept: dict | None, key: str, job_id: str = "",
-            offers_unit_mm: float | None = None, owner=None) -> dict:
+            ai_state: Mapping, state: Mapping, kept: dict | None, key: str, job_id: str = "", owner=None) -> dict:
     """THE COUNT THE RUN WOULD PLAN for one set of requirements - the run's own steps with the run's own inputs, and
     nothing else: the reading as the run takes it (cad/part_words.as_run: each area with its faces), the notes read
     with the team's standard (`asked`), the AI step's decision on the run's brief (`_ai`), the count the run aims at
@@ -178,21 +179,8 @@ def planned(record: dict, surface, diag_m: float, *, section: Mapping | None, as
     if said:
         side["target"] = said
     side["plan"] = plan_facts(plan, asked)
-    zones = zones_kept(plan)
-    if offers_unit_mm and zones.get("zones"):
-        # PLAN-fea-46: THE OFFERS OF THIS PLAN - each group planned once more with its ask added to these very
-        # requirements (the run's own steps, as above), so "with" and "without" are of the plan the run will mesh: a
-        # size typed for the whole part first, an offer that no longer saves enough under it is not made
-        from meshpipeline.engines import fea_feature_offers as FO
-        tgt = FD.element_target(st, ai, asked)
-
-        def replan(ask: str, faces: list, size_mm: float) -> dict | None:
-            more = FO.with_ask(used, ask, faces, size_mm, surface)
-            return PO.requirements_plan(record, surface, diag_m, asked=asked, part_sizes=more, ai=ai, target=tgt,
-                                        state={**dict(state), "user_notes": st["user_notes"]}, kept=kept, key=key)[1]
-        zones["offers"] = FO.offers(rec, surface, diag_m, plan, unit_mm=float(offers_unit_mm), ai=ai, replan=replan)
     return {"side": side, "row": row, "ai_args": args, "ai_used": ai.get("status") == "used",
-            "zones": zones, "offers_planned": bool(offers_unit_mm)}
+            "zones": zones_kept(plan)}
 
 
 # CHAT-F4: the plan the run would make with the user's notes, kept beside the check for the plan step's lookups
@@ -309,8 +297,7 @@ def target_said(plan: Mapping) -> dict | None:
 
 def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], section: Mapping | None,
            asked: Mapping | None, user_notes, base_asked: Mapping | None, ai_state: Mapping, state: Mapping,
-           kept: dict | None = None, key: str = "", job_id: str = "", offers_unit_mm: float | None = None,
-           owner=None) -> dict:
+           kept: dict | None = None, key: str = "", job_id: str = "", owner=None) -> dict:
     """The cost kept with the reading: {"rule", "before" (None when not known), "after", "factor", "bigger_machine",
     "ai_args" (the AI step's answer, for the run), "floor" (the AI step gave no decision now: the run may still
     refine, so the count is said as "at least"), "seconds"}. `before`: before_of's answer. Raises what the planner
@@ -320,8 +307,7 @@ def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], sec
     t0 = time.time()
     common: dict[str, Any] = {"ai_state": ai_state, "state": state, "kept": kept, "key": key, "job_id": job_id,
                               "owner": owner}
-    after = planned(record, surface, diag_m, section=section, asked=asked, user_notes=user_notes,
-                    offers_unit_mm=offers_unit_mm, **common)
+    after = planned(record, surface, diag_m, section=section, asked=asked, user_notes=user_notes, **common)
     how, got = before
     b: dict | None = None
     if how == "chained":
@@ -332,11 +318,9 @@ def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], sec
                     user_notes=got.get("user_notes"), **common)["side"]
     base: dict | None = None
     if how == "base":
-        # PLAN-fea-46: the card's count is kept from this plan (keep_stand) - its offers with it, so the stage never
-        # offers against a plan the run will not mesh
+        # the card's count is kept from this plan (keep_stand)
         base = planned(record, surface, diag_m, section=None,
-                       asked=base_asked if base_asked is not None else MR.section("none"), user_notes=[],
-                       offers_unit_mm=offers_unit_mm, **common)
+                       asked=base_asked if base_asked is not None else MR.section("none"), user_notes=[], **common)
         b = base["side"]
     a = after["side"]
     factor = a["elements"] / b["elements"] if b and b.get("elements") else None
@@ -345,8 +329,7 @@ def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], sec
     return {"rule": RULE, "before": b, "after": a, "factor": round(factor, 2) if factor else None,
             "bigger_machine": bool(bigger), "ai_args": after["ai_args"],
             "floor": not after["ai_used"], "seconds": round(time.time() - t0, 2),
-            **({"base": base} if base is not None else {}),
-            **({"_notes_plan": after["zones"]} if after.get("zones") else {})}
+            **({"base": base} if base is not None else {})}
 
 
 #: NOTE-xx: a shell's elements in the plan step's words (engines/shell_writers: linear plates, a few triangles)
@@ -634,30 +617,14 @@ def for_reading(session_id: str, section: Mapping | None, user_notes, *, asked: 
         state: dict = {}
         with tempfile.TemporaryDirectory(prefix="plan_cost_") as tmp:
             record, surface, diag_m, key = _measured(session_id, stored, Path(tmp))
-            facts = stored.get("facts") or {}
             got = costed(record, surface, diag_m, before=before, section=section, asked=asked, user_notes=user_notes,
                          base_asked=base_asked, ai_state=dict(ai_state or {}), state=state,
-                         kept=FC._kept_plans(session_id), key=key, job_id=f"cost-{session_id}",
-                         offers_unit_mm=1000.0 * float(facts.get("scale_to_m") or 0.001), owner=session_id)
-        try:
-            from meshpipeline.application.shell_check import wants_shell
-            shell = wants_shell(stored.get("facts"))
-        except Exception:  # noqa: BLE001 - not known: said as the solid plan's
-            shell = False
-        if shell:
-            # NOTE-xx: a shell run's mesh is not this solid plan - its count is the shell plan's own (shell_side)
-            got = shell_side(got, session_id, asked=asked, user_notes=user_notes)
-        notes_plan = got.pop("_notes_plan", None)
-        if isinstance(notes_plan, dict) and "offers" in notes_plan:
-            # PLAN-fea-46: an offer the notes took was planned into this plan, which offers nothing there: kept
-            from meshpipeline.application.fea_check import PLAN_FACT_KEY
-            from meshpipeline.application.mesh_lookup import notes_plan_raw
-            from meshpipeline.engines import fea_feature_offers as FO
-            notes_plan["offers"] = FO.with_taken(notes_plan["offers"], [
-                notes_plan_raw(session_id).get("offers"),
-                ((stored.get("facts") or {}).get(PLAN_FACT_KEY) or {}).get("offers")], user_notes)
-        if not shell:
-            keep_notes_plan(session_id, notes_plan)
+                         kept=FC._kept_plans(session_id), key=key, job_id=f"cost-{session_id}", owner=session_id)
+        # A PART THE STAGE SIZED AND NO MIX IS THE KEPT SHELL (geometry_check.rule_sizing_due: only a shell or shell +
+        # solid off Opus's part is sized): its count is the shell plan's own (shell_side), never the solid plan above -
+        # whose AI step's decision (`ai_args`) still rides to the run. Before (wave 13 decision 7) a shell the stage
+        # settled with no shell word in the check's facts was said as the solid plan's count, a mesh no kept run makes.
+        got = shell_side(got, session_id, asked=asked, user_notes=user_notes)
         base = got.pop("base", None)
         if base is not None:
             # planned here first: the card shows it too from now on (and a run started with nothing typed uses its AI
@@ -800,31 +767,12 @@ def keep_stand(session_id: str, facts: Mapping | None, standard: Mapping | None,
                                              "row": {k: v for k, v in dict(base.get("row") or {}).items()
                                                      if not isinstance(v, (dict, list)) or k == "short_kinds"},
                                              "ai_args": str(base.get("ai_args") or ""), "at": time.time(),
-                                             # PLAN-fea-46: the offers of this very plan (none found: an empty list)
-                                             **({"offers": dict((base.get("zones") or {}).get("offers")
-                                                                or {"rule": "PLAN-fea-46", "offers": []})}
-                                                if base.get("offers_planned") else {}),
                                              # VIEW-2: its sizes face by face, for the Sizes view (stand_plan)
-                                             **({"zones": {k: v for k, v in dict(base["zones"]).items()
-                                                           if k != "offers"}}
+                                             **({"zones": dict(base["zones"])}
                                                 if isinstance(base.get("zones"), Mapping)
                                                 and base["zones"].get("zones") else {})})
     except Exception as exc:  # noqa: BLE001 - the card keeps the sizing's own count
         logger.warning("plan cost: the card's count was not kept (%s) - session=%s", type(exc).__name__, session_id)
-
-
-def stand_offers(session_id: str, facts: Mapping | None) -> dict | None:
-    """PLAN-fea-46: the offers kept with the card's count for this sizing (keep_stand: of the plan a run started with
-    nothing typed meshes - the team's standard and the AI step's decision with it), else None (none kept, kept for
-    another sizing, or kept before offers were planned with it). Never raises."""
-    try:
-        got = _read_json(_stand_key(session_id))
-        sk = sizing_key(facts)
-        if not got or not sk or got.get("sizing") != sk or not isinstance(got.get("offers"), Mapping):
-            return None
-        return dict(got["offers"])
-    except Exception:  # noqa: BLE001 - the check's own
-        return None
 
 
 def stand_plan(session_id: str, facts: Mapping | None) -> dict | None:
@@ -884,9 +832,7 @@ def stand(session_id: str, *, standard: Mapping | None = None, owner_id: str = "
             record, surface, diag_m, key = _measured(session_id, stored, Path(tmp))
             got = planned(record, surface, diag_m, section=None, asked=base_asked, user_notes=[], ai_state=ai_state,
                           state={},
-                          kept=FC._kept_plans(session_id), key=key, job_id=f"stand-{session_id}", owner=session_id,
-                          # PLAN-fea-46: the offers of the plan the card counts (and a run started now meshes)
-                          offers_unit_mm=1000.0 * float((stored.get("facts") or {}).get("scale_to_m") or 0.001))
+                          kept=FC._kept_plans(session_id), key=key, job_id=f"stand-{session_id}", owner=session_id)
         keep_stand(session_id, stored.get("facts"), standard, got)
         logger.info("plan cost: the card's count %d elements (%s) - session=%s", got["side"]["elements"], RULE,
                     session_id)
@@ -899,4 +845,4 @@ def stand(session_id: str, *, standard: Mapping | None = None, owner_id: str = "
 
 __all__ = ["NOTHING", "RULE", "STAND_FILE", "WORTH_SAYING", "before_of", "costed", "for_reading",
            "inputs", "keep_stand", "nothing_typed", "planned", "sizing_key", "sizing_under_way", "stage_sized", "stand", "stand_for",
-           "stand_offers", "stand_plan", "stand_wanted", "standard_key", "wanted", "worth_saying"]
+           "stand_plan", "stand_wanted", "standard_key", "wanted", "worth_saying"]

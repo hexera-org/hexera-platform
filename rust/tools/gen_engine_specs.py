@@ -9,6 +9,7 @@ Crates: registry-rs, purposes-rs, capability-rs, quality-criteria-rs, admission-
 import json
 import os
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 
 sys.path.insert(0, "src")
 from meshpipeline.contracts import display_names  # noqa: E402

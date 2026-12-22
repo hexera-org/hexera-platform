@@ -756,17 +756,57 @@ pub async fn outputs_and_result(
 }
 
 pub async fn outputs(p: &Principal, job: uuid::Uuid) -> Result<Value, String> {
-    let col = |e: sqlx::Error| e.to_string();
     let Some((status, _, fr)) = own_job(p, job).await? else {
         return Ok(json!([]));
     };
     if status == "cancelled" {
         return Ok(json!([]));
     }
-    let engine = object(fr.as_ref()).and_then(|f| f.get("engine"));
-    let engine = engine
+    offered(&engine_of(fr.as_ref()), stored(job).await?.into_iter())
+}
+
+/// `builds._job_records` for a job's build: (the job's repair section, its offered files - each with a fresh signed
+/// link when `links`, else only labelled -, the logical keys of its stored files). Nothing for a job that is not the
+/// caller's; only the repair section for a cancelled one.
+pub async fn job_records(
+    p: &Principal,
+    job: uuid::Uuid,
+    links: bool,
+) -> Result<(Option<Value>, Value, Vec<String>), String> {
+    let Some((status, _, fr)) = own_job(p, job).await? else {
+        return Ok((None, json!([]), Vec::new()));
+    };
+    let fr = fr.filter(Value::is_object).unwrap_or_else(|| json!({}));
+    let repair = fr.get("repair").filter(|r| r.is_object()).cloned();
+    if status == "cancelled" {
+        return Ok((repair, json!([]), Vec::new()));
+    }
+    let engine = engine_of(Some(&fr));
+    let rows = stored(job).await?;
+    let keys = rows
+        .iter()
+        .filter(|s| !s.key.is_empty())
+        .map(|s| s.key.clone())
+        .collect();
+    let files = if links {
+        offered(&engine, rows.into_iter())?
+    } else {
+        labelled(&engine, rows.into_iter())?
+    };
+    Ok((repair, files, keys))
+}
+
+/// `str(final_result.get("engine") or "")`.
+fn engine_of(fr: Option<&Value>) -> String {
+    let engine = object(fr).and_then(|f| f.get("engine"));
+    engine
         .filter(|e| py_compat::truthy(e))
-        .map_or_else(String::new, py_compat::to_str);
+        .map_or_else(String::new, py_compat::to_str)
+}
+
+/// The job's stored files, in the downloads menu's order (`sorted(job.artifacts, key=_menu_rank)`).
+async fn stored(job: uuid::Uuid) -> Result<Vec<Stored>, String> {
+    let col = |e: sqlx::Error| e.to_string();
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let rows = sqlx::query(
         "SELECT artifacts.artifact_type::text AS artifact_type, artifacts.logical_key, artifacts.storage_key, artifacts.size_bytes \
@@ -794,7 +834,7 @@ pub async fn outputs(p: &Principal, job: uuid::Uuid) -> Result<Value, String> {
         ));
     }
     menu.sort_by_key(|(rank, _)| *rank);
-    offered(&engine, menu.into_iter().map(|(_, s)| s))
+    Ok(menu.into_iter().map(|(_, s)| s).collect())
 }
 
 /// A stored file a build may offer.
@@ -818,6 +858,32 @@ pub fn offered(engine: &str, stored: impl Iterator<Item = Stored>) -> Result<Val
                 "bytes": s.size,
                 "url": signed_url(&s.storage_key, s.size)?,
             }));
+        }
+    }
+    Ok(Value::Array(out))
+}
+
+/// `builds._labelled`: the offered downloads among stored files, each with its label and size (no link: the graph
+/// only names them).
+pub fn labelled(engine: &str, stored: impl Iterator<Item = Stored>) -> Result<Value, String> {
+    let mut out = Vec::new();
+    for s in stored {
+        if let Some(kind) = build_ledger_data_rs::port::output_kind(s.kind.clone(), s.key.clone())?
+        {
+            let mut one = Map::new();
+            one.insert("kind".into(), json!(kind));
+            one.insert(
+                "label".into(),
+                json!(artifact_label(&s.kind, engine, &s.key)),
+            );
+            if !s.storage_key.is_empty() {
+                let name = s.storage_key.rsplit('/').next().unwrap_or_default();
+                one.insert("name".into(), json!(name));
+            }
+            if let Some(size) = s.size {
+                one.insert("bytes".into(), json!(size));
+            }
+            out.push(Value::Object(one));
         }
     }
     Ok(Value::Array(out))

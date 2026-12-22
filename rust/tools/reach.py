@@ -11,6 +11,7 @@ import ast
 import json
 import re
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 from pathlib import Path
 
 repo = Path(sys.argv[1])

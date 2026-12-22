@@ -39,7 +39,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         return to_python(req).await;
     };
     let study = params.get("study_id").cloned();
-    let one = route.ends_with("/studies/{study_id}");
+    // the study's graph reads it as `get_study` does (which reaps a running study): the same as the study itself
+    let one = route.ends_with("/studies/{study_id}") || route.ends_with("/graph");
+    let graph = route.ends_with("/graph");
     let stop = route.ends_with("/stop");
     if one || stop {
         match peek(study.as_deref().unwrap_or("")).await {
@@ -96,7 +98,11 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     }
     let answered = match (picture, study) {
         (Some((study, build, name)), _) => picture_route(sid, &study, build, &name).await,
-        (None, Some(study)) if one || stop => one_study(sid, &study, stop).await,
+        (None, Some(study)) if graph => one_study(&principal, sid, &study, Ask::Graph).await,
+        (None, Some(study)) if one || stop => {
+            let ask = if stop { Ask::Stop } else { Ask::Study };
+            one_study(&principal, sid, &study, ask).await
+        }
         _ => list(sid).await.map(|body| respond(StatusCode::OK, &body)),
     };
     answered.unwrap_or_else(|e| python_api::server_error("studies", e))
@@ -345,9 +351,22 @@ async fn peek(study: &str) -> Result<Option<(String, bool)>, String> {
     .transpose()
 }
 
-/// `get_study` of a study at rest (the peek sent the others to Python), or `stop_study` of one
-/// already over (a no-op): `_own_study` first, the study must be this part's.
-async fn one_study(sid: uuid::Uuid, study: &str, stop: bool) -> Result<Response, String> {
+/// What is asked of one study.
+#[derive(PartialEq)]
+enum Ask {
+    Study,
+    Stop,
+    Graph,
+}
+
+/// `get_study` of a study at rest (the peek sent the others to Python), `stop_study` of one already over (a no-op),
+/// or `study_graph`: `_own_study` first, the study must be this part's.
+async fn one_study(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    study: &str,
+    ask: Ask,
+) -> Result<Response, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let row = sqlx::query(
         "SELECT id, session_id::text AS session_id, kind, name, status, aim, limits, vary, worker_mode, plan, budget_builds, \
@@ -367,8 +386,44 @@ async fn one_study(sid: uuid::Uuid, study: &str, stop: bool) -> Result<Response,
             &json!({ "detail": STUDY_NOT_FOUND }),
         ));
     };
-    if stop {
+    if ask == Ask::Stop {
         return Ok(respond(StatusCode::OK, &json!({ "ok": true })));
     }
-    Ok(respond(StatusCode::OK, &study_json(pool, &row).await?))
+    let dumped = study_json(pool, &row).await?;
+    if ask == Ask::Graph {
+        return Ok(respond(
+            StatusCode::OK,
+            &family(p, sid, study, dumped).await?,
+        ));
+    }
+    Ok(respond(StatusCode::OK, &dumped))
+}
+
+/// `study_graph`: one canvas for a family or a study - every stage its meshes ran (application/build_graph.family_of),
+/// each mesh's graph read with the part's check read once, no check views and unsigned files.
+async fn family(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    study: &str,
+    dumped: Value,
+) -> Result<Value, String> {
+    let all = super::placed(sid, super::builds(sid).await?).await?;
+    let said = |b: &Value| {
+        b.get("study_id")
+            .filter(|v| py_compat::truthy(v))
+            .map_or_else(String::new, py_compat::to_str)
+    };
+    let rows: Vec<Value> = all.into_iter().filter(|b| said(b) == study).collect();
+    let check = super::build_views::read_check(&sid.hyphenated().to_string()).await;
+    let graphs = futures_util::future::try_join_all(
+        rows.iter()
+            .map(|b| super::build_views::graph_of(p, sid, b, Some(&check), false)),
+    )
+    .await?;
+    let members: Vec<Value> = rows
+        .into_iter()
+        .zip(graphs)
+        .map(|(row, graph)| json!([row, graph]))
+        .collect();
+    build_graph_rs::port::family_of(dumped, Value::Array(members))
 }

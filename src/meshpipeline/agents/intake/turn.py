@@ -372,7 +372,6 @@ def _gate_patch(context: TurnContext) -> dict:
 
 def _common(context: TurnContext, record: TurnRecord) -> dict:
     return {
-        "dispatch_confirmed": False,
         "messages": ([{"role": "assistant", "content": record.assistant_text}]
                      if record.assistant_text else []),
         "intake_gate": _gate_patch(context),

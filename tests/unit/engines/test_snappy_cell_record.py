@@ -52,7 +52,6 @@ def test_each_level_goes_to_the_refinements_that_asked_for_it():
     # below the lowest level asked for is the background; a level between asked ones is grading
     assert rows["core"]["cells"] == 5000 and rows["core"]["levels"] == [0, 1]
     assert rows["wall + opening inlet"]["cell_m"] == [0.002]
-    assert CR.words(rec).startswith("0.091 M cells: near-wall band + narrow passages 44%")
 
 
 def test_a_level_nobody_asked_for_between_two_asked_ones_is_grading():

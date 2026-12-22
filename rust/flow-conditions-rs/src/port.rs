@@ -20,11 +20,6 @@ pub const WALL_RESOLVED: &str = "a resolved wall (y⁺ ≈ 1)";
 const SOUND_AIR: f64 = 343.2;
 pub const SPEED: &str = r"(?:\bmach\s*\d+(?:\.\d+)?)|(?:\d+(?:[.,]\d+)?\s*(?:m/s|km/h|kph|mph|knots?|kts?|l/min|lpm|l/s|m3/s|m³/s|m3/h|m³/h|kg/s|kg/h|g/s|cfm|gpm)\b)";
 pub const FLUIDS: &str = r"\b(air|water|sea ?water|oil|nitrogen|helium|hydrogen|steam|blood|fuel|gasoline|petrol|diesel|kerosene|glycol|co2|exhaust gas|natural gas|methane|argon|refrigerant)\b";
-const PROPOSED_WORDS: &str = concat!(
-    "the first layer is sized for wall functions (its cell centre at y⁺ about 50) at that speed; where ",
-    "the cells a passage needs at the wall are too fine for that, the wall is resolved instead (y⁺ about ",
-    "1), and the result says which"
-);
 pub const ACCEPTED_LEAD: &str = "Not chosen by the user, so the application's default:";
 const OLD_ACCEPTED_LEAD: &str = "Left to the application's proposal, which the user accepted:";
 
@@ -346,78 +341,6 @@ pub fn conditions(
     )?))
 }
 
-/// Port of `sizing_words`: what the first layer does, in the plan's words.
-pub fn sizing_words(c: Value) -> Result<String, String> {
-    let kind = type_name(&c);
-    let m = mapping(&c)
-        .ok_or_else(|| format!("AttributeError: '{kind}' object has no attribute 'get'"))?;
-    if truthy(m.get("why"))? {
-        return Ok(format!(
-            "the first layer keeps the mesher's own sizing, because {}",
-            str_or_empty(&m["why"])?
-        ));
-    }
-    if m.get("wall") == Some(&json!("resolved")) {
-        return Ok("the first layer is sized for y⁺ ≈ 1 at that speed".into());
-    }
-    let y = match m.get("y_plus") {
-        None => return Err("KeyError: 'y_plus'".into()),
-        Some(Value::Bool(b)) => g(f64::from(u8::from(*b)), 6),
-        Some(Value::Number(n)) => g(n.as_f64().unwrap_or(0.0), 6),
-        Some(Value::String(_)) => {
-            return Err("ValueError: Unknown format code 'g' for object of type 'str'".into());
-        }
-        Some(Value::Null) => {
-            return Err(
-                "TypeError: unsupported format string passed to NoneType.__format__".into(),
-            );
-        }
-        Some(other) => match float(other) {
-            Some(x) if other.get("$num").is_some() => g(x, 6),
-            _ => {
-                return Err(format!(
-                    "TypeError: a y_plus the port does not read: {other}"
-                ));
-            }
-        },
-    };
-    Ok(format!(
-        "the first layer is sized for y⁺ ≈ {y}, inside 30–300, at that speed"
-    ))
-}
-
-/// Port of `sentence`: the one sentence the plan carries.
-pub fn sentence(
-    fluid_words: String,
-    speed_words: String,
-    wall: String,
-    internal: bool,
-    patches: Option<Value>,
-    wall_said: bool,
-) -> Result<String, String> {
-    let c = conditions_of(
-        &fluid_words,
-        &speed_words,
-        &wall,
-        &patches.unwrap_or(Value::Null),
-    )?;
-    let functions = c["wall"] == "functions";
-    let how = if !wall_said && functions && c["why"] == "" {
-        PROPOSED_WORDS.to_owned()
-    } else {
-        sizing_words(Value::Object(c))?
-    };
-    let inlet = if internal { " at the inlet" } else { "" };
-    let wall_words = if functions {
-        WALL_FUNCTIONS
-    } else {
-        WALL_RESOLVED
-    };
-    Ok(format!(
-        "Fluid: {fluid_words} at {speed_words}{inlet}. Near the walls: {wall_words}; {how}."
-    ))
-}
-
 fn accepted_set(request_txt: &str) -> Vec<String> {
     let Ok(Some(m)) = accepted_re().captures(request_txt) else {
         return Vec::new();
@@ -443,25 +366,6 @@ pub fn accepted(request_txt: String) -> Result<Value, String> {
         .collect();
     items.sort_by_key(|v| v.to_string());
     Ok(json!({ "$set": items }))
-}
-
-/// Port of `without`: the summary with its conditions sentence and its left-to-the-proposal clause taken out.
-pub fn without(request_txt: String) -> Result<String, String> {
-    static REST: OnceLock<Regex> = OnceLock::new();
-    let mut text = request_txt;
-    if let Ok(Some(m)) = sentence_re().find(&text) {
-        let mut end = m.end();
-        // `_SENTENCE_REST.match(text, end)`: anchored where the sentence ended, its lookahead seeing what follows
-        if text[..end].ends_with(';')
-            && let Ok(Some(rest)) =
-                compiled(&REST, || translate(r"^(?:[^.]|\.(?=\S))*\.?", false)).find(&text[end..])
-        {
-            end += rest.end();
-        }
-        text = format!("{}{}", &text[..m.start()], &text[end..]);
-    }
-    let cut = accepted_re().replace_all(&text, "").into_owned();
-    Ok(one_line(&cut))
 }
 
 /// Port of `read`: the conditions the plan carries, with `wall_said`; None without the sentence.
@@ -492,20 +396,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_sentence_written_and_read_back() {
-        let s = sentence(
-            "Air".into(),
-            "40 m/s".into(),
-            "resolved".into(),
-            false,
-            None,
-            true,
-        )
-        .unwrap();
-        assert_eq!(
-            s,
-            "Fluid: Air at 40 m/s. Near the walls: a resolved wall (y⁺ ≈ 1); the first layer is sized for y⁺ ≈ 1 at that speed."
-        );
+    fn a_stored_sentence_is_read_back() {
+        let s = "Fluid: Air at 40 m/s. Near the walls: a resolved wall (y⁺ ≈ 1); the first layer is sized for y⁺ ≈ 1 at that speed.".to_owned();
+        assert!(s.starts_with("Fluid: Air"));
         let back = read(s.clone(), None).unwrap().unwrap();
         assert_eq!(
             (
@@ -515,7 +408,10 @@ mod tests {
             ),
             (json!("air"), json!(40.0), json!(true))
         );
-        assert_eq!(without(format!("Plan. {s} Done.")).unwrap(), "Plan. Done.");
+        assert_eq!(
+            accepted(format!("Plan. {ACCEPTED_LEAD} the fluid, its speed.")).unwrap(),
+            json!({"$set": ["its speed", "the fluid"]})
+        );
         assert_eq!(fluid_key("\u{212A}erosene".into()).unwrap(), "kerosene");
         assert_eq!(g(1.0 / 3.6 * 50.0, 6), "13.8889");
     }

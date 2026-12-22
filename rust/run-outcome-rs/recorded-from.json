@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/contracts/run_outcome.py",
   "files": 3,
-  "fingerprint": "6d83ad66d32968b7",
+  "fingerprint": "73ee2e67228cca04",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/run_outcome.py": "e91c5fa1bf94ab091b72dd0593cb9f7c8f30b9832f40bed0478c09f12d7cf241"
+    "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b"
   },
   "closure": 2,
   "loosened": {
@@ -24,21 +24,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 2905,
-  "cases_hash": "afb1ad32b106c902",
+  "cases": 2926,
+  "cases_hash": "e7580e180c8c1e0c",
   "coverage": {
-    "lines": 79,
-    "reached": 79,
+    "lines": 81,
+    "reached": 81,
     "files": [
       {
         "file": "src/meshpipeline/contracts/run_outcome.py",
-        "lines": 79,
-        "reached": 79,
+        "lines": 81,
+        "reached": 81,
         "missed": ""
       }
     ]
   },
-  "generated": 2905,
+  "generated": 2926,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

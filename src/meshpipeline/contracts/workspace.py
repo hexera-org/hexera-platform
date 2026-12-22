@@ -194,6 +194,8 @@ class BuildSummary(_Shape):
     status: BuildStatus
     status_words: str
     engine: str = ""
+    # the engine as the user reads it (contracts/display_names.MESH_ENGINE_BUILDS); "" when none is known
+    engine_words: str = ""
     started_by: Literal["user", "opus"] = "user"
     worker_mode: WorkerMode | None = None
     started_at: str | None = None

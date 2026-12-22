@@ -113,12 +113,14 @@ dependencies = [
 name = "build-ledger-record-rs"
 version = "0.1.0"
 dependencies = [
+ "display-names-rs",
  "mimalloc",
  "pyo3",
  "regex",
  "run-outcome-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "unicode-general-category",
 ]
 

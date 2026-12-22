@@ -16,6 +16,7 @@ import hashlib
 import json
 import random
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import uuid
 from urllib.parse import quote, unquote
 
@@ -49,6 +50,11 @@ ROUTES = {
     "GET /api/v1/parts/{sid}/builds/{n}/outputs": "/api/v1/parts/{u}/builds/{i}/outputs",
     "GET /api/v1/parts/{sid}/builds/{n}/histogram": "/api/v1/parts/{u}/builds/{i}/histogram",
     "GET /api/v1/parts/{sid}/builds/{n}/spreads": "/api/v1/parts/{u}/builds/{i}/spreads",
+    "GET /api/v1/parts/{sid}/builds/{n}/details": "/api/v1/parts/{u}/builds/{i}/details",
+    "GET /api/v1/parts/{sid}/builds/{n}/quality": "/api/v1/parts/{u}/builds/{i}/quality",
+    "GET /api/v1/parts/{sid}/builds/{n}/graph": "/api/v1/parts/{u}/builds/{i}/graph",
+    "GET /api/v1/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}":
+        "/api/v1/parts/{u}/builds/{i}/stage-views/b1/surface",
     "GET /api/v1/parts/{sid}/builds/{n}/surface": "/api/v1/parts/{u}/builds/{i}/surface",
     "GET /api/v1/parts/{sid}/builds/{n}/grid-surface": "/api/v1/parts/{u}/builds/{i}/grid-surface",
     "GET /api/v1/parts/{sid}/builds/{n}/compare/{name}.png": "/api/v1/parts/{u}/builds/{i}/compare/side.png",
@@ -588,7 +594,8 @@ async def main(dest):
         await judge("GET /api/v1/simulation/{job_id}/signoff.html",
                     path_for("GET /api/v1/simulation/{job_id}/signoff.html"), q, None, "")
     # path integers (and the part id before them, refused by its dependency first)
-    for route in ("GET /api/v1/parts/{sid}/builds/{n}",
+    for route in ("GET /api/v1/parts/{sid}/builds/{n}", "GET /api/v1/parts/{sid}/builds/{n}/graph",
+                  "GET /api/v1/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}",
                   "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}"):
         for v in int_values():
             raw = quote(v, safe="")
@@ -597,6 +604,15 @@ async def main(dest):
             await judge(route, path_for(route, raw), "", None, "")
             await judge(route, path_for(route, raw).replace(U, "not-a-uuid"), "", None, "")
             await judge(route, path_for(route, raw), "x=1&n=2", None, "")
+    # the builds' text queries, around each one's max_length (counted in code points)
+    for route, name, cap in (("GET /api/v1/parts/{sid}/builds/{n}/histogram", "measure", 64),
+                             ("GET /api/v1/parts/{sid}/builds/{n}/details", "vs", 200),
+                             ("GET /api/v1/parts/{sid}/builds/{n}/quality", "metric", 64)):
+        for q in query_cases([], [], [name]):
+            await judge(route, path_for(route), q, None, "")
+        for k in (cap - 1, cap, cap + 1):
+            for ch in ("x", "é", "😀", "1,"):
+                await judge(route, path_for(route), f"{name}={quote(ch * k, safe='')}", None, "")
     signoff = "GET /api/v1/simulation/{job_id}/signoff.html"
     await judge(signoff, path_for(signoff).replace(U, "nope"), "", None, "")
     await judge(signoff, path_for(signoff).replace(U, "nope"), "check=x", None, "")

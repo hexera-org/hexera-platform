@@ -210,37 +210,26 @@ def _pipeline_css(live):
     })""")
 
 
-def test_the_pipeline_picker_opens_on_the_newest_and_follows_a_build_that_starts(live):
+def test_the_pipeline_opens_on_the_newest_and_follows_a_build_that_starts(live):
     _pipeline_css(live)
     live.evaluate("document.documentElement.style.setProperty('color-scheme', 'dark'); true")
     live.evaluate(SETUP.replace("__PRELUDE__", PRELUDE).replace("__D__", json.dumps(
         {"rows": ROWS, "graph": GRAPH})))
+    name = "document.querySelector('.wpl-head .wpl-sub').textContent"
     live.wait_for("window.__view.state.build === 10", what="the newest build in the Pipeline")
-    assert live.evaluate("document.querySelector('.wpl-head .bp-btn').textContent") == "Build 4 \u25be"
-    # a name picked shows that mesh here
-    live.evaluate("""(() => { document.querySelector('.wpl-head .bp-btn').click();
-      document.querySelector('.bp-pop:not([hidden]) .bp-fold[data-fold="s:fam"]').click();
-      [...document.querySelectorAll('.bp-pop:not([hidden]) .bp-mesh .bp-name')].find((b) => b.textContent === 'Fine').click();
-      return true; })()""")
-    live.wait_for("window.__view.state.build === 4", what="Build 2 · Fine in the Pipeline")
-    assert live.evaluate("document.querySelector('.wpl-head .bp-btn').textContent") == "Build 2 \u00b7 Fine \u25be"
-    # a new build starts: the Pipeline jumps to it
+    assert live.evaluate(name) == "Build 4"
+    # a mesh picked in the tree is shown here, by the same name every picker gives it
+    live.evaluate("""(() => { document.querySelector('.wpl-tree [data-fold="s:fam"]').click();
+      document.querySelector('.wpl-tree .wpl-mesh[data-mesh="4"]').click(); return true; })()""")
+    live.wait_for("window.__view.state.build === 4", what="Build 2 \u00b7 Fine in the Pipeline")
+    assert live.evaluate(name) == "Build 2 \u00b7 Fine"
+    # a new build starts: the Pipeline jumps to it, and the tree has its row
     live.evaluate(f"window.__P.setBuilds(window.__P.rows().concat([{js(_row(11, status='building'))}]), []); true")
     live.wait_for("window.__view.state.build === 11", what="the Pipeline on the build just started")
-    assert live.evaluate("document.querySelector('.wpl-head .bp-btn').textContent") == "Build 5 \u25be"
-    # the picture: the list open on Build 5, the family open with its rebuild
-    # (the family stays open as the user left it)
-    live.evaluate("document.querySelector('.wpl-head .bp-btn').click(); true")
-    live.wait_for("!!document.querySelector('.bp-pop:not([hidden]) .bp-mesh')", what="the picker open")
-    SHOTS.mkdir(parents=True, exist_ok=True)
-    box = live.evaluate("""(() => { const h = document.querySelector('.wpl-head').getBoundingClientRect(),
-      p = document.querySelector('.bp-pop:not([hidden])').getBoundingClientRect();
-      return [h.left, h.top, p.right - h.left + 16, p.bottom - h.top + 16]; })()""")
-    data = live._send("Page.captureScreenshot", {"format": "png", "clip": {"x": box[0], "y": box[1], "width": box[2],
-                                                                            "height": box[3], "scale": 1}})["data"]
-    (SHOTS / "pipeline_picker_open.png").write_bytes(base64.b64decode(data))
+    assert live.evaluate(name) == "Build 5"
+    live.wait_for("!!document.querySelector('.wpl-tree .wpl-mesh[data-mesh=\"11\"][aria-current=true]')", what="its row in the tree")
     live.evaluate("window.__view.unmount(); true")
-    assert_clean(live, "the Pipeline's build picker")
+    assert_clean(live, "the Pipeline's tree of builds")
 
 
 def _compare(live, rows):

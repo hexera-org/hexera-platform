@@ -6,7 +6,7 @@ path = "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000002/check/skin"
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 200
 optional_headers = []
 
 [response.headers]

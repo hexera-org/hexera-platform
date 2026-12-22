@@ -18,7 +18,7 @@ from meshpipeline.contracts.review_evidence import (
     TargetKind,
 )
 from meshpipeline.engines import admission_rules as _rules
-from meshpipeline.engines.purposes import PURPOSES, Purpose, is_compatible, topology_of  # noqa: F401
+from meshpipeline.engines.purposes import PURPOSES, is_compatible, topology_of  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

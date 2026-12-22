@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 
 from starlette.routing import Mount, Route, WebSocketRoute, compile_path
 

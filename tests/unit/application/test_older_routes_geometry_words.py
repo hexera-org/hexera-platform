@@ -201,6 +201,34 @@ def test_the_naming_on_opus_s_part_hands_the_rules_no_words(store, monkeypatch):
     assert s.json(gc.OPUS_STAGE) == {}
 
 
+@pytest.mark.parametrize("owned", [True, False])
+def test_the_flow_naming_keeps_the_parts_checklist_only_off_opus_s_part(store, monkeypatch, owned):
+    """Wave 12 decision 4 (cfd R1): the parts kept for a checklist on the flow naming are read only by the kept 2D
+    flow route (engines/flow_2d_parts.CONSUMER). On Opus's part nothing is measured or stored for it; on the kept 2D
+    flow route (Opus's set_route two_d, opus_meshes false: the real row, read by the real tripwire) they are kept."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.application import engineer_chat as EC
+    store({gc.OPUS_STAGE: {}} if owned else {})
+    if not owned:
+        row = KP.session(messages=KP.opus_off_2d([{"role": "user", "content": "2D flow over this section"}]),
+                         sid=SID)
+        KP.assert_kept(row)
+        monkeypatch.setattr(EC, "_load_row", lambda sid: (row, False))
+    kept: list = []
+    monkeypatch.setattr(gc, "_name_with_vision", lambda *a, **k: {"error": "no model in this test"})
+    monkeypatch.setattr(gc, "_keep_flow_parts", lambda *a, **k: kept.append(a[0]))
+    monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
+    monkeypatch.setattr(gc, "_keep_shape_traits", lambda *a, **k: None)
+    monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "cancel_quietly", lambda sid: None)
+    stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
+    gc._name_after_wait(session_id=SID, owner_id="alice", purpose_text="2D flow over this section",
+                        interpretation=None, started=0.0, stored=stored, early=None)
+    assert kept == ([] if owned else [SID])
+
+
 # ------------------------------------------------------------------------------- Opus's tool ----
 @pytest.fixture
 def opus_turn(monkeypatch):

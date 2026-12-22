@@ -574,50 +574,6 @@ fn conditions_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn sizing_words_inner(c: Bound<'_, PyAny>) -> Result<String, String> {
-    let c: serde_json::Value = crate::pyconv::FromPy::from_py(&c)?;
-    let out = port::sizing_words(c)?;
-    Ok(out)
-}
-
-/// `sizing_words`.
-#[pyfunction]
-#[pyo3(name = "sizing_words", signature = (c))]
-fn sizing_words_py(c: Bound<'_, PyAny>) -> PyResult<String> {
-    sizing_words_inner(c).map_err(crate::error)
-}
-
-fn sentence_inner(
-    fluid_words: String,
-    speed_words: String,
-    wall: String,
-    internal: bool,
-    patches: Option<Bound<'_, PyAny>>,
-    wall_said: bool,
-) -> Result<String, String> {
-    let patches: Option<serde_json::Value> = match &patches {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::sentence(fluid_words, speed_words, wall, internal, patches, wall_said)?;
-    Ok(out)
-}
-
-/// `sentence`.
-#[pyfunction]
-#[pyo3(name = "sentence", signature = (fluid_words, speed_words, wall, *, internal, patches=None, wall_said=true))]
-fn sentence_py(
-    #[pyo3(from_py_with = crate::py_str::one_fluid_words)] fluid_words: String,
-    #[pyo3(from_py_with = crate::py_str::one_speed_words)] speed_words: String,
-    #[pyo3(from_py_with = crate::py_str::one_wall)] wall: String,
-    internal: bool,
-    patches: Option<Bound<'_, PyAny>>,
-    wall_said: bool,
-) -> PyResult<String> {
-    sentence_inner(fluid_words, speed_words, wall, internal, patches, wall_said)
-        .map_err(crate::error)
-}
-
 fn accepted_inner(request_txt: String) -> Result<serde_json::Value, String> {
     let out = port::accepted(request_txt)?;
     Ok(out)
@@ -633,20 +589,6 @@ fn accepted_py(
     accepted_inner(request_txt)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn without_inner(request_txt: String) -> Result<String, String> {
-    let out = port::without(request_txt)?;
-    Ok(out)
-}
-
-/// `without`.
-#[pyfunction]
-#[pyo3(name = "without", signature = (request_txt))]
-fn without_py(
-    #[pyo3(from_py_with = crate::py_str::one_request_txt)] request_txt: String,
-) -> PyResult<String> {
-    without_inner(request_txt).map_err(crate::error)
 }
 
 fn read_inner(
@@ -684,10 +626,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::fluid_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::speed_ms_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::conditions_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::sizing_words_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::sentence_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::accepted_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::without_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::read_py, m)?)?;
     Ok(())
 }

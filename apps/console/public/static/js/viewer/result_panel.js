@@ -176,11 +176,13 @@ function engineerNumbers(p = {}, opts = {}) {
   if (n > 0) out.push({ k: "Elements", v: n.toLocaleString("en-US"), sub: p.element_words || "", title: n.toLocaleString("en-US") });
   // the node count, beside the elements (the approved mock, 16 Dec)
   if (Number(p.nodes) > 0) out.push({ k: "Nodes", v: Number(p.nodes).toLocaleString("en-US") });
+  // the figure is the corner scaled Jacobian (engines/fea_engineer.panel_numbers), against the floor the server sends
+  // (contracts/quality_limits.FEA_SCALED_JACOBIAN_LIMIT): no floor sent, none is said
   if (typeof p.worst_shape === "number") {
-    const under = Number(p.under_floor || 0), floor = fmtValue(p.floor || 0.1);
-    out.push({ k: "Worst element", v: three(p.worst_shape), title: "gmsh minSICN: 1 is a perfect element",
-               sub: `1 is perfect · ${under ? under.toLocaleString("en-US") : "none"} under ${floor}`,
-               bad: under > 0 });
+    const under = Number(p.under_floor || 0), hasFloor = typeof p.floor === "number";
+    const count = hasFloor ? ` · ${under ? under.toLocaleString("en-US") : "none"} under ${fmtValue(p.floor)}` : "";
+    out.push({ k: "Worst element", v: three(p.worst_shape), title: "Worst scaled Jacobian: 1 is a perfect element",
+               sub: `1 is perfect${count}`, bad: hasFloor && under > 0 });
   }
   if (typeof p.size_min_mm === "number" && typeof p.size_max_mm === "number")
     out.push({ k: "Element sizes", v: `${three(p.size_min_mm)} – ${three(p.size_max_mm)} mm`,

@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from meshpipeline.contracts.coordinate_state import OCC_OUTPUT_UNIT  # noqa: F401
 from meshpipeline.contracts.geometry_units import SCALE_TO_METRES, LengthUnit
 
 #: Unit names OCC reports that map onto the supported vocabulary.

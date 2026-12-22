@@ -216,6 +216,9 @@ def test_the_real_registry_loads_the_lead_tools_hooks_and_prompt():
         assert any(fn.__module__.endswith("ws_tools.study_lead") for fn in R._ordered(point))
     assert "STUDIES: A GOAL SEARCHED WITH MANY BUILDS AT ONCE." in R.prompt_text("lead")
     assert "STUDIES" not in R.prompt_text("worker")
+    # the product's facts are said plainly, not in a "we" voice
+    assert "No solver runs: better always means a better measured mesh" in R.prompt_text("lead")
+    assert "We do not solve" not in R.prompt_text("lead")
 
 
 def test_each_round_sends_its_card_where_the_round_began(lead):

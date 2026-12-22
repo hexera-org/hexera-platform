@@ -5,7 +5,7 @@
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
 /// Python `str.isspace` for one character: Rust's `char::is_whitespace` plus U+001C..U+001F.
-fn py_space(c: char) -> bool {
+pub fn py_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
@@ -22,7 +22,7 @@ pub const MESH_ENGINES: &[(&str, &str)] = &[
 ];
 
 /// `MESH_ENGINE_BUILDS`: the engine as what it builds.
-const MESH_ENGINE_BUILDS: &[(&str, &str)] = &[
+pub const MESH_ENGINE_BUILDS: &[(&str, &str)] = &[
     ("bodyfit", "Hex core (wall layers + cube core)"),
     ("cfmesh", "Cube mesh (even layer along the wall)"),
     ("gmsh", "Tetrahedral or shell mesh"),

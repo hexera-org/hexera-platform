@@ -83,8 +83,9 @@ def _known_stage_keys() -> set[str]:
     keys |= {k for _, k, _ in MS._SNAPPY} | {k for _, k, _ in MS._CFMESH}
     from pathlib import Path
     engines = Path(__file__).parents[3] / "src" / "meshpipeline" / "engines"
-    for src in (engines / "gmsh" / "fea_adapter.py", engines / "fea_tetwild.py"):
-        keys |= set(re.findall(r'(?:note_stage|_stage_note)\(ws, "([a-z_]+)"', src.read_text()))
+    # (engines/fea_tetwild's own stage notes are not read: they fire only when a workspace is passed, and its one
+    # product caller, CAD repair's tolerant probe, passes none - no product route runs an fTetWild fill since 20 Dec)
+    keys |= set(re.findall(r'note_stage\(ws, "([a-z_]+)"', (engines / "gmsh" / "fea_adapter.py").read_text()))
     keys.add(mesh_runner.RETURNING["key"])
     return keys
 

@@ -15,7 +15,7 @@ import pytest
 
 from meshpipeline.contracts import decision_record as dr
 from meshpipeline.contracts import mesh_design as MD
-from meshpipeline.contracts.user_notes import record_remark
+from meshpipeline.contracts.user_notes import NOTES_FILE, record_remark
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.events import MAX_RECEIPT_WHY, receipt
@@ -84,6 +84,7 @@ def test_the_notes_reading_is_said_by_the_notes_lines_never_again_by_the_why_rec
             words="You asked for about 800k elements; planned about 1.51M.")
     dr.cite(job, stage="fea_plan", decided="base size", value=0.279, rule="PLAN-fea-14",
             words="Base size 279 mm: a tenth of the part, the rules refine below it.")
+    (tmp_path / NOTES_FILE).write_text(NOTES + "\n")
     record_remark(tmp_path, "you asked for about 800k elements; planned about 1.51M - not reached: that is the "
                             "lowest this part can go with every element still valid.", by="fea_target")
     whys = [r["why"] for r in MD.design_rows(job, tmp_path)]

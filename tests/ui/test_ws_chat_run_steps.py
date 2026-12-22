@@ -77,7 +77,7 @@ def _chosen_by_opus(t, engine_t):
 
 
 def _to_the_end(t):
-    return [{"t": t, "type": "meshing", "stage": "builder", "engine": "gmsh", "budget_s": 600},
+    return [{"t": t, "type": "meshing", "stage": "builder", "engine": "Tetrahedral or shell mesh", "budget_s": 600},
             {"t": t + 4, "type": "meshed", "stage": "builder", "cells": 52000, "unit": "elements"},
             {"t": t + 5, "type": "stage", "stage": "executor"},
             {"t": t + 5, "type": "note", "stage": "executor", "tone": "info", "text": "Checking the mesh"},

@@ -182,7 +182,8 @@ def steps_of(stages, *, flow=_UNSET, reused=_UNSET):
 
 
 tries_of = _native.tries_of
+engine_words = _native.engine_words
 count_words = _native.count_words
 summary_of = _native.summary_of
 
-__all__ = ['notes_of', 'status_of', 'parent_job_of', 'study_of', 'num', 'settings_of', 'measured_of', 'facts_of', 'speed_of', 'clean_facts', 'steps_of', 'tries_of', 'count_words', 'summary_of']
+__all__ = ['notes_of', 'status_of', 'parent_job_of', 'study_of', 'num', 'settings_of', 'measured_of', 'facts_of', 'speed_of', 'clean_facts', 'steps_of', 'tries_of', 'engine_words', 'count_words', 'summary_of']

@@ -15,10 +15,12 @@ import os
 import pytest
 from conftest import TYPED, assert_clean
 
+from meshpipeline.agents.intake.approval import PROCEED_ASK
+
 pytestmark = pytest.mark.ui
 
 FACE = {"id": "Face_32", "label": "Face 32 · round Ø6 mm"}
-PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
+PLAN_LINE = PROCEED_ASK
 # the older plan card and its part matches are a kept route's: a shell part (no Opus path owns a shell; Opus's own plan
 # carries mesh_plan.engineer and draws no such card - render/stage.js brief)
 BRIEF = {"purpose": "structural", "mesh_as": "shell", "purpose_label": "Structural (FEA)", "engine": "gmsh",
@@ -147,7 +149,7 @@ def test_the_plan_step_has_one_input_and_no_proceed_of_its_own(live):
               chat: !document.getElementById('chat-input').disabled, bar: window.__t.bar(),
               proceed: [...document.querySelectorAll('button')].filter(b => /proceed/i.test(b.textContent)
                 && b.getBoundingClientRect().height > 0).length,
-              plan: document.getElementById('cc').innerText.includes('say go or press Proceed')};
+              plan: document.getElementById('cc').innerText.includes('Press Proceed on the card to start it')};
     })()""", timeout=60)
     assert out["notesBox"] == 0 and not out["finalize"], out
     assert out["chat"] and out["plan"], out
@@ -170,6 +172,7 @@ def test_requirements_are_answered_in_the_chat_and_words_never_start_the_run(liv
       await sleep(60);
       const bubble = [...document.querySelectorAll('#cc .im.user')].pop();
       const during = {marks: document.querySelectorAll('#cc .im-pending .tk').length,
+                      opus: (await import('/static/js/core/state.js')).get.opus(),
                       words: (document.querySelector('#cc .im-pending .tk') || {innerText: 'none'}).innerText.trim(),
                       label: (document.querySelector('#cc .im-pending .tk') || {getAttribute(){}}).getAttribute('aria-label'),
                       chip: (bubble.querySelector('.box-chip-face') || {}).textContent || '',
@@ -181,7 +184,8 @@ def test_requirements_are_answered_in_the_chat_and_words_never_start_the_run(liv
     })()""", timeout=60)
     # the one still mark stands where the reply will be: no words, one steady label (DESIGN "Console", 20 Dec)
     assert first["during"]["marks"] == 1 and first["during"]["words"] == "", first
-    assert first["during"]["label"] == "Opus is working", first
+    # Opus's name only on Opus's part: an older route's reply is Hexera's (wave 13 decision 9)
+    assert first["during"]["label"] == ("Opus is working" if first["during"]["opus"] else "Hexera is working"), first
     assert "Face 32" in first["during"]["chip"] and first["during"]["said"].startswith("can you do"), first
     assert first["reply"] == REPLY_FACE and first["pendingLeft"] == 0, first
     # NO CHECKLIST (Areen, 14 Dec) and no plan bar (one live card, 18 Dec)

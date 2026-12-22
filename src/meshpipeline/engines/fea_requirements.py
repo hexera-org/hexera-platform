@@ -482,7 +482,7 @@ def _finer_row(row: Mapping, req: Mapping, finer: list, mesh, *, face_tags, mm_p
         size = MR._g(round(built, 3)) if built else MR._g(float(hit["there_mm"]))
         return {"applied": False, "already_finer": True, "met": None,
                 "delivered": (f"already finer - nothing changed: the mesh there is about {size} mm, finer than half "
-                              f"of {around}; give a size to go finer"),
+                              f"of {around}"),
                 **({"measured": float(f"{built:.4g}")} if built else {}), "area": hit.get("id")}
     return {"applied": True, "met": None, "delivered": said,
             **({"measured": float(f"{built:.4g}")} if built else {}), "area": hit.get("id")}

@@ -341,7 +341,6 @@ class TestEventsPipelineStateParity:
             "reviewer_verdict":                 "PASS",
             "reviewer_feedback":                "",
             "reviewer_result":                  "<<PASS>>",
-            "reviewer_patch_checks":            {},
             "reviewer_axis_findings": [], # canonical list
             "reviewer_rebuild_required":        False,
             "reviewer_tool_calls":              [1],
@@ -374,7 +373,7 @@ class TestEventsPipelineStateParity:
             "reviewer_review_dirs", "reviewer_reasoning_chains",
             "reviewer_full_responses", "reviewer_input_texts",
             "reviewer_verdict", "reviewer_feedback", "reviewer_result",
-            "reviewer_patch_checks", "reviewer_axis_findings",
+            "reviewer_axis_findings",
             "reviewer_rebuild_required", "reviewer_tool_calls",
             "final_result",
             "outcome_message",
@@ -448,7 +447,6 @@ class TestExportConversationSampleWiring:
             "reviewer_verdict":                 "PASS",
             "reviewer_feedback":                "",
             "reviewer_result":                  "<<PASS>>",
-            "reviewer_patch_checks":            {},
             "reviewer_axis_findings": [], # canonical list
             "reviewer_rebuild_required":        False,
             "reviewer_tool_calls":              [1],

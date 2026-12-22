@@ -9,7 +9,6 @@ use std::sync::OnceLock;
 use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, translate};
 use fancy_regex::{Captures, Regex};
-use flow_conditions_rs::port as fc;
 use flow_rs::port as flow;
 use ground_plane_rs::port::{dict, digit, iterate, type_name};
 use measured_setup_rs::port::{float, g};
@@ -491,39 +490,6 @@ fn with_openings(patches: Vec<Value>, declaration: &str) -> Result<Vec<Value>, S
 fn signed(v: Value) -> Value {
     let zero = v.as_f64().is_some_and(|f| f == 0.0 && f.is_sign_negative());
     if zero { json!({ "$num": "-0" }) } else { v }
-}
-
-/// `_left_to_proposal`: the plan's words for what the user left to the proposal, "" for nothing.
-fn left_to_proposal(got: &Value) -> String {
-    let parts = [
-        ("the fluid", "said_fluid"),
-        ("its speed", "said_speed"),
-        ("the wall treatment", "said_wall"),
-    ];
-    let left: Vec<&str> = parts
-        .into_iter()
-        .filter(|(_, key)| !truthy(&got[*key]))
-        .map(|(w, _)| w)
-        .collect();
-    if left.is_empty() {
-        String::new()
-    } else {
-        format!("{} {}.", fc::ACCEPTED_LEAD, left.join(", "))
-    }
-}
-
-/// `_FC.sentence` of the conditions as the conversation gives them.
-fn sentence(got: &Value, internal: bool, patches: &Value) -> Result<String, String> {
-    let text = |key: &str| str_or_empty(&got[key]);
-    let said = truthy(&got["said_wall"]);
-    fc::sentence(
-        text("fluid")?,
-        text("speed")?,
-        text("wall")?,
-        internal,
-        Some(patches.clone()),
-        said,
-    )
 }
 
 #[cfg(test)]

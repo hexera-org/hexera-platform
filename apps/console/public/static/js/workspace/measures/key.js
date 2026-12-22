@@ -178,7 +178,6 @@ export function mountKey(host, opts = {}) {
     el,
     update(next) { st = { ...st, ...next }; setText(); },
     state: () => ({ ...st }),
-    setLabel(label, unit, integer) { opts.label = label; opts.unit = unit; opts.integer = integer; setText(); },
     destroy() { if (raf) cancelAnimationFrame(raf); el.remove(); },
   };
 }

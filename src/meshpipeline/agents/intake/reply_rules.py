@@ -1,6 +1,6 @@
 # Responsibility: The rules every sentence the intake's model writes is held to, whichever step asks for it.
-# Owns: the reply's length and time limits, where a reply came from, the voice and language blocks of its prompt, and the
-#       readings the guards share: the numbers in a text, a rule id, banned words and filler.
+# Owns: the reply's length limit, where a reply came from, the voice and language blocks of its prompt, and the
+#       readings the guards share: a rule id, banned words and filler.
 # Boundaries: pure over text. What a sentence must say is each guard's own (plan_reply, step_ack).
 """THE SHARED HALF OF THE GUARDS. A reply the model writes at the plan step (plan_reply), or after a typed answer (step_ack) speaks in one voice and never cites a rule, exclaims or promises to keep things in mind."""
 from __future__ import annotations
@@ -9,8 +9,6 @@ import re
 
 #: the longest a reply may be, in characters (CHAT-new1: room for every ask of a message, three or four of them)
 MAX_CHARS = 400
-#: how long the model may take before the plain sentence is said
-TIMEOUT_S = 6.0
 #: where a reply came from (logged for debugging, never shown)
 SOURCE_MODEL, SOURCE_FALLBACK = "model", "fallback"
 
@@ -32,7 +30,6 @@ def block_language() -> str:
             f"whole reply. At most {MAX_CHARS} characters.\n")
 
 
-_NUM = re.compile(r"\d+(?:[.,]\d+)?")
 _RULE_ID = re.compile(r"\b[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+\b")
 _BANNED = re.compile(r"!|\bcertainly\b|\bas an ai\b|\bgreat question\b|[\U0001F300-\U0001FAFF☀-➿]", re.I)
 #: CHAT-new2: filler and the empty promise - never said in a reply to a mesh ask ("Noted. I'll keep 5 mm quads and two
@@ -55,11 +52,5 @@ def is_filler(text: str) -> bool:
     return bool(_FILLER.search(text))
 
 
-def numbers(text: str) -> set[str]:
-    """The numbers a text holds, each written one way (\"2,50\" is \"2.5\")."""
-    return {n.replace(",", ".").rstrip("0").rstrip(".") if "." in n.replace(",", ".") else n
-            for n in _NUM.findall(str(text or ""))}
-
-
-__all__ = ["MAX_CHARS", "SOURCE_FALLBACK", "SOURCE_MODEL", "TIMEOUT_S", "block_language", "block_voice",
-           "cites_a_rule", "is_banned", "is_filler", "numbers"]
+__all__ = ["MAX_CHARS", "SOURCE_FALLBACK", "SOURCE_MODEL", "block_language", "block_voice", "cites_a_rule", "is_banned",
+           "is_filler"]

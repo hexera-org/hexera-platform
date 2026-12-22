@@ -30,7 +30,7 @@ from meshpipeline.agents.intake.plan_reply_facts import (
     facts,
     question_facts,
 )
-from meshpipeline.agents.intake.reply_rules import MAX_CHARS, SOURCE_FALLBACK, SOURCE_MODEL, TIMEOUT_S
+from meshpipeline.agents.intake.reply_rules import MAX_CHARS, SOURCE_FALLBACK, SOURCE_MODEL
 from meshpipeline.contracts import user_notes as UN
 
 logger = logging.getLogger(__name__)
@@ -498,5 +498,5 @@ async def answer_question(session: Any, view: Mapping | None, plan: Mapping | No
 
 
 __all__ = ["count_owed", "MAX_CHARS", "PLAN_REPLY_PROMPT_BLOCKS", "QUESTION_RULE",
-           "RULE", "SOURCE_FALLBACK", "SOURCE_MODEL", "TIMEOUT_S", "answer_plain",
+           "RULE", "SOURCE_FALLBACK", "SOURCE_MODEL", "answer_plain",
            "answer_question", "asked_not_set", "facts", "question_facts"]

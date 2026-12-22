@@ -353,30 +353,30 @@
 {"fn": "stage_words", "args": ["Returning"], "ok": {"$tuple": ["export", "Sending the finished mesh back"]}, "post": true,"from":{"source":"inputs","line":142,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["returningx"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":143,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["\u001creturning"], "ok": {"$tuple": ["export", "Sending the finished mesh back"]}, "post": true,"from":{"source":"inputs","line":144,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["ftetwild"], "ok": {"$tuple": ["fill", "Filling the volume a second way"]}, "post": true,"from":{"source":"inputs","line":145,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["FTETWILD"], "ok": {"$tuple": ["fill", "Filling the volume a second way"]}, "post": true,"from":{"source":"inputs","line":146,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["  ftetwild\t"], "ok": {"$tuple": ["fill", "Filling the volume a second way"]}, "post": true,"from":{"source":"inputs","line":147,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["Ftetwild"], "ok": {"$tuple": ["fill", "Filling the volume a second way"]}, "post": true,"from":{"source":"inputs","line":148,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["ftetwild"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":145,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["FTETWILD"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":146,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["  ftetwild\t"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":147,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["Ftetwild"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":148,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["ftetwildx"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":149,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["\u001cftetwild"], "ok": {"$tuple": ["fill", "Filling the volume a second way"]}, "post": true,"from":{"source":"inputs","line":150,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["ftetwild_improving"], "ok": {"$tuple": ["check", "Improving the elements, round by round"]}, "post": true,"from":{"source":"inputs","line":151,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["FTETWILD_IMPROVING"], "ok": {"$tuple": ["check", "Improving the elements, round by round"]}, "post": true,"from":{"source":"inputs","line":152,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["  ftetwild_improving\t"], "ok": {"$tuple": ["check", "Improving the elements, round by round"]}, "post": true,"from":{"source":"inputs","line":153,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["Ftetwild_Improving"], "ok": {"$tuple": ["check", "Improving the elements, round by round"]}, "post": true,"from":{"source":"inputs","line":154,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["\u001cftetwild"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":150,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["ftetwild_improving"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":151,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["FTETWILD_IMPROVING"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":152,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["  ftetwild_improving\t"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":153,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["Ftetwild_Improving"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":154,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["ftetwild_improvingx"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":155,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["\u001cftetwild_improving"], "ok": {"$tuple": ["check", "Improving the elements, round by round"]}, "post": true,"from":{"source":"inputs","line":156,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["ftetwild_sizing"], "ok": {"$tuple": ["check", "Refining the elements to the sizes asked for"]}, "post": true,"from":{"source":"inputs","line":157,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["FTETWILD_SIZING"], "ok": {"$tuple": ["check", "Refining the elements to the sizes asked for"]}, "post": true,"from":{"source":"inputs","line":158,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["  ftetwild_sizing\t"], "ok": {"$tuple": ["check", "Refining the elements to the sizes asked for"]}, "post": true,"from":{"source":"inputs","line":159,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["Ftetwild_Sizing"], "ok": {"$tuple": ["check", "Refining the elements to the sizes asked for"]}, "post": true,"from":{"source":"inputs","line":160,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["\u001cftetwild_improving"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":156,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["ftetwild_sizing"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":157,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["FTETWILD_SIZING"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":158,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["  ftetwild_sizing\t"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":159,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["Ftetwild_Sizing"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":160,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["ftetwild_sizingx"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":161,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["\u001cftetwild_sizing"], "ok": {"$tuple": ["check", "Refining the elements to the sizes asked for"]}, "post": true,"from":{"source":"inputs","line":162,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["ftetwild_faces"], "ok": {"$tuple": ["export", "Naming the faces after your CAD"]}, "post": true,"from":{"source":"inputs","line":163,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["FTETWILD_FACES"], "ok": {"$tuple": ["export", "Naming the faces after your CAD"]}, "post": true,"from":{"source":"inputs","line":164,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["  ftetwild_faces\t"], "ok": {"$tuple": ["export", "Naming the faces after your CAD"]}, "post": true,"from":{"source":"inputs","line":165,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["Ftetwild_Faces"], "ok": {"$tuple": ["export", "Naming the faces after your CAD"]}, "post": true,"from":{"source":"inputs","line":166,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["\u001cftetwild_sizing"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":162,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["ftetwild_faces"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":163,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["FTETWILD_FACES"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":164,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["  ftetwild_faces\t"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":165,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["Ftetwild_Faces"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":166,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["ftetwild_facesx"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":167,"file":"stage-words-rs/inputs.jsonl"}}
-{"fn": "stage_words", "args": ["\u001cftetwild_faces"], "ok": {"$tuple": ["export", "Naming the faces after your CAD"]}, "post": true,"from":{"source":"inputs","line":168,"file":"stage-words-rs/inputs.jsonl"}}
+{"fn": "stage_words", "args": ["\u001cftetwild_faces"], "ok": {"$tuple": ["fill", "Meshing your part"]}, "post": true,"from":{"source":"inputs","line":168,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["wall"], "ok": {"$tuple": ["refine", "Meshing the wall"]}, "post": true,"from":{"source":"inputs","line":169,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["WALL"], "ok": {"$tuple": ["refine", "Meshing the wall"]}, "post": true,"from":{"source":"inputs","line":170,"file":"stage-words-rs/inputs.jsonl"}}
 {"fn": "stage_words", "args": ["  wall\t"], "ok": {"$tuple": ["refine", "Meshing the wall"]}, "post": true,"from":{"source":"inputs","line":171,"file":"stage-words-rs/inputs.jsonl"}}

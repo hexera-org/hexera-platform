@@ -159,6 +159,5 @@ block_language = _native.block_language
 cites_a_rule = _native.cites_a_rule
 is_banned = _native.is_banned
 is_filler = _native.is_filler
-numbers = _native.numbers
 
-__all__ = ['block_voice', 'block_language', 'cites_a_rule', 'is_banned', 'is_filler', 'numbers']
+__all__ = ['block_voice', 'block_language', 'cites_a_rule', 'is_banned', 'is_filler']

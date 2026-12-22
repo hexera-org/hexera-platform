@@ -79,7 +79,7 @@ FEA_DESIGN = [_n(10, "measure", "Measuring your part", n=120, of=925, unit="face
                   {"label": "Hot spots", "value": "", "why": "122 hot spot areas round the holes, the finest 0.296 mm."},
                   {"label": "Rounds", "value": "", "why": "20 round areas, the finest 2.84 mm."}]},
               _n(41, "machine", "Meshing on a faster machine (16 cores)"),
-              {"t": 41, "type": "meshing", "stage": "builder", "engine": "gmsh", "budget_s": 5000}]
+              {"t": 41, "type": "meshing", "stage": "builder", "engine": "Tetrahedral or shell mesh", "budget_s": 5000}]
 CFD_DESIGN = [_n(10, "say", "The flow goes around your part, so I'm meshing the space around it."),
               _n(11, "say", "Base cells about 20 mm across, refined down to about 1.2 mm at the walls."),
               _n(12, "say", "5 thin wall layers follow every wall, where the flow changes fastest."),
@@ -87,7 +87,7 @@ CFD_DESIGN = [_n(10, "say", "The flow goes around your part, so I'm meshing the 
                   {"label": "Element", "value": "", "why": "Hex-dominant cells, cut and snapped to the wall."},
                   {"label": "Size", "value": "", "why": "About 2.1M cells planned."}]},
               _n(31, "machine", "Meshing on a faster machine (32 cores)"),
-              {"t": 31, "type": "meshing", "stage": "builder", "engine": "snappy",
+              {"t": 31, "type": "meshing", "stage": "builder", "engine": "Cube mesh (cut and snapped to the wall)",
                "budget_s": 3600}]
 
 ROUTES = {
@@ -101,7 +101,7 @@ ROUTES = {
                        "why": "Hexahedral cells: a cube core, with wall layers on every wall."},
                       {"label": "Base size", "value": "",
                        "why": "Base cells 24 mm across, refined down to 0.8 mm at the walls."}]},
-            {"t": 21, "type": "meshing", "stage": "builder", "engine": "bodyfit",
+            {"t": 21, "type": "meshing", "stage": "builder", "engine": "Hex core (wall layers + cube core)",
              "budget_s": 0},
             _n(22, "machine", "Sending your part to the mesh machine"), _n(30, "machine", "Getting the mesher ready"),
             _n(200, "refine", "Meshing the wall"), _n(320, "fill", "Filling the volume"),
@@ -122,7 +122,7 @@ ROUTES = {
         "mid": _start(HEX) + [
             {"t": 20, "type": "receipt", "stage": "builder", "title": "The mesh design",
              "rows": [{"label": "Size", "value": "", "why": "About 400k cells planned."}]},
-            {"t": 21, "type": "meshing", "stage": "builder", "engine": "bodyfit"},
+            {"t": 21, "type": "meshing", "stage": "builder", "engine": "Hex core (wall layers + cube core)"},
             _n(22, "machine", "Getting the mesher ready"), _n(100, "refine", "Meshing the wall"),
             _n(200, "fill", "Filling the volume"),
             {"t": 260, "type": "stage", "stage": "executor"},
@@ -186,7 +186,7 @@ ROUTES = {
                 {"label": "Finest", "value": "", "why": "Finest 1 mm round the 14 holes."},
                 {"label": "Size", "value": "", "why": "About 9.4k elements planned."}]},
             _n(31, "machine", "Meshing on this machine (8 cores)"),
-            {"t": 31, "type": "meshing", "stage": "builder", "engine": "gmsh", "budget_s": 2400},
+            {"t": 31, "type": "meshing", "stage": "builder", "engine": "Tetrahedral or shell mesh", "budget_s": 2400},
             _n(40, "measure", "Making the mid-surface"),
             _n(90, "refine", "Meshing the faces", n=140, of=227, unit="faces")],
         "end": [_n(200, "refine", "First mesh done: 9,412 elements, 96% quads"),

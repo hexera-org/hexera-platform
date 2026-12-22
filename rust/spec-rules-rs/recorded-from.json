@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/agents/intake/spec_rules.py",
   "files": 18,
-  "fingerprint": "6802f17986e75421",
+  "fingerprint": "ed292e5ea7b94795",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
-    "src/meshpipeline/agents/intake/brief_prompt.py": "26aded32f0f493c96984cba8f0c289990c54b32f51fb09c10d5dc3060fdc5426",
+    "src/meshpipeline/agents/intake/brief_prompt.py": "a611e70bd07a8bde4316910095e77e293cca99baf2bfcadd02eb19908fcdbadf",
     "src/meshpipeline/agents/intake/brief_rows.py": "bea268e548b69cbc3c2eb3e7d3ed4284eb9e4721e58a05815a6233f74a36b9d9",
     "src/meshpipeline/agents/intake/spec_rules.py": "8b72f2cb51a82bd51973efb03fedb5ed7d4f7dc1ebb05dd2477a578e2ac60b36",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",

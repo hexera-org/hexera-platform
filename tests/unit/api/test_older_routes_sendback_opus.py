@@ -109,7 +109,10 @@ async def test_words_and_marks_on_opus_part_go_to_opus_with_the_marked_faces(opu
     opus.asked.assert_awaited_once()
     kw = opus.asked.await_args.kwargs
     assert kw["session"] is opus.session and "early" not in kw
-    assert WORDS in kw["text"] and 'their words there: "and here"' in kw["text"] and "button: finer" in kw["text"]
+    # THE COMMENT AS TYPED IS THE TURN'S TEXT; the head and the mark lines are the turn's facts (lead decision 1, wave 13)
+    assert kw["text"] == WORDS and "pressed" not in kw
+    assert 'their words there: "and here"' in kw["told"] and "button: finer" in kw["told"]
+    assert f"run {PARENT}" in kw["told"] and WORDS not in kw["told"]
     assert [f["id"] for f in kw["faces"]] == ["Face_1", "Face_2"] and all("sig" in f for f in kw["faces"])
     # the person's side is kept before Opus answers; Opus's answer comes as the chat's engineer reply
     assert [(r, c.splitlines()[0]) for _s, r, c in opus.kept] == [("user", WORDS)]
@@ -126,7 +129,7 @@ async def test_the_good_enough_box_on_opus_part_is_opus_s_second_look(opus):
     # fixture: on Opus's part it is never reached)
     out = await _send({"comment": "only the surface pressure matters to me", "mode": "accept"})
     kw = opus.asked.await_args.kwargs
-    assert "good enough for your study" in kw["text"] and "only the surface pressure matters to me" in kw["text"]
+    assert kw["text"] == "only the surface pressure matters to me" and "good enough for your study" in kw["told"]
     assert kw["faces"] == [] and out.kind == SIM.KIND_OPUS and out.job_id is None
     assert out.engineer_reply == "k1"
 
@@ -142,6 +145,21 @@ async def test_a_change_card_the_older_path_put_up_goes_to_opus_on_its_proceed(o
     assert out.kind == SIM.KIND_OPUS and out.job_id is None
 
 
+async def test_marks_sent_back_with_no_words_are_a_turn_nobody_typed_with_no_user_row(opus):
+    # lead decision 1, wave 13: no comment = a turn nobody typed; the marks are told, and nothing is written into the
+    # conversation in the user's name (no "N spots marked" line)
+    await _send({"comment": "", "mode": "rebuild", "flags": [_mark(0.048, 0.045, 0.0, 0.005, ask="finer")]})
+    kw = opus.asked.await_args.kwargs
+    assert kw["pressed"] is True and "told" not in kw
+    assert "(no words, only the marks)" in kw["text"] and "button: finer" in kw["text"]
+    assert opus.kept == []
+
+
+async def test_the_users_row_of_a_send_back_holds_only_the_typed_comment(opus):
+    await _send({"comment": WORDS, "mode": "rebuild", "flags": [_mark(0.048, 0.045, 0.0, 0.005, ask="finer")]})
+    assert opus.kept == [(str(SID), "user", WORDS)], opus.kept
+
+
 async def test_a_message_opus_could_not_take_is_said_plainly(opus):
     opus.asked.return_value = SimpleNamespace(reply=EC.NO_ANSWER, engineer_reply=None)
     out = await _send({"comment": WORDS})
@@ -155,7 +173,7 @@ async def test_before_the_plan_step_the_send_back_and_its_marks_go_to_opus(opus)
     assert not EC.applies(opus.session) and EC.early_route(opus.session) == EC.EARLY_FEA and EC.owns(opus.session)
     out = await _send({"comment": WORDS, "flags": [_mark(0.048, 0.045, 0.0, 0.005, ask="finer")]})
     kw = opus.asked.await_args.kwargs
-    assert kw["session"] is opus.session and WORDS in kw["text"] and "button: finer" in kw["text"]
+    assert kw["session"] is opus.session and kw["text"] == WORDS and "button: finer" in kw["told"]
     assert out.kind == SIM.KIND_OPUS and out.card is None
 
 

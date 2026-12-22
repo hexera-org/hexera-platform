@@ -106,7 +106,7 @@ def test_an_engine_the_model_proposes_on_its_own_is_selected_with_no_question():
     assert gate["selection"]["state"] == es.CONFIRMED and gate["selection"]["engine"] == "gmsh"
     assert gate["selection"]["via"] == es.VIA_AUTO
     assert gate["admission"] is None
-    assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
+    assert not out.get("request_txt")
 
 
 def test_an_engine_the_user_named_is_selected_without_asking_them_again():
@@ -117,7 +117,7 @@ def test_an_engine_the_user_named_is_selected_without_asking_them_again():
     gate = out["intake_gate"]
     assert gate["selection"]["state"] == es.CONFIRMED and gate["selection"]["engine"] == "gmsh"
     assert "I'd mesh this with" not in out["messages"][-1]["content"]
-    assert gate["admission"] is None and out.get("dispatch_confirmed") is False
+    assert gate["admission"] is None
 
 
 def test_the_selection_unlocks_a_fresh_admission_preview_with_no_confirm_step():
@@ -133,7 +133,7 @@ def test_the_selection_unlocks_a_fresh_admission_preview_with_no_confirm_step():
     assert gate["admission"] and gate["admission"]["verdict"] == "supported"
     assert gate["admission"]["selection_id"] == gate["selection"]["id"]
     # a supported preview still does NOT submit or dispatch anything
-    assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
+    assert not out.get("request_txt")
 
 
 def test_the_confirm_tool_is_gone():
@@ -172,7 +172,6 @@ def test_requirements_still_need_canonical_approval_after_a_confirmed_selection(
     reply = out["messages"][-1]["content"]
     assert out.get("request_txt"), "the submission was authorized"
     assert reply.endswith(ap.PROCEED_ASK)   # app-rendered
-    assert out.get("dispatch_confirmed") is False, "approval is a separate user turn"
 
 
 def test_admission_is_refused_without_a_confirmed_selection():
@@ -215,6 +214,5 @@ def test_an_engine_correction_invalidates_the_previous_selection_and_its_admissi
     assert gate["selection"]["engine"] == "cfmesh" and gate["selection"]["state"] == es.CONFIRMED
     assert gate["selection"]["id"] != old_sel["id"]
     assert gate["admission"] is None, "the correction must void the previous admission preview"
-    assert out.get("dispatch_confirmed") is False
 
 

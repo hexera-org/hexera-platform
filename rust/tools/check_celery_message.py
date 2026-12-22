@@ -5,6 +5,7 @@ Run with the recording stack's environment: python3 rust/tools/check_celery_mess
 """
 import json
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 
 import meshpipeline.adapters.pipeline_execution.celery  # noqa: F401 - registers the worker tasks
 from meshpipeline.adapters.pipeline_execution.celery_app import celery_app

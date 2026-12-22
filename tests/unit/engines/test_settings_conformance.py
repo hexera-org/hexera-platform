@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from tests import settings_conformance as T
+from tests.unit.engines.stored_conditions import stored
 
 from meshpipeline.contracts import flow_conditions as FC
 from meshpipeline.engines import mesh_requirements as MR
@@ -287,11 +288,15 @@ def test_linear_row_on_the_delivered_mesh():
 
 def test_design_row_says_whose_once(tmp_path):
     from meshpipeline.contracts import mesh_design as md
-    from meshpipeline.contracts.user_notes import record_remark
+    from meshpipeline.contracts.user_notes import NOTES_FILE, record_remark
     record_remark(tmp_path, "From your settings: Element size 6 mm.", by="t1")
     record_remark(tmp_path, "Mesh made finer near the holes.", by="t2")
     got = list(md._notes_rows(tmp_path))
     text = " | ".join(str(r) for r in got)
+    # no notes given: the settings' own remark is said as it stands; the step's remark is never "From your notes"
+    assert "From your settings: Element size 6 mm." in text and "From your notes" not in text, text
+    (tmp_path / NOTES_FILE).write_text("finer near the holes\n")
+    text = " | ".join(str(r) for r in md._notes_rows(tmp_path))
     assert "From your notes: From your" not in text, text
     assert "From your notes: Mesh made finer" in text, text
 
@@ -901,7 +906,7 @@ def test_layer_count_row_says_where_measured_once_and_the_jump():
 
 
 _WATER_PIPE = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
-               + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
+               + stored("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
                + f" Openings: inlet (inlet, 50 mm across). {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment.")
 _PIPE_PORTS = [{"name": "inlet", "type": "inlet", "diameter_mm": 50.0}, {"name": "outlet", "type": "outlet"}]
 

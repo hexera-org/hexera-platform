@@ -203,7 +203,7 @@ def has_solid(facts: dict | None) -> bool:
 def assembly_codes(facts: dict | None) -> frozenset[str]:
     """The clean check's (cad/validity) codes that on this file are the assembly's own, never a problem: CLOSED SOLIDS
     OF A CAD ASSEMBLY PASSING INTO EACH OTHER are its interference - a meshing choice (bonded: one piece there; contact:
-    a pair), listed with the joins (design 14). ONE TRUTH (Areen, live 21 Dec, SIM1: the panel said "Clean", the Health
+    a pair), listed with the joins (design 14). ONE TRUTH (Areen, live 21 Dec, ASM9: the panel said "Clean", the Health
     legend "4 other problems the check found" and Opus "the check found overlapping bodies"): every reader of the
     clean check's findings - the stage's stop, its Health places (geometry_check._keep_edge_health) and the card's
     repair fact (card_press.repair_hint) - leaves these out. Pure."""
@@ -420,8 +420,7 @@ def _said(note) -> str:
     return t[:1].upper() + t[1:].rstrip(".") + "."
 
 
-def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None, offers: dict | None = None,
-             opus: bool = False) -> dict:
+def fea_view(facts: dict | None, messages=None, *, live: bool = True, opus: bool = False) -> dict:
     """What the FEA stage shows beside the part (the size and unit come with the proposal); for an
     assembly also its parts and their interfaces. SURF-18: while a CAD file with no solid
     is still being read as a surface, `waiting` says so and Proceed waits - no stop and no way out is shown. `opus`: a
@@ -469,7 +468,7 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None
     asm = None if blocked or waiting else assembly_view(facts, opus=opus)
     if asm is not None:
         out["assembly"] = asm
-    plan = None if blocked or waiting else plan_view(facts, notes, offers=offers)
+    plan = None if blocked or waiting else plan_view(facts)
     if plan is not None:
         out["plan"] = plan
     return out
@@ -576,7 +575,7 @@ def _option(row: dict) -> dict:
             "short_kinds": list(row.get("short_kinds") or [])}
 
 
-def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> dict | None:
+def plan_view(facts: dict | None) -> dict | None:
     """PLAN-fea-22, the stage's sizing as the stage shows it: "sizing" while the check plans the mesh, then the
     full-rules mesh in one plain line; "not sized" when the check could not plan it in time (the run sizes the mesh
     itself - it never waits for the user). None before the check started sizing it."""
@@ -608,13 +607,6 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
             full["asked"] = str(stand.get("mode") or "about")
     # wave 4 (fea D3): one mesh, no choice - a fact stored before then with a "quicker" row is read as its full row
     out: dict = {"state": "sized", "choice": False, "recommended": PLAN_FULL, "why": "", "options": [_option(full)]}
-    # PLAN-fea-46: the offers to mesh over small features, with their cost - each taken or not by the user's notes
-    from meshpipeline.engines import fea_feature_offers as FO
-    # `offers`: those of the plan the next run will mesh (engines/fea_feature_offers.next_run: the plan with the
-    # user's notes, when they typed something it costs) - else the check's own, planned before any notes
-    shown = FO.view(offers if offers is not None else got.get("offers"), notes)
-    if shown:
-        out["offers"] = shown
     # ONE PLAIN LINE (s06, 3 Dec): the count and the time, and the machine only when it is not the standard one
     # (RUN-10: a faster machine to finish sooner)
     count = _elements_words(int(full.get("elements") or 0), bool(full.get("at_least")))

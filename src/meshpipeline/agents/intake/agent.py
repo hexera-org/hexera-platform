@@ -1149,7 +1149,7 @@ def _block_thermal_model() -> str:
         "power kept where the file puts it, the thinnest layers meshed with at least the level's "
         "cells through them, and every region checked clean.\n"
         "- A user who asks for another solver's format is told plainly that today the delivery "
-        "is an OpenFOAM multi-region case, and that naming their solver helps us add it."
+        "is an OpenFOAM multi-region case."
     )
 
 

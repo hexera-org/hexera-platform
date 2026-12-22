@@ -128,7 +128,7 @@ _OPERATIONAL = {
     "messages": [], "executor_success": True,
     "outcome_message": "Mesh generated.",
     "reviewer_result": "", "reviewer_feedback": "",
-    "reviewer_patch_checks": {}, "reviewer_axis_findings": {},
+    "reviewer_axis_findings": {},
     "reviewer_rebuild_required": False,
     "reviewer_tool_calls": [], "classifier_result": {},
 }

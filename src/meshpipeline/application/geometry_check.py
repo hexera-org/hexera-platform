@@ -3101,7 +3101,7 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
         from meshpipeline.cad.fea_measure import FACT_KEY
 
         # NOT ON OPUS'S PART (Areen, 21 Dec: "Dont include anything that'll slow it down"): its plan and build read
-        # the part from Opus's own reading (application/engineer_part), never this record, and on SIM1 (9 bodies) the
+        # the part from Opus's own reading (application/engineer_part), never this record, and on ASM9 (9 bodies) the
         # joins alone took ~30 s of a geometry slot the engineer's reading shares. The naming lands in seconds.
         facts[FACT_KEY] = (fea_measurements(stored, facts, interpretation, early=early, owner_id=owner_id)
                            if opus is None else {"measured": False, "why": OPUS_NOT_MEASURED})
@@ -3187,10 +3187,13 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
             if "error" in seen:
                 seen = {"up_error": seen["error"]}
             vision.update(seen)
-    # NOTE-5 ON THE FLOW ROUTE: a surface of several named parts (or a CAD file of several solids) keeps its parts
-    # for the checklist before approval, as the FEA route's measurement does
+    # NOTE-5 ON THE KEPT 2D FLOW ROUTE: a surface of several named parts (or a CAD file of several solids) keeps its
+    # parts for that route's checklist before approval, as the FEA route's measurement does. NOT ON OPUS'S PART: no
+    # checklist reads them there (part_matches reads nothing on Opus's part; Opus reads the user's words itself), so
+    # nothing is measured or stored for it (wave 12 decision 4). A part handed to the 2D route is named again off Opus.
     gp.note_work(doing=gp.NAMING_MEASURES)            # Y2: our own measuring on this worker from here on
-    _keep_flow_parts(session_id, stored, facts, interpretation)
+    if opus is None:
+        _keep_flow_parts(session_id, stored, facts, interpretation)
     # NOTE-17: the faces a click on the settled stage can pick
     keep_face_map(session_id, stored, facts, interpretation)
     proposal = _proposal(facts, vision, words=rule_words, opus=opus)
@@ -3721,15 +3724,16 @@ def keep_early_face_map(session_id: str, stored: dict, interpretation: dict | No
 
 
 def _keep_flow_parts(session_id: str, stored: dict, facts: dict, interpretation: dict | None) -> None:
-    """NOTE-5 on the flow route: the parts of an upload of several named surfaces (an STL's named solids, in the
-    order the mesher stages them) or several CAD solids (Part_k in OpenCASCADE's order), kept for the checklist
-    (application/part_matches, its CFD route). Never fails the naming; a single part keeps nothing."""
+    """NOTE-5 on the kept 2D flow route: the parts of an upload of several named surfaces (an STL's named solids, in
+    the order the mesher stages them) or several CAD solids (Part_k in OpenCASCADE's order), kept for the checklist
+    (application/part_matches, its CFD route). Called only off Opus's part. Never fails the naming; a single part
+    keeps nothing."""
     try:
         from meshpipeline.application import part_matches as PM
         from meshpipeline.cad.ingest import canonicalise
         from meshpipeline.contracts.geometry_source import GeometrySourceRef
         from meshpipeline.contracts.intake_formats import GeometryKind
-        from meshpipeline.engines.snappy import part_levels as PL
+        from meshpipeline.engines import flow_2d_parts as PL
 
         if not session_id or not isinstance(stored.get("source"), dict):
             return

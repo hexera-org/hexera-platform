@@ -74,7 +74,6 @@ def make_pipeline_state(
         "reviewer_result":       "",
         "reviewer_verdict":      "",
         "reviewer_feedback":     "",
-        "reviewer_patch_checks":     {},
         "reviewer_axis_findings":    [],
         "reviewer_rebuild_required": False,
         "reviewer_tool_calls":   [],

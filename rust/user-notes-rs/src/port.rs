@@ -34,7 +34,7 @@ const MAX_ANSWERS_CHARS: usize = 300;
 const MAX_COUNTS_BEFORE: usize = 6;
 /// The names in `CONSUMERS`: who reads the notes.
 const CONSUMERS: &str = "intake builder_workspace builder_model fea_ai fea_part_sizes mesh_requirements \
-    snappy_part_levels reviewer delivery chat";
+    flow_2d_parts reviewer delivery chat";
 const ATTACHMENT_KEYS: &str = "id kind name mime bytes pages chars cut width height text";
 const FACE_KEYS: &str = "id label sig";
 const MARK_KINDS: &str = "finer coarser size quality layers look even smooth words";

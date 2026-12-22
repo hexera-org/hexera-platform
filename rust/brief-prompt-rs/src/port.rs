@@ -25,7 +25,7 @@ pub const ASKS_NOTHING: [&str; 2] = ["question", "chat"];
 const OPTIONS: &str = "cells_across elements_across first_layer_mm freq_max_hz global_size_mm layers modes wall_elements";
 
 const SYSTEM: &str = concat!(
-    "You read what an engineer gave us about the CAD part they uploaded for meshing and ",
+    "You read what an engineer gave about the CAD part they uploaded for meshing and ",
     "simulation: chat messages, a pasted email, a brief, or the text of a document they attached. ",
     "Pick out every point that matters for how this part should be meshed or analysed, or that the ",
     "engineer clearly cares about. You decide what stands out - there are no fixed categories.\nTHE ",
@@ -62,7 +62,7 @@ const SYSTEM: &str = concat!(
     "or weld you cannot find in the FACTS is never \"not_possible\": give the row its setting if one ",
     "fits, status \"next_best\", about.ids [], and ask the user to click it in `question`.\nWords ",
     "sent with faces picked are about those faces: they are found - never ask about them. \"Finer\" ",
-    "or \"coarser\" with no number is a complete ask (we choose the size): `question` never asks for ",
+    "or \"coarser\" with no number is a complete ask (the size is chosen for them): `question` never asks for ",
     "a size, a count or any number.\nWords sent with faces picked that say what a part should be ",
     "(solid, shell, hex or left out - \"this\", \"this one\", \"this part\", \"this plate\") are about the ",
     "bodies those faces are on: `picked_bodies` gives their ids. Set bodies.<id>.treatment on ",

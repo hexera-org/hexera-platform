@@ -189,7 +189,10 @@
         "GET /api/v1/parts/{sid}/builds/{n}/compare/{name}.png",
         "GET /api/v1/parts/{sid}/builds/{n}/details",
         "GET /api/v1/parts/{sid}/builds/{n}/quality",
-        "GET /api/v1/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}"
+        "GET /api/v1/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}",
+        "GET /api/v1/parts/{sid}/builds/{n}/graph",
+        "GET /api/v1/parts/{sid}/studies/{study_id}/graph",
+        "GET /api/v1/parts/{sid}/pictures/{name}.png"
       ],
       "switch": "RUST_ANYTHING_UNIT_BUILD_LEDGER_RECORD"
     }

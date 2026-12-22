@@ -1,14 +1,17 @@
-# Responsibility: Verify NOTE-26: what a typed requirement does to an FEA solid's plan is said at the plan step - the
-#       cost kept with the checklist's reading (application/plan_cost, from engines/fea_plan_options.requirements_plan),
-#       said only when worth saying, written by the model from facts that hold it under the guard, with a code-written
-#       fallback sentence, and the count row showing the new estimate.
-# Boundaries: pure over views and costs given as data, plus one planning of a small filleted bracket built in the test
-#       (tests/fea_fixtures.py); no model call, no mesher, no object store.
+# Responsibility: Verify NOTE-26 at the kept shell plan step: what a typed requirement does to the plan's count is said
+#       after the reply - the cost kept with the checklist's reading (application/plan_cost: on a stage-sized part the
+#       shell's own count, shell_side), said only when worth saying, as a code-written sentence, and the count row
+#       showing the new estimate. The count line is driven on a kept shell's session (kept_part: its upload, Opus's
+#       set_route with opus_meshes false, the stage's settled shell), so the real ownership check
+#       (part_matches.count_owed -> engineer_chat.owns) says kept; on Opus's part the same landed cost says nothing.
+# Boundaries: pure over views and costs given as data; the checklist's store is a dict and the check a fake; no model
+#       call, no mesher, no object store.
 from __future__ import annotations
 
 import asyncio
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import plan_talk as PT
@@ -73,11 +76,39 @@ def test_the_count_line_is_floor_worded_when_the_ai_step_gave_no_decision():
         "That takes it from about 0.7 million to at least about 2.9 million elements.")
 
 
-class _Session:
-    def __init__(self, notes, messages, job_id=None):
-        self.id, self.user_notes, self.messages, self.job_id = "s1", notes, messages, job_id
-        # the plan stands, Proceed not pressed (CHAT-N1: the count line is said only then)
-        self.intake_gate = {"approval": {"status": "awaiting_confirmation"}}
+def kept_shell(monkeypatch, notes, messages, *, status: str = "awaiting_confirmation"):
+    """A kept shell's session at its plan step (see the header): the plan stands, Proceed not pressed (CHAT-N1: the
+    count line is said only then). The real check says it is not Opus's."""
+    KP.settle_a_shell(monkeypatch)
+    # Opus's set_route (opus_meshes false) rides on the user's first message
+    session = KP.session(messages=[*KP.opus_off(messages[:1]), *messages[1:]], purpose="structural",
+                         user_notes=notes, intake_gate={"approval": {"status": status}})
+    KP.assert_kept(session)
+    return session
+
+
+def opus_part(notes, messages):
+    """The same plan step on a part Opus owns (no set_route handing it over): the real check says Opus's."""
+    from meshpipeline.application import engineer_chat as EC
+    session = KP.session(messages=list(messages), purpose="structural", user_notes=notes,
+                         intake_gate={"approval": {"status": "awaiting_confirmation"}})
+    assert EC.owns(session)
+    return session
+
+
+def landed(monkeypatch, session, cost) -> dict:
+    """The checklist's reading of the session's notes, kept with its cost landed (part_matches' own store, a dict):
+    the real part_matches.count_owed reads it. Returns the store."""
+    from meshpipeline.application import geometry_check as GC
+    store: dict = {}
+    table = [{"id": "Feature_1"}]
+    monkeypatch.setattr(PM, "_read", lambda sid, name: store.get(name))
+    monkeypatch.setattr(PM, "_write", lambda sid, name, payload: store.__setitem__(name, payload))
+    monkeypatch.setattr(GC, "read_check", lambda sid: {"facts": {}})
+    monkeypatch.setattr(PM, "parts_seen", lambda check: {"route": PM.ROUTE_FEA, "table": table, "pictures": []})
+    key = PM.key_of(PM.notes_of(session.user_notes, session.request_txt), table)
+    store[PM.MATCHES] = {"key": key, "status": "done", "cost": dict(cost)}
+    return store
 
 
 class _Repo:
@@ -103,36 +134,59 @@ class _Db:
         pass
 
 
-def test_the_count_line_follows_the_reply_once_and_only_for_the_notes_as_they_stand(monkeypatch):
-    notes = _notes("finer at the fillets")
-    view, nid = _fillet_view(notes, _cost())
-    session = _Session(notes, [{"role": "user", "content": "finer at the fillets"},
-                               {"role": "assistant", "content": "I've set a finer mesh at the fillets."}])
+def _count_line(monkeypatch, session, view):
     repo = _Repo(session)
-    said: list = []
-    owed = {"key": "k1", "cost": view["cost"]}
-    monkeypatch.setattr(PM, "count_owed", lambda s: None if said else owed)
     monkeypatch.setattr(PM, "view", lambda s, owner_id="": view)
-    monkeypatch.setattr(PM, "count_said", lambda sid, key: said.append(key))
-    monkeypatch.setattr(PR, "owed_note", lambda s: None)
     from meshpipeline.agents.intake import reply_writer as RW
-    monkeypatch.setattr(RW, "model_plan", lambda s, v=None: {})      # the stage's own (tetrahedral) plan
+    monkeypatch.setattr(RW, "model_plan", lambda s, v=None: {})      # the stage's own plan
+    monkeypatch.setattr(RW, "card_sets_nothing", lambda s, words: False)  # the card reads the words as setting this
 
     def run():
         return asyncio.run(PR.count_owed(session, owner_id="u1", session_repo=repo, db_factory=_Db))
+    return repo, run
+
+
+SET = [{"role": "user", "content": "finer at the fillets"},
+       {"role": "assistant", "content": "Set a finer mesh at the fillets."}]
+
+
+def test_the_count_line_follows_the_reply_once_and_only_for_the_notes_as_they_stand(monkeypatch):
+    notes = _notes("finer at the fillets")
+    view, nid = _fillet_view(notes, _cost())
+    session = kept_shell(monkeypatch, notes, list(SET))
+    store = landed(monkeypatch, session, view["cost"])
+    monkeypatch.setattr(PR, "owed_note", lambda s: None)
+    repo, run = _count_line(monkeypatch, session, view)
     assert run() == "That takes it from about 0.7 million to about 2.9 million elements."
     assert repo.appended == [("assistant", "That takes it from about 0.7 million to about 2.9 million elements.")]
-    assert said == ["k1"] and run() == ""                      # once
+    assert store[PM.COUNT_SAID]["key"] == store[PM.MATCHES]["key"] and run() == ""      # once
     # the reply to the newest requirement is still owed: the reply comes first
-    said.clear()
+    store.pop(PM.COUNT_SAID)
     monkeypatch.setattr(PR, "owed_note", lambda s: {"text": "x"})
-    assert run() == ""
+    assert run() == "" and PM.COUNT_SAID not in store
     # too small to say: nothing said, and never asked again
     monkeypatch.setattr(PR, "owed_note", lambda s: None)
     small, _ = _fillet_view(notes, _cost(1_000_000, 1_100_000))
-    monkeypatch.setattr(PM, "view", lambda s, owner_id="": small)
-    owed["cost"] = small["cost"]
-    assert run() == "" and said == ["k1"]
+    store[PM.MATCHES]["cost"] = small["cost"]
+    repo, run = _count_line(monkeypatch, session, small)
+    assert run() == "" and repo.appended == [] and store[PM.COUNT_SAID]["key"] == store[PM.MATCHES]["key"]
+    # the notes changed since that cost: never said
+    store.pop(PM.COUNT_SAID)
+    session.user_notes = _notes("finer at the fillets", "and 2 mm on the whole part")
+    assert run() == "" and repo.appended == []
+
+
+def test_no_count_line_on_opus_s_part(monkeypatch):
+    """Opus reads every word on its part and plans its own mesh: a cost landed in the checklist's store is never said
+    there (part_matches.count_owed answers None on Opus's part, before its tripwire)."""
+    notes = _notes("finer at the fillets")
+    view, _nid = _fillet_view(notes, _cost())
+    session = opus_part(notes, list(SET))
+    store = landed(monkeypatch, session, view["cost"])
+    monkeypatch.setattr(PR, "owed_note", lambda s: None)
+    assert PM.count_owed(session) is None
+    repo, run = _count_line(monkeypatch, session, view)
+    assert run() == "" and repo.appended == [] and PM.COUNT_SAID not in store
 
 
 def test_the_count_row_shows_the_new_estimate(monkeypatch):

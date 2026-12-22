@@ -9,7 +9,7 @@
     {
       "name": "block_voice",
       "file": "src/meshpipeline/agents/intake/reply_rules.py",
-      "line": 18,
+      "line": 16,
       "params": [],
       "returns": "string",
       "is_async": false,
@@ -20,7 +20,7 @@
     {
       "name": "block_language",
       "file": "src/meshpipeline/agents/intake/reply_rules.py",
-      "line": 30,
+      "line": 28,
       "params": [],
       "returns": "string",
       "is_async": false,
@@ -31,7 +31,7 @@
     {
       "name": "cites_a_rule",
       "file": "src/meshpipeline/agents/intake/reply_rules.py",
-      "line": 43,
+      "line": 40,
       "params": [
         {
           "name": "text",
@@ -49,7 +49,7 @@
     {
       "name": "is_banned",
       "file": "src/meshpipeline/agents/intake/reply_rules.py",
-      "line": 48,
+      "line": 45,
       "params": [
         {
           "name": "text",
@@ -67,7 +67,7 @@
     {
       "name": "is_filler",
       "file": "src/meshpipeline/agents/intake/reply_rules.py",
-      "line": 53,
+      "line": 50,
       "params": [
         {
           "name": "text",
@@ -77,24 +77,6 @@
         }
       ],
       "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "numbers",
-      "file": "src/meshpipeline/agents/intake/reply_rules.py",
-      "line": 58,
-      "params": [
-        {
-          "name": "text",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "set",
       "is_async": false,
       "is_generator": false,
       "type_params": [],

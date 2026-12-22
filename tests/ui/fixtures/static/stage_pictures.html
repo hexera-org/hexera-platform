@@ -50,19 +50,19 @@ async function partRect(img) {
 }
 
 async function measure(entry) {
-  const els = entry.members ? entry.members.map((m) => m.el).filter(Boolean) : [entry.el];
+  const els = [entry.el];
   const rects = [];
   for (const el of els) rects.push(await partRect(el.querySelector("img.sp-part")));
   return rects;
 }
 
 let stack = null;
-window.__show = async (graph, nodeId, members, title) => {
+window.__show = async (graph, nodeId, title) => {
   document.getElementById("title").textContent = title || "Pipeline";
   const rows = document.getElementById("rows"); rows.innerHTML = "";
-  const opts = { fetch: fetchHook, member: members ? (r) => members[String(r.number)] : undefined };
+  const opts = { fetch: fetchHook };
   const t0 = performance.now();
-  const pics = await stagePictures(graph, opts);
+  const pics = await stagePictures(graph, { ...opts, split: true });
   const ms = performance.now() - t0;
   const out = { ms, nodes: [], entries: {} };
   for (const n of graph.nodes) {
@@ -77,7 +77,7 @@ window.__show = async (graph, nodeId, members, title) => {
     row.append(slot, tx); rows.appendChild(row);
     out.nodes.push(n.id);
     if (e) out.entries[n.id] = { view: e.view, bounds: e.bounds, camera: e.camera, domain: e.domain || null, cut: e.cut || null,
-      rects: await measure(e), members: e.members ? e.members.map((m) => ({ number: m.number, has: !!m.el, camera: m.camera, cut: m.cut })) : null };
+      rects: await measure(e), room: e.room || null };
   }
   if (stack) stack.dispose();
   document.getElementById("stack").innerHTML = "";
@@ -86,7 +86,7 @@ window.__show = async (graph, nodeId, members, title) => {
     document.getElementById("poptitle").textContent = n ? n.label : "";
     stack = stageStack(graph, nodeId, document.getElementById("stack"), opts);
     const r = await stack.ready;
-    out.stack = r ? { back: [...r.entries.keys()], big: r.big ? { view: r.big.view, camera: r.big.camera, shown: r.big.shown,
+    out.stack = r ? { back: [...r.entries.keys()], big: r.big ? { view: r.big.view, camera: r.big.camera, shown: r.big.shown, closeUp: !!r.big.closeUp,
       rects: await measure(r.big) } : null } : null;
   }
   return out;

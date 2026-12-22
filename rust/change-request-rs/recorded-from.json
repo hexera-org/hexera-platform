@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/application/change_request.py",
   "files": 3,
-  "fingerprint": "f3a171ca7fe25c48",
+  "fingerprint": "140d0e839248bd8e",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/change_request.py": "b3c16151e2914059a2d04e4f1db36b8ea8c6417b1cb75c6544a9b6f1c8b59e11"
+    "src/meshpipeline/application/change_request.py": "973ff2ced833745cceeb1de7903eb7b6dffa44f6bb681700c109dfd0220e9495"
   },
   "closure": 2,
   "loosened": {

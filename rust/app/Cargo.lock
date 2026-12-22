@@ -52,6 +52,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ask-words-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "atoi"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -186,6 +201,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "brief-rows-rs"
+version = "0.1.0"
+dependencies = [
+ "ask-words-rs",
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "spec-fields-rs",
+ "spec-file-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "build-details-rs"
 version = "0.1.0"
 dependencies = [
@@ -197,6 +232,39 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "build-graph-detail-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "build-graph-rs"
+version = "0.1.0"
+dependencies = [
+ "brief-rows-rs",
+ "build-graph-detail-rs",
+ "build-ledger-record-rs",
+ "chrono",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "stage-words-rs",
  "turn-rs",
  "vocabulary-rs",
 ]
@@ -220,12 +288,14 @@ dependencies = [
 name = "build-ledger-record-rs"
 version = "0.1.0"
 dependencies = [
+ "display-names-rs",
  "mimalloc",
  "pyo3",
  "regex",
  "run-outcome-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "unicode-general-category",
 ]
 
@@ -1979,6 +2049,7 @@ dependencies = [
  "axum",
  "billing-service-rs",
  "build-details-rs",
+ "build-graph-rs",
  "build-ledger-data-rs",
  "build-ledger-record-rs",
  "build-slots-rs",
@@ -2262,6 +2333,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "spec-fields-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "spec-file-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-fields-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2498,6 +2600,17 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "stage-words-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "stringprep"

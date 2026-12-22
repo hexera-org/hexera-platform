@@ -55,11 +55,9 @@ def _slots(live):
 
 
 def _one_box(slots):
-    """pictures, waiting slots and empty ones are one box with one left edge (per member column in a family)"""
-    cols = {}
-    for _node, member, _st, left, w, h, _b, _p in slots:
-        cols.setdefault(member, set()).add((left, w, h))
-    assert all(len(v) == 1 for v in cols.values()), cols
+    """pictures, waiting slots and empty ones are one box with one left edge"""
+    boxes = {(left, w, h) for _node, _m, _st, left, w, h, _b, _p in slots}
+    assert len(boxes) == 1, boxes
 
 
 def _select(live, node):
@@ -123,24 +121,20 @@ def test_running_has_cad_pictures_only(live, base_url, size):
 
 
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
-def test_family_one_camera_for_its_meshes(live, base_url, size):
+def test_a_familys_mesh_is_pictured_whole(live, base_url, size):
     members = member_graphs()
     builds = [{"number": n, "status": s, "study_id": "st_41", "study_kind": "family", "slot": i, "slot_name": nm, "try": 1}
               for i, (n, s, nm) in enumerate([(14, "passed", "coarse"), (15, "building", "medium"), (16, "passed", "fine")])]
     _open(live, base_url, study=STUDY, builds=builds, size=size)
     _graphs(live, members)
     live.evaluate("window.__reg.openWindow('pipeline', {study: 'st_41'}); true")
-    live.wait_for(f"{PANE}.querySelector('.wpl-work.is-family') && {PANE}.querySelectorAll('.wpl-famh span').length === 3",
-                  what="the family spine")
-    got = _pictured(live, 8, "the family's pictures")
-    by = {}
-    for node, member, _w, _h in got:
-        by.setdefault(node, set()).add(member)
-    # Medium is being made: its CAD and check pictured, its mesh not
-    assert by["cad"] == {"0", "1", "2"} and by["check"] == {"0", "1", "2"} and by["fix"] == {"0", "2"}, by
-    # only Medium (still at work) has dashed slots; Coarse and Fine are finished: no frame where they have no picture
+    live.wait_for(f"{PANE}.querySelectorAll('.wpl-tree ul ul .wpl-mesh').length === 3",
+                  what="the family in the tree")
+    # Fine, the newest finished: every step that ran is pictured, in one box size, with no dashed slot
+    got = _pictured(live, 6, "Fine's pictures")
+    assert {"cad", "check", "volume"} <= {x[0] for x in got}, got
     slots = _slots(live)
-    assert {x[1] for x in slots if x[2] == "dashed"} == {"1"}, slots
+    assert not [x for x in slots if x[2] == "dashed"], slots
     _one_box(slots)
     _shoot(live, f"family_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures, family")

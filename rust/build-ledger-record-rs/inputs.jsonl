@@ -800,3 +800,39 @@
 {"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": "x", "mesh_seconds": 8, "build_seconds": 8, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": "x", "mesh_seconds": 2.5, "build_seconds": 1, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "steps_of", "args": [[{"key": "edges", "seconds": 4.5}, {"key": "sizing", "seconds": 2}]]}
+{"fn": "engine_words", "args": [" gmsh\n"]}
+{"fn": "engine_words", "args": ["\tsnappy "]}
+{"fn": "engine_words", "args": ["cfmesh  "]}
+{"fn": "engine_words", "args": ["netgen　"]}
+{"fn": "engine_words", "args": ["vmtk\u001c"]}
+{"fn": "engine_words", "args": ["HexCore"]}
+{"fn": "engine_words", "args": ["  SNAPPYHEXMESH"]}
+{"fn": "engine_words", "args": ["Snappy Hex Mesh"]}
+{"fn": "engine_words", "args": ["CUBE MESH"]}
+{"fn": "engine_words", "args": ["Cfmesh"]}
+{"fn": "engine_words", "args": ["CartesianMesh"]}
+{"fn": "engine_words", "args": [" hex-core "]}
+{"fn": "engine_words", "args": ["Cad Fitted"]}
+{"fn": "engine_words", "args": ["Body-Fitted"]}
+{"fn": "engine_words", "args": ["SNAP-GRID"]}
+{"fn": "engine_words", "args": ["Snapgrid Multi-Region"]}
+{"fn": "engine_words", "args": ["Kexcore"]}
+{"fn": "engine_words", "args": ["İETGEN"]}
+{"fn": "engine_words", "args": ["snappyhexmesh multi-region"]}
+{"fn": "engine_words", "args": ["gmsh x"]}
+{"fn": "engine_words", "args": ["Hexcore2"]}
+{"fn": "engine_words", "args": ["tetgen"]}
+{"fn": "engine_words", "args": [""]}
+{"fn": "engine_words", "args": ["   "]}
+{"fn": "engine_words", "args": [null]}
+{"fn": "engine_words", "args": [0]}
+{"fn": "engine_words", "args": [1]}
+{"fn": "engine_words", "args": [true]}
+{"fn": "engine_words", "args": [false]}
+{"fn": "engine_words", "args": [3.5]}
+{"fn": "engine_words", "args": [["gmsh"]]}
+{"fn": "engine_words", "args": [{"engine": "gmsh"}]}
+{"fn": "engine_words", "args": ["snappy_multiregion "]}
+{"fn": "engine_words", "args": ["bodyfit\r\n"]}
+{"fn": "engine_words", "args": ["Ｇmsh"]}
+{"fn": "engine_words", "args": ["gmsh​"]}

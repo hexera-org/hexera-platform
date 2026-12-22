@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/agents/intake/turn.py",
   "files": 4,
-  "fingerprint": "ddbbdab0dc86deb7",
+  "fingerprint": "ce8252aa1486f1b6",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
-    "src/meshpipeline/agents/intake/turn.py": "7873843926543687e8090bffd811cee5b76977adf4da5bb283ff45e7e36142bf"
+    "src/meshpipeline/agents/intake/turn.py": "b7267a44f036432cd03ee66aefafd8bca637bb5c9b7aacb4c94af7e220f6c929"
   },
   "closure": 2,
   "loosened": {
@@ -28,14 +28,14 @@
   "cases": 1442,
   "cases_hash": "4feddce769dc9f9a",
   "coverage": {
-    "lines": 225,
+    "lines": 224,
     "reached": 131,
     "files": [
       {
         "file": "src/meshpipeline/agents/intake/turn.py",
-        "lines": 225,
+        "lines": 224,
         "reached": 131,
-        "missed": "213-214, 256-258, 260-261, 263-265, 272-287, 302-305, 308-309, 311-312, 314-317, 369-370, 374-379, 382-383, 393-401, 409-425, 428-444, 448-450"
+        "missed": "213-214, 256-258, 260-261, 263-265, 272-287, 302-305, 308-309, 311-312, 314-317, 369-370, 374-378, 381-382, 392-400, 408-424, 427-443, 447-449"
       }
     ]
   },

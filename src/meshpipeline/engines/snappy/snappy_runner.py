@@ -9,14 +9,7 @@ import math
 import re
 from pathlib import Path
 
-from meshpipeline.cad.cad_tessellate import (  # noqa: F401
-    tessellate_internal,
-    tessellate_to_stl,
-)
-
-# The internal-flow staging of a triangle surface (any upload that is not a CAD solid): the same
-# record tessellate_internal returns, from the staged metre surface and the confirmed openings.
-from meshpipeline.cad.internal_surface import stage_internal_surface  # noqa: F401
+from meshpipeline.cad.cad_tessellate import tessellate_to_stl  # noqa: F401
 from meshpipeline.cad.stl_io import (  # noqa: F401
     _write_solid,
     drop_degenerate,
@@ -37,14 +30,10 @@ from meshpipeline.engines.ground_plane import (
     ground_patch_name,
     is_ground,
 )
-from meshpipeline.engines.manifest import (  # noqa: F401
-    _patch_face_counts,
-    write_manifest,
-)
+from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.snappy.finalize import finalize  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.snappy.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
-    _foam_env,
     check_mesh,
     export_volume_vtk,
     scan_case_dicts,
@@ -54,9 +43,7 @@ from meshpipeline.engines.snappy.foam_exec import (  # noqa: F401
 # facts. Re-exported names below are the engine's runtime surface, resolved through the
 # bundle adapter.
 from meshpipeline.engines.snappy.native import (  # noqa: F401
-    _foam_version,
     _run_snappy_local,
-    _snappy_result,
     run_snappy,
 )
 from meshpipeline.engines.snappy.solvability import check_solvability  # noqa: F401  (engine-adapter seam)

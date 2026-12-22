@@ -6,6 +6,7 @@ Run from the repo root: .venv/bin/python -I rust/tools/gen_engine_tables.py
 """
 import json
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 
 sys.path.insert(0, "src")
 from meshpipeline.engines import registry  # noqa: E402

@@ -25,7 +25,7 @@ OPERATIONAL_FIELDS = frozenset({
     "openfoam_workspace",
     "executor_output", "executor_success", "mesh_manifest",
     "reviewer_result", "reviewer_verdict", "reviewer_feedback",
-    "reviewer_patch_checks", "reviewer_axis_findings", "reviewer_rebuild_required",
+    "reviewer_axis_findings", "reviewer_rebuild_required",
     "reviewer_tool_calls",
     "classifier_result", "retry_count", "builder_mode",
     "outcome_message",
@@ -100,7 +100,6 @@ def test_default_reviewer_fields():
     assert s["reviewer_result"] == ""
     assert s["reviewer_verdict"] == ""
     assert s["reviewer_feedback"] == ""
-    assert s["reviewer_patch_checks"] == {}
     assert s["reviewer_axis_findings"] == [] #: canonical typed LIST
     assert s["reviewer_rebuild_required"] is False
     assert s["reviewer_tool_calls"] == []
@@ -189,6 +188,18 @@ def _tasks_src() -> str:
 def test_tasks_imports_make_pipeline_state():
     src = _tasks_src()
     assert "make_pipeline_state" in src, "tasks.py should import/use make_pipeline_state"
+
+
+def test_a_field_nothing_writes_is_neither_seeded_nor_exported_from_state():
+    # re-audit 12 pipeline_runtime D1: reviewer_patch_checks was seeded {} and exported {} on every run, and nothing
+    # wrote it; the capture export still reads the reviewer EVENT's patch_checks (capture/source)
+    from meshpipeline.application.post_terminal import EXPORT_FIELDS
+    from meshpipeline.contracts.pipeline_state import PipelineState
+    from meshpipeline.pipeline.data_contract import STATE_FIELDS
+
+    gone = "reviewer_patch_checks"
+    assert gone not in make_pipeline_state("j", "u") and gone not in EXPORT_FIELDS
+    assert gone not in PipelineState.__annotations__ and gone not in STATE_FIELDS
 
 
 def test_tasks_export_fields_cover_all_operational_fields():

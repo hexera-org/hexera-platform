@@ -54,6 +54,7 @@ build-ledger-data-rs = { path = "../build-ledger-data-rs", default-features = fa
 build-details-rs = { path = "../build-details-rs", default-features = false }
 quality-metrics-rs = { path = "../quality-metrics-rs", default-features = false }
 artifact-keys-rs = { path = "../artifact-keys-rs", default-features = false }
+build-graph-rs = { path = "../build-graph-rs", default-features = false }
 edge-health-rs = { path = "../edge-health-rs", default-features = false }
 fea-check-rs = { path = "../fea-check-rs", default-features = false }
 build-slots-rs = { path = "../build-slots-rs", default-features = false }

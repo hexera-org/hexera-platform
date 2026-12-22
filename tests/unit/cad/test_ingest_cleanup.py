@@ -292,3 +292,58 @@ def test_a_two_sided_sheet_hanging_off_an_edge_is_kept():
     sheet = np.array([[a, b, len(p)], [b, a, len(p)]])
     out, report = tidy(SurfaceMesh(p2, np.vstack([t, sheet])))
     assert report.duplicates == 0 and out.n_triangles == len(t) + 2
+
+
+# a zero-area triangle that closes a seam (a T-junction)
+
+def _cube_with_a_seam_closed_by_a_line_triangle() -> tuple[np.ndarray, np.ndarray]:
+    """The unit cube whose front face has a corner M on the middle of its top edge, which the top face does not have:
+    the seam 4-M-5 against 4-5 is closed by the zero-area triangle (5, 4, M), the way some CAD exporters write it."""
+    p = np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1),
+                  (0.5, 0, 1)], dtype=np.float64)
+    t = np.array([(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 8), (1, 5, 8), (0, 8, 4), (3, 7, 6), (3, 6, 2),
+                  (0, 4, 7), (0, 7, 3), (1, 2, 6), (1, 6, 5), (5, 4, 8)], dtype=np.int64)
+    return p, t
+
+
+def test_a_zero_area_triangle_closing_a_seam_splits_its_neighbour_and_the_part_stays_closed():
+    from meshpipeline.cad.ingest.surface import _edge_use
+
+    p, t = _cube_with_a_seam_closed_by_a_line_triangle()
+    assert _edge_use(t) == (0, 0)
+    out, report = tidy(SurfaceMesh(p, t))
+    assert report.zero_area == 1 and report.split_at_seam == 1
+    assert _edge_use(out.triangles) == (0, 0)
+    assert _signed_volume(out.points, out.triangles) == pytest.approx(1.0)
+    assert stats(out)["area"] == pytest.approx(6.0)
+    assert any("seam" in n for n in out.notes)
+
+
+def test_a_loose_zero_area_triangle_is_still_just_left_out():
+    p, t = _sphere()
+    q = np.vstack([p, [(50.0, 0, 0), (51.0, 0, 0), (52.0, 0, 0)]])
+    k = len(p)
+    out, report = tidy(SurfaceMesh(q, np.vstack([t, [(k, k + 1, k + 2)]])))
+    assert report.zero_area == 1 and report.split_at_seam == 0
+    assert out.n_triangles == len(t)
+    assert _signed_volume(out.points, out.triangles) == pytest.approx(_signed_volume(p, t))
+
+
+def test_a_part_written_whole_three_times_keeps_one_copy_and_closes():
+    from meshpipeline.cad.ingest.surface import _edge_use
+
+    p, t = _sphere()
+    out, report = tidy(SurfaceMesh(p, np.vstack([t, t, t])))
+    assert report.duplicates == 2 * len(t)
+    assert out.n_triangles == len(t) and _edge_use(out.triangles) == (0, 0)
+    assert _signed_volume(out.points, out.triangles) == pytest.approx(_signed_volume(p, t))
+
+
+def test_a_seam_closing_triangle_in_a_part_written_three_times_still_splits_once():
+    from meshpipeline.cad.ingest.surface import _edge_use
+
+    p, t = _cube_with_a_seam_closed_by_a_line_triangle()
+    out, report = tidy(SurfaceMesh(p, np.vstack([t, t, t])))
+    assert report.split_at_seam == 1
+    assert _edge_use(out.triangles) == (0, 0)
+    assert _signed_volume(out.points, out.triangles) == pytest.approx(1.0)

@@ -38,3 +38,15 @@ def test_the_kept_lines_ask_for_no_typed_words_and_name_no_opus():
     assert "they can say" not in held["what_this_is"] and "elements through the thin walls" not in held["what_this_is"]
     assert "Say them again" not in SPEC.UNREAD_WORDS and SPEC.UNREAD_WORDS.endswith("made before them.")
     assert "Opus" not in PW.UNREAD_WORDS and "did not answer" in PW.UNREAD_WORDS
+
+
+def test_a_case_whose_owner_cannot_be_read_is_opus_and_its_request_words_are_not_read(tmp_path, monkeypatch):
+    # (wave 12 decision 6: unknown is Opus's, as everywhere else - the delivery mark cannot be read here)
+    from meshpipeline.engines import cfd_engineer as CE
+    ws = _ws(tmp_path, "Resolve the near-wall flow with 5 prism layers.")
+
+    def unreadable(_ws):
+        raise OSError("the case folder cannot be read")
+    monkeypatch.setattr(CE, "is_engineer_cfd", unreadable)
+    assert LC._opus_case(ws) is True
+    assert LC.requested_layers_for(ws)[1] == 0

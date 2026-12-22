@@ -20,7 +20,8 @@ pub const NOT_REVIEWED: &str = "not_reviewed";
 /// The measured verdict's key for what Opus's own checker found not met.
 pub const OPUS_UNMET: &str = "opus_unmet";
 /// How a row nobody typed is led on the result, now and before 20 Dec.
-pub const DEFAULT_LEADS: [&str; 2] = ["Default", "Our default"];
+pub const DEFAULT_LEAD: &str = "Default";
+pub const DEFAULT_LEADS: [&str; 2] = [DEFAULT_LEAD, "Our default"];
 
 /// `v.get(key)` of a mapping, null when it is not there.
 fn at(v: &Value, key: &str) -> Value {
@@ -138,6 +139,9 @@ pub fn outcome_of(fr: &Value) -> Result<Option<&'static str>, String> {
             Some("delivered_not_reviewed")
         } else if truthy(&at(measured, OPUS_UNMET)) {
             Some("delivered_with_concerns")
+        } else if has(REVIEW_INCONCLUSIVE) {
+            // a review that did not finish is never "passed", even when the measured limits held
+            Some("review_inconclusive")
         } else {
             passed(at(measured, "outcome") == "concerns" || has(WRAPPED_SURFACE))
         });

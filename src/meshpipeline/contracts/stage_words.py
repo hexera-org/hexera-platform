@@ -42,12 +42,6 @@ STAGES: dict[str, tuple[str, str]] = {
     "patches":      ("export",  "Naming the boundaries"),
     "checking":     ("check",   "Checking the cells"),
     "returning":    ("export",  "Sending the finished mesh back"),
-    # fTetWild's stages (engines/fea_tetwild): its fill, its improvement rounds, its face names. No product route runs a
-    # fTetWild fill since the FEA ladder's last rung (LAD-fea-9) went on 20 Dec; the CAD repair runs only its binary
-    "ftetwild":           ("fill",   "Filling the volume a second way"),
-    "ftetwild_improving": ("check",  "Improving the elements, round by round"),
-    "ftetwild_sizing":    ("check",  "Refining the elements to the sizes asked for"),
-    "ftetwild_faces":     ("export", "Naming the faces after your CAD"),
     # the hex core's own steps, which it notes itself (engines/mesher_stage.note; engines/bodyfit/runner)
     "wall":         ("refine",  "Meshing the wall"),
     "wall_mend":    ("refine",  "Mending the wall"),

@@ -9,7 +9,7 @@
     {
       "name": "mesh_report_html",
       "file": "src/meshpipeline/render/mesh_report.py",
-      "line": 442,
+      "line": 452,
       "params": [
         {
           "name": "payload",

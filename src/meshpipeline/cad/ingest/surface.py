@@ -94,6 +94,9 @@ class TidyReport:
     zero_area: int = 0              # triangles collapsed to a line or a point, left out
     duplicates: int = 0             # second copies of a triangle in the same group, left out
     turned: int = 0                 # triangles turned to face the same way as their neighbours
+    #: zero-area triangles whose three corners lie on one line and which closed a seam (a corner sitting on the middle
+    #: of the next triangle's side - a T-junction): the neighbour is split at that corner, so the seam stays closed
+    split_at_seam: int = 0
 
     @property
     def changed(self) -> bool:
@@ -106,6 +109,9 @@ class TidyReport:
                        "a face, or zero-thickness slivers made of two copies")
         if self.zero_area:
             out.append(f"{self.zero_area} zero-area triangle(s) were left out")
+        if self.split_at_seam:
+            out.append(f"{self.split_at_seam} of them closed a seam where a corner sits on the middle of the next "
+                       "triangle's side, so that triangle was split at the corner and the seam stays closed")
         if self.turned:
             out.append(f"{self.turned} triangle(s) were turned to face the same way as their "
                        "neighbours")
@@ -116,7 +122,9 @@ def tidy(mesh: SurfaceMesh) -> tuple[SurfaceMesh, TidyReport]:
     """The shape-preserving cleanup of a canonical surface, and what it changed.
 
     1. corners at exactly the same coordinates become one vertex (nothing moves);
-    2. triangles collapsed to a line or a point are left out (they enclose nothing);
+    2. triangles collapsed to a line or a point are left out (they enclose nothing); one whose three corners lie on a
+       line and which closed a seam (`_split_at_seams`) leaves its neighbour split at its middle corner, so the
+       surface stays as closed as it was;
     3. a triangle written more than once within one group is resolved by what its edges say
        (`_doubled_to_drop`): a loose sliver goes, a face written twice keeps one copy, a wall two
        regions share keeps both; copies in different groups are never touched;
@@ -132,33 +140,129 @@ def tidy(mesh: SurfaceMesh) -> tuple[SurfaceMesh, TidyReport]:
 
     c = pts[t]
     area2 = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1)
-    keep = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]) & (area2 > 0.0)
-    zero_area = int((~keep).sum())
-    if not keep.any():
+    distinct = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])
+    if not (distinct & (area2 > 0.0)).any():
         raise SurfaceError("every triangle in the file has zero area")
-    t, group = t[keep], group[keep]
-
+    collapsed = int((~distinct).sum())
+    t, group, area2 = t[distinct], group[distinct], area2[distinct]
+    # copies first (a file written whole three times over copies its zero-area triangles too), then the zero-area ones
     drop = _doubled_to_drop(t, group)
+    if drop.any():
+        # self-check: counting a triangle's copies once must not leave the surface more open or more over-used than
+        # counting every copy did (the rule before 21 Dec)
+        before = _doubled_to_drop(t, group, copies_once=False)
+        if (before != drop).any() and sum(_edge_use(t[~drop])) > sum(_edge_use(t[~before])):
+            drop = before
     duplicates = int(drop.sum())
     if duplicates:
-        t, group = t[~drop], group[~drop]
+        t, group, area2 = t[~drop], group[~drop], area2[~drop]
+    keep = area2 > 0.0
+    zero_area = collapsed + int((~keep).sum())
+    t, group, split = _split_at_seams(pts, t, group, keep, ~keep)
 
     flip = _consistent_flips(t)
     turned = int(flip.sum())
     if turned:
         t = np.where(flip[:, None], t[:, ::-1], t)
-    report = TidyReport(max(merged, 0), zero_area, duplicates, turned)
+    report = TidyReport(max(merged, 0), zero_area, duplicates, turned, split)
     notes = list(mesh.notes) + [n for n in report.notes() if n not in mesh.notes]
     return SurfaceMesh(pts, t, group, list(mesh.names), notes), report
 
 
-def _doubled_to_drop(t: np.ndarray, group: np.ndarray) -> np.ndarray:
+def _edge_use(t: np.ndarray) -> tuple[int, int]:
+    """(open edges: used by one triangle, over-used edges: by more than two)."""
+    if not len(t):
+        return 0, 0
+    e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+    _, counts = np.unique(e, axis=0, return_counts=True)
+    return int((counts == 1).sum()), int((counts > 2).sum())
+
+
+def _split_at_seams(pts: np.ndarray, t: np.ndarray, group: np.ndarray, keep: np.ndarray,
+                    line: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
+    """The triangles without the zero-area ones, where a zero-area triangle whose three distinct corners lie on one
+    line (`line`; `keep` marks the triangles with area) closed a seam: a corner M sitting on the middle of side XY of the next triangle XYO (a T-junction,
+    the way some CAD exporters close one). Leaving it out alone would open the seam X-M-Y (a real file, 21 Dec: two
+    such triangles opened six edges, the opening was then filled as a 50 mm "hole" and the solid came out invalid).
+    So XYO, the one other triangle on XY, is split at M into XMO and MYO: same plane, same area, same winding, and
+    the seam stays closed. Self-check: the split is kept only when it leaves no more open edges and no more edges shared
+    by three or more triangles than leaving the zero-area triangles out would; otherwise they are just left out, as before. Returns (triangles, groups, splits)."""
+    plain_t, plain_g = t[keep], group[keep]
+    if not line.any():
+        return plain_t, plain_g, 0
+    tris = [list(map(int, x)) for x in plain_t]
+    grp = [int(g) for g in plain_g]
+    users: dict[tuple[int, int], list[int]] = {}
+
+    def link(i: int) -> None:
+        a, b, d = tris[i]
+        for x, y in ((a, b), (b, d), (d, a)):
+            users.setdefault((min(x, y), max(x, y)), []).append(i)
+
+    def unlink(i: int) -> None:
+        a, b, d = tris[i]
+        for x, y in ((a, b), (b, d), (d, a)):
+            users[(min(x, y), max(x, y))].remove(i)
+
+    # only the triangles on a zero-area triangle's long side can be split (and the halves, linked as they are made)
+    n = len(pts)
+    caps = t[line]
+    cc = pts[caps]
+    long_k = np.argmax(np.linalg.norm(cc[:, [1, 2, 0]] - cc, axis=2), axis=1)
+    r = np.arange(len(caps))
+    lx, ly = caps[r, long_k], caps[r, (long_k + 1) % 3]
+    wanted = np.minimum(lx, ly) * n + np.maximum(lx, ly)
+    e = np.stack([plain_t, np.roll(plain_t, -1, axis=1)], axis=2)
+    ek = e.min(axis=2) * n + e.max(axis=2)
+    for i in np.flatnonzero(np.isin(ek, wanted).any(axis=1)).tolist():
+        link(i)
+    todo = [list(map(int, x)) for x in caps]
+    split = 0
+    for _pass in range(len(todo)):
+        left = []
+        for cap in todo:
+            side = [np.linalg.norm(pts[cap[(k + 1) % 3]] - pts[cap[k]]) for k in range(3)]
+            k = int(np.argmax(side))
+            x, y, m = cap[k], cap[(k + 1) % 3], cap[(k + 2) % 3]
+            on = users.get((min(x, y), max(x, y)), [])
+            u = float(np.dot(pts[m] - pts[x], pts[y] - pts[x]) / max(side[k] ** 2, 1e-300))
+            if len(on) != 1 or not 0.0 < u < 1.0:
+                left.append(cap)
+                continue
+            i = on[0]
+            p, q, o = tris[i]
+            while {p, q} != {x, y}:
+                p, q, o = q, o, p
+            if m == o:
+                left.append(cap)
+                continue
+            unlink(i)
+            tris[i] = [p, m, o]
+            tris.append([m, q, o])
+            grp.append(grp[i])
+            link(i)
+            link(len(tris) - 1)
+            split += 1
+        if len(left) == len(todo):
+            break
+        todo = left
+    if not split:
+        return plain_t, plain_g, 0
+    out = np.asarray(tris, dtype=np.int64)
+    (o1, v1), (o0, v0) = _edge_use(out), _edge_use(plain_t)
+    if o1 > o0 or v1 > v0:
+        return plain_t, plain_g, 0
+    return out, np.asarray(grp, dtype=np.int64), split
+
+
+def _doubled_to_drop(t: np.ndarray, group: np.ndarray, *, copies_once: bool = True) -> np.ndarray:
     """Which copies of a triangle written more than once (same corners, same group) to leave out.
 
-    What a doubled triangle IS is read from its edges - how many OTHER triangles use each one:
+    What a doubled triangle IS is read from its edges - how many OTHER triangles use each one (copies of one
+    triangle counted once):
     - two edges used by nothing else: a zero-thickness sliver hanging off one edge (the Fluent
       aorta's defect). Every copy goes; one alone would flap loose.
-    - every edge used by at most one other: a face written twice. One copy stays.
+    - every edge used by at most one other: a face written twice (or more). One copy stays.
     - an edge used by two or more others: a wall two pieces share (the interface of a
       multi-region file written without names). Every copy stays - the wall is real, and its two
       sides are what tells the regions apart.
@@ -172,9 +276,17 @@ def _doubled_to_drop(t: np.ndarray, group: np.ndarray) -> np.ndarray:
     if not (k > 1).any():
         return drop
     e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
-    _, einv, ecount = np.unique(e, axis=0, return_inverse=True, return_counts=True)
-    edge_of = np.asarray(einv).ravel().reshape(3, -1).T          # (m, 3) edge ids
-    others = ecount[edge_of] - k[:, None]                         # uses by any OTHER triangle
+    _, einv = np.unique(e, axis=0, return_inverse=True)
+    einv = np.asarray(einv).ravel()
+    edge_of = einv.reshape(3, -1).T                               # (m, 3) edge ids
+    # uses by any OTHER triangle, counting copies of one triangle once: a part written whole two or three times over
+    # (a real file, 21 Dec: every triangle three times) has every neighbour copied too, and is a face written over,
+    # not a wall two regions share
+    used_by = np.unique(np.c_[einv, np.tile(np.asarray(set_of).ravel(), 3)], axis=0)
+    sets_on_edge = np.bincount(used_by[:, 0], minlength=int(einv.max()) + 1)
+    others = sets_on_edge[edge_of] - 1
+    if not copies_once:
+        others = np.bincount(einv, minlength=int(einv.max()) + 1)[edge_of] - k[:, None]
     doubled = k > 1
     # copies that all run the SAME way round are one face written twice; copies facing opposite
     # ways are the two sides of a zero-thickness sheet (a baffle), which is kept

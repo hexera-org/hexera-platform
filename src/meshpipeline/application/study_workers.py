@@ -836,7 +836,10 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         if named:
             words += FE.named_said(named)
             session.s["named_told"] = named
-        out = asyncio.run(session.turn(words))
+        # THE BRIEF IS THE TURN'S FACTS (lead decision 2, wave 13): the code's brief, the engine line and the named
+        # faces are told to the worker in the fact slot, never kept as words a user typed (s["said"], a "user" chat
+        # row); their numbers stay allowed, as every number Opus was given (session._given)
+        out = asyncio.run(session.turn("", pressed=words))
         session.save()
         REC.save(here, key)
         rec = session.s["builds"].get(str(out.delivered or ""), {}) if out.delivered else {}

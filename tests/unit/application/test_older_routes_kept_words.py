@@ -62,6 +62,14 @@ def test_a_kept_route_line_is_said_plainly(name):
     assert line and not _FORBIDDEN.search(line), (name, line)
 
 
+def test_what_the_reply_model_is_told_of_each_change_kind_has_no_product_we():
+    # wave 10 voice (application_a D3): "we/our/us" only in support lines, text to a model included
+    face = [{"id": "Face_66", "label": "Face 66"}]
+    for kind in (CR.KIND_CHANGE, CR.KIND_ASK, CR.KIND_CANNOT, CR.KIND_REVIEW):
+        said = CR.ChangeFacts(kind=kind, words="finer", faces=face, marks=1, spots=1).as_dict()["what_happens"]
+        assert not re.search(r"\b(?:we|our|us)\b", said, re.I), (kind, said)
+
+
 def test_the_hold_line_is_the_same_on_every_route_that_has_a_part_panel():
     assert gh.HOLD_REPLY == f"{gh.DRAWING_MARK} {pm.FEA_HOLD}" and gh.WAIT_REPLY == gh.FEA_WAIT_REPLY == gh.HOLD_REPLY
 

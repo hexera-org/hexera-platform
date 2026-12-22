@@ -86,7 +86,7 @@ def test_a_place_the_rules_already_make_finer_than_half_the_mesh_round_it_keeps_
     differ = [z["id"] for z in plan["zones"] if _zone(alone, z["id"]) != float(z["size_m"])]
     assert differ == ["H1"] and _zone(alone, "H1") > _zone(plan, "H1")
     line = ("You asked for finer elements at the fillets: the mesh there is already about 1 mm, finer than half of "
-            "your 3 mm, so it keeps that size. Give a size if you want it finer still.")
+            "your 3 mm, so it keeps that size.")       # wave 13 decision 8: no "Give a size if you want it finer"
     assert [(r["changed"], r["there_mm"], r["target_mm"], r["words"]) for r in finer] == [(False, 1.047, 1.5, line)]
     assert line in plan["words"]
     # the plan step's chat reads the same outcome off requirements_plan
@@ -148,7 +148,7 @@ def test_the_asked_against_built_row_says_what_was_done():
     got = FR._finer_row(req["rows"][0], req, [kept], mesh, face_tags=None, mm_per_unit=1000.0)
     # NOTE-xx: nothing changed there - said so with one size, and never counted "applied" (3 Dec, a public box part)
     assert got["delivered"] == ("already finer - nothing changed: the mesh there is about 0.47 mm, finer than half of "
-                                "your 3 mm; give a size to go finer")
+                                "your 3 mm")                     # wave 13 decision 8: no "give a size to go finer"
     assert got["applied"] is False and got["already_finer"] is True
     assert MR.told_status(got)[1] == "Already finer - nothing changed"
     assert MR.summary({"rows": [{**got, "asked": "finer at the fillets"}]}, kind="solid") == (

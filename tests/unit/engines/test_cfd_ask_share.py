@@ -103,7 +103,7 @@ def test_a_mixed_wall_passes_its_layers_and_the_y_plus_is_a_note_that_leads_with
     assert d.startswith("a y+ estimate of about 50 on 60% of the wall as asked; about 15 on 26% because the part is thin there "
                         "(cells are smaller than the first layer you asked for)")
     assert "missed: 10% thicker than asked and 4% thinner than asked where the cells are bigger" in d
-    assert d.endswith("Use a wall treatment that works at any y+, or ask for a resolved wall")
+    assert d.endswith("Use a wall treatment that works at any y+") and "ask for" not in d
     said = coverage_words(q2, 86.0, 80.0)
     assert said.startswith("Wall functions need the first cell at the height asked: the wall is treated on 86%")
     # the layer-stack gate (CFDREQ-28) reads the treated share

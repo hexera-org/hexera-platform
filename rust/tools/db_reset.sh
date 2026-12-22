@@ -71,6 +71,8 @@ for o in c.list_objects(bucket, prefix="sessions/0a5e0000-0000-4000-8000-0000000
     c.remove_object(bucket, o.object_name)
 put("sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/confirmed.json", json.dumps({"up_axis": "+y"}).encode())
 put("sessions/0a5e0000-0000-4000-8000-000000000002/geometry_check/scout.json", json.dumps({"proposal": {"up_axis": "-x"}}).encode())
+# a picture Opus posted in part 1's chat (application/chat_pictures)
+put("sessions/0a5e0000-0000-4000-8000-000000000001/chat_pictures/p-0123456789abcdef.png", b"\x89PNG\r\n\x1a\n a chat picture")
 # the stage's stored check files (geometry routes): handed through byte for byte
 G1 = "sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/"
 put(G1 + "skin.json", b'{"faces": [1, 2],  "scale": 1e-05, "name": "\xc3\xa9l\xc3\xa9ment"}\n')

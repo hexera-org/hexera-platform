@@ -8,6 +8,7 @@
 import { esc, mdChat } from "../core/format.js";
 import { prettyText } from "../core/engineering_text.js";
 import { PACE, cutHtml, pace, textLength } from "./reveal.js";
+import { get as getState } from "../core/state.js";
 
 const HEX = "9,1.5 15.5,5.25 15.5,12.75 9,16.5 2.5,12.75 2.5,5.25";
 
@@ -16,9 +17,10 @@ export function workingMark() {
   return `<svg class="tk-mark" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><polygon points="${HEX}"/></svg>`;
 }
 
-/** THE ONE THINKING MARK: still, no words; a screen reader hears one steady label. */
+/** THE ONE THINKING MARK: still, no words; a screen reader hears one steady label - Opus's only on a part Opus owns
+ *  (a kept route's reply is Hexera's, as the box's prompt says: composer messagePrompt). */
 export function markHtml() {
-  return `<span class="tk" role="status" aria-label="Opus is working">${workingMark()}</span>`;
+  return `<span class="tk" role="status" aria-label="${getState.opus() ? "Opus" : "Hexera"} is working">${workingMark()}</span>`;
 }
 
 /** a turn with no step yet shows its clock in the group from this many seconds on */
@@ -133,7 +135,6 @@ export function createTurn(el) {
     },
     /** the composer's one-mark rule: whether this turn shows the mark */
     mark(on) { if (st.markOn !== !!on) { st.markOn = !!on; drawMark(); } },
-    showsMark() { return !!part("tk"); },
     /** a step ("Measured the holes") or the retry's one line */
     line(words) { this.start(); if (add(words)) drawGroup(); },
     /** a live push: the turn's thinking lines so far and its words so far */

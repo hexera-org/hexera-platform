@@ -10,7 +10,7 @@
 #![forbid(unsafe_code)]
 
 use num_bigint::BigInt;
-use run_outcome_rs::port::asks_words;
+use run_outcome_rs::port::{DEFAULT_LEAD, asks_words};
 use std::sync::LazyLock;
 use turn_rs::port::{capitalize, known_case};
 
@@ -167,6 +167,11 @@ fn g<'a>(d: &'a Value, k: &str) -> &'a Value {
 
 fn is_str(v: &Value, s: &str) -> bool {
     v.as_str() == Some(s)
+}
+
+/// `v is True`.
+fn is_true(v: &Value) -> bool {
+    *v == Value::Bool(true)
 }
 
 /// `v is False`.
@@ -616,7 +621,10 @@ fn verdict(payload: &Value) -> (&'static str, String, String) {
     let rows: Vec<&Value> = l(g(q, "criteria")).iter().map(m).collect();
     let detail = open_rows(&rows, "passed");
     let asks = l(g(m(g(payload, "asked")), "rows")).iter().map(m);
-    let asks: Vec<&Value> = asks.filter(|r| truthy(g(r, "asked"))).collect();
+    // (a `proposed` row is the app's own default, nobody's ask: never counted as one)
+    let asks: Vec<&Value> = asks
+        .filter(|r| truthy(g(r, "asked")) && !is_true(g(r, "proposed")))
+        .collect();
     let missed: Vec<String> = asks
         .iter()
         .filter(|r| is_false(g(r, "met")))
@@ -842,8 +850,9 @@ fn asked_rows(payload: &Value) -> R<Vec<Vec<String>>> {
     for r in l(g(m(g(payload, "asked")), "rows")).iter().map(m) {
         let asked = str_or(g(r, "asked"));
         let from = g(r, "from");
+        let proposed = is_true(g(r, "proposed"));
         let came = only(
-            truthy(from) && !is_str(from, "stage"),
+            truthy(from) && !is_str(from, "stage") && !proposed,
             format!(" (from your {})", to_str(from)),
         );
         let met = g(r, "met");
@@ -864,6 +873,17 @@ fn asked_rows(payload: &Value) -> R<Vec<Vec<String>>> {
                 _ => format!("<span class=\"na\">{}</span>", esc(&status)),
             }
         };
+        if proposed {
+            // a row nobody typed: the default, as the result says it, never "You asked"
+            let said = format!("{DEFAULT_LEAD}: {asked}");
+            out.push(vec![
+                esc(&said),
+                eo(r, "delivered"),
+                esc("as planned"),
+                result,
+            ]);
+            continue;
+        }
         let said = format!("You asked: {}{came}", upper_first(&asked));
         out.push(vec![
             esc(&said),

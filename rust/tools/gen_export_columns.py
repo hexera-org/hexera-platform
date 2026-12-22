@@ -5,6 +5,7 @@ its zone, a UUID, an enum stored by name and exported by value, bytes (None), or
 Run from the repo root: .venv/bin/python -I rust/tools/gen_export_columns.py
 """
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 
 sys.path.insert(0, "src")
 import sqlalchemy as sa  # noqa: E402

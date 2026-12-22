@@ -1,6 +1,6 @@
 # Responsibility: The light stage views in a real browser (js/workspace/pipeline/stage_views_light.js, reached through
 #   stage_pictures.js's call site for kinds it does not know) on all sorts of geometry - a thin shell, a long tube, a
-#   9-body assembly, a flow case in its far-field box, a hex-core part and a family of three: on a finished build every
+#   9-body assembly, a flow case in its far-field box, a hex-core part: on a finished build every
 #   step that ran has a picture (a skipped repair none, as the approved mockup), each one the real part framed by the
 #   build's one camera, a volume of any cells cut open with the half facing the camera, a flow case's far field and
 #   layers pictured; and the ?mock=1 Pipeline has no empty slot on a finished FEA, flow or family build.
@@ -27,7 +27,7 @@ _spec.loader.exec_module(F)
 SHOTS = Path(os.environ.get("SHOTS_DIR", str(Path.home() / "ui" / "shots" / "v3-stage-views")))
 LIGHT = set(F.LIGHT_KINDS)
 CHOSEN = {"thin_shell": "review", "long_tube": "volume", "assembly_9": "volume", "cfd_case": "layers",
-          "hex_core": "volume", "family": "volume"}
+          "hex_core": "volume"}
 LIB = "/static/js/workspace/pipeline/stage_views_light.js"
 
 
@@ -48,8 +48,7 @@ def _show(page, base_url, name, chosen=None, width=1440, height=900, c=None):
     _open(page, base_url, width, height)
     c = c or F.light_case(name)
     _send_files(page, c["files"])
-    members = json.dumps({str(k): g for k, g in c.get("members", {}).items()}) if c.get("members") else "null"
-    got = page.evaluate(f"window.__show({json.dumps(c['graph'])}, {json.dumps(chosen)}, {members}, "
+    got = page.evaluate(f"window.__show({json.dumps(c['graph'])}, {json.dumps(chosen)}, "
                         f"{json.dumps('Pipeline · ' + name.replace('_', ' '))})", timeout=240)
     return c, got
 
@@ -123,21 +122,6 @@ def test_the_cut_keeps_the_half_facing_the_camera(page, base_url, name):
     assert p["cut"]["flow"] == (name == "cfd_case")
 
 
-def test_family_every_finished_member_step_has_a_picture(page, base_url):
-    c, got = _show(page, base_url, "family", "volume")
-    _shot(page, "family_1440")
-    for nid, e in got["entries"].items():
-        has = [m["has"] for m in e["members"]]
-        done = [not c["members"][m["number"]].get("live")
-                and any(n["id"] == nid and n.get("status") == "done" for n in c["members"][m["number"]]["nodes"])
-                for m in e["members"]]
-        # a finished member has every step it ran; the one still running only its CAD's (no mesh mid-run)
-        assert has == done or nid in ("cad", "check"), (nid, has, done)
-    for nid in ("surface", "volume", "quality", "review"):
-        assert nid in got["entries"], got["entries"].keys()
-    assert_clean(page, "a family's light stage views")
-
-
 def test_layers_are_counted_and_coloured(page, base_url):
     c = F.light_case("cfd_case")
     url = next(v["url"] for n in c["graph"]["nodes"] for v in n.get("views", []) if v["kind"] == "layer_cover")
@@ -151,7 +135,7 @@ def test_layers_are_counted_and_coloured(page, base_url):
     assert got["n"] == p["surfaces"][0]["n"] and got["colours"] >= 2, got
 
 
-@pytest.mark.parametrize("name", ["thin_shell", "assembly_9", "cfd_case", "hex_core", "long_tube", "family"])
+@pytest.mark.parametrize("name", ["thin_shell", "assembly_9", "cfd_case", "hex_core", "long_tube"])
 def test_screens_at_1920(page, base_url, name):
     _show(page, base_url, name, CHOSEN[name], width=1920, height=1080)
     _shot(page, f"{name}_1920")

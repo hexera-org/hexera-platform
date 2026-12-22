@@ -297,7 +297,7 @@ def _ended(study_id: str) -> None:
 # ---------------------------------------------------------------------------------------------------- prompt
 REG.prompt("""STUDIES: A GOAL SEARCHED WITH MANY BUILDS AT ONCE.
 When the user gives a goal with limits ("best worst shape under 20 M cells, try base 2-8 mm and growth 1.1-1.3"), you
-can run a study. We do not solve: better always means a better measured mesh (shape, size, layers, fit to the CAD,
+can run a study. No solver runs: better always means a better measured mesh (shape, size, layers, fit to the CAD,
 that it builds), never a better lift, drag or temperature. Say "y+ estimate", never "y+".
 1. Look first: the part, its past builds, the cost. Then propose_study: name, aim (one number, which way, and the
    tolerance that counts as reached), limits, what you vary, how far workers may go (fix, the default: every worker

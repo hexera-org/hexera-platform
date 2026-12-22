@@ -113,7 +113,7 @@ def test_gaps_with_mesh_directly_give_opus_the_fact_once_and_block_nothing(monke
 
 
 def test_the_reading_never_falls_back_to_meshadapt():
-    """21 Dec, SIM1 (9 bodies): gmsh's switch to MeshAdapt on a face Frontal-Delaunay failed looped for 30+ min on two
+    """21 Dec, ASM9 (9 bodies): gmsh's switch to MeshAdapt on a face Frontal-Delaunay failed looped for 30+ min on two
     cylinders while the plan card waited on the engineer's reading; without it the part read in ~20 s."""
     import gmsh
 

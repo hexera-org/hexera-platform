@@ -44,19 +44,41 @@ def _notes(state: Mapping | None) -> list[Mapping]:
 #: THE BUILD TURN A CARD'S PROCEED STARTED, with no words typed since the plan: told to Opus as what the user did
 #: (engineer/session.turn `pressed`), never as their words
 PRESSED_TOLD = "The user pressed Proceed on the plan card: build the plan you told them."
+#: A PART OPUS'S RUN COULD NOT READ (its size, or neither its solid nor its surface): said as a plain fact - no guessed
+#: cause or remedy (lead decision 4, wave 13)
+UNREADABLE = "Hexera could not read this file's geometry, so no mesh was made."
+#: THE CHANGE RUN OF MESSAGES SENT DURING THE RUN IT CHANGES (drive_with `followup`): told as the turn's first fact,
+#: the run's own facts after it (never replaced by it)
+FOLLOWUP_TOLD = "The change run for the messages sent during the last run: build them now."
+#: THE BUILD TURN OF A RUN WITH NO CHAT RECORD: the kind's first words are told to Opus as the run's job (a fact of a
+#: turn nobody typed), never as the user's words (wave 12 decision 1)
+NO_CHAT_TOLD = "This run has no conversation on record; nobody typed anything for it. The run's job: {job}"
 
 
-def build_turn_input(words: str, facts: str, *, chatted: bool, first_words: str) -> tuple[str, str]:
+def build_turn_input(words: str, facts: str, *, chatted: bool, first_words: str,
+                     back: str = "") -> tuple[str, str]:
     """(the user's words, what they did) for a build turn (engineer/session.turn `pressed`). THE CARD'S PROCEED IS A
     PRESS, NOT WORDS (lead decision 1, wave 8): with no words typed since the plan, on a part that was talked about,
     Opus is told the press as a fact of the turn - never kept as the user's words (the quote check's list) or as a
-    user message in the record's chat. The run's `facts` ride on the words, or on the press when there are none. A run
-    nobody talked to (no chat) starts from the kind's first words, as before. Pure."""
+    user message in the record's chat. The run's `facts` (and `back`: a check's refusal handed back to Opus,
+    pipeline/opus_run.handback_words) are code's text, so they are always told in the fact slot - never on the user's
+    words (wave 12 decision 1). A run nobody talked to (no chat record) is told the kind's first words as its job, the
+    same way. Pure."""
     if words:
-        return words + facts, ""
+        return words, (back + facts).strip()
+    if back:
+        return "", back + facts
     if chatted:
         return "", PRESSED_TOLD + facts
-    return first_words + facts, ""
+    return "", NO_CHAT_TOLD.format(job=first_words) + facts
+
+
+def followup_told(facts: str, *, back: str = "") -> str:
+    """What the change run of messages sent during the run it changes is told (drive_with `followup`): FOLLOWUP_TOLD,
+    then the run's own facts and any handed-back refusal - kept after it, never replaced by it (lead decision 3, wave
+    13). Pure."""
+    rest = (back + facts).strip()
+    return FOLLOWUP_TOLD + ("\n" + rest if rest else "")
 
 
 def turn_input(state: Mapping | None, already_said: list[str]) -> tuple[str, list[dict[str, Any]]]:
@@ -829,8 +851,8 @@ class EngineerJob:
     #: the faces the user named with a role (named_roles; drive_with sets them for the run)
     named: list[dict[str, str]] = []
     no_part = ("The part's solid did not reach the mesher, so no mesh was made. Please upload the file again.")
-    unreadable = ("gmsh could not read this part, so no mesh was made. Re-exporting it from your CAD tool as STEP "
-                  "usually fixes this.")
+    #: a plain fact, with no guessed cause or remedy (lead decision 4, wave 13)
+    unreadable = UNREADABLE
     #: AN OPEN TRIANGLE FILE IS OPUS'S TO TELL AND SETTLE (end_to_end R2, wave 10 decision 5; as InternalCfdJob's fluid
     #: not found): a triangle file that could be neither closed nor wrapped (cad/triangle_solid) is read as its surface,
     #: the reason is a turn fact, and every build says it - never a stop in fixed words before Opus is asked
@@ -1193,8 +1215,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     # A CHECK AFTER THE BUILD REFUSED OPUS'S LAST MESH (pipeline/graph.node_engineer_refused): Opus reads what it
     # measured and decides - fix and deliver, deliver its best and say why, or ask the user
     from meshpipeline.pipeline.opus_run import handback_words
-    if back := handback_words(state):
-        words = f"{words}\n{back}" if words else back
+    back = handback_words(state)
     facts = ""
     if named and session.s.get("named_told") != named:
         facts += named_said(named)
@@ -1216,7 +1237,8 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         taken = await asyncio.to_thread(lambda: CF.take(session, sid, renamed=renamed, for_next_turn=False))
         if taken:
             facts += "\n[" + " ".join(taken) + "]"
-    words, pressed = build_turn_input(words, facts, chatted=bool(session.s.get("chat")), first_words=kind.first_words)
+    words, pressed = build_turn_input(words, facts, chatted=bool(session.s.get("chat")), first_words=kind.first_words,
+                                      back=back)
     quoted = [w for w in words.splitlines() if w]
     first = [True]
 
@@ -1294,8 +1316,9 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             session.followup_from = ("delivered" if delivered else
                                      "earlier" if session.s.get("delivered") else "scratch")
             picks = picks + [p for n in followup for p in n.get("picks") or [] if isinstance(p, dict)]
-            # (their messages are the turn's input, `notes`; the start itself is told, never kept as words of theirs)
-            words, pressed = "", "The change run for the messages sent during the last run: build them now."
+            # (their messages are the turn's input, `notes`; the start itself is told, never kept as words of theirs -
+            # and the run's facts stay told after it: lead decision 3, wave 13)
+            words, pressed = "", followup_told(facts, back=back)
     try:
         out = await session.turn(words, picks=picks, notes=followup or None, pressed=pressed)
     except Exception as exc:  # noqa: BLE001
@@ -1521,5 +1544,5 @@ def tell_change(ws: Path, state: Mapping | None, turn: Mapping, build: Mapping) 
 
 
 __all__ = ["ENGINEER_DIR", "ROLE_WORDS", "WORDS_FILE", "carry_over", "deck_name", "drive", "engineer_results",
-           "final_check", "is_engineer_workspace", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
+           "final_check", "followup_told", "is_engineer_workspace", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
            "panel_numbers", "tell_change", "turn_input", "unreviewed_said", "write_delivery", "build_growth"]

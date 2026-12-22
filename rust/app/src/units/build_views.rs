@@ -377,13 +377,47 @@ pub(super) async fn picture(sid: uuid::Uuid, n: i64, name: &str) -> Served<Respo
             "That comparison picture is not there any more. Ask Opus to compare again.".into(),
         ));
     };
+    Ok(png_answer(png))
+}
+
+/// `Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})`.
+fn png_answer(png: Vec<u8>) -> Response {
     let mut res = (StatusCode::OK, Body::from(png)).into_response();
     let h = res.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
     let day = HeaderValue::from_static("private, max-age=86400");
     h.insert(header::CACHE_CONTROL, day);
     res.extensions_mut().insert(python_api::AnsweredHere);
-    Ok(python_api::with_security_headers(res))
+    python_api::with_security_headers(res)
+}
+
+// ------------------------------------------------------------------------------------- a picture posted in the chat
+/// `chat_pictures.NAME`: `^p-[a-f0-9]{16}$` (`$` also before a final newline).
+fn chat_picture_name(name: &str) -> bool {
+    let name = name.strip_suffix('\n').unwrap_or(name);
+    let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+    name.len() == 18 && name.starts_with("p-") && name.bytes().skip(2).all(hex)
+}
+
+/// `part_picture`: a picture Opus drew and posted in this part's chat (`chat_pictures.get`: a bad name is none).
+pub(super) async fn part_picture(sid: uuid::Uuid, name: &str) -> Served<Response> {
+    let key = format!("sessions/{}/chat_pictures/{name}.png", sid.hyphenated());
+    let kept = async {
+        if chat_picture_name(name) && crate::storage::exists(&key).await? {
+            return crate::storage::get_bytes(&key).await.map(Some);
+        }
+        Ok::<_, String>(None)
+    };
+    let png = kept.await.map_err(|e| {
+        eprintln!("chat picture unreadable for {sid}: {e}");
+        unavailable(STORE_DOWN)
+    })?;
+    let Some(png) = png.filter(|p| !p.is_empty()) else {
+        return Err(missing(
+            "That picture is not there any more. Ask Opus to draw it again.".into(),
+        ));
+    };
+    Ok(png_answer(png))
 }
 
 /// `render/stage_views.FILES`: the light views a build's rounds keep.
@@ -443,6 +477,262 @@ pub(super) async fn stage_view(
     );
     res.extensions_mut().insert(python_api::AnsweredHere);
     Ok(python_api::with_security_headers(res))
+}
+
+// ------------------------------------------------------------------------------------- the graph
+/// `build_graph_detail.LIGHT_KINDS`: each light view's kind and the stage-view file it is drawn from, in its order.
+const LIGHT_FILES: [(&str, &str); 5] = [
+    ("round_quality", "surface"),
+    ("volume_cut", "volume_cut"),
+    ("layer_cover", "layers"),
+    ("far_field_box", "far_field"),
+    ("round_surface", "surface"),
+];
+
+/// A stored JSON object, or none: not there, not reachable, not JSON or not a dict (the graph stands without it).
+async fn stored_dict(key: &str) -> Option<Value> {
+    let raw = crate::storage::get_bytes(key).await.ok()?;
+    stored_json::loads(&raw).filter(|v| dict(v).is_some())
+}
+
+/// `build_graph.read_check`: the part's stored geometry check (`scout.json`), none before the scout was queued.
+pub(super) async fn read_check(sid: &str) -> Option<Value> {
+    stored_dict(&format!("sessions/{sid}/geometry_check/scout.json")).await
+}
+
+/// `builds._stored_check_views`: which of the part's check views the scout stored, one existence call each (a store
+/// not reachable ends the look-up with what was found).
+async fn stored_check_views(sid: &str) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    for (kind, name) in [("cad_skin", "skin.json"), ("findings", "edge_health.json")] {
+        match crate::storage::exists(&format!("sessions/{sid}/geometry_check/{name}")).await {
+            Ok(true) => out.push(kind),
+            Ok(false) => {}
+            Err(e) => {
+                eprintln!("build graph: the check views were not looked up: {e}");
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// `build_graph.read_trace`: the run's trace, none when it kept none.
+async fn read_trace(job: &str) -> Option<Value> {
+    let key = artifact_keys_rs::port::build_trace_key(job.to_owned()).ok()?;
+    stored_dict(&key).await
+}
+
+/// `build_graph.aevents`: the run's event log as the run box replays it, `[]` when it is gone or unreachable.
+async fn events(job: &str) -> Vec<String> {
+    let prefix = python_api::optional_env("REDIS_KEY_PREFIX", "");
+    let key = format!("{prefix}jobs:{job}:eventlog");
+    let read = async {
+        let url = python_api::optional_env("REDIS_URL", "redis://localhost:6379/0");
+        let client = redis::Client::open(url).map_err(|e| e.to_string())?;
+        let mut conn = client
+            .get_multiplexed_async_connection()
+            .await
+            .map_err(|e| e.to_string())?;
+        redis::cmd("LRANGE")
+            .arg(&key)
+            .arg(0)
+            .arg(-1)
+            .query_async::<Vec<String>>(&mut conn)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    read.await.unwrap_or_else(|e: String| {
+        eprintln!("build graph: the run's log was not read: {e}");
+        Vec::new()
+    })
+}
+
+/// `stage_views.read_index`: {build: {file: bytes}} of the views a run kept, each build id as `BUILD_ID_RE` allows and
+/// each file one of `FILES` with an integer size; `{}` when none.
+async fn read_index(job: &str) -> Map<String, Value> {
+    let Ok(key) = artifact_keys_rs::port::stage_views_index_key(job.to_owned()) else {
+        return Map::new();
+    };
+    let Some(got) = stored_dict(&key).await else {
+        return Map::new();
+    };
+    let whole = |n: &Value| n.is_boolean() || n.is_i64() || n.is_u64() || n.get("$int").is_some();
+    let mut out = Map::new();
+    for (b, v) in dict(&got).into_iter().flatten() {
+        let Some(files) = dict(v).filter(|_| stage_build_id(b)) else {
+            continue;
+        };
+        let kept = files
+            .iter()
+            .filter(|(k, n)| STAGE_FILES.contains(&k.as_str()) && whole(n))
+            .map(|(k, n)| (k.clone(), n.clone()));
+        out.insert(b.clone(), Value::Object(kept.collect()));
+    }
+    out
+}
+
+/// `builds.view_refs`: the stored views of the part at each step, view kind -> url.
+fn view_refs(
+    sid: &str,
+    build: &Value,
+    check_views: &[&str],
+    job_keys: &[String],
+    outputs: &Value,
+    light: Option<&Map<String, Value>>,
+) -> Map<String, Value> {
+    let mut refs = Map::new();
+    let mut put = |kind: String, url: String| {
+        refs.insert(kind, Value::String(url));
+    };
+    let check = format!("/api/v1/geometry/{sid}/check");
+    if check_views.contains(&"cad_pictures") {
+        put("cad_pictures".into(), check.clone());
+    }
+    if check_views.contains(&"cad_skin") {
+        put("cad_skin".into(), format!("{check}/skin"));
+    }
+    if check_views.contains(&"findings") {
+        put("findings".into(), format!("{check}/edge-health"));
+    }
+    let job = text(build, "job_id");
+    let has = |key: &str| job_keys.iter().any(|k| k == key);
+    if !job.is_empty() && has("repair_viewer") {
+        put(
+            "repair_surfaces".into(),
+            format!("/api/v1/simulation/{job}/repair/surfaces"),
+        );
+    }
+    let done = text(build, "status") != "building";
+    let n = build.get("number").map_or_else(|| "None".into(), to_str);
+    let mesh = iterate(outputs)
+        .unwrap_or_default()
+        .iter()
+        .any(|o| o.get("kind") == Some(&json!("mesh")));
+    if done && mesh {
+        let surface = format!("/api/v1/parts/{sid}/builds/{n}/surface");
+        put("surface_mesh".into(), surface.clone());
+        put("quality_colours".into(), surface);
+        if !job.is_empty() && has("viewer_section") {
+            put(
+                "section".into(),
+                format!("/api/v1/simulation/{job}/section.bin"),
+            );
+        }
+    }
+    if done && let Some(light) = light.filter(|l| !l.is_empty()) {
+        for (bid, files) in light {
+            for (kind, name) in LIGHT_FILES {
+                if files.get(name).is_some() {
+                    let url = format!("/api/v1/parts/{sid}/builds/{n}/stage-views/{bid}/{name}");
+                    put(format!("{kind}@{bid}"), url);
+                }
+            }
+        }
+    }
+    refs
+}
+
+/// `build_graph`: what this build really did, as the pipeline canvas draws it.
+pub(super) async fn graph(p: &Principal, sid: uuid::Uuid, n: i64) -> Served<Value> {
+    let build = listed(sid, n).await?;
+    Ok(graph_of(p, sid, &build, None, true).await?)
+}
+
+/// `build_graph_of`: the graph of one build from its records - its ledger row, its run's trace and event log, the
+/// part's geometry check, the job's repair section and files, and which views of the part are stored. `known`: the
+/// part's check already read (a study's builds share it, and look up no check views); `links`: sign the files' links
+/// (a family's canvas only names them). A record not there is a smaller graph, never an error.
+pub(super) async fn graph_of(
+    p: &Principal,
+    sid: uuid::Uuid,
+    build: &Value,
+    known: Option<&Option<Value>>,
+    links: bool,
+) -> Result<Value, String> {
+    let sid_text = sid.hyphenated().to_string();
+    let job = text(build, "job_id");
+    let building = text(build, "status") == "building";
+    let (check, mut check_views) = match known {
+        Some(check) => (check.clone(), Vec::new()),
+        None => (
+            read_check(&sid_text).await,
+            stored_check_views(&sid_text).await,
+        ),
+    };
+    let records = async {
+        if !job.is_empty() {
+            // `_job_id`: `uuid.UUID(job_id)` (the ledger keeps the id the service wrote, never non-ASCII)
+            let id = crate::validation::stdlib_uuid(&job)
+                .flatten()
+                .ok_or("ValueError: badly formed hexadecimal UUID string")?;
+            job_status::job_records(p, id, links && !building).await
+        } else if let Some(study) = build["study_id"].as_str().filter(|s| !s.is_empty()) {
+            let n = build["number"]
+                .as_i64()
+                .ok_or("TypeError: the build's number is not an int")?;
+            let (engine, rows) = super::study_files(study, n).await?;
+            let files = if links {
+                job_status::offered(&engine, rows.into_iter())?
+            } else {
+                job_status::labelled(&engine, rows.into_iter())?
+            };
+            Ok((None, files, Vec::new()))
+        } else {
+            Ok((None, json!([]), Vec::new()))
+        }
+    };
+    let (trace, log, records) = tokio::join!(
+        async {
+            if job.is_empty() {
+                None
+            } else {
+                read_trace(&job).await
+            }
+        },
+        async {
+            if job.is_empty() {
+                Vec::new()
+            } else {
+                events(&job).await
+            }
+        },
+        records,
+    );
+    let (repair, outputs, keys) = records?;
+    if check
+        .as_ref()
+        .and_then(|c| c.get("snapshots"))
+        .is_some_and(truthy)
+    {
+        check_views.push("cad_pictures");
+    }
+    let light = if !job.is_empty() && !building {
+        Some(read_index(&job).await)
+    } else {
+        None
+    };
+    let refs = view_refs(
+        &sid_text,
+        build,
+        &check_views,
+        &keys,
+        &outputs,
+        light.as_ref(),
+    );
+    let now = chrono::Utc::now()
+        .format("%Y-%m-%dT%H:%M:%S%.6f+00:00")
+        .to_string();
+    build_graph_rs::port::graph_of(
+        build.clone(),
+        trace,
+        Some(json!(log)),
+        check,
+        repair,
+        Some(outputs),
+        Some(json!(now)),
+        Some(Value::Object(refs)),
+    )
 }
 
 // ------------------------------------------------------------------------------------- the spreads
@@ -675,6 +965,20 @@ pub(super) fn refused(refusal: Refusal) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chat_picture_name_is_p_and_sixteen_hex_digits() {
+        assert!(
+            chat_picture_name("p-0123456789abcdef") && chat_picture_name("p-0123456789abcdef\n")
+        );
+        assert!(
+            !chat_picture_name("p-0123456789ABCDEF") && !chat_picture_name("p-0123456789abcde")
+        );
+        assert!(
+            !chat_picture_name("p-0123456789abcdef\n\n")
+                && !chat_picture_name("q-0123456789abcdef")
+        );
+    }
 
     #[test]
     fn a_picture_name_is_plain_and_short() {

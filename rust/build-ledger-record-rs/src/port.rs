@@ -939,6 +939,34 @@ fn div_pow10(v: N<'_>, k: i32) -> Result<f64, String> {
     }
 }
 
+/// Port of `engine_words`: a build's engine as the user reads it (what it builds), from its key or a name a record
+/// kept for it; "" for anything else, so an id never reaches a user.
+pub fn engine_words(engine: Value) -> Result<String, String> {
+    use display_names_rs::port::{
+        MESH_ENGINE_ALIASES, MESH_ENGINE_BUILDS, lookup, lower, py_space,
+    };
+    let said = if truthy(&engine) {
+        turn_rs::port::py_str(&engine)?
+    } else {
+        String::new()
+    };
+    let k = said.trim_matches(py_space);
+    if let Some(words) = lookup(MESH_ENGINE_BUILDS, k) {
+        return Ok(words.to_owned());
+    }
+    let low = lower(k);
+    let named = |(_, names): &&(&str, &[&str])| names.iter().any(|n| lower(n) == low);
+    let key = if low.is_empty() {
+        None
+    } else {
+        MESH_ENGINE_ALIASES.iter().find(named)
+    };
+    Ok(key
+        .and_then(|(e, _)| lookup(MESH_ENGINE_BUILDS, e))
+        .unwrap_or("")
+        .to_owned())
+}
+
 /// Port of `count_words` (`src/meshpipeline/application/build_ledger_record.py:277`).
 pub fn count_words(n: serde_json::Value) -> Result<String, String> {
     let Some(v) = number(&n) else {

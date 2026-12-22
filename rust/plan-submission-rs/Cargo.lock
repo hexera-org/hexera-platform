@@ -323,7 +323,6 @@ dependencies = [
  "display-names-rs",
  "engine-text-rs",
  "fancy-regex",
- "flow-conditions-rs",
  "flow-rs",
  "ground-plane-rs",
  "measured-setup-rs",

@@ -24,7 +24,7 @@ step at a time through `rust/capped.sh`).
   Export `rust/tools/record.env` with the stack env when replaying through the front door (ADR-011).
 - Wiring loop: write glue in `rust/app/src/units/<unit>.rs`, then with the stack env exported
   (`set -a; . stack.env; set +a`) run `$RA app wire . <unit>-rs --skip-gate [--route ...all routes of that unit...]`.
-- Status: replay 1157/1157 through the front door, fallback 7.8% (1157 cases, 2026-12-21, main at 2d3d5732a). Replay the build with
+- Status: replay 1182/1182 through the front door, fallback 7.6% (1182 cases, 2026-12-22, main at 1f198b18f #636). Replay the build with
   `rust-anything app replay . --build "$PWD/rust/app/target/debug/run_api"` (without `--build` it replays the original). Routes in Rust and units: see MAP.md. Shared app
   modules: python_api, rate_limit, auth, db, audit, queue (Celery producer, round-trip proven), storage (presign),
   original (proxy: streams bodies, splices WebSockets). Checks: check_rate_limit.sh, check_websocket.py,
@@ -46,15 +46,12 @@ step at a time through `rust/capped.sh`).
      The checker reads at most 20 path crates per port: before adding a dependency, count the closure (shared Python-value
      helpers live low: `str.lower` in display-names-rs, `dict()` and friends in `turn_rs::port::dicts`, so a port need not
      take unit-clarification for them). A split module must not reuse an existing file's name: look first (mesh_as.py exists).
-  1b. Main #635 (merged 2026-12-21): its pure units are ported and gated (build-graph, build-graph-detail,
-     build-details, quality-metrics, stage-words); its seven routes are in python_routes.rs and still answered by
-     Python through the front door, but for GET .../builds/{n}/details and .../builds/{n}/quality, which are in
-     Rust (build_views.rs; check_build_views.sh asks both per random view). Next: .../builds/{n}/graph and .../studies/{id}/graph
-     (build_graph over the trace, the run's event log, the check, the repair section, the outputs, the views),
-     .../stage-views/{build_id}/{name} and .../pictures/{name}.png (stored files) - each recorded with `app record`,
-     checked by a live script, then replayed. POST .../chat/card/{sid}/save needs application/card_form ported first.
-     artifact_keys gained build_trace_key, stage_view_key and stage_views_index_key: adding them to
-     artifact-keys-rs's manifest (remanifest.py --add) waits for the owner's yes (the tool call was refused once).
+  1b. Main #635 and #636 (merged 2026-12-21/22): every #635 route but one is in Rust - .../builds/{n}/details, /quality,
+     /stage-views/{build_id}/{name} and /graph, .../studies/{id}/graph (a running study's goes to Python: get_study reaps
+     it) and .../pictures/{name}.png; check_build_views.sh and check_build_graph.sh (1400 graphs over random traces, event
+     logs, checks and stage-view indexes) agree. Left: POST .../chat/card/{sid}/save (card_form's edit_form, card_press,
+     card_rule). #636 deleted offer_yes (its crate went with it) and flow_conditions' sentence/sizing_words/without, and
+     added build_ledger_record.engine_words (ported; every build the API returns carries it).
   2. The geometry service (ADR-012, accepted): served by runtime/geometry_service.py, called by rust/app/src/geometry.rs,
      each function checked against the in-process call by check_geometry_service.sh (48 requests). Done: face_at and
      face_among (both faces/at routes), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view

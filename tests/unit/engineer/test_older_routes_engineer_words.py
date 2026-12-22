@@ -78,7 +78,7 @@ def test_the_prompt_and_the_count_check_read_the_cells_built_without_asking(monk
     text = " ".join(PR.engineer().split())
     assert "Above about 30 M cells needs the user's OK" in text and "about 30 million cells needs no question" in text
     assert "20 M" not in text and "20 million" not in text and "<<" not in text
-    assert f"our own floor, {LAYER_TOP_AIM_JUMP:.2g}x" in text
+    assert f"the product's own floor, {LAYER_TOP_AIM_JUMP:.2g}x" in text and "our own floor" not in text
     assert CTL.cells_need_ok() == 30_000_000
     assert not hasattr(CTL, "CELLS_NEED_OK")
     # (the stale "only the hex core is connected": look_engines says which are)

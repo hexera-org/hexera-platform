@@ -54,6 +54,7 @@ def test_a_later_pass_replaces_the_earlier_word_on_the_same_decision():
 
 
 def test_what_was_done_with_the_notes_is_said_and_unread_notes_are_never_claimed_as_used(tmp_path):
+    (tmp_path / NOTES_FILE).write_text("three prism layers on the car and the ground\n")
     record_remark(tmp_path, "Applied the requested three prism layers on both car and ground.", by="snappy_planner")
     rows = MD.design_rows(_job(), tmp_path)
     assert rows == [{"label": "Your notes", "value": "",
@@ -66,6 +67,24 @@ def test_what_was_done_with_the_notes_is_said_and_unread_notes_are_never_claimed
     empty = tmp_path / "none"
     empty.mkdir()
     assert MD.design_rows(_job(), empty) == []
+
+
+def test_an_engines_own_remark_is_never_said_as_the_users_notes_when_none_were_given(tmp_path):
+    # re-audit 12 contracts_cad R1: on Opus's internal CFD the hole closer's remark read "Your notes: From your notes:
+    # A hole of ... was closed" though nobody typed a note (Opus's run writes no notes file)
+    record_remark(tmp_path, "A hole of 2.1 mm at (0.01, 0.02, 0.0) was closed; mark it as an opening if flow should "
+                            "pass.", by="bodyfit_leak_closed")
+    assert MD.design_rows(_job(), tmp_path) == []
+
+
+def test_no_notes_rows_on_opus_run_even_with_a_notes_file_carried(tmp_path):
+    (tmp_path / NOTES_FILE).write_text("finer near the inlet\n")
+    record_remark(tmp_path, "Refined the inlet by one level.", by="bodyfit_clearances")
+    assert [r["label"] for r in MD.design_rows(_job(), tmp_path)] == ["Your notes"]
+    assert MD.design_rows(_job(), tmp_path, opus=True) == []
+    rec = _Rec()
+    assert asyncio.run(MD.apublish(rec, job_id=_job(), workspace=tmp_path, attempt=1, opus=True)) is False
+    assert rec.sent == []
 
 
 def test_notes_the_reading_already_said_are_never_said_as_unchanged(tmp_path):

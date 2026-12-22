@@ -29,7 +29,6 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-RULE = "CHAT-llm13"
 VERSION = 2          # CHAT-N6: hidden CAD edges left out, no edge claims without a measure
 #: the window round a place with no size of its own: this many times the element size there, within the bounds below
 WINDOW_ELEMENTS = 10.0
@@ -287,4 +286,4 @@ async def look(job_id: str, session_id: str, owner_id: str, index: Mapping | Non
         return {"not_held": "the close-up could not be made: answer from the numbers"}
 
 
-__all__ = ["HOW", "RULE", "TOOL", "look", "place_of"]
+__all__ = ["HOW", "TOOL", "look", "place_of"]

@@ -92,6 +92,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             "spreads" => build_views::spreads(sid, n).await,
             "histogram" => build_views::histogram(&principal, sid, n, said("measure")).await,
             "details" => build_views::details(&principal, sid, n, said("vs")).await,
+            "graph" => build_views::graph(&principal, sid, n).await,
             "quality" => build_views::quality(sid, n, said("metric")).await,
             "stage-views/{build_id}/{name}" => {
                 return build_views::stage_view(sid, n, said("build_id"), said("name"))
@@ -104,6 +105,17 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                     .unwrap_or_else(build_views::refused);
             }
         });
+    }
+    if route == "GET /api/v1/parts/{sid}/pictures/{name}.png" {
+        match studies::owns_part(&principal, sid).await {
+            Ok(true) => {}
+            Ok(false) => return respond(StatusCode::NOT_FOUND, &json!({ "detail": NO_PART })),
+            Err(e) => return python_api::server_error("build_views", e),
+        }
+        let name = params.get("name").map_or("", String::as_str);
+        return build_views::part_picture(sid, name)
+            .await
+            .unwrap_or_else(build_views::refused);
     }
     let answer = match (route, number) {
         ("GET /api/v1/parts/{sid}/fields" | "POST /api/v1/parts/{sid}/series", _) => {
@@ -208,13 +220,22 @@ async fn outputs(
     Ok((StatusCode::OK, json!({ "outputs": out })))
 }
 
-/// `study_workers.study_outputs`, offered: a study build's downloads, as its worker kept them.
+/// `study_workers.study_outputs`, offered: a study build's downloads, as its worker kept them, each signed.
 async fn study_outputs(study: &str, n: i64) -> Result<Value, String> {
-    use crate::units::projects::job_status::{Stored, offered};
+    let (engine, rows) = study_files(study, n).await?;
+    crate::units::projects::job_status::offered(&engine, rows.into_iter())
+}
+
+/// `study_workers.study_outputs`: (the engine, the stored files) a study build's worker kept; nothing kept, none.
+async fn study_files(
+    study: &str,
+    n: i64,
+) -> Result<(String, Vec<crate::units::projects::job_status::Stored>), String> {
+    use crate::units::projects::job_status::Stored;
     let key = format!("studies/{study}/b{n}/outputs.json");
     let stored = crate::storage::read_object(&key).await.ok();
     let Some(rec) = stored.and_then(|raw| crate::stored_json::loads(&raw)) else {
-        return Ok(json!([])); // no record: nothing was kept
+        return Ok((String::new(), Vec::new())); // no record: nothing was kept
     };
     let said = |v: Option<&Value>| v.filter(|v| truthy(v)).map_or_else(String::new, to_str);
     let rec = mapping(Some(&rec)).ok_or("AttributeError: the record is not a dict")?;
@@ -231,7 +252,7 @@ async fn study_outputs(study: &str, n: i64) -> Result<Value, String> {
             size: r.get("size_bytes").and_then(Value::as_i64),
         });
     }
-    offered(&said(rec.get("engine")), rows.into_iter())
+    Ok((said(rec.get("engine")), rows))
 }
 
 /// `GET .../builds/{n}` and the study build picture: `sid` (read by `part_session`) and the `int`
@@ -990,6 +1011,9 @@ fn to_build(r: &Ledger, numbers: &HashMap<uuid::Uuid, i64>) -> Result<Map<String
     m.insert("status".into(), json!(status));
     m.insert("status_words".into(), json!(words));
     m.insert("engine".into(), json!(r.engine));
+    // the engine in the words the user reads (never the key): the console maps no key itself
+    let engine_words = build_ledger_record_rs::port::engine_words(json!(r.engine))?;
+    m.insert("engine_words".into(), json!(engine_words));
     m.insert(
         "started_by".into(),
         json!(if r.started_by == "opus" {

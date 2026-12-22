@@ -1,7 +1,7 @@
 # Responsibility: Verify the cleanout guard on the stage's FEA rule sizing (19 Dec): on a part Opus owns (an FEA solid,
 #   before the plan step - no intake approval, no job) the naming starts no sizing, sends nothing to the sizing VM, and
-#   the stage's view carries no rule-plan size line, count or offers; a shell part still gets its sizing and its
-#   older card. The "Your model" panel drops the word reader's verdicts on every part Opus owns, a CFD part included.
+#   the stage's view carries no rule-plan size line or count; a shell part still gets its sizing and its older card -
+#   with no small-feature offers (PLAN-fea-46 retired, wave 13 decision 7), even from a sizing stored with them. The "Your model" panel drops the word reader's verdicts on every part Opus owns, a CFD part included.
 # Boundaries: unit-level with fakes: the scout, the store and the measurement are stood in for; the sizing itself is a
 #   recorder (engines/fea_plan_options and application/big_sizing have their own tests).
 from __future__ import annotations
@@ -116,7 +116,8 @@ def test_unknown_is_opus_s_solid_and_nothing_starts(monkeypatch):
 SID = uuid.UUID("dddd1111-2222-4222-b222-ffffffffffff")
 SIZED = {"sized": True, "choice": False, "recommended": "full", "why": "",
          "full": {"elements": 120_000, "standard": True, "minutes": 2},
-         "offers": [{"id": "o1", "words": "mesh over the small holes"}]}
+         # (a sizing stored before PLAN-fea-46 was retired kept its offers here)
+         "offers": {"rule": "PLAN-fea-46", "offers": [{"id": "o1", "words": "mesh over the small holes"}]}}
 
 
 class _Store:
@@ -145,7 +146,6 @@ def stage(monkeypatch):
     is the stage's settled choice; `older` records each older-route step the route runs."""
     from meshpipeline.api.v1 import geometry as route
     from meshpipeline.application import geometry_hold as gh
-    from meshpipeline.engines import fea_feature_offers as FO
     from meshpipeline.persistence import session as dbmod
 
     session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=uuid.uuid4(),
@@ -177,7 +177,6 @@ def stage(monkeypatch):
         seen.older.append("stand")
         return facts
     monkeypatch.setattr(route, "_with_stand", _stand)
-    monkeypatch.setattr(FO, "next_run_offers", lambda *a, **k: seen.older.append("offers"))
     scout = {"status": "scouted", "named": False, "skin_key": "k", "facts": {
         "size_mm": [200.0, 100.0, 5.0], "scale_to_m": 0.001, "solids": 1, "unit_assumed": False,
         "validity": {"clean": True, "kind": "brep", "summary": "The geometry is clean."},
@@ -195,7 +194,7 @@ async def test_the_stage_of_an_opus_solid_before_the_plan_step_has_no_rule_sizin
     served = await stage.route.get_check(SID, "alice", "org-1")
     assert served["route"] == fea_check.STAGE_FEA
     assert "plan" in served["fea"] and served["fea"]["plan"] is None       # null takes a drawn line away
-    assert stage.seen.older == []                                          # no count asked, no offers read
+    assert stage.seen.older == []                                          # no count asked
     assert served["fea"]["bodies"] == 1 and served["fea"]["clean"] is True  # the rest of the stage stands
 
 
@@ -204,8 +203,9 @@ async def test_a_shell_part_keeps_its_older_card(stage):
     stage.seen.mesh_as = "shell"
     assert not EC.owns(stage.session)
     served = await stage.route.get_check(SID, "alice", "org-1")
-    assert stage.seen.older == ["stand", "offers"]
+    assert stage.seen.older == ["stand"]
     plan = served["fea"]["plan"]
     assert plan["state"] == "sized" and "120,000" in plan["words"]
+    assert "offers" not in plan                                            # PLAN-fea-46 retired: none shown
 
 

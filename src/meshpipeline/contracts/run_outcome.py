@@ -100,6 +100,9 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
         if measured.get(OPUS_UNMET):
             # wave 7 end_to_end R1: Opus's own checker left a line open and Opus delivered anyway - concerns
             return "delivered_with_concerns"
+        if REVIEW_INCONCLUSIVE in kinds:
+            # wave 13 decision 5: a review that did not finish is never "passed", even when the measured limits held
+            return "review_inconclusive"
         # WRAP-told: a mesh built on a wrapped surface is never a plain pass - it passes with its wrap note
         return ("passed_with_notes" if measured.get("outcome") == "concerns" or WRAPPED_SURFACE in kinds
                 else "passed")

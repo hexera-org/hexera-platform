@@ -174,12 +174,13 @@ def test_the_reviewers_points_are_shown_as_labelled_notes():
     assert "Review: delivered with concerns" not in msg
 
 
-def test_a_review_that_did_not_finish_changes_nothing():
+def test_a_review_that_did_not_finish_delivers_and_is_never_passed():
     state = _state(api_failure="reviewer_timeout", reviewer_verdict="",
                    reviewer_axis_findings=[])
     assert _status(state).succeeded
     record = _final(state).to_dict()
-    assert fr.review_outcome_of(record) == "passed"
+    # wave 13 decision 5: the measured limits deliver the mesh, but a review that did not finish is never "passed"
+    assert fr.review_outcome_of(record) == "review_inconclusive"
 
 
 def test_a_gate_failure_still_fails_the_job():

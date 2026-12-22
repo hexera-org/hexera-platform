@@ -45,8 +45,19 @@ NO_ANSWER = ("Opus could not answer that just now. Send the message again, or pr
              "stands.")
 #: the same before any plan was given: there is nothing to press Proceed on
 NO_PLAN_YET = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again."
-#: the engineer's first turn at the plan step, when the conversation has no talk yet (its words are the user's own)
+#: the engineer's first turn at the plan step, when the conversation has no talk yet: told to Opus as a fact of a turn
+#: nobody typed (the `pressed` slot), never as the user's words (wave 12 decision 1)
 FIRST_ASK = "[The user just set up this job. Their words so far are above. Reply with your plan, as targets.]"
+
+
+def unworded(images: list | None, picks: list | None) -> str:
+    """What a turn with no typed words is, told to Opus as a fact of the turn (never kept as the user's words): the
+    pictures or picked faces they sent with no words, else the first turn at the plan step (FIRST_ASK)."""
+    sent = ([f"{len(images)} picture{'s' if len(images) != 1 else ''}"] if images else []) + \
+        (["faces they picked"] if picks else [])
+    if sent:
+        return f"[The user sent {' and '.join(sent)} with no words. Look at what they sent and answer it.]"
+    return FIRST_ASK
 
 
 # --------------------------------------------------------------------------------------------------- which session
@@ -595,6 +606,9 @@ def _image_rows(images) -> list[dict]:
 # --------------------------------------------------------------------------------------------------- the API side
 #: a talk turn's slot mark: nobody typed its text (a card's press) - the turn tells it to Opus as a fact (run_talk)
 NOBODY_TYPED = "nobody_typed"
+#: a talk turn's slot field: what the app did for the message (ask's `told`) - told to Opus as a fact of the turn,
+#: never joined to the user's words (wave 12 decision 1)
+TOLD = "told"
 
 
 def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: list | tuple = (),
@@ -609,8 +623,8 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     Its words are never shown as the user's, it never touches the reply slot of the user's own messages, and its reply
     is kept in the conversation by itself (keep_unasked), with its steps and cards, whether or not a page is watching.
     `first`: the plan's first turn - nothing of an earlier plan is carried. `told`: what the app did for this message
-    (the part check opened again, the stage's flow set), said to Opus after the user's words - never kept as their
-    answer. `pressed`: the turn a card's press started, with no words typed (api/v1/simulation._to_opus): its slot says
+    (the part check opened again, the stage's flow set), kept in the turn's slot and said to Opus after the user's words
+    as a fact of the turn - never joined to their words (s["said"]) nor kept as their answer. `pressed`: the turn a card's press started, with no words typed (api/v1/simulation._to_opus): its slot says
     so, and the turn tells Opus its text as a fact, never as the user's words (lead decision 1, wave 8). Every turn marks
     the route it is asked on (mark_early), so the turn reads this one's - and reads it again as it starts (_route_now: a
     route an earlier turn set since)."""
@@ -626,8 +640,9 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     mark_early(sid, turn_route(session))
     if kind:
         return _ask_unasked(session, owner_id=owner_id, text=text, kind=str(kind), key=key, ctx=ctx)
-    if before.get("key") and before.get("status") in ENDED:
-        # THE ANSWER KEEPS ITS QUESTION (8.8): when the last turn ended on a question, these words answer it
+    if before.get("key") and before.get("status") in ENDED and not pressed:
+        # THE ANSWER KEEPS ITS QUESTION (8.8): when the last turn ended on a question, these words answer it - only
+        # words the user typed: a press's or the app's text is never kept as their answer (lead decision 1, wave 13)
         try:
             CX.keep_answer(sid, str(before["key"]), str(text or ""))
         except Exception:  # noqa: BLE001 - the message still goes
@@ -635,6 +650,7 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     try:
         now = time.time()
         mine = {"since": now, **({"context": ctx} if ctx else {}), **({NOBODY_TYPED: True} if pressed else {}),
+                **({TOLD: str(told)} if str(told or "").strip() else {}),
                 **({"job_id": str(job_id)} if running and job_id else {})}
         # (sent while Opus was still on an answer the user had not seen: a fact the turn may give - study_lead)
         _write_slot(sid, key, {**mine, "status": QUEUED, **({"behind": True} if going(before) else {})})
@@ -645,8 +661,7 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
         _write_owed(sid, {"key": key, **mine, "asked": asked})
         purpose, flow = purpose_of(session), flow_of(session)
         named = _named_of(session)
-        said = "\n\n".join(t for t in (str(text or ""), str(told or "")) if t.strip())
-        ok = enqueue_engineer_talk(session_id=sid, owner_id=str(owner_id), key=key, text=said,
+        ok = enqueue_engineer_talk(session_id=sid, owner_id=str(owner_id), key=key, text=str(text or ""),
                                    faces=[dict(f) for f in faces or ()], source=source,
                                    **({"purpose": purpose} if purpose != "fea" else {}),
                                    **({"named": named} if named else {}),
@@ -996,9 +1011,12 @@ class _Said(Exception):
     """The turn's reply is already set (a message during a run the store refused): nothing more is run."""
 
 
-def _early_note(here: Path, text: str, faces: list, pictures: list[dict]) -> dict:
+def _early_note(here: Path, text: str, faces: list, pictures: list[dict], *, told: bool = False) -> dict:
     """A message sent during a run as the run reads it, before any answer: its words, its picks (matched to the
-    part's faces the way the talk matches them) and its pasted pictures, written into here/pictures for the slot."""
+    part's faces the way the talk matches them) and its pasted pictures, written into here/pictures for the slot.
+    `told`: a turn NOBODY TYPED (a send-back card's press, a turn the app asks itself): still kept, so the run sees the
+    request, but marked (record.TOLD) and its chat row a "told" one - every reader gives it to Opus as a fact of the
+    turn, never as the user's words."""
     nid = f"m{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}"
     picks = _picks(faces, text)
     try:
@@ -1018,9 +1036,11 @@ def _early_note(here: Path, text: str, faces: list, pictures: list[dict]) -> dic
             (here / "pictures" / name).write_bytes(bytes(im["data"]))
             names.append(name)
     now = round(time.time(), 3)
-    user = {"role": "user", "text": text, "time": now, "mode": "talk",
+    from meshpipeline.engineer.record import TOLD as NOTE_TOLD
+    user = {"role": "told" if told else "user", "text": text, "time": now, "mode": "talk",
             **({"picks": picks} if picks else {}), **({"pictures": names} if names else {})}
-    return {"id": nid, "time": now, "words": text, "picks": picks, "pictures": names, "answer": "", "chat": [user]}
+    return {"id": nid, "time": now, "words": text, "picks": picks, "pictures": names, "answer": "", "chat": [user],
+            **({NOTE_TOLD: True} if told else {})}
 
 
 def _where_it_goes(session_id: str, note_id: str, job_id: str) -> str:
@@ -1079,6 +1099,7 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
     context = (unasked or {}).get("context") if unasked is not None else queued.get("context")
     # (a turn nobody typed - the app's, or a card's press - is told to Opus as a fact, never kept as the user's words)
     nobody_typed = unasked is not None or bool(queued.get(NOBODY_TYPED))
+    told = str(queued.get(TOLD) or "")
     row = {**queued, "key": key, "status": "failed", "reply": NO_ANSWER, "since": queued.get("since") or started,
            "began": started, **({"job_id": str(job_id)} if running and job_id else {})}
     try:
@@ -1136,7 +1157,8 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
                 # 6 s after Proceed missed a first build that had not started): the words, picks and pasted pictures
                 # go into their slot now, where the run reads them before its first build; the answer is kept beside
                 # it after
-                kept = _early_note(here, text, list(faces or []), pictures)
+                # (a turn nobody typed is kept marked: the run sees the request, never as the user's words)
+                kept = _early_note(here, text, list(faces or []), pictures, told=nobody_typed)
                 why: list[str] = []
                 if not REC.add_midrun(here, sid, kept, why=why):
                     # NOT KEPT (the store refused it): said now and alone, with no answer that would promise a build
@@ -1155,7 +1177,7 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
                 except Exception:  # noqa: BLE001 - a timing line never stops the turn
                     logger.info("engineer chat: the wait was not kept - session=%s", session_id, exc_info=True)
             seen.clear()
-            talk = _talk(here, session_id=sid, owner_id=owner_id, text=text, nobody_typed=nobody_typed,
+            talk = _talk(here, session_id=sid, owner_id=owner_id, text=text, nobody_typed=nobody_typed, told=told,
                          faces=list(faces or []), source=source, images=pictures,
                          running=running, on_tool=doing, into=into, on_reply=shown,
                          on_live=lambda p: chat_push.publish_live(sid, key, p),
@@ -1357,13 +1379,16 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
                 running: bool = False, on_tool=None, into: str = "",
                 on_reply=None, purpose: str = "fea", on_live=None,
                 context: dict | None = None, named: list | None = None,
-                flow: dict | None = None, seen: dict | None = None) -> tuple[str, str, dict | None, bool]:
+                flow: dict | None = None, seen: dict | None = None,
+                told: str = "") -> tuple[str, str, dict | None, bool]:
     """One talk turn on the record in `here`: (the reply, the plan, the mid-run note, whether a plan waits to be
     built). `seen` (run_talk's) gets how the turn went: "unread" (it began while the part was still being read) and
     "stopped_by" (engineer/session's rail: "stop" for the chat's Stop, MODEL_DOWN when the model could not be
     reached). A stopped turn's reply is what it had written, without the session's own "Stopped." word.
     `nobody_typed`: a turn the app or a card's press started (run_talk): its text is told to Opus as a fact of the turn,
-    never kept as the user's words (the record's said list, which the quote check reads) or as their chat message."""
+    never kept as the user's words (the record's said list, which the quote check reads) or as their chat message -
+    while a run goes too. `told` (ask's: what the app did for the message) and the named faces' line are code's text:
+    told to Opus in the same fact slot, after any words typed, never joined to them (wave 12 decision 1)."""
     from meshpipeline.application.build_ledger import read_builds
     from meshpipeline.application.engineer_part import chat_part
     from meshpipeline.engineer.ports import TIMINGS, keep_row, router_checker, router_engineer
@@ -1413,13 +1438,20 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     if not session.s.get("scene_from") and step:
         session.s["scene_from"] = {"file": "upload", "sha256": FE._sha256(step)}
     from meshpipeline.contracts.user_notes import without_lead
-    words = without_lead(text).strip() or FIRST_ASK     # (the app's own marks are never the user's words to Opus)
+    words = without_lead(text).strip()      # (the app's own marks are never the user's words to Opus)
+    picks = _picks(faces, text)
+    # (the message's context: what the workspace's chip said it is about, kept in the turn as session.t["context"])
+    ctx: dict = {"context": context} if context else {}
+    facts = str(told or "").strip()
+    if not words or nobody_typed:
+        # A TURN NOBODY TYPED (wave 12 decision 1): the app's text, or what the turn is when no words came (FIRST_ASK,
+        # pictures or picks alone), is told to Opus as a fact of the turn - never kept as the user's words (s["said"],
+        # which the quote and numbers checks read), whether or not a run is going
+        ctx["pressed"], words = words or unworded(images, picks), ""
     if named and session.s.get("named_told") != list(named):
         # THE FACES THE USER NAMED WITH A ROLE (19 Dec): told once, and again when they change; Opus places them
-        words += FE.named_said(list(named))
+        facts += FE.named_said(list(named))
         session.s["named_told"] = list(named)
-    # (the message's context: what the workspace's chip said it is about, kept in the turn as session.t["context"])
-    ctx = {"context": context} if context else {}
     if not running and str(part.reading.get("state") or "done") == "done":
         # THE USER'S SAVES ON THE CARD (Areen, 21 Dec: Save, then Proceed) go into the record before Opus reads it:
         # their commands are set (source from card), and this turn's context says what was saved (card_form.take; the
@@ -1427,9 +1459,10 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
         # checked on the part as read - the build takes them.)
         from meshpipeline.application import card_form as CF
         await asyncio.to_thread(CF.take, session, session_id)
-    if nobody_typed and not running:
-        ctx["pressed"], words = words, ""
-    out = await session.talk(words, picks=_picks(faces, text), images=images, running=running, into=into, **ctx)
+    if facts.strip():
+        # (the app's own text for this turn rides in the fact slot: after the user's words, never joined to them)
+        ctx["pressed"] = (ctx["pressed"] + "\n\n" + facts.strip()) if "pressed" in ctx else facts.strip()
+    out = await session.talk(words, picks=picks, images=images, running=running, into=into, **ctx)
     session.save()
     if not running and not unsaid():
         _plan_card(session_id, session, began)       # (a turn that ended on a question has changed the plan too)

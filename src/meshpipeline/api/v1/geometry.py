@@ -287,7 +287,7 @@ def _take_back(store, object_key: str, *, ours: bytes, earlier: bytes | None, se
 async def _opus_reads(session) -> bool:
     """A PART OPUS OWNS (engineer_chat.owns, the one check, from the upload on; clean-out 20 Dec). Opus reads every word
     the user says and plans its own mesh, so on such a part the stage serves none of the older route's readings: no
-    rule sizing, count or offers on the card (_with_stand, fea_feature_offers), no planned sizes (/check/plan-sizes),
+    rule sizing or count on the card (_with_stand), no planned sizes (/check/plan-sizes),
     no parts checklist or its replies (/check/parts) and no fixed flow-kind question. (The "Your model" panel and its
     word-reader routes are gone from every part: chat flow, 20 Dec.) A shell, a
     2D part, an ECXML thermal model or a drawing keeps them. Never raises (owns does not)."""
@@ -297,7 +297,7 @@ async def _opus_reads(session) -> bool:
 
 async def _kept_wire(what: str, session) -> None:
     """pipeline/opus_run.never_on_opus at a kept branch of this module (after its `_opus_reads` guard read False):
-    the older route's word reads, rule sizing and offers below it are never reached on an Opus part."""
+    the older route's word reads and rule sizing below it are never reached on an Opus part."""
     from meshpipeline.pipeline import opus_run as _OR
     await asyncio.to_thread(_OR.never_on_opus, what, session)
 
@@ -380,7 +380,7 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     # drawn again from the stored check (geometry_check.sync_opus_stage). Not once a run has started from it.
     _owned = await _opus_reads(session)
     if not _owned:
-        # (every kept branch below - rule sizing and offers, the shell words, the unit words, the flow-kind question)
+        # (every kept branch below - rule sizing, the shell words, the unit words, the flow-kind question)
         await _kept_wire("the older stage's readings and rule card (api/v1/geometry.get_check)", session)
     if session.job_id is None:
         from meshpipeline.application.geometry_check import sync_opus_stage
@@ -438,9 +438,9 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         _live = fea_check.check_live(payload)
         # THE AI MESH ENGINEER OWNS THE PART (engineer_chat.owns, from the upload on): no "Mesh size: about N elements,
         # up to about 1 minute" from the rules - Opus says its own plan, as targets, in the chat (live run 1, 15 Dec).
-        # Nothing of the rule sizing is built for its card: no count asked of the worker, no offers, no size line
+        # Nothing of the rule sizing is built for its card: no count asked of the worker, no size line
         _opus = _owned
-        _facts, _offers = payload.get("facts"), None
+        _facts = payload.get("facts")
         if _opus:
             if isinstance(_facts, dict):
                 _facts = {k: v for k, v in _facts.items() if k != fea_check.PLAN_FACT_KEY}
@@ -448,16 +448,10 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             # NOTE-26: the card's count for "go now" is the count such a run plans (with the team's standard and the AI
             # step's decision): kept, it is shown; not yet, it is asked for on the geometry worker
             _facts = await _with_stand(str(session_id), _facts, session, owner_id, organization_id)
-            # PLAN-fea-46: the offers of the plan the next run will mesh (the plan kept with the notes; stored, not
-            # measured)
-            from meshpipeline.engines.fea_feature_offers import next_run_offers
-            _offers = await asyncio.to_thread(next_run_offers, str(session_id), session, _facts)
         # DECISION 1 (20 Dec): ON OPUS'S PART NO WORD RULE READS SHELL, A GAP'S WAY ON OR A THICKNESS - the file's shape
         # alone (a surface file is a shell by what it is); shell or solid is Opus's set_route, the thickness its plan
         _words = None if _owned else getattr(session, "messages", None)
-        payload["fea"] = await asyncio.to_thread(fea_check.fea_view, _facts, _words, live=_live,
-                                                 notes=getattr(session, "user_notes", None), offers=_offers,
-                                                 opus=_owned)
+        payload["fea"] = await asyncio.to_thread(fea_check.fea_view, _facts, _words, live=_live, opus=_owned)
         if _opus and isinstance(payload["fea"], dict):
             # null, not left out (live run 2, 15 Dec: the line drawn before the part was known to be an FEA solid stood
             # on - a poll without the key changes nothing): null takes the drawn line away (fea_form.dropPlan)

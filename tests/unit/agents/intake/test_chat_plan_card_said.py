@@ -18,6 +18,7 @@ import json
 import pytest
 from tests.unit.agents.intake import kept_part
 
+from meshpipeline.agents.intake import approval as AP
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import reply_writer as RW
 from meshpipeline.application import geometry_check as GC
@@ -28,7 +29,7 @@ from meshpipeline.engines.fitness import RULE_WORDS
 ASKED = "which mesher will you use, and why?"
 DECLARED = (f"{CONFIRMED_MARK} the file is a 2D flow region (a duct section), input_kind fluid-domain; the fluid flows "
             "through it.")
-PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
+PLAN_LINE = AP.PROCEED_ASK
 FLOW = ("For the flow through it, I've assumed water at 20 °C at 2 m/s, with wall functions (y⁺ 30–300) - OK, or tell "
         "me what to change.")
 FIT = {"engine": "gmsh", "rule": "ENG-12", "reason": "the first pick its declaration sets for this case",

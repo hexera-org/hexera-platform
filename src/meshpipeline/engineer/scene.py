@@ -223,6 +223,10 @@ class Scene:
         f = self.facts
         out = {"parts": len(f["parts"]), "faces": len(f["faces"]), "edges": len(f["edges"]),
                "box_mm": f["box_mm"], "diag_mm": f["diag_mm"], "bonded": f.get("loaded", {}).get("bonded")}
+        if f.get("loaded", {}).get("bond_words"):
+            # parts the fragment could not make conformal: meshed as drawn and tied (engineer/gmsh_prep.bond)
+            out["apart"] = [f"P{t}" for t in f["loaded"].get("apart") or []]
+            out["bond_words"] = f["loaded"]["bond_words"]
         # HOW THE PART WAS READ (17 Dec): any reading but the exact CAD one says so in one plain line, a size that
         # differs from the geometry check's is said, and a part read from the check's facts alone carries them
         loaded = f.get("loaded") or {}

@@ -1,8 +1,9 @@
-// Responsibility: Draw the head of the shown build in the facts panel (F4): "Build #7 · Passed · hex core", its five
-//                 steps with their times (or "Reused"), and Opus's tries folded under one line.
+// Responsibility: Draw the head of the shown build in the facts panel (F4): "Build #7 · Passed · Hex core (...)" (the
+//                 server's engine words), its five steps with their times (or "Reused"), and Opus's tries folded under
+//                 one line.
 // Boundaries: DOM for the header only. "Tag as version" tags nothing: it hands its words to the chat (onAsk).
 import { esc } from "../../core/format.js";
-import { engineShort, ordinal, statusRole, statusWord, stepTime } from "../frame/format.js";
+import { ordinal, statusRole, statusWord, stepTime } from "../frame/format.js";
 import { buildName } from "./picker.js";
 
 /** "Opus tried 3, kept the 2nd" - only when Opus built more than one try inside this build. */
@@ -16,7 +17,8 @@ export function triesLine(tries) {
 export function buildHeaderHtml(b) {
   if (!b) return "";
   const role = statusRole(b.status);
-  const eng = engineShort(b.engine);
+  // the engine in the server's words (the record's engine_words); none when it sent none - a key is never shown
+  const eng = String(b.engine_words || "");
   const steps = Array.isArray(b.steps) ? b.steps : [];
   const rows = steps.map((s) => {
     const t = s.reused ? "Reused" : (s.seconds == null ? (b.status === "building" ? "now" : "") : stepTime(s.seconds));

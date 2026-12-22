@@ -852,7 +852,7 @@ def enqueue_reading(session_id: str, key: str, user_notes, request_txt, *, owner
 def _route_ask(route: str) -> tuple[str, str]:
     """(the user-notes consumer, the mesh's purpose) for the route. (The AI step has no switch: FEA_AI went on 20 Dec.)"""
     if route == ROUTE_CFD:
-        from meshpipeline.engines.snappy import part_levels as PL
+        from meshpipeline.engines import flow_2d_parts as PL
         return PL.CONSUMER, PL.PURPOSE
     from meshpipeline.engines import fea_part_sizes as PS
     return PS.CONSUMER, PS.PURPOSE
@@ -947,11 +947,11 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
                         pictures.append(dest)
                     except Exception as exc:  # noqa: BLE001 - one picture fewer
                         logger.info("part matches: picture %s not read (%s)", p.get("name"), type(exc).__name__)
-                # the flow route's parts are read here and only here (the run's own per-part reading went with
-                # PLAN-cfd-4), so the read names its consumer itself
+                # the kept 2D flow route's parts are read here and only here, so the read names its consumer itself
+                # (engines/flow_2d_parts.CONSUMER; the NOTE-2 hygiene test finds every consumer by its literal)
                 job = f"parts-{session_id}"
                 if route == ROUTE_CFD:
-                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer="snappy_part_levels",
+                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer="flow_2d_parts",
                                    purpose=purpose, job_id=job)
                 else:
                     asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer=consumer,

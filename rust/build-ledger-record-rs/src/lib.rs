@@ -99,6 +99,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "collections.abc",
             "math",
             "meshpipeline.application.change_request",
+            "meshpipeline.contracts.display_names",
             "meshpipeline.contracts.narration",
             "meshpipeline.contracts.run_outcome",
             "meshpipeline.contracts.workspace",
@@ -271,6 +272,7 @@ fn error(message: String) -> PyErr {
         "collections.abc",
         "math",
         "meshpipeline.application.change_request",
+        "meshpipeline.contracts.display_names",
         "meshpipeline.contracts.narration",
         "meshpipeline.contracts.run_outcome",
         "meshpipeline.contracts.workspace",
@@ -779,6 +781,19 @@ fn tries_of_py(py: Python<'_>, engineer: Option<Bound<'_, PyAny>>) -> PyResult<P
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn engine_words_inner(engine: Bound<'_, PyAny>) -> Result<String, String> {
+    let engine: serde_json::Value = crate::pyconv::FromPy::from_py(&engine)?;
+    let out = port::engine_words(engine)?;
+    Ok(out)
+}
+
+/// `engine_words`.
+#[pyfunction]
+#[pyo3(name = "engine_words", signature = (engine))]
+fn engine_words_py(engine: Bound<'_, PyAny>) -> PyResult<String> {
+    engine_words_inner(engine).map_err(crate::error)
+}
+
 fn count_words_inner(n: Bound<'_, PyAny>) -> Result<String, String> {
     let n: serde_json::Value = crate::pyconv::FromPy::from_py(&n)?;
     let out = port::count_words(n)?;
@@ -836,6 +851,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::clean_facts_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::steps_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::tries_of_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::engine_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::count_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::summary_of_py, m)?)?;
     Ok(())

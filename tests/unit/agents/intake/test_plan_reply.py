@@ -148,7 +148,7 @@ def test_the_send_never_waits_long_for_the_reading_the_reply_then_comes_with_the
 
     from meshpipeline.api.v1 import chat as chat_mod
     _kept(monkeypatch)
-    assert chat_mod.REQUIREMENT_READ_WAIT_S + PR.TIMEOUT_S <= 20      # no send is held much past 20 s
+    assert chat_mod.REQUIREMENT_READ_WAIT_S <= 20      # the send waits for the reading 20 s at most
     view = _done([ROW]) if landed else {"status": "reading"}
     monkeypatch.setattr(PM, "finalize", lambda s, owner_id="": view)
     monkeypatch.setattr(PM, "view", lambda s, owner_id="": view)

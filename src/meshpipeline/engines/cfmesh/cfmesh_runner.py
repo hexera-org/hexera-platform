@@ -1380,8 +1380,6 @@ NECK_RULE = "INS-32"
 NECK_RULE_WALKED = "INS-38"
 #: INS-32: the three ways out of a plan stopped at a gap it cannot afford (the user's result says them)
 NECK_WAYS_OUT = "Widen or close that gap in the CAD, allow more cells, or drop that opening."
-#: INS-36: a mesh built that still lost an opening is refused in the plan-time stop's own words (neck_words)
-NECK_AFTER_BUILD_RULE = "INS-36"
 #: INS-36: the plan's needed narrow spots, beside the case: width, where, and the openings that hang on each
 NECK_SPOTS_FILE = "system/neck_spots.json"
 
@@ -1413,30 +1411,6 @@ def write_neck_spots(ws: Path, boxes: list) -> None:
               "openings": [n for n in b.get("neck_of") or [] if n]} for b in boxes]))
     except (OSError, KeyError, TypeError, ValueError):
         logger.warning("cfMesh internal: INS-36 neck spots not recorded", exc_info=True)
-
-
-def after_build_refusal(ws: Path):
-    """INS-36: A MESH WAS BUILT AND AN OPENING HAS NO FACES. The refusal the run ends with, in the plan-time stop's
-    words (neck_words, NECK_WAYS_OUT, neck_stop_refusal): the opening, the narrowest gap on its way (width and where,
-    from the plan's measured spots), what WAS built (the openings in the mesh with faces) and the ways out. None when
-    the case has no declared passages' openings to read, or every opening has faces."""
-    from meshpipeline.cad.fluid_passages import PASSAGES_FILE
-    from meshpipeline.engines.cfmesh.rescue import faced_patches
-    ws = Path(ws)
-    try:
-        spec = json.loads((ws / PASSAGES_FILE).read_text())
-        ports = [str(p) for group in spec.get("ports") or [] for p in group or []]
-    except (OSError, ValueError, AttributeError, TypeError):
-        return None
-    faced = faced_patches(ws / "constant" / "polyMesh")
-    if not ports or faced is None:
-        return None
-    lost = [p for p in ports if p not in faced]
-    built = [p for p in ports if p in faced]
-    if not lost:
-        return None
-    why, ways = lost_opening_words(ws, lost, built)
-    return neck_stop_refusal(why, after_build=True, ways_out=ways)
 
 
 #: INS-37: the ways out of a lost opening where no narrow spot on its way was measured (no gap is named)
@@ -1548,23 +1522,20 @@ def neck_plan(surfaces: list, wall_patch: str, spots: list, *, wall_cell: float,
                    f"{float(limit) / 1e6:.3g} M limit. {NECK_WAYS_OUT}")
 
 
-def neck_stop_refusal(why: str, *, after_build: bool = False, ways_out: str = NECK_WAYS_OUT):
+def neck_stop_refusal(why: str):
     """INS-32's plan-time stop as the refusal the run records: a dropped opening (PATCH_NOT_CAPTURED
     with port_region_dropped, so no wrap rung follows: LAD-cfd-12), decided before any mesher
     started. Its facts carry the stop's own sentence and its ways out, which the user's result says
     (failure_cause.describe) - never a boundary that "came out with no faces" from a mesher that
-    never started. `after_build` (INS-36): the same refusal for a mesh that was built and still lost the
-    opening - it stands over that mesh (pipeline/executor), never a manifest error."""
+    never started."""
     from meshpipeline.contracts.failure_cause import FailureCause
     from meshpipeline.engines.preflight import PreflightRefusal
-    stop = why.replace(ways_out, "").strip()
+    stop = why.replace(NECK_WAYS_OUT, "").strip()
     return PreflightRefusal(
         gate="finalize", cause=FailureCause.PATCH_NOT_CAPTURED.value,
-        builder_text=f"[PORT_REGION_DROPPED] {stop} {ways_out}",
+        builder_text=f"[PORT_REGION_DROPPED] {stop} {NECK_WAYS_OUT}",
         facts={"port_region_dropped": True, "deterministic": True, "ladder_exhausted": True,
-               "before_meshing": not after_build, "meshers_started": 1 if after_build else 0,
-               **({"after_build": True, "rule": NECK_AFTER_BUILD_RULE} if after_build else {}),
-               "plan_stop": stop, "ways_out": ways_out})
+               "before_meshing": True, "meshers_started": 0, "plan_stop": stop, "ways_out": NECK_WAYS_OUT})
 
 
 def _neck_boxes(found: dict, spots: list, wall_cell: float, across: float) -> list[dict]:

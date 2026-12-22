@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/agents/intake/reply_rules.py",
   "files": 4,
-  "fingerprint": "b3598b3ee298c1bf",
+  "fingerprint": "05979958c81d3892",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
-    "src/meshpipeline/agents/intake/reply_rules.py": "18b03b39b68fca9773ede4b382f63491692e4a0edc4f5d76118c42d6325f4938"
+    "src/meshpipeline/agents/intake/reply_rules.py": "9db364b9ccadb8216b1c013f9ea0f740ffa914d202b8727ddb1e1505e29994ca"
   },
   "closure": 2,
   "loosened": {
@@ -25,21 +25,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 3392,
-  "cases_hash": "865ce20a05dd780b",
+  "cases": 3417,
+  "cases_hash": "6d2dc30e9a6ab6c5",
   "coverage": {
-    "lines": 24,
-    "reached": 24,
+    "lines": 19,
+    "reached": 19,
     "files": [
       {
         "file": "src/meshpipeline/agents/intake/reply_rules.py",
-        "lines": 24,
-        "reached": 24,
+        "lines": 19,
+        "reached": 19,
         "missed": ""
       }
     ]
   },
-  "generated": 3392,
+  "generated": 3417,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

@@ -1,5 +1,6 @@
 # Responsibility: Verify round three of the plan step as a conversation (NOTE-18, NOTE-19), the model stubbed: "go" read
-# robustly (code decides the safe cases, the intake's model the rest, the phrase reading when it does not answer);
+# robustly (code decides the safe cases, the intake's model the rest, the phrase reading when it does not answer; a go
+# in words starts nothing, it is answered "press Proceed" - Areen, 18 Dec);
 # replies that answer the person under a guard that lets natural replies through; and the seconds a requirement costs.
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import time
 import pytest
 from tests.unit.agents.intake import kept_part
 
+from meshpipeline.agents.intake import approval as AP
 from meshpipeline.agents.intake import consent as C
 from meshpipeline.agents.intake import plan_go as PG
 from meshpipeline.agents.intake import plan_reply as PR
@@ -16,7 +18,7 @@ from meshpipeline.agents.intake import plan_talk as PT
 from meshpipeline.agents.intake import reply_writer as RW
 from meshpipeline.application import part_matches as PM
 
-PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
+PLAN_LINE = AP.PROCEED_ASK
 
 #: everyday ways of saying "I'm done here, mesh it" (item 1: at least 30 beyond the round-one table)
 MORE_GO = [
@@ -63,7 +65,7 @@ def test_the_lists_are_long_enough():
 
 
 @pytest.mark.parametrize("text", MORE_GO)
-def test_a_go_in_everyday_words_starts_the_run_when_the_model_says_go(text):
+def test_a_go_in_everyday_words_is_read_as_a_go_when_the_model_says_go(text):
     ask, calls = _answers("go")
     got = _read(text, ask_fn=ask)
     assert got.reading == PT.GO, text

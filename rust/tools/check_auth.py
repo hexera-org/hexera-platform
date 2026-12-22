@@ -22,6 +22,7 @@ import random
 import re
 import subprocess
 import sys
+sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import threading
 import time
 

@@ -9,7 +9,7 @@ use turn_rs::port::{at, joined, number, text_at};
 
 use ground_plane_rs::port::iterate;
 use reply_did_rs::port::{SET, SET_DIFFERENTLY, sets};
-use reply_rules_rs::port::{dumps, numbers_in};
+use reply_rules_rs::port::dumps;
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::{Value, json};
 use vocabulary_rs::port::{str_or_empty, truthy};
@@ -32,6 +32,7 @@ rx!(
     r"\bmesh_fidelity\b|\b(?:solid|fluid|body)-(?:body|assembly|domain|surface)\b"
 );
 rx!(PARAGRAPH, r"\n\s*\n");
+rx!(NUMBER, r"\d+(?:[.,]\d+)?");
 rx!(
     WITH_UNIT,
     r"(?<![\w.])(\d+(?:[.,]\d+)?)\s*(?:x\s*\d+(?:[.,]\d+)?\s*)*(",
@@ -121,6 +122,27 @@ fn countish(num: &str, unit: &str) -> bool {
     MAGNITUDE.found(&u) || COUNT_NOUN.found(&u) && many()
 }
 
+/// `_norm_num`: a number written one way ("2,50" is "2.5").
+fn norm_num(n: &str) -> String {
+    let n = n.replace(',', ".");
+    let n = if n.contains('.') {
+        n.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        n
+    };
+    if n.is_empty() { "0".to_owned() } else { n }
+}
+
+/// `_numbers`: the numbers a text holds, each written one way.
+fn numbers_in(text: &str) -> BTreeSet<String> {
+    let chars: Vec<char> = text.chars().collect();
+    NUMBER
+        .spans(&fold(text))
+        .into_iter()
+        .map(|(a, b)| norm_num(&chars[a..b].iter().collect::<String>()))
+        .collect()
+}
+
 /// `_set_values`: the numbers really set this turn.
 fn set_values(did: &[Value]) -> Result<BTreeSet<String>, String> {
     let mut out = BTreeSet::new();
@@ -197,7 +219,7 @@ pub fn check(reply: String, b: Value, conversation: Option<Value>) -> Result<Str
                 place.map_or_else(String::new, |(a, b)| chars[a..b].iter().collect::<String>())
             };
             let (whole, unit) = (part(0), part(2));
-            let num = numbers_in(&part(1)).into_iter().next().unwrap_or_default();
+            let num = norm_num(&part(1));
             if claim && LENGTH.found(&fold(&unit)) && !set_now.contains(&num) {
                 let values = if set_now.is_empty() {
                     "none".into()
@@ -230,6 +252,15 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn numbers_are_read_one_way() {
+        let all: Vec<String> = numbers_in("2,50 mm, 3.0 and 10 at 0.5 or 0.0")
+            .into_iter()
+            .collect();
+        assert_eq!(all, ["0", "0.5", "10", "2.5", "3"]);
+        assert_eq!(norm_num("00,00"), "00");
     }
 
     #[test]

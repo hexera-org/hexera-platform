@@ -157,19 +157,7 @@ def _method(name, positions, names, json_result):
 fluid_key = _native.fluid_key
 speed_ms = _native.speed_ms
 conditions = _native.conditions
-sizing_words = _native.sizing_words
-sentence = _native.sentence
-
-_UNSET = object()
-_native_sentence = sentence
-
-
-def sentence(fluid_words, speed_words, wall, *, internal, patches=_UNSET, wall_said=_UNSET):
-    return _native_sentence(**{k: v for k, v in (('fluid_words', fluid_words), ('speed_words', speed_words), ('wall', wall), ('internal', internal), ('patches', patches), ('wall_said', wall_said), ) if v is not _UNSET})
-
-
 accepted = _native.accepted
-without = _native.without
 read = _native.read
 
-__all__ = ['fluid_key', 'speed_ms', 'conditions', 'sizing_words', 'sentence', 'accepted', 'without', 'read']
+__all__ = ['fluid_key', 'speed_ms', 'conditions', 'accepted', 'read']

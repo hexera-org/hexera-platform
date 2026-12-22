@@ -151,9 +151,18 @@ async def test_a_count_test_that_fails_keeps_the_ratio_plan_and_says_so(env):
     assert pay["count_fit"] is None
 
 
-async def test_no_count_test_for_a_shell_family(env):
-    await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Plate", cells=8_000, shell=True)
-    assert env.built == []
+async def test_a_family_has_no_shell_mode_its_members_are_volume_meshes(env):
+    """Wave 12 decision 5 (end_to_end D1): Opus builds no shell, so a family's members are volume meshes - the tool
+    offers no "shell" flag, the counts scale in 3D and the count test runs."""
+    import inspect
+    import json
+
+    from meshpipeline.engineer.ws_tools import versions as T
+    assert "shell" not in inspect.signature(VS.propose_family).parameters
+    assert '"shell"' not in json.dumps(T.PROPOSE_FAMILY, default=str)
+    got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Plate", cells=8_000)
+    pay = (await VS._family_of(SID, got["study"]))["payload"]
+    assert pay["dims"] == 3 and len(env.built) == 2
 
 
 def test_a_fix_round_resizes_a_level_by_the_parts_own_growth():

@@ -32,7 +32,7 @@ EXPECTED_ALLOW_LIST = frozenset({
 FORBIDDEN_KEYS = frozenset({
     "executor_success", "executor_failed_gate", "executor_output", "mesh_manifest",
     "reviewer_verdict", "reviewer_result", "reviewer_feedback", "reviewer_axis_findings",
-    "reviewer_rebuild_required", "reviewer_patch_checks",
+    "reviewer_rebuild_required",
     "engine", "purpose", "input_kind", "dimensionality", "intake_patches",
     "flow_topology", "engine_params",
     "outcome_message", "solvability_failed", "geometry_unsuitable_reason",

@@ -16,11 +16,290 @@ pub mod port;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-pub mod pyconv;
-pub mod pynum;
+mod pyconv {
+    use pyo3::prelude::*;
+    use pyo3::types::{
+        PyBool, PyBytes, PyDict, PyFloat, PyFrozenSet, PyList, PySet, PyString, PyTuple,
+    };
+    use serde_json::Value;
+    fn new_path(py: Python<'_>, text: &str) -> PyResult<Py<PyAny>> {
+        Ok(py
+            .import("pathlib")?
+            .getattr("Path")?
+            .call1((text,))?
+            .unbind())
+    }
 
-#[allow(unused_imports)]
-use pynum::Num;
+    /// The path a `$path` marker stands for: its text, or `{"$bytes": [...]}` for a name that is
+    /// not UTF-8.
+    fn marked_path(py: Python<'_>, inner: &Value) -> PyResult<Py<PyAny>> {
+        match inner.get("$bytes").and_then(Value::as_array) {
+            Some(bytes) => {
+                let bytes: Vec<u8> = bytes
+                    .iter()
+                    .filter_map(|b| b.as_u64())
+                    .map(|b| b as u8)
+                    .collect();
+                path_to_py(py, &path_from_bytes(bytes))
+            }
+            None => new_path(py, inner.as_str().unwrap_or_default()),
+        }
+    }
+
+    #[cfg(unix)]
+    fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec(bytes).into()
+    }
+
+    #[cfg(not(unix))]
+    fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
+        String::from_utf8_lossy(&bytes).into_owned().into()
+    }
+
+    /// A `pathlib.Path` for a Rust path. On Unix the bytes go through `os.fsdecode`, so a name
+    /// that is not UTF-8 comes back as the same file name, not with U+FFFD in it.
+    #[cfg(unix)]
+    fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
+        use std::os::unix::ffi::OsStrExt;
+        let bytes = PyBytes::new(py, path.as_os_str().as_bytes());
+        let text = py.import("os")?.getattr("fsdecode")?.call1((bytes,))?;
+        Ok(py
+            .import("pathlib")?
+            .getattr("Path")?
+            .call1((text,))?
+            .unbind())
+    }
+
+    #[cfg(not(unix))]
+    fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
+        new_path(py, &path.to_string_lossy())
+    }
+
+    /// A tuple element, converted as `PyTuple::new` fills the tuple.
+    struct Item<'a>(&'a Value, bool);
+
+    impl<'py> IntoPyObject<'py> for Item<'_> {
+        type Target = PyAny;
+        type Output = Bound<'py, PyAny>;
+        type Error = PyErr;
+
+        fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+            to_py_with(py, self.0, self.1).map(|o| o.into_bound(py))
+        }
+    }
+
+    /// A JSON value as a Python object; markers become the Python types they stand for.
+    pub fn to_py(py: Python<'_>, v: &Value) -> PyResult<Py<PyAny>> {
+        to_py_with(py, v, false)
+    }
+
+    fn to_py_with(py: Python<'_>, v: &Value, hashable: bool) -> PyResult<Py<PyAny>> {
+        let list = |items: &[Value]| -> PyResult<Vec<Py<PyAny>>> {
+            items.iter().map(|x| to_py_with(py, x, false)).collect()
+        };
+        Ok(match v {
+            Value::Null => py.None(),
+            Value::Bool(b) => PyBool::new(py, *b).to_owned().into_any().unbind(),
+            Value::Number(n) => match n.as_i64() {
+                Some(i) if !n.is_f64() => i.into_pyobject(py)?.into_any().unbind(),
+                _ => match n.as_u64() {
+                    Some(u) if !n.is_f64() => u.into_pyobject(py)?.into_any().unbind(),
+                    _ => PyFloat::new(py, n.as_f64().unwrap_or(f64::NAN))
+                        .into_any()
+                        .unbind(),
+                },
+            },
+            Value::String(s) => PyString::new(py, s).into_any().unbind(),
+            Value::Array(items) => PyList::new(py, list(items)?)?.into_any().unbind(),
+            Value::Object(o) if o.len() == 1 => {
+                let (key, inner) = o.iter().next().expect("one entry");
+                entry(py, key, inner, hashable)?
+            }
+            Value::Object(o) => {
+                let dict = PyDict::new(py);
+                for (k, x) in o {
+                    dict.set_item(k, to_py(py, x)?)?;
+                }
+                dict.into_any().unbind()
+            }
+        })
+    }
+
+    /// A one-entry object: a marker's Python value, or a dict with that entry.
+    fn entry(py: Python<'_>, key: &str, inner: &Value, hashable: bool) -> PyResult<Py<PyAny>> {
+        let items = || inner.as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(match key {
+            "$tuple" => PyTuple::new(py, items().iter().map(|x| Item(x, hashable)))?
+                .into_any()
+                .unbind(),
+            "$set" => {
+                let values: PyResult<Vec<Py<PyAny>>> =
+                    items().iter().map(|x| to_py_with(py, x, true)).collect();
+                if hashable {
+                    PyFrozenSet::new(py, values?)?.into_any().unbind()
+                } else {
+                    PySet::new(py, values?)?.into_any().unbind()
+                }
+            }
+            "$bytes" => {
+                let bytes: Vec<u8> = items()
+                    .iter()
+                    .filter_map(|b| b.as_u64())
+                    .map(|b| b as u8)
+                    .collect();
+                PyBytes::new(py, &bytes).into_any().unbind()
+            }
+            "$path" => marked_path(py, inner)?,
+            "$int" => py
+                .import("builtins")?
+                .getattr("int")?
+                .call1((inner.as_str().unwrap_or("0"),))?
+                .unbind(),
+            "$float" => PyFloat::new(
+                py,
+                inner
+                    .as_str()
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(f64::NAN),
+            )
+            .into_any()
+            .unbind(),
+            "$num" => PyFloat::new(
+                py,
+                match inner.as_str() {
+                    Some("Infinity") => f64::INFINITY,
+                    Some("-Infinity") => f64::NEG_INFINITY,
+                    Some("-0") => -0.0,
+                    _ => f64::NAN,
+                },
+            )
+            .into_any()
+            .unbind(),
+            // These are the standard_value markers in the Python recorder. A
+            // literal dictionary with one of these names arrives under $object.
+            "$datetime" | "$date" | "$time" if inner.is_string() => py
+                .import("datetime")?
+                .getattr(&key[1..])?
+                .call_method1("fromisoformat", (inner.as_str().expect("string"),))?
+                .unbind(),
+            "$timedelta" if items().len() == 3 => py
+                .import("datetime")?
+                .getattr("timedelta")?
+                .call1(PyTuple::new(py, items().iter().map(|x| Item(x, false)))?)?
+                .unbind(),
+            "$decimal" | "$uuid" if inner.is_string() => {
+                let (module, class) = if key == "$uuid" {
+                    ("uuid", "UUID")
+                } else {
+                    ("decimal", "Decimal")
+                };
+                py.import(module)?
+                    .getattr(class)?
+                    .call1((inner.as_str().expect("string"),))?
+                    .unbind()
+            }
+            "$fraction" | "$range" if items().len() == if key == "$range" { 3 } else { 2 } => {
+                // Numerators, denominators and range bounds may exceed i64.
+                let builtins = py.import("builtins")?;
+                let int = builtins.getattr("int")?;
+                let args = items()
+                    .iter()
+                    .map(|n| int.call1((Item(n, false),)))
+                    .collect::<PyResult<Vec<_>>>()?;
+                let class = if key == "$range" {
+                    builtins.getattr("range")?
+                } else {
+                    py.import("fractions")?.getattr("Fraction")?
+                };
+                class.call1(PyTuple::new(py, args)?)?.unbind()
+            }
+            "$complex" if items().len() == 2 => py
+                .import("builtins")?
+                .getattr("complex")?
+                .call1(PyTuple::new(py, items().iter().map(|x| Item(x, false)))?)?
+                .unbind(),
+            "$numpy"
+                if inner.get("dtype").is_some_and(Value::is_string)
+                    && inner.get("shape").is_some_and(Value::is_array)
+                    && inner.get("values").is_some() =>
+            {
+                let array = py.import("numpy")?.call_method1(
+                    "array",
+                    (Item(&inner["values"], false), Item(&inner["dtype"], false)),
+                )?;
+                array
+                    .call_method1("reshape", (Item(&inner["shape"], false),))?
+                    .unbind()
+            }
+            "$dict" => {
+                let dict = PyDict::new(py);
+                for pair in items() {
+                    if let Some([k, v]) = pair.as_array().map(Vec::as_slice) {
+                        dict.set_item(to_py_with(py, k, true)?, to_py(py, v)?)?;
+                    }
+                }
+                dict.into_any().unbind()
+            }
+            "$object" if inner.is_object() => {
+                let dict = PyDict::new(py);
+                for (k, x) in inner.as_object().into_iter().flatten() {
+                    dict.set_item(k, to_py(py, x)?)?;
+                }
+                dict.into_any().unbind()
+            }
+            "$utf16" => match inner.as_array() {
+                Some(units)
+                    if units
+                        .iter()
+                        .all(|u| u.as_u64().is_some_and(|u| u <= 0xFFFF)) =>
+                {
+                    let mut raw = Vec::with_capacity(units.len() * 2);
+                    for unit in units {
+                        raw.extend_from_slice(
+                            &(unit.as_u64().expect("checked") as u16).to_le_bytes(),
+                        );
+                    }
+                    PyBytes::new(py, &raw)
+                        .call_method1("decode", ("utf-16-le", "surrogatepass"))?
+                        .unbind()
+                }
+                _ => {
+                    let dict = PyDict::new(py);
+                    dict.set_item(key, to_py(py, inner)?)?;
+                    dict.into_any().unbind()
+                }
+            },
+            "$codepoints" => match inner.as_array() {
+                Some(points)
+                    if points
+                        .iter()
+                        .all(|c| c.as_u64().is_some_and(|c| c <= 0x10FFFF)) =>
+                {
+                    let mut raw = Vec::with_capacity(points.len() * 4);
+                    for point in points {
+                        raw.extend_from_slice(
+                            &(point.as_u64().expect("checked") as u32).to_le_bytes(),
+                        );
+                    }
+                    PyBytes::new(py, &raw)
+                        .call_method1("decode", ("utf-32-le", "surrogatepass"))?
+                        .unbind()
+                }
+                _ => {
+                    let dict = PyDict::new(py);
+                    dict.set_item(key, to_py(py, inner)?)?;
+                    dict.into_any().unbind()
+                }
+            },
+            _ => {
+                let dict = PyDict::new(py);
+                dict.set_item(key, to_py(py, inner)?)?;
+                dict.into_any().unbind()
+            }
+        })
+    }
+}
 
 /// The subclass that prints the message, made once per original class and kept, so every raise
 /// of the class gives the same type. It pickles through `_unpickled_error`, since pickle looks the
@@ -548,23 +827,6 @@ fn is_filler_py(#[pyo3(from_py_with = crate::py_str::one_text)] text: String) ->
     is_filler_inner(text).map_err(crate::error)
 }
 
-fn numbers_inner(text: String) -> Result<serde_json::Value, String> {
-    let out = port::numbers(text)?;
-    Ok(out)
-}
-
-/// `numbers`.
-#[pyfunction]
-#[pyo3(name = "numbers", signature = (text))]
-fn numbers_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    numbers_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -577,6 +839,5 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::cites_a_rule_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_banned_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_filler_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::numbers_py, m)?)?;
     Ok(())
 }

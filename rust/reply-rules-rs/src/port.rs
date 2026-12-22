@@ -1,10 +1,9 @@
 //! The Rust port of `src/meshpipeline/agents/intake/reply_rules.py`: the rules every sentence the intake's model writes is
-//! held to - the voice and language of its prompt, the numbers in a text, rule ids, banned words and filler - and the
+//! held to - the voice and language of its prompt, rule ids, banned words and filler - and the
 //! JSON text its facts are sent in, for the modules built on this one.
 
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use engine_text_rs::port::{compile, found, translate};
@@ -29,7 +28,6 @@ const LANGUAGE: &str = concat!(
     "Answer in the language the user wrote in. Plain text only: no markdown, no lists, no quotes around ",
     "the whole reply. At most 400 characters.\n",
 );
-const NUMBER: &str = r"\d+(?:[.,]\d+)?";
 const RULE_ID: &str = r"\b[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+\b";
 const BANNED: &str = r"!|\bcertainly\b|\bas an ai\b|\bgreat question\b";
 const FILLER: &str = r"\b(?:noted|got it|sounds good|in mind|bear (?:that|it) in mind)\b";
@@ -70,29 +68,6 @@ pub fn is_banned(text: String) -> Result<bool, String> {
 /// Port of `is_filler`: filler or the empty promise.
 pub fn is_filler(text: String) -> Result<bool, String> {
     Ok(rx!(FILLER).found(&fold(&text)))
-}
-
-/// `numbers`: the numbers a text holds, each written one way.
-pub fn numbers_in(text: &str) -> BTreeSet<String> {
-    let chars: Vec<char> = text.chars().collect();
-    let one = |(from, to): (usize, usize)| {
-        let n = chars[from..to].iter().collect::<String>().replace(',', ".");
-        if n.contains('.') {
-            n.trim_end_matches('0').trim_end_matches('.').to_owned()
-        } else {
-            n
-        }
-    };
-    rx!(NUMBER)
-        .spans(&fold(text))
-        .into_iter()
-        .map(one)
-        .collect()
-}
-
-/// Port of `numbers`.
-pub fn numbers(text: String) -> Result<Value, String> {
-    Ok(json!({ "$set": numbers_in(&text) }))
 }
 
 /// `json.dumps(v, ensure_ascii=False)`: Python's separators and number text, the keys in their order.
@@ -155,11 +130,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numbers_are_read_one_way() {
-        let all: Vec<String> = numbers_in("2,50 mm, 3.0 and 10 at 0.5")
-            .into_iter()
-            .collect();
-        assert_eq!(all, ["0.5", "10", "2.5", "3"]);
+    fn rule_ids_banned_words_and_filler_are_read() {
+        assert_eq!(is_filler("Face 23 gets 1 mm elements".into()), Ok(false));
         assert_eq!(cites_a_rule("as NOTE-19 says".into()), Ok(true));
         assert_eq!(is_banned("Certainly.".into()), Ok(true));
         assert_eq!(is_filler("I'll keep that in mind".into()), Ok(true));
