@@ -314,7 +314,7 @@ def test_crossings_that_multiply_end_the_mend_and_it_is_undone(model, monkeypatc
     gmsh.model.mesh.generate(2)
     one = CROSS.find(gmsh)
     counts = iter([10, 100, 10])
-    monkeypatch.setattr(CROSS, "find", lambda g: {**one, "count": next(counts)})
+    monkeypatch.setattr(CROSS, "find", lambda g, leave=frozenset(): {**one, "count": next(counts)})
     monkeypatch.setattr(CROSS, "drop_twins", lambda g, tips=True: 0)
     calls = []
     got = CROSS.mend(gmsh, lambda _what: calls.append(1), base)

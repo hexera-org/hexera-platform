@@ -25,7 +25,7 @@ def _go(tmp_path, monkeypatch, *, tris: int, layers: int, scale: float = 1.0, ty
     monkeypatch.setattr(BM, "_memory_plan_room", lambda spec=None: room)
     seen: dict = {}
 
-    def stage(ws, name, *, timeout, threads):
+    def stage(ws, name, *, threads, timeout=None):
         return 0, {"wrap": {"wall_triangles": tris, "alpha_mm": 2.0}, "seconds": 10.0}
 
     def prepare():

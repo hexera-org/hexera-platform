@@ -210,6 +210,8 @@ def _mesh_run(spec: dict, code: str) -> None:
     gmsh.option.setString("Geometry.OCCTargetUnit", "")
     gmsh.model.occ.importShapes(part)
     gmsh.model.occ.synchronize()
+    if os.path.exists(os.path.join(spec["data_dir"], "surface.npz")):
+        return _spot_run(spec, code, gmsh, np, part)
     exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "PART": part,  # noqa: S102 - the jailed child exists to run it
                                            "CORES": int(spec.get("cores") or 1)})
     if not gmsh.model.mesh.getElements(3)[0]:
@@ -237,6 +239,65 @@ def _mesh_run(spec: dict, code: str) -> None:
              place=np.array(place, dtype=float), size=np.array(size, dtype=float),
              node_start=np.array(start, dtype=np.int64), node_tags=np.concatenate(tags), xyz=np.concatenate(xyz),
              blocks=np.array(blocks, dtype=np.int64), conn=np.concatenate(conn))
+
+
+def _spot_run(spec: dict, code: str, gmsh, np, part: str) -> None:
+    """A SCRIPT FOR ONE SPOT (engineer/spot): the part with its surface mesh on it, the spot's FACES empty and, with the
+    curves only they bound (CURVES, meshed as they were), alone visible; the mesh left on those is written, in the build's own numbers."""
+    with np.load(os.path.join(spec["data_dir"], "surface.npz"), allow_pickle=False) as f:
+        z = {k: f[k] for k in f.files}
+    ents, place = [tuple(map(int, e)) for e in z["entities"]], z["place"]
+    here: dict = {}
+    for d, t in gmsh.model.getEntities():
+        if d < 3:
+            at = gmsh.model.getValue(0, t, []) if d == 0 else gmsh.model.occ.getCenterOfMass(d, t)
+            here.setdefault(d, []).append((t, np.array(at)))
+    # (a part written and read again may number its entities anew: each is the nearest of its kind not taken)
+    to: dict = {}
+    for d, rows in here.items():
+        tags, P = [t for t, _p in rows], np.array([p for _t, p in rows])
+        for i, (dd, t) in enumerate(ents):
+            if dd == d:
+                k = int(np.linalg.norm(P - place[i], axis=1).argmin())
+                to[(d, t)], P[k] = tags[k], np.inf
+    spot = [tuple(map(int, e)) for e in z["spot"]]
+    mesh, xyz = gmsh.model.mesh, z["xyz"].reshape(-1, 3)
+    for i, e in enumerate(ents):
+        a, b = int(z["node_start"][i]), int(z["node_start"][i + 1])
+        if (e not in spot or e[0] == 1) and b > a:
+            mesh.addNodes(e[0], to[e], z["node_tags"][a:b], xyz[a:b].ravel(),
+                          z["uv"][int(z["uv_start"][i]):int(z["uv_start"][i + 1])] if e[0] == 1 else [])
+    for i, kind, a, b in z["blocks"]:
+        if ents[int(i)] not in spot or ents[int(i)][0] == 1:
+            mesh.addElementsByType(to[ents[int(i)]], int(kind), [], z["conn"][int(a):int(b)])
+    faces, curves = [to[e] for e in spot if e[0] == 2], [to[e] for e in spot if e[0] == 1]
+    gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
+    gmsh.model.setVisibility([(2, t) for t in faces] + [(1, t) for t in curves], 1)
+    for name in ("MeshOnlyVisible", "MeshOnlyEmpty"):
+        gmsh.option.setNumber(f"Mesh.{name}", 1)
+    gmsh.option.setNumber("Mesh.Renumber", 0)
+    exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "PART": part,  # noqa: S102 - the jailed child exists to run it
+                                           "FACES": faces, "CURVES": curves, "CORES": int(spec.get("cores") or 1)})
+    if not all(any(len(x) for x in mesh.getElements(2, t)[1]) for t in faces):
+        mesh.generate(2)
+    start, tags, pts, blocks, conn, at = [0], [], [], [], [], 0
+    for i, e in enumerate(spot):
+        nt, nx, _p = mesh.getNodes(e[0], to[e])
+        tags.append(np.asarray(nt, dtype=np.int64))
+        pts.append(np.asarray(nx, dtype=float))
+        start.append(start[-1] + len(nt))
+        for kind, _el, nodes in zip(*mesh.getElements(e[0], to[e]), strict=True):
+            blocks.append((i, int(kind), at, at + len(nodes)))
+            conn.append(np.asarray(nodes, dtype=np.int64))
+            at += len(nodes)
+        if e[0] == 2 and not any(b[0] == i for b in blocks):
+            raise RuntimeError(f"the script left face {to[e]} with no mesh")
+    own, conn = np.concatenate(tags), np.concatenate(conn)
+    other = np.setdiff1d(conn, own)
+    np.savez(os.path.join(spec["out_dir"], "mesh.npz"), entities=np.array(spot, dtype=np.int64),
+             node_start=np.array(start, dtype=np.int64), node_tags=own, xyz=np.concatenate(pts),
+             blocks=np.array(blocks, dtype=np.int64), conn=conn, other_tags=other,
+             other_xyz=np.array([mesh.getNode(int(n))[0] for n in other], dtype=float).reshape(-1, 3))
 
 
 def main(argv: list[str]) -> int:

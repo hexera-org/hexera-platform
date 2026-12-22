@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMIT
+from meshpipeline.engineer import cfd_wall as CW
+from meshpipeline.engineer.routes import hexcore_spot as SC
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 from meshpipeline.engines.bodyfit.hexcore import L3_FLOOR as _L3_FLOOR
@@ -94,12 +96,20 @@ class HexCore(GmshCfd):
     #: this route may settle them (engineer/catalog.connected); a run's own route builds only itself
     also_builds: tuple[str, ...] = ("snappy", "cfmesh")
 
+    #: whether a build here can stop at a spot and go on from what it kept (a flow round a body)
+    stops_at_spots = True
+    #: the module that says and fixes them (engineer/session.fix_spot)
+    fixer: Any = SC
+
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2, *, base: str | Path = "",
                  state: Any = None, job_id: str = ""):
         super().__init__(cad_path, unit_to_mm, threads)
         self.base = str(base or "")
         self.state = plan_state(state)
         self.job_id = str(job_id or "")
+        #: a build whose wall fails (engineer/cfd_wall), or whose layers, fill or join do (hexcore_spot), stops there for
+        #: Opus to fix, and nothing is wrapped unless Opus chose it: the engineer's session asks for it
+        self.spots = False
 
     def defaults(self, scene) -> dict[str, Any]:
         """What this mesher does with anything left unset (mesher_defaults)."""
@@ -127,7 +137,11 @@ class HexCore(GmshCfd):
         return out
 
     #: what the mesh machine's report keeps beside the build (native.json): the route it took and why
-    native_keys: tuple[str, ...] = ("route", "pick", "not_closed", "wrap", "spare", "ceiling_retry")
+    native_keys: tuple[str, ...] = ("route", "pick", "not_closed", "wrap", "spare", "ceiling_retry", "spot", "kept", "layer_shapes",
+                                    "wall_stop")
+
+    #: the session drives this route: a build that fails at its wall stops there (engineer/cfd_wall)
+    spots: bool = False
 
     def job_extra(self) -> dict[str, Any]:
         """What a route built on this one adds to a build's job (hexcore_internal: the inside wrap's one try)."""
@@ -145,7 +159,7 @@ class HexCore(GmshCfd):
         out = run_dir / "builds" / build_id
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
                "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads, "base": self.base,
-               "state": self.state, **self.job_extra()}
+               "state": self.state, "spots": self.spots, **self.job_extra()}
         t0 = time.monotonic()
 
         def failed(why: str) -> BuildResult:
@@ -162,23 +176,44 @@ class HexCore(GmshCfd):
                                applied=[{"id": c.get("id"), "op": "rework", "done": False, "note": refused}
                                         for c in controls if c.get("op") == "rework"], notes=[], error=refused)
         write_json(out / "job.json", job)
-        if refused is None:
+        fixing = bool(self.spots or SC.of(controls)) and refused is None and self.stops_at_spots
+        (out / SC.FILE).unlink(missing_ok=True)
+        going_on = fixing and SC.go_on(run_dir, out, controls, job)
+        if refused is None and not going_on:
             code, _s, tail = run_child(self.module, ["plan", str(out / "job.json")], stall_s=stall_s,
                                        log=out / "plan.log", watch=out)
             res = _result(out)
             if code != 0 or not res.get("planned"):
+                CW.fix_stopped(out, controls, str(res.get("error") or tail))
                 return failed(str(res.get("error") or (
                     "it made no progress for a long stretch, so it was stopped" if code == STALLED
                     else f"the hex core could not plan the case ({exit_words(code)}): {tail}")))
         try:
             from meshpipeline.engines import cfd_exports
             cfd_exports.ask(out / "case", controls)
+            if fixing and (why := SC.arm(run_dir, out, controls, resumed=going_on, cores=self.threads)):
+                SC.not_run(run_dir, out, controls, why)
+                return failed(why)
             ran = run_case(out / "case", job_id=self.job_id, pass_no=self._pass(run_dir))
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
         write_json(out / "native.json", {k: v for k, v in ran.items() if k in ("rc", "timed_out", "stalled", "log_tail")}
                    | {"bodyfit": {k: v for k, v in (ran.get("bodyfit") or {}).items() if k in self.native_keys}})
+        if SC.of(controls) and fixing:
+            res = _result(out)
+            res["applied"] = [r for r in res.get("applied") or [] if r.get("op") != SC.OP] \
+                + SC.fix_rows(controls, ran.get("bodyfit") or {})
+            write_json(out / "result.json", res)
+        spot = (ran.get("bodyfit") or {}).get("spot")
+        if isinstance(spot, dict):
+            return failed(SC.words(SC.say(out, spot, Path(job["scene"]))))
         if int(ran.get("rc", 1)) != 0 or not (out / "case" / "mesh_quality.json").exists():
+            stop = (ran.get("bodyfit") or {}).get("wall_stop")
+            if isinstance(stop, dict):
+                if stop.get("kind") in ("slow", "died") and CW.resumed(out):
+                    CW.fix_stopped(out, controls, str(stop.get("why")), how="remesh")     # (the kept wall still stands)
+                told = CW.read(out) or CW.tell(run_dir, out, stop)
+                return failed(f"stopped at the wall surface: {told['why']}")
             said = _not_built_words(ran)
             return failed(said)
         if refused == "":
@@ -546,23 +581,15 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                     note += ("; the cells through a thin wall are the hex core's own (half the local thickness), "
                              "not a setting")
                 done(note)
-        elif op == "time_allowance":
-            # DECISION 5 (clean-out, 20 Dec): the engineer reads the user's "take as long as it needs" and states the
-            # minutes; the wrapped attempt keeps to them instead of BODYFIT_WRAPPED_ATTEMPT_MAX_S (wrapped_run)
-            minutes = float(c["minutes"])
-            usual = float((plan.get("wrap") or {}).get("attempt_max_s") or 0.0) / 60.0
-            plan["wrap"] = {**dict(plan.get("wrap") or {}), "attempt_max_s": int(round(minutes * 60.0)),
-                            "attempt_lifted": f"the engineer's time allowance of {minutes:g} minutes"}
-            done(f"the wrapped attempt may take {minutes:g} minutes (usually {usual:g}); it is used only when the file "
-                 "is wrapped first (not one clean closed solid, or a triangle file)")
     _one_wall_size(plan, controls, applied)
     groups = [g for g in groups if g["faces"]]
     if groups:
         _layer_groups(plan, groups, whole, applied)
+    # (fix_wall has its own rows: cfd_wall.carry)
     # EVERY COMMAND GETS A ROW: one the hex core has no setting for is said, never dropped
     rowed = {r.get("id") for r in applied}
     for c in controls:
-        if c.get("id") not in rowed and c.get("op") != "engine":
+        if c.get("id") not in rowed and c.get("op") not in ("engine", "fix_wall"):
             applied.append({"id": c.get("id"), "op": c.get("op"), "done": False,
                             "note": f"the hex core has no setting for {str(c.get('op')).replace('_', ' ')}; nothing "
                                     "changed for it"})
@@ -1176,6 +1203,7 @@ def _plan(job: dict[str, Any]) -> None:
         if plan.get("_face_sizes") or plan.get("_edge_sizes") or plan.get("_as_one") or plan.get("_formula_bands"):
             _write_marks(plan, scene_path.with_suffix(".npz"), scene)
         _regions_estimate(plan, result, scene_path.with_suffix(".npz"))
+        CW.carry(job, plan, controls, ws, scene_path.with_suffix(".npz"), result["applied"])
         P.write_spec(ws, plan)
         write_json(out / "plan.json", plan)
         result["notes"].append(P.plan_words(plan))
@@ -1613,7 +1641,6 @@ LAYER_TOP_AIM_JUMP = 1.0 / _L3_FLOOR
 def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
     """What the hex core does with anything the engineer leaves unset (engines/bodyfit/plan, far_field), with the
     numbers for this body where its size gives them - told to the engineer BEFORE it decides (look_engines)."""
-    import meshpipeline.settings.policy as polcfg
     from meshpipeline.engines import far_field as FF
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     from meshpipeline.engines.bodyfit import enclosed_air as EA
@@ -1665,10 +1692,6 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
                                     "rule": "with no wall size or count of yours, the default wall cell is made up to "
                                             "this many times coarser until the plan fits cells_without_asking; the "
                                             "plan line says so"},
-        "wrapped_attempt_minutes": {"value": round(float(polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S) / 60.0, 1),
-                                    "rule": "a file that is not one clean closed solid (or a triangle file) is wrapped "
-                                            "first; that wrapped attempt keeps to these minutes. When the user says to "
-                                            "wait however long it takes, set_time_allowance gives it your minutes"},
     }
 
 

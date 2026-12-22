@@ -175,11 +175,12 @@ def again_words(words: str) -> str:
     return f"{line} again"
 
 
-def still_words(words: str, elapsed_s: float) -> str:
-    """The heartbeat on a stage that has not moved: "Still filling the volume · 34 min"."""
+def still_words(words: str, elapsed_s: float, *, left: str = "") -> str:
+    """The heartbeat on a stage that has not moved: "Still filling the volume · 34 min", with the step's own count when
+    it says one ("... · 34 min · 12,400 left")."""
     minutes = max(1, int(round(float(elapsed_s or 0) / 60)))
     head = words[:1].lower() + words[1:] if words else "working"
-    return f"Still {head} · {minutes} min"
+    return f"Still {head} · {minutes} min" + (f" · {left}" if left else "")
 
 
 def _publisher(publish: Any):

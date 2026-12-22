@@ -48,7 +48,7 @@ def _fake_stage(results: list, calls: list):
     """A runner._stage stand-in: each call takes the next result ((exit, record) or an exception to raise)."""
     import subprocess
 
-    def stage(ws, name, *, threads, extra=(), timeout=None):
+    def stage(ws, name, *, threads, extra=(), timeout=None, window_s=None):
         calls.append({"name": name, "extra": tuple(extra), "timeout": timeout})
         r = results.pop(0)
         if isinstance(r, subprocess.TimeoutExpired):
@@ -1255,16 +1255,6 @@ def test_a_wall_whose_rim_touches_itself_after_its_clean_up_is_split_there_not_s
     assert orec["pinches_split"] == 1 and orec["contact_rule"] == "WALL-tmp26" and orec["contact_loops"] >= 1
     said = FC.words({**orec, "contact": FC.summary(W2, WF2, fl, hmax=1.0)})
     assert "At 1 point where pieces of the wall met on the floor, each piece was given its own point." in said
-
-
-def test_the_wrap_stage_is_not_killed_before_its_own_last_steps():
-    """WALL-tmp21: the stage's kill sits past its stop by what it still owes (the coarsest wrap's LAST_WRAP_S, a remesh
-    and a gate at their floors, the grace) when the run's end allows; never past the run's end; never under the old
-    two minutes."""
-    from meshpipeline.engines.bodyfit import wrapped_run as WRP
-    # WATCH-1: under the progress watch the stage runs to the run's own end
-    assert WRP.stage_kill_seconds(720.0, 3600.0) == pytest.approx(3600.0)
-    assert WRP.stage_kill_seconds(720.0, 600.0) == pytest.approx(720.0 + WRP.STAGE_KILL_GRACE_S)
 
 
 def test_the_wrap_program_runs_under_the_progress_watch_and_its_answer_is_read(tmp_path):

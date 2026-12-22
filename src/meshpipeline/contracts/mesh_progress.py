@@ -78,7 +78,7 @@ def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,
 
     # "key" is what was said last - the stage key and, for a step that carries its own line (`words`), that line -
     # and "stage" the stage key alone, which a heartbeat words
-    said: dict = {"key": None, "stage": None, "since": 0.0, "n": None, "again": False}
+    said: dict = {"key": None, "stage": None, "since": 0.0, "n": None, "again": False, "own": "", "unit": ""}
     count = [0]
     # every step said in this mesher run: one that comes round again (the hex core's cubes, checks, cubes) is said
     # as work moving on ("Filling the core with cubes again"), never as the same line twice
@@ -121,8 +121,10 @@ def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,
                 return
             count[0] += 1
             kind, words = N.stage_words(said["stage"])
+            words = said["own"] or words
             _quiet(asyncio.run_coroutine_threadsafe(
-                _narrate(kind, N.still_words(words, time.monotonic() - said["since"]),
+                _narrate(kind, N.still_words(words, time.monotonic() - said["since"],
+                                                left=f"{said['n']:,} {said['unit']}" if said["n"] and said["unit"] else ""),
                          f"{op_prefix}:beat:{count[0]}"), loop))
             return
         if not (stage.get("key") or stage.get("label")):
@@ -144,7 +146,7 @@ def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,
             said["again"] = not own and ident in before
             before.add(ident)
             _quiet(asyncio.run_coroutine_threadsafe(_publish_stage(key, str(stage.get("label") or ""), op), loop))
-        said["n"] = n
+        said.update(n=n, own=own, unit=str(stage.get("unit") or ""))
         kind, words = N.stage_words(key)
         words = own or (N.again_words(words) if said["again"] else words)
         _of = _int(stage.get("of")) or (of if n is not None else None)

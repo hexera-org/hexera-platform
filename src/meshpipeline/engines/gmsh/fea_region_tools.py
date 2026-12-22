@@ -64,6 +64,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -133,6 +134,55 @@ class ToolResult:
     limits_before: dict = field(default_factory=dict)
     limits_after: dict = field(default_factory=dict)
     measured: dict = field(default_factory=dict)
+    #: the mesh the tool started from, when it was a cut of a larger one (engines/gmsh/local_window)
+    base: object = None
+
+
+# --------------------------------------------------------------------------------- a cut of a larger mesh
+class PastTheRim(BaseException):
+    """A tool on a cut of a larger mesh came to where the cut ends: the cut must be wider. Not an Exception, so no
+    "that try did not work" on the way takes it for a refusal of the change."""
+
+
+@dataclass
+class Rim:
+    """Where a cut of a larger mesh ends, and what the elements outside it count (engines/gmsh/local_window)."""
+
+    #: the element tags next to the cut, sorted: no tool may take one
+    tags: np.ndarray
+    #: the nodes elements outside hold too
+    nodes: np.ndarray
+    #: the elements outside past each limit, and their worst shape (_limits' own form)
+    outside: dict
+    #: the last mesh whose neighbours were read, and they (_across)
+    known: tuple | None = None
+
+
+_RIM: ContextVar[Rim | None] = ContextVar("region_rim", default=None)
+
+
+@contextmanager
+def inside(rim: Rim | None):
+    """The tools run on a cut with this rim (None: on a whole mesh)."""
+    was = _RIM.set(rim)
+    try:
+        yield
+    finally:
+        _RIM.reset(was)
+
+
+def _edge_within_rim(mesh, a: np.ndarray, b: np.ndarray) -> None:
+    """PastTheRim when an edge of the part (its nodes' rows) runs on outside the cut: its length is read whole."""
+    rim = _RIM.get()
+    if rim is not None and np.isin(np.asarray(mesh.node_ids, np.int64)[np.r_[a, b]], rim.nodes).any():
+        raise PastTheRim
+
+
+def _within_rim(mesh, rows) -> None:
+    """PastTheRim when the elements `rows` hold one next to the cut."""
+    rim = _RIM.get()
+    if rim is not None and np.isin(np.asarray(mesh.element_tags, np.int64)[rows], rim.tags).any():
+        raise PastTheRim
 
 
 def _ensure_gmsh() -> bool:
@@ -304,6 +354,7 @@ class _Ix:
             raise ValueError("the region tools work on tetrahedral meshes; this mesh holds hexahedra, prisms or "
                              "pyramids")
         ids = np.asarray(mesh.node_ids, np.int64)
+        self.of = mesh.elements                  # which mesh this is (_across)
         self.row = np.full(int(ids.max()) + 1, -1, np.int64)
         self.row[ids] = np.arange(len(ids))
         el = self.row[np.asarray(mesh.elements, np.int64)]
@@ -358,6 +409,13 @@ def region_from_ball(mesh, centre_m, radius_m: float) -> Region:
     mid = ix.X[ix.C].mean(axis=1)
     inside = np.linalg.norm(mid - np.asarray(centre_m, float), axis=1) <= float(radius_m)
     return Region(frozenset(np.flatnonzero(inside).tolist()))
+
+
+def _ball_in_its_body(mesh, base: set[int], centre_m, radius_m: float) -> set[int]:
+    """The elements within a ball, of the bodies the area `base` lies in (_in_its_body)."""
+    got = _rows(region_from_ball(mesh, centre_m, radius_m))
+    vol = np.asarray(getattr(mesh, "element_volume", ()), np.int64)
+    return set(got[np.isin(vol[got], np.unique(vol[sorted(base)]))].tolist() if len(vol) else got.tolist())
 
 
 def region_from_box(mesh, lo_m, hi_m) -> Region:
@@ -425,7 +483,7 @@ def with_room(mesh, region, size_m: float) -> Region:
     for _ in range(MAX_GROW):
         on = np.zeros(len(ix.X), bool)
         on[ix.C[sel].ravel()] = True
-        ring = np.flatnonzero(on[ix.C].any(axis=1) & ~sel)
+        ring = np.flatnonzero(_in_its_body(ix, sel, on[ix.C].any(axis=1)) & ~sel)
         if not len(ring):
             break
         h_k = _edge_len(ix.X, ix.C[ring]).mean(axis=1)            # each kept element's own size
@@ -1118,8 +1176,35 @@ def _limits(mesh_or_X, order: int) -> dict:
     return {"past": int(sum(by.values())), "by_check": by, "inverted": inv, "worst_shape": worst}
 
 
+def past_bits(m: dict[str, np.ndarray], order: int) -> np.ndarray:
+    """Per element of element_measures' own figures, which limits it is past: bit k for the k-th limit, the next bit
+    for an inside-out element."""
+    from meshpipeline.engines.fea_quality import limits_for
+    lims = limits_for(order)
+    out = (np.asarray(m["min_detj"]) <= 0).astype(np.uint16) << len(lims)
+    for j, (k, _l, op, v, _s) in enumerate(lims):
+        a = np.asarray(m[FIELD_OF[k]])
+        out |= ((a < v) if op == ">=" else (a > v)).astype(np.uint16) << j
+    return out
+
+
+def limits_of_bits(bits: np.ndarray, held_shape: np.ndarray) -> dict:
+    """_limits, from what past_bits and the held shape (scaled_jacobian_curved) say of the elements."""
+    from meshpipeline.engines.fea_quality import limits_for
+    lims = limits_for(2)
+    by = {row[0]: int(np.count_nonzero(bits & (1 << j))) for j, row in enumerate(lims)}
+    return {"past": sum(by.values()), "by_check": by, "inverted": int(np.count_nonzero(bits & (1 << len(lims)))),
+            "worst_shape": float(held_shape.min()) if len(held_shape) else math.inf}
+
+
 #: the meshes last measured whole -> their limits: every try of a local change starts from the same mesh
 _MEASURED: list[tuple[object, object, int, dict]] = []
+
+
+def known_limits(mesh, order: int, limits: dict) -> None:
+    """The mesh's limits as measured elsewhere, so they are not measured again."""
+    _MEASURED.insert(0, (mesh, mesh.xyz, order, limits))
+    del _MEASURED[2:]
 
 
 def _mesh_limits(mesh, ix: _Ix, order: int) -> dict:
@@ -1127,6 +1212,12 @@ def _mesh_limits(mesh, ix: _Ix, order: int) -> dict:
         if m is mesh and xyz is mesh.xyz and o == order:
             return got
     got = _limits(_el_X(ix.X, ix.C, ix.M), order)
+    rim = _RIM.get()
+    if rim is not None:                   # (a cut: the whole mesh's figures, the elements outside it counted before)
+        out = rim.outside
+        got = {"past": got["past"] + out["past"], "inverted": got["inverted"] + out["inverted"],
+               "by_check": {k: v + out["by_check"].get(k, 0) for k, v in got["by_check"].items()},
+               "worst_shape": min(got["worst_shape"], out["worst_shape"])}
     _MEASURED.insert(0, (mesh, mesh.xyz, order, got))
     del _MEASURED[2:]
     return got
@@ -1176,6 +1267,23 @@ def _neighbours(C: np.ndarray, n: int) -> np.ndarray:
     return nb.reshape(-1, 4)
 
 
+#: across this face the mesh goes on, outside the cut
+CUT_AWAY = -2
+
+
+def _across(ix: _Ix) -> np.ndarray:
+    """_neighbours; on a cut, a face it goes through reads CUT_AWAY, never the part's surface."""
+    rim = _RIM.get()
+    if rim is None:
+        return _neighbours(ix.C, len(ix.X))
+    if rim.known is None or rim.known[0] is not ix.of:
+        nb = _neighbours(ix.C, len(ix.X))
+        fk = _key3(ix.C[:, TET_FACES].reshape(-1, 3), len(ix.X)).reshape(-1, 4)
+        nb[(nb < 0) & ~np.isin(fk, _key3(ix.T, len(ix.X)))] = CUT_AWAY
+        rim.known = (ix.of, nb)
+    return rim.known[1]
+
+
 def _walk(X: np.ndarray, C: np.ndarray, nb: np.ndarray, t0: int, s: np.ndarray, d: np.ndarray,
           max_steps: int = 20_000, count: bool = False, stop: float = math.inf):
     """The distance along the ray s + x d (starting inside tet t0's face on the surface) to where it leaves the part.
@@ -1212,6 +1320,8 @@ def _walk(X: np.ndarray, C: np.ndarray, nb: np.ndarray, t0: int, s: np.ndarray, 
             layers += (best - x0) / depth
             x0 = best
         nxt = int(nb[t, k_out])
+        if nxt == CUT_AWAY:
+            raise PastTheRim
         if nxt < 0:
             if count:
                 return best, layers, n_out / max(float(np.linalg.norm(n_out)), 1e-300), met
@@ -1280,7 +1390,7 @@ def wall_layers(mesh, region) -> dict | None:
     if len(pick) > WALL_RAYS:
         pick = pick[np.linspace(0, len(pick) - 1, WALL_RAYS).astype(int)]
     s = (A[pick] + B[pick] + Cc[pick]) / 3.0
-    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, n[pick])
+    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, n[pick], nb=_across(ix))
     ok = across & np.isfinite(th) & np.isfinite(ly)
     if not ok.any():
         return None
@@ -1466,6 +1576,7 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     sel = np.zeros(len(ix.C), bool)
     sel[rows] = True
     sel = _clean(ix, sel)
+    _within_rim(mesh, sel)
     if sel.all():
         return "the region is the whole part; a whole-part change is a new mesh, not a local one"
     kept = ~sel
@@ -1726,6 +1837,17 @@ def _gap(cad, X: np.ndarray, T: np.ndarray, tags: np.ndarray) -> float | None:
     return out
 
 
+def _misjoined(ix: _Ix, mesh) -> set[tuple[int, int, int]]:
+    """The faces, by their node tags, that do not join as they should: on more than two elements, on one and not on the
+    surface, or on the surface and on no element."""
+    n = len(ix.X)
+    F, ids = ix.C[:, TET_FACES].reshape(-1, 3), np.asarray(mesh.node_ids, np.int64)
+    tk = _key3(ix.T, n)
+    u, at, c = np.unique(_key3(F, n), return_index=True, return_counts=True)
+    bad = np.concatenate([F[at[(c > 2) | ((c == 1) & ~np.isin(u, tk))]], ix.T[~np.isin(tk, u)]])
+    return {tuple(r) for r in np.sort(ids[bad], axis=1).tolist()}
+
+
 def _checks(mesh, new, facts: dict, cad, core_rows: np.ndarray | None, target_m: float | None) -> dict:
     """The hard checks on a rebuilt mesh, and what was measured."""
     ix0, ix1 = _Ix(mesh), _Ix(new)
@@ -1753,12 +1875,12 @@ def _checks(mesh, new, facts: dict, cad, core_rows: np.ndarray | None, target_m:
     out["worst_shape"] = [l_out["worst_shape"], l_in["worst_shape"]]
     # conforming: every face of the whole new mesh on one or two elements, the ones on one all on the surface
     n1 = len(ix1.X)
-    fk = _key3(ix1.C[:, TET_FACES].reshape(-1, 3), n1)
-    u, c = np.unique(fk, return_counts=True)
-    sk = np.unique(_key3(ix1.T, n1))
     # (a triangle between two bonded bodies is on an element of each, and is on the surface too: read as a fault, it
     # refused every re-lay on an assembly, 22 Dec)
-    out["conforming"] = bool((c <= 2).all() and np.isin(u[c == 1], sk).all() and np.isin(sk, u).all())
+    # (only a fault this change made counts: one triangle between two parts that only touch refused every re-lay
+    # anywhere on an assembly of 2.5 million elements, 22 Dec)
+    made = _misjoined(ix1, new)
+    out["conforming"] = not made or made <= _misjoined(ix0, mesh)
     if ix1.M is not None:
         # one midside node per edge, shared by every element on it
         ek = np.concatenate([_key2(ix1.C[:, a], ix1.C[:, b], n1) for a, b in EDGES])
@@ -2113,7 +2235,7 @@ def _grow_past(mesh, cad, rows, new, facts: dict, ch: dict, *, target_m, mode, c
             ixn = _Ix(new)
             h = float(np.median(_edge_len(ixn.X, ixn.C[bad])))
             for c in ixn.X[ixn.C[bad]].mean(axis=1):
-                add |= set(region_from_ball(mesh, c, 2.0 * k * h).elements)
+                add |= _ball_in_its_body(mesh, base, c, 2.0 * k * h)
             if len(add - base) > EDGE_OUT_MAX * len(base):
                 return None                               # past that it is no longer a change at this spot
             rows2 = np.array(sorted(base | add), np.int64)
@@ -2430,7 +2552,7 @@ def _edge_out(mesh, rows: np.ndarray, res: ToolResult, hold: float, run: Callabl
             ix = _Ix(m)
             h = float(np.median(_edge_len(ix.X, ix.C[low])))
             for c in ix.X[ix.C[low]].mean(axis=1):
-                add |= set(region_from_ball(mesh, c, 2.0 * k * h).elements)
+                add |= _ball_in_its_body(mesh, base, c, 2.0 * k * h)
             if len(add - base) > EDGE_OUT_MAX * len(base):
                 return None                               # past that it is no longer a change at this spot
             r2 = run(np.array(sorted(base | add), np.int64))
@@ -2657,6 +2779,7 @@ def _relocate(mesh, cad, rows: np.ndarray, *, what: str, asked_words: str, sizes
     its nodes were inside, the worst elements stood on the bore)."""
     from meshpipeline.engines.gmsh.abaqus_deck import SolidMesh
     rows = np.asarray(rows, np.int64)
+    _within_rim(mesh, rows)
     ix = _Ix(mesh)
     order = 2 if ix.M is not None else 1
     sel = np.zeros(len(ix.C), bool)
@@ -3053,11 +3176,13 @@ def edge_of(mesh, region, faces: Iterable[int] | None = None, *, whole: bool = F
     if whole:
         from meshpipeline.engines.cfd_edge_band import follow
         took = follow(ix.X, np.c_[a, b], np.flatnonzero(keep & inside), EDGE_TURN)
+        _edge_within_rim(mesh, a[took], b[took])
         A, B, L = ix.X[a[took]], ix.X[b[took]], seg_len[took]
         mid = ix.X[ix.C[rows]].mean(axis=1)
         reach = float(np.percentile(cKDTree(_edge_points(A, B)).query(mid)[0], EDGE_REACH_PCT))
         return {"faces": (int(t1[keep][0]), int(t2[keep][0])), "a": A, "b": B, "reach_m": reach,
                 "length_m": float(L.sum()), "whole_m": float(L.sum()), "stretch": False}
+    _edge_within_rim(mesh, a[keep], b[keep])
     A, B, L = ix.X[a[keep]], ix.X[b[keep]], seg_len[keep]
     mid = ix.X[ix.C[rows]].mean(axis=1)
     reach = float(np.percentile(cKDTree(_edge_points(A, B)).query(mid)[0], EDGE_REACH_PCT))
@@ -3102,7 +3227,7 @@ def _wall_lines(ix: _Ix, rows: np.ndarray, cap: int) -> tuple[np.ndarray, np.nda
     if len(pick) > cap:
         pick = pick[np.linspace(0, len(pick) - 1, cap).astype(int)]
     s = (A[pick] + B[pick] + Cc[pick]) / 3.0
-    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, nrm[pick])
+    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, nrm[pick], nb=_across(ix))
     ok = across & np.isfinite(th) & np.isfinite(ly)
     return (s[ok], th[ok], ly[ok]) if ok.any() else none
 

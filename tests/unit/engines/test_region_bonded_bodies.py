@@ -81,6 +81,20 @@ def test_a_wider_area_stays_in_the_body_it_started_in(bonded):
     assert set(vol[sorted(RT.grow(mesh, RT.Region(frozenset([one])), 20).elements)].tolist()) == {int(vol.max())}
 
 
+def test_the_room_a_size_needs_stays_in_the_body_it_was_asked_in(bonded):
+    """22 Dec: the room round a finer spot beside a bonded face reached into the next body, whose elements the tool
+    then took as this one's: every such fix was refused ("would not meet the kept ones node to node")."""
+    mesh, cad = bonded
+    vol = np.asarray(mesh.element_volume)
+    ball = np.asarray(sorted(RT.region_from_ball(mesh, np.array([9, 9, 6]) * 1e-3, 0.002).elements))
+    for v in sorted(set(vol[ball].tolist())):
+        core = RT.Region(frozenset(ball[vol[ball] == v].tolist()))
+        assert set(vol[sorted(RT.with_room(mesh, core, 0.0006).elements)].tolist()) == {v}
+        res = RT.apply_tool(mesh, cad, "remesh_size", {"region": core, "size_mm": 0.8})
+        assert "node to node" not in res.note
+        assert res.ok, res.note
+
+
 def test_a_move_past_a_limit_is_put_back_and_the_others_are_kept(bonded):
     mesh, _cad = bonded
     ix = RT._Ix(mesh)
@@ -108,3 +122,25 @@ def test_nodes_moved_together_share_no_element(bonded):
     assert sorted(np.concatenate(groups).tolist()) == nodes.tolist()
     for g in groups:
         assert np.isin(ix.C, g).sum(axis=1).max() <= 1
+
+
+def test_a_face_is_misjoined_by_its_own_nodes_whatever_the_row_order():
+    """22 Dec: one triangle on three elements refused every re-lay anywhere on the assembly. A fault is named by its node
+    tags, so one the mesh had is known again in the changed mesh, and a new one is not."""
+    class Ix:
+        def __init__(self, C, T, n):
+            self.C, self.T, self.X = np.asarray(C), np.asarray(T).reshape(-1, 3), np.zeros((n, 3))
+
+    class M:
+        def __init__(self, ids):
+            self.node_ids = np.asarray(ids)
+
+    three = [[0, 1, 2, 3], [0, 1, 2, 4], [0, 1, 2, 5]]
+    skin = [f for k in (3, 4, 5) for f in ([0, 1, k], [1, 2, k], [0, 2, k])]
+    old = RT._misjoined(Ix(three, skin, 6), M([10, 11, 12, 13, 14, 15]))
+    assert old == {(10, 11, 12)}
+    turned = [[5 - v for v in row] for row in three]
+    assert RT._misjoined(Ix(turned, [[5 - v for v in f] for f in skin], 6), M([15, 14, 13, 12, 11, 10])) == old
+    torn = RT._misjoined(Ix(three, skin[1:], 6), M([10, 11, 12, 13, 14, 15]))
+    assert torn - old == {(10, 11, 13)}                  # a hole the change made is still one
+    assert not RT._misjoined(Ix(three[:2], [*skin[:6]], 6), M([10, 11, 12, 13, 14, 15]))

@@ -64,16 +64,17 @@ def _plain(gmsh, brep: Path, name: str) -> None:
     gmsh.model.occ.synchronize()
 
 
-def read(gmsh, brep: Path | str, floor: float) -> dict | None:
+def read(gmsh, brep: Path | str, floor: float, *, under: float = 0.0) -> dict | None:
     """Import `brep` into the current gmsh model (as importShapes(highestDimOnly=False) + synchronize). When an edge
     is shorter than cut_off(floor, diagonal) - `floor` in model units - it is read again with gmsh's small-edge fix
     at that cut-off, kept only when the faces are as many and their area moved under AREA_SHARE. Returns
-    {"edges": merged, "cut_off": model units} when edges were merged, else None (the plain read stands)."""
+    {"edges": merged, "cut_off": model units} when edges were merged, else None (the plain read stands). `under`
+    (model units): merge every edge shorter than this instead, as Opus asked at a spot (engines/shell_spot)."""
     brep = Path(brep)
     gmsh.model.occ.importShapes(str(brep), highestDimOnly=False)
     gmsh.model.occ.synchronize()
     try:
-        tol = cut_off(float(floor), _diag(gmsh))
+        tol = float(under) or cut_off(float(floor), _diag(gmsh))
         n0 = _short(gmsh, tol) if tol > 0 else 0
         if not n0:
             return None

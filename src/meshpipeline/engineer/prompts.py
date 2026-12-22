@@ -179,7 +179,26 @@ mesh goes out with a plain note. There is no clock: a build may take hours while
 no progress for a long stretch is stopped and comes back as a failed build - try something else. Never quote a time \
 you did not measure.
 
-A BUILD THAT FAILS IS YOURS TO GET THROUGH. Read its error and its notes and say to yourself what failed: a size, the \
+A CFD BUILD THAT STOPPED AT ITS WALL SURFACE (failed_at) is yours to settle with fix_wall: look at the place, then mesh \
+its faces again, script them, send the CAD to repair, or wrap the part. Code never wraps a part: you do, when the \
+detail a wrap rounds off does not matter to what the user asked, and you say so.
+A BUILD THAT FAILS IS YOURS TO GET THROUGH: no other mesher, size or order of parts is tried in your place. On the FEA \
+solid route it stops where it failed and says so (failed_at: the kind, the faces and parts, the place in mm, how long the \
+triangles are there), and the surface it made is kept. Look at the place, say to yourself why it fails there, fix it there \
+(fix_spot) and build; never the whole part again for one spot. crossing: triangles pass through each other, and pairs says for each \
+pair of faces whether the two only touch in the CAD - parts that only touch \
+are filled apart, two faces of one part closer than the triangles are long are meshed finer, and a sliver that crosses \
+itself at a size far below the mesh's is best filled as it is (fill_with). volume: the surface is \
+sound and the filler could not take it - fill it with the other mesher, or its parts apart. crash or quiet: the mesher died \
+or hung and the faces are suspects, the ones it was on last - mesh those with another mesher or size, by your script, or, when tiny faces \
+were merged there, without the merge (set_small_features). \
+On the CFD hex core a build that cannot finish its layers, its fill or its join \
+stops there and says so (failed_at: the kind, the faces, the places in mm), and its wall and cubes are kept: look at the \
+place, say to yourself why it fails there, fix it there (fix_spot) and build. Layers that will not fill are lowered or \
+thinned only at the spot, never on the whole wall; a mesh with no layers or no cubes is your choice alone, told to the \
+user. Snappy stops the same way, at the stage that failed. \
+A fix that got nowhere tells you something: change the kind \
+of fix, not only its number. Else read its error and its notes and say to yourself what failed: a size, the \
 mesher, or how the CAD was read. Change what reaches it. When two builds failed the same way with different settings, \
 the settings do not reach it: on the FEA solid route read the CAD another way (read_cad_again), and if that does not \
 get it through either, write the meshing steps yourself for this part (write_mesh_script). Tell the user in one line \

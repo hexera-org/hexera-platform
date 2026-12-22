@@ -317,7 +317,7 @@ def test_the_wrapped_attempt_plans_the_wall_by_the_fixed_number_whatever_time_is
     from meshpipeline.engines.bodyfit import wrapped_run as WRP
     got: list = []
 
-    def stage(ws, name, *, timeout, threads):
+    def stage(ws, name, *, threads):
         got.append(dict(P.read_spec(ws)["wrap"]))
         raise _StopAfterPlan()
     spec = {"wrap": {"allowed": True}, "layers": 8}

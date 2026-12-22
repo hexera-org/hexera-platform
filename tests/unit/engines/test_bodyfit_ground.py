@@ -301,8 +301,7 @@ def test_a_floor_left_whole_under_the_body_is_cut_again_or_steps_aside(tmp_path,
 
 
 def test_the_plan_carries_the_wrapped_attempts_cap_and_no_words_lift_it(tmp_path):
-    # LAD-cfd-30: the setting's cap reaches the run; the user's words or a fidelity pick never lift it here - the
-    # engineer reads them and sets its own minutes (hexcore set_time_allowance, clean-out decision 5)
+    # LAD-cfd-30: the setting's cap reaches the run; the user's words or a fidelity pick never lift it here
     import meshpipeline.settings.policy as polcfg
     out = {}
     for name, extra in (("plain", {}), ("fine", {"effective_mesh_fidelity": "fine"}),
@@ -313,7 +312,6 @@ def test_the_plan_carries_the_wrapped_attempts_cap_and_no_words_lift_it(tmp_path
         out[name] = plan_case(ws, {"intake_patches": _PATCHES[:2], **extra})["wrap"]
     for name in out:
         assert out[name]["attempt_max_s"] == polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S
-        assert out[name]["attempt_lifted"] == "" and "budget_lifted" not in out[name], name
 
 
 def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(tmp_path, monkeypatch):

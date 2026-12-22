@@ -323,9 +323,14 @@ def _handed_back(v: Any, path: str) -> Any:
     return _unpack(packed, _read_shapes(path))
 
 
-def _here(fn: Callable, items: list, idx: list[int], out: list, tmp: str) -> None:
+def _here(fn: Callable, items: list, idx: list[int], out: list, tmp: str, failed: list | None = None) -> None:
     for i in idx:
-        out[i] = _handed_back(fn(items[i]), os.path.join(tmp, f"here_{i}.brep"))
+        try:
+            out[i] = _handed_back(fn(items[i]), os.path.join(tmp, f"here_{i}.brep"))
+        except Exception as exc:
+            if failed is None:
+                raise
+            failed.append((items[i], exc))
 
 
 _FAILED = object()
@@ -365,14 +370,16 @@ def _stop(p) -> None:
 
 
 def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = None, what: str = "pieces",
-             min_items: int = MIN_ITEMS, worker_mb: float = WORKER_MB, deadline: float | None = None) -> list:
+             min_items: int = MIN_ITEMS, worker_mb: float = WORKER_MB, deadline: float | None = None,
+             failed: list | None = None) -> list:
     """[fn(x) for x in items], the items shared among forked children (see the module). `n_workers`: the children
     (default `workers`); 1 makes everything here, as before (each piece's shapes as they were made), and so do
     fewer pieces than `min_items` (on every machine alike). Pieces made here for the machine's sake (one core, little
     memory free, a child that failed) are handed back through the same files as a child's, so the answer never
     depends on the cores or the memory free. `deadline` (time.monotonic()): the pieces still unmade then are given as
     LATE - the pieces made by then are kept - and the workers are stopped; with a deadline the pieces are made in at
-    least one child (so it can be stopped) wherever the system can fork."""
+    least one child (so it can be stopped) wherever the system can fork. `failed`: a piece that cannot be made is put
+    there as (item, why) and the rest are still made; without it the first one's error is raised."""
     import multiprocessing as mp
     import time
 
@@ -384,11 +391,19 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
     pinned = n_workers is not None and int(n_workers) <= 1
     few = n_workers is None and len(items) < max(2, min_items)
     if (pinned or few) and deadline is None:
-        return [fn(x) for x in items]
+        plain: list = [_FAILED] * len(items)
+        for i, x in enumerate(items):
+            try:
+                plain[i] = fn(x)
+            except Exception as exc:
+                if failed is None:
+                    raise
+                failed.append((x, exc))
+        return plain
     if w <= 1 and not (deadline is not None and forkable and items):
         here: list = [None] * len(items)
         with tempfile.TemporaryDirectory(prefix="shell_here_") as tmp:
-            _here(fn, items, list(range(len(items))), here, tmp)
+            _here(fn, items, list(range(len(items))), here, tmp, failed)
         return here
     ctx = mp.get_context("fork")
     out: list = [_FAILED] * len(items)
@@ -444,7 +459,7 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
             out[i] = LATE
     elif redo:
         with tempfile.TemporaryDirectory(prefix="shell_here_") as tmp:
-            _here(fn, items, redo, out, tmp)
+            _here(fn, items, redo, out, tmp, failed)
     if late:
         logger.warning("shell: %d of the %s were not made by their deadline", sum(1 for v in out if v is LATE), what)
     return out

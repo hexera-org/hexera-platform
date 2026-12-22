@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import foam_spot
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 
@@ -377,6 +378,8 @@ class SnappyCfd(FoamCfd):
     makes = "snappyHexMesh: hexahedra cut to the wall, polyhedra where cells are cut"
     #: set while a build is made again with the layer stage's cell check on (layer_faults)
     strict_again = False
+    #: the module that says and fixes the spots (engineer/session.fix_spot)
+    fixer: Any = foam_spot
     #: a build that fails, or comes out with invalid cells, stops at its spot for Opus (engineer/foam_spot): the
     #: engineer's session asks for it. Off, the build gets itself through (the layer stage's check, once)
     spots = False

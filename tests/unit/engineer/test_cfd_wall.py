@@ -1,0 +1,472 @@
+"""A CFD wall that fails stops the build for Opus, which fixes the spot or decides a wrap (Areen, 22 Dec)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from meshpipeline.engineer import cfd_wall as CW
+from meshpipeline.engineer.controls import Checker
+from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+from meshpipeline.engines.bodyfit import wall_spot as WS
+from meshpipeline.sandbox import picture_jail
+
+SPEC = {"wall_m": 0.004, "min_m": 0.0005, "far_m": 0.5, "wall_name": "body", WS.ASKS: True, "curvature_points": 12}
+
+
+@pytest.fixture(scope="module")
+def block(tmp_path_factory):
+    """A block with a hole through it, as the case holds its CAD."""
+    import gmsh
+    ws = tmp_path_factory.mktemp("cad")
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        o = gmsh.model.occ
+        o.cut([(3, o.addBox(0, 0, 0, 40, 40, 20))], [(3, o.addCylinder(20, 20, -1, 0, 0, 22, 8))])
+        o.synchronize()
+        gmsh.write(str(ws / "body.step"))
+    finally:
+        gmsh.finalize()
+    return ws / "body.step"
+
+
+def _surface(ws: Path, spec: dict) -> tuple[int, dict]:
+    rec: dict = {}
+    return BM.surface(ws, spec, {"file": "body.step", "to_metres": 0.001}, rec), rec
+
+
+def _case(tmp_path: Path, block: Path) -> Path:
+    (tmp_path / "body.step").write_bytes(block.read_bytes())
+    return tmp_path
+
+
+def _of(z, i):
+    return z["xyz"].reshape(-1, 3)[z["node_start"][i]:z["node_start"][i + 1]]
+
+
+@pytest.fixture()
+def stopped(tmp_path, block, monkeypatch):
+    """The wall stops on two faces that gmsh left empty: the block's top and the hole."""
+    ws = _case(tmp_path, block)
+    real, gone = BM._mesh_wall_or_mend, {}
+
+    def leaves_two(gmsh, spec, rec):
+        assert real(gmsh, spec, rec)
+        two = [s for _d, s in gmsh.model.getEntities(2)
+               if gmsh.model.getType(2, s) == "Cylinder" or gmsh.model.occ.getCenterOfMass(2, s)[2] > 19.9]
+        assert len(two) == 2
+        gmsh.model.mesh.clear([(2, s) for s in two])
+        gone["faces"] = two
+        rec["bare_faces"] = {"kept_bare": two}
+        rec["why"] = "two faces"
+        return False
+    monkeypatch.setattr(BM, "_mesh_wall_or_mend", leaves_two)
+    rc, rec = _surface(ws, dict(SPEC))
+    monkeypatch.setattr(BM, "_mesh_wall_or_mend",
+                        lambda *a: pytest.fail("the kept surface was made again from the start"))
+    return ws, rc, rec, gone["faces"]
+
+
+def test_a_failed_wall_stops_with_its_places_and_keeps_the_rest(stopped):
+    ws, rc, rec, _f = stopped
+    assert rc == BM.NOT_CLOSED and not (ws / BM.SURFACE_STL).exists()
+    got = rec["spot"]
+    assert got["kind"] == "faces" and got["count"] == 2 and got["surface_kept"], got
+    assert any(abs(p["at_mm"][2] - 20) < 0.01 for p in got["places"]), got
+    assert (ws / WS.JOINED).exists() and (ws / WS.KEPT).exists()
+    assert got["ways"] == ["remesh", "script", "repair", "wrap"]
+
+
+def test_the_faces_are_meshed_again_on_the_kept_surface(stopped):
+    ws, _rc, rec, faces = stopped
+    z0 = WS.load(ws)
+    top = [[x, y, 20.0, 0, 0, 1] for x in np.linspace(1, 39, 30) for y in np.linspace(1, 39, 30)
+           if (x - 20) ** 2 + (y - 20) ** 2 > 66]
+    rc, rec = _surface(ws, {**SPEC, WS.RESUMED: True, WS.FIXES: [
+        {"id": "C1", "faces": ["F6"], "mesher": "meshadapt", "pts_mm": [top]}]})
+    assert rc == 0 and rec["resumed"] and rec["fixes"][0]["done"], rec
+    assert rec["open_edges"] == 0 and (ws / BM.SURFACE_STL).exists()
+    from meshpipeline.cad.alpha_wrap.mesh_ops import read_stl
+    X = np.unique(read_stl(ws / BM.SURFACE_STL).reshape(-1, 3).round(4), axis=0)
+    have = {tuple(p) for p in X}
+    ents = [tuple(e) for e in z0["entities"].tolist()]
+    side = next(i for i, (d, t) in enumerate(ents) if d == 2 and t not in faces and abs(z0["place"][i][0]) < 1e-6)
+    kept = _of(z0, side)
+    assert len(kept) > 20 and np.mean([tuple(p) in have for p in kept.astype(np.float32).astype(float).round(4)]) > 0.9
+
+
+def test_a_fix_that_misses_stops_again_and_never_wraps(stopped):
+    ws, _rc, _rec, _f = stopped
+    rc, rec = _surface(ws, {**SPEC, WS.RESUMED: True, WS.FIXES: [
+        {"id": "C1", "faces": ["F1"], "mesher": "meshadapt", "pts_mm": [[[500.0, 0, 0, 0, 0, 1], [501.0, 0, 0, 0, 0, 1]]]}]})
+    assert rc != 0 and rec["fixes"][0]["done"] is False and rec["spot"]["kind"] == "faces", rec
+
+
+def test_without_opus_the_wall_step_is_as_it_was(tmp_path, block):
+    ws = _case(tmp_path, block)
+    rc, rec = _surface(ws, {k: v for k, v in SPEC.items() if k != WS.ASKS})
+    assert rc == 0 and "spot" not in rec and not (ws / WS.KEPT).exists()
+
+
+def test_open_rims_are_placed_and_the_longest_comes_first():
+    # a square sheet with a small hole: two rims
+    n = 11
+    V = np.array([[x, y, 0.0] for y in range(n) for x in range(n)], float)
+    F = []
+    for y in range(n - 1):
+        for x in range(n - 1):
+            if (x, y) == (3, 3):
+                continue
+            a = y * n + x
+            F += [[a, a + 1, a + n + 1], [a, a + n + 1, a + n]]
+    places, count = WS.open_places(V, np.array(F))
+    assert count == 2 and places[0]["rim_mm"] == 40.0 and places[1]["rim_mm"] == 4.0
+    assert places[1]["at_mm"] == [3.5, 3.5, 0.0]
+
+
+def test_the_runner_stops_and_does_not_wrap(tmp_path, monkeypatch):
+    from meshpipeline.engines.bodyfit import runner as R
+    from meshpipeline.engines.bodyfit import wrapped_run as WRP
+    (tmp_path / "bodyfit_cad.json").write_text("{}")
+    monkeypatch.setattr(R.P, "read_spec", lambda ws: {"wall_m": 0.01, "wrap": {"allowed": True}, WS.ASKS: True})
+    monkeypatch.setattr(R, "_write_system", lambda ws: None)
+    monkeypatch.setattr(BM, "tier_cpus", lambda spec: 1)
+    monkeypatch.setattr(WRP, "run", lambda *a, **k: pytest.fail("code wrapped the part by itself"))
+    spot = WS.spot("not_closed", "a hole", [{"at_mm": [1, 2, 3], "on_mm": [[1, 2, 3]]}])
+    monkeypatch.setattr(R, "_surface_or_heal", lambda ws, **k: (R.NOT_CLOSED_RC, {"spot": spot}))
+    out = R._run_bodyfit_once(tmp_path)
+    assert out["rc"] != 0 and out["bodyfit"]["wall_stop"]["kind"] == "not_closed"
+
+
+def _job(tmp_path, bid, controls):
+    out = tmp_path / "builds" / bid
+    (out / "case").mkdir(parents=True)
+    job = {"out": str(out), "controls": controls, "spots": True}
+    (out / "job.json").write_text(json.dumps(job))
+    return job, out
+
+
+def test_opus_chooses_the_wrap_and_only_then(tmp_path):
+    _j, b1 = _job(tmp_path, "b1", [])
+    (b1 / CW.FILE).write_text(json.dumps({"kind": "join"}))
+    plan: dict = {"wrap": {"allowed": True}}
+    job, out = _job(tmp_path, "b2", [])
+    CW.carry(job, plan, [], out / "case", tmp_path / "none.npz", [])
+    assert plan[WS.ASKS] is True and not WS.chosen(plan)
+    wrap = [{"id": "C1", "op": "fix_wall", "how": "wrap", "base": "b1", "note": "small gaps do not matter"}]
+    rows: list = []
+    CW.carry(job, plan, wrap, out / "case", tmp_path / "none.npz", rows)
+    assert WS.chosen(plan) and plan["wrap"]["reason"] == "join" and rows[0]["done"]
+
+
+def test_a_script_needs_the_surface_it_was_written_for(tmp_path):
+    _job(tmp_path, "b1", [{"id": "C1", "op": "size", "size_mm": 2}])
+    fix = {"id": "C2", "op": "fix_wall", "how": "script", "base": "b1", "faces": ["F1"], "code": "pass"}
+    job, out = _job(tmp_path, "b2", [])
+    with pytest.raises(RuntimeError, match="other commands changed"):
+        CW.carry(job, {}, [fix], out / "case", tmp_path / "none.npz", [])
+
+
+@pytest.mark.skipif(not picture_jail.available()[0], reason="no jail on this machine")
+def test_opus_scripts_the_face_and_the_wall_goes_on(stopped, tmp_path):
+    ws, _rc, _rec, _f = stopped
+    npz = tmp_path / "scene.npz"
+    # the hole's wall and the top, as the part's scene holds them
+    import gmsh
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.importShapes(str(ws / WS.JOINED))
+        gmsh.model.occ.synchronize()
+        gmsh.model.mesh.generate(2)
+        X, T, F = np.zeros((int(gmsh.model.mesh.getMaxNodeTag()) + 1, 3)), [], []
+        tags, xyz, _p = gmsh.model.mesh.getNodes()
+        X[tags.astype(int)] = xyz.reshape(-1, 3)
+        for _d, s in gmsh.model.getEntities(2):
+            t = gmsh.model.mesh.getElementsByType(2, s)[1].reshape(-1, 3).astype(int)
+            T.append(t)
+            F.append(np.full(len(t), s))
+        two = [s for _d, s in gmsh.model.getEntities(2)
+               if gmsh.model.getType(2, s) == "Cylinder" or gmsh.model.occ.getCenterOfMass(2, s)[2] > 19.9]
+    finally:
+        gmsh.finalize()
+    np.savez(npz, X=X, T=np.vstack(T), F=np.concatenate(F))
+    said = CW._script(ws, {"faces": [f"F{s}" for s in two], "code": "gmsh.model.mesh.generate(2)\nprint('ok')"}, npz,
+                      cores=1)
+    assert "meshed by the script" in said
+    rc, rec = _surface(ws, {**SPEC, WS.RESUMED: True, WS.FIXES: []})
+    assert rc == 0 and rec["resumed"], (said, rec.get("why"), rec.get("spot"), rec.get("open_edges"))
+
+
+def test_the_command_is_checked():
+    c = Checker.__new__(Checker)
+    c.places = lambda v, name: None if v else f"{name}: missing"
+    got = lambda **k: c.review({"op": "fix_wall", **k})[0]                      # noqa: E731
+    assert got(how="wrap") and not got(how="wrap", note="why")
+    assert got(how="remesh", faces=["F1"]) and not got(how="remesh", faces=["F1"], mesher="meshadapt")
+    assert got(how="remesh", faces=["P1"], size_mm=1) and got(how="script", faces=["F1"]) and got(how="glue")
+
+
+def _session(tmp_path, monkeypatch, ways=("remesh", "script", "repair", "wrap"), stage="wall surface"):
+    from types import SimpleNamespace
+
+    from meshpipeline.engineer.session import EngineerSession as Session
+    s = Session.__new__(Session)
+    s.dir, s.session_id = tmp_path, "sid"
+    s.s = {"engine": "bodyfit", "builds": {"b1": {"ok": False}}, "controls": [], "next_control": 1}
+    s.t = {"warnings": []}
+    out = tmp_path / "builds" / "b1"
+    out.mkdir(parents=True)
+    (out / CW.FILE).write_text(json.dumps({"stage": stage, "why": "a hole", "ways": list(ways)}))
+    monkeypatch.setattr(Session, "_checker", lambda self: SimpleNamespace(review=lambda c: ([], [])))
+    return s
+
+
+def test_opus_wraps_and_is_told_to_say_so(tmp_path, monkeypatch):
+    s = _session(tmp_path, monkeypatch)
+    got = s._t_fix_wall({"how": "wrap", "why": "the gaps are smaller than the cells"}, None)
+    assert got["set"] == "C1" and "wrapped" in got["tell_the_user"] and s.t["spot_next"], got
+    assert s.s["controls"][0]["base"] == "b1"
+
+
+def test_a_way_that_cannot_mend_it_is_refused_with_the_ones_that_can(tmp_path, monkeypatch):
+    s = _session(tmp_path, monkeypatch, ways=("repair", "wrap"))
+    got = s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    assert "repair, wrap" in got["refused"] and not s.s["controls"]
+    s.s["builds"]["b2"] = {"ok": True}
+    assert "refused" in s._t_fix_wall({"how": "repair", "why": "x"}, None)
+
+
+def test_opus_sends_the_cad_to_repair_when_the_run_is_over(tmp_path, monkeypatch):
+    from meshpipeline.application import card_rule as CR
+    row = {"id": "k", "state": CR.APPROVED, "revision": 2, "kind": "plan", "started": {"job_id": "j"},
+           "repair": {"choice": CR.DIRECT}}
+    box = {"row": row}
+    monkeypatch.setattr(CR, "front", lambda sid: box["row"])
+    monkeypatch.setattr(CR, "_write", lambda sid, r: box.update(row=r) or True)
+    monkeypatch.setattr(CR, "push_changed", lambda sid: None)
+    s = _session(tmp_path, monkeypatch)
+    got = s._t_fix_wall({"how": "repair", "why": "two holes by the nose"}, None)
+    assert got["set"] == "repair" and "spot_next" not in s.t
+    assert box["row"]["state"] == CR.APPROVED and box["row"]["repair_next"] == "two holes by the nose"
+    back = CR.repair_again("sid", box["row"]["repair_next"], job_id="j")
+    assert back["state"] == CR.WAITING and back["repair"]["choice"] == CR.REPAIR and "repair_next" not in back
+
+
+def test_a_stop_is_told_on_the_parts_faces(tmp_path):
+    X = np.array([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0], [0, 0, 9], [10, 0, 9]], float)
+    T, F = np.array([[0, 1, 2], [0, 2, 3], [0, 1, 5], [0, 5, 4]]), np.array([4, 4, 7, 7])
+    (tmp_path / "scene").mkdir()
+    np.savez(tmp_path / "scene" / "scene.npz", X=X, T=T, F=F)
+    (tmp_path / "scene" / "scene.json").write_text(json.dumps({"parts": [{"id": "P1", "faces": ["F4"]},
+                                                                         {"id": "P2", "faces": ["F7"]}]}))
+    out = tmp_path / "builds" / "b1"
+    out.mkdir(parents=True)
+    told = CW.tell(tmp_path, out, WS.spot("faces", "one face", [{"at_mm": [5, 5, 0], "on_mm": [[6, 5, 0]]}]))
+    assert told["faces"] == ["F4"] and told["parts"] == ["P1"] and told["at_mm"] == [[5, 5, 0]]
+    assert told["if_wrapped"]["holes_and_gaps_sealed_under_about_mm"] > 0 and CW.read(out) == told
+
+
+def test_a_step_that_died_goes_on_with_its_fix_set_first(tmp_path, block):
+    """Nothing was meshed before it died: the body is kept, and the faces' own mesher and size are set before the wall
+    is made."""
+    import gmsh
+    ws = _case(tmp_path, block)
+    rc, plain = _surface(ws, dict(SPEC))
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.importShapes(str(block))
+        gmsh.model.occ.synchronize()
+        assert WS.keep(gmsh, ws, mesh=False) is False and not (ws / WS.KEPT).exists()
+    finally:
+        gmsh.finalize()
+    top = [[x, y, 20.0, 0, 0, 1] for x in np.linspace(1, 39, 30) for y in np.linspace(1, 39, 30)
+           if (x - 20) ** 2 + (y - 20) ** 2 > 66]
+    got, rec = _surface(ws, {**SPEC, WS.RESUMED: True, WS.FIXES: [
+        {"id": "C1", "faces": ["F6"], "size_mm": 0.7, "mesher": "meshadapt", "pts_mm": [top]}]})
+    assert rc == got == 0 and rec["fixes_before"][0]["found"] == 1, rec
+    assert rec["triangles"] > 1.3 * plain["triangles"], (rec["triangles"], plain["triangles"])
+
+
+def test_a_part_on_the_ground_is_not_offered_a_fix_it_cannot_take():
+    got = WS.from_record({"why": "x", "folded_edges": 3, "folded_at_mm": [[0, 0, 0]]})
+    assert got["kind"] == "folded" and got["ways"] == ["repair", "wrap"]
+
+
+def test_open_edges_name_the_face_meshed_in_part_and_a_rim_of_the_body(block):
+    import gmsh
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.importShapes(str(block))
+        gmsh.model.occ.synchronize()
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 5)
+        gmsh.model.mesh.generate(2)
+        assert WS.open_at(gmsh) == ([], 0)
+        top = next(s for _d, s in gmsh.model.getEntities(2) if gmsh.model.occ.getCenterOfMass(2, s)[2] > 19.9)
+        gmsh.model.mesh.removeElements(2, top, gmsh.model.mesh.getElementsByType(2, top)[0][:-1])
+        short, rims = WS.open_at(gmsh)
+        assert short == [top] and rims == 0
+        gmsh.model.removeEntities([(3, v) for _d, v in gmsh.model.getEntities(3)])
+        gmsh.model.removeEntities([(2, top)])
+        short, rims = WS.open_at(gmsh)
+        assert not short and rims > 0
+    finally:
+        gmsh.finalize()
+
+
+def test_a_script_that_fails_leaves_the_place_to_try_again(tmp_path, monkeypatch):
+    s = _session(tmp_path, monkeypatch)
+    s._t_fix_wall({"how": "script", "faces": ["F1"], "code": "1/0", "why": "x"}, None) if picture_jail.available()[0] \
+        else s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    first = {**s.s["controls"][0], "how": "script"}
+    b2 = tmp_path / "builds" / "b2"
+    b2.mkdir()
+    CW.fix_stopped(b2, [first], "ZeroDivisionError")
+    s.s["builds"]["b2"] = {"ok": False}
+    assert "ZeroDivisionError" in s._spot_of("b2")["your_script_stopped"]
+    s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    assert [(c["how"], c["base"]) for c in s.s["controls"]] == [("remesh", "b1")]
+
+
+def test_a_kept_wall_serves_a_build_that_changes_only_its_layers():
+    fix = {"id": "C1", "op": "fix_wall", "how": "remesh"}
+    assert CW._same_but_last([], [fix, {"id": "C2", "op": "layers", "count": 3}], fix)
+    assert not CW._same_but_last([], [fix, {"id": "C2", "op": "size", "size_mm": 3}], fix)
+
+
+def test_the_walls_own_face_numbers_are_taken_as_they_are(stopped):
+    ws, _rc, rec, faces = stopped
+    own = [p["wall_face"] for p in rec["spot"]["places"]]
+    assert sorted(own) == sorted(f"W{f}" for f in faces)
+    rc, rec = _surface(ws, {**SPEC, WS.RESUMED: True, WS.FIXES: [{"id": "C1", "faces": own[:1], "mesher": "delaunay"}]})
+    assert rc == 0 and rec["fixes"][0]["done"], rec
+
+
+def test_a_fix_gmsh_stops_on_leaves_the_wall_as_it_was(stopped, monkeypatch):
+    from meshpipeline.engineer import surface_cross
+    ws, _rc, rec, faces = stopped
+    before = WS.load(ws)
+
+    def stops(gmsh, ents):
+        gmsh.model.mesh.clear(ents)
+        raise Exception("The 1D mesh seems not to be forming a closed loop")
+    monkeypatch.setattr(surface_cross, "again", stops)
+    rc, rec = _surface(ws, {**SPEC, WS.RESUMED: True, WS.FIXES: [{"id": "C1", "faces": [f"W{faces[0]}"],
+                                                                 "mesher": "delaunay"}]})
+    assert rc != 0 and rec["spot"]["count"] == 2 and "closed loop" in rec["spot"]["after_your_fix"][0], rec
+    assert len(WS.load(ws)["conn"]) == len(before["conn"])
+
+
+def test_a_loop_that_moves_without_getting_anywhere_is_stopped_by_count(monkeypatch):
+    """The clean-up ticks on every move: only its list getting shorter is progress."""
+    from meshpipeline.cad.alpha_wrap import watched as WA
+    loop = WA.Loop("the gate", every=256)
+    loop.begin("Cleaning", "left", 100)
+    assert not any(loop.tick() or loop.round_and_round(n) for n in range(100, 0, -1))
+    loop.begin("Cleaning", "left", 100)
+    turns = 0
+    while not (loop.tick() or loop.round_and_round(100 + turns % 2)):
+        turns += 1
+        assert turns < 50_000
+    assert turns >= WA.ROUND_LEAST and "none away" in loop.rounds[0]
+
+
+def test_the_wrap_says_its_step_and_its_count(tmp_path, monkeypatch):
+    from meshpipeline.cad.alpha_wrap import watched as WA
+    from meshpipeline.contracts import narration as N
+    from meshpipeline.engines.mesher_stage import read_stage
+    monkeypatch.setattr(WA, "NOTE_IN", [tmp_path])
+    WA.doing("Cleaning up the wall's thin triangles", 12_400, "left")
+    got = read_stage(tmp_path)
+    assert got["n"] == 12_400 and N.plain(got["words"]) == "Cleaning up the wall's thin triangles"
+    assert N.still_words(got["words"], 840, left="12,400 left").endswith("14 min · 12,400 left")
+
+
+def test_opus_picks_the_next_wrap_size_code_does_not(tmp_path, monkeypatch):
+    import time
+
+    from meshpipeline.engines.bodyfit import wrapped_run as WRP
+    calls: list = []
+
+    def stage(ws, name, **kw):
+        calls.append(name)
+        return 1, {"wrap": {"refused": "the wrap stage made no progress for 10 minutes", "alpha_mm": 1.0}}
+    args = {"stage": stage, "route": None, "keep": None, "restore": None, "prepare": None, "bashrc": "", "threads": 1,
+            "log_lines": [], "deadline": time.monotonic() + 3600}
+    (tmp_path / "bodyfit_spec.json").write_text("{}")
+    record: dict = {}
+    assert WRP.run(tmp_path, {WS.ASKS: True, "wrap": {"chosen": "x", "reason": "join"}}, record, **args) is None
+    assert calls == ["wrap"]
+    (tmp_path / "mesh_stage.json").write_text(json.dumps({"key": "wrap", "words": "Cleaning", "n": 70, "unit": "left"}))
+    stop = WS.no_wrap(tmp_path, "no progress", {"alpha_mm": 1.0, "diag_mm": 1000.0,
+                                                "crossed_with_features": [[1, 2, 3]]})
+    assert stop["ways"] == ["wrap", "repair"] and stop["coarser_wrap_mm"]["most"] == 25.0
+    assert stop["stopped_while"] == "Cleaning 70 left" and stop["places"][0]["at_mm"] == [1, 2, 3]
+    assert WS.no_wrap(tmp_path, "x", {"alpha_mm": 24.0, "diag_mm": 1000.0})["ways"] == ["repair"]
+
+
+def test_the_waiting_line_says_the_step_and_what_is_left():
+    """The user's line through the run's own relay: the step's words with its count, never only "Still wrapping"."""
+    import asyncio
+
+    from meshpipeline.contracts import mesh_progress as MP
+    said: list = []
+
+    class Pub:
+        async def amesh_stage(self, *a, **k):
+            pass
+
+        async def anarrate(self, kind, words, **k):
+            said.append((words, k.get("n")))
+
+    async def go():
+        sink = MP.publishing_sink(Pub(), asyncio.get_running_loop(), op_prefix="t")
+        for n in (20_000, 12_400):
+            sink({"key": "wrap", "words": "Taking out the wall's needlessly small edges", "n": n, "unit": "left"})
+        sink({"beat": True})
+        await asyncio.sleep(0.05)
+    asyncio.run(go())
+    assert [n for _w, n in said[:2]] == [20_000, 12_400]
+    assert said[-1][0] == "Still taking out the wall's needlessly small edges · 1 min · 12,400 left"
+
+
+def test_a_fix_silent_for_as_long_as_the_whole_wall_took_is_stopped(tmp_path):
+    from meshpipeline.engines import progress_watch as PW
+    from meshpipeline.engines.bodyfit import plan as P
+    from meshpipeline.engines.bodyfit import runner as R
+
+    def window(**spec):
+        (tmp_path / P.SPEC_FILE).write_text(json.dumps(spec))
+        return R._fix_window(tmp_path)
+    assert window(**{WS.RESUMED: True, WS.WHOLE_S: 1532.0}) == 1532.0
+    assert window(**{WS.RESUMED: True, WS.WHOLE_S: 8.0}) == PW.FLOOR_S      # never under the shortest measured window
+    assert window(**{WS.WHOLE_S: 1532.0}) is None and window(**{WS.RESUMED: True}) is None
+    case = tmp_path / "case"
+    case.mkdir()
+    (case / "bodyfit_surface.json").write_text(json.dumps({"seconds": 12.0}))
+    (case / "bodyfit_spec.json").write_text(json.dumps({WS.WHOLE_S: 1532.0}))
+    assert CW._whole_seconds(case) == 1532.0                               # a fix of a fix keeps the whole wall's own
+
+
+def test_a_remesh_that_got_stuck_leaves_the_kept_wall_and_its_place(tmp_path, monkeypatch):
+    s = _session(tmp_path, monkeypatch)
+    s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    b2 = tmp_path / "builds" / "b2"
+    b2.mkdir()
+    CW.fix_stopped(b2, s.s["controls"], "no progress for 26 minutes", how="remesh")
+    s.s["builds"]["b2"] = {"ok": False}
+    assert "26 minutes" in s._spot_of("b2")["your_remesh_stopped"]
+    s._t_fix_wall({"how": "remesh", "faces": ["F1"], "mesher": "meshadapt", "why": "x"}, None)
+    assert [(c["mesher"], c["base"]) for c in s.s["controls"]] == [("meshadapt", "b1")]
+
+
+def test_a_stop_past_the_wall_is_not_fixed_as_a_wall(tmp_path, monkeypatch):
+    s = _session(tmp_path, monkeypatch, stage="layers")
+    assert "wall surface" in s._t_fix_wall({"how": "remesh", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)["refused"]
+    got = s._t_fix_wall({"how": "wrap", "why": "the slots do not matter"}, None)       # (a wrap starts the wall anew)
+    assert got["set"] and not s.s["controls"][0].get("base") and not s.t["spot_next"]

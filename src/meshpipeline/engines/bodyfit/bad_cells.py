@@ -95,9 +95,9 @@ def _face_centres(pm: Path, faces: np.ndarray, pts: np.ndarray) -> np.ndarray:
     return np.array(out)
 
 
-def bad_places(workspace) -> tuple[np.ndarray, dict]:
+def bad_places(workspace, most: int | None = MAX_PLACES) -> tuple[np.ndarray, dict]:
     """(places in metres (k, 3), {set name: count}) of everything checkMesh put in its sets beside the mesh.
-    Empty when it wrote none."""
+    Empty when it wrote none. At most `most` of them, evenly taken (None: every one)."""
     pm = Path(workspace) / "constant" / "polyMesh"
     sets = pm / "sets"
     counts: dict = {}
@@ -128,8 +128,8 @@ def bad_places(workspace) -> tuple[np.ndarray, dict]:
         for i in np.where(np.isin(own, c))[0]:
             first.setdefault(int(own[i]), int(i))
         f = np.unique(np.concatenate([f, np.array(list(first.values()), dtype=np.int64)]))
-    if len(f) > MAX_PLACES:
-        f = f[np.linspace(0, len(f) - 1, MAX_PLACES).astype(np.int64)]
+    if most is not None and len(f) > most:
+        f = f[np.linspace(0, len(f) - 1, most).astype(np.int64)]
     return _face_centres(pm, f, pts), counts
 
 

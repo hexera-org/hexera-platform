@@ -280,6 +280,7 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
     a forked child of its own), put back together: (mesh, applied) - or None when it is meshed whole (one body,
     bodies that touch, BY_BODY off, inside a body's own child). A body that fails fails the mesh, in its words."""
     from meshpipeline.engines import shell_progress as PROG
+    from meshpipeline.engines import shell_spot as SPOT
     from meshpipeline.engines.gmsh import shell_by_part as BP
 
     if not BY_BODY or _IN_BODY[0]:
@@ -312,17 +313,24 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
         if n_w > 1:
             PROG.quiet()
         got_log: list = []
+        n0 = len(SPOT.STATE["tries"])
         try:
             mesh, applied = mesh_shell(path, rec, mm_per_unit=mm_per_unit, log=got_log, target=aim,
                                        correction=correction, requirements=requirements)
-            return ("ok", mesh, applied, got_log)
+            return ("ok", mesh, applied, got_log, SPOT.STATE["tries"][n0:])
+        except SPOT.Rejoin as exc:
+            return ("rejoin", exc.how, None, got_log, SPOT.STATE["tries"][n0:])
         except (ValueError, EOFError) as exc:
-            return ("error", f"{type(exc).__name__}: {exc}", None, got_log)
+            return ("error", f"{type(exc).__name__}: {exc}", None, got_log, SPOT.STATE["tries"][n0:])
         finally:
             _IN_BODY[0] = False
 
     got = BP.fork_map(one, jobs, n_w)
-    for (status, words, _a, _l), (body, _ks) in zip(got, parts, strict=True):
+    for g in got:           # (a body meshed in a child of its own hands back what was tried on it)
+        SPOT.STATE["tries"] += [t for t in g[4] if t not in SPOT.STATE["tries"]]
+    for (status, words, *_r), (body, _ks) in zip(got, parts, strict=True):
+        if status == "rejoin":
+            raise SPOT.Rejoin(words)
         if status != "ok":
             raise ValueError(f"{words} (body {body})")
     meshes = [g[1] for g in got]

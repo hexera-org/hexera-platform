@@ -18,20 +18,6 @@ from pathlib import Path
 from typing import Any
 
 STAGES = ("castellated", "snapped", "layered")
-
-
-def edit_once(pattern: str, repl: Any, text: str) -> str:
-    """The snappyHexMeshDict with one place changed; a dict that does not have that place refuses it."""
-    got, n = re.subn(pattern, repl, text, count=1, flags=re.S)
-    if n != 1:
-        raise RuntimeError("the case could not take the fix (its settings read differently)")
-    return got
-
-
-def more_cells(text: str, n: float) -> str:
-    """The dict with room for `n` more cells in snappyHexMesh's own limits."""
-    return re.sub(r"\b(max(?:Local|Global)Cells) (\d+)", lambda m: f"{m.group(1)} {int(int(m.group(2)) + n)}", text)
-
 #: the kept stages beside the case: <stage>.tgz of every rank's mesh, and RECORD saying what they are
 KEPT, RECORD = "snappy_stages", "stages.json"
 #: the case's plan: {"from": stage or "", "areas": [{"name", "layers", "spheres", "boxes", "faces"}]} (metres)
@@ -339,3 +325,25 @@ def at_fault(ws: Path, sh: Callable[[str, str], bool]) -> str:
     for n in names:
         shutil.rmtree(d / n / "sets", ignore_errors=True)
     return "snapped" if bad else "layered"
+
+
+# ------------------------------------------------------------------------------------ a fix into the case's own text
+def _once(pattern: str, repl: Any, text: str) -> str:
+    got, n = re.subn(pattern, repl, text, count=1, flags=re.S)
+    if n != 1:
+        raise RuntimeError("the case could not take the fix (its settings read differently)")
+    return got
+
+
+def valued(text: str, key: str, value: float) -> str:
+    """The case's text with one of its settings at another value."""
+    return _once(rf"\b{key} [0-9.]+;", f"{key} {value:g};", text)
+
+
+def refined(text: str, *, geometry: str, regions: str, more_cells: float, finer: int) -> str:
+    """The case's text with regions of finer cells added: their shapes, their levels, room for the cells they make, and
+    (`finer` levels under the wall's) the smallest cell volume allowed brought down to theirs."""
+    text = _once(r"(\bgeometry\s*\{)", lambda m: m[1] + geometry, text)
+    text = _once(r"(\brefinementRegions\s*\{)", lambda m: m[1] + regions, text)
+    text = re.sub(r"\b(max(?:Local|Global)Cells) (\d+)", lambda m: f"{m[1]} {int(int(m[2]) + more_cells)}", text)
+    return _once(r"\bminVol ([0-9.eE+-]+);", lambda m: f"minVol {float(m[1]) / 8 ** finer:.3g};", text)

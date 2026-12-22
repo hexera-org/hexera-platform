@@ -80,3 +80,13 @@ def test_a_wall_size_the_case_was_not_written_with_is_not_done(monkeypatch, leve
     route.configured_rows({"surface_level": [level, level], "divisions": [10] * 3, "domain_min": [0] * 3,
                            "domain_max": [0.16] * 3}, rows)
     assert rows[0]["done"] is done
+
+
+def test_through_a_part_the_total_height_is_written_in_metres_too(tmp_path):
+    from meshpipeline.engines.snappy.snappy_runner import render_internal_case
+    (tmp_path / "system").mkdir()
+    render_internal_case(tmp_path, names={"wall": "wall", "inlet": "inlet"}, features={"wall": "wall.eMesh", "inlet": "inlet.eMesh"}, interior_point=(0.05, 0.0, 0.0),
+                         bbox_min=[0.0, -0.01, -0.01], bbox_max=[0.1, 0.01, 0.01], base_cell=0.008, surface_level=2,
+                         feature_level=3, n_layers=4, expansion_ratio=1.3, stack_m=8e-4)
+    d = (tmp_path / "system" / "snappyHexMeshDict").read_text()
+    assert "relativeSizes false;" in d and _num(d, "thickness") == pytest.approx(8e-4) and "finalLayer" not in d
