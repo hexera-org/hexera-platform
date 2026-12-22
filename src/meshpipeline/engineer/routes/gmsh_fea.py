@@ -892,6 +892,7 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
             facts["through_wall"] = walls
         _joints(gmsh, controls, facts, result)
         gmsh.option.setNumber("Mesh.SaveAll", 1)
+        gmsh.option.setNumber("Mesh.Binary", 1)
         gmsh.write(str(out / "mesh.msh"))
     finally:
         cad.close()
@@ -1555,11 +1556,8 @@ def _build(job: dict[str, Any]) -> None:
                            "mesh_seconds": round(mesh_s, 2), "elements": int(facts["elements"])}
         if facts["elements"] == 0:
             raise RuntimeError("gmsh made no volume elements")
+        gmsh.option.setNumber("Mesh.Binary", 1)      # written and read several times faster than text
         gmsh.write(str(out / "mesh.msh"))
-        try:
-            gmsh.write(str(out / "mesh.inp"))
-        except Exception as exc:      # noqa: BLE001 - the .msh is the mesh; the deck is a convenience
-            result["notes"].append(f"no Abaqus deck: {exc}")
         np.savez_compressed(out / "mesh_facts.npz", **arrays)
         write_json(out / "mesh_facts.json", facts)
         result.update(ok=True, mesh_path=str(out / "mesh.msh"), facts_path=str(out / "mesh_facts.json"),

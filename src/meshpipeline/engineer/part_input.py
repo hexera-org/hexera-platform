@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 #: how the part was read, as the scene's facts say it (loaded.read_as)
 CAD, SURFACE, SKIN, CHECK_SKIN, FACTS = "cad", "surface", "skin", "check_skin", "facts"
+#: the readings of the file itself; the others are steps down, taken when it could not be read
+AS_DRAWN = (CAD, SURFACE)
 #: the line Opus reads (and says, in its own words) for every reading but the exact CAD one
 READINGS = {
     SURFACE: ("This part came as triangles (a mesh file), so its faces were found from the triangle surface. Sizes "
