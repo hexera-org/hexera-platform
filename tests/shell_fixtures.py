@@ -523,6 +523,19 @@ def write_iges(shape, path: Path | str) -> Path:
     return Path(path)
 
 
+def sleep_and_beat(seconds: float) -> str:
+    """Works for `seconds`, saying every 0.3 s that it moved."""
+    import time
+
+    from meshpipeline.cad import fork_map
+
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        fork_map.beat()
+        time.sleep(0.3)
+    return "done"
+
+
 def sleep_for(seconds: float) -> None:
     """SHELL-18 tests: a bounded child's work that takes `seconds` (negative: raises ValueError)."""
     import time

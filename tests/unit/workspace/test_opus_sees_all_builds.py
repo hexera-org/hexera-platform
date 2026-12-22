@@ -95,7 +95,7 @@ def test_family_how_many_cells_did_4_and_5_come_to_gets_the_real_counts(tmp_path
     assert s.s["builds"] == {}                                  # the family's lead built nothing itself
     out = asyncio.run(s.talk(QUESTION))
     assert out.messages[-1] == ANSWER                           # said as Opus wrote it, the real counts
-    assert s.t["number_refusals"] == 0 and not s.t.get("unchecked_numbers")
+    assert not s.t.get("tries") and not s.t.get("unchecked_numbers")
     said = _inputs(eng, 0)
     # every member of the family was in the turn's input, with its measured numbers, before Opus answered
     for n, cells in ((2, 160050), (4, 83810), (5, 313279)):
@@ -116,11 +116,11 @@ def test_numbers_read_with_look_build_are_accepted_even_without_the_turn_facts(t
     s = _session(tmp_path, eng)
     out = asyncio.run(s.talk(QUESTION))
     assert out.messages[-1] == "#4 came to 83.8 k cells and #5 to 313 k."
-    assert s.t["number_refusals"] == 0
+    assert not s.t.get("tries")
     s2 = _session(tmp_path, eng)                                # the next message: the record brought back
     out = asyncio.run(s2.talk("u cant read them?"))
     assert out.messages[-1] == "Exactly: #4 has 83810 and #5 has 313279."
-    assert s2.t["number_refusals"] == 0
+    assert not s2.t.get("tries")
 
 
 # ------------------------------------------------------------------------------------------------- still a real check
@@ -130,9 +130,10 @@ def test_a_number_in_no_data_is_still_refused_and_a_refusal_never_makes_it_allow
                     reply(("reply", {"message": ANSWER, "about_run": "question"}))])
     s = _session(tmp_path, eng)
     out = asyncio.run(s.talk(QUESTION))
-    refusals = _results(s, "reply")[:2]
-    assert all(r.get("numbers_not_found") == ["91,000"] for r in refusals)
-    assert "nor in anything a tool or this turn's input gave you" in refusals[0]["refused"]
+    first = _results(s, "reply")[0]["refused"]
+    assert first.startswith("91,000 is not in the record") and "nor in anything a tool or this turn's input gave you" in first
+    # said again, it is still in no data (the refusal that named it gave it to nobody): Opus is asked afresh from the facts
+    assert s.t["tries"]["reply"] == [["number 91,000"]] * 2 and s.t["unchecked_numbers"][-1]["wrong"] == ["number 91,000"]
     assert out.messages[-1] == ANSWER
 
 
@@ -148,7 +149,7 @@ def test_a_member_said_as_mesh_5_is_not_refused_as_a_mesh_the_user_never_had(tmp
     eng = Recorded([reply(("reply", {"message": msg, "about_run": "question"}))])
     s = _session(tmp_path, eng)
     assert asyncio.run(s.talk("which is the fine one")).messages[-1] == msg
-    assert s.t["number_refusals"] == 0
+    assert not s.t.get("tries")
 
 
 def test_a_mesh_number_no_build_has_is_still_refused(tmp_path, family):

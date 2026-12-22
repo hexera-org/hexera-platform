@@ -137,6 +137,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         # request of the chat that starts a mesh, a family, a study or a version
         ("GET", "/api/v1/chat/card/{session_id}"),
         ("POST", "/api/v1/chat/card/{session_id}/approve"),
+        ("POST", "/api/v1/chat/card/{session_id}/change"),      # a started plan back on the card once its run is over
         ("POST", "/api/v1/chat/card/{session_id}/repair"),      # its repair choice: direct, or repair first
         ("POST", "/api/v1/chat/card/{session_id}/save"),        # its form's Save: the next revision (brief item 5)
         ("POST", "/api/v1/chat/attachments"),    # a picture or text file attached in either box (NOTE-16)

@@ -57,12 +57,29 @@ def test_heights_that_cannot_all_hold_are_not_said_as_done(monkeypatch, ask):
 
 
 @pytest.mark.parametrize(("layers", "high", "faces", "done"),
-                         [(3.9, 1.9e-3, 100, True), (3.9, 0.7e-3, 100, False), (1.0, 1.9e-3, 100, False), (0, 0, 0, False)])
-def test_the_row_says_what_was_built(monkeypatch, layers, high, faces, done):
+                         [(4.0, 2.0e-3, 100, True), (3.9, 1.9e-3, 100, False), (4.0, 0.7e-3, 100, False), (1.0, 1.9e-3, 100, False), (0, 0, 0, False)])
+def test_the_row_says_what_was_built_and_is_done_only_when_it_is_what_was_asked(monkeypatch, layers, high, faces, done):
     route, _s, rows = _ask(monkeypatch, {"id": "l", "count": 4, "total_mm": 2.0})
     route.built_rows({"per_patch_layers": {"wall": {"faces": faces, "layers_target": 4, "layers": layers,
                                                     "thickness_m": high}}}, rows)
     assert rows[0]["done"] is done and "built" in rows[0]["note"]
+    if faces:
+        assert rows[0]["asked"] == {"layers": 4, "height_mm": 2.0}
+        assert rows[0]["built"] == {"layers": layers, "height_mm": high * 1e3}
+
+
+def test_the_row_says_where_the_layers_fell_short(monkeypatch, tmp_path):
+    import numpy as np
+
+    from meshpipeline.engines.snappy.stages import SHORT
+    here, there = [[k * 1e-3, 0, 0] for k in range(5)], [[0.5, k * 1e-3, 0] for k in range(3)]
+    np.savez(tmp_path / SHORT, X=np.array(here + there), N=np.array([0] * 5 + [2] * 3), W=np.full(8, 4), total=100)
+    route, _s, rows = _ask(monkeypatch, {"id": "l", "count": 4, "total_mm": 2.0})
+    route.built_rows({"case": str(tmp_path), "per_patch_layers": {"wall": {"faces": 100, "layers_target": 4, "layers": 4.0,
+                                                                           "thickness_m": 2e-3}}}, rows)
+    assert rows[0]["short"] == {"faces": 8, "of": 100, "with_none": 5, "places": 2, "most_at": [
+        {"at_mm": [2.0, 0.0, 0.0], "faces": 5}, {"at_mm": [500.0, 1.0, 0.0], "faces": 3}]}
+    assert not rows[0]["done"] and "8 of 100 wall faces" in rows[0]["note"]
 
 
 def test_only_the_last_layers_command_is_said_as_done(monkeypatch):

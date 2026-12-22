@@ -49,9 +49,6 @@ _VERSION: dict[str, int] = {}
 SAY_EVERY_S = 5.0
 #: ... and an echoed line is cut to this many characters
 SAY_CHARS = 200
-#: a pass is going round when this many times its own list's length of tries, and at least so many, took nothing off it
-ROUND_TIMES = 3
-ROUND_LEAST = 5000
 
 
 def say(line: str) -> None:
@@ -219,8 +216,8 @@ class Loop:
         doing(words, int(left), unit)
 
     def round_and_round(self, left: int, show: int | None = None) -> bool:
-        """REAL PROGRESS, not movement: True once the list has not been shorter than its shortest for several times
-        its own length (a count of tries, never a clock) - each move makes as much new work as it takes away. `show`: what the user reads as
+        """REAL PROGRESS, not movement: True once as many tries in a row as the pass had on its list at
+        the start left it no shorter than its shortest (a count of tries, never a clock) - each move makes as much new work as it takes away. `show`: what the user reads as
         left, when the pass ends by a count before its list does."""
         if self._low is None:
             return False
@@ -230,7 +227,7 @@ class Loop:
             self._idle += 1
         if self._n % self.every == 0:
             doing(self._words, int(self._low if show is None else show), self._unit)
-        if self._idle <= max(ROUND_LEAST, ROUND_TIMES * self._first):
+        if self._idle <= self._first:
             return False
         self.rounds.append(f"{self._words.lower()} stopped getting anywhere at {int(self._low):,} {self._unit} "
                            f"({self._idle:,} more tries took none away)")

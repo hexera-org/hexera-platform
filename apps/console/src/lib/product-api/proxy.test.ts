@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import test from "node:test";
+import { gzipSync } from "node:zlib";
 
 import { buildProductApiRequest, proxyProductApiRequest, relayedResponse } from "./proxy";
 
@@ -71,6 +75,43 @@ test("relays a gzipped upstream reply as the plain body fetch decoded it to", as
   assert.equal(relayed.headers.get("content-type"), "application/json");
   assert.equal(relayed.headers.get("x-request-id"), "abc");
   assert.equal((await relayed.json()).reply.length, 9000);
+});
+
+test("a body the API left packed reaches the browser packed, and named so", async () => {
+  const packed = gzipSync(JSON.stringify({ surface: "x".repeat(9000) }));
+  const relayed = relayedResponse(new Response(packed, {
+    headers: { "content-type": "application/json", "x-relay-encoded": "gzip" },
+  }));
+
+  assert.equal(relayed.headers.get("content-encoding"), "gzip");
+  assert.equal(relayed.headers.get("x-relay-encoded"), null);
+  assert.deepEqual(Buffer.from(await relayed.arrayBuffer()), packed);
+});
+
+test("a long reply goes through in pieces, packed as the API sent it", async () => {
+  // a real server and a real fetch: what the API's middleware (api/middleware/pieces.py) sends the relay
+  const packed = gzipSync(randomBytes(40 * 1024 * 1024));
+  const api = createServer((req, res) => {
+    assert.equal(req.headers["x-relay-encoding"], "1");
+    res.writeHead(200, { "content-type": "application/octet-stream", "x-relay-encoded": "gzip" });
+    for (let at = 0; at < packed.length; at += 1 << 20) {
+      res.write(packed.subarray(at, at + (1 << 20)));
+    }
+    res.end();
+  }).listen(0);
+  process.env.HEXERA_API_BASE_URL = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+  try {
+    const relayed = await proxyProductApiRequest(
+      new Request("https://console.hexera.ai/api/v1/simulation/j/section.bin", { headers: { "accept-encoding": "gzip" } }),
+      ["simulation", "j", "section.bin"], "user@example.com",
+    );
+    assert.equal(relayed.headers.get("content-encoding"), "gzip");
+    assert.equal(relayed.headers.get("content-length"), null);
+    assert.ok(Buffer.from(await relayed.arrayBuffer()).equals(packed));
+  } finally {
+    delete process.env.HEXERA_API_BASE_URL;
+    api.close();
+  }
 });
 
 test("relays an upstream error status and body untouched", async () => {

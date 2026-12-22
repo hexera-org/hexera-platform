@@ -144,20 +144,33 @@ def _env(work: Path) -> dict[str, str]:
             "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-def run_mesh(code: str, part: bytes, keep: Path, *, cores: int = 1, surface: bytes | None = None) -> Run:
-    """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`.
-    `surface`: the script is for one spot of this surface mesh (engineer/spot), and only the spot's mesh comes back."""
+def _mesh_limits(cores: int) -> Limits:
     try:
         total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     except (ValueError, OSError):
         total = 16 * 1024 ** 3
-    lim = Limits(memory_bytes=max(8 * 1024 ** 3, int(total)), cpu_s=int(MESH_WALL_S * max(1, cores)),
-                 wall_s=MESH_WALL_S, file_bytes=8 * 1024 ** 3)
-    return run(code, {"part.brep": part, **({"surface.npz": surface} if surface else {})}, limits=lim, mesh_to=Path(keep), cores=max(1, int(cores)))
+    return Limits(memory_bytes=max(8 * 1024 ** 3, int(total)), cpu_s=int(MESH_WALL_S * max(1, cores)),
+                  wall_s=MESH_WALL_S, file_bytes=8 * 1024 ** 3)
+
+
+def run_surface(code: str, skin: bytes, spot: str, keep: Path, *, cores: int = 1, cad: str | Path = "") -> Run:
+    """Run Opus's script jailed on the triangles a mesher reads (engineer/surface_fix): `skin` an .npz of P, T, L and
+    names, `spot` the stop as json, `cad` the part's own file; the surface it leaves is copied to `keep` (P, T, L)."""
+    part = Path(cad) if str(cad) and Path(cad).is_file() else None
+    return run(code, {"skin.npz": skin, "spot.json": spot.encode(),
+                      **({f"part{part.suffix}": part.read_bytes()} if part else {})}, limits=_mesh_limits(cores), mesh_to=Path(keep),
+               cores=max(1, int(cores)))
+
+
+def run_mesh(code: str, part: bytes, keep: Path, *, cores: int = 1, surface: bytes | None = None, dim: int = 3) -> Run:
+    """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`.
+    `surface`: the script is for one spot of this surface mesh (engineer/spot), and only the spot's mesh comes back.
+    `dim` 2: the script draws and meshes surfaces of its own (a mid-surface), and only those come back."""
+    return run(code, {"part.brep": part, **({"surface.npz": surface} if surface else {})}, limits=_mesh_limits(cores), mesh_to=Path(keep), cores=max(1, int(cores)), dim=dim)
 
 
 def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh_to: Path | None = None,
-        cores: int = 1) -> Run:
+        cores: int = 1, dim: int = 3) -> Run:
     """Run `code` jailed over `data` ({relative path: bytes}, copied into the read-only data folder). `mesh_to`: the
     code is a meshing script (picture_child._mesh_run) and its mesh goes there."""
     t0 = time.monotonic()
@@ -179,7 +192,7 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
         spec = {"code_file": str(work / "code.py"), "data_dir": str(data_dir), "lib_dir": str(lib_dir),
                 "work_dir": str(work), "out_dir": str(out), "read_only": runtime_roots(),
                 "list_only": list_roots(),
-                **({"mesh": True, "cores": cores} if mesh_to is not None else {}),
+                **({"mesh": True, "cores": cores, "dim": dim} if mesh_to is not None else {}),
                 "limits": {"memory_bytes": limits.memory_bytes, "cpu_s": limits.cpu_s,
                            "file_bytes": limits.file_bytes, "open_files": limits.open_files,
                            "pictures": limits.pictures}}

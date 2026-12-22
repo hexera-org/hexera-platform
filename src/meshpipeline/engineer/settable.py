@@ -7,7 +7,7 @@
 # Collaborates with: application/card_form.py (the card shows only these rows).
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
@@ -30,6 +30,9 @@ class Settable:
     whole: frozenset[str] = frozenset()
     #: limit -> the range it is kept in, where that is narrower than the limit's own
     limits: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
+    #: what else of a plan it carries out, by the command ("joints") or its field ("layers.builder"): the card's closed
+    #: lines (application/card_details)
+    details: frozenset[str] = frozenset()
     #: a cell count can be aimed at
     count: bool = True
     #: of a first layer and a total height set together, the one built
@@ -50,7 +53,9 @@ def _gmsh() -> Settable:
     from meshpipeline.engineer.routes.gmsh_fea import MEASURED_LIMITS
     return _of("volume_mesher", "elements.kind", "elements.order", "size.local", "growth", *_REFINE,
                "refinement.through_thickness", "auto_refinement@faces", limits={k: {} for k, _w, _m in MEASURED_LIMITS},
-               sizes=frozenset({WALL, FACES, REGION}))
+               sizes=frozenset({WALL, FACES, REGION}), details=frozenset({
+                   "graded_size", "expression_size", "small_features", "structured", "group", "joints",
+                   "mesh_faces_as_one", "optimise"}))
 
 
 def _strict_skewness() -> dict[str, dict[str, Any]]:
@@ -63,34 +68,36 @@ _HEX_LIMITS: dict[str, dict[str, Any]] = {k: {} for k in ("max_growth", "max_non
                                                           "max_aspect_ratio")}
 
 
+_ANYWHERE = frozenset({WALL, FACES, REGION})
+#: every mesher the card sets anything on, as (engine, flow) -> what it carries out
+_TABLE: Mapping[tuple[str, str], Callable[[], Settable]] = MappingProxyType({
+    ("gmsh", ""): _gmsh,
+    ("bodyfit", EXTERNAL): lambda: _of(
+        "size.local", "growth", *_REFINE, *_LAYERS, "layers@faces", *_BOX, "ground", limits=_HEX_LIMITS,
+        sizes=_ANYWHERE, whole=frozenset({"auto_refinement"}), details=frozenset({
+            "graded_size", "expression_size", "mesh_faces_as_one", "layers.builder", "auto_refinement.what", "ground.up",
+            "domain.far_cell_mm", "domain.split_box"})),
+    ("bodyfit", INTERNAL): lambda: _of(
+        "elements.kind", "size.local", "growth", *_REFINE, *_LAYERS, limits=_HEX_LIMITS, sizes=_ANYWHERE,
+        whole=frozenset({"auto_refinement"}), details=frozenset({"graded_size", "layers.builder", "auto_refinement.what"})),
+    ("snappy", EXTERNAL): lambda: _of(*_LAYERS, *_BOX, limits=_strict_skewness(), whole=frozenset({"layers"})),
+    ("snappy", INTERNAL): lambda: _of("size.local", *_LAYERS, limits=_strict_skewness(), sizes=frozenset({WALL, REGION})),
+    ("cfmesh", EXTERNAL): lambda: _of("size.local", *_LAYERS, *_BOX, limits={"max_non_ortho": {}},
+                                      sizes=frozenset({WALL, REGION}), whole=frozenset({"layers"})),
+    ("cfmesh", INTERNAL): lambda: _of("size.local", *_LAYERS, limits={"max_non_ortho": {}},
+                                      sizes=frozenset({WALL, REGION})),
+    ("netgen", INTERNAL): lambda: _of(*_LAYERS, whole=frozenset({"layers"})),
+    ("vmtk", INTERNAL): lambda: _of("layers.count", "layers.first", "layers.total", whole=frozenset({"layers"}),
+                                    stack="layers.total"),
+})
+MESHERS = tuple(_TABLE)
+
+
 def of(engine: str, flow: str = "") -> Settable | None:
     """The mesher's row of the table; None for one the card sets nothing on (the shell route takes words). `flow`:
-    EXTERNAL or INTERNAL on a flow mesh (round the body when it is not known)."""
-    inside = flow == INTERNAL
-    if engine == "gmsh":
-        return _gmsh()
-    if engine == "bodyfit":
-        if inside:
-            return _of("elements.kind", "size.local", "growth", *_REFINE, *_LAYERS, limits=_HEX_LIMITS,
-                       sizes=frozenset({WALL, FACES, REGION}), whole=frozenset({"auto_refinement"}))
-        return _of("size.local", "growth", *_REFINE, *_LAYERS, "layers@faces", *_BOX, "ground", limits=_HEX_LIMITS,
-                   sizes=frozenset({WALL, FACES, REGION}), whole=frozenset({"auto_refinement"}))
-    if engine == "snappy":
-        if inside:
-            return _of("size.local", *_LAYERS, limits=_strict_skewness(), sizes=frozenset({WALL, REGION}))
-        return _of(*_LAYERS, *_BOX, limits=_strict_skewness(), whole=frozenset({"layers"}))
-    if engine == "cfmesh":
-        return _of("size.local", *_LAYERS, *(() if inside else _BOX), limits={"max_non_ortho": {}},
-                   sizes=frozenset({WALL, REGION}), whole=frozenset() if inside else frozenset({"layers"}))
-    if engine == "netgen":
-        return _of(*_LAYERS, whole=frozenset({"layers"}))
-    if engine == "vmtk":
-        return _of("layers.count", "layers.first", "layers.total", whole=frozenset({"layers"}), stack="layers.total")
-    return None
+    EXTERNAL or INTERNAL on a flow mesh; a mesher that has no row for it is read by the one it has (round the body first)."""
+    made = next((_TABLE[engine, f] for f in (flow, EXTERNAL, "", INTERNAL) if (engine, f) in _TABLE), None)
+    return made() if made else None
 
-
-#: every mesher the table has, as (engine, flow)
-MESHERS = (("gmsh", ""), ("bodyfit", EXTERNAL), ("bodyfit", INTERNAL), ("snappy", EXTERNAL), ("snappy", INTERNAL),
-           ("cfmesh", EXTERNAL), ("cfmesh", INTERNAL), ("netgen", INTERNAL), ("vmtk", INTERNAL))
 
 __all__ = ["EXTERNAL", "FACES", "INTERNAL", "MESHERS", "REGION", "Settable", "WALL", "of"]

@@ -16,6 +16,8 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.contracts import fix_spot as FX
+from meshpipeline.contracts.fix_spot import Way
 from meshpipeline.engines.gmsh import gmsh_log
 
 OP = "fix_spot"
@@ -27,10 +29,10 @@ MESHERS = {"meshadapt": 1, "delaunay": 5, "frontal": 6}
 FILLERS = {"delaunay": 1, "frontal": 4, "hxt": 10}
 #: an entity stands where it stood when its middle is this close, of the part's size
 SAME = 1e-6
-#: a script's nodes lie on the CAD face this closely (of the part's size), and its triangles cover the face's area this well
-ON_CAD, AREA = 1e-4, 0.1
-#: how fast sizes grow away from faces meshed finer
-GROWTH = 0.3
+#: the places told of one part's open surface
+PLACES = 4
+#: a script's nodes lie on the CAD face this closely (of the part's size)
+ON_CAD = 1e-4
 
 
 class Stopped(RuntimeError):
@@ -94,7 +96,16 @@ def base_of(run_dir: Path, controls: list[dict[str, Any]]) -> Path | None:
 
 # ------------------------------------------------------------------------------------------------- the surface kept
 def _place(gmsh, dim: int, tag: int) -> list[float]:
-    return list(gmsh.model.getValue(0, tag, []) if dim == 0 else gmsh.model.occ.getCenterOfMass(dim, tag))
+    """The entity by where it is, to know it again when the part is read again."""
+    if dim == 0:
+        return list(gmsh.model.getValue(0, tag, []))
+    if not gmsh.model.getType(dim, tag).startswith("Discrete"):
+        return list(gmsh.model.occ.getCenterOfMass(dim, tag))
+    # (read from triangles: no CAD kernel to ask, so its curves' middles, which no mesh moves)
+    curves = [tag] if dim == 1 else [abs(c) for _d, c in gmsh.model.getBoundary([(2, tag)], False, False)]
+    mid = [gmsh.model.getValue(1, c, [sum(float(v[0]) for v in gmsh.model.getParametrizationBounds(1, c)) / 2])
+           for c in curves]
+    return np.mean(mid, axis=0).tolist() if mid else [0.0, 0.0, 0.0]
 
 
 def arrays(gmsh) -> dict[str, np.ndarray]:
@@ -133,13 +144,13 @@ def keep(gmsh, folder: Path) -> None:
 
 def say(folder: Path, stop: Stopped, scene: dict[str, Any] | None = None, **more: Any) -> None:
     """The spot written beside the build. A face or part gmsh gave no place for is placed by its own middle."""
-    at = [[round(float(x), 4) for x in p] for p in stop.at[:6]]
+    at = [[round(float(x), 4) for x in p] for p in stop.at]
     faces, parts = [f"F{f}" for f in stop.faces], [f"P{p}" for p in stop.parts]
     rows = {str(r.get("id")): r for k in ("faces", "parts") for r in (scene or {}).get(k) or []}
     if not parts:
         parts = sorted({str(p) for f in faces for p in (rows.get(f) or {}).get("parts") or []})
     if not at:
-        at = [rows[i]["centre_mm"] for i in (faces or parts) if (rows.get(i) or {}).get("centre_mm")][:6]
+        at = [rows[i]["centre_mm"] for i in (faces or parts) if (rows.get(i) or {}).get("centre_mm")]
     (Path(folder) / FILE).write_text(json.dumps({
         "why": str(stop), "kind": stop.kind, "count": stop.count, "faces": faces, "parts": parts, "at_mm": at,
         "they_touch_in_the_cad": stop.touch, "surface_kept": (Path(folder) / SURFACE).exists(),
@@ -159,7 +170,7 @@ def from_log(folder: Path, why: str, *, threads: int, quiet: list[int] | None = 
     word = "went quiet" if quiet else "stopped"
     filling = gmsh_log.fillings(text)
     if filling and not quiet:
-        return Stopped(f"the mesher {word} while filling {filling[-1].strip()}: {why}", [], _tags(filling[-1].split()), [],
+        return Stopped(f"the mesher {word} while filling {filling[-1].strip()}: {why}", [], tags_of(filling[-1].split()), [],
                        kind=kind)
     rows = gmsh_log.meshings(text)
     if not rows and not quiet:
@@ -180,7 +191,7 @@ FILLS = ("fill_apart", "fill_with")
 def _asks(c: dict[str, Any]) -> str:
     """What a fix asks for: how, where and with what (never its id, its base or its reason)."""
     return json.dumps({k: sorted(map(str, v)) if isinstance(v, list) else float(v) if k == "size_mm" else v
-                       for k, v in c.items() if k not in ("id", "op", "base", "note") and v}, sort_keys=True)
+                       for k, v in c.items() if k not in ("id", "op", "base", "note", "asked") and v}, sort_keys=True)
 
 
 def _surface_id(folder: Path) -> str:
@@ -274,12 +285,13 @@ def restore(gmsh, folder: Path) -> bool:
     now = [(d, t) for d, t in gmsh.model.getEntities() if d < 3]
     if [tuple(map(int, e)) for e in z["entities"]] != now:
         return False
-    b = gmsh.model.getBoundingBox(-1, -1)
-    diag = float(np.linalg.norm(np.subtract(b[3:], b[:3]))) or 1.0
+    diag = float(np.linalg.norm(np.ptp(z["xyz"].reshape(-1, 3), axis=0))) or 1.0
     if np.abs(np.array([_place(gmsh, d, t) for d, t in now]) - z["place"]).max(initial=0.0) > SAME * diag:
         return False
     gmsh.model.mesh.clear()
     _put(gmsh, z, now, (0, 1, 2))
+    from meshpipeline.engineer.gmsh_prep import MADE
+    gmsh.model.setAttribute(MADE, ["1"])
     return True
 
 
@@ -288,24 +300,45 @@ def owners(gmsh, face: int) -> set[int]:
     return {int(v) for v in gmsh.model.getAdjacencies(2, face)[0]}
 
 
+def lies_on(gmsh, a: int, b: int, near: float) -> bool:
+    """Whether the smaller of two faces lies on the other in the CAD itself over most of it (one part drawn with no gap
+    where two of its faces meet): by the middles of its own triangles, `near` the distance that is none."""
+    a, b = sorted((a, b), key=lambda f: gmsh.model.occ.getMass(2, f))
+    mids = [gmsh.model.mesh.getBarycenters(int(k), a, False, True).reshape(-1, 3) for k in gmsh.model.mesh.getElementTypes(2, a)]
+    x = np.concatenate(mids) if mids else np.zeros((0, 3))
+    if not len(x):
+        return False
+    on = np.asarray(gmsh.model.getClosestPoint(2, b, x.ravel().tolist())[0]).reshape(-1, 3)
+    return bool(np.median(np.linalg.norm(on - x, axis=1)) <= near)
+
+
 def touching(gmsh, pairs) -> dict[tuple[int, int], bool | None]:
-    """Each of these pairs of faces: whether the two touch in the CAD itself, on two parts and with no edge shared -
-    their triangles cross at any size, so no finer size frees them. None: gmsh could not measure it."""
+    """Each of these pairs of faces: whether the two touch in the CAD itself - on two parts and with no edge shared, or
+    one lying on the other on one part. Their triangles cross at any size, so no finer size frees them. None: gmsh could
+    not measure it."""
     x = gmsh.model.getBoundingBox(-1, -1)
     near = SAME * (float(np.linalg.norm(np.subtract(x[3:], x[:3]))) or 1.0)
     box = {f: np.reshape(gmsh.model.getBoundingBox(2, f), (2, 3)) for f in {int(f) for k in pairs for f in k}}
     out: dict[tuple[int, int], bool | None] = {}
     for a, b in pairs:
         # (boxes that stand apart hold faces that do: the distance itself is slow on a curved face)
-        if a == b or owners(gmsh, a) & owners(gmsh, b) or (np.maximum(box[a][0], box[b][0])
-                                                           - np.minimum(box[a][1], box[b][1])).max() > near:
+        if a == b or (np.maximum(box[a][0], box[b][0]) - np.minimum(box[a][1], box[b][1])).max() > near:
             out[(a, b)] = False
             continue
         try:
+            if owners(gmsh, a) & owners(gmsh, b):
+                out[(a, b)] = lies_on(gmsh, a, b, near)
+                continue
             out[(a, b)] = bool(gmsh.model.occ.getDistance(2, int(a), 2, int(b))[0] <= near)
         except Exception:  # noqa: BLE001 - said as not measured; the finer sizes are open to it
             out[(a, b)] = None
     return out
+
+
+def _how_they_touch(gmsh, pairs) -> str:
+    one = [bool(owners(gmsh, a) & owners(gmsh, b)) for a, b in pairs]
+    two, same = "only touch in the CAD, on two parts", "lie on each other in the CAD itself, on one part"
+    return same if all(one) else two if not any(one) else f"{two}, or {same}"
 
 
 def check(gmsh) -> None:
@@ -324,9 +357,9 @@ def check(gmsh) -> None:
     on = [k for k in pairs if touch[k]]
     said = f"the surface mesh crosses itself at {named(list(pairs))}"
     if len(on) == len(pairs):
-        said += ": the two faces of each only touch in the CAD, on two parts, so no finer size frees them"
+        said += f": the two faces of each {_how_they_touch(gmsh, on)}, so no finer size frees them"
     elif on:
-        said += f". Of these, {named(on)} only touch in the CAD, on two parts: no finer size frees those"
+        said += f". Of these, {named(on)} {_how_they_touch(gmsh, on)}: no finer size frees those"
     rows = [{"faces": [f"F{f}" for f in dict.fromkeys(k)], "crossings": int(n), "touch_in_the_cad": touch[k],
              "parts": [f"P{p}" for p in sorted(owners(gmsh, k[0]) | owners(gmsh, k[1]))],
              "at_mm": [round(float(v), 3) for v in at]} for k, (n, at) in pairs.items()]
@@ -338,8 +371,69 @@ def filled(gmsh) -> None:
     """Raise Stopped when a part came out of the volume step empty (gmsh does not always call that an error)."""
     none = [t for _d, t in gmsh.model.getEntities(3) if not any(len(e) for e in gmsh.model.mesh.getElements(3, t)[1])]
     if none:
-        raise Stopped(f"the volume of {', '.join(f'P{t}' for t in none[:8])} was left empty", [], none, [],
-                      kind="volume", count=len(none))
+        raise left_open(gmsh, none) or Stopped(f"the volume of {', '.join(f'P{t}' for t in none[:8])} was left empty", [],
+                                               none, [], kind="volume", count=len(none))
+
+
+def _skin(gmsh, v: int) -> list[int]:
+    return [abs(t) for _d, t in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
+
+
+def _one_sided(gmsh, faces) -> np.ndarray:
+    """(n, 2) the edges of these faces' mesh with a triangle on one side only: together they are not closed there."""
+    edge, times = np.unique(_edges(gmsh, faces), axis=0, return_counts=True)
+    return edge[times % 2 == 1]
+
+
+def _beside(gmsh, faces, edge: np.ndarray) -> tuple[set[int], list[list[float]]]:
+    """Of these faces, those the edges belong to, and where the first of the edges are (mm)."""
+    on = {f: np.unique(np.concatenate([gmsh.model.mesh.getNodes(1, c, True)[0] for c in curves_of(gmsh, [f])]
+                                      + [_edges(gmsh, [f]).ravel()])) for f in faces}
+    return ({f for f, n in on.items() if np.isin(edge, n).all(axis=1).any()},
+            [np.mean([gmsh.model.mesh.getNode(int(k))[0] for k in e], axis=0).tolist() for e in edge[:PLACES]])
+
+
+def solid(gmsh) -> None:
+    """Raise Stopped when the file gave no solid to fill, only faces, with where they are open (22 Dec, a dome of 77
+    faces joined to nothing: two of them were mended before "gmsh made no volume elements"). Asked before any meshing."""
+    model = gmsh.model
+    if model.getEntities(3):
+        return
+    by: dict[int, list[int]] = {}
+    for _d, f in model.getEntities(2):
+        for _k, c in model.getBoundary([(2, f)], combined=False, oriented=False):
+            by.setdefault(abs(c), []).append(f)
+    at, faces = [], set()
+    for c, of in by.items():
+        a, b = (float(v[0]) for v in model.getParametrizationBounds(1, c))
+        x = np.reshape(model.getValue(1, c, np.linspace(a, b, 5)), (-1, 3))
+        if len(of) == 1 and np.ptp(x, axis=0).max() > 0:       # (not a seam, nor a pole)
+            at.append(x[2].tolist())
+            faces.add(of[0])
+    raise Stopped(f"the file holds {len(model.getEntities(2))} faces but no solid, so there is nothing to fill: " + (
+        f"{len(at)} of their {len(by)} edges belong to one face only, so the faces do not close" if at else
+        "the faces do close, but the file does not say what is inside them"), sorted(faces), [], at, kind="no_solid", count=len(at))
+
+
+def left_open(gmsh, parts: list[int]) -> Stopped | None:
+    """The place where the surface of one of these parts is open, when it is: what a volume mesher then says names no
+    face ("HXT 3D mesh failed"), and it is the surface that has to be mended (22 Dec, a hinge)."""
+    faces: set[int] = set()
+    at: list[list[float]] = []
+    n = 0
+    for v in parts:
+        skin = set(_skin(gmsh, v))
+        if skin & empty(gmsh) or not len(edge := _one_sided(gmsh, sorted(skin))):
+            continue
+        n += len(edge)
+        by, places = _beside(gmsh, skin, edge)
+        faces |= by
+        at += places
+    if not n:
+        return None
+    return Stopped(f"the surface mesh is open at {n} edge(s) of {_names(sorted(faces)[:8])}: a triangle on one side only, so "
+                   "nothing can fill the part", sorted(faces), sorted({p for f in faces for p in owners(gmsh, f)} & set(parts)
+                                                                      or set(parts)), at, kind="open", count=n)
 
 
 def failed(gmsh, exc: Exception) -> Stopped:
@@ -373,18 +467,21 @@ def failed(gmsh, exc: Exception) -> Stopped:
             if not faces:       # (every face has its mesh: what failed came after the surface)
                 kind, parts = "volume", {int(t) for _d, t in gmsh.model.getEntities(3)}
         parts |= {p for f in faces for p in owners(gmsh, f)}
+        if kind == "volume" and (stop := left_open(gmsh, sorted(parts or group))) is not None:
+            stop.args = (f"{stop} ({why})",)
+            return stop
     except Exception:  # noqa: BLE001, S110 - no model left to ask: what is known is said
         pass
     return Stopped(why, sorted(faces), sorted(parts or group), at, kind=kind, count=len(faces) or len(parts or group))
 
 
 # ------------------------------------------------------------------------------------------------- the fixes
-def _tags(refs: Any) -> list[int]:
+def tags_of(refs: Any) -> list[int]:
     return [int(str(r)[1:]) for r in refs or []]
 
 
 def named(c: dict[str, Any]) -> frozenset[int]:
-    return frozenset(_tags(c.get("faces")))
+    return frozenset(tags_of(c.get("faces")))
 
 
 def curves_of(gmsh, faces) -> set[int]:
@@ -393,7 +490,7 @@ def curves_of(gmsh, faces) -> set[int]:
 
 def fix(gmsh, c: dict[str, Any], *, cores: int) -> str:
     """One fix_spot on the surface in the model; what it did, in words. Raises with why."""
-    how, faces, parts = str(c.get("how")), _tags(c.get("faces")), _tags(c.get("parts"))
+    how, faces, parts = str(c.get("how")), tags_of(c.get("faces")), tags_of(c.get("parts"))
     have = {d: {t for _d, t in gmsh.model.getEntities(d)} for d in (2, 3)}
     gone = [f"F{f}" for f in faces if f not in have[2]] + [f"P{p}" for p in parts if p not in have[3]]
     if gone:
@@ -415,7 +512,9 @@ def fix(gmsh, c: dict[str, Any], *, cores: int) -> str:
     if how == "remesh":
         return _remesh(gmsh, faces, c)
     said = _script(gmsh, faces, str(c.get("code") or ""), cores)
-    return said + _rest(gmsh)
+    if rest := _rest(gmsh):
+        covers(gmsh, faces)         # (the edges they share with the faces only meshed now)
+    return said + rest
 
 
 def _rest(gmsh) -> str:
@@ -435,13 +534,16 @@ def _rest(gmsh) -> str:
 def _asked(gmsh, faces: list[int], c: dict[str, Any]) -> str:
     """The size and the 2D mesher a remesh asks for, set on its faces and their curves; what was asked, in words."""
     from meshpipeline.engineer.gmsh_sizes import background_now
+    from meshpipeline.engineer.surface_cross import growth_rate
     field, size, said = gmsh.model.mesh.field, c.get("size_mm"), []
     if size:
-        size = float(size)
+        # (gmsh multiplies every size by its factor: the triangles come out at the size asked)
+        said.append(f" at {float(size):g} mm")
+        size = float(size) / (float(gmsh.option.getNumber("Mesh.MeshSizeFactor")) or 1.0)
         near = field.add("Distance")
         field.setNumbers(near, "SurfacesList", faces)
         grow = field.add("MathEval")
-        field.setString(grow, "F", f"{size!r} + {GROWTH} * F{near}")
+        field.setString(grow, "F", f"{size!r} + {growth_rate(gmsh)!r} * F{near}")
         here = field.add("Constant")
         field.setNumbers(here, "SurfacesList", faces)
         field.setNumbers(here, "CurvesList", sorted(curves_of(gmsh, faces)))
@@ -451,7 +553,6 @@ def _asked(gmsh, faces: list[int], c: dict[str, Any]) -> str:
         base = background_now()
         field.setNumbers(low, "FieldsList", [grow, here] + ([base] if base is not None else []))
         field.setAsBackgroundMesh(low)
-        said.append(f" at {size:g} mm")
     if c.get("mesher"):
         for f in faces:
             gmsh.model.mesh.setAlgorithm(2, f, MESHERS[str(c["mesher"])])
@@ -478,7 +579,7 @@ def afresh(gmsh, fixes: list[dict[str, Any]], surface: Any) -> list[str]:
     said, own = {}, set()
     for i, c in enumerate(fixes):
         if c.get("how") == "remesh":
-            said[i] = f"{', '.join(c.get('faces') or [])} meshed{_asked(gmsh, _tags(c.get('faces')), c)}"
+            said[i] = f"{', '.join(c.get('faces') or [])} meshed{_asked(gmsh, tags_of(c.get('faces')), c)}"
         elif c.get("how") == "script":
             own |= named(c)
         else:
@@ -500,12 +601,83 @@ def empty(gmsh) -> set[int]:
     return {t for _d, t in gmsh.model.getEntities(2) if not any(len(e) for e in gmsh.model.mesh.getElements(2, t)[1])}
 
 
+def _edges(gmsh, faces: list[int]) -> np.ndarray:
+    """(n, 2) the two corner nodes of every edge of every element on these faces, one row for each element's use."""
+    rows = [np.asarray(gmsh.model.mesh.getElementEdgeNodes(int(kind), f, True), dtype=np.int64).reshape(-1, 2)
+            for f in faces for kind in gmsh.model.mesh.getElements(2, f)[0]]
+    return np.sort(np.concatenate(rows), axis=1) if rows else np.zeros((0, 2), dtype=np.int64)
+
+
+def covers(gmsh, faces: list[int]) -> str:
+    """Raise unless the mesh on these faces leaves every part they bound closed (each edge with a triangle on both its
+    sides) with no triangle there twice: that is all a mesh must do, whatever its size (22 Dec: a share of the CAD's area
+    refused a hole four elements round). Edges beside a face not meshed yet are not judged. How far it stands off the CAD
+    is said, for Opus to judge."""
+    model, mesh = gmsh.model, gmsh.model.mesh
+    tags, xyz, _ = mesh.getNodes()
+    X = np.zeros((int(max(tags, default=0)) + 1, 3))
+    X[np.asarray(tags, dtype=np.int64)] = np.asarray(xyz, dtype=float).reshape(-1, 3)
+    names = _names(faces)
+
+    def place(p: np.ndarray) -> str:
+        return f"({p[0]:.4g}, {p[1]:.4g}, {p[2]:.4g}) mm"
+
+    def on_curves(of: Any) -> np.ndarray:
+        got = [np.asarray(mesh.getNodes(1, c, True)[0], dtype=np.int64) for c in sorted(curves_of(gmsh, of))]
+        return np.unique(np.concatenate(got)) if got else np.zeros(0, dtype=np.int64)
+
+    off, turned = 0.0, 0
+    away: list[np.ndarray] = []
+    for f in faces:
+        kinds, _els, nodes = mesh.getElements(2, f)
+        if not len(kinds):
+            raise RuntimeError(f"the script left F{f} with no mesh")
+        for kind, on in zip(kinds, nodes, strict=True):
+            n = np.asarray(on, dtype=np.int64).reshape(-1, mesh.getElementProperties(int(kind))[3])
+            _u, k, times = np.unique(np.sort(n, axis=1), axis=0, return_index=True, return_counts=True)
+            if (times > 1).any():
+                raise RuntimeError(f"the script made {int((times > 1).sum())} triangle(s) of F{f} more than once, the "
+                                   f"first near {place(X[n[k[times > 1][0]]].mean(axis=0))}")
+            P = X[n]
+            middle = P.mean(axis=1)
+            close = np.reshape(model.getClosestPoint(2, f, middle.ravel())[0], (-1, 3))
+            off = max(off, float(np.linalg.norm(close - middle, axis=1).max()))
+            flat = sum(np.cross(P[:, i] - P[:, 0], P[:, i + 1] - P[:, 0]) for i in range(1, P.shape[1] - 1))
+            out = np.nan_to_num(np.reshape(model.getNormal(f, model.getParametrization(2, f, P.ravel())), P.shape))
+            side = np.einsum("ijk,ik->ij", out, flat)
+            wrong = (side * np.sign(side.sum())).max(axis=1) <= 0
+            turned += int(wrong.sum())
+            away += list(middle[wrong][:1])
+    parts = {int(v) for f in faces for v in model.getAdjacencies(2, f)[0]}
+    mine = np.union1d(np.unique(_edges(gmsh, faces)), on_curves(faces))
+    for v in sorted(parts):
+        bare, edge = set(_skin(gmsh, v)) & empty(gmsh), _one_sided(gmsh, _skin(gmsh, v))
+        edge = edge[np.isin(edge, mine).all(axis=1) & ~np.isin(edge, on_curves(bare)).all(axis=1)]
+        if len(edge):
+            raise RuntimeError(f"the script's mesh of {names} leaves P{v} open: {len(edge)} edge(s) with a triangle on one "
+                               f"side only, the first near {place(X[edge[0]].mean(axis=0))}. It must use every node of the "
+                               "edges round it")
+    bend = 0.0
+    for c in sorted(curves_of(gmsh, faces)):
+        for kind, on in zip(*[mesh.getElements(1, c)[i] for i in (0, 2)], strict=True):
+            mid = X[np.asarray(on, dtype=np.int64).reshape(-1, mesh.getElementProperties(int(kind))[3])[:, :2]].mean(axis=1)
+            close = np.reshape(model.getClosestPoint(1, c, mid.ravel())[0], (-1, 3))
+            bend = max(bend, float(np.linalg.norm(close - mid, axis=1).max()))
+    return (f"between its nodes the mesh stands up to {off:.3g} mm off the CAD, the edges round it up to {bend:.3g} mm"
+            + (f"; {turned} triangle(s) of it stand square to the CAD or face away from it, the first near {place(away[0])}"
+               if turned else ""))
+
+
 def _script(gmsh, faces: list[int], code: str, cores: int) -> str:
     """Opus's own script for these faces: it runs locked down on the part with the surface mesh on it, the faces (and
     the curves only they bound) empty, and what it makes on those alone comes back."""
     from scipy.spatial import cKDTree
 
+    from meshpipeline.engineer.gmsh_prep import from_triangles
     from meshpipeline.sandbox import picture_jail as JAIL
+    if from_triangles(gmsh):
+        raise RuntimeError("this part was read from triangles, so there is no CAD face for a script to mesh on: finer, "
+                           "remesh and fill_with work here")
     mesh = gmsh.model.mesh
     free = [e for e in sorted(curves_of(gmsh, faces))
             if {int(f) for f in gmsh.model.getAdjacencies(1, e)[0]} <= set(faces)]
@@ -558,11 +730,72 @@ def _script(gmsh, faces: list[int], code: str, cores: int) -> str:
     for i, kind, a, e in z["blocks"]:
         dim, t = ents[int(i)]
         mesh.addElementsByType(t, int(kind), [], [new[int(n)] for n in z["conn"][int(a):int(e)]])
-    for f in faces:
-        made = float(sum(np.abs(mesh.getElementQualities(el, "volume")).sum()
-                         for el in mesh.getElements(2, f)[1] if len(el)))
-        cad = float(gmsh.model.occ.getMass(2, f))
-        if abs(made - cad) > AREA * cad:
-            raise RuntimeError(f"the script's mesh of F{f} covers {made:.4g} mm2 where the CAD face is {cad:.4g} mm2")
-    return (f"{', '.join(f'F{f}' for f in faces)} meshed by the script, every other face kept"
+    return (f"{_names(faces)} meshed by the script, every other face kept; {covers(gmsh, faces)}"
             + (f"; it printed: {run.printed.strip()[-400:]}" if run.printed.strip() else ""))
+
+
+# ------------------------------------------------------------------------------------------------- what Opus is offered here
+def _filling(raw: dict[str, Any]) -> bool:
+    """Whether the surface stood and it was the volume that failed."""
+    return raw.get("kind") == "volume" or bool(raw.get("surface_kept") and not raw.get("faces"))
+
+
+def step(raw: dict[str, Any]) -> str:
+    if raw.get("kind") == FX.UNFORESEEN:
+        return "the mesh of the whole part"
+    if raw.get("kind") == "no_solid":
+        return "the part, before it was meshed"
+    return "filling the volume" if _filling(raw) else "the surface mesh" if raw.get("faces") else "before any face was meshed"
+
+
+def ways(raw: dict[str, Any]) -> dict[str, Way]:
+    """What can be done at this stop, by contracts/fix_spot's names."""
+    if raw.get("kind") == "no_solid":
+        # (nothing is meshed yet, and a script's mesh goes on the part's own solids: engineer/gmsh_script.put)
+        return {"repair": Way("no mesh fix makes a solid. When the faces nearly meet, read_cad_again with heal true sews them first")}
+    crossing, faces, fills = raw.get("kind") == "crossing", bool(raw.get("faces")), _filling(raw)
+    out: dict[str, Way] = {}
+    if crossing or fills and faces:             # (a filler that names faces found their triangles one on another)
+        out["size"] = Way("with neither size_mm nor faces: finer where the surface crosses itself, round after round, "
+                          "only there (right for two faces of one part closer than the triangles are long); or name "
+                          "faces with a size_mm")
+    elif faces:
+        out["size"] = Way("the stop's faces, or the ones you name; every other face is kept", needs=("size_mm",))
+    if crossing or fills:
+        out["again"] = Way("no faces named: the volume filled by it, on this same surface (one often takes what another "
+                           "cannot, tiny crossings too)" + ("; faces named: those faces" if crossing else ""),
+                           by=tuple(dict.fromkeys([*FILLERS, *(MESHERS if crossing else ())])), needs=("by",))
+    elif faces:
+        out["again"] = Way("the stop's faces, or the ones you name (meshadapt takes awkward faces)", by=tuple(MESHERS),
+                           needs=("by",))
+    if len(raw.get("parts") or []) > 1 and raw.get("kind") != "open":      # (an open part is not closed by filling it alone)
+        out["apart"] = Way("name parts. Right for two parts that only touch along a line or at a point: their triangles cross "
+                           "at any size, and the joints tie them", needs=("parts",))
+    out["repair"] = Way()
+    if raw.get("read_from_triangles"):          # (a script is given the part's CAD, and this part has none)
+        return out
+    out["script"] = Way(
+        ("with faces: gmsh is open on the part (mm) with its whole surface mesh, FACES are empty (numbered as this copy has them, in the order you named), CURVES are the ones only "
+         "they bound (meshed; clear one to make it anew), np is numpy; mesh the faces on the CAD, joined to the nodes round "
+         "them, which stay (generate(2) is run for what you leave empty; a face it refuses: mesh it flat in its own "
+         "parameters in a model of its own, and put it back with getValue). " if faces else "")
+        + "Without faces: the whole part, in place of the build's own meshing: gmsh is open on it, empty, CORES the cores you "
+          "have; set your sizes in it (set_* ones do not reach it), leave a linear volume mesh of every part, and print what "
+          "you want to read back", needs=("code",))
+    return out
+
+
+def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
+    """Opus's answer as this step's own command."""
+    how, faces, by = str(a["how"]), list(a.get("faces") or []), a.get("by")
+    here = faces or list(raw.get("faces") or [])
+    if how == "script":
+        return {"op": OP, "how": "script", "faces": faces, "code": a["code"]} if faces else {"op": "script", "code": a["code"]}
+    if how == "apart":
+        return {"op": OP, "how": "fill_apart", "parts": list(a["parts"])}
+    if how == "size" and not a.get("size_mm"):
+        return {"op": OP, "how": "finer"}
+    if how == "again" and not faces and (by not in MESHERS or raw.get("kind") == "crossing" or _filling(raw)) and by in FILLERS:
+        return {"op": OP, "how": "fill_with", "volume_mesher": by}
+    return {"op": OP, "how": "remesh", "faces": here, **({"size_mm": a["size_mm"]} if a.get("size_mm") else {}),
+            **({"mesher": by} if by else {})}

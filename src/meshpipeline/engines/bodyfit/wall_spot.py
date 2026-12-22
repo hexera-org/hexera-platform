@@ -30,16 +30,15 @@ FACE_WAYS = ("remesh", "script", "repair", "wrap")
 WAYS = {"faces": FACE_WAYS, "crossing": FACE_WAYS, "folded": FACE_WAYS, "open_edges": FACE_WAYS,
         "died": ("remesh", "repair", "wrap"), "slow": ("remesh", "repair", "wrap"),
         "join": ("repair", "wrap"), "touching": ("repair", "wrap"), "not_closed": ("repair", "wrap"),
-        "triangles": ("repair", "wrap")}
+        "triangles": ("repair", "wrap"),
+        # (inside a part, with no fluid made: the staging tried the wrap from the inside itself before it stopped)
+        "no_fluid": ("repair",)}
 #: the wrap's own reason for each kind (wrapped_run.reason_of, alpha_wrap/words.why_wrapped)
 REASONS = {"faces": "faces", "crossing": "crossing", "folded": "folded", "open_edges": "not_closed",
            "died": "wall_died", "slow": "wall_slow", "join": "join", "touching": "folded",
-           "not_closed": "not_closed", "triangles": "stl"}
+           "not_closed": "not_closed", "triangles": "stl", "no_fluid": "not_closed"}
 #: gmsh's 2D meshers a face can be given
 MESHERS = {"meshadapt": 1, "delaunay": 5, "frontal": 6}
-MOST_PLACES = 12
-#: sizes grow this much a millimetre away from faces meshed finer
-GROWTH = 0.3
 #: a face of the wall is the picked one when this share of its own points lie on the picked place...
 ON_SHARE = 0.6
 #: ...within this share of the part
@@ -62,7 +61,7 @@ def chosen(spec: Mapping) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------- where
-def open_places(V: np.ndarray, F: np.ndarray, most: int = MOST_PLACES) -> tuple[list[dict[str, Any]], int]:
+def open_places(V: np.ndarray, F: np.ndarray) -> tuple[list[dict[str, Any]], int]:
     """(the holes and open rims of a triangle surface, longest first: middle, length and edges; how many there are)."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
@@ -85,7 +84,7 @@ def open_places(V: np.ndarray, F: np.ndarray, most: int = MOST_PLACES) -> tuple[
                     "across_mm": round(float(np.linalg.norm(np.ptp(p, axis=0))), 3), "edges": int(on.sum()),
                     "on_mm": p[:: max(1, len(p) // 4)][:4].round(4).tolist()})
     out.sort(key=lambda r: -r["rim_mm"])
-    return out[:most], len(out)
+    return out, len(out)
 
 
 def file_places(ws: Path) -> tuple[list[dict[str, Any]], int]:
@@ -128,7 +127,7 @@ def no_wrap(ws: Path, why: str, wrap: Mapping[str, Any]) -> dict[str, Any]:
     file's open rims, where the wall crossed itself, and whether a coarser wrap can still be asked for."""
     from meshpipeline.cad.alpha_wrap.wrap import ALPHA_MAX_SHARE
     places, n = file_places(ws)
-    at = wrap.get("crossed_with_features") or []
+    at = wrap.get("crossed_at_mm") or wrap.get("crossed_with_features") or []
     alpha = float((wrap.get("first_size") or {}).get("alpha_mm") or wrap.get("alpha_mm") or 0.0)
     most = ALPHA_MAX_SHARE * float(wrap.get("diag_mm") or 0.0)
     room = alpha > 0 and 1.5 * alpha <= most
@@ -173,7 +172,7 @@ def open_at(gmsh) -> tuple[list[int], int]:
 
 def of_faces(gmsh, faces: list[int]) -> list[dict[str, Any]]:
     out = []
-    for s in faces[:MOST_PLACES]:
+    for s in faces:
         b = gmsh.model.getBoundingBox(2, s)
         out.append({"wall_face": f"W{s}", "at_mm": [round(0.5 * (b[i] + b[i + 3]), 3) for i in range(3)],
                     "across_mm": round(float(np.linalg.norm(np.subtract(b[3:], b[:3]))), 3),
@@ -183,16 +182,16 @@ def of_faces(gmsh, faces: list[int]) -> list[dict[str, Any]]:
 
 def of_curves(gmsh, curves: list[int]) -> list[dict[str, Any]]:
     out = []
-    for c in curves[:MOST_PLACES]:
+    for c in curves:
         lo, hi = gmsh.model.getParametrizationBounds(1, c)
         p = [round(float(x), 3) for x in gmsh.model.getValue(1, c, [0.5 * (lo[0] + hi[0])])]
         out.append({"at_mm": p, "on_mm": [p]})
     return out
 
 
-def of_points(pts: Any, most: int = MOST_PLACES) -> list[dict[str, Any]]:
+def of_points(pts: Any) -> list[dict[str, Any]]:
     P = np.asarray(pts, float).reshape(-1, 3)
-    return [{"at_mm": p, "on_mm": [p]} for p in P[:: max(1, len(P) // most)][:most].round(3).tolist()]
+    return [{"at_mm": p, "on_mm": [p]} for p in P.round(3).tolist()]
 
 
 def suspects(log: Path) -> list[int]:
@@ -403,7 +402,7 @@ def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[i
     said = []
     if fix.get("size_mm"):
         size = float(fix["size_mm"])
-        field, grow = g.mesh.field, _near(gmsh, faces, size)
+        field, grow = g.mesh.field, _near(gmsh, faces, size, float(fix["growth"]))
         low = field.add("Min")
         field.setNumbers(low, "FieldsList", [grow, *([int(fix["base_field"])] if fix.get("base_field") else [])])
         field.setAsBackgroundMesh(low)
@@ -423,7 +422,7 @@ def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[i
     return faces
 
 
-def before(gmsh, fixes: Any, rec: dict[str, Any]) -> list[int]:
+def before(gmsh, fixes: Any, rec: dict[str, Any], *, growth: float) -> list[int]:
     """Opus's `remesh` fixes set before a wall that is made afresh (nothing was kept: its step died): the faces' own
     mesher now, their size as fields to add to the wall's. The fields' numbers."""
     out, rows = [], []
@@ -433,21 +432,21 @@ def before(gmsh, fixes: Any, rec: dict[str, Any]) -> list[int]:
         for f in faces if fix.get("mesher") else []:
             gmsh.model.mesh.setAlgorithm(2, f, MESHERS[str(fix["mesher"])])
         if faces and fix.get("size_mm"):
-            out.append(_near(gmsh, faces, float(fix["size_mm"])))
+            out.append(_near(gmsh, faces, float(fix["size_mm"]), growth))
     if rows:
         rec["fixes_before"] = rows
     return out
 
 
-def _near(gmsh, faces: list[int], size: float) -> int:
-    """A size field: `size` on these faces, growing away from them. The wall's smallest cell gives way to it, as an
+def _near(gmsh, faces: list[int], size: float, growth: float) -> int:
+    """A size field: `size` on these faces, growing away from them by `growth` a millimetre (this wall's own). The wall's smallest cell gives way to it, as an
     asked size does everywhere."""
     field = gmsh.model.mesh.field
     gmsh.option.setNumber("Mesh.MeshSizeMin", min(size, gmsh.option.getNumber("Mesh.MeshSizeMin")))
     near = field.add("Distance")
     field.setNumbers(near, "SurfacesList", faces)
     grow = field.add("MathEval")
-    field.setString(grow, "F", f"{size!r} + {GROWTH} * F{near}")
+    field.setString(grow, "F", f"{size!r} + {growth!r} * F{near}")
     return int(grow)
 
 

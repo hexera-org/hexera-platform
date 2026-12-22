@@ -334,11 +334,16 @@ class Sizer:
 
     # -- the commands --------------------------------------------------------------------------------------------
     def run(self, controls: list[dict[str, Any]]) -> int | None:
+        # (the whole part's, then a part's, then a face's: a place's own stands whichever was set last - 22 Dec, a base
+        # size set after a part's own took that part with it)
+        widest = {"all": 0, "part": 1}
+        controls = sorted(controls, key=lambda c: min((widest.get(_ref_kind(r)[0], 2) for r in c.get("where") or ["all"]),
+                                                      default=0))
         for c in controls:
             if c.get("op") == "growth":
                 self.growth = float(c["rate"])
                 self._done(c, True, f"sizes grow {self.growth:g}x per element away from a finer place")
-        # part sizes first (later commands on the same part win), so every other size knows what is under it
+        # part sizes first, so every other size knows what is under it
         for c in controls:
             if c.get("op") != "size":
                 continue
@@ -357,7 +362,11 @@ class Sizer:
                 spec = self._ramp_spec(c)
                 if spec:
                     self.ramps.append(spec)
+        # (whether each face is refined by itself, and to how many elements round a circle and through its wall: a place
+        # named on its own has its own, 22 Dec - one hole at 48 took every hole on the part with it)
         face_auto = dict.fromkeys(self.face, True)
+        self.turns: dict[int, float] = dict.fromkeys(self.face, float(self.ppc))
+        self.walls: dict[int, float] = dict.fromkeys(self.face, float(self.through))
         level_scale = 1.0
         for c in controls:
             op = c.get("op")
@@ -369,10 +378,6 @@ class Sizer:
                 self._expression(c)
             elif op == "auto_refinement":
                 on = bool(c.get("on"))
-                if c.get("points_per_circle"):
-                    self.ppc = float(c["points_per_circle"])
-                if c.get("elements_through_thickness"):
-                    self.through = float(c["elements_through_thickness"])
                 if c.get("level_scale"):
                     level_scale = float(c["level_scale"])
                 touched = 0
@@ -382,6 +387,8 @@ class Sizer:
                              else [v] if kind == "face" else [])
                     for s in faces:
                         face_auto[s] = on
+                        self.turns[s] = float(c.get("points_per_circle") or self.turns[s])
+                        self.walls[s] = float(c.get("elements_through_thickness") or self.walls[s])
                         touched += 1
                         if on and kind == "face":
                             self.auto_said_on.add(s)
@@ -393,7 +400,8 @@ class Sizer:
             # A MESH FAMILY'S LEVEL (application/version_service, 19 Dec lab plate: the coarse level took 2.5 mm on its
             # 5 mm faces from "half the wall" while the medium took none, and came out with more cells than the
             # medium): the automatic sizes step with the level, as every size the family sets does
-            self.ppc, self.through = self.ppc / level_scale, self.through / level_scale
+            self.turns = {s: n / level_scale for s, n in self.turns.items()}
+            self.walls = {s: n / level_scale for s, n in self.walls.items()}
         auto_fields = self._automatic(face_auto)
         return self._combine(auto_fields)
 
@@ -597,9 +605,9 @@ class Sizer:
             under = self._owner_base(faces=[s])
             want = []
             if f.get("radius_mm") and f.get("kind") != "Plane":
-                want.append(2 * math.pi * float(f["radius_mm"]) / self.ppc)
+                want.append(2 * math.pi * float(f["radius_mm"]) / self.turns[s])
             if f.get("thickness_mm"):
-                want.append(float(f["thickness_mm"]) / self.through)
+                want.append(float(f["thickness_mm"]) / self.walls[s])
             if not want:
                 continue
             size = max(min(want), under * AUTO_FLOOR_SHARE)
@@ -610,8 +618,8 @@ class Sizer:
                 self.ramp_owned.setdefault(owned[0]["id"], []).append(f"F{s}")
                 continue
             groups.setdefault((size, under), []).append(s)
-            self.auto_rows.append({"face": f"F{s}", "size_mm": round(size, 4)})
-        for (size, under), faces in groups.items():
+        for (size, under), faces in like_sizes(groups).items():
+            self.auto_rows += [{"face": f"F{s}", "size_mm": round(size, 4)} for s in faces]
             d = self.f.add("Distance")
             self.f.setNumbers(d, "SurfacesList", faces)
             d = self._sampled(d, faces, [], size)
@@ -654,16 +662,20 @@ class Sizer:
                 pass
             base_fields.append(const)
         # bonded parts blend at the faces they share: the finer part's size grows into the coarser one
+        # (one field for every shared face that blends the same two sizes: the least of their distances is what the least
+        # of their sizes was taken from; each field is asked at every point gmsh sizes)
+        blends: dict[tuple[float, float], list[int]] = {}
         for v in self.vols:
             for s in self.part_faces.get(v, []):
                 others = [int(p[1:]) for p in self.face[s]["parts"] if int(p[1:]) != v]
                 for o in others:
                     if v in self.base and o in self.base and self.base[o][0] < self.base[v][0]:
-                        d = self.f.add("Distance")
-                        self.f.setNumbers(d, "SurfacesList", [s])
-                        self.f.setNumber(d, "Sampling", self._sampling(2, [s], self.base[o][0]))
-                        base_fields.append(self._threshold(d, self.base[o][0], self.base[v][0], 0.0,
-                                                           self._grow(self.base[o][0], self.base[v][0]), True))
+                        blends.setdefault((self.base[o][0], self.base[v][0]), []).append(s)
+        for (fine, coarse), faces in blends.items():
+            d = self.f.add("Distance")
+            self.f.setNumbers(d, "SurfacesList", faces)
+            d = self._sampled(d, faces, [], fine)
+            base_fields.append(self._threshold(d, fine, coarse, 0.0, self._grow(fine, coarse), True))
         if not base_fields and not self.finer and not auto_fields and not self.coarser:
             return None
         base = None
@@ -684,6 +696,36 @@ class Sizer:
         return top
 
 
+#: automatic sizes this close to each other (the largest over the smallest) are one size
+LIKE_SIZES = 1.04
+
+
+def like_sizes(groups: dict[tuple[float, float], list[int]]) -> dict[tuple[float, float], list[int]]:
+    """Faces by (size, the size around them), sizes within LIKE_SIZES of each other brought to their mean by face count:
+    no face moves more than 4%, up as often as down, and the count stays (22 Dec: a turned part's walls of nearly one
+    thickness made 22 fields, each asked at every point of its curves, faces and volume). A size with no neighbour is
+    kept exactly."""
+    out: dict[tuple[float, float], list[int]] = {}
+    near: list[tuple[float, list[int]]] = []
+
+    def close(under: float) -> None:
+        if len(near) == 1:
+            size = near[0][0]
+        else:
+            size = math.exp(sum(math.log(s) * len(f) for s, f in near) / sum(len(f) for _s, f in near))
+        out[(size, under)] = [x for _s, f in near for x in f]
+        near.clear()
+    last = None
+    for size, under in sorted(groups, key=lambda k: (k[1], k[0])):
+        if near and (under != last or size > LIKE_SIZES * near[0][0]):
+            close(last)
+        near.append((size, groups[(size, under)]))
+        last = under
+    if near:
+        close(last)
+    return out
+
+
 #: the size field the mesh reads now (gmsh sets it and cannot say it): a later step that asks for finer sizes at a few
 #: spots puts them under it (engineer/surface_cross)
 _BACKGROUND: list[int | None] = [None]
@@ -698,7 +740,15 @@ def background_now() -> int | None:
     return _BACKGROUND[0]
 
 
+#: how exactly gmsh sums the size field along a curve to space its nodes, in elements. At its own 1e-9 the edge step grew
+#: with the elements on the edges times the size fields: 79 s of 138 s of a turned part's build, and over 45 minutes of an
+#: 8.8-million-element box's (22 Dec; 110 s at 1e-5, 26 s here). A thousandth of an element is far closer than any mesh is
+#: to its sizes: 30 parts kept their counts, shapes and volumes
+CURVE_PRECISION = 1e-3
+
+
 def set_background(gmsh, field: int | None) -> None:
+    gmsh.option.setNumber("Mesh.LcIntegrationPrecision", CURVE_PRECISION)
     gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromPoints", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)

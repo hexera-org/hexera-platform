@@ -105,7 +105,8 @@ def run_guarded(args, *, timeout=None, stall_s: float | None = None, progress_pa
     watched too: its output goes to scratch files the watch reads growing and comes back as a
     captured run's would (_captured_watched). `watch`, on a watched run, is asked at every look; a
     reason it returns stops the run there (StoppedByWatch) - a deterministic stop the caller decides
-    from the run's own output, e.g. a mesh headed far past its cell budget."""
+    from the run's own output, e.g. a mesh headed far past its cell budget. A run of a job that was
+    cancelled or handed on is not started, and a watched one is stopped (JobGivenUp)."""
     if kwargs.pop("capture_output", False):
         if stall_s:
             return _captured_watched(args, timeout=timeout, stall_s=float(stall_s),
@@ -114,6 +115,11 @@ def run_guarded(args, *, timeout=None, stall_s: float | None = None, progress_pa
         kwargs["stdout"] = subprocess.PIPE
         kwargs["stderr"] = subprocess.PIPE
     kwargs.setdefault("start_new_session", True)   # setsid: child leads its own group
+    from meshpipeline.contracts.execution_guard import JobGivenUp
+    from meshpipeline.contracts.mesh_execution import abandonment_reason
+    gone = abandonment_reason()
+    if gone:
+        raise JobGivenUp(command_identity(args), gone)     # (nothing more is started for this job)
     proc = subprocess.Popen(args, **kwargs)
     if stall_s and kwargs.get("stdout") is not subprocess.PIPE:
         return _wait_watched(proc, timeout=timeout, stall_s=float(stall_s),
@@ -219,6 +225,8 @@ def _wait_watched(proc, *, timeout, stall_s: float, progress_paths, poll_s: floa
     import time as _time
 
     from meshpipeline.contracts import progress_clock
+    from meshpipeline.contracts.execution_guard import JobGivenUp
+    from meshpipeline.contracts.mesh_execution import abandonment_reason
     t0 = last = _time.monotonic()
     # SIGNS OF LIFE (sandbox/liveness - the FEA watch's rule, the same for CFD): its output moving, its
     # process tree burning CPU, or its memory changing. A mesher computing quietly is not stalled.
@@ -235,6 +243,11 @@ def _wait_watched(proc, *, timeout, stall_s: float, progress_paths, poll_s: floa
         if alive.poll() is not None:
             last = now
             progress_clock.touch()
+        gone = abandonment_reason()
+        if gone:
+            _kill_process_group(proc)
+            proc.wait()
+            raise JobGivenUp(command_identity(proc.args), gone)
         if watch is not None:
             reason = watch()
             if reason:

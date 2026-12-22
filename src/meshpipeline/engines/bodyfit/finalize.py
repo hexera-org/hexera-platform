@@ -178,6 +178,7 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     # (engines/layer_census.py), so its manifest reports coverage the way snappy's does
     # (the native step counts them where the mesh was built; counted against another target - a
     # payload without the request - they are counted again here, against the user's)
+    from meshpipeline.engines.layer_census import SPREAD
     try:
         _again = (q.get("layer_coverage_source") in ("census", "unmeasured")
                   and q.get("layers_requested") != requested_layers_for(ws)[0])
@@ -189,8 +190,9 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
                        "layer_first_planned_m", "layer_area_at_plan_pct", "layer_coverage_at_plan_pct",
                        "layer_first_cell_m", "layer_first_vs_plan", "layer_area_first_at_plan_pct",
                        "layer_area_under_jump_pct", "layer_next_over_first", "layer_census_detail",
-                       "layer_figures", "layer_area_full_at_plan_pct", "layer_first_layer_m",
-                       "layer_first_layer_p10_m", "layer_first_layer_p90_m", "layer_first_layer_area_pct"):
+                       "layer_figures", "layer_area_full_at_plan_pct",
+                       "layer_first_layer_area_pct",
+                       *(n + k for n in ("layer_first_layer", "layer_stack") for _s, k in SPREAD)):
                 q.pop(_k, None)
             q.update(census_quality(ws, intake_patches))
     except Exception:

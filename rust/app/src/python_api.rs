@@ -238,9 +238,92 @@ pub async fn cors_like_starlette(
     res
 }
 
-/// `GZipMiddleware(minimum_size=8192)` (`api/app.py`) for the responses answered here: a body of at
-/// least 8192 bytes gets `Vary: Accept-Encoding`, and is gzipped (level 9) when the request accepts
-/// gzip. Proxied responses pass untouched.
+/// `api/middleware/pieces.PIECE`: how much of a body goes at once; a longer body leaves in pieces, with no
+/// Content-Length (`InPieces`: the hosted front end refuses a reply over its own size only when it states its length).
+pub const PIECE: usize = 1024 * 1024;
+
+/// A reply `pieces.in_pieces` makes: a StreamingResponse (no Content-Length; `GZipMiddleware` sees a streaming body).
+#[derive(Clone, Copy)]
+pub struct Streamed;
+
+/// A body sent with no Content-Length, `PIECE` at a time.
+pub fn in_pieces_body(bytes: Vec<u8>) -> axum::body::Body {
+    let pieces: Vec<Result<axum::body::Bytes, std::io::Error>> = bytes
+        .chunks(PIECE)
+        .map(|c| Ok(axum::body::Bytes::copy_from_slice(c)))
+        .collect();
+    axum::body::Body::from_stream(futures_util::stream::iter(pieces))
+}
+
+/// `pieces.in_pieces(request, chunks, media_type=..., headers=...)`: one reply of any length, `Vary: Accept-Encoding`,
+/// gzipped at level 1 for a caller that takes gzip, sent as a stream.
+pub fn in_pieces(
+    accepts_gzip: bool,
+    body: Vec<u8>,
+    media_type: &'static str,
+    headers: &[(header::HeaderName, String)],
+) -> Response {
+    let (body, gzipped) = if accepts_gzip {
+        match zlib_gzip(&body) {
+            Ok(z) => (z, true),
+            Err(_) => (body, false),
+        }
+    } else {
+        (body, false)
+    };
+    let mut res = (StatusCode::OK, in_pieces_body(body)).into_response();
+    let h = res.headers_mut();
+    h.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+    for (name, value) in headers {
+        if let Ok(v) = HeaderValue::from_str(value) {
+            h.insert(name.clone(), v);
+        }
+    }
+    if gzipped {
+        h.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    }
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(media_type));
+    res.extensions_mut().insert(AnsweredHere);
+    res.extensions_mut().insert(Streamed);
+    with_security_headers(res)
+}
+
+/// `pieces._packed`: `zlib.compressobj(LEVEL, zlib.DEFLATED, 31)` over the body, then its flush - zlib's own gzip
+/// wrapper (its header, mtime 0), through the same library Python's `zlib` is.
+fn zlib_gzip(body: &[u8]) -> Result<Vec<u8>, String> {
+    let mut z = flate2::Compress::new_gzip(flate2::Compression::new(1), 15);
+    let mut out = Vec::with_capacity(body.len() / 2 + 64);
+    let mut input = body;
+    loop {
+        out.reserve(64 * 1024);
+        let (before_in, before_out) = (z.total_in(), z.total_out());
+        let status = z
+            .compress_vec(input, &mut out, flate2::FlushCompress::Finish)
+            .map_err(|e| e.to_string())?;
+        #[expect(clippy::cast_possible_truncation, reason = "bytes taken from this call's own input")]
+        let taken = (z.total_in() - before_in) as usize;
+        input = &input[taken..];
+        if status == flate2::Status::StreamEnd {
+            return Ok(out);
+        }
+        if z.total_out() == before_out && taken == 0 && out.capacity() > out.len() {
+            return Err("zlib made no progress".into());
+        }
+    }
+}
+
+/// Whether the request takes gzip (`"gzip" in Accept-Encoding`, as Starlette asks).
+pub fn accepts_gzip(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.contains("gzip"))
+}
+
+/// `InPieces` then `GZipMiddleware(minimum_size=8192, compresslevel=1)` (`api/app.py`) for the responses answered here:
+/// a body of at least 8192 bytes gets `Vary: Accept-Encoding` and is gzipped when the request accepts gzip; a body over
+/// `PIECE` (or a streamed reply) leaves in pieces, with no Content-Length; a streamed reply already encoded passes as it
+/// is. Proxied responses pass untouched.
 pub async fn gzip_like_starlette(
     req: axum::extract::Request,
     next: axum::middleware::Next,
@@ -256,11 +339,23 @@ pub async fn gzip_like_starlette(
     {
         return res;
     }
+    let streamed = res.extensions().get::<Streamed>().is_some();
     let (mut parts, body) = res.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    if bytes.len() < 8192 {
+    // (InPieces, inside the gzip: a body longer than one piece is a streaming body to it, whatever its size)
+    let in_pieces = streamed || bytes.len() > PIECE;
+    let sent = |b: Vec<u8>, parts: axum::http::response::Parts| {
+        if in_pieces {
+            let mut parts = parts;
+            parts.headers.remove(header::CONTENT_LENGTH);
+            Response::from_parts(parts, in_pieces_body(b))
+        } else {
+            Response::from_parts(parts, axum::body::Body::from(b))
+        }
+    };
+    if bytes.len() < 8192 && !in_pieces {
         return Response::from_parts(parts, axum::body::Body::from(bytes));
     }
     let vary = parts
@@ -276,21 +371,21 @@ pub async fn gzip_like_starlette(
         parts.headers.insert(header::VARY, v);
     }
     if !accepts_gzip {
-        return Response::from_parts(parts, axum::body::Body::from(bytes));
+        return sent(bytes.to_vec(), parts);
     }
     use std::io::Write as _;
-    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::new(9));
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::new(1));
     match encoder.write_all(&bytes).and_then(|()| encoder.finish()) {
         Ok(z) => {
             parts
                 .headers
                 .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
-            if let Ok(v) = HeaderValue::from_str(&z.len().to_string()) {
+            if !in_pieces && let Ok(v) = HeaderValue::from_str(&z.len().to_string()) {
                 parts.headers.insert(header::CONTENT_LENGTH, v);
             }
-            Response::from_parts(parts, axum::body::Body::from(z))
+            sent(z, parts)
         }
-        Err(_) => Response::from_parts(parts, axum::body::Body::from(bytes)),
+        Err(_) => sent(bytes.to_vec(), parts),
     }
 }
 

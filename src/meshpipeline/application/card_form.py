@@ -41,6 +41,7 @@ import time
 import uuid
 from typing import Any
 
+from meshpipeline.application import card_details as DETAILS
 from meshpipeline.application.card_form_edit import (  # noqa: F401 - moved there; every caller reads them here
     _FLOWS,
     _OP_WORDS,
@@ -54,6 +55,7 @@ from meshpipeline.application.card_form_edit import (  # noqa: F401 - moved ther
     KEPT,
     LIMITS,
     MAX_OPS,
+    NOT_USED_NOW,
     ONE_SIZE,
     OPS,
     SETTINGS,
@@ -64,6 +66,7 @@ from meshpipeline.application.card_form_edit import (  # noqa: F401 - moved ther
     _add_limit,
     _add_local,
     _base,
+    _changed,
     _check_op,
     _choice,
     _choice_label,
@@ -87,15 +90,18 @@ from meshpipeline.application.card_form_edit import (  # noqa: F401 - moved ther
     _limit_spec,
     _mesher,
     _not_used,
+    _nth,
     _num,
     _op_row_id,
     _outputs,
     _places,
+    _remove_detail,
     _remove_limit,
     _remove_local,
     _row_of,
     _said_value,
     _set,
+    _set_detail,
     _set_numbers,
     _setting,
     _src,
@@ -110,6 +116,7 @@ from meshpipeline.application.card_form_edit import (  # noqa: F401 - moved ther
     effective,
     family_form,
     finish,
+    options,
     page_form,
     place_words,
     plan_form,
@@ -117,6 +124,7 @@ from meshpipeline.application.card_form_edit import (  # noqa: F401 - moved ther
     plan_line_off,
     setting_id,
     study_form,
+    with_commands,
     with_live,
 )
 from meshpipeline.application.card_form_save import (  # noqa: F401 - LOG, MAX_LOG imported back for callers
@@ -210,6 +218,15 @@ def _remove(s: dict[str, Any], op: str, where: Any) -> None:
         c.get("op") == op and (where is None or _where_key(c.get("where")) == _where_key(where)))]
 
 
+def mesher_now(session_id: str, s: dict[str, Any]) -> str:
+    """THE MESHER ON THE CARD: the last one saved on it that this record has not taken yet, else the record's own. A run
+    picks its route by it, before its session can take the Saves (engines/cfd_engineer.card_engine)."""
+    have = s.get("card_changes") or {}
+    saved = [op.get("value") for c in (_log(str(session_id)) if session_id else []) if c["id"] not in have
+             for op in c.get("ops") or [] if op.get("op") == "set" and op.get("key") == "mesher"]
+    return str((saved[-1] if saved else s.get("engine")) or "")
+
+
 def _engine(session: Any, name: str) -> str:
     """The mesher set on the card: "" when taken, else why not."""
     from meshpipeline.engineer import catalog as CAT
@@ -220,11 +237,29 @@ def _engine(session: Any, name: str) -> str:
     return ""
 
 
+def _swap(session: Any, gone: list[Any], come: list[dict[str, Any]]) -> str:
+    """The commands of one line changed in the record: "" when taken, else why not, with the record as it was."""
+    s, was = session.s, list(session.s.get("controls") or [])
+    s["controls"] = [c for c in was if not any(c is g for g in gone)]
+    for c in come:
+        got = session._add(c)
+        if isinstance(got, dict) and got.get("refused"):
+            s["controls"] = was
+            why = got["refused"]
+            return "; ".join(why) if isinstance(why, list) else str(why)
+    return ""
+
+
 def _renamed(op: dict[str, Any], renamed: dict[str, str] | None) -> dict[str, Any]:
     """The op with the places the part's new reading renamed (engines/fea_engineer: REC.match_ids)."""
-    if not renamed or not isinstance(op.get("where"), list):
+    if not renamed:
         return op
-    return {**op, "where": [renamed.get(w, w) if isinstance(w, str) else w for w in op["where"]]}
+
+    def now(v: Any) -> Any:
+        return renamed.get(v, v) if isinstance(v, str) else [now(x) for x in v] if isinstance(v, list) else v
+    of = op.get("of")
+    return {**op, **({"where": now(op["where"])} if isinstance(op.get("where"), list) else {}), **({"of": {
+        k: now(v) if k in DETAILS.PLACES else v for k, v in of.items()}} if isinstance(of, dict) else {})}
 
 
 def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None, for_next_turn: bool = True) -> list[str]:
@@ -261,6 +296,9 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
                         elif act == "remove":
                             _remove(s, *arg)
                             have[ch["id"]]["set"].append(f"removed {arg[0]}")
+                        elif act == "change":
+                            why = _swap(session, *arg)
+                            have[ch["id"]]["refused" if why else "set"].append(f"{(op.get('of') or {}).get('op')}{why and ': ' + why}")
                         else:
                             got = session._add(arg)
                             if isinstance(got, dict) and got.get("refused"):
@@ -275,6 +313,8 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
                 logger.warning("card form: change %s was not taken - session=%s", ch["id"], session_id, exc_info=True)
                 continue
             got = have[ch["id"]]
+            if any(map(DETAILS.in_words, ch.get("ops") or [])):
+                s["card_plan_since"] = [*(s.get("card_plan_since") or []), *map(str, ch.get("said") or [])]
             out.append(_told(ch, str(ch.get("title") or ""), got))
             logger.info("card form: change %s taken into the record (%s) - session=%s", ch["id"], got, session_id)
     finally:
@@ -285,5 +325,5 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
 
 
 __all__ = ["ABOVE", "ABOVE_AND_BELOW", "BASE", "COUNT", "EditError", "LIMITS", "LOG", "OPS", "RowErrors", "SAID", "SETTINGS", "actions", "changes",
-           "edit_form", "effective", "family_form", "finish", "next_turn_words", "page_form", "place_words", "plan_form", "plan_line",
-           "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_live"]
+           "edit_form", "effective", "family_form", "finish", "mesher_now", "next_turn_words", "options", "page_form", "place_words", "plan_form", "plan_line",
+           "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_commands", "with_live"]

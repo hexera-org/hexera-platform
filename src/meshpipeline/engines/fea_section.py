@@ -16,7 +16,9 @@
     float32 values  (T,) per measure in header "metrics", in the heatmap's own figures (not turned over)
 
 The header: {"version", "n_points", "n_tets", "metrics": [keys], "patches": [names]}. About 70 bytes a tetrahedron
-before gzip (a 405,213-element propeller: ~28 MB raw, read once, the first time Section is turned on).
+before gzip (a 405,213-element propeller: ~28 MB raw, read once, the first time Section is turned on). A mesh of any
+size has one: in Chrome a 4.1 M-element solid's opened in 5 s with 0.6 GB in the page, a 14 M-element one's in 17 s with
+1.9 GB (22 Dec); a browser without the room for it says so and cuts the surface.
 """
 from __future__ import annotations
 
@@ -36,8 +38,6 @@ SECTION_FILE = "viewer_section.bin.gz"
 SECTION_LOGICAL_KEY = "viewer_section"
 MAGIC = b"HXSV"
 VERSION = 1
-#: past this many tetrahedra the view keeps the surface clip (about 140 MB raw: more than a browser tab should read)
-MAX_SECTION_TETS = 2_000_000
 #: a tetrahedron's faces, face f opposite corner f (the viewer's own table, apps/console/public/static/js/viewer/section_volume.js)
 FACES = ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))
 
@@ -50,16 +50,21 @@ def _corner_tets(tets: Sequence[np.ndarray] | np.ndarray) -> np.ndarray:
 
 
 def _face_keys(rows: np.ndarray, n: int) -> np.ndarray:
-    """One int64 per triangle of point indices, the same whatever the corner order (n points: n**3 < 2**63)."""
+    """One int64 per triangle of point indices (of `n` points), the same whatever the corner order."""
     s = np.sort(rows, axis=1).astype(np.int64)
-    return (s[:, 0] * n + s[:, 1]) * n + s[:, 2]
+    first = s[:, 0] * n + s[:, 1]
+    if n ** 3 >= 2 ** 63:                                       # too many points for all three in one number: the first
+        first = np.unique(first, return_inverse=True)[1].reshape(-1)       # two by their place among the pairs there are
+    return first * n + s[:, 2]
 
 
 def neighbours(tets: np.ndarray, n_points: int, patches: Sequence[tuple[str, Sequence]] = ()) -> np.ndarray:
     """(T, 4) int32: the tetrahedron across each face, or -2 - k for a skin face on drawn patch k, -1 for one on none."""
     T = len(tets)
+    drawn = [np.asarray([p for p in polys if len(p) == 3], dtype=np.int64).reshape(-1, 3) for _name, polys in patches]
     faces = tets[:, FACES].reshape(-1, 3)                       # (4T, 3), face f of tet t at 4t + f
-    keys = _face_keys(faces, n_points)
+    every = _face_keys(np.concatenate([faces, *drawn]), n_points)
+    keys, of_drawn = every[:4 * T], np.split(every[4 * T:], np.cumsum([len(d) for d in drawn])[:-1]) if drawn else []
     order = np.argsort(keys, kind="stable")
     k = keys[order]
     nbr = np.full(4 * T, -1, dtype=np.int64)
@@ -68,15 +73,13 @@ def neighbours(tets: np.ndarray, n_points: int, patches: Sequence[tuple[str, Seq
     nbr[a] = b // 4
     nbr[b] = a // 4
     skin = np.flatnonzero(nbr < 0)
-    if len(skin) and patches:
+    if len(skin):
         skin_keys = keys[skin]
         so = np.argsort(skin_keys)
         sk = skin_keys[so]
-        for i, (_name, polys) in enumerate(patches):
-            tri = np.asarray([p for p in polys if len(p) == 3], dtype=np.int64).reshape(-1, 3)
-            if not len(tri):
+        for i, pk in enumerate(of_drawn):
+            if not len(pk):
                 continue
-            pk = _face_keys(tri, n_points)
             at = np.searchsorted(sk, pk)
             ok = at < len(sk)
             ok[ok] = sk[at[ok]] == pk[ok]
@@ -86,17 +89,14 @@ def neighbours(tets: np.ndarray, n_points: int, patches: Sequence[tuple[str, Seq
 
 def pack(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Sequence[tuple[str, Sequence]] = (),
          values: Mapping[str, np.ndarray] | None = None) -> bytes | None:
-    """The section file's bytes (gzipped) for a tetrahedral solid, or None when there is none to show (no tetrahedra, or
-    more than MAX_SECTION_TETS). `points` the mesh's points, `tets` its tetrahedra (corners first: a second-order block
+    """The section file's bytes (gzipped) for a tetrahedral solid, or None when it has no tetrahedra. `points` the mesh's points, `tets` its tetrahedra (corners first: a second-order block
     is drawn by its corners), `patches` the drawn surface [(name, triangles as point indices)], `values` each measure's
     figure per tetrahedron in the order of `tets`."""
     T0 = _corner_tets(tets)
-    if not len(T0) or len(T0) > MAX_SECTION_TETS:
+    if not len(T0):
         return None
     P0 = np.asarray(points, dtype=np.float64)
     used = np.unique(T0)
-    if len(used) >= 2_000_000:
-        return None                                             # the int64 face key would overflow
     remap = np.full(len(P0), -1, dtype=np.int64)
     remap[used] = np.arange(len(used))
     tet = remap[T0]
@@ -116,7 +116,8 @@ def pack(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Sequence[tupl
              np.ascontiguousarray(tet, dtype="<u4").tobytes(),
              np.ascontiguousarray(nbr, dtype="<i4").tobytes()]
     parts += [np.ascontiguousarray(np.asarray(values[k], dtype=np.float64), dtype="<f4").tobytes() for k in keys]
-    return gzip.compress(b"".join(parts), compresslevel=6, mtime=0)
+    # (the quickest level: the numbers pack no smaller at a slower one - 4.1 M elements, 140.9 MB in 4.6 s, 140.4 in 11.3)
+    return gzip.compress(b"".join(parts), compresslevel=1, mtime=0)
 
 
 def write(workspace, mesh: Mapping | None, values: Mapping[str, np.ndarray] | None = None) -> bool:
@@ -140,5 +141,5 @@ def write(workspace, mesh: Mapping | None, values: Mapping[str, np.ndarray] | No
         return False
 
 
-__all__ = ["FACES", "MAX_SECTION_TETS", "SECTION_FILE", "SECTION_LOGICAL_KEY", "neighbours", "pack",
+__all__ = ["FACES", "SECTION_FILE", "SECTION_LOGICAL_KEY", "neighbours", "pack",
            "write"]

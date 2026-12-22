@@ -480,7 +480,7 @@ const OWNERS_READ_HERE: bool = true;
 
 /// Whether the card is drawn here (main #650-#652 followed: the plan record's analysis, the part each revision holds,
 /// the live rows and `due`, the "missed" and "lacks" facts; a Save of the part's own rows is Python's).
-pub(super) const CARD_READ_HERE: bool = true;
+pub(super) const CARD_READ_HERE: bool = false;
 
 /// `plan_record.analysis(plan_record.read(sid))`: what the plan record says the part is meshed for - its "analysis"
 /// when it is one of the four, else its older "flow" (external, internal) as the analysis - "" when none is kept or

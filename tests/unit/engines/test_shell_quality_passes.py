@@ -718,3 +718,62 @@ def test_a_mesh_carrying_held_kinds_is_still_meshed_again():
     assert rec is not None and rec["remeshed"] == 1
     assert "mesh_data_not_carried" not in (rec.get("refused_patch") or {})
     assert len(got.held_kind) == len(got.xyz)
+
+
+def _rough(n: int = 32, h: float = 10.0) -> ShellMesh:
+    """A plate of quads and of triangle pairs, its nodes pushed about: hundreds of elements past the limits, near and far
+    from one another."""
+    rng = np.random.default_rng(7)
+    m = _grid(n, h)
+    inside = [j * (n + 1) + i for j in range(1, n) for i in range(1, n)]
+    m.xyz[inside, :2] += rng.uniform(-0.45, 0.45, (len(inside), 2)) * h * (rng.random(len(inside)) < 0.35)[:, None]
+    cut = np.zeros(len(m.quads), dtype=bool)
+    cut[rng.choice(len(m.quads), len(m.quads) // 3, replace=False)] = True
+    q = m.quads[cut]
+    trias = np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    k = int((~cut).sum()) + len(trias)
+    out = ShellMesh(xyz=m.xyz, quads=m.quads[~cut], trias=trias, wall=np.full(k, 2.0), mid=["Mid_1"] * k,
+                    part=["Part_1"] * k, groups={"Part_1": np.arange(k)})
+    out.face_of = np.zeros(k, dtype=np.int64)  # type: ignore[attr-defined]
+    out.held = np.zeros(len(m.xyz), dtype=bool)  # type: ignore[attr-defined]
+    return out
+
+
+def _sweeper(mesh: ShellMesh) -> tuple:
+    lines = QP.lines_in_force(_applied(mesh), None)
+    sw = QP._Sweep(mesh, mesh.face_of, lines, np.zeros(mesh.n_elements, dtype=bool), None, None, mesh.held)
+    past = [j for j, s in enumerate(QP._summary(QP._measure(mesh, _applied(mesh), None), lines)) if s["past"]]
+    return sw, past
+
+
+def test_a_pass_on_several_cores_is_the_pass_one_element_after_another(monkeypatch):
+    mesh = _rough()
+    monkeypatch.setenv("HEXERA_SHELL_WORKERS", "1")
+    one, past = _sweeper(mesh)
+    one.begin()
+    assert one.sweep(past, None, time.monotonic)
+    # (the elements in the order of the pass, each worked on in the one mesh as it stands)
+    plain, _p = _sweeper(mesh)
+    plain.begin()
+    todo = [e for _start, e in one.marks]
+    D = QP._deviations(plain.X, plain.Q, plain.T, plain.lines)
+    cols = np.array(past)
+    sub = np.where(np.isnan(D[:, cols]), -np.inf, D[:, cols] / plain.scale[cols])
+    sub[sub <= plain.tols[cols] / plain.scale[cols]] = -np.inf
+    for e in todo:
+        plain._improve(e, int(cols[np.argmax(sub[e])]))
+    monkeypatch.setenv("HEXERA_SHELL_WORKERS", "4")
+    many, _p = _sweeper(mesh)
+    many.begin()
+    assert many.sweep(past, None, time.monotonic)
+    groups = many._apart(todo)
+    assert len(todo) > 50 and len(groups) > 4 and sorted(i for g in groups for i in g) == list(range(len(todo)))
+    assert plain.moved > 50 and plain.turned > 0
+    for sw in (one, many):
+        assert np.array_equal(sw.X, plain.X) and np.array_equal(sw.T, plain.T)
+        assert (sw.moved, sw.turned, sw.paired, sw.refused) == (plain.moved, plain.turned, plain.paired, plain.refused)
+        assert {v: sorted(x) for v, x in sw.of.items()} == {v: sorted(x) for v, x in plain.of.items()}
+    assert one.marks == many.marks and [x[:2] for x in one.log] == [x[:2] for x in many.log] == [x[:2] for x in plain.log]
+    # (and every change can still be taken back)
+    many.goto(0)
+    assert np.array_equal(many.X, mesh.xyz) and np.array_equal(many.T, mesh.trias)

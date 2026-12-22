@@ -207,6 +207,8 @@ _OPENING_FIELDS = ("centroid_mm", "normal", "diameter_mm", "inner_diameter_mm", 
 
 class _Opening:
     """An opening as application/geometry_confirmation reads one (its confirm form's row)."""
+    id: int
+    name: str
 
     def __init__(self, **fields: Any):
         self.__dict__.update(fields)
@@ -215,14 +217,14 @@ class _Opening:
         return _Opening(**{**self.__dict__, **update})
 
 
-def _openings(stage: dict[str, Any]) -> list[_Opening]:
+def openings_of(stage: dict[str, Any]) -> list[_Opening]:
     """The openings of a flow through the part that count: each one a role was set for, and every hole that is no opening
     (closed for the run), names kept apart."""
     from meshpipeline.application.geometry_confirmation import distinct_opening_names
     from meshpipeline.engineer.ws_tools.stage_inputs import CLOSED
     rows = []
     for o in stage.get("openings") or []:
-        if not o.get("set") and o.get("role") != CLOSED:
+        if not isinstance(o, dict) or o.get("id") is None or (not o.get("set") and o.get("role") != CLOSED):
             continue
         # (a rectangle keeps its sides alone: its equal-area diameter beside them would make a circle of it)
         sides = o.get("shape") != "circle"
@@ -241,7 +243,7 @@ def patches_of(stage: dict[str, Any]) -> list[dict[str, Any]]:
     from meshpipeline.application.geometry_confirmation import patches_from
     if stage.get("flow") != "internal":
         return []
-    return patches_from(SimpleNamespace(flow="internal", openings=_openings(stage)))
+    return patches_from(SimpleNamespace(flow="internal", openings=openings_of(stage)))
 
 
 def around_of(session_id: str) -> dict[str, Any]:
@@ -288,7 +290,7 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"analysis": to, "input_kind": kind, "patches": patches_of(stage), "record": record}
     if flow == "internal":
         leaks = stage.get("leaks")
-        record.update(openings=[dict(vars(o)) for o in _openings(stage)], seed_point_mm=stage.get("seed_point_mm"))
+        record.update(openings=[dict(vars(o)) for o in openings_of(stage)], seed_point_mm=stage.get("seed_point_mm"))
         if isinstance(leaks, dict) and leaks.get("found"):
             record["close_leaks_mm"] = 0 if leaks.get("off") else _positive(leaks.get("close_up_to_mm")) or 0
     else:
@@ -320,5 +322,5 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
 
 
 __all__ = ["FLOW", "OPENING", "PLAN_OF_OTHER", "REPLAN_KIND", "REPLAN_TEXT", "SET_OPENINGS", "SET_UNIT", "UNIT", "around_of",
-           "UNIT_ALONE", "default_rows", "flow_direction", "is_part", "lacks", "live_rows", "part_of", "part_rows",
+           "UNIT_ALONE", "default_rows", "flow_direction", "is_part", "lacks", "live_rows", "openings_of", "part_of", "part_rows",
            "part_size", "patches_of", "run_of", "set_on_record", "settle_record", "stage_edits", "stage_of"]

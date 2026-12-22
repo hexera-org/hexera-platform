@@ -103,9 +103,14 @@ def reference(scene) -> tuple[np.ndarray, str] | None:
 
 
 def distances(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
-    """Each point's distance to the nearest place on the triangles (m, 3, 3), exact whatever their shapes: a CAD
-    kernel's triangles are long strips beside tiny ones, so the triangle nearest a point is often not among those
-    whose centres are."""
+    """Each point's distance to the nearest place on the triangles (m, 3, 3)."""
+    return nearest(points, tris)[0]
+
+
+def nearest(points: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each point's distance to the nearest place on the triangles (m, 3, 3) and which triangle that is, exact whatever
+    their shapes: a CAD kernel's triangles are long strips beside tiny ones, so the triangle nearest a point is often
+    not among those whose centres are."""
     from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
     from vtkmodules.vtkCommonCore import reference as ref
     from vtkmodules.vtkCommonCore import vtkPoints
@@ -127,11 +132,12 @@ def distances(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
     places, back = np.unique(points, axis=0, return_inverse=True)
     near, cell = [0.0, 0.0, 0.0], vtkGenericCell()
     cid, sub, d2 = ref(0), ref(0), ref(0.0)
-    out = np.empty(len(places))
+    out, which = np.empty(len(places)), np.empty(len(places), np.int64)
     for k, p in enumerate(places.tolist()):
         find.FindClosestPoint(p, near, cell, cid, sub, d2)
-        out[k] = float(d2)
-    return np.sqrt(out)[back.reshape(-1)]
+        out[k], which[k] = float(d2), int(cid)
+    back = back.reshape(-1)
+    return np.sqrt(out)[back], which[back]
 
 
 def _wall(mesh, box: list[float] | None, diag: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

@@ -14,6 +14,7 @@ const ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
   + 'stroke-width="1.3" stroke-linejoin="round"><rect x="1.5" y="5.5" width="4" height="5" rx="1"/>'
   + '<rect x="10.5" y="5.5" width="4" height="5" rx="1"/><path d="M5.5 8h5" stroke-linecap="round"/></svg>';
 
+css("/static/css/ws_tree.css");
 css("/static/css/ws_pipeline.css");
 
 const view = createPipelineView({

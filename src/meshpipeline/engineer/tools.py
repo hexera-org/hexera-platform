@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer.acceptance import MEASURES as _MEASURES
 from meshpipeline.engineer.controls import EXPORTS_BUILT, REWORK_TOOLS, VOLUME_MESHERS
 
@@ -225,8 +226,9 @@ ACT = [
           "elements_through_thickness - each the engine's own default unless set (look_engines: "
           "defaults_when_unset).",
           {"on": {"type": "boolean"}, "where": _PLACES, "points_per_circle": {"type": "integer"},
-           "what": {"type": "array", "description": "which refinement: curvature (curved faces), sharp_edges, "
-                    "thin (thin edges and walls); all three when left out",
+           "what": {"type": "array", "description": "which refinement: curvature (curved faces), sharp_edges (on "
+                    "the hex core they take the wall size you set, a quarter of it with this on), thin (thin edges and "
+                    "walls); all three when left out",
                     "items": {"type": "string", "enum": ["curvature", "sharp_edges", "thin"]}},
            "elements_through_thickness": {"type": "integer"},
            "sources": {"type": "object", "properties": {"points_per_circle": _SOURCE,
@@ -316,7 +318,7 @@ ACT = [
           "again and its new size returned. Never your own guess, and never convert numbers yourself.",
           {"unit": {"type": "string", "enum": ["mm", "cm", "m", "in"]}, "sources": _sources("unit")},
           ["unit", "sources"], {"unit": "in", "sources": {"unit": {"from": "user", "quote": "it's in inches"}}}),
-    _tool("read_cad_again", "FEA on gmsh, ONLY AFTER A BUILD FAILED: read the same CAD file another way, when the "
+    _tool("read_cad_again", "FEA on gmsh, ONLY AFTER A BUILD FAILED, or left inverted elements a rework there did not free: read the same CAD file another way, when the "
           "failure looks like how it was read and no size or mesher setting reaches it (an edge loop that does not "
           "close, a surface the mesher cannot parametrise, parts that break when joined, the same error whatever you "
           "set). scaling: exact (the default) or gmsh (gmsh's own unit scaling). prepare: false meshes the part as "
@@ -328,86 +330,7 @@ ACT = [
            "bond": {"type": "boolean"}, "heal": {"type": "boolean"},
            "why": {"type": "string", "description": "what in the failure points here"}}, ["why"],
           {"prepare": False, "why": "the loop on F130 does not close, and F130 is where short edges were merged"}),
-    _tool("fix_spot", "A BUILD THAT STOPPED AT A SPOT (its failed_at) IS FIXED THERE, each mesher by its own ways; it goes on from there and is not a rebuild. "
-          "FEA ON GMSH: the surface it "
-          "had made is kept; only the spot changes, then call build and the volume is filled. Look at the place first "
-          "(look_picture, highlight its faces). how: fill_apart - these parts are filled on their own and the rest "
-          "together (two parts that only touch along a line or a point: their triangles cross at any size); fill_with - the "
-          "same surface filled by the volume_mesher you name, as it is: one often takes what the other cannot, "
-          "and tiny crossings a finer size did not free; finer - the "
-          "places where the surface crosses itself are meshed finer, up to five rounds, each only there (two faces of "
-          "one part that run closer than the triangles are long); remesh - "
-          "these faces meshed again at size_mm and / or by another mesher (meshadapt takes awkward faces); script - your "
-          "own python for these faces alone: gmsh is open with the part (mm) and its whole surface mesh, FACES are "
-          "empty, CURVES are the ones only they bound (meshed; clear one to make it anew), np is numpy; mesh the faces on "
-          "the CAD, joined to the nodes round them, which stay (generate(2) is run for any you leave empty; for a face "
-          "it refuses, mesh it flat in the face's own parameters in a model of its own and put it back with getValue). It never needs the whole part built "
-          "again, and is not counted as a rebuild. "
-          "CFD HEX CORE: a build that stopped in its layers, its fill or its join goes on from "
-          "there: the wall and the cubes it had made are kept, only the spot changes, then call build. Nothing is tried in "
-          "your place: no layer is left out and no plain tetrahedra are used unless you say so. Look at the place first "
-          "(look_picture, highlight its faces). how: layers - at the places, count layers (0 for none) or height, the "
-          "share of the full stack's height (0 to 1; each place says layers_share_now: ask lower than that), tapered into the layers round them (a tight corner, a slot, two walls "
-          "the stacks meet between); finer_cells - cells of size_mm round the places (the fill or the join pinched "
-          "between the layers and the cubes; the cubes are cut again on the kept wall); fill_with - the whole fill by "
-          "another filler: hxt, delaunay, or tetrahedra (no cubes at all: tell the user). A fill that "
-          "stopped with no place named had a sound surface: the filler itself gave up, so change it; layer_script - your own python sets the "
-          "layer heights: NODES and TRIANGLES are the wall (mm), SPOT the stop with every place in SPOT['at_mm'], "
-          "LAYERS_MM the full stack, WALL_CELL_MM, np numpy; leave HEIGHTS, rows of x, y, z, reach_mm, share of the height "
-          "(0 none). at_mm and reach_mm default to the stop's places and the stack's reach. It is not counted as a rebuild. "
-          "SNAPPY: a build that failed, or came out with invalid cells, stops the same way (failed_at says the stage: "
-          "castellated, snapped or layered) and goes on from the last good stage. how: cells - cells of size_mm there "
-          "(made from the start with them in it); snap - tolerance, iterations, feature_iterations or smoothing, over "
-          "the whole wall; layers - count there (0 for none), the rest as asked; layer_check - the layer stage checks "
-          "every cell, over the whole wall. Where: faces, or where (a box, or a point with a radius_mm); left out, "
-          "within radius_mm of the places it failed at.",
-          {"how": {"type": "string", "enum": ["fill_apart", "fill_with", "finer", "remesh", "script",
-                                              "layers", "finer_cells", "layer_script", "cells", "snap",
-                                              "layer_check"]},
-           "parts": {"type": "array", "items": {"type": "string"}},
-           "volume_mesher": {"type": "string", "enum": ["delaunay", "hxt", "frontal"]},
-           "mesher": {"type": "string", "enum": ["meshadapt", "delaunay", "frontal"]},
-           "faces": {"type": "array", "items": {"type": "string"}},
-           "where": {"type": "array", "items": {"type": "object"}}, "radius_mm": {"type": "number"},
-           "tolerance": {"type": "number"}, "iterations": {"type": "integer"},
-           "feature_iterations": {"type": "integer"}, "smoothing": {"type": "integer"},
-           "at_mm": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
-           "reach_mm": {"type": "number"}, "count": {"type": "integer"}, "height": {"type": "number"},
-           "size_mm": {"type": "number"}, "fill": {"type": "string", "enum": ["hxt", "delaunay", "tetrahedra"]},
-           "code": {"type": "string"},
-           "why": {"type": "string", "description": "what is wrong there and what this does about it"}},
-          ["how", "why"], {"how": "layers", "count": 2, "why": "two stacks meet in the 1 mm slot under F12"}),
-    _tool("fix_wall", "CFD hex core: A BUILD THAT STOPPED AT ITS WALL SURFACE (its failed_at) goes on from there, and "
-          "WHETHER THIS PART IS WRAPPED IS YOURS TO DECIDE: nothing is wrapped unless you say so here. faces: "
-          "the wall_face of its places (W23, exact) or the part's own F faces. Look at the "
-          "place first (look_picture, highlight its faces). how: remesh - its faces meshed again on the kept surface, "
-          "at size_mm and / or by another mesher (meshadapt takes awkward faces), every other face kept (faces still folded or crossing after it lie on "
-          "each other in the CAD itself: repair or wrap then); script - your "
-          "own python for those faces alone on the kept surface (gmsh is open with the part in mm, FACES empty and, "
-          "with the CURVES only they bound, alone visible, np is numpy; the nodes round them stay); repair - the CAD needs "
-          "repair (open rims, holes, loose faces, solids that do not join): the run ends with your words and the card "
-          "comes back with Repair CAD first chosen; wrap - the part is covered in a new closed skin and that is meshed: "
-          "it closes anything, and rounds or seals small detail (failed_at.if_wrapped), size_mm makes it no finer than "
-          "that (one that stopped tells coarser_wrap_mm), so repair or fix the spot when that detail matters, and tell the user that it was wrapped, why, and what was lost. Then build. Not counted "
-          "as a rebuild.",
-          {"how": {"type": "string", "enum": ["remesh", "script", "repair", "wrap"]},
-           "faces": {"type": "array", "items": {"type": "string"}}, "size_mm": {"type": "number"},
-           "mesher": {"type": "string", "enum": ["meshadapt", "delaunay", "frontal"]}, "code": {"type": "string"},
-           "why": {"type": "string", "description": "what is wrong there and why this way; for a wrap, what it costs"}},
-          ["how", "why"], {"how": "remesh", "faces": ["F12"], "mesher": "meshadapt",
-                           "why": "gmsh left this thin fillet empty"}),
-    _tool("write_mesh_script", "FEA on gmsh, THE LAST RESORT, only after a build failed and the settings and "
-          "read_cad_again did not get it through: your own python for this one part, run in place of the build's "
-          "meshing. gmsh is open with the part loaded (millimetres; also at PART, a BREP), np is numpy, CORES the "
-          "cores you have. Set gmsh's options and sizes, mesh in the order you want, and leave a LINEAR volume mesh "
-          "of every part in the model; print() what you want to read back. Your set_* sizes are not applied inside "
-          "it: write them in. You may mesh faces together (gmsh.model.mesh.setCompound) but every part must stay "
-          "where the CAD has it, with its volume. The build then curves it, and checks it as any other. No network, "
-          "no other files. An error comes back as the build's error: fix the script and set it again.",
-          {"code": {"type": "string"}, "why": {"type": "string", "description": "what failed and what this does "
-                                               "differently"}}, ["code", "why"],
-          {"code": "gmsh.option.setNumber('Mesh.MeshSizeMax', 2)\ngmsh.option.setNumber('Mesh.Algorithm', 1)\n"
-                   "gmsh.model.mesh.generate(3)", "why": "both meshers fail on F12; MeshAdapt gets through it"}),
+    _tool(FX.OP, FX.SAYS, FX.PROPERTIES, FX.REQUIRED, FX.EXAMPLE),
     _tool("set_small_features", "FEA on gmsh: CAD features far smaller than the elements there. merge: a face far "
           "narrower than the elements (under half a percent of them) is meshed together with a neighbour and a chain "
           "of tiny edges is meshed through (the CAD is unchanged; its elements are named with the neighbour). size: "
@@ -561,13 +484,25 @@ ACCEPTANCE_LINE = {"type": "object", "required": ["id", "says", "measure"], "pro
     "equals": {"anyOf": [{"type": "number"}, {"type": "string"}], "description": "a count or a word (an engine)"}},
     "description": "the bar is ONE of: target with tolerance_pct (or tolerance_abs); at_most; at_least; equals"}
 
+#: HOW A RUN'S LAST MESSAGE READS (Areen, 22 Dec: "short, what differs from the card first")
+REPORT_HOW = ("A few plain sentences. FIRST what the mesh has otherwise than the card (`delivering`: not_met, its asked rows), each "
+              "with the asked and the built number and why in a few words; then anything else not met; then what was met, with "
+              "its numbers (before -> after on a change). Nothing differs: say first that it is as asked. A count of things not "
+              "met is not_met's own. Leave out how you got there unless it is a reason.")
+#: A NUMBER OPUS WORKED OUT ITSELF HAS ITS ARITHMETIC (live fan, 22 Dec: "8.9 mm", a true sum of five layers, was refused)
+WORKED_OUT = {"type": "array", "description": "a number in the message that no result gave you, worked out from ones that did: "
+              "the number as you write it and its arithmetic in recorded numbers",
+              "items": {"type": "object", "properties": {"number": {"type": "string"}, "how": {
+                  "type": "string", "description": "for example 1.2*(1.2^5-1)/(1.2-1)"}}, "required": ["number", "how"]}}
+
 FLOW = [
     _tool("state_plan", "Before building: the ONE short chat message the user reads now (what you will do, with "
           "numbers; the engine only when the user asked about it or it is not the usual one; no element count: it is "
-          "known after the build) and the acceptance list that becomes the bar. "
+          "known after the build) and the acceptance list that becomes the bar: a line for every number on the card (each "
+          "size, the layer count, the first layer's height ...), so each is measured and none is missed. "
           "The list locks at the first build of this turn.",
           {"message": {"type": "string"},
-           "acceptance": {"type": "array", "items": ACCEPTANCE_LINE}},
+           "acceptance": {"type": "array", "items": ACCEPTANCE_LINE}, "worked_out": WORKED_OUT},
           ["message", "acceptance"],
           {"message": "2.5 mm tetrahedra on the bracket, 0.8 mm round the bolt holes.",
            "acceptance": [{"id": "A1", "says": "0.8 mm round the holes", "kind": "asked",
@@ -600,16 +535,16 @@ FLOW = [
           {"action": "deliver", "how_far_off": "every line met; worst shape 0.31 against 0.2",
            "likely_gain": "none worth a rebuild", "build_time": "42 s", "user_waited": "1 min 10 s",
            "same_fix_failed_before": "no", "why": "the mesh meets the list"}),
-    _tool("report", "Deliver: the ONE short chat message the user reads with the mesh: what was met with "
-          "numbers (before -> after on a change), what was not and the closest thing done instead.",
-          {"message": {"type": "string"}}, ["message"],
-          {"message": "Done: 2.5 mm on the bracket and 0.8 mm at the holes (median 0.79 mm), 196k elements, worst "
-                      "shape 0.31."}),
+    _tool("report", "Deliver: the ONE short chat message the user reads with the mesh. " + REPORT_HOW,
+          {"message": {"type": "string"}, "worked_out": WORKED_OUT}, ["message"],
+          {"message": "The mesh is done, with one thing not as on the card: the first layer came out 0.36 mm, not 1.2 mm, "
+                      "because the wall cells came out at 1.6 mm. The rest is as asked: 5 layers over the whole wall, "
+                      "912,044 cells."}),
     _tool("ask_user", "Only when two readings are equally likely: ask one short question showing both readings "
           "(pictures with highlights help). Ends this turn.",
           {"question": {"type": "string"}, "readings": {"type": "array", "items": {"type": "string"}},
            "highlight": {"type": "array", "items": {"type": "string"}},
-           "proposed_engine": {"type": "string"}}, ["question"],
+           "proposed_engine": {"type": "string"}, "worked_out": WORKED_OUT}, ["question"],
           {"question": "Finer at the fillet or at the large hole?", "readings": ["the fillet", "the large hole"],
            "highlight": ["F7", "F12"]}),
 ]
@@ -633,7 +568,7 @@ REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you
                 "while a run is going, what their message is. fits_plan: it can be done inside the plan they approved (a "
                 "bad spot to look at, how to do what the card already says). changes_plan: it asks for anything the "
                 "approved card did not say (another size, count, mesher, analysis, a feature to change). question: it "
-                "asks for nothing to be built"}},
+                "asks for nothing to be built"}, "worked_out": WORKED_OUT},
               ["message"],
               {"message": "I'll mesh it at 2.5 mm with 0.8 mm round the holes.",
                "plan": "2.5 mm tetrahedra, 0.8 mm at the holes"})
@@ -673,7 +608,11 @@ CHECKER = [_tool("verdict", "Your verdict on each locked line: pass or fail with
                       "what": {"type": "string", "description": "what is broken, in one plain sentence"},
                       "where": {"type": "string", "description": "the face / edge / part ids or coordinates"},
                       "number": {"type": "number", "description": "the measured number that shows it"},
-                      "unit": {"type": "string"}}, "required": ["what", "where", "number"]}},
+                      "unit": {"type": "string"},
+                      "was_asked": {"type": "boolean", "description": "the user, the card or the plan set this (a layer "
+                                    "height, a size, a place) and the mesh has it otherwise"},
+                      "asked": {"type": "string", "description": "then what was set, with its number (\"first layer 1.2 mm\")"}},
+                      "required": ["what", "where", "number", "was_asked"]}},
                   "summary": {"type": "string"}}, ["lines"],
                  {"lines": [{"id": "A1", "pass": True, "measured": 0.79}, {"id": "Q1", "pass": False, "measured": 0.12,
                                                                           "note": "three slivers at E7"}],
@@ -683,9 +622,12 @@ CHECKER = [_tool("verdict", "Your verdict on each locked line: pass or fail with
 CHECKER_REPORT = [_tool("report_verdict", "Whether the report tells the user the truth about the delivered mesh: "
                         "every line your verdict failed, and every catch of the product's check, said plainly with "
                         "its number, and nothing called met, ready or passing that is not. `why`: when it does not, "
-                        "what is missing or untrue, line by line, for the engineer to fix.",
-                        {"honest": {"type": "boolean"}, "why": {"type": "string"}}, ["honest", "why"],
-                        {"honest": False, "why": "Q1 failed (0.12 against 0.2) and the report calls the mesh ready"})]
+                        "what is missing or untrue, line by line, for the engineer to fix. `wrong`: the ids (not_met) of "
+                        "those lines.",
+                        {"honest": {"type": "boolean"}, "why": {"type": "string"},
+                         "wrong": {"type": "array", "items": {"type": "string"}}}, ["honest", "why", "wrong"],
+                        {"honest": False, "why": "Q1 failed (0.12 against 0.2) and the report calls the mesh ready",
+                         "wrong": ["Q1"]})]
 
 
 def names(tools: list[dict[str, Any]]) -> list[str]:

@@ -197,6 +197,25 @@ def _save_open_figures(out_dir: str, saved: list[str], most: int) -> None:
     plt.close("all")
 
 
+def _skin_run(spec: dict, code: str) -> None:
+    """A SCRIPT ON THE TRIANGLES A MESHER READS (engineer/surface_fix): NODES (mm), TRIANGLES, PATCH and SPOT in the
+    room, and PART, the part's own file; what it leaves in the first three is the surface."""
+    import numpy as np
+    with np.load(os.path.join(spec["data_dir"], "skin.npz"), allow_pickle=False) as f:
+        z = {k: f[k] for k in f.files}
+    with open(os.path.join(spec["data_dir"], "spot.json"), encoding="utf-8") as fh:
+        spot = json.load(fh)
+    room = {"__name__": "__main__", "np": np, "NODES": z["P"], "TRIANGLES": z["T"], "PATCH": z["L"],
+            "PATCHES": [str(n) for n in z["names"]], "PART_TO_MM": float(spot.pop("part_to_mm", 1.0)), "SPOT": spot,
+            "PART": next((os.path.join(spec["data_dir"], f) for f in os.listdir(spec["data_dir"]) if f.startswith("part.")), None), "CORES": int(spec.get("cores") or 1)}
+    exec(compile(code, "<opus>", "exec"), room)  # noqa: S102 - the jailed child exists to run it
+    T = np.asarray(room["TRIANGLES"], dtype=np.int64).reshape(-1, 3)
+    L = np.asarray(room["PATCH"], dtype=np.int64).ravel()
+    if len(L) != len(T) and len(z["names"]) == 1:
+        L = np.zeros(len(T), dtype=np.int64)
+    np.savez(os.path.join(spec["out_dir"], "mesh.npz"), P=np.asarray(room["NODES"], dtype=float).reshape(-1, 3), T=T, L=L)
+
+
 def _mesh_run(spec: dict, code: str) -> None:
     """A MESHING SCRIPT: gmsh open on the part (millimetres), the code run over it, and the volume mesh it leaves
     written as plain arrays (engineer/gmsh_script reads them): each entity's place and size, its nodes, its elements."""
@@ -212,13 +231,27 @@ def _mesh_run(spec: dict, code: str) -> None:
     gmsh.model.occ.synchronize()
     if os.path.exists(os.path.join(spec["data_dir"], "surface.npz")):
         return _spot_run(spec, code, gmsh, np, part)
+    dim, own = int(spec.get("dim") or 3), set(gmsh.model.getEntities())
     exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "PART": part,  # noqa: S102 - the jailed child exists to run it
                                            "CORES": int(spec.get("cores") or 1)})
-    if not gmsh.model.mesh.getElements(3)[0]:
-        gmsh.model.mesh.generate(3)
-    if not gmsh.model.mesh.getElements(3)[0]:
-        raise RuntimeError("the script left no volume mesh")
-    ents = gmsh.model.getEntities()
+    if dim == 2:
+        # (a shell: the surfaces the script drew, never the part's own)
+        new = [e for e in gmsh.model.getEntities(2) if e not in own]
+        if not all(gmsh.model.mesh.getElements(*e)[0] for e in new):
+            gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
+            gmsh.model.setVisibility(new, 1, recursive=True)
+            for name in ("MeshOnlyVisible", "MeshOnlyEmpty"):
+                gmsh.option.setNumber(f"Mesh.{name}", 1)
+            gmsh.model.mesh.generate(2)
+        ents = [e for e in gmsh.model.getEntities() if e[0] < 2 or e in new]
+        if not any(gmsh.model.mesh.getElements(*e)[0] for e in new):
+            raise RuntimeError("the script drew no surface of its own, or left none meshed")
+    else:
+        if not gmsh.model.mesh.getElements(3)[0]:
+            gmsh.model.mesh.generate(3)
+        if not gmsh.model.mesh.getElements(3)[0]:
+            raise RuntimeError("the script left no volume mesh")
+        ents = gmsh.model.getEntities()
     place, size, start, tags, xyz, blocks, conn, at = [], [], [0], [], [], [], [], 0
     for i, (d, t) in enumerate(ents):
         if d == 0:
@@ -291,13 +324,22 @@ def _spot_run(spec: dict, code: str, gmsh, np, part: str) -> None:
             conn.append(np.asarray(nodes, dtype=np.int64))
             at += len(nodes)
         if e[0] == 2 and not any(b[0] == i for b in blocks):
-            raise RuntimeError(f"the script left face {to[e]} with no mesh")
+            raise RuntimeError(f"the script left F{e[1]} (here {to[e]}) with no mesh")
     own, conn = np.concatenate(tags), np.concatenate(conn)
     other = np.setdiff1d(conn, own)
     np.savez(os.path.join(spec["out_dir"], "mesh.npz"), entities=np.array(spot, dtype=np.int64),
              node_start=np.array(start, dtype=np.int64), node_tags=own, xyz=np.concatenate(pts),
              blocks=np.array(blocks, dtype=np.int64), conn=conn, other_tags=other,
              other_xyz=np.array([mesh.getNode(int(n))[0] for n in other], dtype=float).reshape(-1, 3))
+
+
+def _own_words() -> str:
+    """The error in hand as the script's writer needs it: from the script's own line on, none of the lines that ran it."""
+    kind, exc, tb = sys.exc_info()
+    first = tb
+    while first is not None and first.tb_frame.f_code.co_filename != "<opus>":
+        first = first.tb_next
+    return "".join(traceback.format_exception(kind, exc, first or tb))[-3000:]
 
 
 def main(argv: list[str]) -> int:
@@ -314,9 +356,9 @@ def main(argv: list[str]) -> int:
     os.chdir(spec["work_dir"])
     if spec.get("mesh"):
         try:
-            _mesh_run(spec, code)
+            (_skin_run if os.path.exists(os.path.join(spec["data_dir"], "skin.npz")) else _mesh_run)(spec, code)
         except BaseException:  # noqa: BLE001 - the script's own error goes back to Opus to fix
-            result["error"] = traceback.format_exc()[-3000:]
+            result["error"] = _own_words()
         with open(os.path.join(spec["work_dir"], "result.json"), "w", encoding="utf-8") as fh:
             json.dump(result, fh)
         return 0
@@ -329,8 +371,7 @@ def main(argv: list[str]) -> int:
         exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "hexera": hexera_data, "hx": hexera_data})  # noqa: S102 - the jailed child exists to run it
         _save_open_figures(spec["out_dir"], result["saved"], int(spec["limits"]["pictures"]))
     except BaseException:  # noqa: BLE001 - the code's own error goes back to Opus to fix
-        tb = traceback.format_exc()
-        result["error"] = tb[-3000:]
+        result["error"] = _own_words()
     with open(os.path.join(spec["work_dir"], "result.json"), "w", encoding="utf-8") as fh:
         json.dump(result, fh)
     return 0

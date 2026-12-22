@@ -525,7 +525,7 @@ def solid_passage_field(ws: Path) -> tuple[np.ndarray, np.ndarray] | None:
         from meshpipeline.engines.radius_field import local_radius
         p0, f0, diag = got
         pts, faces = PA.at_field_spacing(p0, f0, diag)
-        r = local_radius(pts, faces, None, diag * 1e-5, diag / 2.0, oriented=True, read_sharp_edges=True)
+        r = local_radius(pts, faces, None, diag * 1e-5, diag / 2.0, oriented=True, read_sharp_edges=True, own_passage=True)
         return pts, np.asarray(r, float)
     except Exception:  # noqa: BLE001 - the staged field alone, as before
         logger.debug("bodyfit internal: the fluid solid's passage field was not read", exc_info=True)
@@ -745,7 +745,7 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
     # the staging's own point in the flow (CFDREQ-58's fluid map, as snappy reads it), not by the port centres
     seed = rec.get("interior_point") if not wrapped and centre_body_openings(rec) else None
     field = staged_passage_field(rec, srcs, "wall", state.get("intake_patches") or [], read_sharp_edges=True,
-                                 fluid_seed=seed)
+                                 fluid_seed=seed, own_passage=True)
     if field is None:
         return None
     pts, faces, radius = field
@@ -822,7 +822,7 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
     if inside_wrap:
         alpha_mm = float((rec.get("inside_wrap") or {}).get("alpha_mm") or 0.0)
         sealed_m = 2.0 * alpha_mm * 1e-3 if alpha_mm > 0.0 else None
-    if cmd.get("sharp") is False:
+    if cmd.get("sharp") is False or float(cmd.get("edge_scale") or 1.0) > 1.0:
         edges = (np.zeros((0, 3)), np.zeros(0))
     across = float(IP.CELLS_ACROSS)   # no command sets it: the measured rule, internal_plan.CELLS_ACROSS
 
@@ -931,9 +931,13 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
     if cmd.get("curvature_points") is not None:
         # the engineer's curvature sizing on the wall (auto_refinement): 0 off, else cells round a full turn
         plan["curvature_points"] = max(int(cmd["curvature_points"]), 0)
-    if cmd.get("cubes"):
-        # INT-tmp22, ASKED BY THE ENGINEER: cubes in the passages with room for them (internal_run.cubes_inside)
-        plan["internal_cubes"] = True
+    if cmd.get("sharp") is False:
+        plan["sharp_edges"] = False
+    if cmd.get("edge_scale"):
+        plan["edge_scale"] = float(cmd["edge_scale"])
+    if cmd.get("cubes") is not None:
+        # INT-tmp22, THE ENGINEER'S CHOICE: hexahedra in the passages with room for them (internal_run.cubes_inside), or none
+        plan["internal_cubes"] = bool(cmd["cubes"])
     if fluid.get("spaces"):
         # INS-53 / LAD-cfd-25: separate spaces, each with its own inlet and outlet - meshed one by one, side by side
         plan["spaces"] = fluid["spaces"]

@@ -82,7 +82,8 @@ a.ws-cr:hover{color:var(--text)}
 #workbench.ws-stacked>.viewer:not([hidden]){flex:1 1 0;min-height:0}
 #workbench.ws-stacked>.ws-pane:not([hidden]){border-top:1px solid var(--border)}
 @media (prefers-reduced-motion:no-preference){
-  #workbench>.ws-pane:not([hidden]){animation:ws-in .16s ease-out}
+  /* (Pipeline, Compare and Plot share the tree on their left: nothing of it moves or fades between them) */
+  #workbench>.ws-pane:not([hidden]):not(:has(>.wpl-win)){animation:ws-in .16s ease-out}
   @keyframes ws-in{from{opacity:0}to{opacity:1}}
 }
 .ws-pane[data-w="builds"] .bl-head{display:none}
@@ -150,7 +151,7 @@ a.ws-cr:hover{color:var(--text)}
 .bl-title{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 .bp-none{margin:4px 0;color:var(--text-faint);font:400 13px/1.4 var(--sans)}
 .bp-list{display:flex;flex-direction:column;min-width:0}
-.bp-row{display:grid;grid-template-columns:16px minmax(52px,auto) minmax(0,1fr) max-content minmax(36px,max-content);align-items:center;
+.bp-row{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr) max-content minmax(36px,max-content);align-items:center;
   column-gap:12px;min-height:30px;padding:0 10px 0 8px;border-radius:6px;font:400 12.5px/1.2 var(--sans);
   color:var(--text-muted)}
 .bp-row:hover{background:var(--hover)}
@@ -165,14 +166,9 @@ a.ws-cr:hover{color:var(--text)}
 .bp-count{color:var(--text-faint);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bp-fold{all:unset;cursor:pointer;color:var(--text-faint);padding:0 3px}
 .bp-fold:hover{color:var(--text)}
-.bp-tries{min-height:22px;display:flex;align-items:center;padding-left:56px;font:400 11.5px/1.2 var(--sans)}
-.bp-try{grid-template-columns:16px minmax(0,1fr)}
+.bp-tries{min-height:22px;display:flex;align-items:center;padding-left:28px;font:400 11.5px/1.2 var(--sans)}
+.bp-try{grid-template-columns:minmax(0,1fr);padding-left:42px}
 .bp-try-name{font-weight:400;color:var(--text-faint);font-size:11.5px}
-.bp-tick{width:13px;height:13px;border-radius:3px;box-shadow:inset 0 0 0 1.3px var(--border-bright);cursor:pointer;position:relative}
-.bp-tick[aria-checked="true"],.bp-tick[aria-checked="mixed"]{background:var(--text-muted);box-shadow:none}
-.bp-tick[aria-checked="true"]::after,.bp-tick[aria-checked="mixed"]::after{content:"";position:absolute;left:4px;top:1.5px;
-  width:3.5px;height:7px;border-right:1.6px solid var(--canvas);border-bottom:1.6px solid var(--canvas);transform:rotate(45deg)}
-.bp-tick:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* the dropdown: the shown build's name, the list under it */
 .bp{position:relative;display:inline-flex;align-items:center;min-width:0}
 .bp-btn{all:unset;cursor:pointer;color:var(--text-muted);font:400 inherit;white-space:nowrap;padding:1px 2px;
@@ -184,7 +180,6 @@ a.ws-cr:hover{color:var(--text)}
   box-shadow:inset 0 0 0 1px var(--border),0 10px 30px rgba(0,0,0,.45)}
 .bp-pop .bp-row{font-size:13px}
 .bh-pick .bp-btn{color:var(--text);border-bottom-color:var(--border)}
-.ws-cmp-pick{font:400 var(--fs-sm)/1.3 var(--sans)}
 
 /* ============================== the viewer: a package's own colour key ============================== */
 .viewer .ws-key:empty{display:none!important}

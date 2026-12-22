@@ -973,6 +973,16 @@ async fn stored_route(
     };
     if let Some(got) = download {
         return match got {
+            // `get_surface_vtk`: `pieces.in_pieces(request, [body], ...)` (main #658)
+            Ok(Ok(d)) if route.ends_with("/surface.vtk") => python_api::in_pieces(
+                python_api::accepts_gzip(&headers),
+                d.body,
+                d.media_type,
+                &[(
+                    header::CONTENT_DISPOSITION,
+                    format!("attachment; filename=\"{}\"", d.filename),
+                )],
+            ),
             Ok(Ok(d)) => {
                 let mut res = (StatusCode::OK, axum::body::Body::from(d.body)).into_response();
                 let h = res.headers_mut();
@@ -995,8 +1005,8 @@ async fn stored_route(
     if route.ends_with("/section.bin") {
         return match job_status::stored_bytes(&principal, job, &job_status::SECTION).await {
             Ok(Ok(raw)) => {
-                // served gzipped as stored: the browser unpacks it
-                let mut res = (StatusCode::OK, axum::body::Body::from(raw)).into_response();
+                // served gzipped as stored (the browser unpacks it), streamed from the store: no Content-Length
+                let mut res = (StatusCode::OK, python_api::in_pieces_body(raw)).into_response();
                 let h = res.headers_mut();
                 h.insert(
                     header::CONTENT_TYPE,
@@ -1025,6 +1035,16 @@ async fn stored_route(
         job_status::repair_report(&principal, job).await
     };
     match got {
+        // `get_surface`: `in_pieces(request, held.pieces(out))` (main #658): ensure_ascii=False, allow_nan=False
+        Ok(Ok(body)) if route.ends_with("/surface") => match stored_json_held(&body) {
+            Ok(bytes) => python_api::in_pieces(
+                python_api::accepts_gzip(&headers),
+                bytes,
+                "application/json",
+                &[],
+            ),
+            Err(e) => python_api::server_error("job_status", e),
+        },
         Ok(Ok(body)) => python_api::json_dumps(StatusCode::OK, &body),
         Ok(Err((status, detail))) => python_api::json_dumps(
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
@@ -1158,4 +1178,9 @@ async fn attachment_entry(
         },
         _ => None,
     })
+}
+
+/// The JSON `held_payload.Held.pieces` writes.
+fn stored_json_held(body: &Value) -> Result<Vec<u8>, String> {
+    crate::stored_json::held_json(&crate::stored_json::from_port(body.clone()))
 }

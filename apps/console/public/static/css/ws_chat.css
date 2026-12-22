@@ -165,6 +165,14 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-val{color:var(--text);font-variant-numeric:tabular-nums}
 .lc-place{flex:0 1 auto;min-width:5ch;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border:1px solid var(--border);
   border-radius:var(--radius);color:var(--text-muted)}
+/* everything else the plan holds: one closed line for each kind, opened to its rows */
+.lc-more{width:calc(100% + 12px);border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.lc-more>.lc-chev{justify-self:center;transform:rotate(180deg)}
+.lc-more[aria-expanded="true"]>.lc-chev{transform:none}
+.lc-more:hover .lc-c2,.lc-more:hover .lc-says-more{color:var(--text-bright)}
+.lc-says-more{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted)}
+.lc-in{padding-bottom:4px}
+.lc-in .lc-c2,.lc-in>.lc-add{padding-left:12px}
 .lc-hint{margin:-2px 0 4px;color:var(--text-faint);font-size:var(--fs-sm)}
 /* an edited row: a quiet bar at its left and the saved value struck before the new one */
 .lc-r.lc-changed{background:var(--hover);box-shadow:inset 2px 0 0 var(--text-muted)}
@@ -187,6 +195,11 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-num input{width:8ch;min-width:0;height:100%;padding:0 4px 0 8px;border:0;background:none;color:var(--text-bright);
   font:inherit;font-variant-numeric:tabular-nums;text-align:right;outline:none}
 .lc-changed .lc-num input{width:6ch}
+.lc-num input:placeholder-shown{width:11ch}
+.lc-num input::placeholder{color:var(--text-faint)}
+.lc-num:has(input:placeholder-shown) .lc-unit{display:none}
+.lc-num.lc-text{flex:0 1 auto;min-width:0}
+.lc-num.lc-text input{width:22ch}
 .lc-unit{color:var(--text-faint)}
 .lc-sel select,.lc-add select{height:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 26px 0 9px;border:0;background:transparent;color:var(--text);font:inherit;
   appearance:none;cursor:pointer;outline:none;
@@ -226,7 +239,7 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-go{border:0;background:var(--rf-stone,var(--primary));color:var(--rf-stone-ink,var(--primary-ink))}
 .lc-go:hover:not(:disabled){filter:brightness(1.06)}
 .lc-go:disabled{background:var(--border);color:var(--text-faint);cursor:default}
-:is(.lc-name,.lc-min,.lc-save,.lc-go,.lc-x,.lc-head,.lc-link):focus-visible,.lc-file input:focus-visible,.lc-add select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+:is(.lc-name,.lc-min,.lc-more,.lc-save,.lc-go,.lc-x,.lc-head,.lc-link):focus-visible,.lc-file input:focus-visible,.lc-add select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .lc[data-state="updating"] .lc-body{opacity:.6}
 
 /* THE RECORD in the conversation (drawRecord): its title and one line, open on a click to its rows */

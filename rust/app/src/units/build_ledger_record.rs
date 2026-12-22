@@ -86,9 +86,27 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             Err(e) => return python_api::server_error("build_views", e),
         }
         let said = |k: &str| params.get(k).map_or("", String::as_str);
+        if matches!(last, "surface" | "grid-surface") {
+            // `_sent`: `in_pieces(request, held.pieces(with_regions(out)))` (main #658)
+            let got = if last == "surface" {
+                build_views::surface(sid, n).await
+            } else {
+                build_views::grid(sid, n).await
+            };
+            return match got {
+                Ok(body) => match crate::stored_json::held_json(&crate::stored_json::from_port(body)) {
+                    Ok(bytes) => python_api::in_pieces(
+                        python_api::accepts_gzip(&headers),
+                        bytes,
+                        "application/json",
+                        &[],
+                    ),
+                    Err(e) => python_api::server_error("build_views", e),
+                },
+                Err(refusal) => build_views::refused(refusal),
+            };
+        }
         return build_views::answer(match last {
-            "surface" => build_views::surface(sid, n).await,
-            "grid-surface" => build_views::grid(sid, n).await,
             "spreads" => build_views::spreads(sid, n).await,
             "histogram" => build_views::histogram(&principal, sid, n, said("measure")).await,
             "details" => build_views::details(&principal, sid, n, said("vs")).await,

@@ -72,6 +72,31 @@ export async function apiFetch(url, opts) {
   return r;
 }
 
+/** What a mesh that did not load says of itself: `message` is a plain sentence for the page, `status` the reply's own. */
+export class NotLoaded extends Error {
+  constructor(words, status) { super(words); this.status = status; }
+}
+const NO_ROOM = "This browser does not have enough memory for it.";
+/** Why a mesh did not load, for the end of the page's own sentence: "" when all that is known is that it did not. */
+export const whyNot = (e) => (e instanceof NotLoaded ? e.message : e instanceof RangeError ? NO_ROOM : "");
+/** A MESH, READ WHOLE (its view, its inside, one of its colours, a file made of it): the body as JSON, as bytes with
+ *  `as` "bin", as a file with "blob". It can be long, so it can also stop half way: every way it can fail is thrown as a
+ *  NotLoaded. */
+export async function loadMesh(url, as = "json") {
+  let r;
+  try { r = await apiFetch(url, { headers: headers() }); } catch (e) {
+    throw new NotLoaded(e.status ? "This account cannot open it." : "The connection to the server was lost.", e.status);
+  }
+  if (!r.ok) {
+    const said = await r.json().then((b) => (typeof b.detail === "string" ? b.detail : ""), () => "");
+    throw new NotLoaded(said || "The server could not send it.", r.status);
+  }
+  try { return as === "bin" ? await r.arrayBuffer() : as === "blob" ? await r.blob() : await r.json(); } catch (e) {
+    throw new NotLoaded(e instanceof RangeError ? NO_ROOM
+      : "It stopped part of the way. The connection may have dropped.", r.status);
+  }
+}
+
 /** READINESS for the header chip: whether the API can actually serve a job, not merely whether
  *  the process is alive. /readyz reports each dependency it needs (postgres, redis, object store),
  *  so a stack with a dead Redis reads "degraded" here instead of the green "online" that /health

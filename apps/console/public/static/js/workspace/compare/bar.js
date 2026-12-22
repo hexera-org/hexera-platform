@@ -24,9 +24,10 @@ export function niceTicks(a, b, gaps = 4) {
  * Draw the bar.
  * m: the measure ({label, unit, low, best, limit}); fm: flipFor(m); rp: shapeRamp(fm, sharedMax); rawRange: the union of
  * the builds' [min, max] in the measure's own terms; marks: [{n, worst}] (worst in the measure's own terms, or null);
+ * total: how many builds are compared (while some are still read, the range is over the ones that are);
  * selected: the selected build's number or null; name(n): a build's short name, as its tile says it.
  */
-export function drawShapeBar(host, { m, fm, rp, rawRange, marks = [], selected = null, name = (n) => `#${n}` }) {
+export function drawShapeBar(host, { m, fm, rp, rawRange, marks = [], total = marks.length, selected = null, name = (n) => `#${n}` }) {
   const [lo, hi] = keyWindow(m, fm, rawRange);
   const best = m.best ?? 1;
   // the window in the measure's own numbers, left to right; a lower-is-worse measure is mirrored so it reads low to high
@@ -60,7 +61,7 @@ export function drawShapeBar(host, { m, fm, rp, rawRange, marks = [], selected =
   host.innerHTML = `
     <div class="ws-cmpk" role="img" aria-label="${esc(`Colour key: ${m.label}, ${word(dl)} to ${word(dr)}`)}" data-lo="${dl}" data-hi="${dr}">
       <div class="ws-cmpk-h"><b>${esc(m.label)}</b>${m.unit ? ` <span class="u">${esc(m.unit)}</span>` : ""}${idealWords}
-        · <span class="sh">Shared range</span>, all ${marks.length} builds</div>
+        · <span class="sh">Shared range</span>${total < 2 ? "" : marks.length < total ? `, ${marks.length} of ${total} builds` : `, all ${total} builds`}</div>
       <div class="ws-cmpk-bar" style="background:${bg}">
         ${shown.map((k) => `<span class="ws-cmpk-b${k.n === selected ? " on" : ""}${fits ? "" : " bare"}${k.p > 96 ? " end" : k.p < 4 ? " start" : ""}" data-n="${k.n}"`
           + ` title="${esc(`${k.name}: worst ${word(k.worst)}`)}" style="left:${k.p.toFixed(2)}%">${esc(k.name)}</span>`).join("")}

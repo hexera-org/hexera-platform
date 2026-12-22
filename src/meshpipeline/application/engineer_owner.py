@@ -22,6 +22,7 @@ from typing import Any
 
 from meshpipeline.application.card_rules import APPROVED
 from meshpipeline.application.card_view import (
+    OLDER_PLAN,
     OPUS_ANSWERING,
     OPUS_MISSED,
     READING_FIRST,
@@ -227,6 +228,8 @@ def missing_of(row: dict | None, facts: dict) -> dict:
     it always decides. A fact that cannot be read holds nothing back: the caller says "" (the press checks again)."""
     if row is None or row.get("state") == APPROVED:
         return {"say": ""}
+    if row.get("unread"):
+        return {"say": OLDER_PLAN}
     kind = row.get("kind")
     if "opus" not in facts:
         return {"read": "opus"}

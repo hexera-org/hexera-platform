@@ -75,6 +75,9 @@ class Store:
             raise KeyError(object_key)
         return self.objects[object_key]
 
+    def open_pieces(self, *, object_key):
+        return iter([self.get_bytes(object_key=object_key)])
+
 
 @pytest.fixture
 def client(fake_ledger, monkeypatch):

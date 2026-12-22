@@ -113,7 +113,15 @@ def run_step(args: Sequence[str], kind: str, *, cwd: str | os.PathLike | None = 
     `window_s` (a window from the table, progress_watch.LONGEST_WINDOW_S) and `idle` False are for a step whose own
     program is watched INSIDE it (the wrap stage: the wrap program under its own watch, kind "wrap"): this outer watch
     then never stops the step before the inner one has stopped the program and taken its next planned size - it only
-    stops a step silent past the longest measured window (one watch decides, never two racing)."""
+    stops a step silent past the longest measured window (one watch decides, never two racing).
+    A step of a job that was cancelled or handed on (contracts/mesh_execution.abandonment_reason) is not started, and
+    a running one is stopped with everything it started: JobGivenUp."""
+    from meshpipeline.contracts.execution_guard import JobGivenUp
+    from meshpipeline.contracts.mesh_execution import abandonment_reason
+    from meshpipeline.sandbox.safe_exec import command_identity
+    gone = abandonment_reason()
+    if gone:
+        raise JobGivenUp(command_identity(list(args)), gone)
     out: Any = open(log_path, log_mode + "b") if log_path is not None else subprocess.DEVNULL  # noqa: SIM115
     try:
         kw: dict[str, Any] = {"cwd": None if cwd is None else str(cwd), "env": dict(env) if env is not None else None,
@@ -137,19 +145,31 @@ def run_step(args: Sequence[str], kind: str, *, cwd: str | os.PathLike | None = 
                 if verdict is not None:
                     stopped = PW.kill_group(proc, sleep=sleep)
                     raise StepStopped(list(args), cw.record(stopped=stopped))
+                gone = abandonment_reason()
+                if gone:
+                    PW.kill_group(proc, sleep=sleep)
+                    raise JobGivenUp(command_identity(list(args)), gone)
                 over = memory()
                 if over is not None:
                     PW.kill_group(proc, sleep=sleep)
                     raise MemoryExpired(list(args), None, used_gib=over[0], limit_gib=over[1])
-                sleep(poll_s)
+                if sleep is not time.sleep:
+                    sleep(poll_s)           # (a test's own clock)
+                    continue
+                try:
+                    proc.wait(timeout=poll_s)       # until the next look, or the moment it ends
+                except subprocess.TimeoutExpired:
+                    pass
         except (StepStopped, MemoryExpired):
             raise
         except BaseException:
             # the wait itself was interrupted (a stop of the task): the child is in a group of its own, stopped with us
             PW.kill_group(proc, grace_s=0.0, sleep=sleep)
             raise
-        cw.poll()
-        return subprocess.CompletedProcess(list(args), proc.returncode)
+        cw.watch.token("its end")
+        done = subprocess.CompletedProcess(list(args), proc.returncode)
+        done.quiet_s, done.quiet_after = cw.watch.longest_quiet
+        return done
     finally:
         if log_path is not None and hasattr(out, "close"):
             out.close()

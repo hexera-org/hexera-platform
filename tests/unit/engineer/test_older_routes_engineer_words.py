@@ -18,7 +18,7 @@ from meshpipeline.engineer import session as S
 def _talk(tmp_path: Path, engineer=None, purpose: str = "fea") -> S.EngineerSession:
     """A session at the stage before the plan step: talk mode, nothing approved, nothing delivered."""
     s = S.EngineerSession(tmp_path / "run", purpose=purpose, routes={}, engineer=engineer, checker=None)
-    s.t = {"mode": "talk", "words": "", "phase": "talk", "messages": [], "number_refusals": 0, "builds": [],
+    s.t = {"mode": "talk", "words": "", "phase": "talk", "messages": [], "builds": [],
            "best": None}
     s._card_waits = lambda: False
     s._allowed_numbers = lambda *a, **k: {5.0}         # (the record's numbers, by hand: no part read here)
@@ -94,25 +94,31 @@ def test_the_header_says_default_only_of_the_default_engine():
 def test_a_talk_reply_with_a_build_id_out_of_refusals_is_asked_of_opus_again_never_rewritten(tmp_path):
     eng = Recorded([reply(("reply", {"message": "It looks like the mesh you have."}))])
     s = _talk(tmp_path, eng)
-    s.t["number_refusals"] = S.NUMBER_REFUSALS
-    got = s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
-    asyncio.run(got)
+    assert "build ids (b6)" in s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())["refused"]
+    asyncio.run(s._t_reply({"message": "It looks like b6."}, S.TurnOutcome()))
     assert s.t["reply"] == "It looks like the mesh you have."
     assert "mesh 6" not in s.t["reply"] and len(eng.requests) == 1
-    # Opus's ending words with an id do not pass either: the record's own words go, never an edited message
-    eng = Recorded([reply(("reply", {"message": "It looks like b6."}))])
+    # A WORDING FAULT NEVER COSTS THE MESSAGE (22 Dec): asked for again and again, and still an id in it, a true answer
+    # goes as Opus wrote it - never edited, never swapped for the code's words
+    eng = Recorded([reply(("reply", {"message": "It looks like b6."}))] * 2)
     s = _talk(tmp_path, eng)
-    s.t["number_refusals"] = S.NUMBER_REFUSALS
+    s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
     asyncio.run(s._t_reply({"message": "It looks like b6."}, S.TurnOutcome()))
-    assert s.t["reply"] == s._record_reply() and "b6" not in s.t["reply"]
+    assert s.t["reply"] == "It looks like b6." and len(eng.requests) == 2
+    # one that is not true does not: the record's own words go when Opus has none that are
+    eng = Recorded([reply(("reply", {"message": "It is 7.3 mm."}))] * 2)
+    s = _talk(tmp_path, eng)
+    s._t_reply({"message": "It is 7.3 mm."}, S.TurnOutcome())
+    asyncio.run(s._t_reply({"message": "It is 7.3 mm."}, S.TurnOutcome()))
+    assert s.t["reply"] == s._record_reply() and "7.3" not in s.t["reply"]
     assert "I'll" not in s._record_reply() and "press proceed" not in s._record_reply().lower()
 
 
 def test_a_question_with_unchecked_numbers_is_asked_of_opus_again_before_any_canned_words(tmp_path):
     eng = Recorded([reply(("reply", {"message": "Do you want the holes finer than the rest?"}))])
     s = _talk(tmp_path, eng)
-    s.t["number_refusals"] = S.NUMBER_REFUSALS
     out = S.TurnOutcome()
+    assert "1.75 is not in the record" in asyncio.run(s._t_ask_user({"question": "Use 1.75 mm? Shall I?"}, out))["refused"]
     asyncio.run(s._t_ask_user({"question": "Use 1.75 mm? Shall I?"}, out))
     assert out.messages == ["Do you want the holes finer than the rest?"]
     asked = eng.requests[0][0][-1]["content"]
@@ -122,10 +128,12 @@ def test_a_question_with_unchecked_numbers_is_asked_of_opus_again_before_any_can
 def test_a_plan_with_unchecked_numbers_is_asked_of_opus_again_from_its_checklist(tmp_path):
     eng = Recorded([reply(("reply", {"message": "About 5 mm everywhere, as the checklist says."}))])
     s = _talk(tmp_path, eng)
-    s.t["number_refusals"] = S.NUMBER_REFUSALS
-    got, how = asyncio.run(s._checked("Plan: 7.3 mm.", "plan", again="plan",
+    def said():
+        return asyncio.run(s._checked("Plan: 7.3 mm.", "plan", again="plan",
                                       facts={"checklist": [{"id": "A1", "says": "about 5 mm"}]},
                                       instead=lambda: "Plan: about 5 mm."))
+    assert "7.3 is not in the record" in said()[0]["refused"]
+    got, how = said()
     assert got is None and how == "About 5 mm everywhere, as the checklist says."
     assert "about 5 mm" in eng.requests[0][0][-1]["content"]
 

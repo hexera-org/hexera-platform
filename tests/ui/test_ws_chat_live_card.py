@@ -152,7 +152,7 @@ def chat(page, base_url):
 
 
 #: the /chat/card requests stood in for, as api/v1/chat_card.py answers them: window.__answer(kind, body) ->
-#: [status, body], kind "read" | "approve" | "repair" | "save"; every card request kept in window.__sent as [kind, body],
+#: [status, body], kind "read" | "approve" | "repair" | "save" | "change"; every card request kept in window.__sent as [kind, body],
 #: every POST's url in window.__posts
 SERVER = """(async () => {
   (await import('/static/js/core/state.js')).set.sessionId('mock-wing');
@@ -161,7 +161,7 @@ SERVER = """(async () => {
   window.fetch = async (u, o) => {
     const url = String(u && u.url || u);
     if ((o && o.method) === 'POST') window.__posts.push(url);
-    const m = /\\/chat\\/card\\/[^/]+(\\/approve|\\/repair|\\/save)?$/.exec(url);
+    const m = /\\/chat\\/card\\/[^/]+(\\/approve|\\/repair|\\/save|\\/change)?$/.exec(url);
     if (!m) return window.__realFetch(u, o);
     const kind = m[1] ? m[1].slice(1) : 'read', body = o && o.body ? JSON.parse(o.body) : null;
     window.__sent.push([kind, body]);
@@ -321,6 +321,92 @@ def test_a_value_that_cannot_work_is_said_on_its_row_in_the_servers_words_and_pr
     assert fixed["bad"] == ["size.base"] and fixed["why"] == ["Base size needs a number."] and fixed["off"], fixed
 
 
+def lines_card():
+    """An assembly's card: named faces, two fine zones, how its parts are joined (application/card_details)."""
+    facts = {"parts": [{"id": f"P{i}", "name": n} for i, n in enumerate(("Plate", "Bolt", "Clip"), 1)],
+             "faces": [{"id": "F1", "parts": ["P1", "P2"]}, {"id": "F2", "parts": ["P2", "P3"]}, {"id": "F3", "parts": ["P1"]}]}
+    s = {"engine": "gmsh", "card_plan": "Fine at the grip.", "controls": [
+        {"id": "C1", "op": "group", "name": "grip", "faces": ["F1"]}, {"id": "C2", "op": "size", "where": ["all"], "size_mm": 3.0},
+        {"id": "C3", "op": "graded_size", "from": ["F1"], "near_mm": 0.5, "far_mm": 3.0, "over_mm": 10.0},
+        {"id": "C4", "op": "graded_size", "from": ["F3"], "near_mm": 0.8, "far_mm": 3.0, "over_mm": 6.0}]}
+    form = CF.plan_form(s, purpose="fea", facts=facts)
+    return {**FORM, "form": {**form, "revision": FORM["revision"]}}
+
+
+def test_everything_else_a_plan_holds_is_a_closed_line_opened_on_a_click_and_changed_like_any_row(chat):
+    card = lines_card()
+    page = {**card, "form": CF.page_form(card["form"])}
+    ids = {(d["id"], n, r["label"]): r["id"] for d in card["form"]["details"] for n, i in enumerate(d["items"]) for r in i["rows"]}
+    first = card["form"]["details"][0]
+    ops = [{"op": "set_detail", "id": ids["graded_size", 1, "Reach"], "value": 9},
+           {"op": "remove_detail", "id": first["items"][0]["id"]},
+           {"op": "set_detail", "id": "joints:P2+P3.how", "value": "contact"}]
+    ops = sorted(ops, key=lambda o: [o["id"] == first["items"][0]["id"], o["id"].startswith("graded")], reverse=True)
+    after = saved_card(card, copy.deepcopy(ops))
+    after = {**after, "form": CF.page_form(after["form"])}
+    _server(chat, f"(kind) => [200, {{ card: {json.dumps(after)}, part_reading: null }}]", page)
+    said = """[...document.querySelectorAll('#live-card .lc-more')].map((b) => [b.querySelector('.lc-c2').textContent,
+      b.querySelector('.lc-says-more').textContent, b.getAttribute('aria-expanded')])"""
+    assert chat.evaluate(said) == [["Fine zones", "grip, F3", "false"], ["Named groups", "grip \u00b7 F1", "false"],
+                                   ["Joints", "Bonded where parts meet", "false"]]
+    closed = chat.evaluate(READ)
+    assert not any(i in closed["rows"] for i in ids.values()) and closed["foot"] == "Only Proceed starts the mesh.", "closed: one line each"
+    _shot(chat, "card_lines_closed")
+    # opened: its rows, each with its place; nothing is changed by opening one
+    chat.evaluate("document.querySelector('#live-card [data-more=\"graded_size\"]').focus()")
+    _click(chat, '#live-card [data-more="graded_size"]')
+    got = chat.evaluate(READ)
+    assert [i for i in got["rows"] if i in ids.values()] == [ids["graded_size", n, w] for n in (0, 1)
+                                                            for w in ("Size there", "Size away", "Reach")], got
+    assert got["dirty"] == 0 and got["save"] is False and not got["off"] and got["inside"], got
+    assert chat.evaluate("document.activeElement.dataset.more") == "graded_size", "the line keeps the focus"
+    got = _type(chat, json.dumps(ids["graded_size", 1, "Reach"])[1:-1].replace("\\", "\\\\"), "9")
+    assert got["changed"] == [ids["graded_size", 1, "Reach"]] and got["was"] == ["6 mm"] and got["off"] and got["save"], got
+    # (a line with a change in it stays open)
+    _click(chat, '#live-card [data-more="graded_size"]')
+    assert ids["graded_size", 1, "Reach"] in chat.evaluate(READ)["rows"]
+    _click(chat, "#live-card .lc-in .lc-x")
+    # how the parts are joined: one row for every pair, one pair picked to have its own
+    _click(chat, '#live-card [data-more="joints"]')
+    got = _pick(chat, '#live-card [data-add-one="joints"]', "Bolt + Clip")
+    assert chat.evaluate("document.activeElement.dataset.pick") == "joints:P2+P3.how" and got["dirty"] == 2, got
+    got = _pick(chat, '#live-card [data-pick="joints:P2+P3.how"]', "Contact")
+    assert got["dirty"] == 3 and got["foot"] == "3 changes, not saved" and got["inside"], got
+    _shot(chat, "card_lines_open")
+    _click(chat, "#live-card .lc-save")
+    chat.wait_for("document.querySelector('#live-card').dataset.dirty === '0' && window.__sent.some((s) => s[0] === 'save')",
+                  what="the Save to be taken")
+    assert _sent(chat) == [["save", {"id": card["id"], "revision": card["revision"], "ops": ops}]], _sent(chat)
+    # as the server has it now: one zone, one pair with its own
+    lines = {n: w for n, w, _open in chat.evaluate(said)}
+    assert "Contact on 1 pair, Bonded elsewhere" in after["form"]["details"][-1]["says"] and set(lines) == {"Fine zones", "Named groups", "Joints"}
+    rows = chat.evaluate(READ)["rows"]
+    assert "joints:P2+P3.how" in rows and not any("F1" in r and r.startswith("graded") for r in rows), rows
+    assert_clean(chat, "the card's closed lines")
+
+
+def test_a_value_in_a_line_that_cannot_work_is_said_under_its_row_and_a_narrow_chat_holds_it(chat):
+    card = lines_card()
+    page = {**card, "form": CF.page_form(card["form"])}
+    row = next(r for r in card["form"]["details"][0]["items"][0]["rows"] if r["label"] == "Reach")
+    rows = refused_rows(card, [{"op": "set_detail", "id": row["id"], "value": -1}])
+    _server(chat, f"""(kind) => kind === 'save' ? [422, {{ detail: {{ message: {json.dumps(SAVE_ROWS)}, rows: {json.dumps(rows)},
+      card: {json.dumps(page)} }} }}] : [200, {{ card: {json.dumps(page)}, part_reading: null }}]""", page)
+    _click(chat, '#live-card [data-more="graded_size"]')
+    chat.evaluate(f"""(() => {{ const i = [...document.querySelectorAll('#live-card [data-edit]')].find((e) => e.dataset.edit === {json.dumps(row['id'])});
+      i.focus(); i.select(); }})()""")
+    chat._send("Input.insertText", {"text": "-1"})
+    _click(chat, "#live-card .lc-save")
+    chat.wait_for("document.querySelector('#live-card .lc-why')", what="the row's words")
+    got = chat.evaluate(READ)
+    assert got["bad"] == [row["id"]] and got["why"] == [rows[0]["why"]] and got["off"], got
+    set_viewport(chat, 420, 860)
+    chat.settle(0.2)
+    assert chat.evaluate(READ)["inside"], "nothing runs off a narrow page"
+    _shot(chat, "card_lines_narrow", 420, 860)
+    set_viewport(chat, 1440, 900)
+
+
 def test_a_family_card_shows_its_range_and_says_to_ask_opus(chat):
     _server(chat, "(kind) => [500, {}]", FAMILY_FORM)
     got = chat.evaluate(READ)
@@ -465,6 +551,59 @@ def test_typed_words_never_press_or_save_the_card(chat):
         document.getElementById('send-btn').click(); await new Promise((r) => setTimeout(r, 900)); } })()""", timeout=30)
     assert _sent(chat) == []
     assert chat.evaluate(READ)["shown"]
+
+
+def test_a_card_that_may_not_have_the_message_opus_was_stopped_on_says_so_and_its_press_says_it_was_seen(chat):
+    from meshpipeline.application.card_press import OPUS_STOPPED
+    noted = {**PLAN, "note": OPUS_STOPPED}
+    done = {**PLAN, "state": "approved", "can_approve": False, "started": {"job_id": None, "study_id": None}}
+    # the page still has the card from before the stop: its press starts nothing, and the card says why
+    _server(chat, f"""(kind, body) => kind !== 'approve' ? [200, {{ card: {json.dumps(noted)}, part_reading: null }}]
+      : body.noted ? [200, {{ card: {json.dumps(done)}, reply: '', job_id: null, study_id: null, change_of: null }}]
+      : [409, {{ detail: {{ message: {json.dumps(OPUS_STOPPED)}, card: {json.dumps(noted)} }} }}]""", PLAN)
+    _click(chat, "#live-card .lc-go")
+    chat.wait_for(f"document.querySelector('#live-card .lc-says').textContent === {json.dumps(OPUS_STOPPED)}", what="the note")
+    got = chat.evaluate(READ)
+    assert not got["off"] and got["word"] == "Waits for Proceed", "it holds nothing back"
+    _shot(chat, "card_stopped_note")
+    _click(chat, "#live-card .lc-go")
+    chat.wait_for("!document.querySelector('#live-card') || !document.querySelector('#live-card').checkVisibility()", what="the start")
+    assert _sent(chat) == [["approve", {"id": PLAN["id"], "revision": 1}], ["approve", {"id": PLAN["id"], "revision": 1, "noted": True}]]
+
+
+def test_a_started_plan_is_changed_for_the_next_run_from_its_record_once_its_run_is_over(chat):
+    done = {**FORM, "state": "approved", "can_approve": False, "can_change": False, "started": {"job_id": "j-1", "study_id": None}}
+    over = {**done, "can_change": True}
+    again = {**FORM, "id": "c_next", "revision": 1, "form": {**FORM["form"], "revision": 1}}
+    _server(chat, f"(kind) => [200, {{ card: kind === 'change' ? (window.__now = {json.dumps(again)}) : window.__now, part_reading: null }}]", FORM)
+
+    def told(card):
+        chat.evaluate(f"window.__C.noteCard(window.__now = {json.dumps(card)})")
+        chat.settle(0.3)
+    links = "[...document.querySelectorAll('#cc .lc-record .lc-link')].map((b) => b.textContent)"
+    told(done)
+    assert chat.evaluate(READ)["shown"] is False and chat.evaluate(links) == [], "its run is still going"
+    told(over)
+    assert chat.evaluate(links) == ["Change"] and chat.evaluate(READ)["chat"].count("record") == 1
+    _shot(chat, "card_change")
+    _click(chat, "#cc .lc-record .lc-link")
+    chat.wait_for("document.querySelector('#live-card') && document.querySelector('#live-card').checkVisibility()", what="the card")
+    got = chat.evaluate(READ)
+    assert _sent(chat) == [["change", {"id": FORM["id"], "revision": FORM["revision"]}]], _sent(chat)
+    assert got["go"] == "Proceed" and not got["off"] and got["rows"] and got["chat"].count("record") == 1, got
+    assert chat.evaluate(links) == [], "the one that waits is above the box now"
+    # and its rows are changed as before the first run
+    base = next(r["id"] for r in FORM["form"]["settings"] if r["key"] == "size.base")
+    got = _type(chat, base, "7")
+    assert got["changed"] == [base] and got["save"] and got["off"], got
+    # refused (another run started meanwhile): the server's line, the card as it now is
+    told(over)
+    chat.evaluate(f"""window.__answer = (kind) => kind === 'change' ? [409, {{ detail: {{ message: 'A run is going.', card: {json.dumps(done)} }} }}]
+      : [200, {{ card: {json.dumps(done)}, part_reading: null }}]""")
+    _click(chat, "#cc .lc-record .lc-link")
+    chat.wait_for("document.body.innerText.includes('A run is going.')", what="the server's line")
+    assert chat.evaluate(links) == [] and chat.evaluate(READ)["shown"] is False
+    assert not chat.page_errors, chat.page_errors
 
 
 def test_a_reload_shows_the_approved_card_where_the_word_proceed_is_stored(chat):

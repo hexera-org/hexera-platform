@@ -266,3 +266,40 @@ def test_opus_own_report_over_a_turn_that_built_nothing_is_the_ending(tmp_path):
     t = s.s["turns"][-1]
     assert not out.mesh_path and t.get("safety_tried")
     assert out.messages[-1].startswith(words) and t["ending_by"] == "engineer"
+
+
+@pytest.mark.parametrize("keeps", [True, False])
+def test_a_mesh_that_stopped_only_for_skewed_faces_is_kept_before_a_plainer_one_is_made(tmp_path, keeps):
+    """22 Dec: a Snappy mesh with some skewed faces is a mesh; the same commands were refused as "failed before"."""
+    from tests.unit.engineer.recorded import checker_passes
+
+    from meshpipeline.contracts import fix_spot as FX
+
+    class Route:
+        name, purpose, spots, got = "snappy", "cfd", True, []
+
+        def build(self, run_dir, bid, controls, *, stall_s=0):
+            self.got.append((bid, controls, self.spots))
+            ok = keeps if controls and controls[-1].get("how") == "as_is" else True
+            return BuildResult(build_id=bid, ok=ok, seconds=1.0, engine="snappy", error="" if ok else "it is gone")
+    route = Route()
+    route.got = []
+    s = S.EngineerSession(tmp_path / "run", purpose="cfd", routes={"snappy": route}, engineer=Recorded([]), checker=checker_passes())
+    s.s.update(engine="snappy", next_build=2, controls=[{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4.0},
+                                                         {"id": "C2", "op": "size", "where": ["F1"], "size_mm": 1.0}])
+    s.s["builds"]["b1"] = {"ok": False, "engine": "snappy", "controls": list(s.s["controls"]), "error": "3 skewed faces", "turn": 0}
+    FX.write(s.dir / "builds" / "b1", {"why": "3 skewed faces", "kind": "finished", "mesh_is_valid_but_for_skewed_faces": True})
+    s.t = {"builds": ["b1"], "lines": [], "rebuilds": 0, "best": None}
+
+    async def after(bid):
+        return None
+    s._after_build = after
+    bid = asyncio.run(s._safety_build("the mesh built this turn did not come out"))
+    first = route.got[0]
+    assert first[1][-1]["how"] == "as_is" and first[1][-1]["base"] == "b1" and first[2] is True
+    if keeps:
+        assert bid == "b2" and len(route.got) == 1
+        assert "kept with the skewed faces" in s._safety_handed("b2")["next"] and "kept with the skewed faces" in s._unreviewed("b2")["said"]
+    else:
+        # (it could not be kept: the plain mesh, with every way the route has)
+        assert bid == "b3" and route.got[1][1][-1]["op"] == "size" and route.got[1][2] is False

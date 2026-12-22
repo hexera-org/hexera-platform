@@ -28,6 +28,18 @@ def _volume() -> float:
     return float(gmsh.model.mesh.getElementQualities(list(tags), "volume").sum())
 
 
+def _volumes(kinds) -> dict[int, float]:
+    """Each volume's size by its curved elements."""
+    out: dict[int, float] = {}
+    for kind in kinds:
+        uvw, w = gmsh.model.mesh.getIntegrationPoints(kind, "Gauss4")
+        for _d, v in gmsh.model.getEntities(3):
+            if len(gmsh.model.mesh.getElementsByType(kind, v)[0]):
+                det = np.asarray(gmsh.model.mesh.getJacobians(kind, uvw, v)[1]).reshape(-1, len(w))
+                out[v] = out.get(v, 0.0) + abs(float((det @ np.asarray(w)).sum()))
+    return out
+
+
 def _sphere(size: float) -> None:
     gmsh.model.occ.addSphere(0, 0, 0, 10)
     gmsh.model.occ.synchronize()
@@ -82,15 +94,15 @@ def test_a_thin_tube_is_not_left_half_curved(model):
     gmsh.model.mesh.generate(3)
     gmsh.model.mesh.setOrder(2)
     kinds = [11]
-    true = CURVED._volumes(gmsh, kinds)
+    true = _volumes(kinds)
     assert _worst() <= 0.0
     got = CURVED.unfold(gmsh)
     assert got["left"] == 0 and got["whole"] == 1 and _worst() > 0.0
-    now = CURVED._volumes(gmsh, kinds)
+    now = _volumes(kinds)
     tube = next(v for v in true if v != ball)
     assert abs(now[ball] / true[ball] - 1) < 1e-6            # the ball beside it still follows the CAD
     gmsh.model.mesh.setOrder(1)
     gmsh.option.setNumber("Mesh.SecondOrderLinear", 1)
     gmsh.model.mesh.setOrder(2)
-    assert now[tube] == pytest.approx(CURVED._volumes(gmsh, kinds)[tube])
+    assert now[tube] == pytest.approx(_volumes(kinds)[tube])
     gmsh.option.setNumber("Mesh.SecondOrderLinear", 0)

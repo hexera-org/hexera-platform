@@ -36,7 +36,7 @@ def _session(tmp_path):
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={}, engineer=None, checker=None)
     s.s["builds"]["b6"] = {"controls": [], "mesh_path": "", "numbers": {"size_mm": {"min": 0.358, "max": 2.32}}}
     s.s["delivered"] = "b6"
-    s.t = {"mode": "talk", "words": "", "phase": "talk", "messages": [], "number_refusals": 0}
+    s.t = {"mode": "talk", "words": "", "phase": "talk", "messages": []}
     s._allowed_numbers = lambda *a, **k: {1.5, 2.32}
     return s
 
@@ -53,13 +53,12 @@ def test_a_build_id_is_sent_back_then_never_rewritten(tmp_path):
     s = _session(tmp_path)
     got = s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
     assert "build ids (b6)" in got["refused"]
-    s.t["number_refusals"] = S.NUMBER_REFUSALS
-    # out of refusals none of it goes out and code never edits it (end_to_end R9): Opus is asked again from the facts
-    # (not reachable here), then the record's own words go
+    # said the same way again: Opus is asked from the facts (not reachable here); its answer is true, so it goes as it
+    # wrote it - code never edits it (end_to_end R9) and an id never costs a message (22 Dec)
     got = s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
     assert asyncio.iscoroutine(got)
     asyncio.run(got)
-    assert s.t["reply"] == s._record_reply() and "b6" not in s.t["reply"]
+    assert s.t["reply"] == "It looks like b6."
 
 
 def test_the_report_is_held_to_the_delivered_meshs_sizes(tmp_path):

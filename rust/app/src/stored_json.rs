@@ -199,6 +199,55 @@ pub fn from_port(v: Value) -> Value {
     }
 }
 
+/// `held_payload.Held.pieces`' text: `json.dumps(v, ensure_ascii=False, allow_nan=False, separators=(",", ":"))`
+/// as UTF-8. Err where Python raises: a NaN or an infinity (ValueError), half of a surrogate pair (the UTF-8 encode).
+pub fn held_json(v: &Value) -> Result<Vec<u8>, String> {
+    if unsendable(v, false) {
+        return Err("ValueError: Out of range float values are not JSON compliant".into());
+    }
+    // the ASCII form, its `\uXXXX` escapes from U+007F up written as the characters (as ensure_ascii=False writes
+    // them: only `"`, `\\` and the control characters stay escaped)
+    let ascii = compact(v);
+    let mut out = String::with_capacity(ascii.len());
+    let mut chars = ascii.chars().peekable();
+    let hex = |it: &mut std::iter::Peekable<std::str::Chars<'_>>| -> Option<u32> {
+        let digits: String = (0..4).filter_map(|_| it.next()).collect();
+        u32::from_str_radix(&digits, 16).ok()
+    };
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('u') => {
+                let Some(unit) = hex(&mut chars) else {
+                    return Err("an escape compact() never writes".into());
+                };
+                if unit < 0x7f {
+                    out.push_str(&format!("\\u{unit:04x}"));
+                } else if (0xD800..0xDC00).contains(&unit) {
+                    // (a pair: the half after it follows as its own escape)
+                    let (Some('\\'), Some('u')) = (chars.next(), chars.next()) else {
+                        return Err("half of a surrogate pair".into());
+                    };
+                    let low = hex(&mut chars).ok_or("half of a surrogate pair")?;
+                    let code = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
+                    out.push(char::from_u32(code).ok_or("half of a surrogate pair")?);
+                } else {
+                    out.push(char::from_u32(unit).ok_or("half of a surrogate pair")?);
+                }
+            }
+            Some(other) => {
+                out.push('\\');
+                out.push(other);
+            }
+            None => out.push('\\'),
+        }
+    }
+    Ok(out.into_bytes())
+}
+
 /// `json.dumps(v, separators=(",", ":"))`.
 pub fn compact(v: &Value) -> String {
     written(v, ",", ":")
@@ -279,6 +328,14 @@ fn written(v: &Value, comma: &str, colon: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn held_json_writes_what_ensure_ascii_false_writes() {
+        let v = super::loads("{\"a\": \"\u{e9} \\ud83d\\ude00 \\u007f \\u0001 \\\\u00e9 \\\"\"}".as_bytes()).unwrap_or_default();
+        let got = String::from_utf8(super::held_json(&v).unwrap_or_default()).unwrap_or_default();
+        assert_eq!(got, "{\"a\":\"\u{e9} \u{1f600} \u{7f} \\u0001 \\\\u00e9 \\\"\"}");
+        assert!(super::held_json(&super::loads(b"[NaN]").unwrap_or_default()).is_err());
+    }
+
     #[test]
     fn minus_zero_is_the_int_json_loads_reads() {
         assert_eq!(super::loads(b"[-0, -0.0, -0e1, -01]"), None); // `-01` is no JSON

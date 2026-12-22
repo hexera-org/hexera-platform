@@ -460,7 +460,8 @@ pub(super) async fn stage_view(
             name.replace('_', " ")
         )));
     };
-    let mut res = (StatusCode::OK, Body::from(data)).into_response();
+    // (streamed from the store: no Content-Length)
+    let mut res = (StatusCode::OK, python_api::in_pieces_body(data)).into_response();
     let h = res.headers_mut();
     h.insert(
         header::CONTENT_TYPE,

@@ -13,9 +13,11 @@ import math
 import re
 from typing import Any
 
+from meshpipeline.application import card_details as DETAILS
+
 #: ops one Save may carry
 MAX_OPS = 40
-OPS = ("set", "add_limit", "remove_limit", "add_local_size", "remove_local_size", "tick_output")
+OPS = ("set", "add_limit", "remove_limit", "add_local_size", "remove_local_size", "set_detail", "remove_detail", "tick_output")
 
 
 class EditError(ValueError):
@@ -95,6 +97,11 @@ _OP_WORDS = {"<=": "≤", ">=": "≥", "<": "<", ">": ">", "==": "=", "~": "abou
 _PLACE_RE = re.compile(r"^[FPE]\d+$")
 
 
+def _nth(key: str) -> int:
+    """Where a row stands on the card: in SETTINGS' order, one it does not have last."""
+    return next((i for i, k in enumerate(SETTINGS) if k == key), len(SETTINGS))
+
+
 def _num(v: Any) -> float | None:
     if isinstance(v, bool):
         return None
@@ -117,16 +124,10 @@ def _where_key(where: Any) -> str:
 
 
 def effective(controls: Any) -> list[dict[str, Any]]:
-    """The commands that build: a later command of the same kind on the same places replaces the earlier (as
-    engineer/session._effective reads them), in the order each was last set."""
-    seen: dict[str, dict[str, Any]] = {}
-    for c in controls or []:
-        if not isinstance(c, dict) or not c.get("op"):
-            continue
-        key = json.dumps([c.get("op"), c.get("where")], sort_keys=True, default=str)
-        seen.pop(key, None)
-        seen[key] = c
-    return list(seen.values())
+    """The commands that build: a later command of the same kind on the same places replaces the earlier, in the order
+    each was last set (engineer/controls.latest: what a build is given too)."""
+    from meshpipeline.engineer.controls import latest
+    return latest(controls)
 
 
 def _last(controls: list[dict[str, Any]], op: str, where: Any = None, *, any_where: bool = False) -> dict | None:
@@ -213,26 +214,32 @@ def _gone(text: str, was: dict[str, float], now: dict[str, float]) -> list[float
     return [v for v in dict.fromkeys(left) if any(math.isclose(v, x, rel_tol=1e-6) for x in said)]
 
 
-def plan_line_off(text: str, controls: Any, was: Any) -> str:
+def plan_line_off(text: str, controls: Any, was: Any, since: Any = ()) -> str:
     """WHAT THE PLAN'S LINE STILL SAYS THAT THE COMMANDS DO NOT, in words; "" when they agree. The line is Opus's text,
     written beside its commands (`was`: as they were then), and no code reads its words: only a number that was set when
-    it was written and is set nowhere now makes an older line say one mesh while another is built."""
-    if not str(text or "").strip() or was is None:
+    it was written and is set nowhere now, or a choice the user changed on the card after it (`since`: those Saves, in
+    words - 22 Dec, two openings changed on the part and the line above them still named the old ones), makes an older
+    line say one mesh while another is built."""
+    if not str(text or "").strip():
         return ""
-    return "; ".join(f"{_clean(v)} is not set any more" for v in _gone(str(text), _set_numbers(was), _set_numbers(controls)))
+    gone = _gone(str(text), _set_numbers(was), _set_numbers(controls)) if was is not None else []
+    return "; ".join([*(f"{_clean(v)} is not set any more" for v in gone), *(f"changed on the card: {w}" for w in since or ())])
 
 
 def plan_line(s: dict[str, Any]) -> str:
     """The plan's line as the card may show it: Opus's words, or "" when its commands say otherwise (the rows say what is
     built)."""
     text = str(s.get("card_plan") or "").strip()
-    return "" if plan_line_off(text, s.get("controls"), s.get("card_plan_controls")) else text
+    return "" if plan_line_off(text, s.get("controls"), s.get("card_plan_controls"), s.get("card_plan_since")) else text
 
 
-def _engines(purpose: str) -> list[dict[str, Any]]:
+def _engines(purpose: str, flow: str = "") -> list[dict[str, Any]]:
+    """The meshers that make this mesh: of a flow, those that build it (engineer/settable: a passage mesher has no far
+    field)."""
     from meshpipeline.engineer import catalog as CAT
+    from meshpipeline.engineer import settable as ST
     return [_choice(n, str(e.get("name_user_reads") or n)) for n, e in CAT.ENGINES.items()
-            if purpose in (e.get("purposes") or [])]
+            if purpose in (e.get("purposes") or []) and (purpose != "cfd" or not flow or (n, flow) in ST.MESHERS)]
 
 
 
@@ -259,17 +266,29 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
     return []
 
 
+def options(key: str, purpose: str, flow: str = "") -> list[dict[str, Any]]:
+    """What a setting with a choice may be ([] for one that takes a number): `purpose` "fea" or "cfd", and a flow's way."""
+    from meshpipeline.engineer.routes.gmsh_fea import ELEMENT_KINDS, VOLUME_MESHERS
+    return {"mesher": lambda: _engines(purpose, flow),
+            "volume_mesher": lambda: [_choice(k, {"hxt": "HXT"}.get(k, k.capitalize())) for k in VOLUME_MESHERS],
+            "elements.kind": lambda: [_choice(k, k.replace("_", " ").capitalize()) for k in ELEMENT_KINDS],
+            "elements.order": lambda: [_choice(1, "Linear"), _choice(2, "Quadratic")],
+            "refinement": lambda: [_choice(True, "On"), _choice(False, "Off")],
+            "flow.direction": lambda: [_choice(d, d.replace("-", "\u2212")) for d in _FLOWS],
+            "ground": lambda: [_choice(True, "Yes"), _choice(False, "No")]}.get(key, list)()
+
+
 def _gmsh_rows(ctl: list[dict[str, Any]], facts: Any) -> list[dict[str, Any]]:
     """What the FEA solid route builds with when nothing is set too: its volume mesher, element type and order (the
     route's own answers)."""
-    from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, ELEMENT_KINDS, VOLUME_MESHERS, default_mesher
+    from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, ELEMENT_KINDS, default_mesher
     vm, el = (_last(ctl, op, any_where=True) or {} for op in ("volume_mesher", "elements"))
     return [_setting("volume_mesher", str(vm.get("algorithm") or default_mesher(facts)), editable=True,
-                     allowed=[_choice(k, {"hxt": "HXT"}.get(k, k.capitalize())) for k in VOLUME_MESHERS]),
+                     allowed=options("volume_mesher", "fea")),
             _setting("elements.kind", str(el.get("kind") or ELEMENT_KINDS[0]), editable=True,
-                     allowed=[_choice(k, k.replace("_", " ").capitalize()) for k in ELEMENT_KINDS]),
+                     allowed=options("elements.kind", "fea")),
             _setting("elements.order", int(_num(el.get("order")) or DEFAULT_ORDER), editable=True,
-                     allowed=[_choice(1, "Linear"), _choice(2, "Quadratic")])]
+                     allowed=options("elements.order", "fea"))]
 
 
 def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str = "") -> dict[str, Any]:
@@ -288,7 +307,7 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
     def place(where: Any) -> str:
         whole = parts and isinstance(where, list) and parts <= {w for w in where if isinstance(w, str)}
         return WHOLE if whole else place_words(where, names)
-    settings: list[dict[str, Any]] = [_setting("mesher", engine, editable=True, allowed=_engines(purpose))]
+    settings: list[dict[str, Any]] = [_setting("mesher", engine, editable=True, allowed=_engines(purpose, flow))]
     goal = {"analysis": purpose, "text": plan_line(s), **({"flow": flow} if purpose == "cfd" and flow else {})}
     form: dict[str, Any] = {"version": 1, "goal": goal, "settings": settings, "limits": [], "limit_choices": [],
                             "add_local_size": False, "variables": [], "outputs": []}
@@ -298,6 +317,12 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
     elif el.get("kind"):
         # (a flow mesh's cell shapes come with its engine: said where they are asked for, not changed here)
         settings.append(_setting("elements.kind", str(el["kind"]), editable=False))
+    if purpose != "fea":
+        # (set all the same: named as not used, `_fit`. Flow cells are linear)
+        vm = _last(ctl, "volume_mesher", any_where=True) or {}
+        for key, v in (("volume_mesher", vm.get("algorithm")), ("elements.order", int(_num(el.get("order")) or 1))):
+            if v and v != 1:
+                settings.append(_setting(key, v, editable=True, allowed=options(key, "fea")))
     for c in ctl:
         op, where = c.get("op"), c.get("where")
         if op == "size" and _num(c.get("size_mm")) is not None:
@@ -311,7 +336,7 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
         elif op == "auto_refinement" and isinstance(c.get("on"), bool):
             w = where or ["all"]
             settings.append(_setting("refinement", c["on"], editable=True, where=w, place=place(w),
-                                     allowed=[_choice(True, "On"), _choice(False, "Off")]))
+                                     allowed=options("refinement", purpose)))
             for key, field in (("refinement.points_per_circle", "points_per_circle"),
                                ("refinement.through_thickness", "elements_through_thickness")):
                 if _num(c.get(field)) is not None:
@@ -324,10 +349,10 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
                                              place=place(where)))
         elif op == "flow" and c.get("direction") in _FLOWS:
             settings.append(_setting("flow.direction", c["direction"], editable=True,
-                                     allowed=[_choice(d, d.replace("-", "\u2212")) for d in _FLOWS]))
+                                     allowed=options("flow.direction", purpose)))
         elif op == "ground" and c.get("up"):
             settings.append(_setting("ground", bool(c.get("on", True)), editable=True,
-                                     allowed=[_choice(True, "Yes"), _choice(False, "No")]))
+                                     allowed=options("ground", purpose)))
         elif op == "domain":
             # (every box here reaches the same distance above and below, `top` before `bottom`, and a ground is the
             # box's floor: one row)
@@ -344,11 +369,22 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
         form["limits"].append(_limit(COUNT, int(_num(ct["elements"]) or 0)))
     form["outputs"] = _outputs(engine, ctl)
     form["places"] = {_where_key(r["where"]): r["place"] for r in settings if r.get("where")}
-    return _fit(form)
+    return with_commands(form, s, facts)
+
+
+def with_commands(form: dict[str, Any], s: dict[str, Any], facts: Any) -> dict[str, Any]:
+    """The form with everything else the plan's record holds (application/card_details)."""
+    ctl = effective(list(s.get("controls") or []))
+    return _fit({**form, "commands": [copy.deepcopy(c) for c in ctl if DETAILS.shown(c)],
+                 "about": DETAILS.about(facts, _group_names(s.get("controls")))})
 
 
 #: kept on the card's record for a change of mesher, never sent to the page (page_form)
-KEPT = ("other", "places", "order")
+KEPT = ("other", "places", "order", "earlier", "commands", "about")
+
+
+#: what a card from an older version said that nothing takes now (application/card_older)
+NOT_USED_NOW = "Not used any more: {what}."
 
 
 #: how the ground names the far field's one distance up and down
@@ -403,19 +439,18 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     """THE FORM WITH THE ROWS THE MESHER SET ON IT CARRIES OUT, and no other (engineer/settable: one table, tested
     against each route's own command code). What it does nothing with is kept aside (`other`), so it comes back with a
     mesher that uses it, and is named in `left_out`. Its limits, the limits it can take, its files follow too."""
-    from meshpipeline.engines import cfd_exports as CX
     engine, name, table = _mesher(form)
     held = form.get("other") or {}
-    order, places = list(SETTINGS), form.get("places") or {}
+    places = form.get("places") or {}
     mine = [r for r in form["settings"] if r["key"] == "mesher" or r["key"].startswith("part.")]
     rows = [*(r for r in form["settings"] if r not in mine), *(held.get("settings") or [])]
     limits = [*form["limits"], *(held.get("limits") or [])]
-    if engine == "gmsh" and not any(r["key"] == "volume_mesher" for r in rows):
+    if table is not None and "volume_mesher" in table.rows and not any(r["key"] == "volume_mesher" for r in rows):
         rows += _gmsh_rows([], None)
     # (the order the commands were set in, kept beside the rows: each layer command's rows stay together, and the last
     # one set is the one made on the whole wall)
     at = form["order"] = list(dict.fromkeys([*(form.get("order") or []), *(setting_id(r["key"], r.get("where")) for r in rows)]))
-    rows.sort(key=lambda r: (order.index("layers.count" if r["key"].startswith("layers.") else r["key"]),
+    rows.sort(key=lambda r: (_nth("layers.count" if r["key"].startswith("layers.") else r["key"]),
                              at.index(setting_id(r["key"], r.get("where")))))
     out = [r for r in rows if table is None or _not_used(r, rows, table, places)]
     kept = [r for r in rows if r not in out]
@@ -436,13 +471,14 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     form["limits"] = [lim for lim in limits if keeps(lim)]
     gone = [lim for lim in limits if not keeps(lim)]
     form["other"] = {"settings": out, "limits": gone}
-    form["left_out"] = _left_out(name, table, out, gone, places)
+    form["details"], unused = DETAILS.lines(form.get("commands") or [], form.get("about"), table)
+    form["left_out"] = " ".join(x for x in (_left_out(name, table, out, gone, places, unused), NOT_USED_NOW.format(
+        what=", ".join(form["earlier"])) if form.get("earlier") else "") if x)
     form["add_local_size"] = table is not None and "size.local" in table.rows and _faces_sized(table)
     form["limit_choices"] = _choices(form, table)
-    if table is None:
-        form["outputs"] = []
-    elif not form["outputs"] or (engine != "gmsh" and engine not in CX.ENGINES):
-        form["outputs"] = _outputs(engine, [])
+    offered = _outputs(engine, []) if table is not None else []
+    if not form["outputs"] or not offered:
+        form["outputs"] = offered
     return finish(form)
 
 
@@ -452,17 +488,17 @@ def _faces_sized(table: Any) -> bool:
 
 
 def _left_out(name: str, table: Any, rows: list[dict[str, Any]], limits: list[dict[str, Any]],
-              places: dict[str, str]) -> str:
+              places: dict[str, str], unused: list[str]) -> str:
     """What was set that this mesher does nothing with, in one line; "" with nothing."""
     if table is None:
-        return f"{name[:1].upper()}{name[1:]} takes your words from the chat, not settings." if rows or limits else ""
+        return f"{name[:1].upper()}{name[1:]} takes your words from the chat, not settings." if rows or limits or unused else ""
     said = []
     for r in rows:
         if not r.get("editable"):
             continue
         spot = places.get(_where_key(r.get("where"))) if r.get("where") else ""
         said.append(r["label"] + (f" on {spot}" if spot and spot != WHOLE else ""))
-    said += [f"{lim['label']} {_said_value(lim['value'], lim.get('unit') or '')}" for lim in limits]
+    said += [*unused, *(f"{lim['label']} {_said_value(lim['value'], lim.get('unit') or '')}" for lim in limits)]
     return f"{name[:1].upper()}{name[1:]} does not use: {', '.join(dict.fromkeys(said))}." if said else ""
 
 
@@ -485,14 +521,13 @@ def with_live(form: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     own row of that key (its label, the lengths behind its number)."""
     if not rows:
         return form
-    order = list(SETTINGS)
     beside = {r["key"]: r for r in rows if "value" not in r}
     rows = [r for r in rows if "value" in r]
     mine = [*({**r, **beside.get(r["key"], {})} for r in form.get("settings") or []),
             *(r for r in rows if not r["key"].startswith("part."))]
     last = [r for r in mine if r["key"].startswith(("flow.", "ground", "domain."))]
     settings = [*(r for r in rows if r["key"].startswith("part.")), *(r for r in mine if r not in last),
-                *sorted(last, key=lambda r: order.index(r["key"]))]
+                *sorted(last, key=lambda r: _nth(r["key"]))]
     return finish({**form, "settings": copy.deepcopy(settings)})
 
 
@@ -518,6 +553,8 @@ def finish(form: dict[str, Any]) -> dict[str, Any]:
     for r in form.get("settings") or []:
         r["id"] = setting_id(r["key"], r.get("where"))
         saved[r["id"]] = r.get("value")
+    saved.update({i["id"]: True for d in form.get("details") or [] for i in d["items"]})
+    saved.update({r["id"]: r.get("value") for r in DETAILS.rows(form)})
     for lim in form.get("limits") or []:
         lim["id"] = f"limit:{lim['metric']}"
         saved[lim["id"]] = lim.get("value")
@@ -660,6 +697,8 @@ def _op_row_id(op: Any) -> str:
         return setting_id("size.local", op.get("where"))
     if name in ("add_limit", "remove_limit"):
         return f"limit:{op.get('metric')}"
+    if name in ("set_detail", "remove_detail"):
+        return str(op.get("id") or "")
     if name == "tick_output":
         return f"output:{op.get('format')}"
     return ""
@@ -691,7 +730,7 @@ def edit_form(form: dict[str, Any], ops: Any, *, kind: str,
             op = copy.deepcopy(_check_op(raw))
             words = {"set": _set, "add_limit": _add_limit, "remove_limit": _remove_limit,
                      "add_local_size": _add_local, "remove_local_size": _remove_local,
-                     "tick_output": _tick}[op["op"]](new, op)
+                     "set_detail": _set_detail, "remove_detail": _remove_detail, "tick_output": _tick}[op["op"]](new, op)
             done[i] = (words, op)
         except EditError as exc:
             bad.append({"op": i, "id": ids[i], "why": str(exc)})
@@ -715,11 +754,11 @@ def edit_form(form: dict[str, Any], ops: Any, *, kind: str,
             done[i] = (f"{words}. {new['left_out']}", op)
     said, norm = [done[i][0] for i in sorted(done)], [done[i][1] for i in sorted(done)]
     goal = new.get("goal") or {}
-    was, now = (({r["id"]: float(r["value"]) for r in [*(f.get("settings") or []), *(f.get("limits") or [])]
+    was, now = (({r["id"]: float(r["value"]) for r in [*(f.get("settings") or []), *(f.get("limits") or []), *DETAILS.rows(f)]
                   if r.get("id") and not isinstance(r.get("value"), bool) and _num(r.get("value")) is not None})
                 for f in (form, new))
-    if goal.get("text") and _gone(str(goal["text"]), was, now):
-        goal["text"] = ""          # (it says a value the user just changed: the rows say the plan)
+    if goal.get("text") and (_gone(str(goal["text"]), was, now) or any(map(DETAILS.in_words, norm))):
+        goal["text"] = ""          # (it may say what the user just changed: the rows say the plan)
     return new, said, norm
 
 
@@ -776,14 +815,15 @@ def _impossible(form: dict[str, Any], set_now: dict[str, int], ids: list[str], p
                   if r["key"] == "layers.count"}.values():
         n, first, growth, total = (_row_of(form, f"layers.{k}", where) for k in ("count", "first", "growth", "total"))
         many = int(n["value"]) if n else 0
-        if not many or (first is None and total is None):
+        tall = first or total
+        if not many or tall is None:
             continue
         g = float(growth["value"]) if growth else 1.0
-        one = float(first["value"]) if first else float(total["value"]) / _stack_height(1.0, many, g)
+        one = float(tall["value"]) / (1.0 if first else _stack_height(1.0, many, g))
         high = _stack_height(one, many, g)
         cell = _row_of(form, "size.local", where) or base
         if cell is not None and one > float(cell["value"]):
-            say([first or total, cell, n, growth], f"The first layer would be {_length(one)} high on cells of "
+            say([tall, cell, n, growth], f"The first layer would be {_length(one)} high on cells of "
                 f"{_length(float(cell['value']))}. Make it thinner than the cells.")
             continue
         room = float(part.get("opening_mm") or 0.0) / 2.0
@@ -819,6 +859,55 @@ def _set(form: dict[str, Any], op: dict[str, Any]) -> str:
     was = row.get("value")
     row["value"] = v
     return f"{what}: {_choice_label(row, was)} → {_choice_label(row, v)}"
+
+
+def _set_detail(form: dict[str, Any], op: dict[str, Any]) -> str:
+    """A row inside one of the card's closed lines (application/card_details); "" is the mesher's own answer."""
+    found = DETAILS.target(form, str(op.get("id") or ""))
+    line, item, row = found or (None, None, None)
+    if line is None or item is None or row is None:
+        raise EditError("That setting is not on the card.")
+    if not row.get("editable"):
+        raise EditError(f"{row['label']} can't be changed on the card.")
+    kind, field = str(row["key"]).split(".", 1)
+    what = f"{line['label']}{' on ' + item['place'] if item['place'] else ''}, {row['label'].lower()}"
+    v, was = op.get("value"), row.get("value")
+    if row.get("allowed") is None and str(v if v is not None else "").strip() == "":
+        if field in DETAILS.required(kind):
+            raise EditError(f"{row['label']} needs a {'number' if row.get('range') else 'value'}.")
+        v = ""
+    elif row.get("allowed") is None and row.get("range") is None:
+        v = str(v).strip()
+    else:
+        v = _value(row, v, row["label"])
+    of = DETAILS.named(form, item, kind)
+    member = str(row["id"]).rsplit(".", 1)[-1] if DETAILS.member(row) else ""
+    if member and not v and not any(r["value"] for r in item["rows"] if r["key"] == row["key"] and r is not row):
+        raise EditError("Keep at least one of these.")
+    op.clear()
+    op.update({"op": "set_detail", "of": of, "field": field, "value": v, **({"member": member} if member else {})})
+    _changed(form, op, item)
+    row["value"] = v
+    return f"{what}: {_choice_label(row, was) if was not in (None, '') else 'automatic'} → " \
+           f"{_choice_label(row, v) if v != '' else 'automatic'}"
+
+
+def _remove_detail(form: dict[str, Any], op: dict[str, Any]) -> str:
+    line, item, _row = DETAILS.target(form, str(op.get("id") or "")) or (None, None, None)
+    if line is None or item is None or not item.get("removable"):
+        raise EditError("That is not on the card.")
+    of = DETAILS.named(form, item, line["id"])
+    op.clear()
+    op.update({"op": "remove_detail", "of": of})
+    _changed(form, op, item)
+    return f"Removed {line['label'].lower()}{' on ' + item['place'] if item['place'] else ''}"
+
+
+def _changed(form: dict[str, Any], op: dict[str, Any], item: dict[str, Any]) -> None:
+    """The edit on the form's own commands, as a run makes it on the record's (card_details.change, both times)."""
+    gone, come = DETAILS.change(form.get("commands") or [], op, {})
+    form["commands"] = [*(c for c in form.get("commands") or [] if not any(c is g for g in gone)), *come]
+    DETAILS.moved(item, str(op["of"].get("op")), come)
 
 
 def _limit_spec(form: dict[str, Any], metric: str) -> dict[str, Any] | None:
@@ -934,8 +1023,13 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         key = str(op.get("key"))
         if key == "mesher":
             return [("engine", str(op.get("value")))]
-        if key.startswith("part."):
-            return []                       # (the part check's stage has it already)
+        from meshpipeline.application.card_older import ROWS_WERE
+        if key in ROWS_WERE:                 # (saved on an older card: its row is another one's now)
+            key, field = ROWS_WERE[key], SETTINGS[ROWS_WERE[key]][3]
+            if (_last(ctl, SETTINGS[key][2], any_where=True) or {}).get(field) is not None:
+                return []                    # (that one is what is built, and the card says so)
+        if key.startswith("part.") or key not in SETTINGS:
+            return []                       # (the part check's stage has it already; a setting there is no more)
         _stage, _label, cop, field, _unit, rng = SETTINGS[key]
         where = ["all"] if key == "size.base" else op.get("where") if key in _PLACED else None
         c = _base(ctl, cop, where, any_where=where is None)
@@ -966,6 +1060,8 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         return [("remove", ("size", list(op["where"])))]
     if name in ("add_limit", "remove_limit"):
         metric = str(op.get("metric"))
+        if metric not in LIMITS:
+            return []
         if metric == COUNT:
             if name == "remove_limit":
                 return [("remove", ("count_target", None))]
@@ -980,6 +1076,8 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
             if not any(c.get(k) is not None for k in QUALITY_LIMITS):
                 return [("remove", ("quality_limits", None))]
         return [("add", c)]
+    if name in ("set_detail", "remove_detail"):
+        return [("change", DETAILS.change(s.get("controls") or [], op, src))]
     if name == "tick_output":
         ex = _last(ctl, "exports", None, any_where=True) or {}
         formats = [str(f).lower() for f in ex.get("formats") or []]
@@ -1012,5 +1110,5 @@ def edit_result(form: dict[str, Any], ops: Any, *, kind: str, part: dict[str, An
 
 __all__ = ["ABOVE", "ABOVE_AND_BELOW", "BASE", "COUNT", "FILE_WORDS", "LIMITS", "MAX_OPS", "OPS", "SETTINGS",
            "EditError", "RowErrors", "actions", "edit_form", "edit_result", "effective", "family_form", "finish",
-           "page_form", "place_words", "plan_form", "plan_line", "plan_line_off", "setting_id", "study_form",
-           "with_live"]
+           "options", "page_form", "place_words", "plan_form", "plan_line", "plan_line_off", "setting_id", "study_form",
+           "with_commands", "with_live"]

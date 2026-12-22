@@ -537,13 +537,17 @@ def test_shell_size_on_narrow_flats_is_told_finer_than_asked_with_the_width():
     from meshpipeline.engines import shell_requirements as SR
 
     req = {"sizes": {"global_mm": 4.0}, "rows": [], "limits": []}
-    # a strip 120 x 12 mm in 3 mm squares, asked 4 mm: the flat is only 2 A / P = 10.9 mm across
-    strip = _grid_shell(nx=40, ny=4, h=3.0)
-    assert SR.flat_width(strip) == pytest.approx(2 * 120 * 12 / (2 * 120 + 2 * 12), rel=1e-6)
+    # a strip 120 x 6 mm in 3 mm squares, asked 4 mm: the flat is only 2 A / P = 5.7 mm across, one element is too wide
+    # there and two are finer
+    strip = _grid_shell(nx=40, ny=2, h=3.0)
+    assert SR.flat_width(strip) == pytest.approx(2 * 120 * 6 / (2 * 120 + 2 * 6), rel=1e-6)
     got = SR._size_row({"field": "global"}, "global", strip, {}, req)
     assert got["met"] is None and got["finer_than_asked"], got
     assert got["delivered"] == ("elements are about 3 mm, finer than the 4 mm asked: the flat areas are only about "
-                                "10.9 mm across, and a whole number of elements has to fit across each")
+                                "5.7 mm across, and a whole number of elements has to fit across each")
+    # ... 12 mm wide, three of 4 mm fit across it: that is not the reason given (nearly every element is at an edge)
+    three = SR._size_row({"field": "global"}, "global", _grid_shell(nx=40, ny=4, h=3.0), {}, req)
+    assert three["finer_than_asked"] and "whole number" not in three["delivered"], three
     # the same squares on a plate 120 mm across: the flats are wide, so 3 mm for 4 mm is a miss of ours - not met
     wide = SR._size_row({"field": "global"}, "global", _grid_shell(nx=40, ny=40, h=3.0), {}, req)
     assert wide["met"] is False and not wide.get("finer_than_asked")

@@ -2,11 +2,14 @@
 #   and regions, the grid's light payload, and a plain sentence (never a stack trace or an id) for every failure.
 from __future__ import annotations
 
+import json
 import types
 
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+
+from meshpipeline.application.held_payload import Held
 
 
 class _Ledger:
@@ -84,11 +87,16 @@ def client(fake_ledger, monkeypatch):
             raise OSError("store down at 10.0.0.3")
         return store.get(job)
 
-    async def grid(job, *, surface=None, db=None):
+    async def stored(job, db=None):
         data = await payload(job)
-        return {**data["surface"], "grid": {"thinned": False, "faces": 2}} if data else None
+        return json.dumps(data).encode() if data else None
+
+    async def grid(_prefix, load, *, label=""):
+        surface = await load()
+        return Held(json.dumps({**surface, "grid": {"thinned": False, "faces": 2}}).encode()) if surface else None
     monkeypatch.setattr(G, "viewer_payload", payload)
-    monkeypatch.setattr(G, "stored_grid", grid)
+    monkeypatch.setattr(G, "viewer_bytes", stored)
+    monkeypatch.setattr(G, "grid_held_at", grid)
     monkeypatch.setattr(mod, "_up_axis", lambda sid: _none())
     api = FastAPI()
     api.include_router(mod.router, prefix="/api/v1")

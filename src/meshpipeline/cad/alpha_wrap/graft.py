@@ -228,6 +228,10 @@ def _clusters(W: np.ndarray, F: np.ndarray, tris: np.ndarray) -> np.ndarray:
     return connected_components(g, directed=False)[1]
 
 
+#: this step and its count, as the user reads them
+MENDING, CROSSED = "Mending the places where the wall crosses itself", "triangles still crossing"
+
+
 def graft(We: np.ndarray, Fe: np.ndarray, Wp: np.ndarray, Fp: np.ndarray, *, seconds: float = 600.0,
           labels: np.ndarray | None = None, plabels: np.ndarray | None = None
           ) -> tuple[np.ndarray, np.ndarray, dict]:
@@ -262,9 +266,18 @@ def graft(We: np.ndarray, Fe: np.ndarray, Wp: np.ndarray, Fp: np.ndarray, *, sec
     # WATCH-1 (the owner, 5 Dec): under the progress watch no clock ends the stitching - its tries are bounded by the
     # rings (every try widens a place or ends); it stops only when the watch finds a try stuck
     loop = WA.Loop("the stitching round the spots", plain="clean-up of the wall")
+    WA.doing(MENDING, int(len(c)), CROSSED)
+    # REAL PROGRESS: as many tries in a row as a place has rings, none leaving less to do than the best before it
+    # (first fewer places that cannot be cut, then fewer crossings)
+    low, idle = (2, 0), 0
     if loop is not None:
         seconds = float("inf")
     while time.monotonic() - t0 < seconds:
+        if idle >= len(GRAFT_RINGS):
+            rec["no_progress"] = {"tries": idle, "left": low[1]}
+            WA.say(f"the stitching stopped getting anywhere: {idle} tries in a row left no less to mend")
+            break
+        idle += 1
         if loop is not None and loop.tick():
             rec["watch"] = loop.facts(then="so the wall was kept as it was")
             break
@@ -284,6 +297,8 @@ def graft(We: np.ndarray, Fe: np.ndarray, Wp: np.ndarray, Fp: np.ndarray, *, sec
                 cq = comp[seed_tris[q]]
                 hit[q] |= bool(np.isin(cq[cq >= 0], not_disc).any())
             step["not_disc"] = int(hit.sum())
+            if (1, step["not_disc"]) < low:
+                low, idle = (1, step["not_disc"]), 0
             rec["tries"].append(step)
             if (level[hit] >= len(GRAFT_RINGS) - 1).all():
                 break
@@ -292,6 +307,9 @@ def graft(We: np.ndarray, Fe: np.ndarray, Wp: np.ndarray, Fp: np.ndarray, *, sec
         W, F, comp, src = out
         c2 = _bad(W, F)
         step["crossing"] = int(len(c2))
+        WA.doing(MENDING, int(len(c2)), CROSSED)
+        if (0, len(c2)) < low:
+            low, idle = (0, len(c2)), 0
         rec["tries"].append(step)
         if not len(c2):
             best = (W, F, region, src)

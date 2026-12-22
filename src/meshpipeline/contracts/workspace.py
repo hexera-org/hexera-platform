@@ -436,6 +436,27 @@ class FormSetting(_Shape):
     lengths_mm: dict[Literal["x", "y", "z"], Number] | None = None
 
 
+class FormDetailItem(_Shape):
+    """One of a line's commands: where it goes (`place` in the user's words, `where` its places) and its rows."""
+    id: str
+    place: str = ""
+    where: list[str | dict] = PField(default_factory=list)
+    rows: list[FormSetting] = PField(default_factory=list)
+    removable: bool = False
+
+
+class FormDetails(_Shape):
+    """A closed line of the card (fine zones, how parts are joined, named groups ...): what the plan holds beyond the
+    settings above, said in one line and opened to its rows. `others`: what follows the line's first row and can be given
+    its own (a pair of parts), offered as "+ `add`"."""
+    id: str
+    label: str
+    says: str = ""
+    items: list[FormDetailItem]
+    others: list[FormDetailItem] = PField(default_factory=list)
+    add: str = ""
+
+
 class FormLimit(_Shape):
     id: str
     metric: str
@@ -484,6 +505,8 @@ class CardForm(_Shape):
     revision: int | None = None
     goal: FormGoal | None = None
     settings: list[FormSetting] = PField(default_factory=list)
+    # everything else the plan holds, a closed line for each kind (application/card_details)
+    details: list[FormDetails] = PField(default_factory=list)
     limits: list[FormLimit] = PField(default_factory=list)
     # the limits + Add limit offers (the ones not on the card yet)
     limit_choices: list[FormLimitChoice] = PField(default_factory=list)
@@ -511,6 +534,10 @@ class LiveCard(_Shape):
     missing: str = ""
     # the settings row (its key) that gives it, when the card itself does: the page keeps the card open for it
     missing_row: str = ""
+    # what the user should know before the press; Proceed still starts it (the press says it was on screen: `noted`)
+    note: str = ""
+    # an approved card whose run is over: it can wait again for the next run (POST /chat/card/{sid}/change)
+    can_change: bool = False
     button: str = "Proceed"
     started: CardStarted | None = None
     # mesh the CAD as it is or repair it first (POST /chat/card/{sid}/repair); Proceed sends what this says

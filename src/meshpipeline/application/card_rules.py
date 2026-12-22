@@ -80,10 +80,11 @@ OK, AGAIN, OLD, BUSY, NONE = "ok", "again", "old", "busy", "none"
 LOCKED = "locked"
 
 
-def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "",
-          suggest: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
+def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "", note: str = "",
+          changeable: bool = False, suggest: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
     """The card as the page draws it (contracts/workspace.LiveCard). None when there is none to show. `suggest`: whether
-    the part check's findings suggest repairing first, and why. Its form (when it has one) carries the revision its
+    the part check's findings suggest repairing first, and why. `note`: what the user should know before the press, which
+    holds nothing back. `changeable`: its run is over, so it can come back for the next one (again). Its form (when it has one) carries the revision its
     `saved` values are at: the card's."""
     if row is None or row.get("state") == WITHDRAWN:
         return None
@@ -99,6 +100,7 @@ def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "
             "rows": list(row.get("rows") or []), "state": APPROVED if approved else WAITING,
             "can_approve": not approved and not missing, "missing": "" if approved else missing,
             **({"missing_row": missing_row} if missing_row and not approved else {}), "button": BUTTON,
+            "note": "" if approved or missing else note, "can_change": approved and changeable,
             "started": {"job_id": (row.get("started") or {}).get("job_id"),
                         "study_id": (row.get("started") or {}).get("study_id")} if approved else None,
             "repair": repair,
@@ -113,6 +115,7 @@ def _form_said(form: dict[str, Any]) -> str:
             f"{val(r.get('value'), str(r.get('unit') or ''))}" for r in form.get("settings") or []]
     rows += [f"{lim.get('label')} {lim.get('op')} {val(lim.get('value'), str(lim.get('unit') or ''))}"
              for lim in form.get("limits") or []]
+    rows += [f"{d.get('label')}: {d.get('says')}" for d in form.get("details") or []]
     files = [str(o.get("label")) for o in form.get("outputs") or [] if o.get("ticked")]
     if files:
         rows.append("files: " + ", ".join(files))
@@ -142,7 +145,7 @@ def finger_of(what: list[Any]) -> str:
 def as_front(session_id: Any, got: dict[str, Any] | None) -> dict[str, Any] | None:
     """The part's card record as read (card_rule.front): None with no kind; a card put up before cards had an id gets
     this part's first one."""
-    if not got or not got.get("kind"):
+    if not got or not isinstance(got.get("kind"), str):
         return None
     if not got.get("id"):
         # (a card put up before cards had an id, 18 Dec: it is this part's first one)
@@ -164,7 +167,8 @@ def put_rows(rows: Any = ()) -> list[list[str]]:
 def put_same(prev: dict[str, Any] | None, mark: str, repair: dict[str, Any] | None = None) -> bool:
     """Whether the card that waits already says this (its mark) with this repair choice: put_up changes nothing."""
     same_repair = repair is None or prev is None or repair_of(prev)["choice"] == repair_of({"repair": repair})["choice"]
-    return prev is not None and prev.get("state") == WAITING and prev.get("finger") == mark and same_repair
+    return prev is not None and prev.get("state") == WAITING and prev.get("finger") == mark and same_repair \
+        and not prev.get("unread")
 
 
 def put_refresh(prev: Any, turn: str = "", data: dict[str, Any] | None = None) -> dict[str, Any] | None:
@@ -259,6 +263,41 @@ def hold_part_row(row: dict[str, Any] | None, card_id: Any, revision: Any, part:
     return {**row, "part": part, "revision": int(revision) + (1 if (row.get("part") or {}).get("analysis") else 0)}
 
 
+def hold_form_row(row: dict[str, Any] | None, card_id: Any, revision: Any, form: dict[str, Any]) -> dict[str, Any] | None:
+    """hold_form's rule on the card as read: the waiting card holding `form` at its next revision. None when the card is
+    not the one read."""
+    if row is None or row.get("state") != WAITING or row.get("id") != card_id \
+            or int(row.get("revision") or 0) != int(revision):
+        return None
+    return {**row, "form": form, "revision": int(revision) + 1}
+
+
+def can_change(row: dict[str, Any] | None) -> bool:
+    """Whether a started card can come back for the next run (again): a plan with its form. A study, a family, a version
+    or a change is started from words again."""
+    return bool(row) and row.get("state") == APPROVED and row.get("kind") == "plan" and bool(row.get("form"))
+
+
+def again_step(row: dict[str, Any] | None, card_id: Any, revision: Any, part: dict[str, Any],
+               new_id: str) -> tuple[str, Any, bool]:
+    """again's rule on the card as read: what it found (OK, also when it is back already; OLD, NONE or LOCKED), the card
+    as it stands (or the new one, `new_id`, waiting for the next run with `part`), and whether that is to be kept."""
+    if row is None or row.get("state") == WITHDRAWN:
+        return NONE, None, False
+    if row.get("state") != APPROVED:
+        return (OK if str(row.get("again_of") or "") == str(card_id) else OLD), row, False
+    if str(row.get("id")) != str(card_id) or int(row.get("revision") or 0) != int(revision or 0):
+        return OLD, row, False
+    if not can_change(row):
+        return LOCKED, row, False
+    # (`at` stays the plan's own: a message since then that Opus never read is still not on it. The next run is a mesh of
+    # its own, never the change to a delivered mesh the last one may have been)
+    gone = ("started", "approved_at", "pressed_at", "repair_next")
+    return OK, {**{k: v for k, v in row.items() if k not in gone}, "id": new_id, "revision": 1,
+                "state": WAITING, "again_of": str(card_id), "part": dict(part),
+                "data": {k: v for k, v in (row.get("data") or {}).items() if k != OF_DELIVERED}}, True
+
+
 def over_row(row: dict[str, Any] | None, why: str) -> dict[str, Any] | None:
     """repair_when_over's rule: the started card keeping the repair Opus sent the CAD to (fix_wall), carried out when its
     run ends; None when the card in front is not a started one whose repair can be chosen."""
@@ -304,6 +343,9 @@ def said_of(row: dict[str, Any] | None) -> str:
     if row.get("state") == APPROVED:
         return f"THE CARD: {name} was approved with its Proceed button and has started. The next plan is a new card."
     rows = "; ".join(f"{a}: {b}" for a, b in row.get("rows") or [])
+    if row.get("unread"):
+        return (f"THE CARD IN FRONT, not started: {name}{'. ' + rows if rows else ''}. It is from an older version and can't "
+                "start as it is: make the plan again, as the user asked for it.")
     kept = repair_of(row)
     repair = "" if row.get("kind") in REPAIR_LOCKED else (
         " Repair: " + ("the CAD is repaired first" if kept["choice"] == REPAIR else "direct, the CAD is meshed as it is")
@@ -358,7 +400,7 @@ def again_asked(row: dict[str, Any] | None, key: Any = None) -> dict[str, Any] |
 __all__ = ["AGAIN", "APPROVED", "ASKED", "BUSY", "BUTTON", "DIRECT", "DONE", "FAILED", "FRONT", "KIND_WORDS",
            "LOCKED", "NOBODY_TYPED", "NONE", "NOT_TYPED", "OF_DELIVERED", "OK", "OLD", "PART_AGAIN", "PRESS_ONLY",
            "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "STARTING_S", "WAITING",
-           "WITHDRAWN", "again_asked", "again_row", "as_front", "changed_push", "claim_step", "finger", "finger_of",
-           "gaps_fact", "hold_part_row", "over_row", "put_refresh", "put_replaced", "put_row", "put_rows", "put_same", "repair_of", "repair_set",
+           "WITHDRAWN", "again_asked", "again_row", "again_step", "as_front", "can_change", "changed_push", "claim_step", "finger", "finger_of",
+           "gaps_fact", "hold_form_row", "hold_part_row", "over_row", "put_refresh", "put_replaced", "put_row", "put_rows", "put_same", "repair_of", "repair_set",
            "replaced_push", "said_of", "said_refusal", "shown", "started_row", "title", "typed_out", "unstarted",
            "waits", "withdrawn"]

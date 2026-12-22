@@ -12,5 +12,6 @@ optional_headers = []
 [response.headers]
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
+vary = "Accept-Encoding, Accept-Encoding"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"

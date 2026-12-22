@@ -240,10 +240,11 @@ class SizeLaw:
         self.k = int(min(k, len(self.P)))
         self.tree = cKDTree(self.P)
 
-    def many(self, X) -> np.ndarray:
+    def many(self, X, within: float = 0.0) -> np.ndarray:
+        """The law at each point of X; the smallest it is `within` that distance of each."""
         X = np.asarray(X, float).reshape(-1, 3)
-        d, i = self.tree.query(X, k=self.k)
-        d, i = d.reshape(len(X), -1), i.reshape(len(X), -1)
+        d, i = self.tree.query(X, k=self.k, workers=-1)
+        d, i = np.maximum(d.reshape(len(X), -1) - within, 0.0), i.reshape(len(X), -1)
         return np.minimum((self.h[i] + self.s * np.maximum(d - self.hold[i], 0.0)).min(axis=1), self.h_max)
 
     def __call__(self, x: float, y: float, z: float) -> float:

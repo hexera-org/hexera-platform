@@ -24,8 +24,8 @@ ENGINES: dict[str, dict[str, Any]] = {
         "purposes": ["cfd"],
         "default_for": "cfd",
         "cells": "round a body: a block of hexahedra filling the air, prism boundary layers on the wall, and a thin "
-                 "band of tetrahedra joining the two; through a part: prism layers on the wall and tetrahedra filling "
-                 "the fluid, cubes in the wide passages only when asked (elements hexahedra)",
+                 "band of tetrahedra joining the two; through a part: prism layers on the wall, hexahedra in the "
+                 "middle of the passages wide enough for them and tetrahedra round them and in the narrow ones",
         "layers": "yes: gmsh prism layers on the wall (snappy layers as a fallback)",
         "speed": "medium: minutes for most bodies",
         "good_for": "flow round a body or through a part; mostly hexahedra with a body-fitted wall and clean layers; the "

@@ -1289,6 +1289,7 @@ def _shape_heights(V, T, D, s, H, E, rec, ds=None, table=None, stepped: bool = F
         rec["nodes_flat_top_fanned"] = int(grown.sum())
         rec["convex_rule"] = RULE_CONVEX
         flat = np.maximum(flat, np.minimum(1.0, fan))
+    rec["nodes_on_the_wall"], rec["flat_top"] = int(live0.sum()), FLAT_TOP
     rec["nodes_lowered_flat_top"] = int((flat < s - 1e-12).sum())
     s = _ratio_limit(np.minimum(s, flat), E, ds, stepped)
     s = _floor_shape(s, live0, ms, plain)

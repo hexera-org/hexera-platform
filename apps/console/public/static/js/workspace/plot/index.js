@@ -13,6 +13,7 @@ const ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
   + 'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 2.5v11h11"/>'
   + '<circle cx="6" cy="9.5" r="1"/><circle cx="9" cy="6.5" r="1"/><circle cx="12" cy="4.5" r="1"/></svg>';
 
+css("/static/css/ws_tree.css");
 css("/static/css/ws_plot.css");
 
 const win = createPlotWindow({ api, openWindow, openInViewer, setContext, currentPart,

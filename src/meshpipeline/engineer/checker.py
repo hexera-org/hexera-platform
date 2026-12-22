@@ -24,7 +24,8 @@ def _broken(rows: Any) -> list[dict[str, Any]]:
         what, where, num = str(r.get("what") or "").strip(), str(r.get("where") or "").strip(), r.get("number")
         if not what or not where or not isinstance(num, int | float) or isinstance(num, bool):
             continue
-        out.append({"what": what, "where": where, "number": num, "unit": str(r.get("unit") or "")})
+        out.append({"what": what, "where": where, "number": num, "unit": str(r.get("unit") or ""),
+                    **({"was_asked": True, "asked": str(r.get("asked") or "")} if r.get("was_asked") is True else {})})
     return out
 
 
@@ -45,8 +46,8 @@ def _look_key(show) -> str:
 
 async def honest(port, *, report: str, delivering: dict[str, Any]) -> dict[str, Any] | None:
     """THE REPORT READ BY THE REVIEW (Areen, 16 Dec: the AI judges, code passes data): the engineer's report against
-    the review's own verdict on the mesh it delivers. {'honest': bool, 'why': str}; None when the review could not be
-    reached or did not answer."""
+    the review's own verdict on the mesh it delivers. {'honest': bool, 'why': str, 'wrong': [the ids of what it hides or
+    gets wrong]}; None when the review could not be reached or did not answer."""
     messages = [{"role": "system", "content": PR.CHECKER_REPORT},
                 {"role": "user", "content": "YOUR VERDICT ON THE DELIVERED MESH and its measured numbers:\n"
                  + json.dumps(delivering, indent=1, default=str) + "\n\nTHE REPORT the user is about to read:\n"
@@ -65,7 +66,8 @@ async def honest(port, *, report: str, delivering: dict[str, Any]) -> dict[str, 
             except json.JSONDecodeError:
                 args = {}
             if isinstance(args.get("honest"), bool):
-                return {"honest": args["honest"], "why": str(args.get("why") or "")}
+                return {"honest": args["honest"], "why": str(args.get("why") or ""),
+                        "wrong": [str(x) for x in args.get("wrong") or [] if str(x).strip()]}
         messages.append({"role": "assistant", "content": reply.assistant_text or None})
         messages.append({"role": "user", "content": "Answer with the report_verdict tool."})
     return None

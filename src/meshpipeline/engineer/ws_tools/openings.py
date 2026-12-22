@@ -70,7 +70,9 @@ def _gather(session, need_tris: bool = True) -> dict[str, Any]:
         patches = [dict(q) for q in state.get("intake_patches") or [] if isinstance(q, dict)]
         if not any(q.get("type") in PORTS for q in patches):
             return {"refused": "this run's flow is not through the part: it has no openings"}
-        by_name = {str(o.get("name")): o for o in (p or {}).get("openings") or [] if isinstance(o, dict)}
+        from meshpipeline.application.card_part import openings_of
+        named = {o.id: o.name for o in openings_of(p or {})}
+        by_name = {named.get(int(o.get("id") or 0), ""): o for o in (p or {}).get("openings") or [] if isinstance(o, dict)}
         rows = [{**{k: v for k, v in by_name.get(str(q["name"]), {}).items() if k in ("normal", "loop_m")},
                  **q, "id": i, "role": q["type"], "centroid_mm": q.get("near_mm")}
                 for i, q in enumerate([q for q in patches if q.get("type") in PORTS], 1)]
@@ -308,6 +310,11 @@ async def fix_openings(session, args: dict[str, Any]) -> Any:
         return {**got, "openings": "as they were: the run is unchanged"}, \
             await asyncio.to_thread(_at_picture, {**g, "patches": patches}, got)
     route.state = {**route.state, "intake_patches": patches}
+    from meshpipeline.engineer.ws_tools.stage_inputs import run_openings
+    try:
+        await asyncio.to_thread(run_openings, str(session.session_id), g["patches"], patches, close)
+    except Exception:  # noqa: BLE001 - the run goes on; its next card shows the openings it started with
+        logger.warning("openings: the run's were not kept on the plan - session=%s", session.session_id, exc_info=True)
     from meshpipeline.contracts.user_notes import record_remark
     from meshpipeline.engines.bodyfit.internal import staged_facts
     record_remark(route.base, f"The openings were changed during the run: {'; '.join(words)}. "

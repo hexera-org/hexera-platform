@@ -24,7 +24,7 @@ class _Pub:
 
 
 class _Report:
-    def __init__(self, delivered, ok=True): self.delivered = delivered; self._ok = ok; self.orphans = []
+    def __init__(self, delivered, ok=True): self.delivered = delivered; self._ok = ok; self.orphans = []; self.short = {}
     def required_all_delivered(self): return self._ok
 
 

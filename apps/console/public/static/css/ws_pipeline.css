@@ -1,15 +1,11 @@
-/* Responsibility: The Pipeline view (v3, the spine): the header, the vertical spine of steps (picture, marker, words, bar
-   and sub-steps), the fix rounds' one return track, the tree of the part's builds and meshes, and the slide - the spine
+/* Responsibility: The Pipeline view (v3, the spine): the words of its header, the vertical spine of steps (picture, marker, words, bar
+   and sub-steps), the fix rounds' one return track, and the slide - the spine
    moves aside and the chosen stage's stack and panel come forward. */
-/* Boundaries: only .wpl* rules; every colour reads a theme token. Status colour only on the status word, a check's pass
+/* Boundaries: only .wpl* rules (the window's frame, its header and the tree of builds are ws_tree.css's); every colour reads a theme token. Status colour only on the status word, a check's pass
    count and a done tick; the chosen step wears the crimson accent mark (selection), never a status. Motion is 300 ms
    ease-out with no bounce, and none at all under prefers-reduced-motion. */
 
-.wpl{--wpl-pic:206px;--wpl-t:300ms;--wpl-ease:cubic-bezier(.2,.7,.2,1);
-  display:flex;flex-direction:column;height:100%;min-height:0;padding:20px 0 0;color:var(--text);
-  font:400 13px/1.45 var(--sans);background:var(--background);overflow:hidden}
-.wpl-head{display:flex;align-items:baseline;gap:14px;min-height:28px;padding:0 30px 12px;flex:none;border-bottom:1px solid var(--divider)}
-.wpl-title{margin:0;font:600 15px/1.3 var(--sans);color:var(--text-bright);letter-spacing:-.01em;white-space:nowrap}
+.wpl{--wpl-pic:206px;--wpl-t:300ms;font:400 13px/1.45 var(--sans)}
 .wpl-ss{color:var(--text-muted);font-size:14px}
 .wpl-sub{font-size:13px;color:var(--text-muted);white-space:nowrap}
 .wpl-status{font-size:13px;color:var(--text-muted);white-space:nowrap}
@@ -54,61 +50,7 @@
 /* every slot is the picture's own box, so pictures, waiting slots and empty ones share one left edge */
 .wpl-pic.is-empty{border:1px dashed rgba(175,174,162,.14);border-radius:8px}
 .wpl-pic.is-none{visibility:hidden}
-/* ---------------------------------------------------------------- the tree of the part's builds, beside the pipeline */
-.wpl{container-type:inline-size}
-.wpl-body{flex:1;min-height:0;display:flex}
-.wpl-main{flex:1;min-width:0;display:flex;flex-direction:column}
-.wpl-tree{flex:none;width:226px;overflow:auto;padding:14px 10px 20px 16px;border-right:1px solid var(--divider);scrollbar-width:thin;user-select:none}
-.wpl-tree:empty,.wpl-body.no-tree .wpl-tree{display:none}
-.wpl-tree-btn{all:unset;align-self:center;width:20px;height:20px;border-radius:4px;color:var(--text-faint);cursor:pointer}
-.wpl-tree-btn[aria-pressed="true"]{color:var(--text-muted)}
-.wpl-tree-btn:hover{color:var(--text)}
-.wpl-tree-btn:focus-visible{outline:2px solid var(--focus)}
-.wpl-tree-btn svg{display:block;width:16px;height:16px;margin:2px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}
-.wpl-tree-part{padding:0 8px 8px 2px;font:500 12.5px/1.5 var(--sans);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wpl-tree ul{list-style:none;margin:0;padding:0 0 0 7px}
-.wpl-tree ul ul{padding:2px 0 5px 14px}
-.wpl-tree li{position:relative;margin:0;padding:0 0 0 14px}
-/* the branches: a line down each level, a rounded arm to each row; the way to the mesh on screen is drawn brighter */
-.wpl-tree li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1px solid var(--border)}
-.wpl-tree li:last-child::before{display:none}
-.wpl-tree li::after{content:"";position:absolute;left:0;top:-1px;width:9px;height:15px;border:solid var(--border);border-width:0 0 1px 1px;border-bottom-left-radius:7px}
-.wpl-tree li:has(~ .is-in)::before,.wpl-tree li.is-in::after{border-color:var(--border-bright)}
-.wpl-tree li.is-in::after{z-index:1}
-.wpl-row{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px 0 6px;
-  border-radius:var(--r-md);font-size:12.5px;color:var(--text-muted);white-space:nowrap;cursor:pointer;
-  transition:background 120ms var(--wpl-ease),color 120ms var(--wpl-ease)}
-.wpl-row:hover{background:var(--hover);color:var(--text)}
-.wpl-row:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}
-.wpl-row[aria-current="true"]{background:var(--selected);color:var(--text-bright);font-weight:500}
-.wpl-row[aria-current="true"]::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--accent)}
-.wpl-row:disabled{color:var(--text-faint);background:none;cursor:default}
-.wpl-folder{height:38px;flex-wrap:wrap;align-content:center;row-gap:5px;color:var(--text)}
-.wpl-tn{flex:none}
-.wpl-tk{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--text-faint)}
-.wpl-tc{flex:none;margin-left:auto;font-size:11.5px;font-weight:400;color:var(--text-faint);font-variant-numeric:tabular-nums}
-.wpl-row[aria-current="true"] .wpl-tc{color:var(--text-muted)}
-.wpl-chev{flex:none;width:5px;height:5px;margin:0 2px 0 1px;border:solid currentColor;border-width:0 1.3px 1.3px 0;transform:rotate(-45deg);
-  transition:transform 160ms var(--wpl-ease)}
-.wpl-row[aria-expanded="true"] .wpl-chev{transform:translateY(-1px) rotate(45deg)}
-/* the study at a glance: one quiet segment a mesh, coloured only where one failed or wants a look */
-.wpl-tb{flex:0 0 100%;display:flex;gap:2px;height:2px;padding-left:16px;box-sizing:border-box}
-.wpl-tb i{flex:1;border-radius:1px;background:var(--border)}
-.wpl-tb i[data-role="ok"]{background:var(--stone-muted)}
-.wpl-tb i[data-role="busy"]{background:var(--live)}
-.wpl-tb i[data-role="warn"]{background:var(--warn)}
-.wpl-tb i[data-role="bad"]{background:var(--danger)}
-.wpl-tm{flex:none;width:14px;height:14px;color:var(--text-faint)}
-.wpl-tm svg{display:block;width:100%;height:100%;overflow:visible}
-.wpl-th{fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;opacity:.55}
-.wpl-ti{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.wpl-tm[data-role="ok"]{color:var(--ok)}
-.wpl-tm[data-role="warn"]{color:var(--warn)}
-.wpl-tm[data-role="bad"]{color:var(--danger)}
-.wpl-tm[data-role="busy"]{color:var(--live)}
-.wpl-tm[data-role="busy"] .wpl-th{opacity:1;stroke-width:1.6;stroke-dasharray:2 1;animation:wpl-run 1.8s linear infinite}
-.wpl-tm[data-role="wait"] .wpl-th{stroke-dasharray:.55 .45;stroke-dashoffset:.275}
-@media (prefers-reduced-motion:reduce){.wpl-tm[data-role="busy"] .wpl-th{animation:none}}
+.wpl-pic.is-failed{color:var(--text-faint);font-size:11px}
 /* a narrow pane with a step open gives the room to the step */
 @container (max-width:1120px){.wpl-body:has(.wpl-work.is-sel) .wpl-tree{display:none}}
 

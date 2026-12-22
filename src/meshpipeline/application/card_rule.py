@@ -62,11 +62,14 @@ from meshpipeline.application.card_rules import (  # noqa: F401 - imported back 
     _same,
     again_asked,
     again_row,
+    again_step,
     as_front,
+    can_change,
     changed_push,
     claim_step,
     finger,
     gaps_fact,
+    hold_form_row,
     hold_part_row,
     over_row,
     put_refresh,
@@ -107,8 +110,17 @@ def _read(session_id: str, name: str) -> dict[str, Any] | None:
 
 
 def front(session_id: str) -> dict[str, Any] | None:
-    """The part's card record, None when there is none or it cannot be read."""
-    return as_front(session_id, _read(session_id, FRONT))
+    """The part's card record as today's card, whatever version kept it (application/card_older); None when there is none
+    or it cannot be read."""
+    from meshpipeline.application import card_older
+    got = as_front(session_id, _read(session_id, FRONT))
+    if got is None:
+        return None
+    try:
+        return card_older.card(got)
+    except Exception:  # noqa: BLE001 - no card: the next plan puts one up
+        logger.warning("card rule: the kept card was not read - session=%s", session_id, exc_info=True)
+        return None
 
 
 def _write(session_id: str, row: dict[str, Any], name: str = FRONT) -> bool:
@@ -176,6 +188,15 @@ def hold_part(session_id: str, card_id: str, revision: int, part: dict[str, Any]
     holds it at its next revision, so a press is always of what is drawn. A card that held none yet (one from before the
     part was kept on it) takes it as it stands: nothing it showed changed. False when the card is not the one read."""
     row = hold_part_row(front(str(session_id)), card_id, revision, part)
+    if row is None or not _write(str(session_id), row):
+        return False
+    push_changed(str(session_id))
+    return True
+
+
+def hold_form(session_id: str, card_id: str, revision: int, form: dict[str, Any]) -> bool:
+    """The waiting card holds this form at its next revision. False when the card is not the one read."""
+    row = hold_form_row(front(str(session_id)), card_id, revision, form)
     if row is None or not _write(str(session_id), row):
         return False
     push_changed(str(session_id))
@@ -272,6 +293,21 @@ def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, An
     return row
 
 
+def again(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+    """THE NEXT RUN IS THIS CARD, CHANGED: its run is over (the caller holds the session's row and looked), and what it
+    was started with waits as a new card, to be changed on the card and on the part before its own Proceed. `part`: the
+    part as it is set now, with what the run put right on it. Nothing starts. OK (also when it is back already), OLD,
+    NONE or LOCKED, with the card as it stands."""
+    got, row, keep = again_step(front(session_id), card_id, revision, part, f"c_{uuid.uuid4().hex[:12]}")
+    if not keep:
+        return got, row
+    if not _write(session_id, row):
+        return BUSY, front(session_id)
+    push_changed(session_id)
+    logger.info("card rule: card %s is back as %s for the next run - session=%s", card_id, row["id"], session_id)
+    return OK, row
+
+
 def claim(session_id: str, card_id: str, revision: int) -> tuple[str, dict[str, Any] | None]:
     """ONE PRESS TAKES ONE REVISION, ONCE (the caller holds the session's row lock): OK - it is the card in front and
     is marked starting; AGAIN - this very revision was approved already (a second click, a lost answer); BUSY - a press is
@@ -363,6 +399,7 @@ def part_again_settled(session_id: str, row: dict[str, Any], state: str, reply: 
 __all__ = ["AGAIN", "APPROVED", "BUSY", "BUTTON", "DIRECT", "FRONT", "KIND_WORDS", "LOCKED", "NOBODY_TYPED", "NONE",
            "NOT_TYPED", "OK",
            "OLD", "PRESS_ONLY", "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "WAITING",
-           "WITHDRAWN", "ask_part_again", "claim", "finger", "front", "not_started", "part_again", "part_again_settled",
+           "WITHDRAWN", "again", "ask_part_again", "can_change", "claim", "finger", "front", "hold_form", "hold_part", "not_started",
+           "part_again", "part_again_settled",
            "push_changed", "put_up", "quoted", "repair_again", "repair_fact", "repair_of", "said_to_opus", "set_repair",
            "shown", "started", "title", "waiting", "withdraw"]

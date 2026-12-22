@@ -35,7 +35,7 @@ upload-rs = { path = "../upload-rs", default-features = false }
 hyper = { version = "1", features = ["http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 billing-service-rs = { path = "../billing-service-rs", default-features = false }
-flate2 = "1"
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
 version-service-rs = { path = "../version-service-rs", default-features = false }
 repair-job-state-rs = { path = "../repair-job-state-rs", default-features = false }
 triage-rs = { path = "../triage-rs", default-features = false }

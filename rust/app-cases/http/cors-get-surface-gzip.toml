@@ -9,11 +9,14 @@ X-User-Id = "recorder-user"
 
 [response]
 status = 200
+binary = true
 optional_headers = []
 
 [response.headers]
 access-control-allow-origin = "*"
+content-encoding = "gzip"
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
+vary = "Accept-Encoding"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"

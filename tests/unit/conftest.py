@@ -706,3 +706,14 @@ def real_export_check():
     return True
 
 
+@_pytest.fixture(autouse=True)
+def _no_wait_for_opus():
+    """A session asks an Opus that cannot be reached again after a wait (engineer/session.REACH_AGAIN_S); a recorded one
+    is asked again at once. (Set by hand: `monkeypatch` asked for here is undone after a test's own fixtures.)"""
+    session = sys.modules.get("meshpipeline.engineer.session")
+    if session is None:
+        yield
+        return
+    was, session.REACH_AGAIN_S = session.REACH_AGAIN_S, (0.0,) * len(session.REACH_AGAIN_S)
+    yield
+    session.REACH_AGAIN_S = was

@@ -19,6 +19,10 @@ STUDY_GOING = "The study “{name}” is still building. Proceed opens when it e
 OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
 #: its turn failed: the card is older than what the user last said, so it starts nothing
 OPUS_MISSED = "Opus did not get to your last message, so the card doesn't have it. Send it again."
+#: the plan on it is from an older version that can't be read now (application/card_older)
+OLDER_PLAN = "This plan is from an older version. Ask Opus in the chat to plan it again."
+#: the user stopped Opus on it: the card may be older than what they last said. Said beside Proceed, which still starts it
+OPUS_STOPPED = "You stopped Opus on your last message, so this card may not have it."
 #: why a Save was not taken, in plain words
 SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
 SAVE_ROWS = "Some values can't work. They are said on their rows."
@@ -83,11 +87,12 @@ CHANGE_NOT_ASKED = ("Opus isn't answering right now, so the change you sent was 
 # ------------------------------------------------------------------- the card as it is, from what was read (card_press)
 def live_card(row: dict[str, Any] | None, extra: list[list[str]], missing: str = "",
               hint: tuple[bool, str] = (False, ""), live: list[dict[str, Any]] | None = None,
-              due: tuple[str, str] = ("", "")) -> dict[str, Any] | None:
+              due: tuple[str, str] = ("", ""), note: str = "", changeable: bool = False) -> dict[str, Any] | None:
     """THE PART'S LIVE CARD as the page draws it (card_press.current), from the card as read, the rows the user gave
     (said_rows, a kept route's plan card's only), what it lacks and the part check's hint. `live`: the part's rows and
     the flow's defaults beside the plan's own (card_part.live_rows, on Opus's plan card), and `due`: card_part.lacks of
-    the form with them - WHAT IS MISSING IS SET ON THE CARD ITSELF when it has the row for it (`missing_row`)."""
+    the form with them - WHAT IS MISSING IS SET ON THE CARD ITSELF when it has the row for it (`missing_row`). `note`
+    and `changeable`: card_rule.shown's."""
     from meshpipeline.application.card_form_edit import with_live
     from meshpipeline.application.card_part import SET_UNIT, UNIT
     there = ""
@@ -98,7 +103,7 @@ def live_card(row: dict[str, Any] | None, extra: list[list[str]], missing: str =
             for lack, key, words in ((*due, missing), (UNIT_TO_OPUS, UNIT, SET_UNIT)):
                 if lack and missing == lack and any(r["key"] == key and r.get("editable") for r in live):
                     missing, there = words, key
-    return CR.shown(row, missing=missing, missing_row=there, suggest=hint)
+    return CR.shown(row, missing=missing, missing_row=there, note=note, changeable=changeable, suggest=hint)
 
 
 def plan_step(a: dict[str, Any], row: dict[str, Any] | None, user_notes: Any, now: float) -> tuple[str, str]:
@@ -270,7 +275,7 @@ def saved_line(v: dict[str, Any]) -> str:
 
 
 __all__ = ["_is", "BUSY_WAIT_S", "CHANGE_NOT_ASKED", "CHANGE_PRESSED_KIND", "CHANGE_PRESSED_TEXT", "CHANGE_TO_OPUS",
-           "NOTES_WAIT_S", "NOT_REPLANNED", "NOT_STARTED", "NO_CARD", "OLD_CARD", "OPUS_ANSWERING", "OPUS_MISSED",
+           "NOTES_WAIT_S", "NOT_REPLANNED", "NOT_STARTED", "NO_CARD", "OLDER_PLAN", "OLD_CARD", "OPUS_ANSWERING", "OPUS_MISSED", "OPUS_STOPPED",
            "PART_NOT_KEPT", "READING_FIRST", "REPAIR_FIXED", "RUN_GOING", "SAVE_ROWS", "SAVE_WHILE_OPUS", "STILL_STARTING", "STUDY_GOING",
            "UNIT_FIRST", "UNIT_TO_OPUS", "WAKE_WAIT_S", "answer_of", "asked_wait", "brief_rows", "busy_after",
            "failed_words", "family_line", "hint_of", "live_card", "not_saved", "not_started_why", "note_rows",

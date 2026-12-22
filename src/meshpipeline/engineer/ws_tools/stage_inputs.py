@@ -130,6 +130,10 @@ _GEOMETRY = ("shape", "kind", "centroid_mm", "normal", "diameter_mm", "width_mm"
              "flow_area_mm2")
 
 
+#: how large it is
+_SIZES = ("diameter_mm", "width_mm", "height_mm", "inner_diameter_mm")
+
+
 def place_of(o: dict[str, Any], scale_to_m: Any) -> dict[str, Any]:
     """An opening's measured geometry with the scale its millimetres were read in."""
     return {**{k: copy.deepcopy(o[k]) for k in _GEOMETRY if o.get(k) is not None}, "scale_to_m": _positive(scale_to_m),
@@ -216,6 +220,15 @@ def _apply(p: dict[str, Any], inputs: dict[str, Any], scale: Any = None) -> None
             o["role"] = e["role"]
         if e.get("by") == USER:
             o["set_by"] = USER
+        if e.get("gone") and e.get("moved"):
+            o["moved"] = True                   # (it is an opening elsewhere: this place is nothing to set)
+        if put := _placed(e["put"], scale) if isinstance(e.get("put"), dict) else None:
+            across = o.get("across_mm") or _across(o)            # (the hole's own, which it is found again by)
+            if put.keys() & set(_SIZES):
+                for k in (*_SIZES, "flow_area_mm2"):
+                    o.pop(k, None)
+                o["shape"] = "rectangle" if put.get("width_mm") else "circle"
+            o.update(put, across_mm=across)
         if _positive(e.get("diameter_mm")):
             o.update(across_mm=o.get("across_mm") or _across(o), shape="circle", diameter_mm=float(e["diameter_mm"]))
             for k in ("width_mm", "height_mm", "inner_diameter_mm", "flow_area_mm2"):
@@ -280,7 +293,9 @@ def _common(session, args: dict[str, Any], own: bool = False) -> tuple[str, str,
 def _place(a: dict[str, Any]) -> dict[str, Any] | None:
     """A round opening at a place Opus gives (at_mm, diameter_mm, faces), as a hole the check found reads; None when it
     is not one."""
-    at, d, n = a.get("at_mm"), _positive(a.get("diameter_mm")), a.get("faces")
+    at: Any = a.get("at_mm")
+    n: Any = a.get("faces")
+    d = _positive(a.get("diameter_mm"))
     ok = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(x, int | float) for x in v)  # noqa: E731
     if not ok(at) or d is None:
         return None
@@ -344,10 +359,12 @@ def _changes(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> list[
     return out
 
 
-def user_openings(sid: str, changes: list[dict[str, Any]], scale: float | None) -> list[dict[str, Any]] | None:
-    """THE USER'S CHANGES ON THE PART, KEPT ({id, role?, name?, gone?, add?: the opening placed, its lengths at `scale`}),
+def user_openings(sid: str, changes: list[dict[str, Any]], scale: float | None, *,
+                  by: str = USER) -> list[dict[str, Any]] | None:
+    """THE USER'S CHANGES ON THE PART, KEPT ({id, role?, name?, gone?, put?: its place corrected, add?: the opening placed, its lengths at `scale`}),
     and the openings the stage then has, their lengths at `scale` - the answer the run is given. None while there is no
-    stage of a flow through a part. Raises RuntimeError when a change could not be kept, so the page says so."""
+    stage of a flow through a part. Raises RuntimeError when a change could not be kept, so the page says so. `by`: the
+    user, or "" for what Opus put a run on (run_openings), which never changes what the user set themselves."""
     from meshpipeline.application import geometry_check as GC
     p, mine = _drawn(sid)
     if p is None or p.get("flow") != "internal":
@@ -369,18 +386,24 @@ def user_openings(sid: str, changes: list[dict[str, Any]], scale: float | None) 
                     if oid in ids:
                         moved[oid] = oid = max(ids) + 1
                     ids.add(oid)
-                    added.append({"id": oid, "place": place, "by": USER, **({"scale_to_m": scale} if scale else {})})
+                    added.append({"id": oid, "place": place, **({"by": by} if by else {}), **({"scale_to_m": scale} if scale else {})})
             elif oid not in ids:
                 continue
             e = edits.setdefault(str(oid), {})
-            e["by"] = USER
+            if by:
+                e["by"] = by
+            elif e.get("by") == USER:
+                continue
             e.pop("gone", None)
             if c.get("name"):
                 e["name"] = str(c["name"]).strip()[:40]
             if c.get("role") in ROLES:
                 e["role"] = c["role"]
+            if c.get("put"):                          # (where it is and how large, corrected: still the same hole)
+                e["put"] = {"place": c["put"], **({"scale_to_m": mine} if mine else {})}
+                e.pop("diameter_mm", None)
             if c.get("gone"):
-                e.update(role=CLOSED, gone=True)
+                e.update(role=CLOSED, gone=True, moved=bool(c.get("moved")))
         keep_places(edits, added, {str(o.get("id")): o for o in before},
                     [h for h in p.get("holes") or [] if isinstance(h, dict)], mine)
         inputs = {**held, "openings": edits, "added": added, "at": round(time.time(), 1)}
@@ -388,7 +411,7 @@ def user_openings(sid: str, changes: list[dict[str, Any]], scale: float | None) 
         fresh = copy.deepcopy(p)
         fresh["openings"] = [o for o in before if not o.get("added")]
         _apply(fresh, {"openings": edits, "added": added}, mine)
-        words = _changes(before, fresh["openings"])
+        words = _changes(before, fresh["openings"]) if by == USER else []
         if words:
             told = [dict(w) for w in held.get("user_said") or []]
             n = max([int(w.get("n") or 0) for w in told], default=0)
@@ -399,6 +422,48 @@ def user_openings(sid: str, changes: list[dict[str, Any]], scale: float | None) 
         p = _drawn(sid)[0] or p
     openings = [dict(o) for o in p.get("openings") or [] if isinstance(o, dict)]
     return GC.rescaled_lengths(openings, scale / mine) if scale and mine and scale != mine else openings
+
+
+def run_openings(sid: str, before: list[dict[str, Any]], after: list[dict[str, Any]],
+                 close: list[dict[str, Any]]) -> None:
+    """THE OPENINGS OPUS PUT A RUN ON (ws_tools/openings.fix_openings: the run's patches before and after, and the holes
+    it closed), KEPT ON THE PLAN: the next card shows what the mesh was made with, and the next run does not meet the same
+    fault again. What the user set themselves stays as they set it."""
+    p, _mine = _drawn(sid)
+    if p is None or p.get("flow") != "internal":
+        return
+    from meshpipeline.application.card_part import openings_of
+    named = {o.id: o.name for o in openings_of(p)}               # (the names the run was given)
+    rows = {named[o["id"]]: o for o in p.get("openings") or [] if isinstance(o, dict) and o.get("id") in named}
+    was = {str(q.get("name")): q for q in before if q.get("type") in ROLES}
+    now = {str(q.get("name")): q for q in after if q.get("type") in ROLES}
+    free = max([0, *(int(o.get("id") or 0) for o in rows.values()),
+                *(int(a.get("id") or 0) for a in _held(sid).get("added") or [])]) + 1
+    changes: list[dict[str, Any]] = []
+
+    def place(q: dict[str, Any], at: Any) -> dict[str, Any]:
+        return {"centroid_mm": [float(v) for v in at], **{k: float(q[k]) for k in _SIZES if q.get(k)}}
+
+    def placed(q: dict[str, Any], at: Any, role: str) -> dict[str, Any]:
+        return {"id": free + len(changes), "role": role, "name": q.get("name"), "add": place(q, at)}
+    for name, q in was.items():
+        new, row = now.get(name), rows.get(name)
+        if new == q or row is None or row.get("set_by") == USER:
+            continue
+        oid = int(row.get("id") or 0)
+        at = (new or {}).get("near_mm") or row.get("centroid_mm")
+        if new is not None and _same_place(row, {"centroid_mm": at, "across_mm": row.get("across_mm") or _across(row)}):
+            same = {**new, "type": ""} == {**q, "type": ""}
+            changes.append({"id": oid, "role": new["type"], **({} if same else {"put": place(new, at)})})
+            continue
+        elsewhere = new is not None and bool(new.get("near_mm"))
+        changes.append({"id": oid, "gone": True, "moved": elsewhere})
+        if elsewhere:
+            changes.append(placed(new, new["near_mm"], new["type"]))
+    changes += [placed(q, q["near_mm"], q["type"]) for name, q in now.items() if name not in was and q.get("near_mm")]
+    changes += [placed({k: v for k, v in c.items() if k != "name"}, c["at_mm"], CLOSED) for c in close]
+    if changes:
+        user_openings(sid, changes, None, by="")
 
 
 @REG.hook("turn_context")
@@ -460,6 +525,7 @@ def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
     ids = {int(o.get("id") or 0) for o in p.get("openings") or [] if isinstance(o, dict)}
     holes = [h for h in p.get("holes") or [] if isinstance(h, dict)]
     said_words: list[str] = []
+    oid: Any
     # (what the user set on the part goes only by their own later words, never by Opus's own reading)
     theirs = [] if said else [o for o in p.get("openings") or [] if isinstance(o, dict) and o.get("set_by") == USER]
     theirs += [] if said else [_hole_opening(a["place"], int(a.get("id") or 0)) | {"role": CLOSED} for a in added
@@ -504,7 +570,7 @@ def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
         if e.get("remove") is True:
             cur["role"] = CLOSED
             if any(int(a["id"]) == oid for a in added):
-                cur["gone"] = True
+                cur.update(gone=True, moved=False)
         said_words.append(f"opening {oid}")
     rows = {str(o.get("id")): o for o in p.get("openings") or [] if isinstance(o, dict)}
     if args.get("as_suggested") is True:

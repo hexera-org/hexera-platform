@@ -121,6 +121,36 @@ def test_a_row_of_alike_holes_are_bolt_holes_with_two_rings(tmp_path):
     _check(applied)
 
 
+@pytest.mark.parametrize("plates", [
+    [(400.0, 150.0, 10.0, 0.0, [(80.0 + 80.0 * k, 75.0, 17.5) for k in range(4)])],
+    [(200.0, 200.0, 10.0, 0.0, [(100.0, 100.0, 17.5)]), (200.0, 200.0, 10.0, 40.0, [(100.0, 100.0, 17.5)])],
+], ids=["a row", "through two plates"])
+def test_the_mesh_a_user_gets_has_two_rings_round_every_bolt_hole(tmp_path, monkeypatch, plates):
+    # (from 19 Dec, with a size set, the finished mesh kept was the one with no ring at all, for a few irregular nodes less;
+    # and two plates bolted together were meshed apart, neither told of the bolt)
+    monkeypatch.setattr(SQQ, "CLEAN_FREE", True)
+    brep, rec = _plates(tmp_path, plates)
+    mesh, applied = _mesh(brep, rec)
+    n = sum(len(p[4]) for p in plates)
+    assert [h["rings"] >= 2 for h in SS.holes(mesh)] == [True] * n, [(h["centre"], h["rings"]) for h in SS.holes(mesh)]
+    assert applied["quality"]["structure"]["bolt_rings"] == {2: n}
+    assert applied["quality"]["valid"]
+
+
+def test_a_candidate_with_rings_round_its_bolt_holes_is_kept_before_one_that_looks_cleaner():
+    from meshpipeline.engines.gmsh import shell_adapter as SA
+
+    mesh = _rings_mesh(12, [5.0, 8.0, 11.0])
+    bare = _rings_mesh(12, [5.0, 8.0])
+    plan = {"quality": {"structure": {"hole_list": [{"at_mm": [0.0, 0.0, 0.0], "diameter_mm": 10.0, "bolt": "x"}]}}}
+    assert SA._bolts_short([(mesh, plan), (bare, {})]) == [0, 1]
+    assert SA._bolts_short([(mesh, {}), (bare, {})]) == [0, 0], "no plan names a bolt hole here"
+    look = {"invalid": 0, "solver_past": 0, "outer_past": 0, "elements": 500, "trias": 0, "knots": 0}
+    ringed, clean = {**look, "irregular_per100": 9.0, "bolts_short": 0}, {**look, "irregular_per100": 1.0, "bolts_short": 1}
+    assert SA._judge_better(ringed, clean) and SA._judge_better(clean, ringed) is None
+    assert SA._judge_better({**clean, "invalid": 0}, {**ringed, "invalid": 1}), "a valid mesh first"
+
+
 def test_a_lone_hole_keeps_the_ring_its_size_gives(tmp_path):
     brep, rec = _plates(tmp_path, [(200.0, 200.0, 10.0, 0.0, [(100.0, 100.0, 17.5)])])
     mesh, applied = _mesh(brep, rec)

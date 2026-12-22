@@ -1394,6 +1394,25 @@ async def under_session_lock(session_id, do, *, session_repo, db_factory) -> Any
     return got
 
 
+async def after_the_run(session_id, owner_id: str, do, *, session_repo, db_factory, job_repo=None) -> tuple[bool, Any]:
+    """One short step (`do`, in a worker thread) on a conversation whose run is over, under its row's lock: the ended run
+    is let go with it, as a typed message or a press lets it go, so the part is set for the next run as it was for the
+    first. (False, None) with nothing done while a run is going; else (True, what `do` gave)."""
+    async with db_factory() as db:
+        locked = await session_repo.get_for_update(db, session_id)
+        if locked is None or str(locked.owner_id) != str(owner_id):
+            return True, None
+        run = await _last_run(db, locked=locked, gate=dict(getattr(locked, "intake_gate", None) or {}),
+                              job_repo=job_repo)
+        if run is not None and run.live:
+            return False, None
+        got = await asyncio.to_thread(do)
+        if got is not None and getattr(locked, "job_id", None):
+            await session_repo.release_job(db, session_id)
+        await db.commit()
+    return True, got
+
+
 async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "", session_repo, db_factory,
                         job_repo=None, plan: dict | None = None) -> tuple[str, Any]:
     """THE PLAN CARD'S PROCEED WAS PRESSED (application/card_press): under the session's lock the ended run is let go,

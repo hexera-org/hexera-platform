@@ -259,7 +259,7 @@ async def build_stage_view(n: int, build_id: str, name: str, part: Part = Depend
     open, the far field, the layers), gzipped JSON as stored. Caller: the build graph's node views, drawn by
     js/workspace/pipeline/stage_views_light.js. Kept only as a
     step ends, so one of a running build is a finished step's, never a partial mesh."""
-    from fastapi import Response
+    from fastapi.responses import StreamingResponse
 
     from meshpipeline.artifact_keys import stage_view_key
     from meshpipeline.contracts.object_storage import get_object_store
@@ -269,12 +269,12 @@ async def build_stage_view(n: int, build_id: str, name: str, part: Part = Depend
     build = await _build(part, n)
     job = _job_id(build)
     try:
-        data = await asyncio.to_thread(get_object_store().get_bytes,
+        data = await asyncio.to_thread(get_object_store().open_pieces,
                                        object_key=stage_view_key(str(job), build_id, name))
     except Exception as exc:  # noqa: BLE001 - not kept (an older run, a view that was not made)
         raise HTTPException(404, f"Build #{int(n)} kept no {name.replace('_', ' ')} view of that round.") from exc
-    return Response(content=data, media_type="application/json",
-                    headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600"})
+    return StreamingResponse(data, media_type="application/json",
+                             headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/parts/{sid}/fields")
@@ -356,7 +356,7 @@ def _numbers(raw: str | None, own: int) -> list[int]:
         bit = bit.strip()
         if bit.isdigit() and int(bit) != own and int(bit) not in out:
             out.append(int(bit))
-    return out[:12]
+    return out
 
 
 async def _metrics_of(part: Part, n: int) -> list[dict]:
@@ -376,7 +376,7 @@ async def _metrics_of(part: Part, n: int) -> list[dict]:
 
 
 @router.get("/parts/{sid}/builds/{n}/details")
-async def build_details(n: int, vs: str | None = Query(None, max_length=200), part: Part = Depends(part_session)):
+async def build_details(n: int, vs: str | None = Query(None, max_length=4000), part: Part = Depends(part_session)):
     """WHAT THE COMPARE PANEL SAYS ABOUT ONE SELECTED MESH (application/build_details): elements and nodes, each
     measure's worst value, limit, share past it and a small histogram, sizes, time, mesher, the settings that differ
     from the builds in `vs` (comma-separated numbers: the others being compared), the verdict and the files. A section

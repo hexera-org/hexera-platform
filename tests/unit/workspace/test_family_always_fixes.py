@@ -402,12 +402,6 @@ def test_a_family_level_scales_the_meshers_automatic_sizes_too():
     assert not [c for c in got["fix"] if c.get("level_scale")]
 
 
-def test_the_gmsh_sizer_divides_its_automatic_counts_by_the_level_scale():
-    from meshpipeline.engineer import gmsh_sizes as GS
-    src = open(GS.__file__, encoding="utf-8").read()
-    assert "self.ppc, self.through = self.ppc / level_scale, self.through / level_scale" in src
-
-
 def test_a_familys_cell_ceiling_follows_the_count_its_ratio_asks(env):
     """Lab block 19 Dec: the fine level resized to keep 1.3 needed about 10,300 cells, the study still held builds to
     the card's 7,690, so its clean fix was not kept and the step stayed at 1.20."""

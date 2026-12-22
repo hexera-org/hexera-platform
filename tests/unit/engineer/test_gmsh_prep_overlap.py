@@ -134,6 +134,17 @@ def test_a_fragment_that_fails_leaves_every_body_as_drawn(g, tmp_path, monkeypat
     assert got == pytest.approx(sorted(vols.values()), rel=1e-9)
 
 
+def test_a_join_that_leaves_a_face_of_no_width_is_not_made(g):
+    """A folding chair (22 Dec): its rod joined to two legs left each a face 2e-13 mm wide between two edges, and the
+    elements on it were inside out."""
+    from pathlib import Path
+    chair = Path(__file__).parents[2] / "fixtures/geometry/fea_fold/fc_folding_chair.step"
+    from meshpipeline.engineer import gmsh_facts as GF
+    got = GF.load(g, str(chair))
+    assert got["bonded"] and got["apart"] == [2] and "no width" in got["bond_words"], got
+    assert PREP._no_width(g, [t for _d, t in g.model.getEntities(3)]) == 0
+
+
 def test_one_part_is_not_bonded(g, tmp_path):
     gmsh.model.add("one")
     gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
