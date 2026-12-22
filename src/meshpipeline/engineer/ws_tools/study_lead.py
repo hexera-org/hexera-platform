@@ -233,9 +233,9 @@ _NO_CHECK = ("the part check of this file can't be shown again here (it is off, 
     "through it or around it) and the only way to mark its openings again ('actually it is CFD, air flowing through "
     "it', 'I marked the wrong face as the inlet'). You decide from the user's words that they want it changed; a "
     "question that only mentions the other analysis is answered, never this. The old plan and any waiting card are "
-    "withdrawn, the part check opens on the new analysis beside the chat once your reply is out, and the plan for it "
-    "comes after. Also the way to run a part check that did not finish again, when the user wants it checked again "
-    "(leave analysis out). Reply in one short line that it opens again and what for.",
+    "withdrawn and the part is checked again for the new analysis once your reply is out. That goes on by itself: the "
+    "user has no part check to open, look at or confirm, so never ask them to. The plan for it comes after. Also the way to run a part check that did not finish again, when the user wants it checked again "
+    "(leave analysis out). Reply in one short line that the part is checked again and what for.",
     {"said": {"type": "string", "description": "the user's own words from this message that ask for the change"},
      "why": {"type": "string", "description": "what changes, in a few plain words"},
      "analysis": {"type": "string", "enum": ["fea", "external_cfd", "internal_cfd", "cfd"],
@@ -269,8 +269,8 @@ def reopen_part_check(session, args: dict[str, Any]) -> dict[str, Any]:
     turn = CX.current(sid)
     if turn is None or not CR.ask_part_again(sid, turn.key, said=said, why=why, analysis=analysis):
         return {"refused": "it could not be kept just now, so nothing changed: ask the user to send the message again"}
-    return {"opens": True, "says": "the part check opens again once your reply is out: say so in one short line, give "
-                                   "no plan and change nothing else this turn"}
+    return {"opens": True, "says": "the part is checked again by itself once your reply is out: say so in one short line, "
+                                   "ask the user to confirm nothing, give no plan and change nothing else this turn"}
 
 
 # ---------------------------------------------------------------------------------------------------- hooks
