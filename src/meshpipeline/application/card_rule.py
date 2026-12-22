@@ -96,15 +96,21 @@ def _read(session_id: str, name: str) -> dict[str, Any] | None:
 
 
 def front(session_id: str) -> dict[str, Any] | None:
-    """The part's card record, None when there is none or it cannot be read."""
+    """The part's card record as today's card, whatever version kept it (application/card_older); None when there is none
+    or it cannot be read."""
+    from meshpipeline.application import card_older
     got = _read(session_id, FRONT)
-    if not got or not got.get("kind"):
+    if not got or not isinstance(got.get("kind"), str):
         return None
     if not got.get("id"):
         # (a card put up before cards had an id, 18 Dec: it is this part's first one)
         got = {"id": "c_" + finger(session_id, got.get("kind"), got.get("ref"), got.get("at"))[:12], "revision": 1,
                "rows": [], **got}
-    return got
+    try:
+        return card_older.card(got)
+    except Exception:  # noqa: BLE001 - no card: the next plan puts one up
+        logger.warning("card rule: the kept card was not read - session=%s", session_id, exc_info=True)
+        return None
 
 
 def _write(session_id: str, row: dict[str, Any], name: str = FRONT) -> bool:
@@ -158,7 +164,8 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
     prev = front(sid)
     live = prev is not None and prev.get("state") in (WAITING, WITHDRAWN)
     same_repair = repair is None or prev is None or repair_of(prev)["choice"] == repair_of({"repair": repair})["choice"]
-    if prev is not None and prev.get("state") == WAITING and prev.get("finger") == mark and same_repair:
+    if prev is not None and prev.get("state") == WAITING and prev.get("finger") == mark and same_repair \
+            and not prev.get("unread"):
         if turn and prev.get("turn") != turn or data is not None and prev.get("data") != data:
             _write(sid, {**prev, "turn": turn or prev.get("turn"), **({"data": data} if data is not None else {})})
         return []
@@ -395,6 +402,9 @@ def said_to_opus(session_id: str) -> str:
     if row.get("state") == APPROVED:
         return f"THE CARD: {name} was approved with its Proceed button and has started. The next plan is a new card."
     rows = "; ".join(f"{a}: {b}" for a, b in row.get("rows") or [])
+    if row.get("unread"):
+        return (f"THE CARD IN FRONT, not started: {name}{'. ' + rows if rows else ''}. It is from an older version and can't "
+                "start as it is: make the plan again, as the user asked for it.")
     kept = repair_of(row)
     repair = "" if row.get("kind") in REPAIR_LOCKED else (
         " Repair: " + ("the CAD is repaired first" if kept["choice"] == REPAIR else "direct, the CAD is meshed as it is")

@@ -129,6 +129,11 @@ _OP_WORDS = {"<=": "≤", ">=": "≥", "<": "<", ">": ">", "==": "=", "~": "abou
 _PLACE_RE = re.compile(r"^[FPE]\d+$")
 
 
+def _nth(key: str) -> int:
+    """Where a row stands on the card: in SETTINGS' order, one it does not have last."""
+    return next((i for i, k in enumerate(SETTINGS) if k == key), len(SETTINGS))
+
+
 def _num(v: Any) -> float | None:
     if isinstance(v, bool):
         return None
@@ -292,17 +297,29 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
     return []
 
 
+def options(key: str, purpose: str) -> list[dict[str, Any]]:
+    """What a setting with a choice may be ([] for one that takes a number): `purpose` "fea" or "cfd"."""
+    from meshpipeline.engineer.routes.gmsh_fea import ELEMENT_KINDS, VOLUME_MESHERS
+    return {"mesher": lambda: _engines(purpose),
+            "volume_mesher": lambda: [_choice(k, {"hxt": "HXT"}.get(k, k.capitalize())) for k in VOLUME_MESHERS],
+            "elements.kind": lambda: [_choice(k, k.replace("_", " ").capitalize()) for k in ELEMENT_KINDS],
+            "elements.order": lambda: [_choice(1, "Linear"), _choice(2, "Quadratic")],
+            "refinement": lambda: [_choice(True, "On"), _choice(False, "Off")],
+            "flow.direction": lambda: [_choice(d, d.replace("-", "\u2212")) for d in _FLOWS],
+            "ground": lambda: [_choice(True, "Yes"), _choice(False, "No")]}.get(key, list)()
+
+
 def _gmsh_rows(ctl: list[dict[str, Any]], facts: Any) -> list[dict[str, Any]]:
     """What the FEA solid route builds with when nothing is set too: its volume mesher, element type and order (the
     route's own answers)."""
-    from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, ELEMENT_KINDS, VOLUME_MESHERS, default_mesher
+    from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, ELEMENT_KINDS, default_mesher
     vm, el = (_last(ctl, op, any_where=True) or {} for op in ("volume_mesher", "elements"))
     return [_setting("volume_mesher", str(vm.get("algorithm") or default_mesher(facts)), editable=True,
-                     allowed=[_choice(k, {"hxt": "HXT"}.get(k, k.capitalize())) for k in VOLUME_MESHERS]),
+                     allowed=options("volume_mesher", "fea")),
             _setting("elements.kind", str(el.get("kind") or ELEMENT_KINDS[0]), editable=True,
-                     allowed=[_choice(k, k.replace("_", " ").capitalize()) for k in ELEMENT_KINDS]),
+                     allowed=options("elements.kind", "fea")),
             _setting("elements.order", int(_num(el.get("order")) or DEFAULT_ORDER), editable=True,
-                     allowed=[_choice(1, "Linear"), _choice(2, "Quadratic")])]
+                     allowed=options("elements.order", "fea"))]
 
 
 def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str = "") -> dict[str, Any]:
@@ -344,7 +361,7 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
         elif op == "auto_refinement" and isinstance(c.get("on"), bool):
             w = where or ["all"]
             settings.append(_setting("refinement", c["on"], editable=True, where=w, place=place(w),
-                                     allowed=[_choice(True, "On"), _choice(False, "Off")]))
+                                     allowed=options("refinement", purpose)))
             for key, field in (("refinement.points_per_circle", "points_per_circle"),
                                ("refinement.through_thickness", "elements_through_thickness")):
                 if _num(c.get(field)) is not None:
@@ -357,10 +374,10 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
                                              place=place(where)))
         elif op == "flow" and c.get("direction") in _FLOWS:
             settings.append(_setting("flow.direction", c["direction"], editable=True,
-                                     allowed=[_choice(d, d.replace("-", "\u2212")) for d in _FLOWS]))
+                                     allowed=options("flow.direction", purpose)))
         elif op == "ground" and c.get("up"):
             settings.append(_setting("ground", bool(c.get("on", True)), editable=True,
-                                     allowed=[_choice(True, "Yes"), _choice(False, "No")]))
+                                     allowed=options("ground", purpose)))
         elif op == "domain":
             # (every box here reaches the same distance above and below, `top` before `bottom`, and a ground is the
             # box's floor: one row)
@@ -382,7 +399,9 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
 
 # --------------------------------------------------------------------------- the rows of the mesher chosen
 #: kept on the card's record for a change of mesher, never sent to the page (page_form)
-KEPT = ("other", "places", "order")
+KEPT = ("other", "places", "order", "earlier")
+#: what a card from an older version said that nothing takes now (application/card_older)
+NOT_USED_NOW = "Not used any more: {what}."
 #: how the ground names the far field's one distance up and down
 ABOVE, ABOVE_AND_BELOW = "Above", "Above and below"
 
@@ -438,7 +457,7 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.engines import cfd_exports as CX
     engine, name, table = _mesher(form)
     held = form.get("other") or {}
-    order, places = list(SETTINGS), form.get("places") or {}
+    places = form.get("places") or {}
     mine = [r for r in form["settings"] if r["key"] == "mesher" or r["key"].startswith("part.")]
     rows = [*(r for r in form["settings"] if r not in mine), *(held.get("settings") or [])]
     limits = [*form["limits"], *(held.get("limits") or [])]
@@ -447,7 +466,7 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     # (the order the commands were set in, kept beside the rows: each layer command's rows stay together, and the last
     # one set is the one made on the whole wall)
     at = form["order"] = list(dict.fromkeys([*(form.get("order") or []), *(setting_id(r["key"], r.get("where")) for r in rows)]))
-    rows.sort(key=lambda r: (order.index("layers.count" if r["key"].startswith("layers.") else r["key"]),
+    rows.sort(key=lambda r: (_nth("layers.count" if r["key"].startswith("layers.") else r["key"]),
                              at.index(setting_id(r["key"], r.get("where")))))
     out = [r for r in rows if table is None or _not_used(r, rows, table, places)]
     kept = [r for r in rows if r not in out]
@@ -468,7 +487,8 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     form["limits"] = [lim for lim in limits if keeps(lim)]
     gone = [lim for lim in limits if not keeps(lim)]
     form["other"] = {"settings": out, "limits": gone}
-    form["left_out"] = _left_out(name, table, out, gone, places)
+    form["left_out"] = " ".join(x for x in (_left_out(name, table, out, gone, places), NOT_USED_NOW.format(
+        what=", ".join(form["earlier"])) if form.get("earlier") else "") if x)
     form["add_local_size"] = table is not None and "size.local" in table.rows and _faces_sized(table)
     form["limit_choices"] = _choices(form, table)
     if table is None:
@@ -517,14 +537,13 @@ def with_live(form: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     own row of that key (its label, the lengths behind its number)."""
     if not rows:
         return form
-    order = list(SETTINGS)
     beside = {r["key"]: r for r in rows if "value" not in r}
     rows = [r for r in rows if "value" in r]
     mine = [*({**r, **beside.get(r["key"], {})} for r in form.get("settings") or []),
             *(r for r in rows if not r["key"].startswith("part."))]
     last = [r for r in mine if r["key"].startswith(("flow.", "ground", "domain."))]
     settings = [*(r for r in rows if r["key"].startswith("part.")), *(r for r in mine if r not in last),
-                *sorted(last, key=lambda r: order.index(r["key"]))]
+                *sorted(last, key=lambda r: _nth(r["key"]))]
     return finish({**form, "settings": copy.deepcopy(settings)})
 
 
@@ -1064,8 +1083,13 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         key = str(op.get("key"))
         if key == "mesher":
             return [("engine", str(op.get("value")))]
-        if key.startswith("part."):
-            return []                       # (the part check's stage has it already)
+        from meshpipeline.application.card_older import ROWS_WERE
+        if key in ROWS_WERE:                 # (saved on an older card: its row is another one's now)
+            key, field = ROWS_WERE[key], SETTINGS[ROWS_WERE[key]][3]
+            if (_last(ctl, SETTINGS[key][2], any_where=True) or {}).get(field) is not None:
+                return []                    # (that one is what is built, and the card says so)
+        if key.startswith("part.") or key not in SETTINGS:
+            return []                       # (the part check's stage has it already; a setting there is no more)
         _stage, _label, cop, field, _unit, rng = SETTINGS[key]
         where = ["all"] if key == "size.base" else op.get("where") if key in _PLACED else None
         c = _base(ctl, cop, where, any_where=where is None)
@@ -1096,6 +1120,8 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         return [("remove", ("size", list(op["where"])))]
     if name in ("add_limit", "remove_limit"):
         metric = str(op.get("metric"))
+        if metric not in LIMITS:
+            return []
         if metric == COUNT:
             if name == "remove_limit":
                 return [("remove", ("count_target", None))]
@@ -1207,5 +1233,5 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
 
 
 __all__ = ["ABOVE", "ABOVE_AND_BELOW", "BASE", "COUNT", "EditError", "LIMITS", "LOG", "OPS", "RowErrors", "SAID", "SETTINGS", "actions", "changes",
-           "edit_form", "effective", "family_form", "finish", "next_turn_words", "page_form", "place_words", "plan_form", "plan_line",
+           "edit_form", "effective", "family_form", "finish", "next_turn_words", "options", "page_form", "place_words", "plan_form", "plan_line",
            "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_live"]

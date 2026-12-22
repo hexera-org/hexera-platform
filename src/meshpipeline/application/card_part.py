@@ -370,7 +370,7 @@ def _openings(stage: dict[str, Any]) -> list[_Opening]:
     from meshpipeline.engineer.ws_tools.stage_inputs import CLOSED
     rows = []
     for o in stage.get("openings") or []:
-        if not o.get("set") and o.get("role") != CLOSED:
+        if not isinstance(o, dict) or o.get("id") is None or (not o.get("set") and o.get("role") != CLOSED):
             continue
         # (a rectangle keeps its sides alone: its equal-area diameter beside them would make a circle of it)
         sides = o.get("shape") != "circle"
