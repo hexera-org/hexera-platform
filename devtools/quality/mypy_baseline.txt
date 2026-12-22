@@ -21,6 +21,3 @@ src/meshpipeline/application/pipeline_run.py::assignment::Incompatible types in 
 src/meshpipeline/engines/gmsh/gates.py::arg-type::Argument "manifest_patches" to "check_contract" has incompatible type "dict[Any, Any]"; expected "list[Any]"
 src/meshpipeline/engines/runtime.py::return-value::Incompatible return value type (got "object", expected "MeshEngine")
 src/meshpipeline/engines/vmtk/gates.py::arg-type::Argument "manifest_patches" to "check_contract" has incompatible type "dict[Any, Any]"; expected "list[Any]"
-src/meshpipeline/pipeline/executor.py::attr-defined::"MeshEngine" has no attribute "check_domain_extents"
-src/meshpipeline/pipeline/executor.py::attr-defined::"MeshEngine" has no attribute "check_solvability"
-src/meshpipeline/pipeline/executor.py::call-arg::Too many arguments for "to_thread"

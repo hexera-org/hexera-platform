@@ -483,8 +483,12 @@ class EngineerSession:
         self.live: list[dict[str, Any]] = []
         #: called with each line the user reads, as soon as it is written (the live chat); None = read at the end
         self.on_say: Callable[[str], Awaitable[None]] | None = None
-        #: the chat's status line (application/engineer_chat): what the tool about to run is doing, in plain words
-        self.on_tool: Callable[[str], None] | None = None
+        #: the chat's status line (application/engineer_chat): what the tool about to run is doing, in plain words.
+        #: What it returns is AWAITED where it is called (lines 1345, 1404), so the return is Any, not None.
+        self.on_tool: Callable[[str], Any] | None = None
+        #: the build this session is running for, when it was started by one (engines/fea_engineer reads it, and
+        #: application/intake/plan_reply reads it through getattr). "" = a session no build owns.
+        self.job_id: str = ""
         #: THE BUILD AS THE RUN BOX SEES IT (Areen, 20 Dec: the box sat on "Designing the mesh" through a 57 min build):
         #: called with the build's id, it gives an async context the build runs inside - the run says the mesher
         #: started on entry, relays its progress while it runs, and says what it built on exit (engines/fea_engineer).
