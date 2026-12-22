@@ -1019,11 +1019,15 @@ def _uncross(gmsh, notes: list[str] | None, settle: Any = None) -> None:
     if any(gmsh.model.getType(2, t) == "Discrete surface" for _d, t in gmsh.model.getEntities(2)):
         return
 
-    def remesh() -> None:
-        gmsh.model.mesh.clear()
-        gmsh.model.mesh.generate(2)
+    def remesh(what: list[tuple[int, int]] | None) -> None:
+        t0 = time.monotonic()
+        # (a surface whose tiny edges were settled by moving nodes is made again whole)
+        what = what if settle is None else None
+        CROSS.again(gmsh, what)
         if settle is not None:
             settle()
+        print(f"surface_cross: {len([1 for d, _t in what if d == 2]) if what else 'all'} face(s) "
+              f"meshed again in {time.monotonic() - t0:.1f} s")
 
     try:
         got = CROSS.mend(gmsh, remesh, SIZES_NOW.background_now(), finer=not gmsh.model.getAttribute(NO_MEND))
