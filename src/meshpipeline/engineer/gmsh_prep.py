@@ -98,6 +98,54 @@ def fix_solid(solid) -> tuple[Any, int]:
     return out, n - left
 
 
+#: HOW THE CAD IS READ, and what Opus may change after a build failed (Areen, 21 Dec: "yes build both"): the exact scale
+#: to millimetres or gmsh's own; the mesher's preparation (short edges merged, zero-thickness skins left out) or the
+#: part as drawn; the parts joined into one conformal model or each on its own; OpenCascade's healing or not
+READING: dict[str, Any] = {"scaling": "exact", "prepare": True, "bond": True, "heal": False}
+
+
+def reading_of(asked: dict[str, Any] | None) -> dict[str, Any]:
+    """The full reading: what was asked, the build's own way for the rest."""
+    return {**READING, **{k: v for k, v in (asked or {}).items() if k in READING}}
+
+
+def dilate(gmsh, k: float) -> None:
+    """gmsh's own scaling (a general transform: planes and cylinders become B-splines)."""
+    if abs(k - 1.0) > 1e-12:
+        gmsh.model.occ.dilate(gmsh.model.getEntities(), 0.0, 0.0, 0.0, k, k, k)
+        gmsh.model.occ.synchronize()
+
+
+def heal(gmsh) -> None:
+    """OpenCascade's shape healing on the model read (small edges and faces fixed, gaps under its tolerance closed);
+    undone when it loses a body or changes the volume. Never raises."""
+    names = {t: gmsh.model.getEntityName(3, t) for _d, t in gmsh.model.getEntities(3)}
+    centres = {t: np.array(gmsh.model.occ.getCenterOfMass(3, t)) for t in names}
+    before = sum(float(gmsh.model.occ.getMass(3, t)) for t in names)
+    with tempfile.TemporaryDirectory(prefix="gmsh_heal_") as d:
+        kept = Path(d) / "read.brep"
+        gmsh.write(str(kept))
+        try:
+            gmsh.model.occ.healShapes([], 1e-6 * _diag(gmsh), True, True, True, False, False)
+            gmsh.model.occ.synchronize()
+            now = [t for _d, t in gmsh.model.getEntities(3)]
+            after = sum(float(gmsh.model.occ.getMass(3, t)) for t in now)
+            if len(now) != len(names) or abs(after - before) > CONSERVE_SHARE * abs(before):
+                raise RuntimeError("the healed part is not the same part")
+        except Exception as exc:  # noqa: BLE001 - the part as read
+            logger.warning("heal: undone (%s)", str(exc)[:200])
+            _read_back(gmsh, kept, names, centres)
+
+
+def unbonded(gmsh) -> dict[str, Any]:
+    """Every part left as drawn, on its own (Opus asked): the joints tie them where they touch."""
+    vols = [t for _d, t in gmsh.model.getEntities(3)]
+    if len(vols) < 2:
+        return {"bonded": False, "apart": []}
+    return {"bonded": False, "apart": vols, "words": "every part is meshed on its own, as asked; the joints tie them "
+            "where they touch"}
+
+
 def to_mm(gmsh, k: float) -> None:
     """The model read, scaled by `k`, every surface kept as the CAD's own (a cylinder a cylinder, a plane a plane).
     gmsh's dilate is a general transform: it turns each one into a B-spline, on which an assembly's fragment failed and
@@ -127,8 +175,7 @@ def to_mm(gmsh, k: float) -> None:
             _read_back(gmsh, dst, names, centres, expect=count)
     except Exception as exc:  # noqa: BLE001 - gmsh's own scaling, never a stop
         logger.warning("scale to mm: gmsh's own scaling used (%s)", str(exc)[:200])
-        gmsh.model.occ.dilate(gmsh.model.getEntities(), 0.0, 0.0, 0.0, k, k, k)
-        gmsh.model.occ.synchronize()
+        dilate(gmsh, k)
 
 
 def _read_back(gmsh, brep: Path, names: dict[int, str], centres: dict[int, Any], expect: list[int] | None = None) -> None:
@@ -162,7 +209,7 @@ def _read_back(gmsh, brep: Path, names: dict[int, str], centres: dict[int, Any],
             gmsh.model.setEntityName(3, t, names[was])
 
 
-def prepare_solids(gmsh) -> dict[str, Any] | None:
+def prepare_solids(gmsh, *, skins: bool = True) -> dict[str, Any] | None:
     """THE MESHER'S PREPARATION OF THE SOLIDS READ, before any fragment (ASM9, 21 Dec: a tube whose vent holes sit on its
     seam and whose boss holes are covered by skins; every surface mesher hung on it, the fragment misread it, and the
     volume mesher answered "a segment and a facet intersect" on the tube alone):
@@ -171,24 +218,27 @@ def prepare_solids(gmsh) -> dict[str, Any] | None:
         the mesh, their outline opened through the face they lie on (cad/zero_skins, detect-and-mesh only).
     Each changed solid is put back in its place with its name; faces and edges are numbered afresh. Each change is kept
     only when the solid stays valid and closed with its volume. None when nothing changed (the model untouched).
+    `skins` False: the edges only (the hex core opens skins itself, at its join).
     Never raises."""
     try:
         vols = gmsh.model.getEntities(3)
         if not vols or len(gmsh.model.getEntities(2)) != len({abs(t) for _d, t in gmsh.model.getBoundary(
                 vols, combined=False, oriented=False)}):
             return None                  # free faces beside the solids: left as read
-        return _rewrite(gmsh, vols)
+        return _rewrite(gmsh, vols, skins)
     except Exception as exc:  # noqa: BLE001 - the model as read
         logger.warning("mesher preparation: not done (%s)", str(exc)[:200])
         return None
 
 
-def prepare_solid(solid) -> tuple[Any, int, int]:
+def prepare_solid(solid, open_skins: bool = True) -> tuple[Any, int, int]:
     """(the solid to mesh, degenerate edges dropped, skins left out); the solid as it was when neither applies."""
     from meshpipeline.cad import zero_skins as ZS
 
     solid, dropped = fix_solid(solid)
     skins = 0
+    if not open_skins:
+        return solid, dropped, 0
     try:
         opened = ZS.open_skins(solid)
         if opened.solid is not solid:
@@ -198,7 +248,7 @@ def prepare_solid(solid) -> tuple[Any, int, int]:
     return solid, dropped, skins
 
 
-def _rewrite(gmsh, vols: list[tuple[int, int]]) -> dict[str, Any] | None:
+def _rewrite(gmsh, vols: list[tuple[int, int]], open_skins: bool = True) -> dict[str, Any] | None:
     from OCP.BRep import BRep_Builder
     from OCP.BRepTools import BRepTools
     from OCP.TopAbs import TopAbs_SOLID
@@ -216,7 +266,7 @@ def _rewrite(gmsh, vols: list[tuple[int, int]]) -> dict[str, Any] | None:
         solids, dropped, parts, skins, skinned = [], 0, 0, 0, 0
         ex = TopExp_Explorer(shape, TopAbs_SOLID)
         while ex.More():
-            s, n, k = prepare_solid(TopoDS.Solid_s(ex.Current()))
+            s, n, k = prepare_solid(TopoDS.Solid_s(ex.Current()), open_skins)
             solids.append(s)
             dropped, parts, skins, skinned = dropped + n, parts + bool(n), skins + k, skinned + bool(k)
             ex.Next()

@@ -205,7 +205,8 @@ def _effective(controls: list[dict[str, Any]]) -> set[str]:
 def _part_of(route: Any) -> str:
     """The part a route builds from, without opening it: a rebuild of the same commands on another part (a repaired
     one) is a new try. "" when the route does not say."""
-    return str(getattr(route, "_cad", "") or "")
+    reading = getattr(route, "reading", None)
+    return str(getattr(route, "_cad", "") or "") + (f" read {sorted(reading.items())}" if reading else "")
 
 
 def _first_line(error: Any) -> str:
@@ -583,7 +584,10 @@ class EngineerSession:
 
     # ------------------------------------------------------------------------------------------------------ setup
     def _route(self, engine: str | None = None):
-        return self.routes.get(engine or self.s["engine"])
+        route = self.routes.get(engine or self.s["engine"])
+        if hasattr(route, "reading"):
+            route.reading = dict(self.s.get("reading") or {})
+        return route
 
     def _ensure_scene(self) -> Scene:
         if self.scene is None:
@@ -1747,6 +1751,60 @@ class EngineerSession:
         if a.get("args"):
             c["args"] = dict(a["args"])
         return self._add(c)
+
+    def _failed_build(self) -> bool:
+        """Whether a build of this part failed on the engine in force (the two last-resort tools wait for one)."""
+        return any(not b.get("ok") and b.get("engine") == self.s["engine"] for b in self.s["builds"].values())
+
+    def _last_resort_blocked(self) -> str:
+        if self.s["engine"] != "gmsh":
+            return "this is for the FEA solid route on gmsh"
+        if not self._failed_build():
+            return "no build of this part has failed: build with the commands first"
+        return ""
+
+    def _t_read_cad_again(self, a, out):
+        """The CAD read another way after a failed build (gmsh_prep.READING): the part's facts are read afresh, and the
+        commands follow their faces to the new numbers."""
+        from meshpipeline.engineer import gmsh_prep as PREP
+        from meshpipeline.engineer import reread as RR
+
+        blocked = self._last_resort_blocked()
+        if blocked:
+            return {"refused": blocked}
+        asked = {k: a[k] for k in PREP.READING if a.get(k) is not None}
+        reading = {**(self.s.get("reading") or {}), **asked}
+        reading = {k: v for k, v in reading.items() if v != PREP.READING[k]}
+        if reading == (self.s.get("reading") or {}):
+            return {"refused": "the CAD is read this way already: change scaling, prepare, bond or heal"}
+        old = self._ensure_scene().facts
+        before = self.s.get("reading") or {}
+        self.s["reading"] = reading
+        try:
+            path = self._route().scene(self.dir)
+        except Exception as exc:  # noqa: BLE001 - read as it was, and said
+            self.s["reading"] = before
+            self._route().scene(self.dir)
+            return {"refused": f"the CAD could not be read this way ({_first_line(exc)}); it is read as before"}
+        self.scene = Scene(path)
+        self.s["controls"], lost = RR.moved(self.s["controls"], old, self.scene.facts)
+        return {"read": PREP.reading_of(reading), "part": self.scene.summary(),
+                "commands_moved": "every command follows its faces to the new numbers" if not lost else
+                "these places have no match in the new reading; set them again: " + ", ".join(lost)}
+
+    def _t_write_mesh_script(self, a, out):
+        blocked = self._last_resort_blocked()
+        if blocked:
+            return {"refused": blocked}
+        from meshpipeline.sandbox import picture_jail
+        ok, why = picture_jail.available()
+        if not ok:
+            return {"refused": f"this machine cannot lock a script down, so none runs here ({why})"}
+        got = self._add({"op": "script", "code": str(a.get("code") or ""), "note": str(a.get("why") or "")})
+        if got.get("set"):               # the new script takes the last one's place
+            self.s["controls"] = [c for c in self.s["controls"] if c.get("op") != "script" or c["id"] == got["set"]]
+            got["commands_now"] = len(self.s["controls"])
+        return got
 
     def _t_set_small_features(self, a, out):
         c: dict[str, Any] = {"op": "small_features", "merge": a.get("merge", True), "size": a.get("size", True)}

@@ -49,7 +49,7 @@ LAYER_STEPS = ("layers",)
 #: the event types the graph reads from a run's log (events/)
 EVENT_TYPES = ("meshing", "meshed", "mesh_stage", "narrate", "repair_progress", "verdict")
 #: a control's fields that are bookkeeping, not a value
-_CONTROL_META = ("id", "op", "sources", "note", "warnings")
+_CONTROL_META = ("id", "op", "sources", "note", "warnings", "code")
 
 
 # ------------------------------------------------------------------------------------------------------------ clock

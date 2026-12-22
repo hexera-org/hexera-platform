@@ -285,12 +285,78 @@ def _layer_rows(c: dict[str, Any], scene: dict[str, Any], applied: list[dict[str
                                                         "single faces)"))
 
 
+def _faults(out: Path) -> int:
+    """The checkMesh faults a measured build was left with (its quality record's fatal checks), 0 when none or unread."""
+    try:
+        q = json.loads((out / "case" / "mesh_quality.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    return len(q.get("fatal") or [])
+
+
+def layer_faults(out: Path) -> str:
+    """Why a snappyHexMesh build is made again with the layer stage's cell check on: it added layers under the balanced
+    bars and checkMesh found faults (which, and where, in mm); '' when not."""
+    try:
+        q = json.loads((out / "case" / "mesh_quality.json").read_text(encoding="utf-8"))
+        plan = json.loads((out / "plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    fatal = [str(f) for f in q.get("fatal") or []]
+    strategy = plan.get("strategy") or {}
+    if not fatal or strategy.get("quality") == "strict" or strategy.get("n_layers") == 0:
+        return ""
+    if any(f.startswith("case dicts") for f in fatal):
+        return ""
+    at = "; ".join("(" + ", ".join(f"{float(v) * 1e3:.1f}" for v in p[:3]) + ") mm"
+                   for p in (q.get("fatal_points") or [])[:3])
+    return (f"the first build's checkMesh found {', '.join(fatal)}" + (f" at {at}" if at else "")
+            + ", a fault the layer stage can make with its cell check off")
+
+
 class SnappyCfd(FoamCfd):
     """snappyHexMesh: hexahedra cut to the wall, split hexahedra and polyhedra where cells are cut, layers added after
     snapping. Sizes are levels: each halves the background cell."""
 
     name = "snappy"
     makes = "snappyHexMesh: hexahedra cut to the wall, polyhedra where cells are cut"
+    #: set while a build is made again with the layer stage's cell check on (layer_faults)
+    strict_again = False
+
+    def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
+              stall_s: float = STALL_S) -> BuildResult:
+        """THE LAYER STAGE'S OWN FAULTS, MENDED ONCE (ASM9, 21 Dec: the balanced bars leave the tet check off in the
+        layer stage; a 0.2 mm wedge between two touching bodies came out with one wrongly oriented face, checkMesh
+        called the mesh invalid; the same case with no layers had no such fault, and with the tet check on in the layer
+        stage too it had none, layers 2.89 of 3 instead of 2.93). When a build with layers under the balanced bars ends
+        with checkMesh faults, it is built once more with the strict bars - never the same settings twice - and the
+        build with fewer faults is kept, said in one line."""
+        r = super().build(run_dir, build_id, controls, stall_s=stall_s)
+        out = run_dir / "builds" / build_id
+        why = layer_faults(out) if r.ok else ""
+        if not why:
+            return r
+        first = out.with_name(f"{build_id}_balanced")
+        shutil.rmtree(first, ignore_errors=True)
+        out.rename(first)
+        self.strict_again = True
+        try:
+            again = super().build(run_dir, build_id, controls, stall_s=stall_s)
+        finally:
+            self.strict_again = False
+        left = _faults(out) if again.ok else None
+        if left is None or left >= _faults(first):
+            shutil.rmtree(out, ignore_errors=True)
+            first.rename(out)
+            r.notes.append(f"{why}; it was built again with the layer stage's cell check on (snappyHexMesh's strict "
+                           "bars) and that did not leave fewer faults, so the first build stands")
+            r.seconds = round(r.seconds + again.seconds, 1)
+            return r
+        shutil.rmtree(first, ignore_errors=True)
+        again.notes.append(f"{why}; it was built again with the layer stage's cell check on (snappyHexMesh's strict "
+                           f"bars): {left} checkMesh fault(s) left")
+        again.seconds = round(r.seconds + again.seconds, 1)
+        return again
 
     def planned_cells(self, configured: dict[str, Any]) -> int | None:
         # the case's maxGlobalCells: the pass budget, the engineer's count and the mesher's own raises included (RUN-13)
@@ -359,6 +425,8 @@ class SnappyCfd(FoamCfd):
                                              f"only (strict: skewness under {_SKEW:g}); the built figures are measured")
         if "surface_level" not in s:
             notes.append(f"wall cells: snappyHexMesh's own level from the part (background cell {_mm(base)})")
+        if self.strict_again:
+            s["quality"] = "strict"
         return s
 
 
@@ -658,6 +726,8 @@ class SnappyInside(_Inside, SnappyCfd):
                 else:
                     _rows(applied, c, False, "not applied: snappyHexMesh has its balanced and strict quality controls "
                                              f"only (strict: skewness under {_SKEW:g}); the built figures are measured")
+        if self.strict_again:
+            s["quality"] = "strict"
         return s
 
     def write_inside(self, case, rec, wall, srcs, strategy) -> dict[str, Any]:

@@ -197,6 +197,48 @@ def _save_open_figures(out_dir: str, saved: list[str], most: int) -> None:
     plt.close("all")
 
 
+def _mesh_run(spec: dict, code: str) -> None:
+    """A MESHING SCRIPT: gmsh open on the part (millimetres), the code run over it, and the volume mesh it leaves
+    written as plain arrays (engineer/gmsh_script reads them): each entity's place and size, its nodes, its elements."""
+    import gmsh
+    import numpy as np
+    gmsh.initialize(["-noenv"], interruptible=False)
+    gmsh.option.setNumber("General.Terminal", 0)
+    gmsh.option.setNumber("General.NumThreads", int(spec.get("cores") or 1))
+    part = os.path.join(spec["data_dir"], "part.brep")
+    gmsh.model.add("part")
+    gmsh.option.setString("Geometry.OCCTargetUnit", "")
+    gmsh.model.occ.importShapes(part)
+    gmsh.model.occ.synchronize()
+    exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "PART": part,  # noqa: S102 - the jailed child exists to run it
+                                           "CORES": int(spec.get("cores") or 1)})
+    if not gmsh.model.mesh.getElements(3)[0]:
+        gmsh.model.mesh.generate(3)
+    if not gmsh.model.mesh.getElements(3)[0]:
+        raise RuntimeError("the script left no volume mesh")
+    ents = gmsh.model.getEntities()
+    place, size, start, tags, xyz, blocks, conn, at = [], [], [0], [], [], [], [], 0
+    for i, (d, t) in enumerate(ents):
+        if d == 0:
+            place.append(gmsh.model.getValue(0, t, []))
+            size.append(0.0)
+        else:
+            place.append(gmsh.model.occ.getCenterOfMass(d, t))
+            size.append(gmsh.model.occ.getMass(d, t))
+        nt, nx, _p = gmsh.model.mesh.getNodes(d, t)
+        tags.append(np.asarray(nt, dtype=np.int64))
+        xyz.append(np.asarray(nx, dtype=float))
+        start.append(start[-1] + len(nt))
+        for kind, _el, nodes in zip(*gmsh.model.mesh.getElements(d, t), strict=True):
+            blocks.append((i, int(kind), at, at + len(nodes)))
+            conn.append(np.asarray(nodes, dtype=np.int64))
+            at += len(nodes)
+    np.savez(os.path.join(spec["out_dir"], "mesh.npz"), entities=np.array(ents, dtype=np.int64),
+             place=np.array(place, dtype=float), size=np.array(size, dtype=float),
+             node_start=np.array(start, dtype=np.int64), node_tags=np.concatenate(tags), xyz=np.concatenate(xyz),
+             blocks=np.array(blocks, dtype=np.int64), conn=np.concatenate(conn))
+
+
 def main(argv: list[str]) -> int:
     with open(argv[1], encoding="utf-8") as fh:
         spec = json.load(fh)
@@ -209,6 +251,14 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(f"jail failed: {exc}\n")
         return JAIL_FAILED
     os.chdir(spec["work_dir"])
+    if spec.get("mesh"):
+        try:
+            _mesh_run(spec, code)
+        except BaseException:  # noqa: BLE001 - the script's own error goes back to Opus to fix
+            result["error"] = traceback.format_exc()[-3000:]
+        with open(os.path.join(spec["work_dir"], "result.json"), "w", encoding="utf-8") as fh:
+            json.dump(result, fh)
+        return 0
     sys.path[:0] = [spec["lib_dir"]]
     import matplotlib
     matplotlib.use("Agg")

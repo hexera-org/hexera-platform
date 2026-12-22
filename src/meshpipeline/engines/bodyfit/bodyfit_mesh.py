@@ -644,6 +644,45 @@ def _import_cad(gmsh, ws: Path, cad: dict) -> None:
     made = close_faces(gmsh, once, str(cad.get("file") or ""))
     if made:
         print(f"[surface] the file holds faces only: {made} solid(s) made from the faces that close", flush=True)
+    prepare_read(gmsh)
+
+
+#: WALL-tmp43, THE WALL IS READ THE WAY THE FEA LOAD READS IT (meshhunt, 21 Dec): edges shorter than their own vertex
+#: tolerance (a CAD writer's split a few microns from a seam) hang gmsh's surface mesher on their face - ASM9's tube,
+#: 23 such edges: the wall stage sat in MeshAdapt on one cylinder for 25+ minutes with no word, under a silence window
+#: of 12,120 s; with them dropped the wall meshed in about a minute. The drop is engineer/gmsh_prep's (the FEA load's
+#: preparation, fix/sim1-overlap-builds): measured per part, kept only when the solid stays valid with its volume,
+#: never fatal
+RULE_READ_PREP = "WALL-tmp43"
+#: what the read's preparation did to the file this process read (surface() puts it in its record)
+READ_PREP: dict = {}
+
+
+def prepare_read(gmsh) -> dict | None:
+    """WALL-tmp43 on the model just read: engineer/gmsh_prep's drop of degenerate edges.
+    Returns what it did (None: nothing). Never raises."""
+    from meshpipeline.engineer import gmsh_prep as PREP
+    try:
+        done = PREP.prepare_solids(gmsh, skins=False)
+    except Exception as exc:  # noqa: BLE001 - the wall is read as before
+        print(f"[surface] the read's preparation stopped: {str(exc)[:160]}", flush=True)
+        return None
+    if done:
+        READ_PREP.clear()
+        READ_PREP.update({"rule": RULE_READ_PREP, **done})
+        print(f"[surface] edges shorter than their own tolerance dropped: {done}", flush=True)
+    return done or None
+
+
+def read_prep_words(rec: dict | None) -> str:
+    """WALL-tmp43's sentence ('' when nothing was dropped)."""
+    rp = (rec or {}).get("read_prep") if isinstance(rec, dict) else None
+    if not isinstance(rp, dict) or not rp.get("edges"):
+        return ""
+    n, k = int(rp["edges"]), int(rp.get("parts") or 1)
+    return (f"{n} edge{'s' if n != 1 else ''} shorter than {'their' if n != 1 else 'its'} own CAD tolerance on {k} "
+            f"part{'s' if k != 1 else ''} {'were' if n != 1 else 'was'} merged into {'their' if n != 1 else 'its'} "
+            "neighbours before the wall was meshed: an edge that short hangs the surface mesher.")
 
 
 #: WALL-tmp25, PIECES A HAIR APART ARE JOINED: solids the join left separate but closer than JOIN_CLOSE_SHARE of the
@@ -652,6 +691,38 @@ def _import_cad(gmsh, ws: Path, cad: dict) -> None:
 #: faces between them)
 RULE_JOIN_CLOSE = "WALL-tmp25"
 JOIN_CLOSE_SHARE = 0.05
+#: WALL-tmp41, THE HAIR-GAP JOIN MUST LEAVE EDGES THE WALL CAN MESH (meshhunt, 21 Dec): the kernel's fuzzy join leaves
+#: the edges it makes as loose as the gaps it bridged, and the wall's 1D cells must be longer than twice an edge's
+#: tolerance to close a loop round a face. So a WALL-tmp25 join is undone (the pieces left apart, each its own wall, as
+#: when it joins nothing) when it raised the model's loosest edge tolerance past CLOSE_FLOOR_SHARE of the wall's
+#: smallest cell (the curve floor). ASM9, a bolted tube: the join at 0.2 mm (5% of a 4 mm wall cell) raised the loosest
+#: edge from 0.031 to 0.242 mm against a 0.25 mm curve floor; 8+ faces round a boss, its washer and its plate were left
+#: with no loop their cells could close, and the part went to the wrap. With the pieces apart every face meshed
+RULE_JOIN_CLOSE_TOL = "WALL-tmp41"
+CLOSE_FLOOR_SHARE = 0.5
+
+
+def max_edge_tolerance(gmsh) -> float | None:
+    """The loosest edge tolerance of the model (mm; OCC's own, read from the model written out), None when it cannot be
+    read."""
+    import tempfile
+
+    try:
+        from OCP.BRep import BRep_Builder
+        from OCP.BRepTools import BRepTools
+        from OCP.ShapeAnalysis import ShapeAnalysis_ShapeTolerance
+        from OCP.TopAbs import TopAbs_EDGE
+        from OCP.TopoDS import TopoDS_Shape
+
+        with tempfile.TemporaryDirectory(prefix="bodyfit_tol_") as d:
+            path = Path(d) / "model.brep"
+            gmsh.write(str(path))
+            shape = TopoDS_Shape()
+            if not BRepTools.Read_s(shape, str(path), BRep_Builder()):
+                return None
+            return float(ShapeAnalysis_ShapeTolerance().Tolerance(shape, 1, TopAbs_EDGE))
+    except Exception:  # noqa: BLE001 - unread: the join is judged as before
+        return None
 
 
 def join_close_words(rec: dict | None) -> str:
@@ -664,15 +735,19 @@ def join_close_words(rec: dict | None) -> str:
             "thin holds no mesh cell.")
 
 
-def _join_close(gmsh, ws: Path, cad: dict, ref: dict, out: dict, close_mm: float | None, used_mm: float) -> None:
+def _join_close(gmsh, ws: Path, cad: dict, ref: dict, out: dict, close_mm: float | None, used_mm: float,
+                again=None, floor_mm: float | None = None) -> None:
     """WALL-tmp25 after a kept join: the solids still separate joined with `close_mm` as the tolerance, kept only
-    when the part is kept and fewer solids are left; else the kept join is made again as it was."""
+    when the part is kept, fewer solids are left and (WALL-tmp41, given the wall's smallest cell `floor_mm`) its edges
+    stay meshable; else the kept join is made again as it was (`again`: the solids read again as the kept join read
+    them; by default the file imported again)."""
     occ = gmsh.model.occ
     vols = [v for _, v in gmsh.model.getEntities(3)]
     if len(vols) < 2 or not close_mm or float(close_mm) <= used_mm:
         return
     jc: dict = {"rule": RULE_JOIN_CLOSE, "gap_mm": round(float(close_mm), 6), "solids_before": len(vols)}
     out["joined_close"] = jc
+    tol_before = max_edge_tolerance(gmsh) if floor_mm else None
     gmsh.option.setNumber("Geometry.ToleranceBoolean", float(close_mm))
     try:
         occ.fuse([(3, vols[0])], [(3, v) for v in vols[1:]])
@@ -684,16 +759,29 @@ def _join_close(gmsh, ws: Path, cad: dict, ref: dict, out: dict, close_mm: float
         got, lost = {}, f"the join stopped ({str(exc)[:120]})"
     finally:
         gmsh.option.setNumber("Geometry.ToleranceBoolean", 0.0)
+    if not lost and tol_before is not None:
+        # WALL-tmp41: the join's edges as loose as the gaps it bridged - kept only while the wall can still mesh them
+        tol_after = max_edge_tolerance(gmsh)
+        if tol_after is not None:
+            jc.update(edge_tol_before_mm=round(tol_before, 6), edge_tol_after_mm=round(tol_after, 6),
+                      curve_floor_mm=round(float(floor_mm), 6))
+            if tol_after > max(tol_before, CLOSE_FLOOR_SHARE * float(floor_mm)):
+                jc["tol_rule"] = RULE_JOIN_CLOSE_TOL
+                lost = (f"its edges came out {tol_after:.3g} mm loose, more than half the wall's smallest cell "
+                        f"({float(floor_mm):.3g} mm) allows: the pieces are meshed apart")
     jc.update(solids_after=got.get("solids"), kept=not lost)
     if not lost:
-        out["words"] = join_close_words(out)
+        out["words"] = " ".join(w for w in (out.get("words"), join_close_words(out)) if w)
         return
     jc["why"] = lost
-    if cad.get("file") and (ws / str(cad["file"])).exists():
+    if again is not None or (cad.get("file") and (ws / str(cad["file"])).exists()):
         # the kept join made again as it was (the closer join is left out)
-        gmsh.clear()
-        gmsh.model.add("surf")
-        _import_cad(gmsh, ws, cad)
+        if again is not None:
+            again()
+        else:
+            gmsh.clear()
+            gmsh.model.add("surf")
+            _import_cad(gmsh, ws, cad)
         vols = [v for _, v in gmsh.model.getEntities(3)]
         gmsh.option.setNumber("Geometry.ToleranceBoolean", used_mm)
         try:
@@ -704,10 +792,105 @@ def _join_close(gmsh, ws: Path, cad: dict, ref: dict, out: dict, close_mm: float
             gmsh.option.setNumber("Geometry.ToleranceBoolean", 0.0)
 
 
-def join_solids(gmsh, ws: Path, cad: dict, rec: dict, close_mm: float | None = None) -> bool:
+#: WALL-tmp40, A SKIN MISLEADS THE JOIN (meshhunt, 21 Dec): a solid with a zero-thickness skin (a face lying on another
+#: face of the same solid, the other side out: a pocket cut exactly to a wall, its floor left on that wall;
+#: cad/zero_skins) is valid to the CAD kernel, but the kernel's join then reads its neighbours as inside it. ASM9, a
+#: 9-solid bolted tube: every join "kept" one body 1.58 mm short of the part's box, 76,550 of 90,384 mm3 (the tube
+#: swallowed a boss and a bolt whole), and the part went to the wrap. So when the plain join loses the part, each
+#: solid's skins are left out (zero_skins.open_skins: kept only when the opened solid is closed, valid and of the same
+#: volume - a skin holds none) and the join is made again on the opened solids, kept by the same test (join_lost). A
+#: file whose plain join keeps the part, or with no skin, is joined exactly as before
+RULE_JOIN_SKINS = "WALL-tmp40"
+
+
+def join_skins_words(rec: dict | None) -> str:
+    """WALL-tmp40's sentence ('' when no skin was left out for a kept join)."""
+    sk = (rec or {}).get("skins") if isinstance(rec, dict) else None
+    if not isinstance(sk, dict) or not sk.get("kept") or not sk.get("faces"):
+        return ""
+    n, s = int(sk["faces"]), int(sk.get("solids") or 1)
+    return (f"{n} zero-thickness skin{'s' if n != 1 else ''} (a face lying on another face of the same solid, with "
+            f"no material between) on {s} solid{'s' if s != 1 else ''} {'were' if n != 1 else 'was'} left out so the "
+            "part's solids could be joined: a skin holds no volume, and the CAD kernel read the parts next to it as "
+            "inside it.")
+
+
+def open_model_skins(gmsh) -> tuple[int, int]:
+    """WALL-tmp40: every solid of the model (synchronized, mm) with its zero-thickness skins left out, the model read
+    again from the opened solids; (skins left out, solids opened). (0, 0) and the model untouched when no solid has a
+    skin that opens soundly. Never raises."""
+    import tempfile
+
+    try:
+        from OCP.BRep import BRep_Builder
+        from OCP.BRepTools import BRepTools
+        from OCP.TopAbs import TopAbs_SOLID
+        from OCP.TopExp import TopExp_Explorer
+        from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Shape
+
+        from meshpipeline.cad import zero_skins as ZS
+    except ImportError:
+        return 0, 0
+    try:
+        with tempfile.TemporaryDirectory(prefix="bodyfit_skins_") as d:
+            src, dst = Path(d) / "read.brep", Path(d) / "opened.brep"
+            gmsh.write(str(src))
+            shape = TopoDS_Shape()
+            if not BRepTools.Read_s(shape, str(src), BRep_Builder()):
+                return 0, 0
+            comp = TopoDS_Compound()
+            b = BRep_Builder()
+            b.MakeCompound(comp)
+            skins = opened = solids = 0
+            ex = TopExp_Explorer(shape, TopAbs_SOLID)
+            while ex.More():
+                o = ZS.open_skins(TopoDS.Solid_s(ex.Current()))
+                b.Add(comp, o.solid)
+                skins += len(o.skins)
+                opened += bool(o.skins)
+                solids += 1
+                ex.Next()
+            if not skins or solids != len(gmsh.model.getEntities(3)):
+                return 0, 0
+            BRepTools.Write_s(comp, str(dst))
+            gmsh.clear()
+            gmsh.model.add("surf")
+            gmsh.model.occ.importShapes(str(dst))      # a BREP is read as written: millimetres, no unit
+            gmsh.model.occ.synchronize()
+        return skins, opened
+    except Exception as exc:  # noqa: BLE001 - the join goes on as before
+        print(f"[surface] skins not opened: {str(exc)[:160]}", flush=True)
+        return 0, 0
+
+
+#: WALL-tmp44, A JOIN THE KERNEL STOPPED THE SAME WAY TWICE IS NOT MADE A THIRD TIME: the fuzzy tries (FUSE_FUZZ) were
+#: measured to keep a join that LOST the part (a 30-solid hull; b001_039 and owner_B in the hex census, each kept by the
+#: first fuzzy try). When the kernel instead stops with the same message on the plain join and on the first fuzzy try,
+#: the next try - a tolerance between those two - changes nothing that the failure points at; it is not made and the
+#: file goes on to the wrap with that reason said. Hex census b001_037 (94 solids): "Union failed -
+#: BOPAlgo_AlertBuilderFailed" on all three tries, 690 s, 711 s and 740 s, 36 minutes before the wrap
+RULE_JOIN_NO_REPEAT = "WALL-tmp44"
+JOIN_STOPPED = "the join stopped"
+
+
+def _stopped_same(tries: list[dict]) -> str:
+    """WALL-tmp44: the kernel's message when the last two tries stopped with the same one, else ''."""
+    if len(tries) < 2:
+        return ""
+    a, b = (str(t.get("lost") or "") for t in tries[-2:])
+    return a if a.startswith(JOIN_STOPPED) and a == b else ""
+
+
+def join_solids(gmsh, ws: Path, cad: dict, rec: dict, close_mm: float | None = None,
+                floor_mm: float | None = None) -> bool:
     """LAD-cfd-tmp6: the file's solids joined into one body that keeps the part (join_lost), the plain join first,
-    then each fuzzy tolerance of FUSE_FUZZ on the file imported again. False: no join kept the part (the record says
-    why; the caller wraps the file). `close_mm` (WALL-tmp25): solids still separate but closer than it are joined."""
+    then (WALL-tmp40) the same join on the solids with their zero-thickness skins left out when any has one, then each
+    fuzzy tolerance of FUSE_FUZZ on the file imported again (its skins left out too when that is what joined). False:
+    no join kept the part (the record says why; the caller wraps the file). `close_mm` (WALL-tmp25): solids still
+    separate but closer than it are joined, kept only while their edges stay meshable at the wall's smallest cell
+    `floor_mm` (WALL-tmp41)."""
+    import tempfile
+
     occ = gmsh.model.occ
     vols = [v for _, v in gmsh.model.getEntities(3)]
     ref = solids_extent(gmsh, vols)
@@ -715,33 +898,174 @@ def join_solids(gmsh, ws: Path, cad: dict, rec: dict, close_mm: float | None = N
     out: dict = {"rule": RULE_JOIN, "solids": len(vols), "volume_mm3": round(ref["volume"], 6),
                  "largest_mm3": round(ref["largest"], 6), "tries": []}
     rec["join"] = out
-    for k, fuzz in enumerate((0.0, *FUSE_FUZZ)):
-        print(f"[surface] joining {len(vols)} solids into one body, try {k + 1}", flush=True)
-        t = time.monotonic()
-        if k:
+    with tempfile.TemporaryDirectory(prefix="bodyfit_join_") as d:
+        read = Path(d) / "read.brep"          # the solids as read: WALL-tmp40 opens their skins from here
+        gmsh.write(str(read))
+        opened = False
+
+        def as_read() -> None:
+            gmsh.clear()
+            gmsh.model.add("surf")
+            occ.importShapes(str(read))
+            occ.synchronize()
+
+        def reread() -> None:
+            """The solids as read (their skins left out when WALL-tmp40 joined that way)."""
+            as_read()
+            if opened:
+                open_model_skins(gmsh)
+
+        def again() -> None:
+            """The file imported again (its skins left out when WALL-tmp40 joined that way)."""
+            if opened:
+                as_read()
+                open_model_skins(gmsh)
+                return
             gmsh.clear()
             gmsh.model.add("surf")
             _import_cad(gmsh, ws, cad)
+
+        tries = [(0.0, False), *((f, False) for f in FUSE_FUZZ)]
+        k = 0
+        lost = ""
+        while k < len(tries):
+            fuzz, skins_try = tries[k]
+            same = _stopped_same(out["tries"]) if k and tries[k - 1][0] else ""    # (the last try was a fuzzy one)
+            if same:
+                out["repeat_left_out"] = {"rule": RULE_JOIN_NO_REPEAT, "tries_left_out": len(tries) - k, "words": (
+                    "The join was not tried again: the CAD kernel stopped the same way with and without a fuzzy "
+                    f"tolerance ({same[len(JOIN_STOPPED):].strip(' ()')}), and a tolerance between those two changes "
+                    "nothing it points at.")}
+                print(f"[surface] {out['repeat_left_out']['words']}", flush=True)
+                break
+            print(f"[surface] joining {len(vols)} solids into one body, try {k + 1}", flush=True)
+            t = time.monotonic()
+            if skins_try:
+                as_read()
+                n, s = open_model_skins(gmsh)
+                out["skins"] = {"rule": RULE_JOIN_SKINS, "faces": n, "solids": s}
+                if not n:
+                    tries.pop(k)
+                    if k >= len(tries):
+                        break
+                    fuzz, _ = tries[k]
+                    again()
+                else:
+                    opened = True
+                    print(f"[surface] {n} zero-thickness skin(s) on {s} solid(s) left out for the join", flush=True)
+            elif k:
+                again()
             vols = [v for _, v in gmsh.model.getEntities(3)]
-        gmsh.option.setNumber("Geometry.ToleranceBoolean", fuzz * span)
-        try:
-            occ.fuse([(3, vols[0])], [(3, v) for v in vols[1:]])
-            occ.removeAllDuplicates()
-            occ.synchronize()
-            got = solids_extent(gmsh, [v for _, v in gmsh.model.getEntities(3)])
-            lost = join_lost(ref, got)
-        except Exception as exc:  # noqa: BLE001 - a join the kernel refuses is a join not kept
-            got, lost = {}, f"the join stopped ({str(exc)[:120]})"
-        finally:
-            gmsh.option.setNumber("Geometry.ToleranceBoolean", 0.0)
-        out["tries"].append({"fuzz_mm": round(fuzz * span, 9), "solids": got.get("solids"), "faces": got.get("faces"),
-                             "volume_mm3": round(float(got.get("volume") or 0.0), 6), "lost": lost,
-                             "seconds": round(time.monotonic() - t, 1)})
-        if not lost:
-            out["kept"] = k
-            _join_close(gmsh, ws, cad, ref, out, close_mm, fuzz * span)
-            return True
+            gmsh.option.setNumber("Geometry.ToleranceBoolean", fuzz * span)
+            try:
+                occ.fuse([(3, vols[0])], [(3, v) for v in vols[1:]])
+                occ.removeAllDuplicates()
+                occ.synchronize()
+                got = solids_extent(gmsh, [v for _, v in gmsh.model.getEntities(3)])
+                lost = join_lost(ref, got)
+            except Exception as exc:  # noqa: BLE001 - a join the kernel refuses is a join not kept
+                got, lost = {}, f"the join stopped ({str(exc)[:120]})"
+            finally:
+                gmsh.option.setNumber("Geometry.ToleranceBoolean", 0.0)
+            out["tries"].append({"fuzz_mm": round(fuzz * span, 9), "solids": got.get("solids"),
+                                 "faces": got.get("faces"), "volume_mm3": round(float(got.get("volume") or 0.0), 6),
+                                 "lost": lost, "skins_left_out": opened, "seconds": round(time.monotonic() - t, 1)})
+            if not lost:
+                out["kept"] = k
+                if opened:
+                    out["skins"]["kept"] = True
+                    out["words"] = join_skins_words(out)
+                _join_close(gmsh, ws, cad, ref, out, close_mm, fuzz * span, reread, floor_mm)
+                return True
+            if k == 0 and "skins" not in out:
+                # WALL-tmp40: the plain join lost the part - next, the same join with the solids' skins left out
+                tries.insert(1, (0.0, True))
+            k += 1
     out["why"] = lost
+    return False
+
+
+#: WALL-tmp42, CELLS OF ONE BODY ARE ONE BODY (meshhunt, 21 Dec): the join (a fuse, then removeAllDuplicates - a
+#: fragment of everything) can hand back the part as cells that share faces with each other (a closed-in clearance
+#: between a boss and its hole comes back as a cell of its own); their shared faces' rims are curves bordered by more
+#: than two faces, and the part was wrapped as "folded" (LAD-cfd-tmp6). Cells joined by shared faces are fused into one
+#: solid per group, kept only when every curve bordered by more than two faces is gone and the part is kept
+#: (join_lost against the cells); else the cells are read back as they were. ASM9 (the bolted tube, skins left out,
+#: the hair-gap join undone): 13 cells all joined by 14 shared faces, 24 such curves -> one solid, none left
+RULE_MERGE_CELLS = "WALL-tmp42"
+
+
+def _face_groups(gmsh) -> list[list[int]]:
+    """The volumes joined by shared faces, in groups of two or more (sorted, deterministic)."""
+    owner: dict[int, set[int]] = {}
+    vols = sorted(int(v) for _d, v in gmsh.model.getEntities(3))
+    for v in vols:
+        for _d, f in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False):
+            owner.setdefault(abs(int(f)), set()).add(v)
+    adj: dict[int, set[int]] = {v: set() for v in vols}
+    for vs in owner.values():
+        for a in vs:
+            adj[a] |= vs - {a}
+    seen: set[int] = set()
+    groups = []
+    for v in vols:
+        if v in seen or not adj[v]:
+            continue
+        stack, group = [v], []
+        seen.add(v)
+        while stack:
+            x = stack.pop()
+            group.append(x)
+            for y in sorted(adj[x]):
+                if y not in seen:
+                    seen.add(y)
+                    stack.append(y)
+        groups.append(sorted(group))
+    return groups
+
+
+def merge_face_cells(gmsh, rec: dict) -> bool:
+    """WALL-tmp42 on the joined model: each group of volumes sharing faces fused into one; True when kept (no curve
+    bordered by more than two faces left, the part kept), else the model as it was. Said in rec["merged_cells"]."""
+    import tempfile
+
+    groups = _face_groups(gmsh)
+    if not groups:
+        return False
+    occ = gmsh.model.occ
+    vols = [v for _d, v in gmsh.model.getEntities(3)]
+    ref = solids_extent(gmsh, vols)
+    out: dict = {"rule": RULE_MERGE_CELLS, "cells": len(vols), "groups": len(groups),
+                 "shared_curves_before": len(brep_shared_curves(gmsh))}
+    rec["merged_cells"] = out
+    with tempfile.TemporaryDirectory(prefix="bodyfit_cells_") as d:
+        kept_model = Path(d) / "cells.brep"
+        gmsh.write(str(kept_model))
+        try:
+            for g in groups:
+                occ.fuse([(3, g[0])], [(3, v) for v in g[1:]])
+            occ.synchronize()
+            got = solids_extent(gmsh, [v for _d, v in gmsh.model.getEntities(3)])
+            left = len(brep_shared_curves(gmsh))
+            lost = join_lost(ref, got) or (f"{left} curves still bordered by more than two faces" if left else "")
+        except Exception as exc:  # noqa: BLE001 - a merge the kernel refuses is a merge not kept
+            got, lost = {}, f"the merge stopped ({str(exc)[:120]})"
+        out.update(solids_after=got.get("solids"), volume_mm3=round(float(got.get("volume") or 0.0), 6),
+                   kept=not lost)
+        if not lost:
+            print(f"[surface] {len(vols)} cells of the joined part sharing faces merged into "
+                  f"{got.get('solids')} solid(s)", flush=True)
+            if isinstance(rec.get("join"), dict):
+                n = sum(len(g) for g in groups)
+                said = (f"{n} pieces the join left touching face to face were merged into "
+                        f"{len(groups)} solid{'s' if len(groups) != 1 else ''}.")
+                rec["join"]["words"] = " ".join(w for w in (rec["join"].get("words"), said) if w)
+            return True
+        out["why"] = lost
+        gmsh.clear()
+        gmsh.model.add("surf")
+        occ.importShapes(str(kept_model))
+        occ.synchronize()
     return False
 
 
@@ -1441,20 +1765,30 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
     try:
         gmsh.model.add("surf")
         _import_cad(gmsh, ws, cad)
+        if READ_PREP:
+            rec["read_prep"] = dict(READ_PREP)
         vols = gmsh.model.getEntities(3)
         loose = [s for _, s in gmsh.model.getEntities(2) if not len(gmsh.model.getAdjacencies(2, s)[0])]
         rec.update(volumes=len(vols), loose_faces=len(loose))
         if not vols or loose:
             rec.update(closed=False, open_edges=0, why="no closed solid" if not vols else "loose faces")
             return NOT_CLOSED
+        from meshpipeline.engines.bodyfit import edge_sizing as ES
+        floor_mm = ES.curve_floor(float(spec.get("wall_m") or 0.0) * MM, float(spec.get("min_m") or 0.0) * MM,
+                                  float(spec.get("edge_scale") or 1.0))
         if len(vols) > 1 and not join_solids(gmsh, ws, cad, rec,
-                                             close_mm=JOIN_CLOSE_SHARE * float(spec.get("wall_m") or 0.0) * MM):
+                                             close_mm=JOIN_CLOSE_SHARE * float(spec.get("wall_m") or 0.0) * MM,
+                                             floor_mm=floor_mm or None):
             # LAD-cfd-tmp6: no join kept the part - it is wrapped from the tessellation of all its faces
             rec.update(closed=False, open_edges=0, wrap_reason=WRAP_JOIN,
                        why=f"the part's {len(vols)} solids could not be joined into one body as drawn "
                            f"({rec['join'].get('why')})")
             return NOT_CLOSED
         shared = brep_shared_curves(gmsh)
+        if shared and len(gmsh.model.getEntities(3)) > 1:
+            # WALL-tmp42: the join's cells that share faces are one body - merged, kept only when no curve is lost
+            merge_face_cells(gmsh, rec)
+            shared = brep_shared_curves(gmsh)
         if shared and not spec.get("ground"):
             # LAD-cfd-tmp6: pieces touching along a line - no wall on them can be filled; wrapped before any meshing
             rec.update(closed=True, open_edges=0, brep_shared_curves=len(shared), non_manifold_edges=len(shared),

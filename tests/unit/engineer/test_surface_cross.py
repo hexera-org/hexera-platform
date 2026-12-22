@@ -255,8 +255,8 @@ def test_the_triangles_ahead_are_counted_before_the_surface_is_made(model):
     X, T, _own = CROSS.surface(gmsh)
     spots = CROSS.Spots(1e-3)
     assert spots.add(np.array([[5.0, 5.0, 10.0]]), np.array([1.0]))
-    ahead = spots.triangles(X, T)
-    spots.ask(gmsh, None, 20.0)
+    ahead = spots.triangles(X, T, np.zeros(len(T)), CROSS.Walls(0.0))
+    spots.ask(gmsh, None, 20.0, CROSS.Walls(0.0))
     _remesh()
     made = len(CROSS.surface(gmsh)[1])
     assert len(T) < ahead and 0.5 * made < ahead < 2.0 * made
@@ -269,7 +269,7 @@ def test_a_mend_that_would_need_too_many_triangles_is_not_begun(model, monkeypat
     gmsh.option.setNumber("Mesh.MeshSizeMax", 5)
     gmsh.model.mesh.generate(2)
     monkeypatch.setattr(CROSS, "FREE_TRIANGLES", 0)
-    monkeypatch.setattr(CROSS.Spots, "triangles", lambda self, X, T: 1e9)
+    monkeypatch.setattr(CROSS.Spots, "triangles", lambda self, X, T, own, walls: 1e9)
     calls = []
     got = CROSS.mend(gmsh, lambda: calls.append(1))
     assert not calls and got["left"] > 0 and got["rounds"] == 0
@@ -322,3 +322,53 @@ def test_a_sharp_tip_meshed_flat_is_meshed_finer_not_cut_off(model):
     assert got["left"] == 0 and X[np.unique(T)][:, 2].max() > 98.0
     gmsh.model.mesh.generate(3)
     assert len(gmsh.model.mesh.getElementsByType(4)[0]) > 0
+
+
+def test_bodies_that_overlap_are_not_mended_when_each_is_meshed_on_its_own(model):
+    from meshpipeline.engineer import gmsh_prep as PREP
+
+    outer = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 20, 10)
+    inner = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 20, 9.9)
+    gmsh.model.occ.cut([(3, outer)], [(3, inner)])                    # crosses itself while its wall is meshed coarsely
+    gmsh.model.occ.addBox(5, 5, 5, 20, 20, 5)                         # and a box drawn through its wall
+    gmsh.model.occ.synchronize()
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 6)
+    gmsh.model.mesh.generate(2)
+    together = CROSS.find(gmsh)
+    assert 0 < together["between"] < together["count"]
+    PREP.mark_each(gmsh)
+    alone = CROSS.find(gmsh)
+    assert alone["between"] == 0 and alone["count"] == together["count"] - together["between"]
+    got = CROSS.mend(gmsh, _remesh, SIZES.background_now())
+    assert got["left"] == 0
+    PREP.generate_volumes(gmsh)
+    for _d, v in gmsh.model.getEntities(3):
+        assert len(gmsh.model.mesh.getElementsByType(4, v)[0]) > 0
+
+
+def test_a_failed_mend_is_tried_again_part_by_part_only_when_bodies_crossed_each_other(tmp_path):
+    from meshpipeline.engineer.routes.gmsh_fea import mend_failed
+
+    log = tmp_path / "build.log"
+    for line, failed in (("9 crossing(s) -> 9 in 0 round(s), 0 of them between two bodies", True),
+                         ("9 crossing(s) -> 9 in 0 round(s), 4 of them between two bodies", False),
+                         ("9 crossing(s) -> 0 in 2 round(s), 0 of them between two bodies", False)):
+        log.write_text(f"surface_cross: {line}\n")
+        assert mend_failed(log) is failed
+
+
+def test_a_pipe_wall_is_sized_from_its_thickness_and_bend(model):
+    outer = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 400, 10)
+    inner = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 400, 9.8)
+    gmsh.model.occ.cut([(3, outer)], [(3, inner)])
+    gmsh.model.occ.synchronize()
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 8)
+    gmsh.model.mesh.generate(2)
+    got = CROSS.find(gmsh)
+    walls = CROSS.Walls(1e-3)
+    assert walls.add(gmsh, got).all()
+    want = np.sqrt(8 * CROSS.SAG_SHARE * 0.2 / (1 / 9.8))
+    assert sorted(walls.size.values()) == pytest.approx([want, want], rel=0.05)
+    assert not walls.add(gmsh, got).any()                        # sized once; what still crosses is for the spots
+    done = CROSS.mend(gmsh, _remesh, SIZES.background_now())
+    assert done["left"] == 0 and done["rounds"] == 1

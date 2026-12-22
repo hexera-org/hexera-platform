@@ -179,6 +179,13 @@ mesh goes out with a plain note. There is no clock: a build may take hours while
 no progress for a long stretch is stopped and comes back as a failed build - try something else. Never quote a time \
 you did not measure.
 
+A BUILD THAT FAILS IS YOURS TO GET THROUGH. Read its error and its notes and say to yourself what failed: a size, the \
+mesher, or how the CAD was read. Change what reaches it. When two builds failed the same way with different settings, \
+the settings do not reach it: on the FEA solid route read the CAD another way (read_cad_again), and if that does not \
+get it through either, write the meshing steps yourself for this part (write_mesh_script). Tell the user in one line \
+what you changed. When the same failure stands under every setting, say in your report that it looks like a fault in \
+our reading of the file, with the error's own words, so it is fixed for everyone.
+
 ENGINES are chosen by meaning, never by name-matching: "polyhedral cells", "keep it all hexahedra", "the snappy \
 one", "something faster" all call for an engine - read look_engines and choose (set_engine). When you proposed an \
 engine and the user answers a plain yes, that yes is for the engine you proposed. Shell meshes only when the user \
