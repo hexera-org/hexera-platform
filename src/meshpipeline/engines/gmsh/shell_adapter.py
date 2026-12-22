@@ -7606,7 +7606,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 hi_e = (sizing or {}).get("high_mm")
                 lo_e = (sizing or {}).get("low_mm")
                 stop_f = {w.box for w in rings if w.box} | annuli
-                ring_c = {c for w in rings for c in (w.ring_parts or ([w.ring] if w.ring else []))}
+                # (ring_curves, not ring_c: that name holds a dict of counts further down this function)
+                ring_curves = {c for w in rings for c in (w.ring_parts or ([w.ring] if w.ring else []))}
 
                 def ok_len(ln: float, n_: int, x: int | None = None) -> bool:
                     """Inside the user's edges, and (SHMESH-51o48) no coarser than the size the rules gave the faces
@@ -7623,7 +7624,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
                 # (a planned count - map_faces' or a block's preset - is not set until its cell is a grid: only the grids'
                 # own curves, the rings', the curves 51c / 51o39 / 51o44 / 51o46 set, are held)
-                held_c = in_grid | ring_c | evened_curves | (set(box_wish_long) & set(known) - set(_grid_counts))
+                held_c = in_grid | ring_curves | evened_curves | (set(box_wish_long) & set(known) - set(_grid_counts))
 
                 def held(x: int) -> bool:
                     """SHMESH-51o47: whether a curve's count is set for the mesh - a grid's, a ring's, a box's, or one
@@ -9140,9 +9141,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                                               (T, t_face, shell_quality.tria_measures, shell_quality._tria_past)):
             if not len(els):
                 continue
-            fk = np.asarray(faces_, dtype=np.int64)
+            face_keys = np.asarray(faces_, dtype=np.int64)      # (fk is an int count elsewhere here)
             for kp in judged - hurt_p:
-                mine = els[fk == kp]
+                mine = els[face_keys == kp]
                 if not len(mine):
                     continue
                 longest = np.linalg.norm(xyz[mine] - xyz[np.roll(mine, -1, axis=1)], axis=2).max()

@@ -1049,7 +1049,7 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
             (out / "mesh.msh").unlink()
             return refuse(f"gmsh cannot open the mesh it leaves ({bad})")
     finally:
-        if opened:
+        if opened is not None:
             opened()             # (gmsh is read by one at a time)
         cad.close()
     result["applied"].append({"id": None, "op": "rework", "done": True,

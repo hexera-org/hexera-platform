@@ -252,7 +252,7 @@ class PassageCfdJob(CfdJob):
         return ("[The fluid inside the part was staged for this run (plan every build from it): "
                 + json.dumps(keep, default=str)[:4000] + "]") if keep else ""
 
-    def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
+    def route(self, cad: Path, k: float, *, ws: Path | str, state: Any, job_id: str) -> Any:
         route = self._route_class()(cad, k, base=ws, state=state, job_id=job_id)
         # (the run's own state, with its file: what the engine stages again at corrected openings, engines/openings_set)
         route.run_state = state

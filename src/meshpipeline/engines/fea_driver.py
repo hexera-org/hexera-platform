@@ -803,7 +803,8 @@ def spec_sizes(part_sizes: dict | None, state, *, one_part: bool = False) -> dic
         entries.append({"parts": [area], "ask": "size", "min_mm": float(v), "max_mm": float(v), "rest_parts": [],
                         "quote": f"{float(v):g} mm on {fid} (Your model)"})
     taken = {p for e in entries for p in e["parts"]}
-    kept = [e for e in got.get("entries") or [] if not (set(e.get("parts") or []) & taken)]
+    had: list[Any] = list(got.get("entries") or [])
+    kept = [e for e in had if not (set(e.get("parts") or []) & taken)]
     got.update(status="used", entries=[*entries, *kept], features=features)
     return got
 

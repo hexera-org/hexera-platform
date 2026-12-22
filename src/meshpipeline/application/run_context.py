@@ -510,9 +510,10 @@ async def for_chat(job_id: str, session_id: str = "", *, told: str = "", reader=
         if ended is not None:
             block["ended_at"] = str(ended)[:16]
         if session_id:
-            earlier = await asyncio.to_thread(_log_runs, str(session_id), str(job_id), summary_of(block))
-            if earlier:
-                block["earlier_runs"] = earlier
+            # (its own name: `earlier` above is one run's block, this is the list of them)
+            earlier_runs = await asyncio.to_thread(_log_runs, str(session_id), str(job_id), summary_of(block))
+            if earlier_runs:
+                block["earlier_runs"] = earlier_runs
         return block
     except Exception as exc:  # noqa: BLE001 - context for the chat, never a gate
         logger.info("run context: none for %s (%s)", job_id, type(exc).__name__)

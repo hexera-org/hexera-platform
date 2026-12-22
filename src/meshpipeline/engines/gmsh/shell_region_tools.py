@@ -2774,8 +2774,8 @@ def _flatten(mesh: ShellMesh, reg: frozenset[int]) -> tuple[dict[int, np.ndarray
     fixed = {k[p0]: 0.0, n + k[p0]: 0.0, k[p1]: d, n + k[p1]: 0.0}
     free = [j for j in range(2 * n) if j not in fixed]
     xf = np.zeros(2 * n)
-    for j, v in fixed.items():
-        xf[j] = v
+    for pin, at in fixed.items():      # (j and v are an index and a length elsewhere in this function)
+        xf[pin] = at
     rhs = -A @ xf
     sol = lsqr(A[:, free], rhs, atol=1e-12, btol=1e-12, iter_lim=20000)[0]
     xf[free] = sol

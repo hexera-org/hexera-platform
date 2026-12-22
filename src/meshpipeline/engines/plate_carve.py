@@ -288,12 +288,14 @@ def _skin(gmsh, solid, held, work: Path, xyz: np.ndarray, faces: list[tuple[int,
             continue
         dist, i = tree.query(coords[where[tg]])
         index[tg] = int(nodes[i]) if dist <= tol else len(xyz) + new.setdefault(tg, len(new))
-    pts = np.zeros((len(new), 3))
+    # The nodes this skin ADDS, named apart from `pts` above (the fragment points, a list of tuples):
+    # one name for both is what mypy flagged, and the return below is this array, not that list.
+    added = np.zeros((len(new), 3))
     for tg, i in new.items():
-        pts[i] = coords[where[tg]]
+        added[i] = coords[where[tg]]
     made = np.array([index[int(v)] for v in tri.ravel()], int).reshape(-1, 3)
     # (a triangle that lost a corner to the node beside it is no triangle any more)
-    return pts, made[(made[:, 0] != made[:, 1]) & (made[:, 1] != made[:, 2]) & (made[:, 0] != made[:, 2])]
+    return added, made[(made[:, 0] != made[:, 1]) & (made[:, 1] != made[:, 2]) & (made[:, 0] != made[:, 2])]
 
 
 def _closed_parts(skin: list[tuple[int, ...]], xyz: np.ndarray | None = None) -> list[list[int]]:

@@ -744,6 +744,8 @@ def _spider_nodes(b: Body, h: bj.BodyHole, point: np.ndarray, inward: np.ndarray
 
 
 def _spider(m: md.Model, b: Body, nodes: np.ndarray, centre: int, kind: str, name: str) -> None:
+    if b.ids is None:                  # a body whose nodes were never numbered has no spider to write
+        return
     gids = b.ids[nodes]
     if kind == "RBE3":
         m.rigids.append(md.Rigid("RBE3", centre, gids, "123456", name, shell=b.kind == "shell"))
