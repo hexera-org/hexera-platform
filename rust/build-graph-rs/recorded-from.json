@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/build_graph.py",
   "files": 17,
-  "fingerprint": "73e2d205c97280bb",
+  "fingerprint": "083e519ab9c9c14e",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -9,17 +9,17 @@
     "src/meshpipeline/application/build_graph_detail.py": "acf1db8b7c05f7607dd80d8c9ca7bbff6fb5db9e4422a4040b2ff8e0d8d08240",
     "src/meshpipeline/application/build_ledger_record.py": "bcfc8a20dc4ca22012fd3668713da8e53185cdd3870803f84a90a950308e44a3",
     "src/meshpipeline/application/confirm_scale.py": "272d3d132bd60c20dd09627acb6247080541bd1602a6e5e94feff0551f5db6a4",
-    "src/meshpipeline/application/geometry_check.py": "7250be6701bcd98cabafaeb52cf6a49d67e74606d3f365b042c42f87f9cdbdc8",
+    "src/meshpipeline/application/geometry_check.py": "48b128272f05173fe8224332314a76f6154c72a95b00e031d0f8368d16cddc6c",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
     "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
-    "src/meshpipeline/contracts/narration.py": "e070faa137774c23b4117df7907e6f607b39ff08a09922ec2110b92eaad3b7fa",
+    "src/meshpipeline/contracts/narration.py": "046c935a733c56c5f9fe7f19df65bb1d61596a35f7007f04bd3b7288be31defc",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/stage_words.py": "fb06200224192736b4192a933ef59f4988d8c376bc48da3dfdb3f6b6bfd006cf",
-    "src/meshpipeline/contracts/workspace.py": "1837efe2a75af7b400a0042a235dbf88fd8ca850773418c7482940a2a732fdb2",
+    "src/meshpipeline/contracts/workspace.py": "21d45e4b0b361e2335f1823f193ffc1a4a518db45aa979d869fdf7c88b3255f4",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
     "src/meshpipeline/render/stage_look_nodes.py": "a401c5c3dbcad12a2d5460447f4c42dfaa5b5df260052c6666fe7ff79297d123",
-    "src/meshpipeline/render/stage_looks.py": "c7268f5b3d9e6dcfdc708a65e95b34da66391e275023686ff6c6e67f200ce1a1"
+    "src/meshpipeline/render/stage_looks.py": "604990093de00bba7e0b1749edce4b9932482aa6bb421c8cdf37a46ff76b290a"
   },
   "closure": 2,
   "loosened": {

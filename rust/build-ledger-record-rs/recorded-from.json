@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/build_ledger_record.py",
   "files": 12,
-  "fingerprint": "16c1905a4015938e",
+  "fingerprint": "2edd80d18dd52566",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -10,11 +10,11 @@
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
     "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
-    "src/meshpipeline/contracts/narration.py": "e070faa137774c23b4117df7907e6f607b39ff08a09922ec2110b92eaad3b7fa",
+    "src/meshpipeline/contracts/narration.py": "046c935a733c56c5f9fe7f19df65bb1d61596a35f7007f04bd3b7288be31defc",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b",
     "src/meshpipeline/contracts/stage_words.py": "fb06200224192736b4192a933ef59f4988d8c376bc48da3dfdb3f6b6bfd006cf",
-    "src/meshpipeline/contracts/workspace.py": "1837efe2a75af7b400a0042a235dbf88fd8ca850773418c7482940a2a732fdb2"
+    "src/meshpipeline/contracts/workspace.py": "21d45e4b0b361e2335f1823f193ffc1a4a518db45aa979d869fdf7c88b3255f4"
   },
   "closure": 2,
   "loosened": {
@@ -34,7 +34,7 @@
     "LANG": "en_US.UTF-8"
   },
   "cases": 2193,
-  "cases_hash": "3b4982cd98f8ccd7",
+  "cases_hash": "27ae7e4f70df598d",
   "coverage": {
     "lines": 273,
     "reached": 258,

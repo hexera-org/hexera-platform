@@ -374,7 +374,7 @@
 {"fn": "clean_facts", "args": [{"$object": {"$int": "5", "b": 1}}]}
 {"fn": "clean_facts", "args": [{"$object": {"$int": null}}]}
 {"fn": "clean_facts", "args": [{"$object": {"$dict": "x", "$set": "y"}}]}
-{"fn": "clean_facts", "args": [{"$dict": [[{"$tuple": [{"$utf16": [55296]}]}, 1], [{"$tuple": [{"$codepoints": [55296, 56320]}]}, 2]]}]}
+{"fn": "clean_facts", "args": [{"$dict": [[{"$tuple": [{"$utf16": [55357]}]}, 1], [{"$tuple": [{"$codepoints": [55357, 56832]}]}, 2]]}]}
 {"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": null}}
 {"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": 1}}
 {"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": 0}}
@@ -405,18 +405,18 @@
 {"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, {"k": "v"}]}
 {"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, {"k": "v"}]}
 {"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, {"k": "v"}]}
-{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, {"$utf16": [55296]}]}
-{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, {"$utf16": [55296]}]}
-{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, {"$utf16": [55296]}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, {"$utf16": [55357]}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, {"$utf16": [55357]}]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, {"$utf16": [55357]}]}
 {"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "ab12"]}
 {"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "x"}}, "x"]}
-{"fn": "settings_of", "args": [[{"op": {"$utf16": [55296]}}, {"op": [{"$utf16": [55296]}], "rate": 2}, {"op": "growth", "rate": 1.1}]]}
-{"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [55296]}, "size_mm": 1}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
+{"fn": "settings_of", "args": [[{"op": {"$utf16": [55357]}}, {"op": [{"$utf16": [55357]}], "rate": 2}, {"op": "growth", "rate": 1.1}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [55357]}, "size_mm": 1}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
 {"fn": "steps_of", "args": [[{"key": {"$utf16": [56575]}, "seconds": 1}, {"key": "cells", "seconds": 2}, {"key": [{"$utf16": [56575]}], "seconds": 3}]]}
 {"fn": "tries_of", "args": [{"delivered": {"$utf16": [56448]}, "tries": [{"id": "a"}, {"id": ["x"]}]}]}
-{"fn": "tries_of", "args": [{"delivered": "a", "tries": [{"id": [{"$utf16": [55296]}], "why": {"w": {"$utf16": [56320, 65]}}}, {"id": "a"}]}]}
+{"fn": "tries_of", "args": [{"delivered": "a", "tries": [{"id": [{"$utf16": [55357]}], "why": {"w": {"$utf16": [56320, 65]}}}, {"id": "a"}]}]}
 {"fn": "study_of", "args": [{"study": {"id": [{"$utf16": [56448, 120]}], "round": 1}}]}
-{"fn": "study_of", "args": [{"study": {"id": {"$tuple": [{"$codepoints": [55296, 56320]}, "it's"]}}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$tuple": [{"$codepoints": [55357, 56832]}, "it's"]}}}]}
 {"fn": "summary_of", "args": ["passed", {"cells": 5, "$int": "x"}, null]}
 {"fn": "summary_of", "args": ["not_delivered", {"cells": -562949953421312.2, "worst_shape": 0.234}, {"failure_detail": ["a"]}]}
 {"fn": "summary_of", "args": ["not_delivered", {"cells": "\u00851\u00a0", "worst_shape": 0.234}, {"failure_detail": ["a"]}]}
@@ -506,7 +506,7 @@
 {"fn": "steps_of", "args": [-562949953421312.2]}
 {"fn": "steps_of", "args": ["\u001f2.5"]}
 {"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [930628352727888.2]}, "size_mm": 1}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
-{"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [55296]}, "size_mm": "\u001f2.5"}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [55357]}, "size_mm": "\u001f2.5"}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
 {"fn": "study_of", "args": [{"study": {"id": {"$tuple": [-562949953421312.2]}}}]}
 {"fn": "study_of", "args": [{"study": {"id": {"$tuple": ["\u001f2.5"]}}}]}
 {"fn": "steps_of", "args": [[{"key": "surface", "seconds": {"$num": -562949953421312.2}}]]}
@@ -589,16 +589,16 @@
 {"fn": "speed_of", "args": [5]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": ["x"], "build_seconds": {"$num": "NaN"}}]}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": 0, "build_seconds": null}, "numbers": {"cells": null}}, "seconds": null}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": 0, "build_seconds": null}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "speed_of", "args": [null]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": {"$num": "NaN"}, "mesh_seconds": 0, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": 8, "mesh_seconds": -1, "build_seconds": "x", "x": 1}]}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": 8, "mesh_seconds": -1, "build_seconds": "x", "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": null, "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": ["x"]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "mesh_seconds": "4"}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": null, "threads": 0, "build_seconds": 1, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": 2.5, "mesh_seconds": 1, "build_seconds": "x"}, "numbers": {"cells": 5}}, "seconds": null}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": 1, "mesh_seconds": "x", "build_seconds": "x", "x": 1}]}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": 1, "mesh_seconds": "x", "build_seconds": "x", "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": -1, "mesh_seconds": 2.5, "build_seconds": null, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "mesh_seconds": 1, "build_seconds": "4", "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "speed_of", "args": [[]]}
@@ -608,7 +608,7 @@
 {"fn": "speed_of", "args": [{"mesher": "delaunay", "threads": "x", "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "threads": 1, "mesh_seconds": true, "build_seconds": 0, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": 2.5, "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": {"$num": "NaN"}}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": 8, "mesh_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": 8, "mesh_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "mesh_seconds": 1, "build_seconds": null, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": {"$int": "10000000000000000000000000"}, "mesh_seconds": "4", "build_seconds": 0, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": 8, "mesh_seconds": 1}, "numbers": {"cells": 5}}, "seconds": null}}
@@ -616,14 +616,14 @@
 {"fn": "speed_of", "args": [{"mesh_seconds": "4", "build_seconds": 0, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": 1, "mesh_seconds": null}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": true, "build_seconds": {"$num": "NaN"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": {"$int": "10000000000000000000000000"}, "mesh_seconds": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": {"$int": "10000000000000000000000000"}, "mesh_seconds": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": null, "mesh_seconds": "x", "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": "x", "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": null, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": -1, "mesh_seconds": "x", "build_seconds": "x", "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": ["x"], "threads": -1, "mesh_seconds": true, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "threads": "x", "mesh_seconds": 0, "build_seconds": 0, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": 5, "threads": "x", "mesh_seconds": 1, "build_seconds": "4", "x": 1}]}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": true, "mesh_seconds": "x", "build_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": true, "mesh_seconds": "x", "build_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": -1, "mesh_seconds": 0, "build_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": 2.5, "mesh_seconds": 1, "build_seconds": "x"}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "threads": 1, "mesh_seconds": true, "build_seconds": true, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
@@ -636,7 +636,7 @@
 {"fn": "speed_of", "args": [{"mesher": 5, "threads": -1, "mesh_seconds": null, "build_seconds": {"$num": "NaN"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": 1, "mesh_seconds": "4", "build_seconds": 1, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": "hxt", "threads": null, "mesh_seconds": 1, "build_seconds": 2.5, "x": 1}]}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": -1, "build_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": -1, "build_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": {"$num": "NaN"}, "mesh_seconds": 1, "build_seconds": "x", "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": 8, "mesh_seconds": "x"}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": 2.5, "mesh_seconds": "4", "build_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
@@ -649,7 +649,7 @@
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": {"$num": "NaN"}, "build_seconds": true, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": "4", "mesh_seconds": true, "build_seconds": "4"}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "threads": 1, "mesh_seconds": {"$num": "NaN"}, "build_seconds": true, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "mesh_seconds": 8, "build_seconds": 0}]}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "mesh_seconds": 8, "build_seconds": 0}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": "x", "mesh_seconds": 0, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": 1, "mesh_seconds": "4", "build_seconds": true, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": 0, "mesh_seconds": "4", "build_seconds": "4", "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
@@ -668,7 +668,7 @@
 {"fn": "speed_of", "args": [{"mesher": "", "threads": 0, "mesh_seconds": {"$num": "NaN"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": -1, "mesh_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": "4", "mesh_seconds": 0, "build_seconds": 1, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": 1, "mesh_seconds": "x", "build_seconds": -1, "x": 1}]}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": 1, "mesh_seconds": "x", "build_seconds": -1, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": 1, "mesh_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": "", "threads": 1, "mesh_seconds": "4", "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "threads": 0, "build_seconds": 2.5}, "numbers": {"cells": null}}, "seconds": 3.25}}
@@ -684,13 +684,13 @@
 {"fn": "speed_of", "args": [{"mesher": "hxt", "threads": "4", "mesh_seconds": true, "build_seconds": "x", "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": 2.5, "mesh_seconds": {"$num": "NaN"}, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": null, "threads": null, "mesh_seconds": null, "build_seconds": {"$num": "NaN"}, "x": 1}]}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": null, "mesh_seconds": 8, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": {"$num": "NaN"}, "mesh_seconds": true, "build_seconds": {"$num": "NaN"}, "x": 1}]}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": null, "mesh_seconds": 8, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": {"$num": "NaN"}, "mesh_seconds": true, "build_seconds": {"$num": "NaN"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": {"$num": "NaN"}, "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": -1, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "mesh_seconds": true, "build_seconds": {"$num": "NaN"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "threads": null, "mesh_seconds": true, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": "delaunay", "threads": 1, "mesh_seconds": -1, "build_seconds": "4", "x": 1}]}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": "4", "mesh_seconds": "4", "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": "4", "mesh_seconds": "4", "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": "4", "mesh_seconds": 1, "build_seconds": 8, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": true, "mesh_seconds": true, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": "", "threads": null, "mesh_seconds": 1, "build_seconds": 2.5, "x": 1}]}
@@ -702,7 +702,7 @@
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "mesh_seconds": 0, "build_seconds": {"$num": "NaN"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": "hxt", "threads": 2.5, "build_seconds": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "threads": null, "build_seconds": 0, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": {"$num": "NaN"}, "mesh_seconds": -1, "build_seconds": {"$num": "NaN"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": {"$num": "NaN"}, "mesh_seconds": -1, "build_seconds": {"$num": "NaN"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": ["x"], "threads": 8, "mesh_seconds": null, "build_seconds": "x", "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": 2.5, "mesh_seconds": -1, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": "hxt", "mesh_seconds": "4", "build_seconds": 1, "x": 1}]}
@@ -710,7 +710,7 @@
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": 1, "mesh_seconds": 8, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": ["x"], "threads": null, "build_seconds": null, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": 2.5, "mesh_seconds": {"$num": "NaN"}, "build_seconds": null, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": 8, "mesh_seconds": null, "build_seconds": {"$num": "NaN"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": 8, "mesh_seconds": null, "build_seconds": {"$num": "NaN"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "threads": 8, "mesh_seconds": 1, "build_seconds": "x", "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": "hxt", "threads": "4", "mesh_seconds": "x", "build_seconds": 0, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
@@ -722,7 +722,7 @@
 {"fn": "speed_of", "args": [{"mesher": 5, "threads": 2.5, "mesh_seconds": -1, "build_seconds": "x", "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": 8, "mesh_seconds": 8, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "mesh_seconds": 1, "build_seconds": 8, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": {"$num": "NaN"}, "mesh_seconds": -1, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": {"$num": "NaN"}, "mesh_seconds": -1, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": "", "mesh_seconds": true, "build_seconds": {"$num": "NaN"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": 0, "mesh_seconds": true, "build_seconds": 2.5}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "threads": 0, "mesh_seconds": null, "build_seconds": 1, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
@@ -733,7 +733,7 @@
 {"fn": "speed_of", "args": [{"mesher": ["x"], "threads": 1, "mesh_seconds": null, "build_seconds": 2.5, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": 8, "mesh_seconds": 0, "build_seconds": 0, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": {"$int": "10000000000000000000000000"}, "mesh_seconds": -1, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": "4", "mesh_seconds": null, "build_seconds": true, "x": 1}]}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": "4", "mesh_seconds": null, "build_seconds": true, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "threads": 8, "mesh_seconds": "x", "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": "4", "mesh_seconds": "4", "build_seconds": 1, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": 8, "mesh_seconds": 1, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
@@ -745,22 +745,22 @@
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": {"$int": "10000000000000000000000000"}, "mesh_seconds": "x", "build_seconds": 0, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "mesh_seconds": -1, "build_seconds": "x", "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": 0, "mesh_seconds": 2.5, "build_seconds": 8}, "numbers": {"cells": null}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": null, "mesh_seconds": 8, "build_seconds": 8, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": null, "mesh_seconds": 8, "build_seconds": 8, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": "", "threads": 8, "mesh_seconds": null, "build_seconds": -1, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": 8, "mesh_seconds": {"$num": "NaN"}, "build_seconds": null}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": "x", "mesh_seconds": 8, "build_seconds": true}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "threads": {"$int": "10000000000000000000000000"}, "mesh_seconds": true}, "numbers": {"cells": null}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": 2.5, "build_seconds": "4", "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": true, "mesh_seconds": true, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}]}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": 2.5, "build_seconds": "4", "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": true, "mesh_seconds": true, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": null, "mesh_seconds": {"$num": "NaN"}, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": "", "build_seconds": -1, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": -1, "mesh_seconds": "x", "build_seconds": 1, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": 5, "threads": 2.5, "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": 8, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesh_seconds": null, "build_seconds": true, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "x": 1}]}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": "x", "mesh_seconds": 2.5, "build_seconds": null, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "mesh_seconds": true, "build_seconds": 1, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": "4", "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": "4", "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "", "threads": 2.5, "mesh_seconds": {"$num": "NaN"}, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": -1, "mesh_seconds": -1, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "threads": 1, "mesh_seconds": -1, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": null}}
@@ -777,8 +777,8 @@
 {"fn": "speed_of", "args": [{"mesher": "", "threads": 0, "mesh_seconds": "4", "build_seconds": 2.5, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": "4", "mesh_seconds": {"$num": "NaN"}, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": 1, "mesh_seconds": {"$num": "NaN"}, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": 8, "mesh_seconds": "4", "build_seconds": -1, "x": 1}]}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": true, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": 8, "mesh_seconds": "4", "build_seconds": -1, "x": 1}]}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": true, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": 1, "mesh_seconds": "x", "build_seconds": 1}, "numbers": {"cells": null}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"threads": {"$num": "NaN"}, "mesh_seconds": -1, "build_seconds": null, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "threads": 0, "mesh_seconds": {"$int": "10000000000000000000000000"}, "build_seconds": "x", "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
@@ -788,7 +788,7 @@
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": 5, "threads": 8, "mesh_seconds": -1, "build_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": null, "threads": -1, "mesh_seconds": "4", "build_seconds": 2.5, "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "mesh_seconds": 2.5, "build_seconds": {"$int": "10000000000000000000000000"}}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55296]}, "threads": "4", "mesh_seconds": "4", "build_seconds": true, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": {"$utf16": [104, 55357]}, "threads": "4", "mesh_seconds": "4", "build_seconds": true, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesh_seconds": "4", "build_seconds": "4", "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": ["x"], "threads": 0, "build_seconds": 1, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "speed_of", "args": [{"mesher": 5, "threads": "x", "mesh_seconds": 8, "build_seconds": 8, "x": 1}]}
@@ -797,7 +797,7 @@
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "delaunay", "mesh_seconds": "4", "build_seconds": "x", "x": 1}, "numbers": {"cells": null}}, "seconds": 3.25}}
 {"fn": "speed_of", "args": [{"mesher": 5, "threads": {"$num": "NaN"}, "mesh_seconds": 1, "build_seconds": {"$int": "10000000000000000000000000"}, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"mesher": "hxt", "threads": {"$int": "10000000000000000000000000"}, "mesh_seconds": 8, "build_seconds": 8, "x": 1}, "numbers": {"cells": 5}}, "seconds": 3.25}}
-{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55296]}, "threads": "x", "mesh_seconds": 8, "build_seconds": 8, "x": 1}]}
+{"fn": "speed_of", "args": [{"mesher": {"$utf16": [104, 55357]}, "threads": "x", "mesh_seconds": 8, "build_seconds": 8, "x": 1}]}
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"speed": {"threads": "x", "mesh_seconds": 2.5, "build_seconds": 1, "x": 1}, "numbers": {"cells": 5}}, "seconds": null}}
 {"fn": "steps_of", "args": [[{"key": "edges", "seconds": 4.5}, {"key": "sizing", "seconds": 2}]]}
 {"fn": "engine_words", "args": [" gmsh\n"]}
@@ -818,7 +818,7 @@
 {"fn": "engine_words", "args": ["Snapgrid Multi-Region"]}
 {"fn": "engine_words", "args": ["Kexcore"]}
 {"fn": "engine_words", "args": ["İETGEN"]}
-{"fn": "engine_words", "args": ["snappyhexmesh multi-region"]}
+{"fn": "engine_words", "args": ["SnappyHexMesh Multi-Region"]}
 {"fn": "engine_words", "args": ["gmsh x"]}
 {"fn": "engine_words", "args": ["Hexcore2"]}
 {"fn": "engine_words", "args": ["tetgen"]}
