@@ -1,0 +1,99 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/render/quality_metrics.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "quality-metrics-rs",
+  "exports": [
+    {
+      "name": "strip_more",
+      "file": "src/meshpipeline/render/quality_metrics.py",
+      "line": 86,
+      "params": [
+        {
+          "name": "quality_fields",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "surface_without_more",
+      "file": "src/meshpipeline/render/quality_metrics.py",
+      "line": 93,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "available",
+      "file": "src/meshpipeline/render/quality_metrics.py",
+      "line": 209,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "field",
+      "file": "src/meshpipeline/render/quality_metrics.py",
+      "line": 223,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "put_more",
+      "file": "src/meshpipeline/render/quality_metrics.py",
+      "line": 64,
+      "reason": "runs on the worker over numpy arrays it has in hand"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

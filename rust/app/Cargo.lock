@@ -9,28 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "admission-rules-rs"
-version = "0.1.0"
-dependencies = [
- "capability-rs",
- "display-names-rs",
- "ground-plane-rs",
- "measured-setup-rs",
- "mimalloc",
- "num-bigint",
- "num-traits",
- "patch-names-rs",
- "purposes-rs",
- "pyo3",
- "serde",
- "serde_json",
- "turn-rs",
- "unicode-general-category",
- "unit-clarification-rs",
- "vocabulary-rs",
-]
-
-[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -260,18 +238,6 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
-
-[[package]]
-name = "capability-rs"
-version = "0.1.0"
-dependencies = [
- "display-names-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "unicode-general-category",
-]
 
 [[package]]
 name = "cc"
@@ -614,8 +580,6 @@ dependencies = [
  "fancy-regex 0.14.0",
  "mimalloc",
  "num-bigint",
- "py-compat",
- "py-re",
  "pyo3",
  "run-outcome-rs",
  "serde",
@@ -763,17 +727,6 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
-]
-
-[[package]]
-name = "geometry-units-rs"
-version = "0.1.0"
-dependencies = [
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "vocabulary-rs",
 ]
 
 [[package]]
@@ -1967,7 +1920,6 @@ dependencies = [
 name = "run-outcome-rs"
 version = "0.1.0"
 dependencies = [
- "admission-rules-rs",
  "ground-plane-rs",
  "mimalloc",
  "num-bigint",
@@ -1975,6 +1927,7 @@ dependencies = [
  "said-kind-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "vocabulary-rs",
 ]
 
@@ -2824,40 +2777,6 @@ name = "unicode-properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
-
-[[package]]
-name = "unit-clarification-rs"
-version = "0.1.0"
-dependencies = [
- "consent-rs",
- "display-names-rs",
- "fancy-regex 0.16.2",
- "geometry-units-rs",
- "ground-plane-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "turn-rs",
- "unicode-general-category",
- "unit-plausibility-rs",
- "vocabulary-rs",
-]
-
-[[package]]
-name = "unit-plausibility-rs"
-version = "0.1.0"
-dependencies = [
- "geometry-units-rs",
- "ground-plane-rs",
- "measured-setup-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "unicode-general-category",
- "vocabulary-rs",
-]
 
 [[package]]
 name = "untrusted"

@@ -23,7 +23,7 @@ const PER_TEN: [i64; 4] = [40, 20, 10, 5];
 const MAX_LOG: i64 = 26;
 
 /// `MEASURES`: measure, its words in the picker, the unit shown; in the picker's order.
-const MEASURES: [(&str, &str, &str); 26] = [
+pub const MEASURES: [(&str, &str, &str); 26] = [
     ("scaled_jacobian", "Element shape", ""),
     ("solid_scaled_jacobian_tet", "Element shape, tetrahedra", ""),
     ("jacobian", "Element shape", ""),
