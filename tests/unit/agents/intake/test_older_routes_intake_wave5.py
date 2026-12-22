@@ -90,8 +90,7 @@ async def test_a_message_before_the_plan_step_with_an_unreadable_owner_reads_no_
 
 
 # --------------------------------------------------------------- intake R1: reopen_part_check's failures, said plainly
-@pytest.mark.parametrize("line", [msg.REOPEN_FAILED, msg.CHECK_NOT_RERUN, msg.REMARK_NO_STAGE,
-                                  msg._while_running_line()])
+@pytest.mark.parametrize("line", [msg.CHECK_NOT_RERUN, msg._while_running_line()])
 def test_the_reopen_lines_speak_in_no_one_s_voice_and_wait_for_no_typed_words(line):
     assert not FIRST_PERSON.search(line), line
     assert not TYPED_WAY_ON.search(line.replace(NEXT_STEP, "")), line
@@ -103,8 +102,7 @@ async def test_opening_the_check_again_during_a_run_says_the_fact_and_opus_s_way
     await _accept(world, "stress analysis of this bracket")
     world.session.job_id = "job-1"
     n = len(world.session.messages)
-    state, line = await msg.reopen_part_check(SID, "alice", said="make it CFD", analysis="external_cfd",
-                                              session_repo=world.repo, db_factory=world.db)
+    state, line = await msg.reopen_part_check(SID, "alice", said="check it again", session_repo=world.repo, db_factory=world.db)
     assert state == msg.PART_NOT_REOPENED and line == msg._while_running_line()
     assert line.endswith(NEXT_STEP) and "tell me" not in line
     assert world.session.messages[n:] == []                       # the route says it (api/v1/chat._part_again)
@@ -114,9 +112,8 @@ async def test_opening_the_check_again_during_a_run_says_the_fact_and_opus_s_way
 async def test_opening_the_check_again_on_another_owner_s_session_is_the_plain_notice(monkeypatch):
     world = _world(monkeypatch)
     await _accept(world, "stress analysis of this bracket")
-    state, line = await msg.reopen_part_check(SID, "mallory", said="make it CFD", analysis="external_cfd",
-                                              session_repo=world.repo, db_factory=world.db)
-    assert (state, line) == (msg.PART_NOT_REOPENED, msg.REOPEN_FAILED)
+    state, line = await msg.reopen_part_check(SID, "mallory", said="check it again", session_repo=world.repo, db_factory=world.db)
+    assert (state, line) == (msg.PART_NOT_REOPENED, msg.CHECK_NOT_RERUN)
     assert "upload box is below the chat" in line and "say what it is for" not in line
 
 

@@ -28,10 +28,9 @@ from meshpipeline.application.engineer_state import (
 from meshpipeline.contracts.engine_text import without_tool_names
 from meshpipeline.contracts.user_notes import for_browser, system_written
 
-#: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed). A plain
-#: notice of the code's, never in Opus's first person (wave 4 decision 2)
-NO_ANSWER = ("Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it "
-             "stands.")
+#: said when a talk turn could not be answered: the card does not have that message, so its Proceed waits until Opus has
+#: read it (card_press.OPUS_MISSED). A plain notice of the code's, never in Opus's first person (wave 4 decision 2)
+NO_ANSWER = "Opus could not answer that just now. Send the message again."
 #: the same before any plan was given: there is nothing to press Proceed on
 NO_PLAN_YET = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again."
 

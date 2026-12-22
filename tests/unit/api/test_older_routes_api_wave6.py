@@ -46,27 +46,18 @@ def test_the_dead_routes_are_not_served():
 
 # ------------------------------------------------------------------ the confirm on Opus's part (api R1) ----
 @pytest.mark.asyncio
-async def test_on_opus_s_part_before_the_plan_step_the_confirm_never_quotes_the_scout_s_rule_doubt(stage, monkeypatch):  # noqa: F811
+async def test_on_opus_s_flow_part_the_page_s_confirm_keeps_no_second_copy_of_the_plan(stage):  # noqa: F811
+    """What it is meshed for and its openings are on the plan's one record: a page left open can only say the unit."""
     session, store = stage(["water flows through it"], kept=None)
-    key = f"sessions/{SID}/geometry_check/scout.json"
-    scout = json.loads(store.objects[key])
-    scout["facts"].update(body_kind="bar", flow="internal", input_kind="fluid-domain", openings=[
-        {"id": 1, "role": "inlet", "normal": [0, 0, -1], "centroid_mm": [20, 20, 0], "diameter_mm": 40.0},
-        {"id": 2, "role": "outlet", "normal": [0, 0, 1], "centroid_mm": [20, 20, 200], "diameter_mm": 40.0}])
-    scout["proposal"]["part_doubt"] = DOUBT                  # the scout drew it with no owner known
-    store.objects[key] = json.dumps(scout).encode()
-    # Opus's set_route: a flow through the uploaded part (opus_meshes true) - the real check owns it, its stage a flow
     from meshpipeline.application import purpose_map as pm
-    session.messages = pm.with_route_set(session.messages, "internal_cfd")
+    session.messages = pm.with_route_set(session.messages, "external_cfd")
     assert EC.owns(session) and EC.early_route(session) == EC.EARLY_CFD
-    assert fea_check.opus_stage(session) == fea_check.STAGE_FLOW
-    monkeypatch.setattr(EC, "ask", lambda session, **kw: "k")
-    assert not getattr(session, "intake_gate", None)        # before the plan step
-    await route.confirm_check(SID, route.ConfirmIn(unit="mm", input_kind="solid-body", flow="internal",
-                                                   openings=[]), "alice", "org-1")
-    record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
-    assert DOUBT not in json.dumps(record)
-    assert "reducer" not in str(record.get("check_said") or "")
+    assert fea_check.opus_stage(session) == fea_check.STAGE_FLOW and not getattr(session, "intake_gate", None)
+    was = (dict(store.objects), list(session.messages), list(getattr(session, "intake_patches", None) or []))
+    out = await route.confirm_check(SID, route.ConfirmIn(unit="mm", input_kind="solid-body", flow="internal", openings=[
+        {"id": 1, "name": "in", "role": "inlet", "diameter_mm": 40.0}]), "alice", "org-1")
+    assert out["ok"] and f"sessions/{SID}/geometry_check/confirmed.json" not in store.objects
+    assert (dict(store.objects), list(session.messages), list(getattr(session, "intake_patches", None) or [])) == was
 
 
 # --------------------------------------------------------------- a run with nothing to look at (voice) ----

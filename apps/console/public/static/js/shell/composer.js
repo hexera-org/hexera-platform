@@ -149,11 +149,14 @@ export function saveCardEdits({ repair = null, ops = [] } = {}) {
       if (ops.length && _card) {
         const d = await saveCard(sessionId, _card.id, _card.revision, ops);
         if (getState.sessionId() === sessionId) noteCard(d.card || null);
+        // (what the Save changed of the part itself is drawn on it)
+        if (ops.some((o) => String(o.key || "").startsWith("part."))) followCheckAfterWords(sessionId);
       }
       return { ok: true, line: "", rows: [] };
     } catch (e) {
       if (e && "card" in e) noteCard(e.card); else await refreshCard(sessionId);
       const rows = (e && Array.isArray(e.rows)) ? e.rows : [];
+      if (!_card && e && e.message) sayUnder("chat", e.message);      // (the slot that would say it is gone)
       return { ok: false, rows, line: rows.length ? "" : (e && e.status !== 401 && e.message) || "That did not save. Save again." };
     }
   };

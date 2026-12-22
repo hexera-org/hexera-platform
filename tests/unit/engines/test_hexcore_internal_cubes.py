@@ -423,3 +423,15 @@ def test_route_ip_closes_its_fill_on_cubes_inside_a_straight_60_mm_pipe(tmp_path
     by = {p["name"]: p["nFaces"] for p in bnd}
     # the band's side of the join holds every join triangle, ready to be stitched to the cubes face to face
     assert by[HX.JOIN_BAND] == jt and by["wall"] > 0 and by["in"] > 0 and by["out"] > 0
+
+def test_a_sheet_thinner_than_a_cube_keeps_its_cut():
+    """b001_011 (22 Dec): a 1.5 mm sheet in 4.8 mm cubes leaves no cube out of the octree, so the body has no face."""
+    m = _grid(20, 20, 20, 0.001)
+    centre, edge = HB.cell_boxes(m)
+    # the sheet at z = 10.4 mm, 5 to 15 mm across in x and y
+    off = np.maximum(np.abs(centre[:, :2] - 0.010) - 0.005, 0.0)
+    dist = np.sqrt((off ** 2).sum(axis=1) + (centre[:, 2] - 0.0104) ** 2)
+    ni, nb = m["n_internal"], m["n_boundary"]
+    patches = [{"name": HX.BODY_PATCH, "startFace": ni, "nFaces": 0}, {"name": HX.BOX_PATCH, "startFace": ni, "nFaces": nb}]
+    removed, rec, why, _w = HB.cut_core(m, centre, edge, dist, {"wall_m": 0.0005}, _core(), patches, np.zeros((0, 3, 3)))
+    assert why == "" and rec["shells"] == 1 and rec["restored_cells"] == 0 and removed[dist < 0.0005].all()

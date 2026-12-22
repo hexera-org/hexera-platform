@@ -1,9 +1,10 @@
 # Responsibility: WHO OWNS THE PART, as plain data (moved out of engineer_chat.py and card_press.py, which build the data
 #   from the session and import these back): Opus or an older route (owns), the plan-step half (applies), the early
-#   route before the plan step (early_route, early_through), the engineer's job (purpose_of), and the order in which
-#   the card's Proceed is held back (missing_of).
+#   route before the plan step (early_route), the route as it is set (route_read, flow_through), the engineer's job
+#   (purpose_of), and the order in which the card's Proceed is held back (missing_of).
 # Owns: nothing stored - every function here takes what engineer_chat.py read: the session's columns as a dict
-#   (session_fields), the geometry source row's suffix_hint and original_filename as a dict (None: no upload), the
+#   (session_fields), with "analysis": what the plan's one record says the part is meshed for (plan_record.analysis of
+#   plan_record.read; "" while nothing is set), the geometry source row's suffix_hint and original_filename as a dict (None: no upload), the
 #   stage's settled shell-or-solid choice (shell_check.stage_choice: "shell", "mixed" or "solid"; None when it could
 #   not be read) and shell_check.stage_settled's (mesh_as, settled) (None when not read). The source, the choice and
 #   the settled pair may each be given instead as a zero-argument callable that reads it (_got): it is called only
@@ -21,15 +22,14 @@ from typing import Any
 
 from meshpipeline.application.card_rules import APPROVED
 from meshpipeline.application.card_view import (
-    OPENINGS_FIRST,
     OPUS_ANSWERING,
+    OPUS_MISSED,
     READING_FIRST,
     RUN_GOING,
     STUDY_GOING,
     UNIT_FIRST,
     UNIT_TO_OPUS,
 )
-from meshpipeline.application.engineer_state import through_confirmed_data
 
 logger = logging.getLogger(__name__)
 
@@ -94,10 +94,29 @@ def applies_data(session: dict, source: dict | None, choice: Any, settled: Any) 
 def handed_off_data(session: dict, settled: Any) -> bool:
     """engineer_chat.handed_off as data (`settled`: shell_check.stage_settled's (mesh_as, settled)). Unknown raises."""
     from meshpipeline.application import purpose_map as pm
-    if pm.opus_route(list(session.get("messages") or []))[0] != pm.OPUS_NOT:
+    if route_read_data(session)[0] != pm.OPUS_NOT:
         return False
     mesh_as, settled = _got(settled)
     return not (settled and mesh_as == pm.MESH_SOLID)
+
+
+def route_read_data(session: dict) -> tuple[str, Any]:
+    """engineer_chat.route_read as data: WHAT THE PART IS MESHED FOR, as purpose_map.opus_route says it - the plan's one
+    record (the session's "analysis") once Opus or a Save of the card set it; else what a session from before that record
+    carries on its messages, where a part Opus handed to an older route (opus_meshes false) is kept too."""
+    from meshpipeline.application import purpose_map as pm
+    to = str(session.get("analysis") or "")
+    return pm.set_route_of(to) if to else pm.opus_route(list(session.get("messages") or []))
+
+
+def route_state_data(session: dict) -> dict:
+    """engineer_chat._route_state as data: the purpose and dimensionality the part is on - the record's once it is set
+    (Opus meshes solids and 3D flows), else the session's own columns, as its last plan wrote them."""
+    from meshpipeline.application.plan_record import RUN_PURPOSE
+    purpose = RUN_PURPOSE.get(str(session.get("analysis") or ""))
+    if purpose:
+        return {"purpose": purpose, "dimensionality": "3D"}
+    return {"purpose": session.get("purpose") or "", "dimensionality": session.get("dimensionality") or ""}
 
 
 def solid_path_data(session: dict, choice: Any) -> bool:
@@ -105,8 +124,7 @@ def solid_path_data(session: dict, choice: Any) -> bool:
     if session is None or not session.get("id"):
         return False
     from meshpipeline.engines import fea_driver as FD
-    state = {"purpose": session.get("purpose") or "",
-             "dimensionality": session.get("dimensionality") or "",
+    state = {**route_state_data(session),
              "intake_patches": list(session.get("intake_patches") or [])}
     return FD.applies(state) and stage_says_solid(_got(choice))
 
@@ -116,20 +134,22 @@ def cfd_path_data(session: dict, source: dict | None) -> bool:
     if session is None or not session.get("id"):
         return False
     from meshpipeline.engines import cfd_engineer as CE
-    return CE.applies({"purpose": session.get("purpose") or "",
-                       "dimensionality": session.get("dimensionality") or ""}) \
+    return CE.applies(route_state_data(session)) \
         and CE.engineer_upload(_ref(_got(source)))
 
 
-def early_through_data(session: dict) -> bool:
-    """engineer_chat.early_through as data: before the plan step, the flow goes through the part as Opus set it. Never
-    raises."""
-    if session is None or str(session.get("purpose") or "").strip():
+def flow_through_data(session: dict) -> bool:
+    """engineer_chat.flow_through as data: the flow goes through the part - as it is set (route_read_data), else as the
+    session's last plan was. Never raises."""
+    if session is None:
         return False
     try:
         from meshpipeline.application import purpose_map as pm
-        _kind, reading = pm.opus_route(list(session.get("messages") or []))
-        return reading.route == pm.ROUTE_FLOW and reading.topology == "internal"
+        _kind, reading = route_read_data(session)
+        if reading.route:
+            return reading.route == pm.ROUTE_FLOW and reading.topology == "internal"
+        from meshpipeline.engines import cfd_engineer as CE
+        return CE.internal_flow({"purpose": session.get("purpose") or ""})
     except Exception:  # noqa: BLE001 - unknown: round a body, as before
         return False
 
@@ -170,10 +190,9 @@ def early_route_data(session: dict, source: dict | None, choice: Any, settled: A
         return None
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.engines import cfd_engineer as CE
-    messages = list(session.get("messages") or [])
     # (THE LATEST ROUTE OPUS SET WINS: a session whose analysis changed after its check carries the old one in its
     # purpose until the new plan is pressed)
-    kind, reading = pm.opus_route(messages)
+    kind, reading = route_read_data(session)
     if kind == pm.OPUS_NOT:
         return None
     if not reading.route and str(session.get("purpose") or ""):
@@ -185,22 +204,13 @@ def early_route_data(session: dict, source: dict | None, choice: Any, settled: A
     return EARLY_CFD if kind == pm.OPUS_CFD else EARLY_UNSAID
 
 
-def openings_due_data(session: dict, source: dict | None, choice: Any, settled: Any) -> bool:
-    """card_press._openings_due as data: flow through a part on Opus's early route that the part check has not
-    confirmed yet (an inlet and an outlet among intake_patches, and input_kind)."""
-    try:
-        return early_route_data(session, source, choice, settled) == EARLY_CFD and early_through_data(session) \
-            and not through_confirmed_data(session.get("intake_patches"), session.get("input_kind", ""))
-    except Exception:  # noqa: BLE001 - unknown holds nothing back (the press checks again)
-        return False
-
-
 # ------------------------------------------------------------------------------------------ what the card lacks
 #: the facts card_press.missing reads, in the order it reads them: Opus owns the part (engineer_chat.owns), Opus is
-#: still answering (engineer_chat.busy), the part reading (card_press.part_reading: its marker, or None), the
-#: openings due (card_press._openings_due), a run going, the name of a study going (study_lead.running_study), and
-#: the unit question (unit_clarification.needs_confirmation)
-FACTS = ("opus", "answering", "reading", "openings", "run", "study", "unit")
+#: still answering (engineer_chat.busy), when the newest message Opus never answered was sent (engineer_chat.missed: 0
+#: when none), the part reading (card_press.part_reading: its marker, or None), what the card still needs of the part
+#: (card_part.lacks' words, "" when nothing), a run going, the name of a study going (study_lead.running_study), and the
+#: unit question (unit_clarification.needs_confirmation)
+FACTS = ("opus", "answering", "missed", "reading", "lacks", "run", "study", "unit")
 
 
 def missing_of(row: dict | None, facts: dict) -> dict:
@@ -213,10 +223,16 @@ def missing_of(row: dict | None, facts: dict) -> dict:
     if "opus" not in facts:
         return {"read": "opus"}
     if facts["opus"]:
+        # (a message of the user's that Opus has not read yet, or never got to: no run starts from a card older than
+        # the last message)
         if "answering" not in facts:
             return {"read": "answering"}
         if facts["answering"]:
             return {"say": OPUS_ANSWERING}       # (what he typed last may change what is on the card, whatever its kind)
+        if "missed" not in facts:
+            return {"read": "missed"}
+        if facts["missed"] > float(row.get("at") or 0.0):
+            return {"say": OPUS_MISSED}
     if kind in ("plan", "study", "family"):
         # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
         if "reading" not in facts:
@@ -224,10 +240,10 @@ def missing_of(row: dict | None, facts: dict) -> dict:
         reading = facts["reading"]
         if reading is not None and reading["state"] == "running":
             return {"say": READING_FIRST}
-        if "openings" not in facts:
-            return {"read": "openings"}
-        if facts["openings"]:
-            return {"say": OPENINGS_FIRST}
+        if "lacks" not in facts:
+            return {"read": "lacks"}
+        if facts["lacks"]:
+            return {"say": facts["lacks"]}
     if kind not in ("plan", "change"):
         return {"say": ""}
     if "run" not in facts:
@@ -248,5 +264,5 @@ def missing_of(row: dict | None, facts: dict) -> dict:
 
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FACTS", "applies_data", "cfd_path_data", "early_route_data",
-           "early_through_data", "generic_upload", "handed_off_data", "missing_of", "openings_due_data", "owns_data",
-           "purpose_of_data", "solid_path_data", "stage_says_solid", "unknown_owner_data"]
+           "flow_through_data", "generic_upload", "handed_off_data", "missing_of", "owns_data", "purpose_of_data",
+           "route_read_data", "route_state_data", "solid_path_data", "stage_says_solid", "unknown_owner_data"]

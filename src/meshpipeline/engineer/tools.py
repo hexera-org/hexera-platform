@@ -265,15 +265,11 @@ ACT = [
           {"min_quality": 0.2, "sources": {"min_quality": {"from": "user", "quote": "no element worse than 0.2"}}}),
     _tool("set_count_target", "Aim for about this many elements: every size is scaled together by the factor a "
           "quick surface mesh of the part says lands it, so ONE build lands near it (never exact); it is built again "
-          "only when the real count lands far off, and the build says so. "
+          "only when the real count lands far off, and the build says so. A count and a base size on the whole part set "
+          "the same thing: one is in force, the one set last by the user, else the base size. "
           "Above the cells built without asking (the system prompt gives the number) needs the user's own words.",
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"],
           {"elements": 500000, "sources": {"elements": {"from": "user", "quote": "about half a million cells"}}}),
-    _tool("set_time_allowance", "CFD hex core: the minutes the wrapped attempt may take (a file that is not one clean "
-          "closed solid, or a triangle file, is wrapped first; look_engines gives the usual minutes). Set it only when "
-          "the user says to wait however long it takes, quoting them.",
-          {"minutes": {"type": "number"}, "sources": _sources("minutes")}, ["minutes", "sources"],
-          {"minutes": 60, "sources": {"minutes": {"from": "user", "quote": "wait however long it takes"}}}),
     _tool("set_flow", "CFD: the way the air or water flows past the body, as an axis and sign. The far-field box "
           "is laid along it (inlet upstream, outlet downstream). Without it the route lays the flow along the "
           "body's longest side and says so - a wing's flow is along its chord, not its span.",
@@ -284,7 +280,8 @@ ACT = [
           "to the sides, above and below the body (in mm, or in body lengths along the flow with unit 'lengths'), "
           "the cell size far out (far_cell_mm), and split_box: true for its own inlet and outlet faces (with a "
           "ground: inlet, outlet, sides and top) instead of one far-field face. Leave a side out to keep the "
-          "route's own.",
+          "route's own. In free air the box reaches the same distance above and below (top is used for both), and on "
+          "a ground its floor is the ground: bottom sets nothing of its own.",
           {"upstream": {"type": "number"}, "downstream": {"type": "number"}, "sides": {"type": "number"},
            "top": {"type": "number"}, "bottom": {"type": "number"},
            "unit": {"type": "string", "enum": ["mm", "lengths"]}, "far_cell_mm": {"type": "number"},
@@ -331,6 +328,74 @@ ACT = [
            "bond": {"type": "boolean"}, "heal": {"type": "boolean"},
            "why": {"type": "string", "description": "what in the failure points here"}}, ["why"],
           {"prepare": False, "why": "the loop on F130 does not close, and F130 is where short edges were merged"}),
+    _tool("fix_spot", "A BUILD THAT STOPPED AT A SPOT (its failed_at) IS FIXED THERE, each mesher by its own ways; it goes on from there and is not a rebuild. "
+          "FEA ON GMSH: the surface it "
+          "had made is kept; only the spot changes, then call build and the volume is filled. Look at the place first "
+          "(look_picture, highlight its faces). how: fill_apart - these parts are filled on their own and the rest "
+          "together (two parts that only touch along a line or a point: their triangles cross at any size); fill_with - the "
+          "same surface filled by the volume_mesher you name, as it is: one often takes what the other cannot, "
+          "and tiny crossings a finer size did not free; finer - the "
+          "places where the surface crosses itself are meshed finer, up to five rounds, each only there (two faces of "
+          "one part that run closer than the triangles are long); remesh - "
+          "these faces meshed again at size_mm and / or by another mesher (meshadapt takes awkward faces); script - your "
+          "own python for these faces alone: gmsh is open with the part (mm) and its whole surface mesh, FACES are "
+          "empty, CURVES are the ones only they bound (meshed; clear one to make it anew), np is numpy; mesh the faces on "
+          "the CAD, joined to the nodes round them, which stay (generate(2) is run for any you leave empty; for a face "
+          "it refuses, mesh it flat in the face's own parameters in a model of its own and put it back with getValue). It never needs the whole part built "
+          "again, and is not counted as a rebuild. "
+          "CFD HEX CORE: a build that stopped in its layers, its fill or its join goes on from "
+          "there: the wall and the cubes it had made are kept, only the spot changes, then call build. Nothing is tried in "
+          "your place: no layer is left out and no plain tetrahedra are used unless you say so. Look at the place first "
+          "(look_picture, highlight its faces). how: layers - at the places, count layers (0 for none) or height, the "
+          "share of the full stack's height (0 to 1; each place says layers_share_now: ask lower than that), tapered into the layers round them (a tight corner, a slot, two walls "
+          "the stacks meet between); finer_cells - cells of size_mm round the places (the fill or the join pinched "
+          "between the layers and the cubes; the cubes are cut again on the kept wall); fill_with - the whole fill by "
+          "another filler: hxt, delaunay, or tetrahedra (no cubes at all: tell the user). A fill that "
+          "stopped with no place named had a sound surface: the filler itself gave up, so change it; layer_script - your own python sets the "
+          "layer heights: NODES and TRIANGLES are the wall (mm), SPOT the stop with every place in SPOT['at_mm'], "
+          "LAYERS_MM the full stack, WALL_CELL_MM, np numpy; leave HEIGHTS, rows of x, y, z, reach_mm, share of the height "
+          "(0 none). at_mm and reach_mm default to the stop's places and the stack's reach. It is not counted as a rebuild. "
+          "SNAPPY: a build that failed, or came out with invalid cells, stops the same way (failed_at says the stage: "
+          "castellated, snapped or layered) and goes on from the last good stage. how: cells - cells of size_mm there "
+          "(made from the start with them in it); snap - tolerance, iterations, feature_iterations or smoothing, over "
+          "the whole wall; layers - count there (0 for none), the rest as asked; layer_check - the layer stage checks "
+          "every cell, over the whole wall. Where: faces, or where (a box, or a point with a radius_mm); left out, "
+          "within radius_mm of the places it failed at.",
+          {"how": {"type": "string", "enum": ["fill_apart", "fill_with", "finer", "remesh", "script",
+                                              "layers", "finer_cells", "layer_script", "cells", "snap",
+                                              "layer_check"]},
+           "parts": {"type": "array", "items": {"type": "string"}},
+           "volume_mesher": {"type": "string", "enum": ["delaunay", "hxt", "frontal"]},
+           "mesher": {"type": "string", "enum": ["meshadapt", "delaunay", "frontal"]},
+           "faces": {"type": "array", "items": {"type": "string"}},
+           "where": {"type": "array", "items": {"type": "object"}}, "radius_mm": {"type": "number"},
+           "tolerance": {"type": "number"}, "iterations": {"type": "integer"},
+           "feature_iterations": {"type": "integer"}, "smoothing": {"type": "integer"},
+           "at_mm": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+           "reach_mm": {"type": "number"}, "count": {"type": "integer"}, "height": {"type": "number"},
+           "size_mm": {"type": "number"}, "fill": {"type": "string", "enum": ["hxt", "delaunay", "tetrahedra"]},
+           "code": {"type": "string"},
+           "why": {"type": "string", "description": "what is wrong there and what this does about it"}},
+          ["how", "why"], {"how": "layers", "count": 2, "why": "two stacks meet in the 1 mm slot under F12"}),
+    _tool("fix_wall", "CFD hex core: A BUILD THAT STOPPED AT ITS WALL SURFACE (its failed_at) goes on from there, and "
+          "WHETHER THIS PART IS WRAPPED IS YOURS TO DECIDE: nothing is wrapped unless you say so here. faces: "
+          "the wall_face of its places (W23, exact) or the part's own F faces. Look at the "
+          "place first (look_picture, highlight its faces). how: remesh - its faces meshed again on the kept surface, "
+          "at size_mm and / or by another mesher (meshadapt takes awkward faces), every other face kept (faces still folded or crossing after it lie on "
+          "each other in the CAD itself: repair or wrap then); script - your "
+          "own python for those faces alone on the kept surface (gmsh is open with the part in mm, FACES empty and, "
+          "with the CURVES only they bound, alone visible, np is numpy; the nodes round them stay); repair - the CAD needs "
+          "repair (open rims, holes, loose faces, solids that do not join): the run ends with your words and the card "
+          "comes back with Repair CAD first chosen; wrap - the part is covered in a new closed skin and that is meshed: "
+          "it closes anything, and rounds or seals small detail (failed_at.if_wrapped), size_mm makes it no finer than "
+          "that (one that stopped tells coarser_wrap_mm), so repair or fix the spot when that detail matters, and tell the user that it was wrapped, why, and what was lost. Then build. Not counted "
+          "as a rebuild.",
+          {"how": {"type": "string", "enum": ["remesh", "script", "repair", "wrap"]},
+           "faces": {"type": "array", "items": {"type": "string"}}, "size_mm": {"type": "number"},
+           "mesher": {"type": "string", "enum": ["meshadapt", "delaunay", "frontal"]}, "code": {"type": "string"},
+           "why": {"type": "string", "description": "what is wrong there and why this way; for a wrap, what it costs"}},
+          ["how", "why"], {"how": "remesh", "faces": ["F12"], "mesher": "meshadapt",
+                           "why": "gmsh left this thin fillet empty"}),
     _tool("write_mesh_script", "FEA on gmsh, THE LAST RESORT, only after a build failed and the settings and "
           "read_cad_again did not get it through: your own python for this one part, run in place of the build's "
           "meshing. gmsh is open with the part loaded (millimetres; also at PART, a BREP), np is numpy, CORES the "
@@ -560,7 +625,8 @@ ABOUT_RUN = ("fits_plan", "changes_plan", "question")
 REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you will do with the numbers as "
               "targets, or the answer to their question with real numbers from the record. Ends this turn. "
               "`plan`: the plan in one line of targets - it goes on the part's card, which only its Proceed button starts. Give "
-              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). "
+              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). Its "
+              "numbers are the ones your commands set: the card shows both. "
               "`about_run`: only while a run is going.",
               {"message": {"type": "string"}, "plan": {"type": "string"},
                "about_run": {"type": "string", "enum": list(ABOUT_RUN), "description":

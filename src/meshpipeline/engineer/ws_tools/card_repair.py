@@ -76,6 +76,12 @@ async def repair_card_after_refused_cad(job_id: str, session_id: str) -> None:
     payload = getattr(job, "dispatch_payload", None) or {}
     fr = job.final_result if isinstance(job.final_result, dict) else {}
     sid = str(session_id or payload.get("session_id") or "")
+    asked = str((CR.front(sid) or {}).get("repair_next") or "") if sid else ""
+    if asked:
+        # OPUS SENT THE CAD TO REPAIR (fix_wall): its own words, on Opus's own run
+        if CR.repair_again(sid, asked, job_id=str(job_id)) is not None:
+            logger.info("card repair: Opus sent job %s's CAD to repair; its card is back - session=%s", job_id, sid)
+        return
     if not sid or str(payload.get("repair_goal") or "") != CR.REPAIR_GOAL[CR.DIRECT] \
             or str(fr.get("failure_category") or "") != CAD_REFUSED:
         return

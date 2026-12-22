@@ -355,8 +355,9 @@ class InternalCfdJob(CfdJob):
         if stop:
             return ("[The fluid inside the part could NOT be found when this run started, so no build can run until it "
                     "is settled (every build says the same reason): " + json.dumps(stop, default=str)
-                    + ". Tell the user plainly what was found, where, and what can be done about it; do not promise a "
-                    "mesh.]")
+                    + ". Settle it first: look_openings, test_openings, then fix_openings with what you see. What is not "
+                    "an opening's to fix (a gap in the CAD), tell the user plainly: what, where and what can be done; "
+                    "do not promise a mesh.]")
         facts = staged_facts(ws)
         return ("[The fluid inside the part was found for this run (plan every build from it): "
                 + json.dumps(facts, default=str) + "]") if facts else ""

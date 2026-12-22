@@ -78,14 +78,13 @@ def route_set(monkeypatch):
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.engineer.ws_tools import route_set as RS
 
-    def _with(analysis: str, before_stage: str):
-        row = {"key": "k1", "analysis": analysis, "opus": True}
+    def _with(analysis: str, before: str):
+        row = {"key": "k1", "analysis": analysis, "opus": True, "was": before}
         session = SimpleNamespace(id=uuid.uuid4(), job_id=None, messages=[{"role": "user", "content": "stress it"}])
         monkeypatch.setattr(RS, "pending", lambda sid, key: row)
         monkeypatch.setattr(RS, "settled", lambda *a, **k: None)
         monkeypatch.setattr(RS, "follow_text", lambda row: "")
         monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1"})
-        monkeypatch.setattr(fea_check, "opus_stage", lambda s: before_stage)
 
         async def _keep(session_id, row, **kw):
             return list(session.messages), pm.with_route_set(session.messages, row["analysis"])
@@ -105,11 +104,12 @@ def route_set(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("analysis", "before", "restage"), [
-    ("external_cfd", fea_check.STAGE_FEA, True),       # Opus moved the part from FEA to a flow: the stage opens again
-    ("fea", fea_check.STAGE_FEA, False),               # the same route: nothing opens again
+    ("external_cfd", "fea", True),       # Opus moved the part from FEA to a flow: the stage opens again
+    ("internal_cfd", "external_cfd", True),            # around to through: other rows
+    ("fea", "fea", False),               # the same route: nothing opens again
     ("internal_cfd", "", False),                       # no stage stood yet: nothing to open again
 ])
-async def test_the_restage_flag_compares_opus_s_stage_with_the_route_it_set(route_set, monkeypatch, analysis, before,
+async def test_the_check_is_drawn_again_when_what_the_part_is_meshed_for_changed(route_set, monkeypatch, analysis, before,
                                                                            restage):
     session, repo = route_set(analysis, before)
 

@@ -48,6 +48,9 @@ def test_the_mesh_is_measured_while_it_is_exported_and_every_step_is_timed(tmp_p
         (ws / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
         for f in ("points", "faces", "owner", "neighbour", "boundary"):
             (ws / "constant" / "polyMesh" / f).write_text("x\n")
+            for k in "123" if "snappyHexMesh" in str(cmd[-1]) else "":       # (each stage writes a time of its own)
+                (ws / k / "polyMesh").mkdir(parents=True, exist_ok=True)
+                (ws / k / "polyMesh" / f).write_text("x\n")
         return _Done()
 
     # both steps must be running AT ONCE to pass this barrier; one after the other, the first

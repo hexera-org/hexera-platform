@@ -173,7 +173,7 @@ export function createLiveCard(host, deps) {
     // (while the part is read, 05 sends the plan with can_approve false and a missing line about the reading: the
     // card shows then, "Still reading your part…" and its Proceed off, and the one missing thing comes after it)
     if (card && card.state === "waiting")
-      return card.missing && !card.can_approve && !(reading && reading.state === "running") ? "missing" : "card";
+      return card.missing && !card.missing_row && !card.can_approve && !(reading && reading.state === "running") ? "missing" : "card";
     if (reading && reading.state === "failed") return "failed";
     return "";
   }
@@ -186,10 +186,10 @@ export function createLiveCard(host, deps) {
     const go = card.can_approve && !changed.length && !sending && !saving && !working && !isRead();
     const n = bad.size;
     const word = sending ? "Starting…" : saving ? "Saving…" : isRead() ? "Still reading your part…" : working ? "Updating…"
-      : n ? (n === 1 ? "Fix one value" : `Fix ${n} values`) : changed.length ? "Changed" : go ? "Waits for Proceed" : "";
+      : n ? (n === 1 ? "Fix one value" : `Fix ${n} values`) : changed.length ? "Changed" : go ? "Waits for Proceed" : card.missing_row ? "Waits for you" : "";
     const foot = n ? (n === 1 ? "One value can't work. Nothing was saved." : `${n} values can't work. Nothing was saved.`)
       : changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}, not saved`
-        : line || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
+        : line || (card.missing_row && card.missing) || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
     // (Save waits while Opus answers: that turn ends by putting its plan on the card - application/card_press)
     return { changed, go, word, foot, canSave: changed.length > 0 && !saving && !sending && !working };
   }
@@ -211,15 +211,25 @@ export function createLiveCard(host, deps) {
     return `<span class="lc-sel"><select data-pick="${esc(id)}" aria-label="${esc(label)}">${opts}</select></span>`;
   }
 
-  function settingRow(r) {
+  // (a stage is named on its first row only)
+  function settingRow(r, i, all) {
     const saved = (card.form.saved || {})[r.id], now = ed.edits.has(r.id) ? ed.edits.get(r.id) : saved;
     const place = r.place && r.place !== "Whole part" ? r.place : "";
     const label = `${r.label}${place ? ` · ${place}` : ""}`;
     const field = r.allowed ? choiceField(r.id, r, now, label) : numberField(r.id, now, r.unit, label, r.editable);
-    return rowHtml(r.id, `<span class="lc-c1">${esc(r.stage)}</span><span class="lc-c2">${esc(r.label)}</span>`
+    return rowHtml(r.id, `<span class="lc-c1">${i && all[i - 1].stage === r.stage ? "" : esc(r.stage)}</span><span class="lc-c2">${esc(r.label)}</span>`
       + `<span class="lc-c3">${place ? `<span class="lc-place" title="${esc((r.where || []).join(", "))}">${esc(place)}</span>` : ""}`
-      + `<span class="lc-was"></span>${field}</span>`
-      + (r.removable ? removeBtn(r.id, label) : "<span></span>"), r.allowed ? choiceLabel(r, saved) : valueWords(saved, r.unit));
+      + `<span class="lc-was"></span>${field}${r.lengths_mm ? `<span class="lc-mm" data-mm="${esc(r.id)}"></span>` : ""}</span>`
+      + (r.removable ? removeBtn(r.id, label) : "<span></span>"), r.allowed ? choiceLabel(r, saved)
+      : valueWords(saved, String(r.unit || "").length > 3 ? "" : r.unit));      // (a long unit is beside the field already)
+  }
+
+  // a distance in body lengths, said in mm beside it, for the way the flow runs on the card now
+  function mmWords(r) {
+    const dir = (card.form.settings || []).find((x) => x.key === "flow.direction");
+    const way = dir ? String(ed.edits.has(dir.id) ? ed.edits.get(dir.id) : dir.value).slice(-1) : "";
+    const one = (r.lengths_mm || {})[way], n = numOf(ed.edits.has(r.id) ? ed.edits.get(r.id) : (card.form.saved || {})[r.id]);
+    return one && n !== null && n > 0 ? `= ${shown(Number((n * one).toPrecision(4)))} mm` : "";
   }
 
   function limitRow(l, raw = null) {
@@ -266,7 +276,8 @@ export function createLiveCard(host, deps) {
         + `<span class="lc-c3"><span class="lc-was"></span>${field}</span><span></span>`,
       REPAIR[rp.choice || "direct"].label) + (note ? `<p class="lc-hint">${esc(note)}</p>` : ""));
     }
-    for (const r of f.settings || []) if (!ed.removed.has(r.id)) rows.push(settingRow(r));
+    rows.push(...(f.settings || []).filter((r) => !ed.removed.has(r.id)).map((r, i, all) => settingRow(r, i, all)
+      + (r.key === "mesher" && f.left_out ? `<p class="lc-hint lc-left">${esc(f.left_out)}</p>` : "")));
     out += section("Settings", `<div class="lc-r lc-colh"><span>Stage</span><span>Setting</span><span>Value</span><span></span></div>`,
       rows.join(""));
     // the limits, and + Add limit with the ones the card offers
@@ -326,6 +337,8 @@ export function createLiveCard(host, deps) {
       const was = r.querySelector(":scope .lc-was");
       if (was) was.textContent = on && r.dataset.was ? r.dataset.was : "";
     }
+    for (const m of el.querySelectorAll("[data-mm]"))
+      m.textContent = mmWords((card.form.settings || []).find((x) => x.id === m.dataset.mm) || {});
     el.querySelector(".lc-state").textContent = st.word;
     if (folded) return;                                    // (the bar alone: no line, no buttons)
     el.querySelector(".lc-says").textContent = st.foot;

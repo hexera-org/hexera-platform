@@ -67,6 +67,8 @@ from meshpipeline.application.card_rules import (  # noqa: F401 - imported back 
     claim_step,
     finger,
     gaps_fact,
+    hold_part_row,
+    over_row,
     put_refresh,
     put_replaced,
     put_row,
@@ -133,12 +135,14 @@ def waiting(session_id: str, kind: str | None = None, ref: Any = None) -> bool:
 
 def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any = (), what: str = "",
            data: dict[str, Any] | None = None, turn: str = "",
-           repair: dict[str, Any] | None = None, form: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+           repair: dict[str, Any] | None = None, form: dict[str, Any] | None = None,
+           part: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """WHAT WILL BE BUILT IS NOW THIS. The card that waits is changed in place: same id, the next revision; with none
     waiting (none yet, or the last was approved) a new card goes up. The same content again changes nothing. `what`: the
     mark of its content (finger), when its rows do not say all of it; `data`: what its press needs to start exactly
     this; `turn`: the reply that put it up; `repair`: the repair choice it carries (else the card's own as it was, and
-    direct on a new card); `form`: the plan as a form (application/card_form), None for a card with none. Returns the older studies, families or versions it replaced."""
+    direct on a new card); `form`: the plan as a form (application/card_form), None for a card with none; `part`: the part
+    that plan is for, as this revision holds it (application/card_part.part_of). Returns the older studies, families or versions it replaced."""
     sid = str(session_id)
     rows = put_rows(rows)
     mark = finger(kind, ref, card_title, rows, what)
@@ -157,7 +161,7 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
         if not any(_same(r, k, st.get("id")) for r in replaced):
             replaced.append({"kind": k, "ref": st.get("id"), "title": title(k, st.get("name") or "")})
     row = put_row(prev, kind, ref, card_title, rows, mark, turn=turn, data=data, form=form, repair=repair, what=what,
-                  now=time.time(), new_id=f"c_{uuid.uuid4().hex[:12]}")
+                  now=time.time(), new_id=f"c_{uuid.uuid4().hex[:12]}", part=part)
     _write(sid, row)
     for r in replaced:
         _push_replaced(sid, r)
@@ -165,6 +169,17 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
     logger.info("card rule: card %s revision %s is %s, in place of %s - session=%s", row["id"], row["revision"], kind,
                 [f"{r.get('kind')}:{r.get('ref')}" for r in replaced] or "nothing", sid)
     return replaced
+
+
+def hold_part(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> bool:
+    """THE PART MOVED ON UNDER THE CARD (Opus set another flow, a role was set, the check measured more): the waiting card
+    holds it at its next revision, so a press is always of what is drawn. A card that held none yet (one from before the
+    part was kept on it) takes it as it stands: nothing it showed changed. False when the card is not the one read."""
+    row = hold_part_row(front(str(session_id)), card_id, revision, part)
+    if row is None or not _write(str(session_id), row):
+        return False
+    push_changed(str(session_id))
+    return True
 
 
 def _waiting_studies(session_id: str) -> list[dict[str, Any]]:
@@ -236,6 +251,13 @@ def set_repair(session_id: str, card_id: str | None, revision: int | None, choic
     logger.info("card rule: card %s revision %s repair is %s (%s) - session=%s", row["id"], row["revision"], choice, by,
                 session_id)
     return OK, row
+
+
+def repair_when_over(session_id: str, why: str) -> bool:
+    """OPUS SENDS THE CAD TO REPAIR (fix_wall): kept on the started card, and carried out when its run ends (repair_again,
+    by the job_end hook), so the card never changes under a run that is still going."""
+    row = over_row(front(session_id), why)
+    return row is not None and bool(_write(session_id, row))
 
 
 def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, Any] | None:
@@ -322,10 +344,10 @@ def quoted(session: Any, said: Any) -> str:
     return said_refusal(text, said)
 
 
-def ask_part_again(session_id: str, key: str, *, said: str, why: str, analysis: str) -> bool:
-    """OPUS READ THAT THE PART CHECK MUST OPEN AGAIN (its reopen_part_check, once quoted() passed): kept for the turn
+def ask_part_again(session_id: str, key: str, *, said: str, why: str) -> bool:
+    """OPUS READ THAT A PART CHECK THAT DID NOT FINISH MUST RUN AGAIN (its reopen_part_check, once quoted() passed): kept for the turn
     `key`; the API opens it through the message authority when it collects that turn's reply."""
-    return _write(session_id, {"key": str(key), "said": str(said), "why": str(why), "analysis": str(analysis),
+    return _write(session_id, {"key": str(key), "said": str(said), "why": str(why),
                                "state": ASKED, "at": time.time()}, PART_AGAIN)
 
 

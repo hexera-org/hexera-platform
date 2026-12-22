@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMIT
+from meshpipeline.engineer import cfd_wall as CW
+from meshpipeline.engineer.routes import hexcore_spot as SC
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 from meshpipeline.engines.bodyfit.hexcore import L3_FLOOR as _L3_FLOOR
@@ -23,7 +25,8 @@ MODULE = "meshpipeline.engineer.routes.hexcore"
 #: what the hex core planner reads of the run's state (engines/bodyfit/driver.plan_case, ground_of, may_wrap): the
 #: openings and ground the user marked, the up axis, the flow's kind - never the user's words or a fidelity pick read
 #: from them (the audit, 16 Dec: those are the engineer's to read, and reach a build only as its commands)
-PLAN_STATE = ("intake_patches", "up_axis", "flow_topology")
+#: ("far_field": what a build with no staged run is given of the flow round the body - a study's: card_part.around_of)
+PLAN_STATE = ("intake_patches", "up_axis", "flow_topology", "far_field")
 #: the run's own outputs in a staged workspace - never copied into a build's case (each build writes its own)
 NOT_INPUTS = ("mesh_quality.json", "bodyfit_spec.json", "bodyfit_report.json", "bodyfit_outcome.json",
               ".native_pass", "result.json")
@@ -94,12 +97,20 @@ class HexCore(GmshCfd):
     #: this route may settle them (engineer/catalog.connected); a run's own route builds only itself
     also_builds: tuple[str, ...] = ("snappy", "cfmesh")
 
+    #: whether a build here can stop at a spot and go on from what it kept (a flow round a body)
+    stops_at_spots = True
+    #: the module that says and fixes them (engineer/session.fix_spot)
+    fixer: Any = SC
+
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2, *, base: str | Path = "",
                  state: Any = None, job_id: str = ""):
         super().__init__(cad_path, unit_to_mm, threads)
         self.base = str(base or "")
         self.state = plan_state(state)
         self.job_id = str(job_id or "")
+        #: a build whose wall fails (engineer/cfd_wall), or whose layers, fill or join do (hexcore_spot), stops there for
+        #: Opus to fix, and nothing is wrapped unless Opus chose it: the engineer's session asks for it
+        self.spots = False
 
     def defaults(self, scene) -> dict[str, Any]:
         """What this mesher does with anything left unset (mesher_defaults)."""
@@ -127,7 +138,11 @@ class HexCore(GmshCfd):
         return out
 
     #: what the mesh machine's report keeps beside the build (native.json): the route it took and why
-    native_keys: tuple[str, ...] = ("route", "pick", "not_closed", "wrap", "spare", "ceiling_retry")
+    native_keys: tuple[str, ...] = ("route", "pick", "not_closed", "wrap", "spare", "ceiling_retry", "spot", "kept", "layer_shapes",
+                                    "wall_stop")
+
+    #: the session drives this route: a build that fails at its wall stops there (engineer/cfd_wall)
+    spots: bool = False
 
     def job_extra(self) -> dict[str, Any]:
         """What a route built on this one adds to a build's job (hexcore_internal: the inside wrap's one try)."""
@@ -145,7 +160,7 @@ class HexCore(GmshCfd):
         out = run_dir / "builds" / build_id
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
                "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads, "base": self.base,
-               "state": self.state, **self.job_extra()}
+               "state": self.state, "spots": self.spots, **self.job_extra()}
         t0 = time.monotonic()
 
         def failed(why: str) -> BuildResult:
@@ -162,23 +177,44 @@ class HexCore(GmshCfd):
                                applied=[{"id": c.get("id"), "op": "rework", "done": False, "note": refused}
                                         for c in controls if c.get("op") == "rework"], notes=[], error=refused)
         write_json(out / "job.json", job)
-        if refused is None:
+        fixing = bool(self.spots or SC.of(controls)) and refused is None and self.stops_at_spots
+        (out / SC.FILE).unlink(missing_ok=True)
+        going_on = fixing and SC.go_on(run_dir, out, controls, job)
+        if refused is None and not going_on:
             code, _s, tail = run_child(self.module, ["plan", str(out / "job.json")], stall_s=stall_s,
                                        log=out / "plan.log", watch=out)
             res = _result(out)
             if code != 0 or not res.get("planned"):
+                CW.fix_stopped(out, controls, str(res.get("error") or tail))
                 return failed(str(res.get("error") or (
                     "it made no progress for a long stretch, so it was stopped" if code == STALLED
                     else f"the hex core could not plan the case ({exit_words(code)}): {tail}")))
         try:
             from meshpipeline.engines import cfd_exports
             cfd_exports.ask(out / "case", controls)
+            if fixing and (why := SC.arm(run_dir, out, controls, resumed=going_on, cores=self.threads)):
+                SC.not_run(run_dir, out, controls, why)
+                return failed(why)
             ran = run_case(out / "case", job_id=self.job_id, pass_no=self._pass(run_dir))
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
         write_json(out / "native.json", {k: v for k, v in ran.items() if k in ("rc", "timed_out", "stalled", "log_tail")}
                    | {"bodyfit": {k: v for k, v in (ran.get("bodyfit") or {}).items() if k in self.native_keys}})
+        if SC.of(controls) and fixing:
+            res = _result(out)
+            res["applied"] = [r for r in res.get("applied") or [] if r.get("op") != SC.OP] \
+                + SC.fix_rows(controls, ran.get("bodyfit") or {})
+            write_json(out / "result.json", res)
+        spot = (ran.get("bodyfit") or {}).get("spot")
+        if isinstance(spot, dict):
+            return failed(SC.words(SC.say(out, spot, Path(job["scene"]))))
         if int(ran.get("rc", 1)) != 0 or not (out / "case" / "mesh_quality.json").exists():
+            stop = (ran.get("bodyfit") or {}).get("wall_stop")
+            if isinstance(stop, dict):
+                if stop.get("kind") in ("slow", "died") and CW.resumed(out):
+                    CW.fix_stopped(out, controls, str(stop.get("why")), how="remesh")     # (the kept wall still stands)
+                told = CW.read(out) or CW.tell(run_dir, out, stop)
+                return failed(f"stopped at the wall surface: {told['why']}")
             said = _not_built_words(ran)
             return failed(said)
         if refused == "":
@@ -545,27 +581,42 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                 if c.get("elements_through_thickness"):
                     note += ("; the cells through a thin wall are the hex core's own (half the local thickness), "
                              "not a setting")
-                done(note)
-        elif op == "time_allowance":
-            # DECISION 5 (clean-out, 20 Dec): the engineer reads the user's "take as long as it needs" and states the
-            # minutes; the wrapped attempt keeps to them instead of BODYFIT_WRAPPED_ATTEMPT_MAX_S (wrapped_run)
-            minutes = float(c["minutes"])
-            usual = float((plan.get("wrap") or {}).get("attempt_max_s") or 0.0) / 60.0
-            plan["wrap"] = {**dict(plan.get("wrap") or {}), "attempt_max_s": int(round(minutes * 60.0)),
-                            "attempt_lifted": f"the engineer's time allowance of {minutes:g} minutes"}
-            done(f"the wrapped attempt may take {minutes:g} minutes (usually {usual:g}); it is used only when the file "
-                 "is wrapped first (not one clean closed solid, or a triangle file)")
+                done(note, ok=bool(ppc) or not c.get("elements_through_thickness"))
+    _one_wall_size(plan, controls, applied)
     groups = [g for g in groups if g["faces"]]
     if groups:
         _layer_groups(plan, groups, whole, applied)
+    # (fix_wall has its own rows: cfd_wall.carry)
     # EVERY COMMAND GETS A ROW: one the hex core has no setting for is said, never dropped
     rowed = {r.get("id") for r in applied}
     for c in controls:
-        if c.get("id") not in rowed and c.get("op") != "engine":
+        if c.get("id") not in rowed and c.get("op") not in ("engine", "fix_wall"):
             applied.append({"id": c.get("id"), "op": c.get("op"), "done": False,
                             "note": f"the hex core has no setting for {str(c.get('op')).replace('_', ' ')}; nothing "
                                     "changed for it"})
     return plan
+
+
+def _one_wall_size(plan: dict[str, Any], controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> None:
+    """A WALL SIZE AND A CELL COUNT SET THE SAME WALL CELL, and the later command is the one built: the earlier one's row
+    says so. (22 Dec, a finned body with 4 mm wall cells and about 2,000,000 cells: 1.75 mm was built while the 4 mm row
+    said it was carried out.)"""
+    built = float(plan.get("wall_m") or 0.0) * 1e3
+    whole = [r for c in controls for r in applied if r.get("id") == c.get("id") and r.get("done")
+             and (c.get("op") == "count_target" or str(r.get("note") or "").startswith("wall cells "))]
+    if len(whole) < 2 or not any(r["op"] == "count_target" for r in whole):
+        return
+    size = {c.get("id"): float(c["size_mm"]) for c in controls if c.get("op") == "size" and c.get("size_mm")}
+    count = {c.get("id"): float(c["elements"]) for c in controls if c.get("op") == "count_target"}
+    for r in whole[:-1]:
+        if r["id"] in size and abs(size[r["id"]] - built) > 1e-3 * built:
+            r["done"] = False
+            r["note"] = (f"not kept: the cell count set after it needs wall cells of {built:.3g} mm, not "
+                         f"{size[r['id']]:g} mm; keep the size or the count, not both")
+        elif r["id"] in count and whole[-1]["id"] in size:
+            r["done"] = False
+            r["note"] = (f"not kept: the wall cells of {built:.3g} mm set after it decide the count, not the "
+                         f"{int(count[r['id']]):,} cells asked; keep the size or the count, not both")
 
 
 def _domain_words(plan: dict[str, Any], c: dict[str, Any]) -> str:
@@ -591,6 +642,8 @@ def _domain_words(plan: dict[str, Any], c: dict[str, Any]) -> str:
     if c.get("bottom") and not g and c.get("top") is not None and abs(float(c["bottom"]) - float(c["top"])) > 1e-9:
         words += ("; the hex core keeps the box the same distance above and below a body in free air, so "
                   f"{float(c['top']):g} is used for both (a ground would lay the floor where the body meets it)")
+    elif c.get("bottom") and g:
+        words += "; the ground is the box's floor, so the distance below the body has nothing to set"
     return words
 
 
@@ -1056,6 +1109,14 @@ def commands_only(ws: Path, state: dict[str, Any] | None) -> dict[str, Any]:
     return {k: v for k, v in dict(state or {}).items() if k not in WORDS_STATE}
 
 
+def flow_round(ws: Path, state: dict[str, Any] | None) -> None:
+    """The flow's direction and reference length into a case that no run staged (a study's or family's build), where a
+    run's staging writes them (agents/builder/workspace)."""
+    ff = dict((state or {}).get("far_field") or {})
+    if ff and not (ws / "far_field_request.json").exists():
+        (ws / "far_field_request.json").write_text(json.dumps(ff), encoding="utf-8")
+
+
 def _from_base(base: Path, ws: Path) -> bool:
     """The run's staged inputs copied into this build's case (files only; the run's own outputs left behind)."""
     if not base.is_dir():
@@ -1087,6 +1148,7 @@ def _plan(job: dict[str, Any]) -> None:
         base = str(job.get("base") or "")
         if not (base and _from_base(Path(base), ws)):
             _stage(job, ws, scene_path.with_suffix(".npz"))
+        flow_round(ws, job.get("state"))
         state = commands_only(ws, job.get("state"))
         flow = next((str(c["direction"]) for c in reversed(controls) if c.get("op") == "flow"), "")
         if flow:      # the hex core reads a declared flow axis from the far-field request, beside what the run set
@@ -1151,6 +1213,7 @@ def _plan(job: dict[str, Any]) -> None:
         if plan.get("_face_sizes") or plan.get("_edge_sizes") or plan.get("_as_one") or plan.get("_formula_bands"):
             _write_marks(plan, scene_path.with_suffix(".npz"), scene)
         _regions_estimate(plan, result, scene_path.with_suffix(".npz"))
+        CW.carry(job, plan, controls, ws, scene_path.with_suffix(".npz"), result["applied"])
         P.write_spec(ws, plan)
         write_json(out / "plan.json", plan)
         result["notes"].append(P.plan_words(plan))
@@ -1588,7 +1651,6 @@ LAYER_TOP_AIM_JUMP = 1.0 / _L3_FLOOR
 def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
     """What the hex core does with anything the engineer leaves unset (engines/bodyfit/plan, far_field), with the
     numbers for this body where its size gives them - told to the engineer BEFORE it decides (look_engines)."""
-    import meshpipeline.settings.policy as polcfg
     from meshpipeline.engines import far_field as FF
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     from meshpipeline.engines.bodyfit import enclosed_air as EA
@@ -1640,10 +1702,6 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
                                     "rule": "with no wall size or count of yours, the default wall cell is made up to "
                                             "this many times coarser until the plan fits cells_without_asking; the "
                                             "plan line says so"},
-        "wrapped_attempt_minutes": {"value": round(float(polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S) / 60.0, 1),
-                                    "rule": "a file that is not one clean closed solid (or a triangle file) is wrapped "
-                                            "first; that wrapped attempt keeps to these minutes. When the user says to "
-                                            "wait however long it takes, set_time_allowance gives it your minutes"},
     }
 
 
@@ -1791,7 +1849,7 @@ def _limits_planned(plan: dict[str, Any], c: dict[str, Any]) -> str:
             words.append(f"cells grow at most {float(g):g}x from one to the next (the hex core's rate set to "
                          f"{rate:.3g} mm per mm, which also gives more cells)")
         else:
-            words.append(f"cells already grow under {float(g):g}x (the hex core's rate {plan.get('growth_rate')})")
+            words.append(f"cells already grow under {float(g):g}x (the hex core's rate {float(plan.get('growth_rate') or 0.0):.3g})")
     n = c.get("max_non_ortho")
     if n is not None:
         words.append(f"non-orthogonality under {float(n):g} degrees: " + (

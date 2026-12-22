@@ -55,10 +55,19 @@ class _Model2D(_Model):
                             {"name": "frontAndBack", "type": "empty"}]}
 
 
+def _sync(tool, *args):
+    """The tool as the worker runs it: on a loop of its own, never the test's."""
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    from contextvars import copy_context
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(copy_context().run, lambda: asyncio.run(tool(*args))).result()
+
+
 def _set_route_2d(said: str, analysis: str, got: list):
     """Opus's turn: it reads the user's words and calls its real set_route - a 2D case it does not mesh."""
     def turn(lead, text):
-        got.append(RS.set_route(lead, {"said": said, "why": "a 2D case", "analysis": analysis, "opus_meshes": False,
+        got.append(_sync(RS.set_route, lead, {"said": said, "why": "a 2D case", "analysis": analysis, "opus_meshes": False,
                                        "two_d": True}))
     return turn
 
@@ -129,7 +138,7 @@ async def test_a_2d_flag_with_opus_meshes_left_true_is_still_a_hand_off(monkeypa
     got: list = []
 
     def turn(lead, text):
-        got.append(RS.set_route(lead, {"said": "2D CFD", "why": "2D", "analysis": "external_cfd", "two_d": True}))
+        got.append(_sync(RS.set_route, lead, {"said": "2D CFD", "why": "2D", "analysis": "external_cfd", "two_d": True}))
     world.opus = OpusChat(world, monkeypatch, turn, reply="Handed to the 2D route.")
     await world.say("2D CFD of this airfoil section")
     assert got[0]["kept"] is True and "not meshed by you" in got[0]["says"]
@@ -156,7 +165,7 @@ async def test_the_api_clears_the_2d_it_recorded_when_opus_sets_another_route():
     words = pm.with_route_set([{"role": "user", "content": "2D CFD of the section"}], "external_cfd", opus=False,
                               dimensionality="2D")
     row = SimpleNamespace(messages=[*words, {"role": "user", "content": "no, the whole 3D wing around it"}],
-                          dimensionality="2D")
+                          dimensionality="2D", job_id="running")
     set_dims: list = []
 
     class Repo:
@@ -176,5 +185,4 @@ async def test_the_api_clears_the_2d_it_recorded_when_opus_sets_another_route():
             return None
         yield SimpleNamespace(commit=commit)
     got = await msg.keep_route_set(SID, {"analysis": "external_cfd", "opus": True}, session_repo=Repo(), db_factory=db)
-    assert got is not None and set_dims == [""] and row.dimensionality == ""
-    assert pm.opus_route(row.messages)[0] == pm.OPUS_CFD
+    assert got is True and set_dims == [""] and row.dimensionality == ""

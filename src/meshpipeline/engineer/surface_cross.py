@@ -154,12 +154,12 @@ def _meshed_together(gmsh, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.array([bool(face[int(x)] & face[int(y)]) for x, y in zip(a, b, strict=True)], dtype=bool)
 
 
-def find(gmsh) -> dict[str, Any]:
+def find(gmsh, leave: frozenset[tuple[int, int]] = frozenset()) -> dict[str, Any]:
     """The crossings of the surface mesh now that a volume step meets: {"count", "at" (n, 3) the middle of each crossing
     triangle, "edge" (n,) its longest edge, "pairs": {(face, face): [count, a place]}, "between": how many are between
     faces of two different bodies, and per crossing "rows" its two faces, "mid" a place, "long" its longest edge}.
     Crossing: triangles that pass through each other, or lie on each other across an
-    edge they share."""
+    edge they share. `leave`: pairs of faces not looked at."""
     from meshpipeline.cad.crossings import find_crossings
 
     X, T, own = surface(gmsh)
@@ -167,6 +167,9 @@ def find(gmsh) -> dict[str, Any]:
         if len(T) else np.zeros((0, 2), dtype=np.int64)
     if len(pairs_):
         pairs_ = pairs_[_meshed_together(gmsh, own[pairs_[:, 0]], own[pairs_[:, 1]])]
+    if len(pairs_) and leave:
+        on = np.sort(own[pairs_], axis=1)
+        pairs_ = pairs_[[(a, b) not in leave for a, b in on.tolist()]]
     if not len(pairs_):
         return {"count": 0, "at": np.zeros((0, 3)), "edge": np.zeros(0), "pairs": {}, "between": 0,
                 "rows": np.zeros((0, 2), dtype=np.int64), "mid": np.zeros((0, 3)), "long": np.zeros(0)}
@@ -430,7 +433,7 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
     redo = {f for d, f in what if d == 2}
     kept = [(f, mesh.getNodes(2, f, False, True), mesh.getElements(2, f))
             for _d, f in gmsh.model.getEntities(2) if f not in redo]
-    was = {name: gmsh.option.getNumber(name) for name in ("Mesh.MeshOnlyEmpty", "Mesh.Renumber")}
+    was = {name: gmsh.option.getNumber(name) for name in ("Mesh.MeshOnlyEmpty", "Mesh.MeshOnlyVisible", "Mesh.Renumber")}
     mesh.clear(what)
     try:
         gmsh.option.setNumber("Mesh.MeshOnlyEmpty", 1)
@@ -451,25 +454,40 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
                     at = np.minimum(np.searchsorted(old, on), len(old) - 1)
                     on = np.where(old[at] == on, new[order][at], on)
                 mesh.addElementsByType(f, int(et), [], on)
+        # (only the faces to make are visible: gmsh makes the curves, and with them every face, again when a visible
+        # curve does not carry its own "done" mark - one put back from a stopped build does not, engineer/spot)
+        gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
+        gmsh.model.setVisibility([(2, f) for f in sorted(redo)], 1)
+        gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
         mesh.generate(2)
     finally:
+        gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
         for name, value in was.items():
             gmsh.option.setNumber(name, value)
     mesh.renumberNodes()
     mesh.renumberElements()
 
 
-def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str, Any] | None:
+def _faces_now(gmsh) -> dict[int, int]:
+    return {int(t): sum(len(e) for e in gmsh.model.mesh.getElements(2, t)[1]) for _d, t in gmsh.model.getEntities(2)}
+
+
+def mend(gmsh, remesh, base: int | None = None, finer: bool = True, undo: Any = None,
+         leave: frozenset[tuple[int, int]] = frozenset()) -> dict[str, Any] | None:
     """The surface mesh made free of crossings, or as near as the rounds allow. `remesh(what)` makes the faces and curves
     named again at the sizes in force, everything when None (21 Dec: four small faces of an assembly crossed, and two
-    minutes went on its beam's two big ones every round; the four alone take about a second); `base` is the size field the route set (None: it set none). None when nothing crossed; else {"rounds", "first", "left", "words"}."""
-    got = find(gmsh)
+    minutes went on its beam's two big ones every round; the four alone take about a second); `base` is the size field the route set (None: it set none);
+    `undo` puts the surface back as it was: given, no whole surface is ever made again here - rounds that made it worse are
+    undone, and what is left is Opus's next spot (engineer/spot). `leave`: pairs of faces no size frees (they touch in the
+    CAD), left out of it all. None when nothing crossed; else {"rounds", "first", "left", "words"}."""
+    got = find(gmsh, leave)
     if not got["count"]:
         return None
     first = got
+    had = _faces_now(gmsh)
     twins = drop_twins(gmsh, tips=False)
     if twins:
-        got = find(gmsh)
+        got = find(gmsh, leave)
     x = gmsh.model.getBoundingBox(-1, -1)
     diag = float(np.linalg.norm(np.subtract(x[3:], x[:3]))) or 1.0
     spots, walls = Spots(FLOOR_SHARE * diag), Walls(FLOOR_SHARE * diag)
@@ -491,14 +509,18 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str,
         if ahead > max(MAX_TIMES * begun, FREE_TRIANGLES):
             break
         # (the finer sizes stay for the volume, which grows away from the finer faces at the same rate)
-        # (twins taken out are put back by the full mesh; a face that lost some cannot be kept)
-        what = None if twins else spots.stale(gmsh, X, T, own, walls, {int(f) for k in got["pairs"] for f in k})
+        # (a face that lost twins is made again with them; every other face is kept)
+        cut = [(2, f) for f, n in _faces_now(gmsh).items() if twins and n < had.get(f, n)]
+        what = spots.stale(gmsh, X, T, own, walls, {int(f) for k in got["pairs"] for f in k})
         spots.ask(gmsh, base, diag, walls)
+        if what is not None:
+            what = [*what, *(c for c in cut if c not in what)]
         remesh(what)
         local = local or what is not None
+        had = _faces_now(gmsh)
         rounds += 1
         twins = drop_twins(gmsh, tips=False)
-        got = find(gmsh)
+        got = find(gmsh, leave)
         was, edge = edge, float(got["edge"].max()) if got["count"] else 0.0
         # (a tip stays two flat triangles at any size: what is lost of it halves each round, which is getting on)
         stuck = 0 if got["count"] < best or got["count"] == best and edge < 0.75 * was else stuck + 1
@@ -507,22 +529,25 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True) -> dict[str,
             # none: 33 -> 89 -> 12 -> 0 on a thin tube. Past that the crossings are in the CAD: 113 -> 1,101 on a cabinet)
             break
         best = min(best, got["count"])
-    if rounds and base is not None and got["count"] > first["count"]:
+    if undo is not None and rounds and got["count"] > first["count"]:
+        undo()
+        twins, rounds, got = 0, 0, find(gmsh, leave)
+    elif rounds and base is not None and got["count"] > first["count"]:
         # (a pipe fitting's faces cross in the CAD itself: finer triangles only crossed more often, 712 -> 4,061)
         gmsh.model.mesh.field.setAsBackgroundMesh(base)
         remesh(None)
         twins, rounds = drop_twins(gmsh), 0
-        got = find(gmsh)
-    elif got["count"] and local:
+        got = find(gmsh, leave)
+    elif got["count"] and local and undo is None:
         # (the faces mended one patch at a time did not come free: the whole surface once, at the sizes asked by now)
         remesh(None)
         twins = drop_twins(gmsh, tips=False)
-        got = find(gmsh)
+        got = find(gmsh, leave)
     if got["count"]:
         # (the last of a sharp tip, by now as short as the finest size: left out, rather than fail the volume)
         more = drop_twins(gmsh)
         if more:
-            twins, got = twins + more, find(gmsh)
+            twins, got = twins + more, find(gmsh, leave)
     return {"rounds": rounds, "first": first["count"], "left": got["count"], "pairs": len(first["pairs"]),
             "twins": twins, "between": got["between"], "words": words(first, got, rounds, twins)}
 

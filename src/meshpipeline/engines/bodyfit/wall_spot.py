@@ -1,0 +1,478 @@
+# Responsibility: THE WALL STOPS WHERE IT FAILS AND OPUS FIXES IT THERE (Areen, 22 Dec: Opus governs the whole build and
+#   decides whether a part is wrapped): when Opus drives a build (the plan's `stop_at_wall`), a wall surface that is not
+#   closed, crosses or folds, has faces gmsh would not mesh, or whose step died ends the build with the places and the
+#   surface made so far, instead of being wrapped by code; the next build carries out what Opus chose.
+# Owns: what is recorded of the stop (SPOT, in rec["spot"]), what is kept (JOINED, KEPT), the ways on each kind has
+#   (WAYS), and the faces meshed again on the kept surface (apply).
+# Boundaries: millimetres, inside the wall stage's own gmsh child; it chooses nothing and wraps nothing. The choice is
+#   the engineer's command fix_wall (engineer/routes/hexcore, engineer/session).
+# Collaborates with: engines/bodyfit/bodyfit_mesh.surface (the stage), engines/bodyfit/runner.py (the stop),
+#   engineer/cfd_wall.py (what Opus is told and its script), engineer/surface_cross.again (faces meshed again).
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+#: the joined body and the surface made on it, kept beside the case for the next build
+JOINED, KEPT = "bodyfit_wall_joined.brep", "bodyfit_wall_kept.npz"
+#: the plan's keys: Opus drives (stop, never wrap by code), and its face fixes in order
+ASKS, FIXES, RESUMED = "stop_at_wall", "wall_fixes", "wall_resumed"
+#: how long this part's whole wall took to make (s), carried to a build that only meshes some of its faces again: a fix
+#: of a few faces that says nothing for as long as the whole wall took is getting nowhere (this part's own measure)
+WHOLE_S = "wall_whole_seconds"
+#: the ways on from each kind of stop, in the order they cost
+FACE_WAYS = ("remesh", "script", "repair", "wrap")
+WAYS = {"faces": FACE_WAYS, "crossing": FACE_WAYS, "folded": FACE_WAYS, "open_edges": FACE_WAYS,
+        "died": ("remesh", "repair", "wrap"), "slow": ("remesh", "repair", "wrap"),
+        "join": ("repair", "wrap"), "touching": ("repair", "wrap"), "not_closed": ("repair", "wrap"),
+        "triangles": ("repair", "wrap")}
+#: the wrap's own reason for each kind (wrapped_run.reason_of, alpha_wrap/words.why_wrapped)
+REASONS = {"faces": "faces", "crossing": "crossing", "folded": "folded", "open_edges": "not_closed",
+           "died": "wall_died", "slow": "wall_slow", "join": "join", "touching": "folded",
+           "not_closed": "not_closed", "triangles": "stl"}
+#: gmsh's 2D meshers a face can be given
+MESHERS = {"meshadapt": 1, "delaunay": 5, "frontal": 6}
+MOST_PLACES = 12
+#: sizes grow this much a millimetre away from faces meshed finer
+GROWTH = 0.3
+#: a face of the wall is the picked one when this share of its own points lie on the picked place...
+ON_SHARE = 0.6
+#: ...within this share of the part
+SAME = 1e-4
+#: ...or this share of the picked place itself, whichever is larger (a curved face's flat triangles stand off it)
+SAG = 2e-3
+#: ...closely: this share of that
+CLOSE = 0.2
+#: ...facing the same way there (the cosine between the two normals)
+FACING = 0.8
+
+
+def asks(spec: Mapping) -> bool:
+    return bool(spec.get(ASKS))
+
+
+def chosen(spec: Mapping) -> bool:
+    """Whether Opus chose to wrap this part."""
+    return bool((spec.get("wrap") or {}).get("chosen"))
+
+
+# ------------------------------------------------------------------------------------------------- where
+def open_places(V: np.ndarray, F: np.ndarray, most: int = MOST_PLACES) -> tuple[list[dict[str, Any]], int]:
+    """(the holes and open rims of a triangle surface, longest first: middle, length and edges; how many there are)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    F = np.asarray(F, np.int64).reshape(-1, 3)
+    e = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    u, n = np.unique(e, axis=0, return_counts=True)
+    u = u[n == 1]
+    if not len(u):
+        return [], 0
+    ids, k = np.unique(u, return_inverse=True)
+    k = k.reshape(-1, 2)
+    _c, lab = connected_components(coo_matrix((np.ones(len(k)), (k[:, 0], k[:, 1])), shape=(len(ids),) * 2),
+                                   directed=False)
+    out = []
+    length = np.linalg.norm(V[u[:, 0]] - V[u[:, 1]], axis=1)
+    for c in range(int(lab.max()) + 1):
+        on = lab[k[:, 0]] == c
+        p = V[ids[lab == c]]
+        out.append({"at_mm": p.mean(axis=0).round(3).tolist(), "rim_mm": round(float(length[on].sum()), 3),
+                    "across_mm": round(float(np.linalg.norm(np.ptp(p, axis=0))), 3), "edges": int(on.sum()),
+                    "on_mm": p[:: max(1, len(p) // 4)][:4].round(4).tolist()})
+    out.sort(key=lambda r: -r["rim_mm"])
+    return out[:most], len(out)
+
+
+def file_places(ws: Path) -> tuple[list[dict[str, Any]], int]:
+    """The open rims of the staged file's own triangles (input.stl, metres)."""
+    from meshpipeline.cad.alpha_wrap.mesh_ops import read_stl, weld
+    try:
+        T = read_stl(Path(ws) / "input.stl") * 1000.0
+        diag = float(np.linalg.norm(np.ptp(T.reshape(-1, 3), axis=0)))
+        return open_places(*weld(T, tol=1e-7 * diag))
+    except (OSError, ValueError):
+        return [], 0
+
+
+def _face_points(gmsh, s: int, n: int = 6) -> np.ndarray:
+    """Points on the face itself (inside its rims)."""
+    return _face_samples(gmsh, s, n)[0]
+
+
+def _face_samples(gmsh, s: int, n: int = 6) -> tuple[np.ndarray, np.ndarray | None]:
+    """(points on the face itself, from its parameter box; its normal at each), the middles of its rim and no normals
+    for a face gmsh cannot read."""
+    g = gmsh.model
+    try:
+        lo, hi = g.getParametrizationBounds(2, s)
+        uv = np.array([(lo[0] + (hi[0] - lo[0]) * (i + 0.5) / n, lo[1] + (hi[1] - lo[1]) * (j + 0.5) / n)
+                       for i in range(n) for j in range(n)])
+        on = [p for p in uv if g.isInside(2, s, p.tolist(), True)]
+        if on:
+            flat = np.array(on).ravel().tolist()
+            return np.asarray(g.getValue(2, s, flat), float).reshape(-1, 3), np.asarray(g.getNormal(s, flat),
+                                                                                        float).reshape(-1, 3)
+    except Exception:  # noqa: BLE001 - a face gmsh cannot read: its rim
+        pass
+    pts = [g.getValue(1, abs(c), [sum(b[0] for b in g.getParametrizationBounds(1, abs(c))) / 2.0])
+           for _d, c in g.getBoundary([(2, s)], combined=False, oriented=False)]
+    return np.asarray(pts, float).reshape(-1, 3), None
+
+def no_wrap(ws: Path, why: str, wrap: Mapping[str, Any]) -> dict[str, Any]:
+    """The stop of a part Opus chose to wrap and got no wall for: the step it stopped in and how far that was, the
+    file's open rims, where the wall crossed itself, and whether a coarser wrap can still be asked for."""
+    from meshpipeline.cad.alpha_wrap.wrap import ALPHA_MAX_SHARE
+    places, n = file_places(ws)
+    at = wrap.get("crossed_with_features") or []
+    alpha = float((wrap.get("first_size") or {}).get("alpha_mm") or wrap.get("alpha_mm") or 0.0)
+    most = ALPHA_MAX_SHARE * float(wrap.get("diag_mm") or 0.0)
+    room = alpha > 0 and 1.5 * alpha <= most
+    doing = read(ws, "mesh_stage.json")
+    out = spot("not_closed", f"the wrap chosen for it could not be made: {why}", of_points(at) + places, open_rims=n)
+    out["ways"] = ["wrap", "repair"] if room else ["repair"]
+    if doing.get("words"):
+        out["stopped_while"] = " ".join(str(x) for x in (doing["words"], doing.get("n"), doing.get("unit")) if x)
+    if room:
+        out["coarser_wrap_mm"] = {"was": round(alpha, 4), "most": round(most, 4)}
+    return out
+
+
+def open_at(gmsh) -> tuple[list[int], int]:
+    """WHOSE the open edges of the wall's mesh are: (the faces that did not take the edges of their own curves, so were
+    meshed only in part, most edges first; how many open edges lie on a rim of the body itself, which one face alone
+    ends on)."""
+    from collections import Counter
+    m = gmsh.model.mesh
+
+    def edges(s: int) -> np.ndarray:
+        t = np.asarray(m.getElementsByType(2, s)[1], np.int64).reshape(-1, 3)
+        return np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+    per = {int(s): edges(s) for _d, s in gmsh.model.getEntities(2)}
+    u, n = np.unique(np.vstack(list(per.values())), axis=0, return_counts=True)
+    once = {tuple(e) for e in u[n == 1].tolist()}
+    took = {s: {tuple(e) for e in es.tolist()} & once for s, es in per.items()}
+    short: Counter[int] = Counter()
+    rims = 0
+    for _d, c in gmsh.model.getEntities(1):
+        seg = np.sort(np.asarray(m.getElementsByType(1, c)[1], np.int64).reshape(-1, 2), axis=1)
+        here = [e for e in map(tuple, seg.tolist()) if e in once]
+        if not here:
+            continue
+        faces = sorted({int(f) for f in gmsh.model.getAdjacencies(1, c)[0]})
+        if len(faces) == 1:
+            rims += len(here)
+        for f in faces if len(faces) > 1 else []:
+            short[f] += sum(e not in took[f] for e in here)
+    return [f for f, k in short.most_common() if k], rims
+
+
+def of_faces(gmsh, faces: list[int]) -> list[dict[str, Any]]:
+    out = []
+    for s in faces[:MOST_PLACES]:
+        b = gmsh.model.getBoundingBox(2, s)
+        out.append({"wall_face": f"W{s}", "at_mm": [round(0.5 * (b[i] + b[i + 3]), 3) for i in range(3)],
+                    "across_mm": round(float(np.linalg.norm(np.subtract(b[3:], b[:3]))), 3),
+                    "on_mm": _face_points(gmsh, s)[:6].round(4).tolist()})
+    return out
+
+
+def of_curves(gmsh, curves: list[int]) -> list[dict[str, Any]]:
+    out = []
+    for c in curves[:MOST_PLACES]:
+        lo, hi = gmsh.model.getParametrizationBounds(1, c)
+        p = [round(float(x), 3) for x in gmsh.model.getValue(1, c, [0.5 * (lo[0] + hi[0])])]
+        out.append({"at_mm": p, "on_mm": [p]})
+    return out
+
+
+def of_points(pts: Any, most: int = MOST_PLACES) -> list[dict[str, Any]]:
+    P = np.asarray(pts, float).reshape(-1, 3)
+    return [{"at_mm": p, "on_mm": [p]} for p in P[:: max(1, len(P) // most)][:most].round(3).tolist()]
+
+
+def suspects(log: Path) -> list[int]:
+    """The wall's faces gmsh was on when the step died or went quiet: started last in its log, a few of them."""
+    try:
+        text = log.read_text(errors="replace")[-200_000:]
+    except OSError:
+        return []
+    seen = [int(x) for x in re.findall(r"Meshing surface (\d+)", text)]
+    return list(dict.fromkeys(reversed(seen)))[:3]
+
+
+def from_record(surf: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A stop of the wall step that wrote no spot of its own (a body on the ground), from its record. Its faces are not
+    meshed again one by one there: repair or wrap."""
+    got = _from_record(surf)
+    return {**got, "ways": ["repair", "wrap"]} if got else None
+
+
+def _from_record(surf: Mapping[str, Any]) -> dict[str, Any] | None:
+    why = str(surf.get("why") or "the wall could not be made")
+    if surf.get("crossing_triangles"):
+        return spot("crossing", why, of_points(surf.get("crossing_at_mm") or []))
+    if surf.get("folded_edges"):
+        return spot("folded", why, of_points(surf.get("folded_at_mm") or []))
+    if surf.get("wrap_reason") == "faces":
+        boxes = (surf.get("bare_faces") or {}).get("at_mm") or []
+        return spot("faces", why, of_points([[0.5 * (b[i] + b[i + 3]) for i in range(3)] for b in boxes]))
+    if surf.get("wrap_reason") == "join":
+        return spot("join", why, [])
+    if surf.get("brep_shared_curves"):
+        return spot("touching", why, [])
+    return None
+
+
+def spot(kind: str, why: str, places: list[dict[str, Any]], **more: Any) -> dict[str, Any]:
+    return {"kind": kind, "why": why, "places": places, "ways": list(WAYS[kind]), **more}
+
+
+# ------------------------------------------------------------------------------------------------- what is kept
+def _ents(gmsh) -> list[tuple[int, int]]:
+    return [(int(d), int(t)) for d, t in gmsh.model.getEntities() if d < 3]
+
+
+def _place(gmsh, d: int, t: int) -> list[float]:
+    return list(gmsh.model.getValue(0, t, []) if d == 0 else gmsh.model.occ.getCenterOfMass(d, t))
+
+
+def arrays(gmsh) -> dict[str, np.ndarray]:
+    """The mesh of the model's points, curves and faces as plain arrays, by the entity each lies on."""
+    ents, m = _ents(gmsh), gmsh.model.mesh
+    place, start, ustart, tags, xyz, uv, blocks, conn, at = [], [0], [0], [], [], [], [], [], 0
+    for i, (d, t) in enumerate(ents):
+        place.append(_place(gmsh, d, t))
+        nt, nx, nu = m.getNodes(d, t, False, d > 0)
+        tags.append(np.asarray(nt, np.int64))
+        xyz.append(np.asarray(nx, float))
+        uv.append(np.asarray(nu, float))
+        start.append(start[-1] + len(nt))
+        ustart.append(ustart[-1] + len(nu))
+        for kind, _e, nodes in zip(*m.getElements(d, t), strict=True):
+            blocks.append((i, int(kind), at, at + len(nodes)))
+            conn.append(np.asarray(nodes, np.int64))
+            at += len(nodes)
+
+    def cat(rows: list, kind: type) -> np.ndarray:
+        return np.concatenate(rows) if rows else np.zeros(0, kind)
+    return {"entities": np.array(ents, np.int64).reshape(-1, 2), "place": np.array(place, float).reshape(-1, 3),
+            "node_start": np.array(start, np.int64), "uv_start": np.array(ustart, np.int64),
+            "node_tags": cat(tags, np.int64), "xyz": cat(xyz, float), "uv": cat(uv, float),
+            "blocks": np.array(blocks, np.int64).reshape(-1, 4), "conn": cat(conn, np.int64)}
+
+
+def keep(gmsh, ws: Path, *, mesh: bool = True) -> bool:
+    """The body as joined, and the surface made on it, beside the case. Never fails the stage."""
+    try:
+        gmsh.write(str(Path(ws) / JOINED))
+        if mesh:
+            with open(Path(ws) / KEPT, "wb") as fh:
+                np.savez(fh, **arrays(gmsh))
+        return mesh
+    except Exception as exc:  # noqa: BLE001 - then the next build makes its wall afresh
+        print(f"[surface] the wall was not kept ({type(exc).__name__}: {exc})", flush=True)
+        (Path(ws) / KEPT).unlink(missing_ok=True)
+        return False
+
+
+def put(gmsh, z: Mapping[str, np.ndarray], dims: tuple[int, ...] = (0, 1, 2)) -> None:
+    m, xyz = gmsh.model.mesh, z["xyz"].reshape(-1, 3)
+    ents = [tuple(map(int, e)) for e in z["entities"]]
+    for i, (d, t) in enumerate(ents):
+        a, e = int(z["node_start"][i]), int(z["node_start"][i + 1])
+        if d in dims and e > a:
+            m.addNodes(d, t, z["node_tags"][a:e], xyz[a:e].ravel(),
+                       z["uv"][int(z["uv_start"][i]):int(z["uv_start"][i + 1])])
+    for i, kind, a, e in z["blocks"]:
+        d, t = ents[int(i)]
+        if d in dims:
+            m.addElementsByType(t, int(kind), [], z["conn"][int(a):int(e)])
+
+
+def load(ws: Path) -> dict[str, np.ndarray]:
+    with np.load(Path(ws) / KEPT, allow_pickle=False) as f:
+        return {k: f[k] for k in f.files}
+
+
+def restore(gmsh, ws: Path) -> bool:
+    """The kept surface on the kept body, ready for faces to be meshed again. False when the body reads otherwise now."""
+    z, now = load(ws), _ents(gmsh)
+    if [tuple(map(int, e)) for e in z["entities"]] != now:
+        return False
+    b = gmsh.model.getBoundingBox(-1, -1)
+    diag = float(np.linalg.norm(np.subtract(b[3:], b[:3]))) or 1.0
+    if np.abs(np.array([_place(gmsh, d, t) for d, t in now]) - z["place"]).max(initial=0.0) > 1e-6 * diag:
+        return False
+    # (gmsh makes a curve again that it did not mesh itself: it meshes them once, then the kept nodes take their place)
+    was = gmsh.option.getNumber("Mesh.Renumber")
+    gmsh.option.setNumber("Mesh.Renumber", 0)
+    gmsh.model.mesh.clear()
+    gmsh.model.mesh.generate(1)
+    for d in (2, 1, 0):
+        gmsh.model.mesh.clear(gmsh.model.getEntities(d))
+    put(gmsh, z)
+    gmsh.option.setNumber("Mesh.Renumber", was)
+    return True
+
+
+# ------------------------------------------------------------------------------------------------- Opus's face fixes
+def named(gmsh, fix: Mapping[str, Any]) -> list[int]:
+    """The wall's faces a fix names: its own by their numbers (W23, on the body kept), the part's by their places."""
+    have = {int(t) for _d, t in gmsh.model.getEntities(2)}
+    own = {int(str(f)[1:]) for f in fix.get("faces") or [] if str(f).startswith("W")} & have
+    return sorted(own | set(find(gmsh, fix.get("pts_mm") or [])))
+
+
+def find(gmsh, places: Any) -> list[int]:
+    """The wall's faces lying on the picked places: one list of points for each picked face of the scene."""
+    return sorted({f for pts in places or [] for f in _find_one(gmsh, pts)})
+
+
+def _find_one(gmsh, pts: Any) -> list[int]:
+    """The wall's faces lying on one picked face (points over it with the normal at each, mm). A join
+    may have cut a face in pieces: each piece whose own points lie there, facing the same way, is one. It may have made
+    two faces one: with no piece found, the faces the place itself lies on."""
+    from scipy.spatial import cKDTree
+    Q = np.asarray(pts, float).reshape(-1, 6)
+    if not len(Q):
+        return []
+    b = gmsh.model.getBoundingBox(-1, -1)
+    diag = float(np.linalg.norm(np.subtract(b[3:], b[:3]))) or 1.0
+    # (the samples meet along their triangles' sides: counted once, or their pitch reads as nothing)
+    U = np.unique(np.round(Q[:, :3] / (SAME * diag)).astype(np.int64), axis=0) * (SAME * diag)
+    pitch = float(np.median(cKDTree(U).query(U, k=min(2, len(U)))[0].reshape(len(U), -1)[:, -1]))
+    P, N, tree = Q[:, :3], Q[:, 3:], cKDTree(Q[:, :3])
+    # the points stand on the scene's flat triangles, a little inside a curved face
+    sag = max(SAG * float(np.linalg.norm(np.ptp(P, axis=0))), SAME * diag)
+    near = max(1.5 * pitch, sag)
+    lo, hi = P.min(axis=0) - near, P.max(axis=0) + near
+    # (the faces that lie on it closely first; only with none, those a coarse picture of a curved face stands off from)
+    out: dict[int, list[int]] = {0: [], 1: [], 2: []}
+    for _d, s in gmsh.model.getEntities(2):
+        q, n = _face_samples(gmsh, s)
+        if not len(q) or ((q < lo) | (q > hi)).any(axis=1).mean() > 1.0 - ON_SHARE:
+            continue
+        d, k = tree.query(q, k=min(12, len(P)), distance_upper_bound=near)
+        d, k = d.reshape(len(q), -1), k.reshape(len(q), -1)
+        ok = np.isfinite(d)
+        if n is not None:
+            way = np.vstack([N, np.zeros(3)])[np.where(ok, k, len(N))]
+            ok &= np.abs(np.einsum("ijk,ik->ij", way, n)) >= FACING
+            off = np.abs(np.einsum("ijk,ijk->ij", way, q[:, None] - np.vstack([P, np.zeros(3)])[np.where(ok, k, len(P))]))
+        else:
+            off = np.where(ok, d, 0.0)
+        for tier, most in enumerate((CLOSE * sag, sag, near)):
+            if float((ok & (off <= most)).any(axis=1).mean()) >= ON_SHARE:
+                out[tier].append(int(s))
+                break
+    return out[0] or out[1] or out[2] or _under(gmsh, U[:: max(1, len(U) // 40)], sag)
+
+
+def _under(gmsh, P: np.ndarray, sag: float) -> list[int]:
+    """The faces most of these points lie on, inside their rims."""
+    g, out = gmsh.model, []
+    for _d, s in g.getEntities(2):
+        try:
+            x, uv = g.getClosestPoint(2, s, P.ravel().tolist())
+        except Exception as exc:  # noqa: BLE001 - a face gmsh cannot project on
+            print(f"[surface] face {s} not looked at ({type(exc).__name__})", flush=True)
+            continue
+        ok = np.linalg.norm(np.asarray(x).reshape(-1, 3) - P, axis=1) <= sag
+        on = [g.isInside(2, s, np.asarray(uv)[2 * i:2 * i + 2].tolist(), True) > 0 for i in np.flatnonzero(ok)]
+        if sum(on) >= ON_SHARE * len(P):
+            out.append(int(s))
+    return out
+
+def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[int]:
+    """One `remesh` of Opus's on the surface in the model: the faces it names meshed again at its size and / or by its
+    mesher, every other face kept triangle for triangle (`again`: surface_cross.again). The faces done; [] when none
+    of them is on the wall. The record's `fixes` says each."""
+    g = gmsh.model
+    faces = named(gmsh, fix)
+    row = {"id": fix.get("id"), "faces": fix.get("faces"), "done": bool(faces)}
+    rec.setdefault("fixes", []).append(row)
+    if not faces:
+        row["note"] = "none of those faces was found on the wall"
+        return []
+    curves = sorted({abs(int(c)) for f in faces for _d, c in g.getBoundary([(2, f)], combined=False, oriented=False)})
+    said = []
+    if fix.get("size_mm"):
+        size = float(fix["size_mm"])
+        field, grow = g.mesh.field, _near(gmsh, faces, size)
+        low = field.add("Min")
+        field.setNumbers(low, "FieldsList", [grow, *([int(fix["base_field"])] if fix.get("base_field") else [])])
+        field.setAsBackgroundMesh(low)
+        said.append(f"at {size:g} mm")
+    if fix.get("mesher"):
+        for f in faces:
+            g.mesh.setAlgorithm(2, f, MESHERS[str(fix["mesher"])])
+        said.append(f"by {fix['mesher']}")
+    bare = {int(t) for _d, t in g.getEntities(2) if not len(g.mesh.getElementsByType(2, t)[0])}
+    # its own curves are cut again only for a size, and then the faces across them follow; by a mesher alone the
+    # edges stay as they are
+    redo = set(faces) | bare
+    cut = curves if fix.get("size_mm") else []
+    redo |= {int(f) for c in cut for f in g.getAdjacencies(1, c)[0]}
+    again(gmsh, [(2, f) for f in sorted(redo)] + [(1, c) for c in cut])
+    row["note"] = f"meshed again {' '.join(said)}; every other face kept"
+    return faces
+
+
+def before(gmsh, fixes: Any, rec: dict[str, Any]) -> list[int]:
+    """Opus's `remesh` fixes set before a wall that is made afresh (nothing was kept: its step died): the faces' own
+    mesher now, their size as fields to add to the wall's. The fields' numbers."""
+    out, rows = [], []
+    for fix in fixes:
+        faces = named(gmsh, fix)
+        rows.append({"id": fix.get("id"), "faces": fix.get("faces"), "found": len(faces)})
+        for f in faces if fix.get("mesher") else []:
+            gmsh.model.mesh.setAlgorithm(2, f, MESHERS[str(fix["mesher"])])
+        if faces and fix.get("size_mm"):
+            out.append(_near(gmsh, faces, float(fix["size_mm"])))
+    if rows:
+        rec["fixes_before"] = rows
+    return out
+
+
+def _near(gmsh, faces: list[int], size: float) -> int:
+    """A size field: `size` on these faces, growing away from them. The wall's smallest cell gives way to it, as an
+    asked size does everywhere."""
+    field = gmsh.model.mesh.field
+    gmsh.option.setNumber("Mesh.MeshSizeMin", min(size, gmsh.option.getNumber("Mesh.MeshSizeMin")))
+    near = field.add("Distance")
+    field.setNumbers(near, "SurfacesList", faces)
+    grow = field.add("MathEval")
+    field.setString(grow, "F", f"{size!r} + {GROWTH} * F{near}")
+    return int(grow)
+
+
+def set_before(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], law) -> None:
+    """One `remesh` of Opus's set before the wall is made (inside a part): its faces' own mesher, and its size as the
+    law's upper bound on them."""
+    faces = find(gmsh, fix.get("pts_mm"))
+    rec.setdefault("fixes", []).append({"id": fix.get("id"), "faces": fix.get("faces"), "done": bool(faces)})
+    for f in faces:
+        if fix.get("mesher"):
+            gmsh.model.mesh.setAlgorithm(2, f, MESHERS[str(fix["mesher"])])
+    if faces and fix.get("size_mm"):
+        size = float(fix["size_mm"])
+        on = set(faces) | {abs(int(c)) + 10**9 for f in faces
+                           for _d, c in gmsh.model.getBoundary([(2, f)], combined=False, oriented=False)}
+        gmsh.option.setNumber("Mesh.MeshSizeMin", min(size, gmsh.option.getNumber("Mesh.MeshSizeMin")))
+
+        def here(d, t, x, y, z, lc):
+            was = law(d, t, x, y, z, lc)
+            return min(was, size) if (t if d == 2 else t + 10**9 if d == 1 else -1) in on else was
+        gmsh.model.mesh.setSizeCallback(here)
+
+
+def read(folder: Path, name: str = "bodyfit_surface.json") -> dict[str, Any]:
+    try:
+        return json.loads((Path(folder) / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}

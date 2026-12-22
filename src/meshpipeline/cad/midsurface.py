@@ -6393,7 +6393,8 @@ class _OneThread:
 
 
 def extract(shape, *, mm_per_unit: float, names: list[str] | None = None,
-            budget_s: float | None = None, plates: bool = True, slivers: bool = True) -> tuple[dict, object]:
+            budget_s: float | None = None, plates: bool = True, slivers: bool = True,
+            walls_out: list | None = None) -> tuple[dict, object]:
     """The shell record and the sewn mid-surface (a compound, the shape's own units) of an OpenCASCADE shape
     whose coordinates are `mm_per_unit` millimetres each. Never raises for a part it cannot shell: the record
     says what was not shelled and why. SHELL-61: run with OpenCASCADE's thread pool held to one thread."""
@@ -6410,7 +6411,7 @@ def extract(shape, *, mm_per_unit: float, names: list[str] | None = None,
         _CLOCK_HITS[0] = 0
         try:
             record, surface = _extract_passes(shape, mm_per_unit=mm_per_unit, names=names, budget_s=budget_s,
-                                              plates=plates, slivers=slivers)
+                                              plates=plates, slivers=slivers, walls_out=walls_out)
         finally:
             _PLACED[0] = False
         if _CLOCK_HITS[0]:
@@ -6572,7 +6573,8 @@ def _read_once(path: str):
 
 
 def _extract_passes(shape, *, mm_per_unit: float, names: list[str] | None = None,
-                    budget_s: float | None = None, plates: bool = True, slivers: bool = True) -> tuple[dict, object]:
+                    budget_s: float | None = None, plates: bool = True, slivers: bool = True,
+                    walls_out: list | None = None) -> tuple[dict, object]:
     """extract()'s work (see there).
 
     SHELL-23's last guards: a body whose short plates hold under half its metal once joined is read again without
@@ -6582,7 +6584,9 @@ def _extract_passes(shape, *, mm_per_unit: float, names: list[str] | None = None
     `plates` False (SHELL-26): the whole part is read as before SHELL-23 and SHELL-24 - the shell the mesher makes when
     a mesh of the short plates could not be made."""
     started = time.time()
-    keep = {} if slivers else {"slivers": False}       # SHELL-59: slivers kept, said only when asked
+    keep: dict = {} if slivers else {"slivers": False}  # SHELL-59: slivers kept, said only when asked
+    if walls_out:
+        keep["walls_out"] = walls_out
     clock = _Clock(budget_s)
     if not plates:
         record, surface = _extract(shape, mm_per_unit=mm_per_unit, names=names, clock=clock, **keep, no_plate={ALL_BODIES: "mesh"})
@@ -6630,7 +6634,7 @@ ALL_BODIES = "*"
 
 
 def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Clock,
-             no_plate: dict[str, str], slivers: bool = True) -> tuple[dict, object]:
+             no_plate: dict[str, str], slivers: bool = True, walls_out: list | None = None) -> tuple[dict, object]:
     """One pass of the extraction. `no_plate`: the bodies (by name) read without SHELL-23 and SHELL-24, as before
     those rules, each with why ("lump": its plates hold too little of it; "loose": they do not join)."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
@@ -6713,10 +6717,13 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         return pair, facing
 
     readable = [((a, b), rays) for (a, b), rays in partners.items() if body_of[a] == body_of[b] and body_of[a] >= 0]
+    out_pairs = [set(map(str, w)) for w in walls_out or []]
     for pair, facing in _rr_map("pairs", read_pair, readable, [(a, b, rays) for (a, b), rays in readable],
                                 copy=_rr_pair, what="wall pairs"):
         if facing is not None:
             facing_even[len(pairs)] = facing
+        if (pair.even or pair.tapered) and {names[pair.a], names[pair.b]} in out_pairs:
+            pair.even, pair.tapered, pair.why = False, False, "left out as a wall by the meshing engineer"
         pairs.append(pair)
 
     # SHELL-2b: each even or tapered pair's WALL - the pairs of one thickness whose faces meet (as a sheet, before
@@ -6749,6 +6756,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         # its mid-faces or None for none, fitted, thinnest, thickest, mean, flat datum, wall - own units)
         p = pairs[i]
         clock.check("making the mid-faces")
+        _at("making the mid-face of a wall", walls_at([i]))
         t_u = p.thickness / mm
         got: list = []
         skins = offset_skins(faces[p.a], faces[p.b])
@@ -6833,6 +6841,16 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                 p.why = f"a tapered wall, {p.t_min:.3g} to {p.t_max:.3g} mm"
         return p, got, fitted, lo_u, hi_u, mean_u, flat_datum, t_u
 
+    def walls_at(which: list[int]) -> dict:
+        # these walls, as a stop is told of them: names, place, size, thickness
+        ks = [min((pairs[i].a, pairs[i].b), key=lambda k: _area(faces[k])) for i in which]
+        return {"walls": [[names[pairs[i].a], names[pairs[i].b]] for i in which],
+                "cad_faces": sorted({names[k] for i in which for k in (pairs[i].a, pairs[i].b)}),
+                "parts": sorted({body_names[body_of[k]] for k in ks}),
+                "at_mm": [[round(float(v) * mm, 4) for v in 0.5 * sum(_box(faces[k]))] for k in ks],
+                "area_mm2": round(_area(faces[ks[0]]) * mm * mm, 4) if ks else None,
+                "wall_mm": [round(float(pairs[i].thickness), 4) for i in which]}
+
     walled = [i for i, p in enumerate(pairs) if p.even or p.tapered]
     # RE-READ: the mid-faces are shapes: kept only all together (made again all together when one pair now reads
     # otherwise - a tapered pair of a body whose plates are now read otherwise, SHELL-24)
@@ -6841,7 +6859,15 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                                                      and body_names[body_of[pairs[i].a]] in no_plate))
                     for i in walled)
     if kept_mids is None or mid_key not in kept_mids:
-        made_mids = fork_map(make_mid, walled, what="mid-faces", n_workers=1 if _PLACED[0] else None)
+        lost: list = []
+        made_mids = fork_map(make_mid, walled, what="mid-faces", n_workers=1 if _PLACED[0] else None, failed=lost)
+        if lost:
+            for _i, exc in lost:
+                if isinstance(exc, OutOfBudget):
+                    raise exc
+            raise WallsFailed(f"the mid-face of {len(lost)} wall(s) could not be made ({_join_failure(lost[0][1])})",
+                              walls_at([i for i, _exc in lost])) from lost[0][1]
+        _at(None)
         if kept_mids is not None:
             import dataclasses
 
@@ -7180,6 +7206,8 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         else:
             notes_before = len(notes)
             _FUSE_FAILED[0] = False
+            _at("joining the walls of a body", {"parts": [body_names[b]], "walls": [
+                [names[pairs[m.pair].a], names[pairs[m.pair].b]] for m in mine][:40], "cad_faces": [], "at_mm": []})
             straight = _join_straight(mine, solid, fuzzy, notes, body_names[b])
             census = census_of(*straight)
             chosen, method, ext_straight = straight, "straight", [list(m.extended) for m in mine]
@@ -7469,7 +7497,7 @@ def solid_record(shape, why: str) -> dict:
 
 def extract_file(path: Path | str, out_dir: Path | str | None = None, *, mm_per_unit: float,
                  budget_s: float | None = None, deadline_s: float | None = None, plates: bool = True,
-                 slivers: bool = True) -> dict:
+                 slivers: bool = True, walls_out: list | None = None) -> dict:
     """Read a STEP, IGES or BREP file, extract its mid-surface, and (when `out_dir` is given) write
     shell.json and midsurface.brep there. SHELL-18: the work runs in a new Python process that reads the file itself,
     stopped after `deadline_s` s (EXTRACT_DEADLINE_S; <= 0: here, unbounded); a part stopped is meshed solid, told
@@ -7477,16 +7505,17 @@ def extract_file(path: Path | str, out_dir: Path | str | None = None, *, mm_per_
     import tempfile
 
     limit = EXTRACT_DEADLINE_S if deadline_s is None else float(deadline_s)
+    more: dict = {} if slivers else {"slivers": False}
+    if walls_out:
+        more["walls_out"] = [list(map(str, w)) for w in walls_out]
     if limit <= 0:
-        return extract_path(str(path), None if out_dir is None else str(out_dir), mm_per_unit, budget_s, plates,
-                            **({} if slivers else {"slivers": False}))
+        return extract_path(str(path), None if out_dir is None else str(out_dir), mm_per_unit, budget_s, plates, **more)
     with tempfile.TemporaryDirectory(prefix="shell_x_") as tmp:
         out = Path(out_dir) if out_dir is not None else Path(tmp)
         # (RE-READ: in the warm process when the caller keeps one - its re-reads use what it read before)
         run = run_warm if _WARM else run_bounded
         status, got = run(EXTRACT_ENTRY, {"path": str(path), "out_dir": str(out), "mm_per_unit": mm_per_unit,
-                                          "budget_s": budget_s, "plates": bool(plates),
-                                          **({} if slivers else {"slivers": False})}, limit)
+                                          "budget_s": budget_s, "plates": bool(plates), **more}, limit)
         if status == "ok" and isinstance(got, dict):
             return got
         from meshpipeline.cad.scout import read_cad
@@ -7494,13 +7523,16 @@ def extract_file(path: Path | str, out_dir: Path | str | None = None, *, mm_per_
         why = (whole_part_out_of_time(limit) if status == "timeout"
                else f"the mid-surface could not be extracted ({str(got).split(':')[0]})")
         logger.warning("shell: %s; the part is meshed solid", why)
-        record = solid_record(read_cad(Path(path)), why)
+        shape = read_cad(Path(path))
+        record = solid_record(shape, why)
+        _stopped_at(record, shape, out_dir, why, _at_read(out_dir), mm_per_unit)
+        _at_clear(out_dir)
         _write(record, _compound([]), out_dir)
         return record
 
 
 def extract_path(path: str, out_dir: str | None, mm_per_unit: float, budget_s: float | None,
-                 plates: bool = True, slivers: bool = True) -> dict:
+                 plates: bool = True, slivers: bool = True, walls_out: list | None = None) -> dict:
     """SHELL-18: read the file and extract it here (the work of extract_file's bounded child)."""
     import tempfile
 
@@ -7511,7 +7543,7 @@ def extract_path(path: str, out_dir: str | None, mm_per_unit: float, budget_s: f
     alias = finger = None
     try:
         key, alias, finger = SC.keys_of(shape, mm_per_unit=mm_per_unit, budget_s=budget_s, plates=plates,
-                                        slivers=slivers)
+                                        slivers=slivers, walls_out=walls_out)
         got = SC.lookup(key, out_dir, alias=alias)
         if got is not None:
             logger.info("shell: the mid-surface of this geometry was extracted before; reused (%s)", key[:12])
@@ -7521,7 +7553,7 @@ def extract_path(path: str, out_dir: str | None, mm_per_unit: float, budget_s: f
     with tempfile.TemporaryDirectory(prefix="shell_out_") as tmp:
         out = out_dir if out_dir is not None else tmp
         record, made = _extract_and_write(shape, out, mm_per_unit=mm_per_unit, budget_s=budget_s, plates=plates,
-                                          slivers=slivers)
+                                          slivers=slivers, walls_out=walls_out)
         if key is not None and made and SC.remember(key, Path(out) / RECORD_FILE, Path(out) / SURFACE_FILE,
                                                     alias=alias):
             SC.write_keys(out, key, alias, finger)
@@ -7559,21 +7591,91 @@ def _write(record: dict, surface, out_dir) -> None:
 
 
 def _extract_and_write(shape, out_dir, *, mm_per_unit: float, budget_s: float | None, plates: bool = True,
-                       slivers: bool = True) -> tuple[dict, bool]:
+                       slivers: bool = True, walls_out: list | None = None) -> tuple[dict, bool]:
     """(the record, whether the extraction finished: False for the solid kept when it failed or ran out)."""
     made = False
+    _AT[0] = str(out_dir) if out_dir is not None else None
     try:
-        record, surface = extract(shape, mm_per_unit=mm_per_unit, budget_s=budget_s, plates=plates, slivers=slivers)
+        record, surface = extract(shape, mm_per_unit=mm_per_unit, budget_s=budget_s, plates=plates, slivers=slivers,
+                                  walls_out=walls_out)
         made = True
     except OutOfBudget as exc:  # SHELL-18: told in numbers, the solid mesh delivered
         logger.warning("shell: %s; the part is meshed solid", exc)
         record, surface = solid_record(shape, str(exc)), _compound([])
+        _stopped_at(record, shape, out_dir, str(exc), _at_read(out_dir), mm_per_unit)
+    except WallsFailed as exc:  # the walls are named: whoever runs this can say what to do with them
+        logger.warning("shell: %s at %s; the part is meshed solid", exc, exc.at["walls"][:6])
+        record, surface = solid_record(shape, str(exc)), _compound([])
+        _stopped_at(record, shape, out_dir, str(exc), exc.at, mm_per_unit)
     except Exception as exc:  # noqa: BLE001 - SHELL-6: never fail; the whole part is meshed solid and told so
         logger.warning("shell: the extraction failed (%s); the part is meshed solid", exc)
         record, surface = solid_record(shape, f"the mid-surface could not be extracted ({type(exc).__name__})"), \
             _compound([])
+        _stopped_at(record, shape, out_dir, f"{type(exc).__name__}: {str(exc)[:300]}", _at_read(out_dir), mm_per_unit)
+    finally:
+        _at_clear(out_dir)
+        _AT[0] = None
     _write(record, surface, out_dir)
     return record, made
+
+
+class WallsFailed(RuntimeError):
+    """Walls whose mid-face could not be made (`at`: walls_at's words for them)."""
+
+    def __init__(self, words: str, at: dict):
+        super().__init__(words)
+        self.at = at
+
+
+#: the folder where each process of an extraction writes the walls or the body it is on now (None: nowhere), so that a
+#: stop - a failure, the budget, the outer limit - is told with its place
+_AT: list[str | None] = [None]
+_AT_FILE = "extract_at_"
+#: the CAD part as the pictures of such a stop show it
+PART_FILE = "part.brep"
+
+
+def _at(step: str | None, where: dict | None = None) -> None:
+    if _AT[0] is None:
+        return
+    p = Path(_AT[0]) / f"{_AT_FILE}{os.getpid()}.json"
+    try:
+        if step is None:
+            _at_clear(_AT[0])
+        else:
+            p.write_text(json.dumps({"step": step, "since": time.time(), **(where or {})}))
+    except OSError:
+        pass
+
+
+def _at_read(out_dir) -> dict:
+    """What the extraction was on when it stopped: of its processes' notes, the one held longest."""
+    rows = []
+    for p in Path(out_dir).glob(f"{_AT_FILE}*.json") if out_dir is not None else []:
+        try:
+            rows.append(json.loads(p.read_text()))
+        except (OSError, ValueError):
+            continue
+    return min(rows, key=lambda r: r["since"]) if rows else {}
+
+
+def _at_clear(out_dir) -> None:
+    for p in Path(out_dir).glob(f"{_AT_FILE}*.json") if out_dir is not None else []:
+        p.unlink(missing_ok=True)
+
+
+def _stopped_at(record: dict, shape, out_dir, why: str, at: dict, mm_per_unit: float) -> None:
+    """record["stopped_at"]: the place an extraction stopped, as engines/shell_spot tells a spot; the CAD part beside
+    it (PART_FILE) for its pictures."""
+    if out_dir is None:
+        return
+    from OCP.BRepTools import BRepTools
+
+    at = {k: v for k, v in at.items() if k != "since"}
+    record["stopped_at"] = {"stage": "mid-surface", "why": why, "faces": [], "cad_faces": [], "parts": [], "walls": [],
+                            "at_mm": [], "mm_per_unit": float(mm_per_unit), **at}
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    BRepTools.Write_s(shape, str(Path(out_dir) / PART_FILE))
 
 
 #: SHELL-61: numpy's BLAS / OpenMP pools start 15 worker threads during the wall pairing (16-core machine), so the

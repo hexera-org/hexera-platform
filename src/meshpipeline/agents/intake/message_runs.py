@@ -71,13 +71,5 @@ def typed_at_plan_of(intake_gate: Any, messages: Any, user_notes: Any) -> bool:
     return False
 
 
-def intake_submission(approval: dict | None) -> bool:
-    """An approval whose payload the older intake submitted (its own request), not the engineer's routing payload
-    (approval.engineer_payload). Pure."""
-    from meshpipeline.agents.intake import approval as ap
-    payload = (approval or {}).get("payload")
-    return isinstance(payload, dict) and payload.get("request_txt") != ap.ENGINEER_REQUEST
-
-
-__all__ = ["REOPEN_WHILE_RUNNING", "intake_submission", "marked_runs", "previous_run_state", "typed_at_plan_of",
+__all__ = ["REOPEN_WHILE_RUNNING", "marked_runs", "previous_run_state", "typed_at_plan_of",
            "while_running_line"]

@@ -120,6 +120,26 @@ def test_running_has_a_picture_of_each_finished_step(live, base_url, size):
     assert_clean(live, "the Pipeline's pictures, running")
 
 
+def test_a_picture_kept_after_the_build_ended_still_comes(live, base_url):
+    """The last build's pictures are kept while the delivery is written, sometimes after the build row reads finished:
+    the page goes on looking for them for a while, without a click or a reload."""
+    from datetime import UTC, datetime
+
+    from test_ws_pipeline_v3 import GRAPH
+    whole = json.loads(json.dumps(GRAPH))
+    whole["ended_at"], whole["live"] = datetime.now(UTC).isoformat(), False
+    bare = json.loads(json.dumps(whole))
+    for n in bare["nodes"]:
+        if n["kind"] == "volume":
+            n.pop("views", None)
+    _open(live, base_url, graph=bare)
+    drawn = f"!!{PANE}.querySelector('.wpl-pic[data-node=\"volume\"] img.sp-part')"
+    live.wait_for(f"{PICS}.length >= 4", timeout=60, what="the other pictures")
+    assert not live.evaluate(drawn)
+    _graphs(live, {"14": whole})
+    live.wait_for(drawn, timeout=60, what="the volume's late picture")
+
+
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
 def test_a_familys_mesh_is_pictured_whole(live, base_url, size):
     members = member_graphs()

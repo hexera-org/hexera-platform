@@ -33,7 +33,7 @@ from .test_live_card_rule import _family, live  # noqa: F401
 from .test_study_lead_proceed_route import SID, _study, route  # noqa: F401
 
 #: AN OPUS RECORD AS A TURN LEAVES IT: a bracket, quadratic tetrahedra, 2.5 mm, 0.8 mm at the bolt holes, a shape floor
-#: and a count target, automatic refinement with its points round a circle
+#: automatic refinement with its points round a circle
 CONTROLS = [
     {"id": "C1", "op": "group", "name": "bolt_holes", "faces": ["F12", "F13"]},
     {"id": "C2", "op": "size", "where": ["all"], "size_mm": 2.5,
@@ -45,8 +45,6 @@ CONTROLS = [
      "sources": {"min_quality": {"from": "user", "quote": "shape at least 0.2"}}},
     {"id": "C6", "op": "auto_refinement", "on": True, "where": ["all"], "points_per_circle": 12,
      "sources": {"points_per_circle": {"from": "derived", "how": "12 round the 6 mm holes keeps them round"}}},
-    {"id": "C7", "op": "count_target", "elements": 400000,
-     "sources": {"elements": {"from": "user", "quote": "about 400k elements"}}},
 ]
 PLAN = "Quadratic tetrahedra, 2.5 mm base, 0.8 mm at the bolt holes, worst shape at least 0.2."
 FACES = {"F12", "F13", "F20", "P1"}
@@ -92,7 +90,7 @@ async def _save(card: dict, ops: list):
 # ---------------------------------------------------------------------------------------------- the derivation
 def test_the_plan_form_is_opus_record_row_by_row():
     form = CF.plan_form(_record(), purpose="structural")
-    CardForm.model_validate(form)
+    CardForm.model_validate(CF.page_form(form))
     assert form["goal"] == {"analysis": "fea", "text": PLAN}
     keys = [(r["stage"], r["key"], r["value"]) for r in form["settings"]]
     assert keys == [("Mesher", "mesher", "gmsh"), ("Mesher", "volume_mesher", "hxt"),
@@ -104,10 +102,9 @@ def test_the_plan_form_is_opus_record_row_by_row():
     assert local["unit"] == "mm" and local["range"] == {"gt": 0}
     assert [c["value"] for c in _row(form, "elements.kind")["allowed"]] == ["tetrahedra", "hexahedra",
                                                                              "hexahedra_by_splitting"]
-    assert [(lim["metric"], lim["op"], lim["value"]) for lim in form["limits"]] == [("min_quality", ">=", 0.2),
-                                                                                    ("elements", "~", 400000)]
+    assert [(lim["metric"], lim["op"], lim["value"]) for lim in form["limits"]] == [("min_quality", ">=", 0.2)]
     # (+ Add limit offers what the FEA route measures, and not what is on the card already)
-    assert [c["metric"] for c in form["limit_choices"]] == ["max_aspect_ratio", "max_growth"]
+    assert [c["metric"] for c in form["limit_choices"]] == ["max_aspect_ratio", "max_growth", "elements"]
     assert [(o["format"], o["ticked"], o["editable"]) for o in form["outputs"]] == [
         ("inp", True, False), ("bdf", True, False), ("cdb", True, False), ("msh", True, False), ("unv", False, True)]
     assert form["add_local_size"] is True and form["variables"] == []
@@ -136,15 +133,18 @@ def test_a_later_command_on_the_same_places_is_the_one_shown():
 
 def test_a_flow_mesh_form_has_its_layers_its_cells_said_and_its_downloads():
     controls = [{"id": "C1", "op": "layers", "where": ["all"], "count": 5, "first_mm": 0.02, "growth": 1.2},
-                {"id": "C2", "op": "elements", "kind": "hexahedra"}]
+                {"id": "C2", "op": "elements", "kind": "hexahedra"}]       # (what the hex core makes: nothing to set)
     form = CF.plan_form(_record(controls, engine="bodyfit"), purpose="cfd")
-    CardForm.model_validate(form)
+    CardForm.model_validate(CF.page_form(form))
     assert form["goal"]["analysis"] == "cfd"
     assert [(r["key"], r["value"]) for r in form["settings"] if r["stage"] == "Layers"] == [
         ("layers.count", 5), ("layers.first", 0.02), ("layers.growth", 1.2)]
-    assert _row(form, "elements.kind")["editable"] is False         # (a flow mesh's shapes come with its engine)
-    from meshpipeline.engineer.controls import QUALITY_LIMITS
-    assert [c["metric"] for c in form["limit_choices"]] == [*QUALITY_LIMITS, "elements"]
+    assert _row(form, "elements.kind") is None and form["left_out"] == ""
+    inside = CF.plan_form(_record(controls, engine="bodyfit"), purpose="cfd", flow="internal")
+    assert _row(inside, "elements.kind")["editable"] is False       # (cubes in the wide passages: said)
+    # (the limits the hex core keeps, and of a count and a base size the ones not set)
+    assert [c["metric"] for c in form["limit_choices"]] == ["max_aspect_ratio", "max_growth", "max_skewness",
+                                                            "max_non_ortho", "elements", "size.base"]
     assert all(o["ticked"] and o["editable"] for o in form["outputs"]) and form["outputs"]
     assert {c["value"] for c in _row(form, "mesher")["allowed"]} == {
         n for n, e in CAT.ENGINES.items() if "cfd" in e["purposes"]}
@@ -160,10 +160,10 @@ def test_the_flow_the_far_field_and_the_files_of_a_cfd_plan_are_changed_on_the_c
                   "sources": {"upstream": user, "downstream": user}},
                  {"id": "C3", "op": "ground", "up": "+z", "on": True, "sources": {"up": user}}], engine="bodyfit")
     form = CF.plan_form(s, purpose="cfd")
-    CardForm.model_validate(form)
+    CardForm.model_validate(CF.page_form(form))
     assert [(r["key"], r["value"], r["unit"]) for r in form["settings"][1:]] == [
-        ("flow.direction", "-x", ""), ("domain.upstream", 10, "body lengths"),
-        ("domain.downstream", 20, "body lengths"), ("ground", True, "")]
+        ("flow.direction", "-x", ""), ("ground", True, ""), ("domain.upstream", 10, "body lengths"),
+        ("domain.downstream", 20, "body lengths")]
     _new, _said, ops = CF.edit_form(form, [
         {"op": "set", "key": "flow.direction", "value": "+x"}, {"op": "set", "key": "domain.downstream", "value": 15},
         {"op": "set", "key": "ground", "value": False},
@@ -236,9 +236,13 @@ async def test_a_family_card_has_its_range_and_a_study_card_its_aim_limits_and_r
      and "max_aspect_ratio" not in [c["metric"] for c in f["limit_choices"]], "Added limit: Max aspect ratio ≤ 8"),
     ({"op": "add_limit", "metric": "min_quality", "value": 0.3}, lambda f: f["limits"][0]["value"] == 0.3,
      "Limit Min element shape: 0.2 → 0.3"),
-    ({"op": "remove_limit", "metric": "elements"},
-     lambda f: "elements" not in [lim["metric"] for lim in f["limits"]]
-     and "elements" in [c["metric"] for c in f["limit_choices"]], "Removed limit: Elements"),
+    ({"op": "remove_limit", "metric": "min_quality"},
+     lambda f: f["limits"] == [] and "min_quality" in [c["metric"] for c in f["limit_choices"]],
+     "Removed limit: Min element shape"),
+    # (a count takes the base size's place, and the base size is offered again)
+    ({"op": "add_limit", "metric": "elements", "value": 400000},
+     lambda f: _row(f, "size.base") is None and "size.base" in [c["metric"] for c in f["limit_choices"]],
+     "Added limit: Elements about 400,000 (instead of the base size of 2.5 mm)"),
     ({"op": "add_local_size", "where": ["F20"], "value": 0.4},
      lambda f: _row(f, "size.local", ["F20"])["value"] == 0.4, "Added local size: F20 0.4 mm"),
     ({"op": "remove_local_size", "where": ["F12", "F13"]}, lambda f: _row(f, "size.local") is None,
@@ -250,7 +254,7 @@ async def test_a_family_card_has_its_range_and_a_study_card_its_aim_limits_and_r
 def test_each_edit_op_changes_the_form_and_its_saved_values(op, check, said):
     form = CF.plan_form(_record(), purpose="fea")
     new, words, ops = CF.edit_form(form, [op], kind="plan")
-    CardForm.model_validate(new)
+    CardForm.model_validate(CF.page_form(new))
     assert check(new) and words == [said] and len(ops) == 1
     # (the saved values are the new ones: nothing differs from the saved card after a Save)
     assert new["saved"] == CF.finish(copy.deepcopy(new))["saved"]
@@ -388,7 +392,7 @@ def _saved(ops: list) -> tuple[dict, dict]:
 def test_the_record_takes_each_save_once_as_commands_whose_source_is_the_card(live):
     s, change = _saved([
         {"op": "set", "key": "size.base", "value": 2}, {"op": "add_local_size", "where": ["F20"], "value": 0.4},
-        {"op": "add_limit", "metric": "max_aspect_ratio", "value": 8}, {"op": "remove_limit", "metric": "elements"},
+        {"op": "add_limit", "metric": "max_aspect_ratio", "value": 8},
         {"op": "tick_output", "format": "unv", "ticked": True}, {"op": "set", "key": "elements.order", "value": 1}])
     rec = Record(s)
     lines = CF.take(rec, str(SID))
@@ -401,7 +405,6 @@ def test_the_record_takes_each_save_once_as_commands_whose_source_is_the_card(li
     assert ql["min_quality"] == 0.2 and ql["max_aspect_ratio"] == 8
     # (a field the card did not touch keeps its own source)
     assert ql["sources"]["min_quality"]["from"] == "user" and ql["sources"]["max_aspect_ratio"] == src
-    assert ("count_target", "None") not in eff
     assert eff[("exports", "None")]["formats"] == ["unv"] and eff[("elements", "None")]["order"] == 1
     assert eff[("elements", "None")]["kind"] == "tetrahedra"
     assert CF.take(rec, str(SID)) == []                             # (taken once)

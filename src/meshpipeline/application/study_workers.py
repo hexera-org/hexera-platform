@@ -740,12 +740,12 @@ def brief_words(study: Mapping[str, Any], brief: Mapping[str, Any], build: int, 
 
 def _session_info(session_id: str) -> tuple[dict | None, str, list[dict[str, str]], dict]:
     """The part's upload (the chat's source payload), its purpose ("fea" or "cfd"), the faces the user named with a
-    role (fea_engineer.named_roles of its intake patches) and a CFD session's flow through a part
-    (engineer_chat.flow_of: {} round a body), from the session row."""
+    role (fea_engineer.named_roles of its intake patches) and a CFD session's flow: through the part with its openings
+    (engineer_chat.flow_of), or round it with its direction and reference length (card_part.around_of)."""
     from concurrent.futures import ThreadPoolExecutor
 
     async def read() -> tuple[dict | None, str, list[dict[str, str]], dict]:
-        from meshpipeline.application.engineer_chat import flow_of, purpose_of
+        from meshpipeline.application.engineer_chat import flow_of, on_record, purpose_of
         from meshpipeline.application.engineer_followup import _own_db
         from meshpipeline.contracts.geometry_source import GeometrySourceRef
         from meshpipeline.persistence.repositories.session_repository import SessionRepository
@@ -756,9 +756,14 @@ def _session_info(session_id: str) -> tuple[dict | None, str, list[dict[str, str
             from meshpipeline.engines.fea_engineer import named_roles
             src = row.geometry_source            # (loaded with the row: lazy="selectin")
             purpose = purpose_of(row)
-            named = [] if purpose == "cfd" else named_roles({"intake_patches": row.intake_patches})
-            return ((GeometrySourceRef.from_row(src).to_payload() if src is not None else None), purpose, named,
-                    flow_of(row))
+            named = [] if purpose == "cfd" or on_record(row) else named_roles({"intake_patches": row.intake_patches})
+            flow = flow_of(row)
+            if purpose == "cfd" and not flow:
+                from meshpipeline.application import card_part as CARD
+                from meshpipeline.application import plan_record as PLAN
+                if PLAN.flow(PLAN.read(session_id)) == "external":
+                    flow = CARD.around_of(str(session_id))
+            return ((GeometrySourceRef.from_row(src).to_payload() if src is not None else None), purpose, named, flow)
     with ThreadPoolExecutor(max_workers=1) as pool:
         return pool.submit(lambda: asyncio.run(read())).result(timeout=60)
 
@@ -786,7 +791,8 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         # session, else as the part's conversation last told them to Opus; the worker is told them and its check holds
         # each as a group in the solver files, as a single run's does
         named = list(info[2]) if len(info) > 2 else []
-        if not named and str(purpose).startswith("fea"):
+        from meshpipeline.application import plan_record as PLAN
+        if not named and str(purpose).startswith("fea") and not PLAN.analysis(PLAN.read(sid)):
             told = json.loads((here / "session.json").read_text(encoding="utf-8")).get("named_told") \
                 if (here / "session.json").exists() else None
             named = [dict(n) for n in told or [] if isinstance(n, Mapping) and n.get("name")]

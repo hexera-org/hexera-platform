@@ -89,6 +89,11 @@ def stage_views_index_key(job: str) -> str:
     return f"{_PREFIX}/{job}/stage_views/index.json"
 
 
+def stage_views_log_key(job: str) -> str:
+    """What a run's pictures did: each kept, and why one was not (render/stage_views.note)."""
+    return f"{_PREFIX}/{job}/stage_views/log.json"
+
+
 def stage_looks_key(job: str) -> str:
     """How Opus chose to picture each step of a run (render/stage_looks: {build: {step: look}})."""
     return f"{_PREFIX}/{job}/stage_views/looks.json"

@@ -142,12 +142,6 @@ def last_answered_of(line: dict) -> dict | None:
     return ended[-1] if ended else None
 
 
-def through_confirmed_data(intake_patches: Any, input_kind: Any) -> bool:
-    """through_confirmed as data: the session's intake_patches and input_kind."""
-    kinds = {str(p.get("type") or "") for p in intake_patches or [] if isinstance(p, dict)}
-    return {"inlet", "outlet"} <= kinds and bool(str(input_kind or "").strip())
-
-
 def followup_line(messages: Any, job: str, note: str) -> dict | None:
     """The line a run's end said about the message kept as `note` during run `job` ({"line", "job_id", "change_of"}),
     the newest first; None when it said none."""
@@ -225,4 +219,4 @@ def requirement_rows(controls: list[dict] | None, purpose: str = "fea") -> list[
 __all__ = ["ANSWERED", "DONE", "ENDED", "FAILED", "FIRST_ASK", "GOING", "NOT_ASKED", "OVERDUE_S", "QUEUED", "RUNNING",
            "STOPPED", "THINKING", "TURN_STOP_S", "UNKNOWN", "UP", "card_state_of", "followup_line", "going_at", "has_card",
            "image_rows", "last_answered_of", "latest_of", "overdue_at", "requirement_rows", "running_key_of", "slot_of",
-           "superseded_of", "through_confirmed_data", "turn_keys_of", "turns_of", "unworded"]
+           "superseded_of", "turn_keys_of", "turns_of", "unworded"]

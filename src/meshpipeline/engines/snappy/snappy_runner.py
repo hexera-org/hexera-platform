@@ -214,6 +214,33 @@ def layer_min_vol(finest_cell_m: float, *, n_layers: int, min_thickness_rel: flo
     return max(1e-30, min(MIN_VOL_HISTORICAL, MIN_VOL_MARGIN * pyramid))
 
 
+def set_layer_heights(text: str, *, n_layers: int, growth: float, wall_cell_m: float, first_m: float | None = None,
+                      stack_m: float | None = None) -> str:
+    """The case's layers at a height asked in metres, the same on every wall cell: the whole stack (`stack_m`), else the
+    first layer (`first_m`), growing by `growth` (addLayersControls relativeSizes false). With neither, the text as it
+    is: our own stack, a share of each cell. The bars written in absolute terms go under the thinnest layer this makes
+    (engines/cfd_requirements CFDREQ-9 has the measurements), or snappyHexMesh takes thin layers back as bad cells."""
+    n, g = int(n_layers), max(float(growth), 1.0)
+    if n <= 0 or not (first_m or stack_m):
+        return text
+    from meshpipeline.engines.cfd_requirements import FLAT_CELL_DETERMINANT, LAYER_DETERMINANT_FLOOR
+    first = float(stack_m) / sum(g ** k for k in range(n)) if stack_m else float(first_m or 0.0)
+    height = f"thickness {float(stack_m):.6g};" if stack_m else f"firstLayerThickness {first:.6g};"
+    head, mark, rest = text.partition("addLayersControls")
+    rest = rest.replace("relativeSizes true;", "relativeSizes false;", 1)
+    rest = re.sub(r"\bfinalLayerThickness\s+[-+0-9.eE]+\s*;", height, rest, count=1)
+    rest = re.sub(r"\bminThickness\s+[-+0-9.eE]+\s*;", f"minThickness {0.1 * first:.6g};", rest, count=1)
+    pyramid = float(wall_cell_m) ** 2 * 0.5 * 0.1 * first / 6.0
+    rest = re.sub(r"\bminVol\s+([-+0-9.eE]+)\s*;",
+                  lambda m: f"minVol {max(1e-30, min(float(m[1]), MIN_VOL_MARGIN * pyramid)):.3g};", rest, count=1)
+    flat = FLAT_CELL_DETERMINANT * (first / (2.0 * float(wall_cell_m))) ** 2       # what the flattest layer cell reads
+    ours = re.search(r"\bminDeterminant\s+([-+0-9.eE]+)\s*;", rest)
+    if ours and flat < 2.0 * float(ours[1]):
+        want = max(LAYER_DETERMINANT_FLOOR, min(float(ours[1]), 0.5 * flat))
+        rest = re.sub(r"\brelaxed\s*\{", f"relaxed {{ minDeterminant {want:.3g};", rest, count=1)
+    return head + mark + rest
+
+
 # #
 # surface prep  (snappy variant - triSurface + skeleton; AI writes the dicts)
 # #
@@ -1063,6 +1090,8 @@ meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewne
   relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g};{relaxed_tet} }} }}
 mergeTolerance 1e-6; debug 0;
 """)
+    _shm = set_layer_heights(_shm, n_layers=n_layers, growth=expansion, wall_cell_m=base_actual / (2 ** smax),
+                             first_m=strategy.get("first_layer_m"), stack_m=strategy.get("stack_m"))
     (ws / PLAN_CELLS_FILE).write_text(json.dumps(_plan_rec))
     (ws / "system" / "snappyHexMeshDict").write_text(_shm)
     _cp = ws / "system" / "createPatchDict"
@@ -1260,7 +1289,8 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                          max_cells: int = 8_000_000, quality: str = "balanced",
                          wall_key: str = "wall", port_sizes: dict[str, float] | None = None,
                          thin_regions: list | None = None,
-                         expansion_ratio: float = 1.2) -> dict:
+                         expansion_ratio: float = 1.2, first_layer_m: float | None = None,
+                         stack_m: float | None = None) -> dict:
     ws = Path(workspace)
     ext = [float(bbox_max[i] - bbox_min[i]) for i in range(3)]
     maxext = max(ext)
@@ -1424,6 +1454,8 @@ meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewne
   relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g};{relaxed_tet} }} }}
 mergeTolerance 1e-6; debug 0;
 """)
+    _shm = set_layer_heights(_shm, n_layers=n_layers, growth=float(expansion_ratio),
+                             wall_cell_m=base_actual / (2 ** near_level), first_m=first_layer_m, stack_m=stack_m)
     (ws / "system" / "snappyHexMeshDict").write_text(_shm)
     # WHERE THE CELLS WILL GO (engines/snappy/cell_record, rulebook 75): every refinement this dict
     # asks for, with its level and the rule behind it; the mesher's log says what each level cost

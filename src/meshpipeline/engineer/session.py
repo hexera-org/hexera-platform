@@ -202,6 +202,11 @@ def _effective(controls: list[dict[str, Any]]) -> set[str]:
     return set(seen.values())
 
 
+def _size_or_count(c: dict[str, Any]) -> str:
+    return (f"the count of about {int(c['elements']):,}" if c.get("op") == "count_target"
+            else f"the base size of {float(c['size_mm']):g} mm")
+
+
 def _part_of(route: Any) -> str:
     """The part a route builds from, without opening it: a rebuild of the same commands on another part (a repaired
     one) is a new try. "" when the route does not say."""
@@ -493,6 +498,9 @@ class EngineerSession:
         #: said just before this run's first build (record.mark_building): a message kept from then on goes into the
         #: next run unless this run's last look claims it (claim_this: record.decide_midrun) - the run sets both
         self.on_lock: Callable[[], None] | None = None
+        #: WHAT THE PART IS MESHED FOR CHANGED IN THIS TURN (engineer/ws_tools/route_set): given the analysis, the chat
+        #: binds this session to its route (adopt) and gives back the new job's header; None outside a chat turn
+        self.on_route: Callable[[str], Awaitable[dict[str, Any]]] | None = None
         self.claim_this: Callable[[str], bool] | None = None
         #: a change run started for messages sent during the last run: where it begins (FOLLOWUP_FROM's keys)
         self.followup_from = "delivered"
@@ -504,10 +512,61 @@ class EngineerSession:
         """THE USER CHANGED WHAT THE MESH IS FOR (FEA to CFD or back: the part check was opened again and confirmed):
         the record goes on as that job's. The engine, the commands and the plan were the old job's and go; the model
         starts a new thread whose header says the new job; the chat, the builds and their numbers stay to be read."""
-        was = str(self.s.get("purpose") or "")
-        self.s.update(purpose=purpose, engine=CAT.default_engine(purpose), engine_as_asked=False, proposed_engine=None,
+        was = self._job_name()
+        self.s.update(purpose=purpose, flow=None, engine=CAT.default_engine(purpose), engine_as_asked=False, proposed_engine=None,
                       controls=[], messages=[], effort_mark="", delivered=None, card_plan="", plan_to_build=False,
                       changed_from=was, facts_said={})
+
+    def _job_name(self) -> str:
+        """What this record's mesh is for, in a few words: FEA, or CFD with the flow it is planned for."""
+        flow = {"external": " (flow around the part)", "internal": " (flow through the part)"}.get(
+            str(self.s.get("flow") or ""), "")
+        return str(self.s.get("purpose") or "").upper() + flow
+
+    def on_flow(self, flow: str) -> None:
+        """THE FLOW THIS TURN PLANS FOR ("external", "internal", "" on FEA): a record that was planned for the other one
+        starts again as another analysis does - its mesher, commands and plan were that flow's."""
+        had = self.s.get("flow")
+        if had is not None and had != flow:
+            self._analysis_changed(self.purpose)
+        self.s["flow"] = flow
+
+    def adopt(self, *, purpose: str, flow: str, routes: dict[str, Any], final_check: Any,
+              reading: dict[str, Any]) -> dict[str, Any]:
+        """THIS TURN GOES ON AS ANOTHER JOB (the user's message meant another analysis): the record starts that job's plan
+        from nothing, the turn's tools work on its route, the conversation goes on. The new job's header, for Opus."""
+        if purpose != self.purpose:
+            self._analysis_changed(purpose)
+        self.purpose = purpose
+        self.on_flow(flow)
+        self.routes, self.final_check, self.part_reading = routes, final_check, reading
+        self.scene = None
+        for held in ("_volumes", "_cutters", "_part_builds"):
+            self.__dict__.pop(held, None)
+        self.t.update(proposed_engine=None, best=None, best_scores=None, plan_given=False, part_reading=dict(reading))
+        return {"job": self._job_header(self._ensure_scene())}
+
+    def _job_header(self, sc: Scene) -> str:
+        """What the job is, the part, the mesher in force and what was named: how a thread starts."""
+        # (the default is said only of the default engine: a typed engine is the user's - end_to_end R3)
+        is_default = self.s["engine"] == CAT.default_engine(self.purpose)
+        now = self._job_name() or self.purpose.upper()
+        header = (f"Job: {now} mesh. The part: {json.dumps(sc.summary())}. "
+                  f"Engine now: {self.s['engine']} ("
+                  + (f"the default for {self.purpose.upper()}" if is_default else "not the default: set for this job")
+                  + "; change it with set_engine when the user's meaning calls for another).")
+        if self.s.get("changed_from"):
+            header += (f" The user changed what this mesh is for: it was {self.s['changed_from']}, it is "
+                       f"{now} now. The old commands and plan are gone; look_record has the "
+                       "conversation so far and the old builds.")
+        kind = self._job_words()
+        if kind:
+            header += " " + kind
+        named = self._named()
+        if named:
+            header += (" Named in this run (the user's own names; the delivered case carries them as they are): "
+                       + json.dumps(named))
+        return header
 
     # ------------------------------------------------------------------------------------------------ persistence
     def save(self) -> None:
@@ -970,23 +1029,7 @@ class EngineerSession:
                 self._chat("told", pressed, picks=[] if words else self.t["picks"], mode=mode,
                            pictures=[] if words else shown)
         if not self.s["messages"]:
-            # (the default is said only of the default engine: a typed engine is the user's - end_to_end R3)
-            is_default = self.s["engine"] == CAT.default_engine(self.purpose)
-            header = (f"Job: {self.purpose.upper()} mesh. The part: {json.dumps(sc.summary())}. "
-                      f"Engine now: {self.s['engine']} ("
-                      + (f"the default for {self.purpose.upper()}" if is_default else "not the default: set for this job")
-                      + "; change it with set_engine when the user's meaning calls for another).")
-            if self.s.get("changed_from"):
-                header += (f" The user changed what this mesh is for: it was {str(self.s['changed_from']).upper()}, it is "
-                           f"{self.purpose.upper()} now. The old commands and plan are gone; look_record has the "
-                           "conversation so far and the old builds.")
-            kind = self._job_words()
-            if kind:
-                header += " " + kind
-            named = self._named()
-            if named:
-                header += (" Named in this run (the user's own names; the delivered case carries them as they are): "
-                           + json.dumps(named))
+            header = self._job_header(sc)
             self.live = [{"role": "system", "content": self._system_text(PR.engineer())},
                          {"role": "user", "content": header}]
         else:
@@ -1667,8 +1710,16 @@ class EngineerSession:
         if problems:
             return {"refused": problems}
         control = {"id": f"C{self.s['next_control']}", **control}
+        kept, gone = CTL.one_size([*self.s["controls"], control])
+        if any(c is control for c in gone):
+            other = next(c for c in reversed(kept) if CTL.base_size(c) or c.get("op") == "count_target")
+            return {"refused": [f"{_size_or_count(other)} is in force ({other.get('id')}) and a base size and an element "
+                                "count set the same thing: remove it first to use this instead"]}
         self.s["next_control"] += 1
-        self.s["controls"].append(control)
+        self.s["controls"] = kept
+        if gone:
+            warnings = [*warnings, f"{', '.join(_size_or_count(c) for c in gone)} is gone: a base size and an element "
+                                   "count set the same thing, and this one is in force now"]
         self.t["warnings"] += warnings
         return {"set": control["id"], "warnings": warnings, "commands_now": len(self.s["controls"])}
 
@@ -1791,6 +1842,144 @@ class EngineerSession:
         return {"read": PREP.reading_of(reading), "part": self.scene.summary(),
                 "commands_moved": "every command follows its faces to the new numbers" if not lost else
                 "these places have no match in the new reading; set them again: " + ", ".join(lost)}
+
+    def _t_fix_spot(self, a, out):
+        """Opus's fix at the spot the last build stopped at. It is not a rebuild: the next build goes on from what that one
+        had made."""
+        SPOT = self._fixer()
+        builds = list(self.s["builds"])
+        if SPOT is None or not builds or self.s["builds"][builds[-1]].get("ok") or not self._spot_of(builds[-1]):
+            return {"refused": "the last build did not stop at a spot: this goes on from one that did"}
+        if (self._spot_of(builds[-1]) or {}).get("stage") == "wall surface":
+            return {"refused": "the last build stopped at its wall surface: that is fix_wall's"}
+        # (a fix that did not run changed nothing: the build before it is the one gone on from)
+        stopped = next((b for b in reversed(self._spot_run(builds)) if self._spot_of(b).get("kind") not in (None, "fix")),
+                       None)
+        if stopped is None:
+            return {"refused": "no build stopped at a spot: this goes on from one that did"}
+        if a.get("how") in ("script", "layer_script"):
+            from meshpipeline.sandbox import picture_jail
+            ok, why = picture_jail.available()
+            if not ok:
+                return {"refused": f"this machine cannot lock a script down, so none runs here ({why})"}
+        fix = {"op": SPOT.OP, "base": stopped, "how": a.get("how"), "note": str(a.get("why") or ""),
+               **{k: a[k] for k in ("parts", "faces", "size_mm", "mesher", "volume_mesher", "code", "at_mm", "reach_mm",
+                                    "count", "height", "fill", "where", "radius_mm", "tolerance", "iterations",
+                                    "feature_iterations", "smoothing") if a.get(k) is not None}}
+        if bad := SPOT.problems(fix):           # (another mesher's fix, or one with something missing)
+            return {"refused": f"on {self.s['engine']}: " + "; ".join(bad)}
+        # NO NUMBER OF TRIES (Areen, 22 Dec): a way not tried yet is never refused, only the very same fix again on the
+        # very same state
+        if same := self._spot_tried(SPOT, builds, fix):
+            return {"refused": f"{same} did exactly this from this same state and stopped: "
+                               f"{(self._spot_of(same) or {}).get('why')}. Another way is open: another kind of fix, "
+                               "another place, size or mesher, or your own script for this spot"}
+        tries = self._spot_key(fix)
+        got = self._add(fix)
+        if got.get("set"):
+            self.s.setdefault("spot_tries", {})[tries] = len(builds)
+        if got.get("set"):
+            self.t["rebuild_decided"] = True
+            self.t["spot_next"] = True
+            got["next"] = "build"
+        return got
+
+    def _fixer(self):
+        """The module that says and fixes the spots of the engine in use (its route's `fixer`), None where a build does not
+        stop at one."""
+        return getattr(self.routes.get(str(self.s.get("engine") or "")), "fixer", None)
+
+    def _spot_key(self, fix: dict[str, Any]) -> str:
+        """A fix and the state it is made on: what stopped, and every other command in force."""
+        def plain(c: dict[str, Any]) -> str:
+            return json.dumps({k: v for k, v in c.items() if k not in ("id", "base", "note")}, sort_keys=True, default=str)
+        mine = plain(fix)
+        stop = {k: v for k, v in (self._spot_of(fix["base"]) or {}).items() if k != "why"}
+        return hashlib.sha256(json.dumps([mine, sorted({plain(c) for c in self.s["controls"]} - {mine}), stop],
+                                         sort_keys=True, default=str).encode()).hexdigest()
+
+    def _spot_tried(self, fixer: Any, builds: list[str], fix: dict[str, Any]) -> str | None:
+        """The build that already made this very fix on this very state, None when it is a new try."""
+        if (tried := getattr(fixer, "tried", None)) is not None:        # (it compares the kept surfaces themselves)
+            return tried(self.dir, builds, [*self.s["controls"], fix])
+        at = (self.s.get("spot_tries") or {}).get(self._spot_key(fix))
+        return builds[at] if at is not None and at < len(builds) else None
+
+    def _spot_run(self, builds: list[str]) -> list[str]:
+        """The builds up to the last one that all stopped at a spot after the wall, oldest first."""
+        run: list[str] = []
+        for b in reversed(builds):
+            if not (stop := self._spot_of(b)) or stop.get("stage") == "wall surface":
+                break
+            run.insert(0, b)
+        return run
+
+    def _t_fix_wall(self, a, out):
+        """Opus's choice at a CFD wall that failed (engineer/cfd_wall): its faces, the CAD's repair, or a wrap."""
+        from meshpipeline.engineer import cfd_wall as CW
+        if self.s["engine"] != "bodyfit":
+            return {"refused": "this is for the CFD hex core"}
+        how = str(a.get("how") or "")
+        why = str(a.get("why") or "").strip()
+        last = next(reversed(self.s["builds"]), None)
+        stop = self._spot_of(last) if last and not self.s["builds"][last].get("ok") else None
+        if stop is not None and stop.get("stage") != "wall surface":    # (a stop past the wall is not this one's)
+            stop = None
+        if how in ("remesh", "script", "repair") and stop is None:
+            return {"refused": "the last build did not stop at its wall surface: this goes on from one that did"}
+        if stop is not None and how in CW.HOWS and how not in (stop.get("ways") or CW.HOWS):
+            return {"refused": f"that cannot mend this: {stop.get('why')}. The ways on here: {', '.join(stop['ways'])}"}
+        if how == "script":
+            from meshpipeline.sandbox import picture_jail
+            ok, no = picture_jail.available()
+            if not ok:
+                return {"refused": f"this machine cannot lock a script down, so none runs here ({no})"}
+        if how == "repair":
+            if not why:
+                return {"refused": "why: the reason, told to the user"}
+            from meshpipeline.application import card_rule as CR
+            CR.repair_when_over(self.session_id, why)
+            self.t["repair_next"] = why
+            return {"set": "repair", "next": "do not build again: end the turn, telling the user plainly what is open "
+                    "in the CAD and where, and that the card comes back with Repair CAD first chosen for them to start"}
+        if stop is not None and stop.get("drop"):       # (the script that failed: this command takes its place)
+            self.s["controls"] = [c for c in self.s["controls"] if c.get("id") != stop["drop"]]
+        got = self._add({"op": CW.OP, "base": (stop.get("go_on_from") or last) if stop is not None else "", "how": how, "note": why,
+                         **{k: a[k] for k in ("faces", "size_mm", "mesher", "code") if a.get(k)}})
+        if got.get("set"):
+            self.t["rebuild_decided"] = True
+            self.t["spot_next"] = stop is not None
+            got["next"] = "build"
+            if how == "wrap":
+                got["tell_the_user"] = "say that the part is wrapped, why, and what detail it costs"
+        return got
+
+    def _spot_of(self, bid: str) -> dict[str, Any] | None:
+        """Where a build stopped (its spot.json), None when it did not stop at a spot."""
+        try:
+            return json.loads((self.dir / "builds" / str(bid) / "spot.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def _spot_pictures(self, bid: str, pics: list[str]) -> list[dict[str, Any]]:
+        """The pictures of the spot a build stopped at, added to `pics` (shown with the build's own answer), and what
+        each shows. A route whose fixer draws none shows none; a picture that fails loses nothing but itself."""
+        draw = getattr(self._fixer(), "pictures", None)
+        if draw is None:
+            return []
+        try:
+            pngs, seen = draw(self.dir / "builds" / str(bid), self._ensure_scene())
+            (self.dir / "pictures").mkdir(exist_ok=True)
+            said = []
+            for png, info in zip(pngs, seen, strict=True):
+                lid = self._look_id("build", {"build": bid, "spot": True})
+                (self.dir / "pictures" / f"{lid}.png").write_bytes(png)
+                pics.append(PIC.data_url(png))
+                said.append({"look": lid, **info})
+            return said
+        except Exception:      # noqa: BLE001 - the stop is told in words; its picture can still be asked for
+            logger.warning("engineer: the spot was not drawn", exc_info=True)
+            return []
 
     def _t_write_mesh_script(self, a, out):
         blocked = self._last_resort_blocked()
@@ -1922,9 +2111,6 @@ class EngineerSession:
 
     def _t_set_count_target(self, a, out):
         return self._add({"op": "count_target", "elements": a.get("elements"), "sources": a.get("sources")})
-
-    def _t_set_time_allowance(self, a, out):
-        return self._add({"op": "time_allowance", "minutes": a.get("minutes"), "sources": a.get("sources")})
 
     def _t_set_engine(self, a, out):
         name = str(a.get("engine") or "")
@@ -2409,7 +2595,7 @@ class EngineerSession:
             return {"refused": f"the rework cannot run: {blocked}. Remove the rework for a full rebuild from the CAD, "
                                "or rework another build"}
         if self.t["builds"]:
-            if self.t["rebuilds"] >= self.caps.rebuilds:
+            if self.t["rebuilds"] >= self.caps.rebuilds and not self.t.get("spot_next"):
                 return {"refused": f"no rebuilds left (at most {self.caps.rebuilds} per turn): decide deliver"}
             stuck = self._stuck()
             if stuck:
@@ -2434,7 +2620,8 @@ class EngineerSession:
                 self.t.setdefault("even_so", []).append({"tool": "build", "warned": "no_gain", "why": even_so})
             if not self.t.get("rebuild_decided"):
                 return {"refused": "decide first (decide action=rebuild, with your reasoning)"}
-            self.t["rebuilds"] += 1
+            if not self.t.pop("spot_next", False):          # (a spot's fix goes on from the build before)
+                self.t["rebuilds"] += 1
         self.t["rebuild_decided"] = False
         if not self.t["locked"]:
             # THE LAST LOOK BEFORE THE FIRST BUILD (live run 4, 16 Dec: a message sent 6 s after Proceed missed this
@@ -2452,17 +2639,24 @@ class EngineerSession:
             self.t["locked"] = ACC.digest(self.t["lines"])
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
+        self.s["controls"] = CTL.one_size(self.s["controls"])[0]         # (a record from before the rule)
         controls = self._with_room([dict(c) for c in self.s["controls"]], route)
+        if hasattr(route, "spots"):
+            route.spots = True          # (a build that fails at a spot stops there: fix_spot, fix_wall)
         if self.on_build is None:
             await WS.run_hooks_async("before_build", self, bid)
             res: BuildResult = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
         else:
             async with self.on_build(bid) as seen:
+                await WS.run_hooks_async("before_build", self, bid)
                 res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
                 seen["result"] = res
         rec = {**res.to_dict(), "engine": self.s["engine"], "controls": [dict(c) for c in self.s["controls"]],
                "note": str(a.get("note") or ""), "turn": len(self.s["turns"]), "time": round(time.time(), 3),
                "part": _part_of(route)}
+        if not res.ok and (self._spot_of(bid) or {}).get("kind") == "fix" and self.s["controls"] \
+                and self.s["controls"][-1].get("op") == "fix_spot":
+            self.s["controls"].pop()        # (a fix that did not run is taken off: the next one starts where it did)
         same_way = [] if res.ok else _same_failure(self.s["builds"], self.s["engine"], rec)
         from meshpipeline.engineer.ports import keep_row
         keep_row({"role": "build", "build": bid, "seconds": res.seconds, "ok": bool(res.ok),
@@ -2518,6 +2712,8 @@ class EngineerSession:
             except Exception:  # noqa: BLE001 - the spot is listed; the engineer can ask for it
                 logger.info("engineer: the gap close-up was not drawn", exc_info=True)
                 pics, gap_seen = [], {}
+        stop = None if res.ok else self._spot_of(bid)
+        stop_seen = self._spot_pictures(bid, pics) if stop else []
         under = numbers.get("under_floor")
         local = {}
         if res.ok and spots and isinstance(under, int) and under > 0:
@@ -2539,6 +2735,11 @@ class EngineerSession:
                                 "best: a fix never makes the mesh worse. Try the other way to the same goal once (another "
                                 "option the record gives, another lever), then deliver the better and say which you kept "
                                 "and why"} if rec.get("not_kept") else {}),
+                **({"failed_at": {k: v for k, v in stop.items() if k != "all_mm"},
+                    "fix_it_there": "fix_wall (your choice of its ways), then build" if stop.get("stage") == "wall surface" else
+                    "what was made before it is kept: fix_spot, then build"}
+                   if stop else {}),
+                **({"failed_at_pictures": stop_seen} if stop_seen else {}),
                 **({"same_failure_as": same_way,
                     "about_the_failure": f"this build failed the same way as {', '.join(same_way)} with other commands: "
                                          "the commands changed did not reach the cause. Change one that does (read "
@@ -3180,6 +3381,7 @@ class EngineerSession:
         # THE WORKSPACE'S OWN CHECKS OF A REPLY (ws_registry hook reply_check, engineer/ws_tools/lead_promises: no
         # promise of a later action with no room for it; a study's budget said in words). A check sends the reply back
         # for Opus to rewrite; it never edits Opus's words
+        self.t["reply_plan"] = plan
         for got in WS.run_hooks("reply_check", self, message):
             if isinstance(got, dict) and got.get("refused"):
                 return {"refused": str(got["refused"])}
@@ -3189,6 +3391,7 @@ class EngineerSession:
             return refused
         if plan:
             self.s["card_plan"] = plan
+            self.s["card_plan_controls"] = [dict(c) for c in self.s["controls"]]    # (what it was written for)
             self.s["plan_to_build"] = True
             self.t["plan_given"] = True         # (the plan goes on the live card: engineer_chat._plan_card)
         elif self.s.get("delivered"):
@@ -3389,6 +3592,8 @@ class EngineerSession:
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
         await WS.run_hooks_async("before_build", self, bid)
+        if hasattr(route, "spots"):
+            route.spots = False         # (Opus is past its fixes: this build gets itself through, every way it has)
         res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
         rec = {**res.to_dict(), "engine": engine, "controls": controls, "note": "safety build",
                "turn": len(self.s["turns"]), "part": _part_of(route),

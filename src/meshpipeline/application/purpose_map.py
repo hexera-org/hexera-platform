@@ -375,8 +375,9 @@ def _answer_to(messages, asked: str) -> str:
     return ""
 
 
-#: THE ANALYSIS OPUS READ IN THE USER'S WORDS when it opened the part check again (its reopen_part_check), kept on the
-#: user's own message under this key: the route is then what Opus understood, whatever words said it - no pattern
+#: THE ANALYSIS OPUS READ IN THE USER'S WORDS for a part it hands to an older route (its set_route with opus_meshes
+#: false), and for any part before the plan's record was kept (application/plan_record), on the user's own message under
+#: this key: the route is then what Opus understood, whatever words said it - no pattern
 #: reads that message again. Each value's route, flow kind and the plain line the naming gets (it reads words only).
 ANALYSIS_SET = "analysis_set"
 SET_ANALYSES = {
@@ -543,9 +544,9 @@ def solid_fea(reading: PurposeReading | None, messages: Sequence | None) -> bool
 
 # ----------------------------------------------------------------------------------- Opus's route, before the plan step
 #: OPUS SETS THE ROUTE (older-routes clean-out, 19 Dec; decision 3, 20 Dec): on an uploaded part the word patterns above
-#: never decide whose part it is, nor its route. Opus reads every message before the plan step; its set_route
-#: (engineer/ws_tools/route_set) keeps what it read on the user's own message, as its reopen_part_check does
-#: (ANALYSIS_SET): every reader of the route then agrees - the part check's stage, the intake, and who answers. OPUS_OFF
+#: never decide whose part it is, nor its route: Opus's set_route (engineer/ws_tools/route_set) keeps what it read on
+#: the plan's record (application/plan_record), and a part it hands over on the user's own message (ANALYSIS_SET): every
+#: reader of the route then agrees - the part check's stage, the intake, and who answers. OPUS_OFF
 #: beside it: Opus read a route it does not mesh (a shell or shell + solid, 2D plane stress, a 2D flow, a drawing, an
 #: ECXML model's electronics cooling); the older route answers, with the analysis Opus read, and reads the words by its
 #: own rules.
@@ -615,7 +616,7 @@ def _opus_set(messages) -> Mapping | None:
 
 def opus_route(messages) -> tuple[str, PurposeReading]:
     """THE ROUTE BEFORE THE PLAN STEP, AS OPUS SET IT (decision 3, 20 Dec): which of Opus's routes the conversation is
-    on (OPUS_*), with the reading Opus kept (set_route, reopen_part_check: ANALYSIS_SET). No word table reads the
+    on (OPUS_*), with the reading Opus kept (set_route: ANALYSIS_SET). No word table reads the
     user's words here: they are Opus's. Nothing set is OPUS_UNSAID (Opus reads the words, sets the route or asks);
     OPUS_OFF on Opus's message is OPUS_NOT (the older route answers - a shell, shell + solid, 2D plane stress, a
     drawing); FEA is Opus's FEA solid; a flow with its kind set is OPUS_CFD, a flow with through or around not set yet
@@ -626,11 +627,20 @@ def opus_route(messages) -> tuple[str, PurposeReading]:
     reading = _set_reading(kept) or PurposeReading()
     if kept.get(OPUS_OFF):
         return OPUS_NOT, reading
+    return _kind(reading), reading
+
+
+def _kind(reading: PurposeReading) -> str:
     if reading.route == ROUTE_FEA:
-        return OPUS_FEA, reading
-    if reading.route == ROUTE_FLOW and reading.topology in ("external", "internal"):
-        return OPUS_CFD, reading
-    return OPUS_UNSAID, reading
+        return OPUS_FEA
+    return OPUS_CFD if reading.route == ROUTE_FLOW and reading.topology in ("external", "internal") else OPUS_UNSAID
+
+
+def set_route_of(analysis: str) -> tuple[str, PurposeReading]:
+    """opus_route's answer for the analysis on the plan's record (application/plan_record)."""
+    route, topology, _line = SET_ANALYSES[analysis]
+    reading = PurposeReading(route=route, topology=topology, why="Opus read it in the user's words")
+    return _kind(reading), reading
 
 
 # --------------------------------------------------------------- as plain data (rust/purpose-map-rs ports these) ----
@@ -655,6 +665,12 @@ def opus_route_data(messages) -> tuple[str, dict]:
     return route, asdict(reading)
 
 
+def set_route_of_data(analysis: str) -> tuple[str, dict]:
+    """`set_route_of` with the reading as its fields."""
+    route, reading = set_route_of(analysis)
+    return route, asdict(reading)
+
+
 def fea_hold_text_data(reading: dict, *, solid: bool = False) -> str:
     """`fea_hold_text` with the reading as its fields."""
     return fea_hold_text(PurposeReading(**reading), solid=solid)
@@ -673,6 +689,6 @@ __all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "analysis_of", "ANALY
            "named_analysis", "named_analysis_data", "OPUS_CFD", "OPUS_FEA", "OPUS_NOT", "OPUS_OFF",
            "opus_route", "opus_route_data", "OPUS_UNSAID", "own_choices", "PurposeReading", "question_asked",
            "read_purpose", "read_purpose_data", "reading_for", "reading_for_data", "ROUTE_ELECTRONICS",
-           "ROUTE_FEA", "ROUTE_FLOW", "ROUTES", "set_analysis_line", "solid_fea", "solid_fea_data",
+           "ROUTE_FEA", "ROUTE_FLOW", "ROUTES", "set_analysis_line", "set_route_of", "set_route_of_data", "solid_fea", "solid_fea_data",
            "solid_is_kept", "THERMAL_QUESTION", "TWO_D", "two_d_set", "V1_ANALYSES", "with_analysis",
            "with_route_set"]

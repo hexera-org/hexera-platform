@@ -41,23 +41,83 @@ import time
 import uuid
 from typing import Any
 
-from meshpipeline.application.card_form_edit import (
+from meshpipeline.application.card_form_edit import (  # noqa: F401 - moved there; every caller reads them here
+    _FLOWS,
+    _OP_WORDS,
+    _PLACE_RE,
+    _PLACED,
+    ABOVE,
+    ABOVE_AND_BELOW,
+    BASE,
     COUNT,
+    FILE_WORDS,
+    KEPT,
     LIMITS,
+    MAX_OPS,
+    ONE_SIZE,
     OPS,
     SETTINGS,
+    WHOLE,
     EditError,
     RowErrors,
+    _add_base,
+    _add_limit,
+    _add_local,
+    _base,
+    _check_op,
+    _choice,
+    _choice_label,
+    _choices,
+    _clean,
+    _engines,
+    _faces_sized,
+    _fit,
+    _gmsh_rows,
+    _gone,
+    _group_names,
+    _impossible,
+    _in_range,
+    _kind_of,
+    _last,
+    _left_out,
+    _length,
+    _limit,
+    _limit_choice,
+    _limit_range,
+    _limit_spec,
+    _mesher,
+    _not_used,
+    _num,
+    _op_row_id,
+    _outputs,
+    _places,
+    _remove_limit,
+    _remove_local,
+    _row_of,
+    _said_value,
+    _set,
+    _set_numbers,
+    _setting,
+    _src,
+    _stack_height,
+    _take_off,
+    _tick,
+    _value,
     _where_key,
+    _without_live,
     actions,
     edit_form,
     effective,
     family_form,
     finish,
+    page_form,
     place_words,
     plan_form,
+    plan_line,
+    plan_line_off,
     setting_id,
     study_form,
+    with_live,
 )
 from meshpipeline.application.card_form_save import (  # noqa: F401 - LOG, MAX_LOG imported back for callers
     LOG,
@@ -92,15 +152,20 @@ def untaken(session_id: str, s: dict[str, Any]) -> bool:
     return any(c["id"] not in have for c in _log(session_id))
 
 
-def save(session_id: str, card_id: str, revision: int, ops: Any) -> tuple[str, dict | None, dict | None, Any]:
+def save(session_id: str, card_id: str, revision: int, ops: Any, *,
+         live: list[dict[str, Any]] | None = None, part: dict[str, Any] | None = None,
+         holds: dict[str, Any] | None = None) -> tuple[str, dict | None, dict | None, Any]:
     """THE USER SAVED THE CARD, on the revision they saw (the caller holds the session's row lock): every row checked,
     the form taken at the card's next revision (the same card), what changed kept for Opus's next turn, the page told
     by the card's own push. (card_rule's OK / OLD / NONE / BUSY, or "refused", the card as it stands, the Save, the
-    plain reason - a string, or the rows' list). Starts nothing, stores no chat message and asks Opus nothing."""
+    plain reason - a string, or the rows' list). Starts nothing, stores no chat message and asks Opus nothing. `live`:
+    the rows drawn beside the plan's own (application/card_part.live_rows); the part's are kept on its record, so only
+    what was changed is logged of them here, and the new revision holds the part as it is now (`holds`: card_part.part_of)."""
     from meshpipeline.application import card_rule as CR
     sid = str(session_id)
     row = CR.front(sid)
-    got = save_step(row, card_id, revision, ops, log=CR._read(sid, LOG), now=time.time(), change_id=uuid.uuid4().hex[:12])
+    got = save_step(row, card_id, revision, ops, log=CR._read(sid, LOG), now=time.time(), change_id=uuid.uuid4().hex[:12],
+                    live=live, part=part, holds=holds)
     if got["got"] != CR.OK:
         return got["got"], got["row"], None, got["why"]
     new, change = got["new"], got["change"]
@@ -116,7 +181,8 @@ def save(session_id: str, card_id: str, revision: int, ops: Any) -> tuple[str, d
 
 # ----------------------------------------------------------------------------------------- what Opus is told
 SAVED_TOLD = ("THE USER SAVED THE CARD (nobody typed this: they changed “{title}” on the card and pressed Save; it is "
-              "revision {revision} now). What changed: {said}. It is set in your commands (source from card): keep it "
+              "revision {revision} now). What changed: {said}. It is set in your commands (source from card), and what is "
+              "about the part itself on the part check's stage: keep it "
               "and build on it unless the user takes it back; do not answer it unless it matters to what they ask now.")
 
 
@@ -218,6 +284,6 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
     return out
 
 
-__all__ = ["COUNT", "EditError", "LIMITS", "LOG", "OPS", "RowErrors", "SAID", "SETTINGS", "actions", "changes",
-           "edit_form", "effective", "family_form", "finish", "next_turn_words", "place_words", "plan_form", "save",
-           "setting_id", "study_form", "take", "untaken"]
+__all__ = ["ABOVE", "ABOVE_AND_BELOW", "BASE", "COUNT", "EditError", "LIMITS", "LOG", "OPS", "RowErrors", "SAID", "SETTINGS", "actions", "changes",
+           "edit_form", "effective", "family_form", "finish", "next_turn_words", "page_form", "place_words", "plan_form", "plan_line",
+           "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_live"]

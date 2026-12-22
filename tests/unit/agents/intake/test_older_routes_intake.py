@@ -58,6 +58,7 @@ class _Repo:
         return None
 
     async def set_purpose(self, db, sid, v):
+        self.row.purpose = v
         self.calls.append(("purpose", v))
 
     async def set_dimensionality(self, db, sid, v):
@@ -65,6 +66,9 @@ class _Repo:
 
     async def set_input_kind(self, db, sid, v):
         self.calls.append(("input_kind", v))
+
+    async def set_intake_patches(self, db, sid, v):
+        self.calls.append(("intake_patches", v))
 
 
 @asynccontextmanager
@@ -92,7 +96,8 @@ def press(monkeypatch):
     monkeypatch.setattr(msg, "keep_asks_since_run", nothing)
 
     def go(row):
-        return asyncio.run(msg.arm_for_press(SID, "alice", session_repo=_Repo(row), db_factory=_db))
+        return asyncio.run(msg.arm_for_press(SID, "alice", session_repo=_Repo(row), db_factory=_db,
+                                             plan={"analysis": "fea"} if row.messages[0]["content"][0] != "w" else None))
     return go
 
 
@@ -122,16 +127,6 @@ def test_proceed_on_opus_s_part_never_dispatches_the_older_intake_s_submission(p
     assert row.intake_gate["selection"]["id"] == got["selection_id"] != "sel-old"
     ok, why = ap.verify(got, owner_id="alice", session_id=str(SID), selection=row.intake_gate["selection"])
     assert ok, why
-
-
-def test_opus_s_own_record_is_kept_at_the_press(press):
-    snap, sel = ap.create_for_engineer(owner_id="alice", session_id=str(SID), payload=ap.engineer_payload("fea"),
-                                       source_ref=STEP, revision="r1", proposal_msg_count=1)
-    row = _session(purpose="structural", dimensionality="3D", intake_gate={"approval": snap, "selection": sel},
-                   messages=[{"role": "user", "content": "FEA please"}])
-    why, held = press(row)
-    assert why == "" and row.intake_gate["selection"]["id"] == sel["id"]          # (not made again)
-    assert row.intake_gate["approval"]["selection_id"] == snap["selection_id"]
 
 
 # ------------------------------------------------------------------------------------------------ R4: set_unit
@@ -200,3 +195,13 @@ def test_a_2d_flow_case_never_ranks_a_3d_only_engine():
     assert flat is not None and flat.ranking
     assert all("2D" in get_spec(e).input_contract.dimensionalities for e in flat.ranking), flat.ranking
     assert set(flat.ranking) < set(both.ranking)
+
+
+def test_a_record_opus_s_part_already_has_is_made_again_from_the_pressed_card(press):
+    snap, sel = ap.create_for_engineer(owner_id="alice", session_id=str(SID), payload=ap.engineer_payload(
+        {"analysis": "external_cfd"}), source_ref=STEP, revision="r1", proposal_msg_count=1)
+    row = _session(purpose="external_cfd", dimensionality="3D", intake_gate={"approval": snap, "selection": sel},
+                   messages=[{"role": "user", "content": "FEA please"}])
+    why, _held = press(row)
+    assert why == "" and row.intake_gate["approval"]["payload"]["purpose"] == row.purpose == "structural"
+    assert row.intake_gate["selection"]["id"] != sel["id"]

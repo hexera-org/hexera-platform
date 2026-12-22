@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from meshpipeline.application.card_form_edit import edit_result
+from meshpipeline.application.card_form_edit import _without_live, edit_result, with_live
 from meshpipeline.application.card_rules import BUSY, NONE, OK, OLD, STARTING, WAITING, WITHDRAWN
 
 #: the saved-changes log, beside the card record
@@ -30,12 +30,15 @@ def log_record(changes: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def save_step(row: dict[str, Any] | None, card_id: Any, revision: Any, ops: Any, *, log: dict[str, Any] | None,
-              now: Any, change_id: str) -> dict[str, Any]:
+              now: Any, change_id: str, live: list[dict[str, Any]] | None = None, part: dict[str, Any] | None = None,
+              holds: dict[str, Any] | None = None) -> dict[str, Any]:
     """THE USER SAVED THE CARD, on the revision they saw: {"got": NONE / OLD / BUSY, "row": the card as it stands,
     "why": ""}, {"got": "refused", "row", "why": the plain reason - a string, or the rows' list}, or {"got": OK, "new":
     the card to write, "change": the Save, "log": the log record to write}. `log`: the log's record as read (or None),
     read as the log (log_of) only once the Save is taken, `now`: the clock, `change_id`: the change's own 12 hex
-    digits."""
+    digits. `live`: the rows drawn beside the plan's own (application/card_part.live_rows); the part's are kept on its
+    record, so only what was changed is logged of them here, and the new revision holds the part as it is now (`holds`:
+    card_part.part_of). `part`: the part's own size (card_form_edit.edit_form)."""
     if row is None or row.get("state") == WITHDRAWN:
         return {"got": NONE, "row": None, "why": ""}
     if str(row.get("id")) != str(card_id) or int(row.get("revision") or 0) != int(revision or 0):
@@ -44,15 +47,19 @@ def save_step(row: dict[str, Any] | None, card_id: Any, revision: Any, ops: Any,
         return {"got": BUSY, "row": row, "why": ""}
     if row.get("state") != WAITING:
         return {"got": OLD, "row": row, "why": ""}
-    got = edit_result(row.get("form") or {}, ops, kind=str(row.get("kind")))
+    got = edit_result(with_live(row.get("form") or {}, live or []), ops, kind=str(row.get("kind")), part=part)
     if "refused" in got:
         return {"got": "refused", "row": row, "why": got["refused"]}
-    form, said, ops = got["form"], got["said"], got["ops"]
+    form, said, ops = _without_live(got["form"], live or []), got["said"], got["ops"]
+    up = str((((holds or row.get("part")) or {}).get("stage") or {}).get("up_axis") or "+z")
+    # (the ground lies under the body: which way is up goes with it)
+    ops = [{**op, "up": up} if op.get("key") == "ground" else op for op in ops]
     change = {"id": f"cs_{change_id}", "card_id": str(row["id"]), "kind": row.get("kind"),
               "from_revision": int(row.get("revision") or 1), "revision": int(row.get("revision") or 1) + 1,
               "title": str(row.get("title") or ""), "at": now, "ops": ops, "said": said}
     # (the record has not taken it yet: the next plan Opus's turn puts up is always written - card_rule.put_up)
-    new = {**row, "revision": change["revision"], "at": now, "form": form, "finger": f"saved:{change['id']}"}
+    new = {**row, "revision": change["revision"], "at": now, "form": form, "finger": f"saved:{change['id']}",
+           **({"part": holds} if holds else {})}
     return {"got": OK, "new": new, "change": change, "log": log_record([*log_of(log), change])}
 
 

@@ -102,7 +102,7 @@ def rooms(tris_mm: np.ndarray, wall_mm: float, floor: tuple | None = None, openi
     in_air = np.bincount(lab1[A0].ravel(), minlength=n1 + 1) > 0
     outer = set(b1.tolist())
     room_ids = [i for i in range(1, n1 + 1) if i not in outer and in_air[i] and sizes[i] >= ROOM_MIN_VOXELS]
-    out = {"h": h, "lo": lo, "rooms": len(room_ids), "opening_mm": round(2 * r * h, 3), "enclosed": None,
+    out = {"h": h, "lo": lo, "wall": S, "rooms": len(room_ids), "opening_mm": round(2 * r * h, 3), "enclosed": None,
            "volume_mm3": 0.0}
     if not room_ids:
         return out
@@ -112,6 +112,27 @@ def rooms(tris_mm: np.ndarray, wall_mm: float, floor: tuple | None = None, openi
     E = A0 & grow_room & ~grow_out
     out.update(enclosed=E, volume_mm3=round(float(E.sum()) * h ** 3, 1))
     return out
+
+
+def _sides(a: np.ndarray, b: np.ndarray, room: np.ndarray, sure: np.ndarray) -> np.ndarray:
+    """THE CELLS ALONG A ROOM'S WALL GO WITH THE ROOM (mesh hunt, 22 Dec: a tube closed off by its two bolts lost the air
+    in its middle and kept the thin cells on its wall, 28,000 mm2 of cut faces a few millimetres off the wall counted as
+    wall): a cell in a voxel the wall passes through is on no side by its voxel (a thin wall has air on both), so it
+    takes the side it is nearest to through the cells' own faces a[i]-b[i]; between the two, the outside keeps it.
+    `room`: the cells in a room by their voxel; `sure`: the cells whose voxel says. Returns the room's cells."""
+    side = np.where(sure, np.where(room, 2, 1), 0).astype(np.int8)
+    while True:
+        moved = False
+        now = side.copy()
+        for k in (2, 1):                           # (the outside written last: a cell both reach stays)
+            for p, q in ((a, b), (b, a)):
+                to = q[(side[p] == k) & (side[q] == 0)]
+                if len(to):
+                    now[to] = k
+                    moved = True
+        if not moved:
+            return now == 2
+        side = now
 
 
 def leave_out(ws: Path, spec: dict, *, foam: Callable, bashrc: str, deadline: float,
@@ -147,6 +168,8 @@ def leave_out(ws: Path, spec: dict, *, foam: Callable, bashrc: str, deadline: fl
     ok = ((ijk >= 0) & (ijk < np.array(E.shape))).all(axis=1)
     out = np.zeros(len(c), bool)
     out[ok] = E[ijk[ok, 0], ijk[ok, 1], ijk[ok, 2]]
+    sure = np.ones(len(c), bool)
+    sure[ok] = ~got["wall"][ijk[ok, 0], ijk[ok, 1], ijk[ok, 2]]
     if not out.any():
         rec["seconds"] = round(time.monotonic() - t0, 1)
         return rec
@@ -154,6 +177,10 @@ def leave_out(ws: Path, spec: dict, *, foam: Callable, bashrc: str, deadline: fl
     # otherwise stand alone)
     own, nei, nc = m["owner"], m["neighbour"], int(m["n_cells"])
     a_, b_ = own[:len(nei)], nei
+    if out.any() and not sure.all():
+        was = int(out.sum())
+        out = _sides(a_, b_, out, sure)
+        rec["cells_along_its_wall"] = int(out.sum()) - was
     both = ~out[a_] & ~out[b_]
     g = coo_matrix((np.ones(int(both.sum())), (a_[both], b_[both])), shape=(nc, nc))
     ncomp, lab = connected_components(g, directed=False)

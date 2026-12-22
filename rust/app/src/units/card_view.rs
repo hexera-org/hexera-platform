@@ -183,7 +183,14 @@ pub(super) async fn session_of(sid: uuid::Uuid) -> Result<Option<Session>, Strin
 }
 
 /// The upload (`engineer_chat.source_fields`) and the stage's stored choice (`shell_check._stored_choice`).
+/// Whether the ownership check is read here. Off while engineer-owner-rs catches up with main #650-#652 (the plan
+/// record's analysis now decides the route): every caller then hands its request to Python, which answers as main does.
+const OWNERS_READ_HERE: bool = false;
+
 pub(super) async fn owner_of(session: &Session, sid: &str) -> Result<Owner, String> {
+    if !OWNERS_READ_HERE {
+        return Err("the ownership check is Python's until engineer-owner-rs follows main #650-#652".into());
+    }
     let source = match session.source_id {
         None => None,
         Some(id) => {

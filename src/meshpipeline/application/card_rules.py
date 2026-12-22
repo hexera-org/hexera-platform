@@ -80,13 +80,14 @@ OK, AGAIN, OLD, BUSY, NONE = "ok", "again", "old", "busy", "none"
 LOCKED = "locked"
 
 
-def shown(row: dict[str, Any] | None, *, missing: str = "",
+def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "",
           suggest: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
     """The card as the page draws it (contracts/workspace.LiveCard). None when there is none to show. `suggest`: whether
     the part check's findings suggest repairing first, and why. Its form (when it has one) carries the revision its
     `saved` values are at: the card's."""
     if row is None or row.get("state") == WITHDRAWN:
         return None
+    from meshpipeline.application.card_form_edit import page_form
     approved = row.get("state") == APPROVED
     kept = repair_of(row)
     locked = REPAIR_LOCKED.get(str(row.get("kind")), "")
@@ -96,11 +97,12 @@ def shown(row: dict[str, Any] | None, *, missing: str = "",
     return {"id": str(row.get("id")), "revision": int(row.get("revision") or 1), "kind": row.get("kind"),
             "ref": row.get("ref"), "title": str(row.get("title") or title(str(row.get("kind")))),
             "rows": list(row.get("rows") or []), "state": APPROVED if approved else WAITING,
-            "can_approve": not approved and not missing, "missing": "" if approved else missing, "button": BUTTON,
+            "can_approve": not approved and not missing, "missing": "" if approved else missing,
+            **({"missing_row": missing_row} if missing_row and not approved else {}), "button": BUTTON,
             "started": {"job_id": (row.get("started") or {}).get("job_id"),
                         "study_id": (row.get("started") or {}).get("study_id")} if approved else None,
             "repair": repair,
-            **({"form": {**row["form"], "revision": int(row.get("revision") or 1)}} if row.get("form") else {})}
+            **({"form": {**page_form(row["form"]), "revision": int(row.get("revision") or 1)}} if row.get("form") else {})}
 
 
 def _form_said(form: dict[str, Any]) -> str:
@@ -180,13 +182,16 @@ def put_replaced(prev: dict[str, Any] | None, kind: str, ref: Any) -> list[dict[
 
 def put_row(prev: Any, kind: str, ref: Any, card_title: str, rows: list[list[str]], mark: str, *,
             turn: str = "", data: dict[str, Any] | None = None, form: dict[str, Any] | None = None,
-            repair: dict[str, Any] | None = None, what: str = "", now: float, new_id: str) -> dict[str, Any]:
-    """The card put_up keeps: the one that waits (or was taken back) at its next revision, else a new card (`new_id`)."""
+            repair: dict[str, Any] | None = None, what: str = "", now: float, new_id: str,
+            part: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The card put_up keeps: the one that waits (or was taken back) at its next revision, else a new card (`new_id`).
+    `part`: the part its plan is for, as this revision holds it (application/card_part.part_of)."""
     live = prev is not None and prev.get("state") in (WAITING, WITHDRAWN)
     return {"id": prev["id"] if live else new_id,
             "revision": int(prev.get("revision") or 1) + 1 if live else 1,
             "kind": kind, "ref": ref, "title": card_title, "rows": rows, "finger": mark, "state": WAITING, "at": now,
             "turn": turn, "data": dict(data or {}), "form": dict(form) if form else None,
+            "part": dict(part) if part else None,
             "repair": repair_of({"repair": repair}) if repair is not None else repair_of(prev if live else None),
             # (the last plan of Opus's that was on the card: the same plan still kept in its record is not a new one)
             "last_plan": what if kind == "plan" else (prev or {}).get("last_plan") or ""}
@@ -238,9 +243,28 @@ def again_row(row: dict[str, Any] | None, why: str, *, job_id: str = "", now: fl
             or repair_of(row)["choice"] != DIRECT \
             or (job_id and str((row.get("started") or {}).get("job_id") or "") != str(job_id)):
         return None
-    return {**{k: v for k, v in row.items() if k not in ("started", "approved_at", "pressed_at")}, "state": WAITING,
+    return {**{k: v for k, v in row.items() if k not in ("started", "approved_at", "pressed_at", "repair_next")},
+            "state": WAITING,
             "revision": int(row.get("revision") or 1) + 1, "at": now,
             "repair": {"choice": REPAIR, "why": str(why or ""), "by": "run"}}
+
+
+def hold_part_row(row: dict[str, Any] | None, card_id: Any, revision: Any, part: dict[str, Any]) -> dict[str, Any] | None:
+    """hold_part's rule on the card as read: the waiting card holding `part`, at its next revision - or at the same one
+    when it held none yet (a card from before the part was kept on it: nothing it showed changed). None when the card is
+    not the one read."""
+    if row is None or row.get("state") != WAITING or row.get("id") != card_id \
+            or int(row.get("revision") or 0) != int(revision):
+        return None
+    return {**row, "part": part, "revision": int(revision) + (1 if (row.get("part") or {}).get("analysis") else 0)}
+
+
+def over_row(row: dict[str, Any] | None, why: str) -> dict[str, Any] | None:
+    """repair_when_over's rule: the started card keeping the repair Opus sent the CAD to (fix_wall), carried out when its
+    run ends; None when the card in front is not a started one whose repair can be chosen."""
+    if row is None or row.get("state") != APPROVED or row.get("kind") in REPAIR_LOCKED:
+        return None
+    return {**row, "repair_next": str(why or "")}
 
 
 def claim_step(row: dict[str, Any] | None, card_id: Any, revision: Any, now: float) -> tuple[str, Any, bool]:
@@ -335,6 +359,6 @@ __all__ = ["AGAIN", "APPROVED", "ASKED", "BUSY", "BUTTON", "DIRECT", "DONE", "FA
            "LOCKED", "NOBODY_TYPED", "NONE", "NOT_TYPED", "OF_DELIVERED", "OK", "OLD", "PART_AGAIN", "PRESS_ONLY",
            "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "STARTING_S", "WAITING",
            "WITHDRAWN", "again_asked", "again_row", "as_front", "changed_push", "claim_step", "finger", "finger_of",
-           "gaps_fact", "put_refresh", "put_replaced", "put_row", "put_rows", "put_same", "repair_of", "repair_set",
+           "gaps_fact", "hold_part_row", "over_row", "put_refresh", "put_replaced", "put_row", "put_rows", "put_same", "repair_of", "repair_set",
            "replaced_push", "said_of", "said_refusal", "shown", "started_row", "title", "typed_out", "unstarted",
            "waits", "withdrawn"]

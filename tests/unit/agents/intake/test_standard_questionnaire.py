@@ -736,24 +736,6 @@ async def test_a_changed_analysis_is_the_one_the_new_plan_carries(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_a_change_of_analysis_after_the_stage_opens_the_stage_again(monkeypatch):
-    # clean-out rule 3: Opus reads the words and opens the part check again itself (its reopen_part_check)
-    from meshpipeline.engineer.ws_tools import study_lead as T
-    world = await _opus_world(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
-    opus = world.opus
-    opus.turn = lambda s, text: T.reopen_part_check(
-        s, {"said": text, "why": "the mesh is for CFD", "analysis": "internal_cfd"})
-    sent = await world.say("actually it is CFD, air flowing through it")
-    assert sent.reply_later and world.restaged == 0 and opus.said["opens"] is True
-    out = await opus.poll()
-    assert out["restage"] is True and world.restaged == 1 and world.model.calls == 0
-    # (R6/R19: no line of ours is put beside Opus's own reply - Opus says it opens again; nothing asked in chat)
-    assert "then" not in out and not any(m.get("content") == gh.HOLD_REPLY for m in world.session.messages)
-    assert not flow.latest_declaration(world.session.messages)     # the old confirmation is withdrawn
-    assert pm.reading_for(world.session.messages).route == pm.ROUTE_FLOW
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("script,open_step,buttons,plan", [
     # RENDER FIRST: an FEA part's plan follows its stage at once - no analysis question in between
     ([("say", SHELL), ("stage", SHELL_DECL)], PL, False, True),

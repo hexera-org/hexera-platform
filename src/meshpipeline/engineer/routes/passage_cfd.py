@@ -203,8 +203,8 @@ class PassageCfdJob(CfdJob):
         if stop := self.staging_stop(ws):
             return ("[The fluid inside the part could NOT be staged for the mesher the user asked for when this run "
                     "started, so no build can run until it is settled (every build says the same reason): "
-                    + json.dumps({"why": stop}) + ". Tell the user plainly what was found and what they can do; do "
-                    "not promise a mesh.]")
+                    + json.dumps({"why": stop}) + ". Settle it first: look_openings, test_openings, then fix_openings with "
+                    "what you see. What is not an opening's to fix, tell the user plainly; do not promise a mesh.]")
         rec_name = self._route_class().staged_record
         try:
             rec = json.loads((Path(ws) / rec_name).read_text(encoding="utf-8"))
@@ -217,7 +217,10 @@ class PassageCfdJob(CfdJob):
                 + json.dumps(keep, default=str)[:4000] + "]") if keep else ""
 
     def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
-        return self._route_class()(cad, k, base=ws, state=state, job_id=job_id)
+        route = self._route_class()(cad, k, base=ws, state=state, job_id=job_id)
+        # (the run's own state, with its file: what the engine stages again at corrected openings, engines/openings_set)
+        route.run_state = state
+        return route
 
     def deliver(self, ws: Path, mesh_path: Path, *, build, report: str, floor, delivered: str) -> None:
         from meshpipeline.engines.cfd_engineer import deliver_case

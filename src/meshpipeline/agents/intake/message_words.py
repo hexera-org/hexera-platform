@@ -50,26 +50,6 @@ def typed_purpose_answer(content: str, messages: list) -> bool:
         asked == q or asked.endswith("\n\n" + q) for q in pm.QUESTIONS.values())
 
 
-def declared_analysis(messages: list) -> str:
-    """The analysis the part was confirmed for (a purpose_map.SET_ANALYSES key), from the stage's own declaration."""
-    from meshpipeline.agents.intake import flow
-    from meshpipeline.application.geometry_confirmation import fea_declared
-    if fea_declared(messages):
-        return "fea"
-    said = flow.latest_declaration(messages)
-    return ("external_cfd" if "the fluid flows around it" in said else
-            "internal_cfd" if "the fluid flows through it" in said else "cfd")
-
-
-def route_said(messages: list) -> str:
-    """The route Opus's part is on before the plan step, as engineer_chat.early_route reads it (purpose_map.opus_route:
-    what Opus set with set_route / reopen_part_check wins): pm.ROUTE_FEA, pm.ROUTE_FLOW, or "" while nothing says."""
-    from meshpipeline.application import purpose_map as pm
-
-    route = pm.opus_route(messages)[1].route
-    return route if route in (pm.ROUTE_FEA, pm.ROUTE_FLOW) else ""
-
-
 def ours(content: str, messages: list) -> bool:
     """A turn the application wrote in the user's name (the stage's Proceed), or a click on a button we offered under
     our last message: never a requirement of the user's (contracts/user_notes.capture leaves both out too)."""
@@ -109,5 +89,5 @@ def asks_since_run(messages: list) -> list[tuple[int, dict]]:
     return out
 
 
-__all__ = ["asks_since_run", "declared_analysis", "fea_words", "ours", "plan_line", "route_said",
-           "typed_purpose_answer", "words_owed_an_answer"]
+__all__ = ["asks_since_run", "fea_words", "ours", "plan_line", "typed_purpose_answer",
+           "words_owed_an_answer"]

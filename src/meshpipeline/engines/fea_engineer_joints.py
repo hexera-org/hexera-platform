@@ -559,9 +559,29 @@ def pair_rows(pl: Plan) -> list[dict]:
     return rows
 
 
+def skin_of(mesh):
+    """The mesh with only the tetrahedra that stand on its surface (three corners or more there): joints are read on
+    the faces, and those inside are most of a large mesh."""
+    if getattr(mesh, "element_nodes", None) is not None or not mesh.faces:
+        return mesh
+    el, ids = np.asarray(mesh.elements, np.int64), np.asarray(mesh.node_ids, np.int64)
+    on = np.zeros(int(ids.max()) + 1, bool)
+    for rows in mesh.faces.values():
+        on[_tris(rows).ravel()] = True
+    sel = on[el[:, :4]].sum(axis=1) >= 3
+    held = np.zeros(len(on), bool)
+    held[el[sel].ravel()] = True
+    keep = held[ids]
+    tags = np.asarray(mesh.element_tags)
+    return dataclasses.replace(mesh, node_ids=ids[keep], xyz=np.asarray(mesh.xyz)[keep], elements=el[sel],
+                               element_volume=np.asarray(mesh.element_volume)[sel],
+                               element_tags=tags[sel] if len(tags) else tags)
+
+
 def facts(mesh, controls: list[dict] | None, *, mm_per_unit: float) -> dict:
     """What the engineer reads of an assembly's joints on a built mesh: the parts, every pair that meets and how it
     is joined, every joint as the files will write it, and the open-joint check (an open bonded pair is named)."""
+    mesh = skin_of(mesh)
     pl = plan(mesh, controls, mm_per_unit=mm_per_unit)
     rows = pair_rows(pl)
     out: dict[str, Any] = {"parts": len(pl.vols), "pairs": rows[:FACT_ROWS],

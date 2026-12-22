@@ -17,15 +17,16 @@ from meshpipeline.application import card_rules as CR
 RUN_GOING = "This part's mesh is still being made. Proceed opens when it ends."
 STUDY_GOING = "The study “{name}” is still building. Proceed opens when it ends."
 OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
+#: its turn failed: the card is older than what the user last said, so it starts nothing
+OPUS_MISSED = "Opus did not get to your last message, so the card doesn't have it. Send it again."
 #: why a Save was not taken, in plain words
 SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
 SAVE_ROWS = "Some values can't work. They are said on their rows."
-#: flow through a part before the plan step (only ever on Opus's part: engineer_chat.early_through): the run needs the
-#: inlet and the outlet, which Opus sets from the chat (its set_stage_openings) - the page's flow panel takes nothing there
-OPENINGS_FIRST = ("The inlet and outlet are not set yet: tell Opus in the chat which openings they are. "
-                  "Proceed opens when they are set.")
-#: the kept routes: the unit box on the part's check sets it
-UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
+#: a Save that changed the flow or the unit, when Opus could not be asked for the new plan
+NOT_REPLANNED = "It is saved, but Opus could not be asked for the new plan just now. Say anything in the chat to get it."
+PART_NOT_KEPT = "The part's settings could not be saved just now. Nothing changed. Save again."
+#: the kept routes: the chat sets it (the part has no unit box)
+UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). Tell Hexera in the chat which it is."
 #: on Opus's part there is no unit box to use: Opus sets the unit from the chat (its set_unit)
 UNIT_TO_OPUS = "The file's unit is not settled yet (mm, cm, m or inches): tell Opus in the chat which it is."
 #: why a press was refused, in plain words; the card as it is now goes with each
@@ -81,12 +82,23 @@ CHANGE_NOT_ASKED = ("Opus isn't answering right now, so the change you sent was 
 
 # ------------------------------------------------------------------- the card as it is, from what was read (card_press)
 def live_card(row: dict[str, Any] | None, extra: list[list[str]], missing: str = "",
-              hint: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
+              hint: tuple[bool, str] = (False, ""), live: list[dict[str, Any]] | None = None,
+              due: tuple[str, str] = ("", "")) -> dict[str, Any] | None:
     """THE PART'S LIVE CARD as the page draws it (card_press.current), from the card as read, the rows the user gave
-    (said_rows, a plan card's only), what it lacks and the part check's hint."""
+    (said_rows, a kept route's plan card's only), what it lacks and the part check's hint. `live`: the part's rows and
+    the flow's defaults beside the plan's own (card_part.live_rows, on Opus's plan card), and `due`: card_part.lacks of
+    the form with them - WHAT IS MISSING IS SET ON THE CARD ITSELF when it has the row for it (`missing_row`)."""
+    from meshpipeline.application.card_form_edit import with_live
+    from meshpipeline.application.card_part import SET_UNIT, UNIT
+    there = ""
     if row is not None and row.get("kind") == "plan":
         row = {**row, "rows": [*(row.get("rows") or []), *extra]}
-    return CR.shown(row, missing=missing, suggest=hint)
+        if live:
+            row["form"] = with_live(row["form"], live)
+            for lack, key, words in ((*due, missing), (UNIT_TO_OPUS, UNIT, SET_UNIT)):
+                if lack and missing == lack and any(r["key"] == key and r.get("editable") for r in live):
+                    missing, there = words, key
+    return CR.shown(row, missing=missing, missing_row=there, suggest=hint)
 
 
 def plan_step(a: dict[str, Any], row: dict[str, Any] | None, user_notes: Any, now: float) -> tuple[str, str]:
@@ -258,8 +270,8 @@ def saved_line(v: dict[str, Any]) -> str:
 
 
 __all__ = ["_is", "BUSY_WAIT_S", "CHANGE_NOT_ASKED", "CHANGE_PRESSED_KIND", "CHANGE_PRESSED_TEXT", "CHANGE_TO_OPUS",
-           "NOTES_WAIT_S", "NOT_STARTED", "NO_CARD", "OLD_CARD", "OPENINGS_FIRST", "OPUS_ANSWERING", "READING_FIRST",
-           "REPAIR_FIXED", "RUN_GOING", "SAVE_ROWS", "SAVE_WHILE_OPUS", "STILL_STARTING", "STUDY_GOING",
+           "NOTES_WAIT_S", "NOT_REPLANNED", "NOT_STARTED", "NO_CARD", "OLD_CARD", "OPUS_ANSWERING", "OPUS_MISSED",
+           "PART_NOT_KEPT", "READING_FIRST", "REPAIR_FIXED", "RUN_GOING", "SAVE_ROWS", "SAVE_WHILE_OPUS", "STILL_STARTING", "STUDY_GOING",
            "UNIT_FIRST", "UNIT_TO_OPUS", "WAKE_WAIT_S", "answer_of", "asked_wait", "brief_rows", "busy_after",
            "failed_words", "family_line", "hint_of", "live_card", "not_saved", "not_started_why", "note_rows",
            "plan_started", "plan_step", "press_refusal", "reading_state", "reading_view", "repair_refusal",

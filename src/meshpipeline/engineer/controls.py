@@ -45,6 +45,31 @@ DOMAIN_SIDES = ("upstream", "downstream", "sides", "top", "bottom")
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
 
 
+def base_size(c: dict[str, Any]) -> bool:
+    """Whether a command is the base size: one size on the whole part."""
+    return c.get("op") == "size" and c.get("where") == ["all"]
+
+
+def _users(c: dict[str, Any]) -> bool:
+    """Whether the user gave this command's numbers, in words or on the card."""
+    return any(isinstance(s, dict) and s.get("from") in ("user", FROM_CARD) for s in (c.get("sources") or {}).values())
+
+
+def one_size(controls: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """A BASE SIZE AND AN ELEMENT COUNT SET THE SAME THING, so only one is in force, on every mesher: (the commands with
+    the other gone, the ones that went). The base size wins, unless the count is the user's and the size is not; when
+    the user gave both, the one they gave last."""
+    size = next((i for i in range(len(controls) - 1, -1, -1) if base_size(controls[i])), None)
+    count = next((i for i in range(len(controls) - 1, -1, -1) if controls[i].get("op") == "count_target"), None)
+    if size is None or count is None:
+        return controls, []
+    count_wins = _users(controls[count]) and (not _users(controls[size]) or count > size)
+
+    def out(c: dict[str, Any]) -> bool:
+        return base_size(c) if count_wins else c.get("op") == "count_target"
+    return [c for c in controls if not out(c)], [c for c in controls if out(c)]
+
+
 def cells_need_ok() -> int:
     """The count past which a count target needs the user's OK: the cells built without asking, read where it lives
     (settings/policy.CELL_BUILD_WITHOUT_ASKING), never copied (clean-out wave 3, end_to_end R11)."""
@@ -85,6 +110,13 @@ def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] 
             return "write the derivation out in one line (which measurement or words, and the arithmetic)"
         return ""
     return "a source is from user, from measured or from derived"
+
+
+def spot_modules() -> tuple[Any, ...]:
+    """The modules that fix a spot a build stopped at, one per mesher (each: OP, HOWS, problems, read)."""
+    from meshpipeline.engineer import foam_spot, spot
+    from meshpipeline.engineer.routes import hexcore_spot
+    return spot, hexcore_spot, foam_spot
 
 
 def _num(v: Any) -> float | None:
@@ -264,17 +296,22 @@ class Checker:
                 if n > ok and (c.get("sources") or {}).get("elements", {}).get("from") not in ("user", FROM_CARD):
                     add(f"{int(n):,} elements is above about {ok:,}: that needs the user's OK - ask them")
                 w.append("counts are approximate: the mesher scales every size together to get near it")
-        elif op == "time_allowance":
-            m = _num(c.get("minutes"))
-            if m is None or m <= 0:
-                add("minutes: the wrapped attempt's minutes, above 0")
-            else:
-                add(self.source(c, "minutes"))
         elif op == "optimise":
             if str(c.get("method") or "") not in OPTIMISE_METHODS:
                 add("method: one of " + ", ".join(OPTIMISE_METHODS))
             if c.get("passes") is not None and (_num(c.get("passes")) or 0) < 1:
                 add("passes: 1 or more")
+        elif op == "fix_spot":
+            # (one tool, a module per mesher: the engine in use is held to its own by engineer/session._t_fix_spot)
+            mods = [m for m in spot_modules() if c.get("how") in m.HOWS]
+            if not mods:
+                add("how: one of " + ", ".join(dict.fromkeys(h for m in spot_modules() for h in m.HOWS)))
+            else:
+                for said in min((m.problems(c) for m in mods), key=len):
+                    add(said)
+                for key in ("parts", "faces"):
+                    if c.get(key):
+                        add(self.places(c.get(key), key))
         elif op == "rework":
             if str(c.get("tool") or "") not in REWORK_TOOLS:
                 add("tool: one of " + ", ".join(REWORK_TOOLS))
@@ -285,6 +322,24 @@ class Checker:
                 add("where: faces [F12...], a box [x0,y0,z0,x1,y1,z1] mm, or a point [x,y,z] with radius_mm")
             elif w_.get("faces"):
                 add(self.places(list(w_["faces"]), "where.faces"))
+        elif op == "fix_wall":
+            from meshpipeline.engineer.cfd_wall import HOWS as WALL_HOWS
+            from meshpipeline.engines.bodyfit.wall_spot import MESHERS as WALL_MESHERS
+            how = c.get("how")
+            if how not in WALL_HOWS:
+                add("how: one of " + ", ".join(WALL_HOWS))
+            if how in ("remesh", "script"):
+                named = [str(f) for f in c.get("faces") or []]
+                if not named or any(f[:1] not in ("F", "W") or not f[1:].isdigit() for f in named):
+                    add("faces: the spot's own, W23 (its places' wall_face) or the part's F12")
+                elif part := [f for f in named if f.startswith("F")]:
+                    add(self.places(part, "faces"))
+            if how == "remesh" and not (_num(c.get("size_mm")) or 0) > 0 and c.get("mesher") not in WALL_MESHERS:
+                add("size_mm above 0, or mesher: one of " + ", ".join(WALL_MESHERS))
+            if how == "script" and not str(c.get("code") or "").strip():
+                add("code: the python to run")
+            if how in ("wrap", "repair") and not str(c.get("note") or "").strip():
+                add("why: the reason, told to the user")
         elif op == "script":
             if not str(c.get("code") or "").strip():
                 add("code: the python to run")

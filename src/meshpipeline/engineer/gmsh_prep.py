@@ -418,6 +418,11 @@ def keep_surface(gmsh, folder) -> None:
         print(f"stage surface: not kept ({type(exc).__name__}: {exc})")
 
 
+def from_triangles(gmsh) -> bool:
+    """Whether the part was read from triangles (its faces are the triangles read: STL, OBJ, a mesh file)."""
+    return any(gmsh.model.getType(2, t) == "Discrete surface" for _d, t in gmsh.model.getEntities(2))
+
+
 def surface_once(gmsh) -> None:
     """The surface mesh, made only when there is none. gmsh makes it again from nothing every time it is asked for the
     second dimension, so asking twice threw away what was done to it in between: the cusps closed, the nodes put back
@@ -430,10 +435,21 @@ def generate_volumes(gmsh) -> None:
     """gmsh's volume mesh, group by group (mesh_groups): a volume mesher that meshes every volume at once (HXT) or
     recovers every boundary together cannot take bodies that touch or overlap without sharing faces, so a body left as
     drawn is meshed on its own after the rest, and with mark_each every part is. Faces the parts share stay shared
-    (the surface mesh is made once, for all). One group: gmsh's own generate(3), as always."""
+    (the surface mesh is made once, for all).
+
+    ONLY THE VOLUMES ARE VISIBLE WHILE THEY ARE FILLED (22 Dec): gmsh makes the whole surface again before a volume when
+    any visible face does not carry its own "done" mark - and a surface put back from a build that stopped
+    (engineer/spot) carries none. A hidden face is used as it is. A group that fails is hung on the error (`parts`)."""
     groups = mesh_groups(gmsh)
-    if len(groups) < 2:
-        gmsh.model.mesh.generate(3)
+    # (a part read from triangles: the triangles it stands on look like a surface already made, and gmsh makes the real
+    # one on the way to the volume, so its faces stay visible)
+    whole = from_triangles(gmsh)
+    if whole and len(groups) < 2:
+        try:
+            gmsh.model.mesh.generate(3)
+        except Exception as exc:
+            exc.parts = [t for g in groups for t in g]  # type: ignore[attr-defined]
+            raise
         return
     surface_once(gmsh)
     only = gmsh.option.getNumber("Mesh.MeshOnlyVisible")
@@ -441,8 +457,13 @@ def generate_volumes(gmsh) -> None:
     try:
         for group in groups:
             gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
-            gmsh.model.setVisibility([(3, t) for t in group], 1, recursive=True)
-            gmsh.model.mesh.generate(3)
+            gmsh.model.setVisibility([(3, t) for t in group], 1, recursive=whole)
+            print("filling: " + " ".join(f"P{t}" for t in group), flush=True)   # (read by spot.from_log after a crash)
+            try:
+                gmsh.model.mesh.generate(3)
+            except Exception as exc:
+                exc.parts = list(group)  # type: ignore[attr-defined]
+                raise
     finally:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
         gmsh.option.setNumber("Mesh.MeshOnlyVisible", only)

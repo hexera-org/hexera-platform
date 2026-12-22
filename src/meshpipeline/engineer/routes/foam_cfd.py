@@ -12,12 +12,15 @@ import time
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import foam_spot
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 
 MODULE = "meshpipeline.engineer.routes.foam_cfd"
 #: the staged surface every OpenFOAM mesher reads (metres; agents/builder/attempt._stage_surface, bodyfit staging)
 SURFACE = "input.stl"
+#: Opus's fix at the spot a build failed at (engineer/spot, engineer/foam_spot)
+FIX = "fix_spot"
 
 
 def _rows(applied: list[dict[str, Any]], c: dict[str, Any], done: bool, note: str) -> None:
@@ -147,7 +150,7 @@ class FoamCfd(GmshCfd):
     def _stage(self, case: Path, job: dict[str, Any]) -> str:
         """The run's staged inputs into this build's case, with no reading of the user's words left in them (the
         engineer's commands only); '' when staged, else why not."""
-        from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only
+        from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only, flow_round
         base = Path(self.base) if self.base else None
         if base is not None and base.is_dir():
             for f in base.iterdir():
@@ -160,6 +163,7 @@ class FoamCfd(GmshCfd):
             from meshpipeline.cad.stl_io import write_stl_binary
             a = np.load(Path(job["scene"]).with_suffix(".npz"))
             write_stl_binary(case / SURFACE, a["X"][a["T"]] * 1e-3)
+        flow_round(case, self.state)
         commands_only(case, None)
         return ""
 
@@ -183,11 +187,23 @@ class FoamCfd(GmshCfd):
         got = get_engine(self.name).configure_mesh(
             case, geometry_file=SURFACE, strategy=strategy, wall_patch=wall,
             contract_patches=contract_patches(case), args={"domain_min": dmin, "domain_max": dmax},
-            cell_budget=int(polcfg.CELL_HARD_LIMIT), surface=surface)
+            cell_budget=int(strategy.pop("_cells", 0) or polcfg.CELL_HARD_LIMIT), surface=surface)
         return got, {"engine": self.name, "strategy": strategy, "wall": wall, "domain_min": dmin, "domain_max": dmax}
+
+    def fix(self, run_dir: Path, case: Path, controls: list[dict[str, Any]], got: dict[str, Any],
+            applied: list[dict[str, Any]], notes: list[str]) -> None:
+        """Opus's fixes at the spots a build before this one failed at, into the case just written. This mesher keeps no
+        stage to go on from: they are not made, said."""
+        for c in controls:
+            if c.get("op") == FIX:
+                _rows(applied, c, False, f"{self.makes.split(':')[0]} makes its mesh in one go: it has no stage to go on "
+                                         "from at one spot")
 
     def configured_rows(self, got: dict[str, Any], applied: list[dict[str, Any]]) -> None:
         """The applied rows brought to what the mesher's configure step wrote (none here: the commands stand)."""
+
+    def built_rows(self, ran: dict[str, Any], applied: list[dict[str, Any]]) -> None:
+        """The applied rows brought to what the mesher built, from its own log (none here)."""
 
     def _last_rows(self, controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> None:
         """The rows of the commands this mesher has no setting for (a local rework, the rest): not done, said."""
@@ -224,7 +240,9 @@ class FoamCfd(GmshCfd):
             # the staged inputs copied in after are files only (19 Dec lab: cfMesh stopped on no controlDict)
             from meshpipeline.engines.registry import get_spec
             get_spec(self.name).scaffold_workspace(case)
-            got, plan = self._configure(run_dir, case, job, controls, applied, notes)
+            got, plan = self._configure(run_dir, case, job, [c for c in controls if c.get("op") != FIX], applied, notes)
+            if isinstance(got, dict) and got.get("success"):
+                self.fix(run_dir, case, controls, got, applied, notes)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the {self.makes.split(':')[0]} case could not be written: {type(exc).__name__}: {exc}")
         if not isinstance(got, dict) or not got.get("success"):
@@ -235,7 +253,7 @@ class FoamCfd(GmshCfd):
                 notes.append(str(got[key]))
         # what the mesher's own plan decided by itself (wake, thin parts, budget raises and cuts), told with the build
         notes += [str(x) for x in got.get("told") or [] if str(x).strip()]
-        write_json(out / "plan.json", {**plan, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
+        write_json(out / "plan.json", {**plan, "controls": controls, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
         # RUN-9 / RUN-13: a big plan meshes on a bigger or faster machine, decided before it meshes and told with the
         # build (contracts/mesh_machine.route_build)
         from meshpipeline.contracts import mesh_machine as MM
@@ -251,11 +269,14 @@ class FoamCfd(GmshCfd):
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
         write_json(out / "native.json", {k: v for k, v in ran.items()
                                          if k in ("rc", "timed_out", "stalled", "log_tail", "layer_coverage",
-                                                  "per_patch_layers")})
+                                                  "per_patch_layers", "stage_note", "fault_stage", "stages_kept", "oversize")})
+        if ran.get("stage_words"):
+            notes.append(str(ran["stage_words"]))
         if int(ran.get("rc", 1)) != 0 or not (case / "constant" / "polyMesh" / "owner").exists():
             tail = str(ran.get("log_tail") or "")[-400:]
             return failed("the mesher stopped making progress, so it was stopped" if ran.get("stalled") else
                           f"{self.makes.split(':')[0]} made no mesh of this case: {tail}")
+        self.built_rows(ran, applied)
         write_json(out / "result.json", {"ok": False, "engine": self.name, "applied": applied, "notes": notes,
                                          "error": ""})
         write_json(out / "job.json", job)
@@ -284,10 +305,41 @@ class FoamCfd(GmshCfd):
         return PASS_BASE + n
 
 
+#: a stack built under this share of the height asked, on average over the wall, was not carried out as asked
+BUILT_SHARE = 0.8
+
+
+def _heights(c: dict[str, Any], n: int, own_growth: float) -> tuple[float, dict[str, float], float | None, str, str]:
+    """The layer heights one command asks snappyHexMesh for: (growth, the strategy's `first_layer_m` or `stack_m`, the
+    whole stack in metres (None: no height asked), the words, why it cannot all hold: '' when it can)."""
+    g = max(float(c.get("growth") or own_growth), 1.0)
+    first, total = (float(c[k]) * 1e-3 if c.get(k) else None for k in ("first_mm", "total_mm"))
+    if first is None and total is None:
+        return g, {}, None, "", ""
+
+    def stack(rate: float) -> float:
+        return float(first or 0.0) * sum(rate ** k for k in range(n))
+    clash = ""
+    if first is not None and total is not None:
+        if not c.get("growth") and n > 1 and total >= n * first:
+            lo, hi = 1.0, 2.0                             # the growth that makes both hold
+            while stack(hi) < total:
+                hi *= 2.0
+            for _ in range(60):
+                g = (lo + hi) / 2.0
+                lo, hi = (g, hi) if stack(g) < total else (lo, g)
+        elif abs(stack(g) - total) > 0.02 * total:
+            clash = (f"not all of it can hold: {n} layers from {_mm(first)} growing {g:g} are {_mm(stack(g))} in all, "
+                     f"not the {_mm(total)} asked; the first layer was kept")
+    if first is not None:
+        return g, {"first_layer_m": first}, stack(g), (f", the first {_mm(first)} high, {_mm(stack(g))} in all"), clash
+    return g, {"stack_m": float(total or 0.0)}, total, f", {_mm(float(total or 0.0))} in all", ""
+
+
 def _layer_rows(c: dict[str, Any], scene: dict[str, Any], applied: list[dict[str, Any]], words: str) -> None:
     whole = _whole_wall(c.get("where"), scene)
-    _rows(applied, c, True, words + ("" if whole else " (this mesher lays its layers on the whole wall, not on "
-                                                        "single faces)"))
+    _rows(applied, c, whole, words + ("" if whole else " (not as asked: this mesher lays its layers on the whole wall, "
+                                                         "not on single faces)"))
 
 
 def _faults(out: Path) -> int:
@@ -327,6 +379,102 @@ class SnappyCfd(FoamCfd):
     makes = "snappyHexMesh: hexahedra cut to the wall, polyhedra where cells are cut"
     #: set while a build is made again with the layer stage's cell check on (layer_faults)
     strict_again = False
+    #: the module that says and fixes the spots (engineer/session.fix_spot)
+    fixer: Any = foam_spot
+    #: a build that fails, or comes out with invalid cells, stops at its spot for Opus (engineer/foam_spot): the
+    #: engineer's session asks for it. Off, the build gets itself through (the layer stage's check, once)
+    spots = False
+    #: the layers command in force: (its row, the layers, the whole stack in metres or None), for built_rows
+    _asked_layers: tuple[dict[str, Any], int, float | None] | None = None
+    #: the wall size in force: (its row, metres), for configured_rows
+    _wall_asked: tuple[dict[str, Any], float] | None = None
+
+    def configured_rows(self, got, applied) -> None:
+        """A wall size the case was not written with (coarser than what seals the body, finer than the cells allowed
+        for) is said as not done, with the size written."""
+        from meshpipeline.engineer import foam_spot as FS
+        if self._wall_asked is None:
+            return
+        row, asked = self._wall_asked
+        wrote = (FS.wall_cell_mm(got) or 0.0) * 1e-3
+        if wrote > 0 and abs(math.log2(wrote / asked)) > 0.75:          # (a halving rounds by a half at most)
+            row["done"] = False
+            row["note"] = (f"wall cells of {_mm(wrote)} written, not the {_mm(asked)} asked: "
+                           + ("the body needs cells this fine to be closed" if wrote < asked else
+                              "finer ones do not fit the cells this case may have (a larger count_target lets them)"))
+
+    def _layers_asked(self, row: dict[str, Any], n: int, stack: float | None, clash: str) -> None:
+        if self._asked_layers is not None and self._asked_layers[0].get("id") != row.get("id"):
+            was = self._asked_layers[0]
+            was["done"], was["note"] = False, "not kept: the layers set after it are the ones built"
+        if clash:
+            row["done"], row["note"] = False, f"{clash}; {row['note']}"
+        self._asked_layers = (row, n, stack)
+
+    def built_rows(self, ran, applied) -> None:
+        """The layers row says what snappyHexMesh's own table says it built: a stack it did not build, or built well
+        under the height asked, is not said as done."""
+        if self._asked_layers is None:
+            return
+        row, n, stack = self._asked_layers
+        per = [p for p in (ran.get("per_patch_layers") or {}).values() if int(p.get("layers_target") or 0) == n]
+        faces = sum(int(p.get("faces") or 0) for p in per)
+        if not n or not any(r is row for r in applied):
+            return
+        if not faces:
+            row["done"], row["note"] = False, f"{row['note']}; none was built on the wall"
+            return
+        layers, high = (sum(float(p.get(k) or 0.0) * int(p["faces"]) for p in per) / faces
+                        for k in ("layers", "thickness_m"))
+        row["note"] += f"; built: {layers:.2f} layers and {_mm(high)} in all, on average over the wall"
+        if layers < BUILT_SHARE * n or (stack and high < BUILT_SHARE * stack):
+            row["done"], row["note"] = False, f"only partly built: {row['note']}"
+
+    def fix(self, run_dir, case, controls, got, applied, notes) -> None:
+        from meshpipeline.engineer import foam_spot as FS
+        FS.write(case, run_dir, controls, got, run_dir / "scene" / "scene.npz", applied, notes)
+
+    def _stopped(self, run_dir: Path, build_id: str, r: BuildResult) -> BuildResult:
+        """The spot this build failed at or left invalid cells at, told to Opus instead of a second try of ours."""
+        from meshpipeline.engineer import foam_spot as FS
+        out = run_dir / "builds" / build_id
+
+        def of(name: str) -> dict[str, Any]:
+            try:
+                return dict(json.loads((out / name).read_text(encoding="utf-8")))
+            except (OSError, ValueError, TypeError):
+                return {}
+        nat, plan, q = of("native.json"), of("plan.json"), of("case/mesh_quality.json")
+        scene = json.loads((run_dir / "scene" / "scene.json").read_text(encoding="utf-8"))
+        cell, points = FS.wall_cell_mm(plan.get("configured") or {}), []
+        stage, count = str(nat.get("fault_stage") or ""), 0
+        if r.ok:
+            fatal = [str(x) for x in q.get("fatal") or []]
+            if not fatal:
+                return r
+            points = [[float(v) * 1e3 for v in p[:3]] for p in q.get("fatal_points") or []]
+            count, kind = max(len(points), len(fatal)), stage or "layered"
+            why = (f"checkMesh found {', '.join(fatal)}" + (f" ({len(points)} cells or faces)" if points else "")
+                   + f"; they were made by {FS.WHY.get(kind, kind)}, the stage before had none")
+            if kind == "snapped":
+                why = why.replace(", the stage before had none", ", so they were there before any layer")
+        elif not nat or str(nat.get("stage_note") or "").startswith("split"):
+            kind, why = "fix" if FS.of(plan.get("controls") or [{"op": FIX}]) else "case", r.error
+        else:
+            kind = stage or "start"
+            big = dict(nat.get("oversize") or {})
+            why = f"snappyHexMesh stopped while {FS.WHY[kind]}: {r.error}" if kind in FS.WHY else r.error
+            if big:
+                kind = "too big"
+                why = (f"it was stopped at {int(big.get('cells') or 0):,} cells ({big.get('stage') or 'while meshing'}), "
+                       f"far over the {int(big.get('budget') or 0):,} it was planned for: coarser cells, or a larger "
+                       "count_target")
+        FS.say(out, why=why, kind=kind, scene=scene, scene_npz=run_dir / "scene" / "scene.npz", cell_mm=cell,
+               points_mm=points, count=count, stages=list(nat.get("stages_kept") or []))
+        r.ok, r.error = False, f"stopped at one spot: {why}"
+        res = of("result.json")
+        write_json(out / "result.json", {**res, "ok": False, "error": r.error})
+        return r
 
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
@@ -336,7 +484,15 @@ class SnappyCfd(FoamCfd):
         stage too it had none, layers 2.89 of 3 instead of 2.93). When a build with layers under the balanced bars ends
         with checkMesh faults, it is built once more with the strict bars - never the same settings twice - and the
         build with fewer faults is kept, said in one line."""
-        r = super().build(run_dir, build_id, controls, stall_s=stall_s)
+        from meshpipeline.engineer import foam_spot as FS
+        self._asked_layers = self._wall_asked = None
+        self.strict_again = any(c.get("how") == "layer_check" for c in FS.of(controls))
+        try:
+            r = super().build(run_dir, build_id, controls, stall_s=stall_s)
+        finally:
+            self.strict_again = False
+        if self.spots:
+            return self._stopped(run_dir, build_id, r)
         out = run_dir / "builds" / build_id
         why = layer_faults(out) if r.ok else ""
         if not why:
@@ -397,6 +553,7 @@ class SnappyCfd(FoamCfd):
                 _rows(applied, c, True, f"wall cells by surface level {lvl}: the background cell {_mm(base)} halved "
                                         f"{lvl} times is {_mm(base / 2 ** lvl)} (snappyHexMesh sizes in halvings; the "
                                         "built size is measured)")
+                self._wall_asked = (applied[-1], wall_m)
         for c in controls:
             if c.get("op") != "layers":
                 continue
@@ -404,19 +561,18 @@ class SnappyCfd(FoamCfd):
             s["n_layers"] = n
             words = f"{n} layers on the wall" if n else "no boundary layers"
             from meshpipeline.engines.snappy.snappy_runner import EXTERNAL_EXPANSION
-            g = max(float(c.get("growth") or EXTERNAL_EXPANSION), 1.0)
-            if n and c.get("growth"):
-                s["expansion_ratio"] = g          # snappyHexMesh's expansionRatio: the engineer's growth, as built
-                if not (c.get("first_mm") and wall_m):
-                    words += f", growing {g:g}"
-            if n and c.get("first_mm") and wall_m:
-                s["last_layer_rel"] = round(float(c["first_mm"]) * 1e-3 * g ** (n - 1) / wall_m, 4)
-                words += (f", the last {s['last_layer_rel']:g} of the wall cell (from a first layer of "
-                          f"{float(c['first_mm']):g} mm growing {g:g})")
-            elif n and c.get("first_mm"):
-                words += "; the first layer height is not set on this mesher without a wall size (its layers are " \
-                         "relative to the wall cell)"
+            s.pop("first_layer_m", None)
+            s.pop("stack_m", None)
+            clash, stack = "", None
+            if n:
+                g, high, stack, said, clash = _heights(c, n, EXTERNAL_EXPANSION)
+                s.update(high)
+                if c.get("growth") or high:
+                    s["expansion_ratio"] = g          # snappyHexMesh's expansionRatio: the engineer's growth, as built
+                    words += f", growing {g:.4g}"
+                words += said
             _layer_rows(c, scene, applied, words)
+            self._layers_asked(applied[-1], n, stack, clash)
         for c in controls:
             if c.get("op") == "quality_limits":
                 from meshpipeline.engines.snappy.snappy_runner import MAX_INTERNAL_SKEWNESS as _SKEW
@@ -468,6 +624,11 @@ class CfMeshCfd(FoamCfd):
                 self._wall_row = (applied[-1], cell)
         if features:
             s["features"] = features
+        count = next((c for c in reversed(controls) if c.get("op") == "count_target" and c.get("elements")), None)
+        if count is not None:
+            s["_cells"] = int(float(count["elements"]))
+            _rows(applied, count, True, f"cfMesh's plan is held to about {s['_cells']:,} cells (its own estimate; the "
+                                        "built count is measured)")
         for c in controls:
             if c.get("op") != "layers":
                 continue
@@ -477,9 +638,15 @@ class CfMeshCfd(FoamCfd):
             if n and c.get("growth"):
                 s["thickness_ratio"] = float(c["growth"])
                 words += f" growing {float(c['growth']):g}"
-            if n and c.get("first_mm"):
-                s["first_layer_thickness"] = float(c["first_mm"]) * 1e-3
-                words += f", first layer {float(c['first_mm']):g} mm"
+            first = c.get("first_mm")
+            if n and not first and c.get("total_mm"):         # (the height of all of them: the first one that makes it)
+                from meshpipeline.engineer.routes.hexcore import _stack
+                from meshpipeline.engines.cfmesh.cfmesh_runner import DEFAULT_LAYER_GROWTH
+                first = _stack({**c, "growth": c.get("growth") or DEFAULT_LAYER_GROWTH}, {})[2] * 1e3
+                words += f", {float(c['total_mm']):g} mm in all"
+            if n and first:
+                s["first_layer_thickness"] = float(first) * 1e-3
+                words += f", first layer {float(first):.3g} mm"
             _layer_rows(c, scene, applied, words)
         for c in controls:
             if c.get("op") != "quality_limits":
@@ -711,15 +878,18 @@ class SnappyInside(_Inside, SnappyCfd):
             n = int(c.get("count") if c.get("count") is not None else R.INTERNAL_LAYERS)
             s["n_layers"] = max(0, n)
             words = f"{n} layers on the whole wetted wall" if n else "no boundary layers"
-            if n and c.get("growth"):
-                s["expansion"] = max(float(c["growth"]), 1.0)
-                words += f", growing {s['expansion']:g}"
-            if n and c.get("first_mm"):
-                g = float(s["expansion"])
-                s["last_layer_rel"] = round(float(c["first_mm"]) * 1e-3 * g ** (n - 1) / wall_m, 4)
-                words += (f", the last {s['last_layer_rel']:g} of the wall cell (from a first layer of "
-                          f"{float(c['first_mm']):g} mm)")
+            s.pop("first_layer_m", None)
+            s.pop("stack_m", None)
+            clash, stack = "", None
+            if n:
+                g, high, stack, said, clash = _heights(c, n, R.INTERNAL_EXPANSION)
+                s.update(high)
+                if c.get("growth") or high:
+                    s["expansion"] = g
+                    words += f", growing {g:.4g}"
+                words += said
             _rows(applied, c, True, words)
+            self._layers_asked(applied[-1], n, stack, clash)
         for c in controls:
             if c.get("op") == "quality_limits":
                 from meshpipeline.engines.snappy.snappy_runner import MAX_INTERNAL_SKEWNESS as _SKEW
@@ -750,7 +920,8 @@ class SnappyInside(_Inside, SnappyCfd):
             base_cell=planned * 2 ** level, surface_level=level, feature_level=level + 1,
             n_layers=int(strategy["n_layers"]), last_layer_rel=float(strategy["last_layer_rel"]),
             max_cells=int(strategy["max_cells"]), quality=str(strategy["quality"]), port_sizes=sizes,
-            thin_regions=list(strategy.get("boxes") or []), expansion_ratio=float(strategy["expansion"]))
+            thin_regions=list(strategy.get("boxes") or []), expansion_ratio=float(strategy["expansion"]),
+            first_layer_m=strategy.get("first_layer_m"), stack_m=strategy.get("stack_m"))
         return {"success": True, **summary}
 
 
@@ -775,10 +946,6 @@ class CfMeshInside(_Inside, CfMeshCfd):
             if c.get("op") == "layers" and not _whole_wall(c.get("where"), scene):
                 _rows(applied, c, False, "inside a part the layers grow on the whole wetted wall, not on chosen faces "
                                          "only: set them on the wall (count 0 for none)")
-            elif c.get("op") == "count_target" and c.get("elements"):
-                s["_cells"] = int(float(c["elements"]))
-                _rows(applied, c, True, f"cfMesh's plan is held to about {s['_cells']:,} cells (its own estimate; the "
-                                        "built count is measured)")
         return s
 
     def write_inside(self, case, rec, wall, srcs, strategy) -> dict[str, Any]:

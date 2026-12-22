@@ -431,8 +431,10 @@ class _Wall:
         heapq.heapify(heap)
         tried: set = set()
         ops = 0
+        if loop is not None:
+            loop.begin("Cleaning up the wall's thin triangles", "left", len(heap))
         while heap and ops < max_ops and time.monotonic() < deadline and not self.full():
-            if loop is not None and loop.tick():
+            if loop is not None and (loop.tick() or loop.round_and_round(len(heap))):
                 break                      # WATCH-1: stuck (never a clock) - the wall is judged as it is
             _qf, f = heapq.heappop(heap)
             if not self.alive[f]:
@@ -478,8 +480,11 @@ class _Wall:
         heapq.heapify(heap)
         ops = 0
         seen: set = set()
+        if loop is not None:
+            loop.begin("Taking out the wall's needlessly small edges", "left", min(len(heap), max_ops))
         while heap and ops < max_ops and time.monotonic() < deadline and not self.full():
-            if loop is not None and loop.tick():
+            if loop is not None and (loop.tick() or loop.round_and_round(
+                    min(len(heap), max_ops - ops), min(len(heap), max_ops - ops))):
                 break                      # WATCH-1: stuck (never a clock) - the wall is judged as it is
             _r, u, v = heapq.heappop(heap)
             if len(self.vf[u] & self.vf[v]) != 2:
@@ -648,6 +653,8 @@ def gate(V: np.ndarray, F: np.ndarray, *, tol: float, target: np.ndarray | None 
         rec["folds"] = frec
     if loop is not None:
         loop.done()
+        if loop.rounds:
+            rec["no_progress"] = loop.rounds
         if loop.verdict is not None:
             rec["watch"] = loop.facts(then="so the wall was judged as it was")
             rec["stopped"] = rec["watch"]

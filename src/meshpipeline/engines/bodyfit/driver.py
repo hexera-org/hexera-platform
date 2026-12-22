@@ -266,12 +266,9 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
             **_box_fields(state.get("intake_patches") or [], ground),
             # LAD-cfd-30: whether the run may wrap the file when it is not one clean closed solid
             "wrap": {"allowed": may_wrap(state), **({"reason": wrap_reason} if wrap_reason else {}),
-                     # LAD-cfd-30: the wrap stage keeps to the setting's cap (BODYFIT_WRAPPED_ATTEMPT_MAX_S) unless the
-                     # engineer set its own time allowance (hexcore.plan_overrides "time_allowance": attempt_lifted)
                      "attempt_max_s": int(polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S),
                      # a bare round past the cells a job builds without asking never replaces a sound round
-                     "cell_ceiling": int(polcfg.CELL_BUILD_WITHOUT_ASKING),
-                     "attempt_lifted": ""}}
+                     "cell_ceiling": int(polcfg.CELL_BUILD_WITHOUT_ASKING)}}
     (ws / "geom_box.json").write_text(json.dumps({"domain_min": list(dmin), "domain_max": list(dmax)}))
     _review_stl(ws, tris, names["wall_name"], names["far_name"], dmin, dmax, ground)
     return P.write_spec(ws, plan)

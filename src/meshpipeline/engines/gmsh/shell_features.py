@@ -78,6 +78,15 @@ def _tangent(gmsh, c: int, at_end: bool) -> np.ndarray:
     return d / n if n > 0 else d
 
 
+def _direction_at(gmsh, c: int, p) -> np.ndarray:
+    """Curve c's own direction (dX/dt) at the point of it nearest p. The parameter is read back from that point:
+    getClosestPoint gives a curve's parameter as unset memory in gmsh 4.15 (6e-310 for 0.5), which read as the
+    curve's start - on a curved edge, a frame turned by as much as the edge turns."""
+    on, _unset = gmsh.model.getClosestPoint(1, int(c), [float(x) for x in p])
+    at = gmsh.model.getParametrization(1, int(c), list(on))
+    return np.asarray(gmsh.model.getDerivative(1, int(c), list(at)), dtype=float)[:3]
+
+
 def _loop(gmsh, t: int) -> list[int] | None:
     """The face's boundary as ONE closed loop of signed curves (each curve once: no seam), chained end to end from
     the model's own boundary (read only: the OCC kernel's curve loops are not asked - asking them left a beaded
@@ -1293,8 +1302,7 @@ def _cut_one(gmsh, t, cl, rim, loops, j, outer, h, low, high, tag_of, done_c, no
         # (SHMESH-179: square to the nearest edge's own line at its foot, not to the nearest sample of it - the lines
         # across a strip then run square across it)
         try:
-            _on, par_ = gmsh.model.getClosestPoint(1, int(owner[0]), allP[k0].tolist())
-            tg = np.asarray(gmsh.model.getDerivative(1, int(owner[0]), list(par_)), dtype=float)[:3]
+            tg = _direction_at(gmsh, int(owner[0]), allP[k0])
             tg = tg - float(tg @ _n) * _n
             if float(np.linalg.norm(tg)) > 1e-12:
                 Eq_t = np.cross(tg / float(np.linalg.norm(tg)), _n)

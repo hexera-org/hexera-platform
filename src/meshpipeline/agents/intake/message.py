@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import enum
+import json
 import time
 import uuid
 from collections.abc import Mapping, Sequence
@@ -19,7 +20,6 @@ from meshpipeline.agents.intake.message_runs import (  # noqa: F401 - the old na
     previous_run_state,
     typed_at_plan_of,
 )
-from meshpipeline.agents.intake.message_runs import intake_submission as _intake_submission
 from meshpipeline.agents.intake.message_runs import marked_runs as _marked_runs
 from meshpipeline.agents.intake.message_runs import while_running_line as _while_running_line
 from meshpipeline.agents.intake.message_words import (  # noqa: F401 - the old names stay importable here
@@ -27,10 +27,8 @@ from meshpipeline.agents.intake.message_words import (  # noqa: F401 - the old n
     fea_words,
     typed_purpose_answer,
 )
-from meshpipeline.agents.intake.message_words import declared_analysis as _declared_analysis
 from meshpipeline.agents.intake.message_words import ours as _ours
 from meshpipeline.agents.intake.message_words import plan_line as _plan_line
-from meshpipeline.agents.intake.message_words import route_said as _route_said
 from meshpipeline.agents.intake.message_words import words_owed_an_answer as _words_owed_an_answer
 from meshpipeline.agents.intake.plan_talk import PRESS_PROCEED
 from meshpipeline.application.chat_history import (  # noqa: F401 - moved there; every caller reads them here
@@ -732,26 +730,24 @@ async def _settle_route_change(inbound: InboundMessage, db, *, locked, messages:
 
 
 async def _restage(inbound: InboundMessage, db, *, locked, messages: list, session_repo, gate: dict,
-                   why: str, analysis: str = "", say: bool = True) -> str | None:
+                   why: str) -> str | None:
     """THE STAGE OPENS AGAIN on the part the check already read: the confirmation and its naming withdrawn and the
     naming queued again (application/geometry_hold.reopen_stage, queue_naming), the stage's declarations and openings
     taken off the session, the plan withdrawn (`why`; its request text too, so no reload draws its card), and the stage
-    line stored as the reply. `analysis` (purpose_map.SET_ANALYSES): the analysis Opus read in the user's words, kept
-    on their message, so the route is that one whatever the words. Returns that reply; None when the naming could not
-    be queued (nothing else changed). `say` False (Opus's own reopen_part_check, clean-out R6/R19): no line of ours
-    goes into Opus's conversation - Opus says it opens again in its own reply - and "" is returned."""
+    line stored as the reply. Returns that reply; None when the naming could not be queued (nothing
+    else changed). On a part no Opus path owns only: on Opus's another analysis is its set_route, and nothing opens."""
     from meshpipeline.application import geometry_hold as gh
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_declaration import is_declaration
 
-    kept = pm.with_analysis([m for m in messages if not is_declaration(m)], analysis)
+    kept = [m for m in messages if not is_declaration(m)]
     interpretation = await gh.interpretation_payload(db, locked, inbound.owner_id, inbound.organization_id)
     gh.reopen_stage(str(inbound.session_id))
     if not gh.queue_naming(str(inbound.session_id), inbound.owner_id,
-                           gh.purpose_from(kept, opus=not say), interpretation):
+                           gh.purpose_from(kept), interpretation):
         return None
-    await session_repo.set_messages(db, inbound.session_id, pm.with_analysis(
-        [m for m in (getattr(locked, "messages", None) or []) if not is_declaration(m)], analysis))
+    await session_repo.set_messages(db, inbound.session_id, [
+        m for m in (getattr(locked, "messages", None) or []) if not is_declaration(m)])
     await session_repo.set_intake_patches(db, inbound.session_id, [])
     if gate.get("approval"):
         approval = gate.get("approval")
@@ -761,8 +757,6 @@ async def _restage(inbound: InboundMessage, db, *, locked, messages: list, sessi
         await session_repo.set_intake_gate(db, inbound.session_id, gate)
     if getattr(locked, "request_txt", None):
         await session_repo.set_request_txt(db, inbound.session_id, "")
-    if not say:
-        return ""
     _reading = pm.reading_for(kept)
     reply = gh.hold_reply(False, "", _reading, solid=pm.solid_fea(_reading, kept))
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
@@ -771,76 +765,38 @@ async def _restage(inbound: InboundMessage, db, *, locked, messages: list, sessi
 
 #: what opening the part check again came to: it is open again, it was open already, or it could not be opened
 PART_REOPENED, PART_OPEN, PART_NOT_REOPENED = "reopened", "open", "failed"
-#: said when Opus read another analysis in the user's words and the part check could not be opened again for it (a
-#: plain notice in no one's voice, with the way on that needs no typed words: re-audit 4 intake R1, wave 5 decision 1)
-REOPEN_FAILED = ("The part check could not be opened again here, so what the mesh is for cannot be changed on this "
-                 "part. The upload box is below the chat: uploading the part again starts a new part check.")
 #: said when Opus asked to run a part check that did not finish again and its step could not be queued
 CHECK_NOT_RERUN = ("The part check could not be run again just now. The upload box is below the chat: uploading the "
                    "part again starts a new part check.")
-async def reopen_part_check(session_id, owner_id: str, *, said: str, analysis: str = "", why: str = "",
-                            organization_id: str = "", session_repo, db_factory) -> tuple[str, str]:
-    """OPUS OPENED THE PART CHECK AGAIN (its reopen_part_check: code found `said` in the user's message): on another
-    analysis (`analysis`, FEA to CFD or back) or on the same one to mark the openings again ("" - the confirmed
-    analysis stands), or - a part check that did not finish - its step run again (Opus read that the user wants it
-    checked again: no word list decides that on Opus's part, clean-out R5/R10). The same restage as the word rules'
-    (_restage), under the session's lock, with no line of ours kept in Opus's conversation (R6/R19: Opus says it in
-    its reply). (PART_REOPENED, ""); (PART_OPEN, "") when the check is open already; (PART_NOT_REOPENED, our line with
-    the way on), with nothing changed, when no check can show the part again."""
-    from meshpipeline.agents.intake import flow
+async def reopen_part_check(session_id, owner_id: str, *, said: str, organization_id: str = "", session_repo,
+                            db_factory) -> tuple[str, str]:
+    """A PART CHECK THAT DID NOT FINISH RUNS AGAIN because Opus read that the user wants it (its reopen_part_check: code
+    found `said` in the user's message; no word list decides that on Opus's part, clean-out R5/R10), under the
+    session's lock, with no line of ours kept in Opus's conversation (R6/R19: Opus says it in its reply).
+    (PART_REOPENED, ""); (PART_OPEN, "") when the check did not fail; (PART_NOT_REOPENED, our line with the way on), with
+    nothing changed."""
     from meshpipeline.application import geometry_hold as gh
-    from meshpipeline.application.geometry_confirmation import thermal_declared
 
     async with db_factory() as db:
         locked = await session_repo.get_for_update(db, session_id)
         if locked is None or str(locked.owner_id) != str(owner_id):
-            return PART_NOT_REOPENED, REOPEN_FAILED
+            return PART_NOT_REOPENED, CHECK_NOT_RERUN
         if getattr(locked, "job_id", None):
             return PART_NOT_REOPENED, _while_running_line()
-        messages = list(getattr(locked, "messages", None) or [])
-        if await asyncio.to_thread(gh.hold_applies, str(session_id)) == "failed":
-            step = await asyncio.to_thread(gh.retry_step_now, str(session_id))
-            org = organization_id or str(getattr(locked, "organization_id", "") or "")
-            if step is None or not await gh.run_check_again(db, locked, str(session_id), str(owner_id), org, step,
-                                                            auto=False):
-                return PART_NOT_REOPENED, CHECK_NOT_RERUN
-            await db.commit()
-            import logging
-            logging.getLogger(__name__).info("intake message: Opus ran the part check again (%s) on the user's words "
-                                             "%r - session=%s", step, str(said or "")[:120], session_id)
-            return PART_REOPENED, ""
-        if not flow.latest_declaration(messages):
+        if await asyncio.to_thread(gh.hold_applies, str(session_id)) != "failed":
             return PART_OPEN, ""
-        was = _declared_analysis(messages)
-        to = analysis or was
-        if to == "cfd" and was != "fea":
-            to = was                        # (still CFD, through or around not said again: as it was confirmed)
-        line = REOPEN_FAILED if to != was else REMARK_NO_STAGE
-        if thermal_declared(messages) or not gh.stage_can_reopen(str(session_id)):
-            return PART_NOT_REOPENED, line
-        inbound = InboundMessage(session_id=session_id, owner_id=str(owner_id), content=str(said or ""),
-                                 organization_id=organization_id)
-        reply = await _restage(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
-                               gate=dict(getattr(locked, "intake_gate", None) or {}),
-                               why=why or "the part check was opened again", analysis=to, say=False)
-        if reply is None:
-            return PART_NOT_REOPENED, line
-        try:
-            await db.commit()
-        except Exception:
-            gh.withdraw_naming(str(session_id))          # (queued for a change that does not exist)
-            raise
+        step = await asyncio.to_thread(gh.retry_step_now, str(session_id))
+        org = organization_id or str(getattr(locked, "organization_id", "") or "")
+        if step is None or not await gh.run_check_again(db, locked, str(session_id), str(owner_id), org, step,
+                                                        auto=False):
+            return PART_NOT_REOPENED, CHECK_NOT_RERUN
+        await db.commit()
     import logging
-    logging.getLogger(__name__).info("intake message: Opus opened the part check again on the user's words %r "
-                                     "(%s -> %s) - session=%s", str(said or "")[:120], was, to, session_id)
-    return PART_REOPENED, reply
+    logging.getLogger(__name__).info("intake message: Opus ran the part check again (%s) on the user's words %r - "
+                                     "session=%s", step, str(said or "")[:120], session_id)
+    return PART_REOPENED, ""
 
 
-#: said when Opus's reopen_part_check to mark the openings again finds no part check to show the part again from (a
-#: plain notice in no one's voice, wave 5 decision 1; the kept route's INT-tmp46 click is gone - nothing offers it)
-REMARK_NO_STAGE = ("This part cannot be shown again here, so its openings cannot be marked again on it. The upload box "
-                   "is below the chat: uploading the part again starts a new part check, where the openings are "
-                   "marked on the picture.")
 
 
 async def _settle_stated_flow(inbound: InboundMessage, db, *, messages: list,
@@ -901,9 +857,9 @@ def _stated_flow(session_id: str, content: str, messages: list) -> dict | None:
 async def _opus_early(inbound: InboundMessage, db, *, locked, messages: list,
                       logger) -> MessageOutcome:
     """OPUS'S PART BEFORE THE PLAN STEP (clean-out, 19 Dec: Opus governs every step). No word rule acts and nothing is
-    said here: the unit is Opus's set_unit, the other analysis or the openings again its reopen_part_check, the flow
-    conditions its look_y_plus / set_layers / set_flow, the flow through or around its set_stage_flow
-    (engineer/ws_tools/stage_flow), a part check that did not finish run again its reopen_part_check, and what the mesh
+    said here: the unit is Opus's set_unit, what the part is meshed for its set_route (another analysis, through or
+    around it: any time but during a run), the openings its set_stage_openings, the flow conditions its look_y_plus /
+    set_layers / set_flow, a part check that did not finish run again its reopen_part_check, and what the mesh
     is for its early turn asks (engineer_chat.UNSAID_LINE). Only the bookkeeping no Opus tool does runs, silently: the
     part check's naming queued once the route and the unit allow it, and a check whose worker went away run again by
     itself, once. No word of the message is read here (clean-out D1/R5, 20 Dec). The chat then hands Opus the message
@@ -914,6 +870,16 @@ async def _opus_early(inbound: InboundMessage, db, *, locked, messages: list,
     logger.info("intake message: Opus's part before the plan step - bookkeeping only (naming %s) - session=%s",
                 "queued" if queued else "not queued", sid)
     return MessageOutcome(status=MessageStatus.opus_reads, queued_naming=queued)
+
+
+def _route_said(session) -> str:
+    """The route Opus's part is on (engineer_chat.route_read: what is set for it): pm.ROUTE_FEA, pm.ROUTE_FLOW, or ""
+    while nothing says."""
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import purpose_map as pm
+
+    route = EC.route_read(session)[1].route
+    return route if route in (pm.ROUTE_FEA, pm.ROUTE_FLOW) else ""
 
 
 async def _part_check_bookkeeping(db, locked, *, owner_id: str, organization_id: str, messages: list,
@@ -935,7 +901,7 @@ async def _part_check_bookkeeping(db, locked, *, owner_id: str, organization_id:
         if step is not None:
             await gh.run_check_again(db, locked, sid, owner_id, organization_id, step, auto=True)
         return False
-    route = _route_said(messages)
+    route = _route_said(locked)
     if not route:
         return False
     if not unit_known and uc.needs_confirmation(locked) and not (route == pm.ROUTE_FEA or _stage_settles_unit(sid)):
@@ -1429,12 +1395,14 @@ async def under_session_lock(session_id, do, *, session_repo, db_factory) -> Any
 
 
 async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "", session_repo, db_factory,
-                        job_repo=None) -> tuple[str, Any]:
+                        job_repo=None, plan: dict | None = None) -> tuple[str, Any]:
     """THE PLAN CARD'S PROCEED WAS PRESSED (application/card_press): under the session's lock the ended run is let go,
     what was asked since the last run is kept for this one, and the plan is armed afresh by the press itself (a new
     id and expiry, the press's time recorded on it) - the approval authority then verifies and dispatches it. The press
     is no words of the user's: nothing is written as their turn (lead decision 1, wave 8: no fake "Proceed" user
-    message; the card records the press). ("", the session), or (the plain reason, None) with nothing changed."""
+    message; the card records the press). `plan` (Opus's part: application/card_part.run_of): what the pressed revision
+    of the card gives the run - the approval is made afresh from it, never from an earlier one. ("", the session), or
+    (the plain reason, None) with nothing changed."""
     import logging
     log = logging.getLogger(__name__)
     async with db_factory() as db:
@@ -1448,15 +1416,10 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
             return "This part's mesh is still being made. Proceed opens when it ends.", None
         from meshpipeline.application import engineer_chat as EC
         owns = await asyncio.to_thread(EC.owns, locked)
-        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED) \
-                or (owns and _intake_submission(approval)):
-            # A PLAN OPUS MADE BEFORE THE INTAKE'S PLAN STEP (18 Dec): the record is made now, from its route. So is
-            # the record of a part that became Opus's on the turn the older intake submitted its plan (Opus said "not
-            # mine", then the stage settled a solid): its request, engine and parameters are the older intake's, and
-            # Proceed on Opus's card never dispatches them (clean-out intake R5, 20 Dec)
-            approval = await _engineer_approval(db, locked, str(owner_id), gate, session_repo=session_repo)
-            if approval is None:
-                return NO_PLAN_AT_PRESS, None
+        if owns:
+            approval = await _engineer_approval(db, locked, str(owner_id), gate, plan or {}, session_repo=session_repo)
+        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED):
+            return NO_PLAN_AT_PRESS, None
         if run is not None and getattr(locked, "job_id", None):
             await session_repo.release_job(db, session_id)
         inbound = InboundMessage(session_id=session_id, owner_id=str(owner_id), content="",
@@ -1488,35 +1451,21 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         return "", await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
 
 
-async def _engineer_approval(db, locked, owner_id: str, gate: dict, *, session_repo) -> dict | None:
-    """THE APPROVAL RECORD OF A PLAN OPUS MADE BEFORE THE INTAKE'S PLAN STEP (18 Dec): made at the press, under its lock,
-    for the route Opus set (an FEA solid, or flow round or through a body) - or, at the plan step, the route the
-    session is on (an older intake's submission on a part that became Opus's, intake R5) - with the confirmed engine
-    selection beside it in `gate`; the session's purpose and dimensionality are written as the intake writes them.
-    None when the session is not on such a route or its file is not there (the press then says there is no plan)."""
+async def _engineer_approval(db, locked, owner_id: str, gate: dict, run: dict, *, session_repo) -> dict | None:
+    """THE APPROVAL RECORD OF OPUS'S PLAN: made at the press, under its lock, from what the pressed card gives the run
+    (`run`), with the confirmed engine selection beside it in `gate`. What the run's staging reads of the part is written
+    with it - the session's purpose, dimensionality, input kind and openings, and the part check's confirmation file -
+    by this press alone: nothing decides from them. None when its file is not there (the press then says there is no
+    plan)."""
     import asyncio
     import logging
 
-    from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application.geometry_materializer import source_ref_for_session
-    route = await asyncio.to_thread(EC.early_route, locked)
-    through = route == EC.EARLY_CFD and EC.early_through(locked)
-    if route is None and await asyncio.to_thread(EC.applies, locked):
-        cfd = await asyncio.to_thread(EC.cfd_path, locked)
-        route = EC.EARLY_CFD if cfd else EC.EARLY_FEA
-        from meshpipeline.engines import cfd_engineer as CE
-        through = cfd and CE.internal_flow({"purpose": getattr(locked, "purpose", None) or ""})
-    if route not in (EC.EARLY_FEA, EC.EARLY_CFD):
-        return None
-    source_ref = await source_ref_for_session(db, locked, owner_id)
+    source_ref = await source_ref_for_session(db, locked, owner_id) if run.get("analysis") else None
     if source_ref is None:
         return None
     ref = getattr(locked, "geometry_source", None)
-    if through and not EC.through_confirmed(locked):
-        return None             # (the card says so first: card_press.OPENINGS_FIRST)
-    payload = ap.engineer_payload(route, domain=str(getattr(ref, "original_filename", "") or ""),
-                                  patches=list(getattr(locked, "intake_patches", None) or []), through=through,
-                                  input_kind=str(getattr(locked, "input_kind", "") or ""))
+    payload = ap.engineer_payload(run, domain=str(getattr(ref, "original_filename", "") or ""))
     users = sum(1 for m in getattr(locked, "messages", None) or [] if isinstance(m, dict) and m.get("role") == "user")
     snap, sel = ap.create_for_engineer(owner_id=owner_id, session_id=str(locked.id), payload=payload,
                                        source_ref=source_ref, revision=str(gate.get("revision") or "engineer"),
@@ -1525,8 +1474,15 @@ async def _engineer_approval(db, locked, owner_id: str, gate: dict, *, session_r
     await session_repo.set_purpose(db, locked.id, payload["purpose"])
     await session_repo.set_dimensionality(db, locked.id, payload["dimensionality"])
     await session_repo.set_input_kind(db, locked.id, payload["input_kind"])
-    logging.getLogger(__name__).info("intake message: the plan Opus made before the plan step gets its approval record "
-                                     "now (%s) - session=%s", route, locked.id)
+    await session_repo.set_intake_patches(db, locked.id, payload["patches"])
+    from meshpipeline.application.geometry_check import keep_confirmation
+    await asyncio.to_thread(keep_confirmation, str(locked.id), {
+        **(run.get("record") or {}), "owner_id": owner_id,
+        "source_id": str(getattr(locked, "geometry_source_id", "") or "")})
+    # (what the pressed card gave the run, in one line: a run is checked against its card from the log)
+    logging.getLogger(__name__).info("intake message: the run is made from the card - session=%s %s", locked.id, json.dumps(
+        {k: payload.get(k) for k in ("purpose", "input_kind", "patches", "flow_axis", "reference_length_m",
+                                     "requested_extents") if payload.get(k)}, default=str, sort_keys=True))
     return snap
 
 
@@ -1820,30 +1776,36 @@ def _reply_of(result: dict) -> str:
     return _extract_reply(result)
 
 
-async def keep_route_set(session_id, row: dict, *, session_repo, db_factory) -> tuple[list, list] | None:
-    """THE ROUTE OPUS SET (its set_route request `row`, engineer/ws_tools/route_set) kept on the user's own message
-    (purpose_map.with_route_set), under the session's row lock, and a 2D case's dimensionality on the part: (the
-    conversation before, after). None when the part check was confirmed meanwhile (a change of analysis is then reopen_part_check's) or the session is gone."""
-    from meshpipeline.agents.intake import flow
+async def keep_route_set(session_id, row: dict, *, session_repo, db_factory) -> bool:
+    """WHAT ONLY THE DATABASE'S SIDE CAN DO FOR A ROUTE OPUS OR THE CARD SET (`row`: engineer/ws_tools/route_set's note; the
+    route itself is on the plan's record already), under the session's row lock. A part Opus handed over (`opus` False)
+    is marked so on the user's own message (purpose_map.with_route_set), a 2D case with its dimensionality, where the
+    older routes read them. A part it meshes: a 2D hand-off of its own is taken back, and a part check that waited for
+    the route is queued. False when the session is gone."""
     from meshpipeline.application import purpose_map as pm
     async with db_factory() as db:
         locked = await session_repo.get_for_update(db, session_id)
+        if locked is None:
+            return False
         messages = list(getattr(locked, "messages", None) or [])
-        if locked is None or flow.latest_declaration(messages):
-            return None
-        dim = str(row.get("dimensionality") or "")
-        kept = pm.with_route_set(messages, str(row.get("analysis") or ""), opus=bool(row.get("opus", True)),
-                                 dimensionality=dim)
-        await session_repo.set_messages(db, session_id, kept)
-        if dim.upper() == pm.TWO_D:
-            # A 2D CASE OPUS HANDED OVER (wave 4 decision 4): recorded on the part, as the kept 2D route reads it
-            await session_repo.set_dimensionality(db, session_id, pm.TWO_D)
-        elif str(getattr(locked, "dimensionality", "") or "").upper() == pm.TWO_D and any(
-                isinstance(m, dict) and m.get(pm.DIMENSIONALITY_SET) == pm.TWO_D for m in messages):
-            # (Opus set another route over its own 2D hand-off: the 2D it recorded goes with it)
-            await session_repo.set_dimensionality(db, session_id, "")
+        if not row.get("opus", True):
+            dim = str(row.get("dimensionality") or "")
+            await session_repo.set_messages(db, session_id, pm.with_route_set(
+                messages, str(row.get("analysis") or ""), opus=False, dimensionality=dim))
+            if dim.upper() == pm.TWO_D:
+                # A 2D CASE OPUS HANDED OVER (wave 4 decision 4): recorded on the part, as the kept 2D route reads it
+                await session_repo.set_dimensionality(db, session_id, pm.TWO_D)
+        else:
+            if str(getattr(locked, "dimensionality", "") or "").upper() == pm.TWO_D and any(
+                    isinstance(m, dict) and m.get(pm.DIMENSIONALITY_SET) == pm.TWO_D for m in messages):
+                # (Opus set another route over its own 2D hand-off: the 2D it recorded goes with it)
+                await session_repo.set_dimensionality(db, session_id, "")
+            if not getattr(locked, "job_id", None):
+                await _part_check_bookkeeping(db, locked, owner_id=str(locked.owner_id),
+                                              organization_id=str(getattr(locked, "organization_id", "") or ""),
+                                              messages=messages)
         await db.commit()
-    return messages, kept
+    return True
 
 
 __all__ = ["STILL_RUNNING_REPLY", "InboundMessage",

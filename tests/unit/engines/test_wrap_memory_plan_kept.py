@@ -32,7 +32,7 @@ def _once_out_of_memory(calls: list):
 def test_a_memory_stop_of_the_wrap_stage_is_recorded_with_its_numbers(tmp_path):
     calls: list = []
 
-    def stage(ws, name, *, timeout, threads, extra=()):
+    def stage(ws, name, *, threads, timeout=None, extra=()):
         calls.append(name)
         raise _memory_stop()
     record: dict = {}
