@@ -1,0 +1,333 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/executor_case.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "executor-case-rs",
+  "exports": [
+    {
+      "name": "same_submission",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "category_of",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 37,
+      "params": [
+        {
+          "name": "tool",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "said_after_stage",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "conversation",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_line",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "conversation",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fea_part_kind",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 141,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stage_part_kind",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 166,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "declared_case",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "kind_said_by_user",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 213,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "declared_case",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "quote",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "said_after",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "authorization_signature_of",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 235,
+      "params": [
+        {
+          "name": "selection",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "pending",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "approval",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "current_purpose_data",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 275,
+      "params": [
+        {
+          "name": "declared_case",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "conversation",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_texts",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fea_path_data",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 281,
+      "params": [
+        {
+          "name": "declared_case",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "conversation",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_texts",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "case_now_data",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 287,
+      "params": [
+        {
+          "name": "declared_case",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "conversation",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_texts",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "analysis_changed_since_naming_data",
+      "file": "src/meshpipeline/agents/intake/executor_case.py",
+      "line": 293,
+      "params": [
+        {
+          "name": "declared_case",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "conversation",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_texts",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

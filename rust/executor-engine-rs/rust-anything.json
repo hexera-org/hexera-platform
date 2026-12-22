@@ -1,0 +1,122 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/executor_engine.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "executor-engine-rs",
+  "exports": [
+    {
+      "name": "cannot_mesh",
+      "file": "src/meshpipeline/agents/intake/executor_engine.py",
+      "line": 11,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "case",
+          "ts_type": "tuple | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "form",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unable_note",
+      "file": "src/meshpipeline/agents/intake/executor_engine.py",
+      "line": 20,
+      "params": [
+        {
+          "name": "eng",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engines",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "case",
+          "ts_type": "tuple",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "form",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "declared_case",
+          "ts_type": "tuple | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_param_words",
+      "file": "src/meshpipeline/agents/intake/executor_engine.py",
+      "line": 97,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalize_declared_patches_data",
+      "file": "src/meshpipeline/agents/intake/executor_engine.py",
+      "line": 134,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
