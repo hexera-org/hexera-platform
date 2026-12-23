@@ -1,0 +1,110 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/step_times.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "step-times-rs",
+  "exports": [
+    {
+      "name": "rows_of",
+      "file": "src/meshpipeline/engines/step_times.py",
+      "line": 36,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "summary",
+      "file": "src/meshpipeline/engines/step_times.py",
+      "line": 49,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "end_at",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ended",
+      "file": "src/meshpipeline/engines/step_times.py",
+      "line": 87,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "table_rows",
+      "file": "src/meshpipeline/engines/step_times.py",
+      "line": 93,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[][]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_duration",
+      "file": "src/meshpipeline/engines/step_times.py",
+      "line": 111,
+      "params": [
+        {
+          "name": "seconds",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

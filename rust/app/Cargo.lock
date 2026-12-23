@@ -1353,6 +1353,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "followup-card-rs"
+version = "0.1.0"
+dependencies = [
+ "card-rules-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1533,6 +1546,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "goog4-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "hex",
+ "hmac-sha256",
+ "mimalloc",
+ "percent-encoding",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+]
+
+[[package]]
 name = "ground-plane-rs"
 version = "0.1.0"
 dependencies = [
@@ -1610,6 +1639,12 @@ checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
 dependencies = [
  "digest",
 ]
+
+[[package]]
+name = "hmac-sha256"
+version = "1.1.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85cee263a262c89b17538eb1e14bda909041bd04697952806b2e5511afa42fc6"
 
 [[package]]
 name = "home"
@@ -3072,14 +3107,17 @@ dependencies = [
  "final-result-rs",
  "flate2",
  "flow-rs",
+ "followup-card-rs",
  "futures-util",
  "geometry-units-rs",
  "getrandom 0.3.4",
+ "goog4-rs",
  "held-payload-rs",
  "hmac",
  "hyper",
  "hyper-util",
  "intake-formats-rs",
+ "md-5",
  "mesh-report-rs",
  "message-runs-rs",
  "model-inference",
@@ -3112,6 +3150,7 @@ dependencies = [
  "signoff-report-rs",
  "spread-records-rs",
  "sqlx",
+ "step-times-rs",
  "study-pool-rs",
  "subtle",
  "tenant-scope-rs",
@@ -3728,6 +3767,20 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "step-times-rs"
+version = "0.1.0"
+dependencies = [
+ "brief-rows-rs",
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]

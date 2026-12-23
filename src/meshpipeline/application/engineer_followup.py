@@ -27,6 +27,20 @@ from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
+# (the older card's pure part - the messages left, the card they go on, the line said - is application/followup_card.py)
+from meshpipeline.application.followup_card import (  # noqa: F401 - imported back for callers
+    CHANGING,
+    HANDED_OVER,
+    NO_MESH,
+    PRESS,
+    STOPPED,
+    _typed,
+    card_of,
+    ended_line,
+    left_of,
+    quoted,
+)
+
 logger = logging.getLogger(__name__)
 
 #: THE TURN NOBODY TYPED at a run's end, on Opus's part: its kind (chat_extras.mark_unasked) and its words. The messages
@@ -42,30 +56,6 @@ ENDED_OTHER = "it delivered no mesh"
 #: when Opus could not be asked, even twice: said to the user, plainly (the messages stay in the record)
 OPUS_NOT_ASKED = ("Opus isn't answering right now, so it has not read what you sent while the run was building. Your "
                   "message is kept: Opus reads it with your next message.")
-
-# ---- the older card, on a route with no Opus path (a shell, a thermal model): the messages as they were sent
-#: what the user reads when their message waits on the card (their words follow, then PRESS)
-HANDED_OVER = "Here's the mesh. The change you sent while it was building is on the card: "
-#: ... when the run delivered no mesh
-NO_MESH = "This run did not deliver a mesh. The change you sent while it was building is on the card, to build it with: "
-#: ... when the run was stopped
-STOPPED = "The run was stopped, so the change you sent while it was building was not made. It is on the card: "
-#: ... and how it starts
-PRESS = " Press Proceed to start it."
-#: what is said once that Proceed was pressed (their words follow)
-CHANGING = "Now making the change you sent: "
-
-
-def _typed(n: dict[str, Any]) -> str:
-    """A message's own words as the user typed them: "" for one nobody typed (engineer/record.TOLD: the app's text,
-    never quoted back to the user as theirs, nor made a note in their name)."""
-    from meshpipeline.engineer.record import typed_words
-    return typed_words(n).strip()
-
-
-def quoted(notes: list[dict[str, Any]]) -> str:
-    return "; ".join(f"“{_typed(n)}”" for n in notes if _typed(n))
-
 
 @asynccontextmanager
 async def _own_db():
@@ -146,11 +136,7 @@ def _on_the_card(session_id: str, job_id: str, notes: list[dict[str, Any]], deli
     """ON A ROUTE WITH NO OPUS PATH ONLY: these messages are what the part's card says now - one change run of the same
     part, started by its Proceed."""
     from meshpipeline.application import card_rule as CR
-    CR.put_up(session_id, "change", job_id,
-              CR.title("change", "the delivered mesh" if delivered else "the last run, again"),
-              rows=[["Change", _typed(n)] for n in notes if _typed(n)],
-              what=CR.finger([n.get("id") for n in notes]),
-              data={"of_job": job_id, "notes": [{"id": n.get("id"), "words": n.get("words")} for n in notes]})
+    CR.put_up(session_id, **card_of(job_id, notes, delivered))
 
 
 def _asked_key(session_id: str, job_id: str) -> str:
@@ -239,8 +225,7 @@ async def after_run(job_id: str, *, db_factory: Callable[[], Any] | None = None,
                 return {}
             delivered = status == JobStatus.succeeded.value
             await asyncio.to_thread(REC.mark_run_over, sid, str(job_id), store=store)
-            left = [n for n in await asyncio.to_thread(REC.leftovers, sid, store=store)
-                    if n.get("about") != "question" and str(n.get("words") or "").strip()]
+            left = left_of(await asyncio.to_thread(REC.leftovers, sid, store=store))
             mine = [n for n in left
                     if await asyncio.to_thread(REC.claim_midrun, sid, str(n.get("id")), str(job_id),
                                                delivered=delivered, store=store)]
@@ -278,8 +263,7 @@ async def after_run(job_id: str, *, db_factory: Callable[[], Any] | None = None,
             ours = [n for n in left if n in mine or str(((await asyncio.to_thread(
                 REC.claimer, sid, str(n.get("id")), store=store)) or {}).get("by") or "") == str(job_id)]
             await asyncio.to_thread(_on_the_card, sid, str(job_id), ours, delivered)
-            line = (STOPPED if status == JobStatus.cancelled.value else HANDED_OVER if delivered else NO_MESH) \
-                + quoted(mine) + "." + PRESS
+            line = ended_line(status == JobStatus.cancelled.value, delivered, mine)
             await keep(db, sid, str(job.owner_id), line, {"followup_of": str(job_id), "followup": ids})
             return {"said": line, "card": True}
     except Exception:  # noqa: BLE001 - the messages stay in the record: the next run takes them in

@@ -3,10 +3,16 @@
 //! declared quality - each the newest file of its name anywhere under the folder (`rglob`, by `st_mtime`), read as
 //! `json.loads(path.read_text("utf-8"))` reads it, a file that cannot be read counting as none.
 //!
+//! A run with no step times kept but a step log has its times summed from the log as Python sums them
+//! (`fea_times.read`, then `step_times.ended`: rust/step-times-rs); a log that cannot be read as UTF-8, or one whose
+//! sums raise, leaves the record with the engineer's build file alone, as Python's `except` does.
+//!
 //! Python's alone (`read` answers None): a folder holding a symbolic link or anything but folders and plain files, a
 //! folder that cannot be listed, two newest files of one name with the same time (which one `max` keeps follows the
-//! listing order), a file whose JSON the model here does not hold (another encoding, nesting past its depth), and a run
-//! with no step times kept but a step log (`fea_times.read` and `summary` sum the log: not ported).
+//! listing order), a file whose JSON the model here does not hold (another encoding, nesting past its depth), and a step
+//! log with a line of more than `LOG_BRACKETS` brackets, with 64 steps or more one of whose times is no finite number
+//! (CPython sorts such a list by merging runs, which step-times-rs does not model), or whose sums hold an infinity or
+//! half of a surrogate pair (values the ledger's jsonb would not hold as written).
 
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -21,6 +27,9 @@ const ENGINEER_FILE: &str = "engineer_build.json";
 const TIMES_FILE: &str = "fea_times.json";
 const LOG_FILE: &str = "fea_stage_log.jsonl";
 const QUALITY_FILE: &str = "mesh_quality.json";
+/// The most brackets a line of a step log may hold here: far under where `json.loads` raises RecursionError, and where
+/// the reader step-times-rs uses (brief-rows-rs `loads`, which recurses) is safe.
+const LOG_BRACKETS: usize = 200;
 
 /// What the workspace holds for the ledger (`workspace_record`'s dict): each absent when the folder has none.
 #[derive(Default)]
@@ -101,6 +110,57 @@ fn read_json(path: Option<&Path>) -> Option<Option<Value>> {
     }
 }
 
+/// `ST.ended(FT.read(log.parent))`, `log` being the newest step log: the run's times (None for no line); Err(()) where
+/// Python raises (a log that is no UTF-8, sums that raise); the outer None where it is Python's (the module's head).
+fn log_times(log: &Path) -> Option<Result<Option<Value>, ()>> {
+    // `read_text(encoding="utf-8")`: an OSError reads as no line; a UnicodeDecodeError raises
+    let Ok(raw) = std::fs::read(log) else {
+        return Some(Ok(None));
+    };
+    let Ok(text) = String::from_utf8(raw) else {
+        return Some(Err(()));
+    };
+    // (a line's depth is at most the brackets it holds; `\n` splits no more than `splitlines`)
+    if text
+        .split('\n')
+        .any(|ln| ln.chars().filter(|c| matches!(c, '[' | '{')).count() > LOG_BRACKETS)
+    {
+        return None;
+    }
+    let rows = step_times_rs::port::rows_of(text).ok()?;
+    let steps: Vec<&Value> = rows
+        .iter()
+        .filter(|r| r.get("key").and_then(Value::as_str) != Some("detail"))
+        .collect();
+    if steps.len() >= 64
+        && steps.iter().any(|r| {
+            !r.get("at")
+                .and_then(Value::as_f64)
+                .is_some_and(f64::is_finite)
+        })
+    {
+        return None;
+    }
+    match step_times_rs::port::ended(Value::Array(rows)) {
+        Ok(Some(t)) if unwritten(&t) => None,
+        Ok(t) => Some(Ok(t)),
+        Err(_) => Some(Err(())),
+    }
+}
+
+/// Anywhere in `v`: a marker for a number JSON has no word for, or a text holding half of a surrogate pair.
+fn unwritten(v: &Value) -> bool {
+    match v {
+        Value::Array(items) => items.iter().any(unwritten),
+        Value::Object(m) => {
+            m.keys()
+                .any(|k| matches!(k.as_str(), "$num" | "$utf16" | "$codepoints"))
+                || m.values().any(unwritten)
+        }
+        _ => false,
+    }
+}
+
 /// A dict as the ports hand one over.
 fn is_dict(v: &Value) -> bool {
     match v.as_object() {
@@ -124,10 +184,16 @@ pub(super) fn read(ws: &Path) -> Option<Record> {
     {
         out.engineer = Some(eng);
     }
-    let times = read_json(newest(&all, TIMES_FILE)?.as_deref())?;
+    let mut times = read_json(newest(&all, TIMES_FILE)?.as_deref())?;
     // (`times is None` also for a file holding `null`): the step log summed instead
-    if times.as_ref().is_none_or(Value::is_null) && newest(&all, LOG_FILE)?.is_some() {
-        return None;
+    if times.as_ref().is_none_or(Value::is_null)
+        && let Some(log) = newest(&all, LOG_FILE)?
+    {
+        match log_times(&log)? {
+            Ok(summed) => times = summed,
+            // the `except` around the whole record: what was read before it stands, nothing after it is read
+            Err(()) => return Some(out),
+        }
     }
     // `[dict(s) for s in times["stages"] if isinstance(s, Mapping)]`
     let stages = times

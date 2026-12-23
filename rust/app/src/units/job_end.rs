@@ -14,8 +14,9 @@
 //! one, is one `cancel_workspace::read` reads (no links, no step log without step times, no two newest files at one
 //! time); its viewer payload, when it has one, is one `cancel_measures::decide` takes (JSON it reads or knows Python
 //! refuses; a grid past the cap only with the geometry service set); the part's check list is a list of dicts, or one
-//! that `dict(c)` raises on (then Hexera's defaults); and no message is left that the follow-up would claim (asking
-//! Opus or putting it on the card stays Python's). The follow-up then claims nothing: it writes the two marks.
+//! that `dict(c)` raises on (then Hexera's defaults); and the follow-up's messages are ones `cancel_followup.rs` takes
+//! up exactly (none left to claim; or, on a part with no engineer record, claimed and put on the card of a route with
+//! no Opus path, the line kept in the chat). Asking Opus about them (`engineer_chat.ask`) stays Python's.
 
 use std::io::Read;
 
@@ -30,6 +31,9 @@ use crate::units::version_service::py_eq;
 const SLOTS_READ: usize = 10_000;
 /// The most of a record's `session.json` read here (a larger one is Python's).
 const SESSION_BYTES: u64 = 64 * 1024 * 1024;
+/// `after_run`'s leftover messages: claimed, and put on the card of a route with no Opus path.
+#[path = "cancel_followup.rs"]
+mod followup;
 /// `measure_build`'s measures from the job's viewer payload.
 #[path = "cancel_measures.rs"]
 mod measures;
@@ -133,7 +137,10 @@ pub(super) async fn decide(
             Some(Own::Python) | None => return Ok(false),
         }
     }
-    claimable(sid).await.map(|any| !any)
+    // `after_run`'s leftover messages (cancel_followup.rs)
+    followup::plan(pool, job_id, sid)
+        .await
+        .map(|p| !matches!(p, followup::Plan::Python))
 }
 
 /// What `[dict(c) for c in row.checks or []]` (`apart_checks`) makes of a part's stored check list.
@@ -445,20 +452,28 @@ fn session_files(raw: &[u8]) -> Option<Vec<Vec<u8>>> {
 
 // ------------------------------------------------------------------------------------------- after the commit
 
+/// The job's row as `after_run` reads it: status, dispatch payload, owner, and the moment of the read.
+type JobAfter = (
+    String,
+    Option<String>,
+    String,
+    chrono::DateTime<chrono::Utc>,
+);
+
 /// `engineer_followup.after_run(job_id)` for a job `decide` took: the "over" mark, nothing claimed (none was left to
 /// claim), the "settled" mark. Never fails: a step that fails is logged, as Python logs it.
 pub(super) async fn after_run(pool: &sqlx::PgPool, job_id: uuid::Uuid) {
     let job = job_id.hyphenated().to_string();
     // `_job(db, job_id)`: the row as it stands after the commit
-    let row: Result<Option<(String, Option<String>)>, String> = sqlx::query_as(
-        "SELECT simulation_jobs.status::text, simulation_jobs.dispatch_payload::text FROM simulation_jobs \
-         WHERE simulation_jobs.id = $1",
+    let row: Result<Option<JobAfter>, String> = sqlx::query_as(
+        "SELECT simulation_jobs.status::text, simulation_jobs.dispatch_payload::text, simulation_jobs.owner_id, now() \
+         FROM simulation_jobs WHERE simulation_jobs.id = $1",
     )
     .bind(job_id)
     .fetch_optional(pool)
     .await
     .map_err(col);
-    let (status, payload) = match row {
+    let (status, payload, owner, began) = match row {
         Ok(Some(row)) => row,
         Ok(None) => return,
         Err(e) => {
@@ -483,17 +498,17 @@ pub(super) async fn after_run(pool: &sqlx::PgPool, job_id: uuid::Uuid) {
         Ok(key) => crate::storage::put_bytes(&key, body.clone(), "application/json").await,
         Err(e) => Err(e),
     };
-    if let Err(e) = over {
-        eprintln!("engineer followup: the messages sent during job {job} were not taken up ({e})");
-    }
-    // (`leftovers` and `claim_midrun`: none to claim, decided before the cancel was counted and again under the row
-    // lock. A message kept since then whose talk looked for this mark before it was written is the one Python's
-    // follow-up would have claimed here and Rust cannot: said loudly; it stays in the record for the next turn.)
-    if !matches!(claimable(&sid).await, Ok(false)) {
-        eprintln!(
-            "engineer followup: a message sent during job {job} may have arrived after the cancel was decided and was \
-             not taken up here - session={sid}"
-        );
+    match over {
+        // (inside the `try`: a mark that fails ends the follow-up there, nothing claimed)
+        Err(e) => {
+            eprintln!(
+                "engineer followup: the messages sent during job {job} were not taken up ({e})"
+            );
+        }
+        // `leftovers`, `claim_midrun` and what follows (cancel_followup.rs), read again as decided before the cancel
+        // was counted and under the row lock (what changed since is said loudly there); `began`: the moment Python's
+        // own transaction starts (its first read of the job), which its `updated_at = now()` writes
+        Ok(()) => followup::take_up(pool, job_id, &sid, &owner, began).await,
     }
     // `REC.mark_settled`, in the finally
     let settled = match mark("settled") {

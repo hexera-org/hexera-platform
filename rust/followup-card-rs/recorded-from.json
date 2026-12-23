@@ -1,0 +1,70 @@
+{
+  "unit": "src/meshpipeline/application/followup_card.py",
+  "files": 6,
+  "fingerprint": "fe8a81e3dd393fce",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/card_rules.py": "05a7777601552b1e69388cd7724825791a4e9fdc824b02a4819fa46c218c50a2",
+    "src/meshpipeline/application/followup_card.py": "b54e4210b27b1f8ca00d21a3d01755715b0141f9c335027e61c6a90d9e621b3f",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/record.py": "1ee44d0f7331599f2bd31390d392a692511caba4856efe581735b374262a5db1"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2108,
+  "cases_hash": "c8d5b6daac523d28",
+  "coverage": {
+    "lines": 24,
+    "reached": 24,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/followup_card.py",
+        "lines": 24,
+        "reached": 24,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 2108,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/card_rules.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/record.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/followup-card-rs",
+      "--messages",
+      "--inputs",
+      "rust/followup-card-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

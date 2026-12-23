@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/engines/step_times.py",
+  "files": 3,
+  "fingerprint": "b3ac0c5ac57756a9",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/step_times.py": "f4a6fd01c09daf0656631c2fb96eebf19cf47c105ad876ac4705f5f996ba9022"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2063,
+  "cases_hash": "327083c0260c351a",
+  "coverage": {
+    "lines": 85,
+    "reached": 85,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/step_times.py",
+        "lines": 85,
+        "reached": 85,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 2063,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/engines/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/step-times-rs",
+      "--messages",
+      "--inputs",
+      "rust/step-times-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -199,12 +199,12 @@ def workspace_record(workspace: str | Path | None) -> dict[str, Any]:
         if isinstance(eng, dict):
             out["engineer"] = eng
         from meshpipeline.engines import fea_times as FT
+        from meshpipeline.engines import step_times as ST
         times = _read_json(_newest(ws, FT.TIMES_FILE))
         if times is None:
             log = _newest(ws, FT.LOG_FILE)
             if log is not None:
-                rows = FT.read(log.parent)
-                times = FT.summary(rows, max([float(r.get("at") or 0) for r in rows] or [0])) if rows else None
+                times = ST.ended(FT.read(log.parent))
         if isinstance(times, Mapping) and isinstance(times.get("stages"), list):
             out["stages"] = [dict(s) for s in times["stages"] if isinstance(s, Mapping)]
         q = _read_json(_newest(ws, "mesh_quality.json"))

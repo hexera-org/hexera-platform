@@ -10,9 +10,12 @@
 #     two rows, a view past the light grid's 300,000 faces) with its light grid and spreads kept already or not (or
 #     kept spoiled), a workspace folder for the run or not (the engineer's build file, the step times, the mesh quality,
 #     in attempt folders of their own times, cut off, with a BOM, holding null, two of one name at one time, a step log
-#     with no times, a symbolic link), its card (an approved direct card this run started with Opus's repair ask or without,
+#     with no times - lines as the run writes them, cut, blank, with a BOM, other line breaks, times that are text or
+#     NaN, past 64 steps, too deep, not UTF-8 - a symbolic link), its card (an approved direct card this run started with Opus's repair ask or without,
 #     one waiting, another run's, cut off, none), its engineer record (notes taken or not, with words or blank, asked
-#     about or not; cut off; none) and mid-run slots, the claims already made on its messages (by this run or another);
+#     about or not; cut off; none) and mid-run slots (with an answer kept, with pictures), the claims already made on its
+#     messages (by this run or another), the conversation's row (an upload or none, purposes that make the part Opus's
+#     or a kept route's, another owner, earlier turns, messages that are no list) and a study of the part waiting or not;
 #   - the execution fence's mirror in Redis (the holder's fingerprint, another value, none), the stream's operation keys
 #     (the closing already announced or not), the repair review's parks (open, closed, several) and the outbox rows the
 #     run already has (none, one not yet announced with a payload in any shape, one announced, more than the four a
@@ -23,7 +26,8 @@
 # the run put back between the two: status and body must be the same bytes, and so must what each side leaves - the
 # job's row (times as set or not, changed or not), the parks, the outbox rows (the record's `finalized_at` aside), the
 # job's event log and keys in Redis (the closing's `ts` aside), the part's ledger rows (ids, `ended_at` and the build's
-# seconds aside: each side cancels at its own moment) and every object kept under the part in the store (the card,
+# seconds aside: each side cancels at its own moment), the conversation's messages, run and whether it was written, and
+# every object kept under the part in the store (the card,
 # the record, the slots, the claims and the run's over and settled marks; times and fresh keys aside) and under the
 # run's jobs/ folder (the light grid and the spreads, byte for byte, and their content types), and the
 # commands that reached Redis for the run: the fence revoke, the closing's emit, the card's push on the part's chat
@@ -48,10 +52,11 @@ done
 "$ROOT/rust/tools/db_reset.sh"
 rm -f "$FALLBACKS"
 cd "$ROOT"
-"$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/cn-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/cn-rust.log" 2>&1 & RS=$!
+# each server in a process group of its own (run_api.sh starts Python as a child): the trap ends the whole group
+setsid "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/cn-python.log" 2>&1 & PY=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" setsid "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/cn-rust.log" 2>&1 & RS=$!
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'kill -TERM -- -$PY -$RS 2>/dev/null || true; sleep 1; kill -KILL -- -$PY -$RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
 
 PYTHONPATH="$ROOT/src" "$ROOT/.venv/bin/python" -I - <<'EOF'
@@ -95,7 +100,9 @@ def payload():
     for key, pool in (("mesh_engine", ENGINES), ("engine", ENGINES),
                       ("purpose", ["cfd", "fea", "", None, 3, "internal_cfd", "external_cfd", "structural"]),
                       ("dimensionality", ["3d", "2d", "", None]), ("approved_snapshot_id", ["snap-1a2b", "", None, 42]),
-                      ("job_id", ["0c4ce000-0000-4000-8000-000000000001"]), ("owner_id", ["recorder-user"])):
+                      ("job_id", ["0c4ce000-0000-4000-8000-000000000001"]), ("owner_id", ["recorder-user"]),
+                      ("run_owner", ["opus", "kept", "opus"]),
+                      ("route_handoff", [{"mesh_as": "solid", "by": "opus"}, {"mesh_as": "shell", "by": "opus"}])):
         if r.random() < 0.5:
             p[key] = r.choice(pool)
     if r.random() < 0.6:
@@ -129,7 +136,28 @@ def a_case(job):
         "outbox": [(r.choice(["terminal:" + job, f"terminal:{job}:old{i}"]), r.choice(ODD_PAYLOADS),
                     r.random() < 0.3) for i in range(r.choice([0, 0, 0, 1, 1, 2, 5]))],
         "part": a_part(job),
-    }
+    } | (focused(job) if r.random() < 0.3 else {})
+
+
+def focused(job):
+    """A run of a part on a kept route with messages left to take up and no engineer record: the follow-up claims them,
+    puts them on the card and keeps the line in the chat (or, on Opus's part, asks Opus: Python's)."""
+    part = a_part(job)
+    slots = [{"id": f"n{20 + i}", "time": 1766300300.0 + i,
+              "words": r.choice(["make the ribs 2 mm", "finer at the boss", "  keep the holes round ", "why so slow?"]),
+              **({"about": "question"} if r.random() < 0.1 else {}), **({"told": True} if r.random() < 0.1 else {})}
+             for i in range(r.choice([1, 1, 2, 3]))]
+    part.update({"record": None, "slots": slots, "row": r.random() < 0.9,
+                 "claims": {n["id"]: job for n in slots if r.random() < 0.1}})
+    part["session"]["owner"] = r.choice(["recorder-user"] * 9 + ["someone-else"])
+    if r.random() < 0.85:
+        part["card"] = r.choice([None, part["card"]])
+    payload = {"session_id": SID, "purpose": r.choice(["shell", "structural", "conjugate_heat_transfer", "cfd"]),
+               "dimensionality": r.choice(["2d", "2d", "3d"])}
+    if r.random() < 0.2:
+        payload["run_owner"] = r.choice(["opus", "kept"])
+    return {"payload": payload, "part": part, "status": r.choice(["running", "pending", "queued"]),
+            "owner": "recorder-user"}
 
 
 WORDS = ["make the fillet at the boss finer", "use 2 mm on the ribs", "", "   ", "\u3000\t", None, 5, "why is it slow?"]
@@ -147,7 +175,10 @@ CARD = {"id": "c_3f9a1b2c4d5e", "revision": 3, "kind": "plan", "ref": None, "tit
 
 
 def a_note(i):
-    n = {"id": r.choice([f"n{i}", f"n{i}", i, None]), "time": 1766300200.0 + i, "words": r.choice(WORDS)}
+    n = {"id": r.choice([f"n{i}", f"n{i}", f"n{i}", i, None, True, f"nü {i}", f"n%2B+{i}", f"a/{i}"]),
+         "time": 1766300200.0 + i, "words": r.choice(WORDS)}
+    if r.random() < 0.15:
+        n["told"] = True
     if r.random() < 0.3:
         n["taken"] = r.choice([True, 1, False, ""])
     if r.random() < 0.3:
@@ -258,6 +289,44 @@ def an_engineer():
     return e
 
 
+LOG_KEYS = ["measuring", "planning", "sizing", "surface", "volume", "optimising", "quality_pass", "curving", "writing",
+            "comparison", "refill", "delivering", "pass", "boundary_layers"]
+
+
+def a_log(t0):
+    """A run's step log as engines/fea_times.log writes it (bytes), now and then odd."""
+    few, t, rows = r.choice, t0, []
+    for _ in range(r.choice([1, 2, 5, 9, 14]) if r.random() > 0.04 else 70):
+        if r.random() < 0.15:
+            rows.append({"key": "detail", few(["fill", "improving"]): few([
+                {"algorithm": "hxt", "threads": 8}, [{"stage": "optimising", "seconds": 2.5, "changed": "40 swapped"}],
+                None, []]), "at": round(t, 2)})
+            continue
+        t += few([0.0, r.uniform(0, 3), r.uniform(3, 300)])
+        rows.append({"key": few(LOG_KEYS), **({"label": "step"} if r.random() < 0.5 else {}), "at": round(t, 2)})
+    lines = [json.dumps(x) for x in rows]
+    odd = r.random()
+    if odd < 0.06:
+        lines.insert(r.randint(0, len(lines)), few(['{"key": "volume", "at"', "", "not json", '{"key": "x"}']))
+    elif odd < 0.09:
+        lines.insert(r.randint(0, len(lines)), few(['{"key": "volume", "at": "soon"}', '{"key": "surface", "at": null}',
+                                                    '{"at": 5}']))   # sums that raise
+    elif odd < 0.11:
+        lines.insert(r.randint(0, len(lines)), '{"key": "volume", "at": NaN}')
+    elif odd < 0.12:
+        lines.insert(0, '{"key": "volume", "at": 1e308}')
+        lines.append('{"key": "delivering", "at": -1e308}')
+    elif odd < 0.13:
+        lines.append('{"key": "deep", "at": 1, "x": ' + "[" * 300 + "]" * 300 + "}")
+    raw = few(["\n", "\n", "\r\n", "\r", "\u2028"]).join(lines) + few(["\n", ""])
+    raw = raw.encode()
+    if r.random() < 0.04:
+        raw = b"\xef\xbb\xbf" + raw
+    elif r.random() < 0.04:
+        raw = raw + b"\xff\xfe"
+    return raw
+
+
 def a_workspace():
     """The run's workspace files: (relative path, bytes or 'link', mtime ns)."""
     few = r.choice
@@ -274,8 +343,8 @@ def a_workspace():
             body = few([{"rule": "RUN-11", "total_s": 40.2, "passes": 1, "stages": stages + few([[], [5]])},
                         {"rule": "RUN-11", "stages": stages}, None, [], {"stages": "x"}, {"stages": None}])
             files.append((d + "fea_times.json", json.dumps(body).encode(), t + 1))
-        if r.random() < 0.1:
-            files.append((d + "fea_stage_log.jsonl", b'{"key": "measuring", "at": 1766300000.0}\n', t + 2))
+        if r.random() < 0.35:
+            files.append((d + "fea_stage_log.jsonl", a_log(t / 1e9), t + 2))
         if r.random() < 0.7:
             q = few([{"cells": r.randint(100, 90000), "max_non_ortho": 65.2, "max_skewness": 3.1}, {"cells": "many"},
                      "text", [1], None, {"max_non_ortho": float("nan")}])
@@ -301,7 +370,12 @@ def a_workspace():
 def a_part(job):
     """What the part holds when the run is a run of a part (seeded only then)."""
     notes = [a_note(i) for i in range(r.choice([0, 0, 0, 1, 2, 3]))]
-    slots = [a_note(10 + i) for i in range(r.choice([0, 0, 0, 1, 2]))]
+    slots = [a_note(10 + i) for i in range(r.choice([0, 0, 1, 1, 2, 3]))]
+    answers = {str(n.get("id")): r.choice([
+        {"answer": "noted", "about": "change", "chat": [{"role": "assistant", "content": "noted", "time": 1766300300.5}],
+         "pictures": []},
+        {"answer": "", "about": "question", "chat": []}, {"answer": "ok", "pictures": ["a.png"]}, "text", b"{cut"])
+        for n in slots if isinstance(n, dict) and r.random() < 0.3}
     ids = {str(n.get("id")) for n in notes + slots if isinstance(n, dict)}
     card = None
     roll = r.random()
@@ -316,8 +390,12 @@ def a_part(job):
             card["repair"] = {"choice": "repair", "why": "asked", "by": "user"}
         if r.random() < 0.05:
             card["kind"] = "study"
+        if r.random() < 0.12:
+            # a change card this run's end put up already (put_same / put_refresh), or one taken back
+            card.update({"kind": "change", "ref": job, "state": r.choice(["waiting", "withdrawn"]),
+                         "title": "Change · the last run, again"})
     return {
-        "row": r.random() < 0.92,
+        "row": r.random() < 0.85,
         "builds": [(n, r.choice([job, None, "other"]), r.choice([True, False, False]), r.choice(FACTS),
                     r.choice([[], [{"name": "Cells (study limit)", "field": "cells", "op": "<=", "limit": 500000,
                                     "value": 1, "result": "passed", "measure": None}]]))
@@ -326,7 +404,14 @@ def a_part(job):
         "viewer": a_viewer() if r.random() < 0.4 else None, "workspace": a_workspace() if r.random() < 0.3 else None,
         "card": card, "card_cut": r.random() < 0.04,
         "record": r.choice([None, None, "record", "record", "cut"]) if notes or r.random() < 0.3 else None,
-        "notes": notes, "slots": slots,
+        "notes": notes, "slots": slots, "answers": answers,
+        "session": {"source": r.random() < 0.4, "purpose": r.choice(["structural", "cfd", "shell", None]),
+                    "dimensionality": r.choice(["3d", "2d", None]),
+                    "owner": r.choice(["recorder-user"] * 6 + ["someone-else"]),
+                    "messages": r.choice(["[]"] * 4 + ['[{"role": "user", "content": "mesh the bracket"}, '
+                                                       '{"role": "assistant", "content": "Use cfMesh? No: done."}]',
+                                                       'null', '{"not": "a list"}'])},
+        "study": r.choice([None] * 6 + ["waiting_proceed", "running", "ended"]),
         "claims": {i: r.choice([job, "0c4ce000-0000-4000-8000-0000000000bb"]) for i in ids if r.random() < 0.8},
         "marks": r.random() < 0.1,
     }
@@ -399,6 +484,8 @@ async def apply_part(db, case):
     await db.execute("DELETE FROM part_builds WHERE session_id = $1", uuid.UUID(SID))
     await db.execute("DELETE FROM part_check_lists WHERE session_id = $1", uuid.UUID(SID))
     await db.execute("DELETE FROM chat_sessions WHERE id = $1", uuid.UUID(SID))
+    await db.execute("DELETE FROM study_rounds WHERE study_id LIKE 'st_check_%'")
+    await db.execute("DELETE FROM studies WHERE session_id = $1", uuid.UUID(SID))
     for d in os.listdir(WORKSPACES) if os.path.isdir(WORKSPACES) else []:
         if d.startswith("0c4ce000-"):
             shutil.rmtree(os.path.join(WORKSPACES, d), ignore_errors=True)
@@ -406,10 +493,20 @@ async def apply_part(db, case):
     if not (isinstance(case["payload"], dict) and case["payload"].get("session_id")):
         return
     if part["row"]:
+        se = part["session"]
         await db.execute(
             "INSERT INTO chat_sessions (id, owner_id, organization_id, messages, llm_metadata, intake_submitted, purpose, "
-            "domain, created_at, updated_at) VALUES ($1, 'recorder-user', $2, '[]', '[]', true, 'structural', 'bracket', "
-            "'2026-03-01 10:00:00+00', '2026-03-05 10:00:00+00')", uuid.UUID(SID), uuid.UUID(ORG_A))
+            "dimensionality, domain, geometry_source_id, created_at, updated_at) VALUES ($1, $3, $2, $4::jsonb, '[]', true, "
+            "$5, $6, 'bracket', $7, '2026-03-01 10:00:00+00', '2026-03-05 10:00:00+00')", uuid.UUID(SID), uuid.UUID(ORG_A),
+            se["owner"], se["messages"], se["purpose"], se["dimensionality"],
+            uuid.UUID("0a90e000-0000-4000-8000-000000000001") if se["source"] else None)
+        if part["study"]:
+            await db.execute(
+                "INSERT INTO studies (id, session_id, owner_id, organization_id, kind, name, status, limits, vary, "
+                "worker_mode, plan, budget_builds, used_builds, card_numbers, ended_hook, created_at, updated_at) VALUES "
+                "('st_check_1', $1, 'recorder-user', $2, 'study', 'Base size', $3, '{}', '[]', 'as_set', '', 3, 0, '[]', "
+                "false, '2026-03-05 10:00:00+00', '2026-03-05 10:00:00+00')", uuid.UUID(SID), uuid.UUID(ORG_A),
+                part["study"])
         used = set()
         for n, of, final, facts, checks in part["builds"]:
             of = None if of in used else of
@@ -465,6 +562,8 @@ async def apply_part(db, case):
         put(engineer("record.tar.gz"), record_of(part["notes"], part["record"] == "cut"))
     for i, note in enumerate(part["slots"]):
         put(engineer(f"midrun/slot/{i:06d}.json"), note)
+    for nid, got in part["answers"].items():
+        put(engineer(f"midrun/answer/{nid}.json"), got)
     for nid, by in part["claims"].items():
         put(engineer(f"midrun/claim/{nid}.json"), {"id": nid, "by": by, "delivered": False})
     if part["marks"]:
@@ -583,6 +682,8 @@ def blank(text, job):
     names = {job: "<job>"}
     text = re.sub(r'(\\?"(?:clock|expires)\\?": )[0-9.e+-]+', r"\1<n>", text)
     text = TS.sub(r"\1<t>", text)
+    # (a study the cancel's card stops is stamped with its own second: Python's on both sides, a moment apart)
+    text = re.sub(r'(\\*"(?:started_at|ended_at)\\*": \\*")[0-9T:.+Z-]+', r"\1<t>", text)
     text = TIMES.sub("<time>", text)
     text = CARD_IDS.sub(lambda m: names.setdefault(m[0], f"<card{len(names)}>"), text)
     return UUIDS.sub(lambda m: names.setdefault(m[0], f"<id{len(names)}>"), text)
@@ -649,7 +750,10 @@ async def left(db, job):
         kept[o.object_name] = (hashlib.sha256(raw).hexdigest(), len(raw),
                                STORE.stat_object(BUCKET, o.object_name).content_type)
     ws = os.path.isdir(os.path.join(WORKSPACES, job)) and sorted(os.listdir(os.path.join(WORKSPACES, job)))
-    return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws
+    chat = [tuple(blank(x, job) if isinstance(x, str) else x for x in row) for row in await db.fetch(
+        "SELECT messages::text, job_id::text, updated_at = '2026-03-05 10:00:00+00' FROM chat_sessions WHERE id = $1",
+        uuid.UUID(SID))]
+    return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws, chat
 
 
 async def main():
@@ -691,7 +795,14 @@ async def main():
             what = "a job of a part cancelled by " + who
             tally[what] = tally.get(what, 0) + 1
             part = case["part"]
-            for name, here in (("viewer", part.get("viewer")), ("viewer past the cap", (part.get("viewer") or {}).get("raw") is BIG and BIG is not None),
+            store = dict(pl[5])
+            card = any('"of_job"' in v[0] for k_, v in store.items() if k_.endswith("front_card.json"))
+            said = any("followup_of" in (c[0] or "") for c in pl[7])
+            claims = any("/midrun/claim/" in k_ and '"by": "<job>"' in v[0] for k_, v in store.items())
+            logs = [x for x in (part.get("workspace") or []) if x[0].endswith("fea_stage_log.jsonl")]
+            for name, here in (("message claimed", claims), ("change card put up", card), ("line kept in the chat", said),
+                               ("step log", logs),
+                               ("viewer", part.get("viewer")), ("viewer past the cap", (part.get("viewer") or {}).get("raw") is BIG and BIG is not None),
                                ("workspace", part.get("workspace")),
                                ("odd check list", part.get("row") and part.get("checks") in ODD_CHECKS)):
                 if here:
@@ -703,7 +814,7 @@ async def main():
             bad += 1
             if bad < 8:
                 print("DIFF", rnd, job, user, case, body[:200], ctype, "\n  python", pa, "\n  rust  ", ra)
-                for name, a, b in zip(("job", "parks", "outbox", "stream", "ledger", "store", "workspace"), pl, rl):
+                for name, a, b in zip(("job", "parks", "outbox", "stream", "ledger", "store", "workspace", "chat"), pl, rl):
                     if a != b:
                         print(f"  {name} python", a, f"\n  {name} rust  ", b)
                 if ps != rs:

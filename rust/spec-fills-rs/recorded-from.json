@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/spec_fills.py",
-  "files": 34,
-  "fingerprint": "e61cca2f677e1fe5",
+  "files": 35,
+  "fingerprint": "cb61c276b31dc735",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -34,9 +34,10 @@
     "src/meshpipeline/engines/fea_part_sizes.py": "c7a60781dd4da040fb85bb329f42e68943045c5c2b99e082d34d3e3843bede65",
     "src/meshpipeline/engines/fea_plan.py": "534fbf5f5c86e2574f69afd1fa7e532a0186c0810874dcb1701d6737bb5bdcf8",
     "src/meshpipeline/engines/fea_size_field.py": "be88657085b8488fdcb1f5e1d2cbdc02983b312e9e30e178ac38a874df7d2bad",
-    "src/meshpipeline/engines/fea_times.py": "100fdee7376a2fe79d6b2630fd06bd1f357ea976bb6e1686f459f162f288e9b2",
+    "src/meshpipeline/engines/fea_times.py": "6a625952bda7281c7c3df9987bc093bca288781662f3ad2e07e47ec4bca7f054",
     "src/meshpipeline/engines/shell_machine.py": "340844e3573c6adfbe4af38df5a4b7075e85cdeb44ee9669fd25a9a93d50e25e",
-    "src/meshpipeline/engines/shell_progress.py": "2d1d144a704e668d9e004c331c43a7e63d642e03b703872db33c9d813b5e67a4"
+    "src/meshpipeline/engines/shell_progress.py": "2d1d144a704e668d9e004c331c43a7e63d642e03b703872db33c9d813b5e67a4",
+    "src/meshpipeline/engines/step_times.py": "f4a6fd01c09daf0656631c2fb96eebf19cf47c105ad876ac4705f5f996ba9022"
   },
   "closure": 2,
   "loosened": {
@@ -107,7 +108,8 @@
     "src/meshpipeline/engines/fea_size_field.py",
     "src/meshpipeline/engines/fea_times.py",
     "src/meshpipeline/engines/shell_machine.py",
-    "src/meshpipeline/engines/shell_progress.py"
+    "src/meshpipeline/engines/shell_progress.py",
+    "src/meshpipeline/engines/step_times.py"
   ],
   "runtime": {
     "program": "python3",

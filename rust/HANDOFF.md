@@ -118,6 +118,11 @@ has ~180 lines of room) and taking the copies out is the next refactor; card-rul
 The job socket (units/trace_policy.rs) meets the same limit: a trace event or final_result really holding
 U+10F800..U+10FFFF ends the Rust socket with 1000 where Python sends it.
 
+The cancel's create-only write (units/cancel_followup.rs `create_once`: If-None-Match, the x-goog fallback, GCS's GOOG4
+path through goog4-rs) has run only against local MinIO: prove its GCS branch in a personal environment before relying on
+it, and move it into storage.rs as `create_if_absent`. Unlike Python's minio client it does not create a missing bucket
+(`_ensure_bucket`, a local convenience) and signs the body's sha256.
+
 Open differences found by the socket work (2026-12-23), for the lift:
 - `/api/v1/ws/chat%2F<sid>/stream` reaches the chat route in Python (Starlette matches the decoded path) but the job
   route in Rust's router.
