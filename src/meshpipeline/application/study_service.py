@@ -56,6 +56,9 @@ MAX_LOSS_RESTARTS = 1
 #: under the build it is about (its run block, its row), so it says "this build": user text never names a build by
 #: its ledger number (wave 10; the picker's name is the console's, and Opus has the row's number)
 LOST_LINE = "The machine running this build was taken back; restarting it."
+#: ...and one that was lost while nothing looked for lost builds (from 21 Dec the workers' sweep never began): it is not built days
+#: later, in a study its user went on without. A row written since then says when its worker began (`begun`); one without is such a one
+LEFT_BEHIND = "Its machine was taken back. Ask for it again in the chat."
 #: ...and when it was lost again after its restart: the one way on is the one every not-delivered run ends with
 #: (contracts/failure_cause.GO_AGAIN, wave 10 decision 6)
 LOST_TWICE = f"The machine running this build was taken back again after its restart, so it was not delivered. {GO_AGAIN}"
@@ -192,10 +195,13 @@ def _model(name: str) -> Any:
 
 
 def public_worker(w: Mapping[str, Any]) -> dict[str, Any]:
-    """The contract's Worker (8.4) from the round's row: no brief, no internal marks."""
+    """The contract's Worker (8.4) from the round's row: no brief, no internal marks. One whose beat has stopped is not said to be
+    building: it waits for its restart (its row says so once a process that can start it has seen it)."""
     out: dict[str, Any] = {"build": w.get("build"), "state": w.get("state") or "waiting", "doing": w.get("doing") or "",
                            "step": w.get("step"), "of": w.get("of"), "status": w.get("status"),
                            "numbers": dict(w.get("numbers") or {}), "since": w.get("since")}
+    if lost(w, _ports.clock().timestamp()):
+        out.update(state="waiting", doing=LOST_LINE)
     return out
 
 
@@ -327,17 +333,20 @@ def _require(study_id: str) -> dict[str, Any]:
 
 
 def get_study(study_id: str) -> Any:
-    st = _require(study_id)
+    return _as_it_is(_require(study_id))
+
+
+def _as_it_is(st: dict[str, Any]) -> Any:
+    """The study with the workers that are gone settled (reap)."""
     rounds = _store().rounds(st["id"])
     if st["status"] == "running" or any(w.get("state") == "working" for r in rounds for w in r["workers"]):
         if reap(st, rounds, restart=_ports.starter is not None):
-            st, rounds = _require(study_id), _store().rounds(st["id"])
+            st, rounds = _require(st["id"]), _store().rounds(st["id"])
     return _as_study(st, rounds)
 
 
 def list_studies(session_id: str) -> list[Any]:
-    store = _store()
-    return [_as_study(st, store.rounds(st["id"])) for st in store.for_session(str(session_id))]
+    return [_as_it_is(st) for st in _store().for_session(str(session_id))]
 
 
 def study_record(study_id: str) -> dict[str, Any] | None:
@@ -573,17 +582,20 @@ def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]], *, restart: bool =
     - A worker with a heartbeat whose beat stopped (lost): its build starts again FROM THE START, once (MAX_LOSS_RESTARTS),
       the user and Opus told; lost again after that, it is recorded as Not delivered. Only where a starter is installed
       (`restart`): a process that cannot start a worker leaves it to one that can (the workers' own sweep).
+    - One lost while nothing looked for it (LEFT_BEHIND) is recorded as Not delivered, in any process.
     - A worker without one, silent for longer than the engineer's own stall rule allows (WORKER_SILENT_S): recorded as
       Not delivered, so its round can end."""
     now_s = _ports.clock().timestamp()
     limit = now_s - WORKER_SILENT_S
-    stale, gone = [], []
+    stale, gone, left = [], [], []
     for r in rounds:
         for w in r["workers"]:
             if w.get("state") != "working":
                 continue
             if w.get("beat_s"):
-                if restart and lost(w, now_s):
+                if lost(w, now_s) and not w.get("begun"):
+                    left.append((r["n"], dict(w)))
+                elif restart and lost(w, now_s):
                     gone.append((r["n"], dict(w)))
                 continue
             t = _stamp_s(w.get("beat") or w.get("since"))
@@ -595,10 +607,31 @@ def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]], *, restart: bool =
                         reason=f"Its worker said nothing for over {minutes} minutes, so it was taken as stalled.")
         _finish_ledger(st, b, status="not_delivered",
                        summary=f"Not delivered: its worker stalled (nothing for over {minutes} minutes).")
-    acted = bool(stale)
+    acted = bool(stale or left)
+    if left:
+        _left_behind(st, rounds, left)
     for n, w in gone:
         acted = _machine_lost(st, n, w) or acted
     return acted
+
+
+def _left_behind(st: Mapping[str, Any], rounds: list[dict[str, Any]], left: list[tuple[int, dict[str, Any]]]) -> None:
+    """The builds LEFT_BEHIND is said of, recorded so. Where nothing else of the study is going it ended when they did: nobody is
+    woken for it, and what still waited in it is not started."""
+    sid, dead = str(st["id"]), {int(w["build"]) for _n, w in left}
+    logger.warning("study %s: builds %s lost their machine while nothing looked for them - not delivered", sid, sorted(dead))
+    if not any(
+            w.get("state") == "working" or (w.get("state") == "waiting" and w.get("dispatched"))
+            for r in rounds for w in r["workers"] if int(w["build"]) not in dead):
+        over = {"status": "ended", "ended_at": _now()} if st["status"] == "running" else {}
+        for r in rounds:
+            _store().update_round(sid, r["n"], lambda row: row.update(done_hook=True))
+        _store().update(sid, lambda row: row.update(ended_hook=True, **over))
+        _cancel_waiting(st, "Not started: the study ended first.")
+    for b in sorted(dead):
+        worker_finished(sid, b, ok=False, status="not_delivered", reason=LEFT_BEHIND)
+        _finish_ledger(st, b, status="not_delivered", summary=f"Not delivered: {LEFT_BEHIND}")
+    _push_study(_require(sid))
 
 
 def _machine_lost(st: Mapping[str, Any], n: int, seen: Mapping[str, Any]) -> bool:
@@ -622,7 +655,7 @@ def _machine_lost(st: Mapping[str, Any], n: int, seen: Mapping[str, Any]) -> boo
             return
         # BACK IN THE QUEUE FROM THE START: nothing of the lost try is kept (its folder is made afresh when it starts,
         # study_workers.engineer_runner), its place in the pool is given back, and pump starts it as the next attempt
-        for k in ("report", "beat", "beat_s", "step", "of"):
+        for k in ("report", "beat", "beat_s", "begun", "step", "of"):
             w.pop(k, None)
         w.update(state="waiting", dispatched=False, attempt=attempt_of(w) + 1, lost=restarts + 1, doing=line,
                  since=stamp)
@@ -750,7 +783,7 @@ def worker_started(study_id: str, build: int, *, beat_s: float | None = None) ->
     def edit(w: dict[str, Any]) -> None:
         w.update(state="working", doing="Reading the brief", since=stamp, beat=stamp)
         if beat_s:
-            w["beat_s"] = float(beat_s)
+            w.update(beat_s=float(beat_s), begun=stamp)
     _update_worker(study_id, build, edit)
     return True
 

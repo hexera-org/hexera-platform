@@ -65,12 +65,20 @@ def _block(path: Path) -> None:
         gmsh.finalize()
 
 
-def test_a_reading_starts_at_once_while_a_check_and_a_naming_hold_both_check_slots():
-    got = subprocess.run([sys.executable, str(Path(DRIVE.__file__))], cwd=REPO, text=True, capture_output=True, timeout=300,
+def _driven(what: str) -> dict:
+    got = subprocess.run([sys.executable, str(Path(DRIVE.__file__)), what], cwd=REPO, text=True, capture_output=True, timeout=300,
                          env={**os.environ, "PYTHONPATH": f"{REPO / 'src'}{os.pathsep}{REPO}"})
     line = next((ln for ln in got.stdout.splitlines() if ln.startswith("DRIVEN ")), None)
     assert line, got.stdout[-3000:] + got.stderr[-6000:]
-    driven = json.loads(line[len("DRIVEN "):])
+    return json.loads(line[len("DRIVEN "):])
+
+
+def test_the_chats_worker_looks_for_lost_work_from_its_start():
+    assert _driven("sweeps") == {"swept": True}
+
+
+def test_a_reading_starts_at_once_while_a_check_and_a_naming_hold_both_check_slots():
+    driven = _driven("main")
     assert driven["held"] == ["check", "naming"] and driven["still_held"], driven
     assert driven["began_after_s"] is not None and driven["began_after_s"] < 5.0, driven   # (that broker is looked at once a second)
 

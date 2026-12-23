@@ -1475,6 +1475,8 @@ OF_ONE_SKIN = ("wrapped", "mended")
 
 
 def _resurface(raw: dict[str, Any]) -> Way:
+    if raw.get("kind") == "join":
+        return Way(cannot="a surface made anew has each part as it is, and how they are joined is what this step still lacks")
     # (a file of triangles has no faces its parts share: each is its own skin)
     both = "" if raw.get("read_from_triangles") else str(raw.get("parts_that_share_faces") or "")
     says = {"wrapped": "a closed skin round the outside (edges are rounded and narrow gaps closed by about distance_mm: tell the user)",

@@ -97,7 +97,7 @@ def real(fake_ledger, fake_session, monkeypatch, tmp_path):
             SW.run_worker(study_id, build)
             done.append(build)
         return done
-    lead.run, lead.outcome = run, outcome
+    lead.run, lead.outcome, lead.started = run, outcome, started
     yield lead
     SW.use_runner(old)
     SS.reset()
@@ -161,6 +161,34 @@ def test_a_study_runs_on_the_real_engine_from_card_to_best(real):
     # 04's end_study ran hook study_ended at once (no worker out): it does not wake a lead that ended the study
     # itself
     assert real.woken == []
+
+
+def test_a_build_left_behind_is_asked_for_again_in_the_chat_and_starts_from_a_new_card(real):
+    """What the user reads under it ("Ask for it again in the chat.") is what works: Opus reads that it was not delivered, can
+    put the same up again, nothing starts before that card's Proceed, and the press builds it."""
+    from meshpipeline.engineer.ws_tools.part_facts import build_item
+    s = real.s
+
+    def put_up() -> str:
+        return real.LEAD.propose(real.sid, name="Best shape", aim=AIM, limits=LIMITS, vary=[], worker_mode="fix", plan="one build",
+                                 budget=1, card_numbers=["cells"], points=[{"commands": [], "note": "size 4"}])["study"]
+    old = put_up()
+    (lost,) = real.press(old)["builds"]
+    real.started.clear()                                       # (its worker took it, and its machine went away)
+    SS.worker_started(old, lost, beat_s=SS.BEAT_S)
+    SS._store().update_round(old, 1, lambda r: r["workers"][0].pop("begun", None))
+    SS._ports.clock.t += timedelta(days=2)
+    real.woken.clear()
+    assert SS.list_studies(real.sid)[0].rounds[0].workers[0].doing == SS.LEFT_BEHIND
+    assert real.woken == [] and real.started == [] and real.LEAD.running_study(real.sid) == ""
+    assert SS.LEFT_BEHIND in build_item(real.LEAD._dict(real.ledger.get_build(real.sid, lost)))["text"]
+    says(s, "build it again please")
+    new = put_up()
+    assert new != old and SS.get_study(new).status == "waiting_proceed" and real.started == []
+    (again,) = real.press(new)["builds"]
+    real.outcome[again] = _ok(3_000_000, 0.2)
+    assert real.run() == [again] and SS.get_study(new).rounds[0].workers[0].status == "passed"
+    assert SS.get_study(old).rounds[0].workers[0].status == "not_delivered"
 
 
 def test_the_swarm_trial_brief_is_taken_by_04s_worker_onto_its_base(real, tmp_path, monkeypatch):

@@ -156,5 +156,31 @@ def main() -> dict:
     return out
 
 
+def sweeps() -> dict:
+    """The chat's worker started as its command line starts it: whether it sweeps for lost work once it is ready."""
+    from celery.worker import state
+
+    from meshpipeline.adapters.mesh_execution import access_check, vm_sweep
+    from meshpipeline.adapters.pipeline_execution import celery as tasks
+    from meshpipeline.runtime import celery_worker, idle_retire, metrics_server, worker_liveness
+    for where, name in ((access_check, "run_at_start"), (vm_sweep, "run_forever"), (idle_retire, "start_idle_retire"),
+                        (metrics_server, "start_worker_metrics_server"), (worker_liveness, "start_presence")):
+        setattr(where, name, lambda *a, **k: None)
+    celery_worker._compose_thread_worker = lambda: None
+    swept, out = threading.Event(), {}
+    tasks.sweep_lost_work = lambda: (swept.set(), {})[1]
+
+    def look() -> None:
+        out["swept"] = swept.wait(30)
+        state.should_stop = 0
+    threading.Thread(target=look, daemon=True).start()
+    app = celery_worker.celery_app
+    app.conf.update(broker_url="memory://", result_backend="cache+memory://", broker_transport_options={},
+                    result_backend_transport_options={})
+    app.Worker(pool="threads", concurrency=2, queues=["engineer_talk"], hostname="talk@drive", loglevel="ERROR").start()
+    return out
+
+
 if __name__ == "__main__":
-    print("DRIVEN " + json.dumps(main()))
+    import sys
+    print("DRIVEN " + json.dumps({"main": main, "sweeps": sweeps}[(sys.argv[1:] or ["main"])[0]]()), flush=True)

@@ -295,8 +295,9 @@ def _on_worker_ready(sender=None, **kwargs):
     # ...and, on the chat's worker (one per fleet VM, composed in this process - a prefork main process is not), pick
     # up again the study builds and chat turns whose machine was taken away (adapters/pipeline_execution/celery
     # sweep_lost_work): the new VM that replaces a preempted one runs it from its first minute (20 Dec, family
-    # st_ebe9feedba884c97ad7a90c1, "Building" for 9 hours)
-    if runs_threads(sender):
+    # st_ebe9feedba884c97ad7a90c1, "Building" for 9 hours). (`sender` is the consumer; the worker, whose pool it is, is its
+    # controller: asked of the consumer itself, it was no thread worker and the sweep never began)
+    if runs_threads(sender.controller):
         threading.Thread(target=sweep_lost_forever, name="lost-work-sweep", daemon=True).start()
 
 

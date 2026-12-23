@@ -199,6 +199,8 @@ def engineer_talk(**kwargs) -> dict:
     task_id = talk_task_id(session_id, key)
     if lost_talk.superseded(task_id, attempt):
         return {"status": "superseded"}
+    if lost_talk.left_behind(task_id):
+        return {"status": "left behind"}
     with running(task_id, template=RUNNING_TALK_KEY_TEMPLATE), lost_talk.claimed(task_id, kwargs, attempt), \
             in_order(session_id, key) as behind_own_s:
         return run_talk(**kwargs, behind_own_s=behind_own_s)

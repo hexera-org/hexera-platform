@@ -213,6 +213,71 @@ def test_a_process_with_no_starter_leaves_a_lost_build_to_the_workers_sweep(eng)
     assert _worker(st, 1)["state"] == "working" and eng.ledger.rows[1]["status"] == "building"
 
 
+def test_a_lost_build_is_never_said_to_be_building(eng):
+    st = _start(eng, 1)
+    _kill_mid_build(eng, st, 1)
+    assert SS.list_studies(SID)[0].rounds[0].workers[0].state == "working"
+    _lose_the_beat(eng)
+    SS.configure(starter=None)                                # a process that can only say it
+    for got in (SS.list_studies(SID)[0], SS.get_study(st.id)):
+        w = got.rounds[0].workers[0]
+        assert (w.state, w.doing) == ("waiting", SS.LOST_LINE)
+    SS.configure(starter=lambda study_id, build, attempt=1: eng.started.append((study_id, build, attempt)))
+    SS.list_studies(SID)                                      # one that can start it does, once
+    SS.list_studies(SID)
+    assert eng.started == [(st.id, 1, 1), (st.id, 1, 2)]
+
+
+def _from_before(e, st, *builds: int) -> None:
+    """Their rows as they were written while nothing looked for lost builds: they do not say when their worker began."""
+    def edit(r):
+        for w in r["workers"]:
+            if w["build"] in builds:
+                w.pop("begun", None)
+    for r in SS._store().rounds(st.id):
+        SS._store().update_round(st.id, r["n"], edit)
+
+
+@pytest.mark.parametrize("starter", [True, False])
+@pytest.mark.parametrize("seen_by", ["the workers' sweep", "the list", "opening it"])
+@pytest.mark.parametrize("status", ["running", "stopped"])
+def test_a_build_lost_while_nothing_looked_for_it_is_not_built_and_wakes_nobody(eng, seen_by, starter, status):
+    from meshpipeline.application import study_lead as LEAD
+    SS.configure(pool=2)
+    st = _start(eng, 3)
+    assert SW.run_worker(st.id, 1) == {"status": "passed"}
+    _kill_mid_build(eng, st, 2)
+    _from_before(eng, st, 2)
+    SS._store().update_round(st.id, 1, lambda r: next(w for w in r["workers"] if w["build"] == 3).update(state="waiting", dispatched=False))
+    if status == "stopped":
+        SS._store().update(st.id, lambda row: row.update(status="stopped"))
+    _lose_the_beat(eng)
+    if not starter:
+        SS.configure(starter=None)
+    before, hooks = list(eng.started), list(eng.hooks)
+    for _ in range(2):
+        {"the workers' sweep": SS.sweep_lost, "the list": lambda: SS.list_studies(SID), "opening it": lambda: SS.get_study(st.id)}[seen_by]()
+    assert eng.started == before and eng.hooks == hooks and eng.runs == [1, 2], "built again, or somebody was woken"
+    got = SS.list_studies(SID)[0]
+    assert [(w.state, w.status) for w in got.rounds[0].workers] == [("done", "passed"), ("failed", "not_delivered"), ("done", "stopped")]
+    assert got.rounds[0].workers[1].doing == SS.LEFT_BEHIND == "Its machine was taken back. Ask for it again in the chat."
+    assert got.status == ("ended" if status == "running" else "stopped") and LEAD.running_study(SID) == ""
+    assert (eng.ledger.rows[2]["status"], eng.ledger.rows[2]["summary"]) == ("not_delivered", f"Not delivered: {SS.LEFT_BEHIND}")
+    # its message handed back by the broker, hours later
+    assert SW.run_worker(st.id, 2) == {"status": "already settled"} and eng.runs == [1, 2]
+
+
+def test_beside_a_build_that_goes_on_the_study_goes_on(eng):
+    st = _start(eng, 2)
+    _kill_mid_build(eng, st, 1)
+    _from_before(eng, st, 1)
+    _lose_the_beat(eng)
+    SS.worker_started(st.id, 2, beat_s=SS.BEAT_S)
+    assert SS.sweep_lost() == 1 and SS.get_study(st.id).status == "running" and eng.hooks == []
+    SS.worker_finished(st.id, 2, ok=True, status="passed")
+    assert eng.hooks == [("study_round_done", st.id, 1)] and len(eng.started) == 2
+
+
 def test_a_worker_from_before_the_heartbeat_keeps_the_silence_rule(eng):
     st = _start(eng, 1)
     SS.worker_started(st.id, 1)                               # no beat_s: an old worker's row
@@ -235,6 +300,9 @@ class FakeRedis:
     def hdel(self, key, field):
         return 1 if self.h.get(key, {}).pop(field, None) is not None else 0
 
+    def hget(self, key, field):
+        return self.h.get(key, {}).get(field)
+
     def hgetall(self, key):
         return dict(self.h.get(key, {}))
 
@@ -250,7 +318,7 @@ class FakeRedis:
 
 def _talk(r: FakeRedis, task_id: str, attempt: int, *, alive: bool) -> dict:
     kwargs = {"session_id": "s1", "key": "k1", "text": "make it finer"}
-    r.hset(lost_talk.CLAIMS_KEY, task_id, json.dumps({"kwargs": kwargs, "attempt": attempt}))
+    r.hset(lost_talk.CLAIMS_KEY, task_id, json.dumps({"kwargs": kwargs, "attempt": attempt, "at": 1.0}))
     if alive:
         r.set(RUNNING_TALK_KEY_TEMPLATE.format(task_id=task_id), "1")
     return kwargs
@@ -276,6 +344,41 @@ def test_a_lost_talk_turn_is_asked_again_each_time_and_its_old_message_refused()
     assert "engineer-talk-s1-k1" in r.hgetall(lost_talk.CLAIMS_KEY)
     lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a, t)), client_factory=lambda: r, prefix="")
     assert asked[1:] == [(kwargs, 4, "engineer-talk-s1-k1")]
+
+
+def test_two_sweeps_at_once_ask_a_lost_turn_again_once():
+    import threading
+    r, asked, both = FakeRedis(), [], threading.Barrier(2)
+    kwargs = _talk(r, "engineer-talk-s1-k1", 1, alive=False)
+    real = r.hgetall
+    r.hgetall = lambda key: (real(key), both.wait(10))[0]
+    sweeps = [threading.Thread(target=lambda: lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a)), client_factory=lambda: r,
+                                                              prefix="")) for _ in range(2)]
+    for t in sweeps:
+        t.start()
+    for t in sweeps:
+        t.join(20)
+    assert asked == [(kwargs, 2)]
+
+
+def test_a_turn_lost_while_nothing_looked_for_it_stays_as_it_is_and_holds_no_place(monkeypatch):
+    """Its record does not say since when it stands: days later its answer is no longer wanted, and the next message does not wait."""
+    from meshpipeline.adapters.pipeline_execution import talk_order
+    r, asked = LineRedis(), []
+    for name, value in (("_default_client", lambda: r), ("_prefix", lambda: ""), ("GONE_S", 0.1), ("POLL_S", 0.02)):
+        monkeypatch.setattr(talk_order, name, value)
+    monkeypatch.setattr(lost_talk, "_prefix", lambda: "")
+    old = json.dumps({"kwargs": {"session_id": "s1", "key": "old"}, "attempt": 1})
+    for where, name in ((lost_talk.CLAIMS_KEY, talk_order.talk_task_id("s1", "old")), (lost_talk.READINGS_KEY, "engineer-preread-s1")):
+        r.hset(where, name, old)
+    for _ in range(2):
+        lost_talk.sweep(enqueue=lambda kw, a, t: asked.append(kw), client_factory=lambda: r, prefix="")
+        assert lost_talk.lost_readings(client_factory=lambda: r, prefix="") == []
+    assert asked == [] and [list(r.h[k].values()) for k in (lost_talk.CLAIMS_KEY, lost_talk.READINGS_KEY)] == [[old], [old]]
+    talk_order.join("s1", "old")
+    talk_order.join("s1", "new")
+    with talk_order.in_order("s1", "new") as waited:
+        assert waited < 5
 
 
 def test_a_talk_turn_is_recorded_only_while_it_runs():
@@ -307,6 +410,25 @@ def test_the_talk_task_refuses_an_attempt_a_later_one_replaced(monkeypatch):
     import meshpipeline.application.engineer_chat as EC
     monkeypatch.setattr(EC, "run_talk", lambda **kw: pytest.fail("a replaced attempt ran"))
     assert C.engineer_talk(session_id="s1", key="k1", text="hi") == {"status": "superseded"}
+
+
+@pytest.mark.parametrize(("kept", "answered"), [({"attempt": 1}, False), ({"attempt": 1, "at": 1.0}, True), (None, True)])
+def test_a_message_handed_back_hours_later_is_answered_only_when_its_loss_was_looked_for(monkeypatch, kept, answered):
+    from contextlib import nullcontext
+
+    import meshpipeline.application.engineer_chat as EC
+    from meshpipeline.adapters.pipeline_execution import celery as C
+    from meshpipeline.adapters.pipeline_execution import geometry_running, talk_order
+    r, ran = LineRedis(), []
+    monkeypatch.setattr(lost_talk, "_client", lambda factory=None: r)
+    monkeypatch.setattr(lost_talk, "_prefix", lambda: "")
+    monkeypatch.setattr(geometry_running, "running", lambda *a, **k: nullcontext())
+    monkeypatch.setattr(talk_order, "in_order", lambda *a: nullcontext(0.0))
+    monkeypatch.setattr(EC, "run_talk", lambda **kw: ran.append(kw["key"]) or {"status": "done"})
+    if kept:
+        r.hset(lost_talk.CLAIMS_KEY, talk_order.talk_task_id("s1", "k1"), json.dumps({"kwargs": {}, **kept}))
+    C.engineer_talk(session_id="s1", key="k1", text="hi")
+    assert ran == (["k1"] if answered else [])
 
 
 # ------------------------------------------------------------------------------------------------- single runs
@@ -361,9 +483,6 @@ class LineRedis(FakeRedis):
         self.lists: dict[str, list[str]] = {}
         self.lock = __import__("threading").Lock()
 
-    def hexists(self, key, field):
-        return 1 if field in self.h.get(key, {}) else 0
-
     def delete(self, key):
         self.kv.pop(key, None)
 
@@ -401,7 +520,7 @@ def test_a_re_asked_lost_turn_keeps_its_place_ahead_of_a_later_turn_waiting(monk
     for key in ("A", "B"):
         talk_order.join("s1", key)
     # A ran on a machine that was then lost: its claim is recorded, its running mark is gone
-    r.hset(lost_talk.CLAIMS_KEY, a_id, json.dumps({"kwargs": {"session_id": "s1", "key": "A"}, "attempt": 1}))
+    r.hset(lost_talk.CLAIMS_KEY, a_id, json.dumps({"kwargs": {"session_id": "s1", "key": "A"}, "attempt": 1, "at": 1.0}))
     order: list[str] = []
 
     def turn_b():

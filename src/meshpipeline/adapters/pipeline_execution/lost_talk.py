@@ -19,12 +19,17 @@ A LOST TURN KEEPS ITS PLACE (21 Dec). A later turn of the same conversation, wai
 whose running mark was gone after talk_order.GONE_S, then run; the re-asked attempt 2 then found nothing ahead of it
 and ran beside or after the later turn, from the same record. A turn now holds its place in the line (holds_place)
 while its claim is still recorded (the sweep has not reached it yet) and, once asked again, until its next attempt
-starts."""
+starts.
+
+A RECORD SAYS SINCE WHEN IT STANDS (23 Dec: from 21 Dec the sweep never began, so turns lost in between were never asked
+again). One that does not say is from before that was mended: it is left as it is - not asked again days later, in a
+conversation that went on without it - and it holds no place in its line."""
 from __future__ import annotations
 
 import contextlib
 import json
 import logging
+import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -37,7 +42,7 @@ from meshpipeline.adapters.pipeline_execution.geometry_running import (
 
 logger = logging.getLogger(__name__)
 
-#: every talk turn running now: field = its task id, value = {"kwargs", "attempt"}
+#: every talk turn running now: field = its task id, value = {"kwargs", "attempt", "at": since when}
 CLAIMS_KEY = "fleet:talk-claims"
 #: every reading of a part running now, kept the same way (its running mark is a check's, as the fleet counts it)
 READINGS_KEY = "fleet:reading-claims"
@@ -60,6 +65,16 @@ def _text(v: Any) -> str:
     return v.decode() if isinstance(v, bytes) else str(v)
 
 
+def _record(kwargs: dict, attempt: int) -> str:
+    return json.dumps({"kwargs": kwargs, "attempt": int(attempt), "at": time.time()}, default=str)
+
+
+def _kept(raw: Any) -> dict | None:
+    """A record as it was written, or None for none and for one from before (it does not say since when it stands)."""
+    rec = json.loads(_text(raw)) if raw else {}
+    return dict(rec) if rec.get("at") else None
+
+
 @contextlib.contextmanager
 def claimed(task_id: str, kwargs: dict, attempt: int = 1, *, among: str = CLAIMS_KEY,
             client_factory: Callable[[], Any] | None = None, prefix: str | None = None) -> Iterator[None]:
@@ -69,7 +84,7 @@ def claimed(task_id: str, kwargs: dict, attempt: int = 1, *, among: str = CLAIMS
     client = None
     try:
         client = _client(client_factory)
-        client.hset(pre + among, task_id, json.dumps({"kwargs": kwargs, "attempt": int(attempt)}, default=str))
+        client.hset(pre + among, task_id, _record(kwargs, attempt))
     except Exception as exc:  # noqa: BLE001 - the turn runs whatever Redis says (it is then not re-asked if lost)
         logger.info("lost talk: the turn was not recorded (%s)", type(exc).__name__)
         client = None
@@ -95,13 +110,24 @@ def superseded(task_id: str, attempt: int, *, client_factory: Callable[[], Any] 
         return False
 
 
+def left_behind(task_id: str, *, client_factory: Callable[[], Any] | None = None, prefix: str | None = None) -> bool:
+    """Whether this turn began before, on a machine that went away while nothing looked for it (its record is from before): the
+    broker hands its message back hours later, and it is not answered any more. Never raises."""
+    pre = _prefix() if prefix is None else prefix
+    try:
+        raw = _client(client_factory).hget(pre + CLAIMS_KEY, task_id)
+        return bool(raw) and _kept(raw) is None
+    except Exception:  # noqa: BLE001 - unknown: run it
+        return False
+
+
 def holds_place(client: Any, task_id: str, *, prefix: str | None = None) -> bool:
     """Whether a turn with no running mark still holds its place in its conversation's line (talk_order): its machine
     was lost and the sweep has not asked it again yet (its claim is still recorded), or it was asked again and the next
     attempt has not started. Never raises (False: the line goes on as before)."""
     pre = _prefix() if prefix is None else prefix
     try:
-        return bool(client.hexists(pre + CLAIMS_KEY, task_id)
+        return bool(_kept(client.hget(pre + CLAIMS_KEY, task_id))
                     or client.exists(pre + REASKED_KEY_TEMPLATE.format(task_id=task_id)))
     except Exception:  # noqa: BLE001 - unknown: the turn is taken as gone after GONE_S, as before
         return False
@@ -114,9 +140,9 @@ def lost_readings(*, client_factory: Callable[[], Any] | None = None, prefix: st
     try:
         client = _client(client_factory)
         for field, raw in (client.hgetall(pre + READINGS_KEY) or {}).items():
-            task_id = _text(field)
-            if not client.exists(running_key(pre, task_id)) and client.hdel(pre + READINGS_KEY, task_id):
-                out.append(dict(json.loads(_text(raw)).get("kwargs") or {}))
+            task_id, rec = _text(field), _kept(raw)
+            if rec and not client.exists(running_key(pre, task_id)) and client.hdel(pre + READINGS_KEY, task_id):
+                out.append(dict(rec.get("kwargs") or {}))
     except Exception as exc:  # noqa: BLE001 - the next sweep reads again, and the page asks too (read_again_if_lost)
         logger.info("lost readings: the readings in flight were not read (%s)", type(exc).__name__)
     return out
@@ -137,18 +163,18 @@ def sweep(*, enqueue: Callable[[dict, int, str], None], client_factory: Callable
     for field, raw in claims.items():
         task_id = _text(field)
         try:
-            if client.exists(running_key(pre, task_id, RUNNING_TALK_KEY_TEMPLATE)):
-                continue                                   # alive: its process refreshes the mark
+            rec = _kept(raw)
+            if rec is None or client.exists(running_key(pre, task_id, RUNNING_TALK_KEY_TEMPLATE)):
+                continue                                   # from before, or alive: its process refreshes the mark
             if not client.hdel(pre + CLAIMS_KEY, task_id):
                 continue                                   # another sweep took it, or the turn just ended
-            rec = json.loads(_text(raw))
             kwargs, attempt = dict(rec.get("kwargs") or {}), int(rec.get("attempt") or 1)
             client.set(pre + ATTEMPT_KEY_TEMPLATE.format(task_id=task_id), str(attempt + 1), ex=ATTEMPT_TTL_S)
             client.set(pre + REASKED_KEY_TEMPLATE.format(task_id=task_id), "1", ex=ATTEMPT_TTL_S)
             try:
                 enqueue(kwargs, attempt + 1, task_id)
             except Exception:
-                client.hset(pre + CLAIMS_KEY, task_id, json.dumps({"kwargs": kwargs, "attempt": attempt + 1}, default=str))
+                client.hset(pre + CLAIMS_KEY, task_id, _record(kwargs, attempt + 1))
                 raise
             out["retried"].append(task_id)
             logger.warning("lost talk: turn %s lost its machine - asked again as attempt %s", task_id, attempt + 1)
@@ -157,5 +183,5 @@ def sweep(*, enqueue: Callable[[dict, int, str], None], client_factory: Callable
     return out
 
 
-__all__ = ["ATTEMPT_ARG", "ATTEMPT_KEY_TEMPLATE", "ATTEMPT_TTL_S", "CLAIMS_KEY", "READINGS_KEY", "REASKED_KEY_TEMPLATE", "claimed", "holds_place",
+__all__ = ["ATTEMPT_ARG", "ATTEMPT_KEY_TEMPLATE", "ATTEMPT_TTL_S", "CLAIMS_KEY", "READINGS_KEY", "REASKED_KEY_TEMPLATE", "claimed", "holds_place", "left_behind",
            "lost_readings", "superseded", "sweep"]

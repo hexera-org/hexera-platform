@@ -830,13 +830,35 @@ def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within
     every = len(vols) - len(apart) < 2
     boxes = _boxes(gmsh)
     rows = [{"part": f"P{t}", "why": why, "meets": _meets(boxes, t, made)} for t, why in sorted(wrong.items())]
-    said = [f"{r['part']}: {r['why']}" + (f" (it meets {PLACES.words([x['part'] for x in r['meets']])})" if r["meets"] else "") for r in rows]
-    words = ". ".join(filter(None, [
-        f"{', '.join(f'P{t}' for t in asked)} left out of the join, as asked: {NOT_HELD}" if asked else "",
-        "not one mesh with the parts they meet, and nobody has said what to do there: " + "; ".join(said) if said else ""]))
+    words = _join_words(asked, rows)
     logger.warning("bond: %s", words)
     return {"bonded": not every, "apart": list(vols) if every else apart, "words": words,
             **({"not_joined": rows} if rows else {}), **({"pieces": made} if made else {})}
+
+
+def _join_words(left_out: Sequence[int], rows: list[dict[str, Any]]) -> str:
+    """How the parts are joined, for whoever reads the mesh: the ones left out because it was asked, and the ones nobody has
+    said anything about."""
+    said = [f"{r['part']}: {r['why']}" + (f" (it meets {PLACES.words([x['part'] for x in r['meets']])})" if r["meets"] else "") for r in rows]
+    return ". ".join(filter(None, [
+        f"{', '.join(f'P{t}' for t in left_out)} left out of the join, as asked: {NOT_HELD}" if left_out else "",
+        "not one mesh with the parts they meet, and nobody has said what to do there: " + "; ".join(said) if said else ""]))
+
+
+def said_at_the_stop(loaded: dict[str, Any], controls: list[dict[str, Any]], reading: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`loaded` once Opus has answered the stop of the parts that are not joined (stop_unjoined) with parts to fill on their own
+    (engineer/spot's `apart`): that says how they are joined as much as the reading does, so they, and those that meet no other part
+    but them, are left out of the join because it was asked. The stop is never raised twice for the same parts, and the ones nobody
+    has spoken of still stop the build."""
+    from meshpipeline.engineer import spot as SPOT
+    alone = {str(p) for c in SPOT.of(controls) if c.get("how") == "fill_apart" for p in c.get("parts") or []}
+    rows = loaded.get("not_joined") or []
+    still = [r for r in rows if r["part"] not in alone and not (r["meets"] and all(x["part"] in alone for x in r["meets"]))]
+    if len(still) == len(rows):
+        return loaded
+    asked = {str(p) for p in reading_of(reading)["apart"]} | {r["part"] for r in rows if r not in still}
+    return {**{k: v for k, v in loaded.items() if k != "not_joined"}, **({"not_joined": still} if still else {}),
+            "bond_words": _join_words(sorted(int(p.lstrip("P")) for p in asked), still)}
 
 
 def _fragment(gmsh, bodies: list[int], within: float, numbers: int) -> list[Any]:

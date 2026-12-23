@@ -1555,10 +1555,11 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     """The part read and every command set up as gmsh's own controls, nothing meshed yet (the build and the count
     probe start from the same setup): (loaded, sizer, field, order, mesher, merges, structured)."""
     from meshpipeline.engineer import gmsh_facts as GF
+    from meshpipeline.engineer.gmsh_prep import said_at_the_stop
     from meshpipeline.engineer.gmsh_sizes import Sizer, set_background
 
-    loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"),
-                     kept=Path(job["scene"]).parent, scene=scene)
+    loaded = said_at_the_stop(GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"),
+                                      kept=Path(job["scene"]).parent, scene=scene), controls, job.get("reading"))
     into["notes"] += load_notes(loaded)
     new = job.get("resurface")
     sizer = Sizer(gmsh, scene)
