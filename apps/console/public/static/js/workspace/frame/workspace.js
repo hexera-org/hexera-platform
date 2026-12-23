@@ -536,7 +536,8 @@ function viewerApiOf(job, ms = 20000) {
 
 function viewerOpts(b) {
   const o = { files: [], createdAt: b.started_at, endedAt: b.ended_at, sid: ws.sid, build: b.number,
-              loadSurface: () => api.buildSurface(ws.sid, b.number) };
+              loadSurface: (share) => api.buildSurface(ws.sid, b.number, share),
+              loadSection: (read, piece) => api.buildSection(ws.sid, b.number, read, piece) };
   if (b.status === "building") {
     o.noMesh = `${picker.buildName(b.number)} is still building.`;
     // the part's CAD meanwhile, the stage's own skin of it (never an error on a build that has not ended)
@@ -552,7 +553,7 @@ function viewerOpts(b) {
     if (b.status === "notes") o.outcome = "passed_with_notes";
     // a mesh delivered that no review passed: the result panel says "Delivered, not reviewed.", never "Passed."
     if (b.status === "not_reviewed") o.outcome = "delivered_not_reviewed";
-    // a mesh delivered with a check or an ask left open: "Delivered with concerns.", never "Passed with notes."
+    // a mesh delivered with a check or an ask left open: "Delivered with concerns.", never "Delivered with notes."
     if (b.status === "concerns") o.outcome = "delivered_with_concerns";
   }
   return o;

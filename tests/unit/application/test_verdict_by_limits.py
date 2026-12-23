@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 from tests.unit.decision_replay import replay
 
 from meshpipeline.application import final_result as fr
@@ -41,8 +42,8 @@ def _manifest(**quality) -> dict:
             "flow_topology": "external"}
 
 
-def _state(**over) -> dict:
-    s = {"job_id": "v1", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+def _state(whose=opus_run.OWNER_KEPT, **over) -> dict:
+    s = {"job_id": "v1", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D", **KEPT_UPLOAD,
          "input_kind": "body-surface", "flow_topology": "external", "engine_source": "suggested_confirmed",
          "intake_patches": [{"name": "aircraft", "type": "wall"},
                             {"name": "farfield", "type": "farfield"}, {"name": "frontAndBack", "type": "empty"}],
@@ -54,7 +55,7 @@ def _state(**over) -> dict:
          "mesh_manifest": _manifest()}
     s.update(over)
     owner = opus_run.owner_of(s)
-    assert owner == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
+    assert owner == whose
     return {**s, opus_run.RUN_OWNER: owner}
 
 
@@ -87,13 +88,13 @@ def test_a_failing_review_ends_the_run_at_every_attempt(retry_count):
     assert graph.route_after_reviewer(state) == graph._END
 
 
-#: the graph's dispute and review routes are a kept route's (a shell): Opus's runs end on Opus's own review
-_SHELL = {"engine": "gmsh", "purpose": "structural", "flow_topology": "", "dimensionality": "3D", "fea_mesh_as": "shell"}
+#: the graph's dispute and review routes are a kept route's (a whole thermal model): Opus's runs end on Opus's own review
+_THERMAL = {"engine": "snappy_multiregion", "flow_topology": "multi-region", "dimensionality": "3D"}
 
 
 def test_a_users_dispute_still_rebuilds():
     # the user asked for the rebuild; the review only says what to look at
-    state = _state(user_dispute={"mode": "rebuild"}, **_SHELL)
+    state = _state(user_dispute={"mode": "rebuild"}, **_THERMAL)
     assert graph.route_after_reviewer(state) == "node_classifier"
 
 
@@ -109,14 +110,14 @@ def test_a_review_that_could_not_finish_ends_the_run(marker):
 def test_a_disputes_review_that_could_not_finish_is_looked_at_again_or_ends():
     # a dispute keeps its own routing: its review feeds the rebuild the user asked for
     state = _state(api_failure="<<API_FAILURE:reviewer_timeout>>", reviewer_verdict="",
-                   user_dispute={"mode": "rebuild"}, **_SHELL)
+                   user_dispute={"mode": "rebuild"}, **_THERMAL)
     assert graph.route_after_reviewer(state) in ("node_review_retry", "node_failure_handler")
 
 
 def test_the_review_route_is_in_the_why_record():
     dr._CITED.pop("v5-why", None)
     graph.route_after_reviewer(_state(job_id="v5-why", api_failure="reviewer_stalled",
-                                      reviewer_verdict="", **_SHELL))
+                                      reviewer_verdict="", **_THERMAL))
     rows = [e for e in dr.cited_for("v5-why") if e["stage"] == "review_route"]
     assert rows and rows[0]["rule"] == "VER-5" and rows[0]["value"] == "end"
     assert rows[0]["inputs"]["review_concluded"] is False
@@ -147,7 +148,7 @@ def test_a_passing_review_cannot_hide_a_missed_limit():
                    mesh_manifest=_manifest(max_non_ortho=74.2))
     assert _status(state).succeeded
     record = _final(state).to_dict()
-    # a valid mesh past a limit: "Passed, with notes" on the job, as on the result screen
+    # a valid mesh past a limit: "Delivered, with notes" on the job, as on the result screen
     assert fr.review_outcome_of(record) == "passed_with_notes"
     assert fr.review_concerns_of(record) == [
         "Worst face non-orthogonality: measured 74.2, limit at most 70"]
@@ -156,7 +157,7 @@ def test_a_passing_review_cannot_hide_a_missed_limit():
     assert msg.startswith("Past a limit:\n  - Worst face non-orthogonality: measured 74.2, limit at most 70")
     # VER-new3: never "passed" over a limit missed - the verdict says how many were not met
     assert "Verdict: delivered with 1 limit not met" in msg and "VER-" not in msg
-    assert "Passed" not in msg and "passed, with notes" not in msg and "clear this engine's quality bars" not in msg
+    assert "Passed" not in msg and "delivered, with notes" not in msg and "clear this engine's quality bars" not in msg
 
 
 def test_the_reviewers_points_are_shown_as_labelled_notes():
@@ -294,22 +295,23 @@ def _fea_state(**quality) -> dict:
          "fea_min_scaled_jacobian": 0.3, "fea_max_jacobian_ratio": 1.5, "fea_max_aspect_ratio": 4.0,
          "fea_min_dihedral_deg": 12.0, "fea_max_dihedral_deg": 150.0, "fea_rules_short": 0}
     q.update(quality)
-    # an FEA shell the geometry stage settled (a kept route; an FEA solid is Opus's)
-    return _state(engine="gmsh", purpose="structural", flow_topology="", dimensionality="3D", fea_mesh_as="shell",
+    # every FEA run is Opus's, whatever it is meshed as
+    return _state(opus_run.OWNER_OPUS, engine="gmsh", purpose="structural", flow_topology="", dimensionality="3D", fea_mesh_as="shell",
                   input_kind="solid-body", intake_patches=[], reviewer_verdict="PASS",
                   reviewer_axis_findings=[{"axis_key": "right_part", "passed": True}],
                   mesh_manifest={"quality": q})
 
 
-def test_an_fea_mesh_with_notes_reads_passed_with_notes_on_the_job_too():
+def test_an_fea_mesh_past_a_limit_of_ours_nobody_asked_for_passes_and_the_number_is_kept():
+    # VER-32: Opus judged it and delivered it; the platform's aspect ratio of 20 does not judge it again
     state = _fea_state(fea_max_aspect_ratio=31.0)
     assert _status(state).succeeded
     record = _final(state).to_dict()
-    assert fr.review_outcome_of(record) == "passed_with_notes"
+    assert fr.review_outcome_of(record) == "passed" and not fr.review_concerns_of(record)
     msg = fr.render_message(_final(state))
-    # VER-new3: never "passed" over a missed limit; RESULT-2: no rule id in the line
-    assert "Verdict: delivered with 1 limit not met" in msg and "VER-" not in msg and "Review: passed" not in msg
-    assert any("aspect" in c.lower() for c in fr.review_concerns_of(record))
+    assert "limit" not in msg and "VER-" not in msg
+    kept = vl.inputs_for(engine="gmsh", topology="", manifest=state["mesh_manifest"], valid=True, opus=True)["figures"]
+    assert next(r for r in kept if "aspect" in r["key"])["measured"] == 31.0
 
 
 def test_an_fea_mesh_without_notes_is_a_plain_pass():
@@ -332,19 +334,20 @@ def test_the_result_screen_and_the_verdict_read_the_same_rows():
 def test_an_fea_result_names_no_detail_level():
     from types import SimpleNamespace
 
-    cfd = SimpleNamespace(purpose="external_cfd", effective_mesh_fidelity="standard", mesh_fidelity_source="default")
-    fea = SimpleNamespace(purpose="structural", effective_mesh_fidelity="standard", mesh_fidelity_source="default")
-    assert "Standard" in fr._render_fidelity(cfd)
-    assert fr._render_fidelity(fea) == ""
+    level = {"requested_mesh_fidelity": None, "effective_mesh_fidelity": "standard", "mesh_fidelity_source": "default"}
+    chosen = {**level, "requested_mesh_fidelity": "standard", "mesh_fidelity_source": "user"}
+    assert "Standard" in fr._render_fidelity(SimpleNamespace(purpose="external_cfd", **chosen))
+    assert fr._render_fidelity(SimpleNamespace(purpose="external_cfd", **level)) == ""      # (a flow run's neither, unless chosen)
+    assert fr._render_fidelity(SimpleNamespace(purpose="structural", **chosen)) == ""
 
 
-def test_an_fea_mesh_with_elements_under_the_note_floor_is_delivered_with_notes():
+def test_an_fea_mesh_with_elements_under_the_note_floor_is_delivered():
     # dev-areen 24 Oct: a valid chair assembly, 7 curved slivers under SICN 0.01, was refused by the
-    # gmsh gating row - for FEA that row is a note (validity is the only blocker)
+    # gmsh gating row - validity is the only blocker, and the floor is ours (VER-32)
     state = _fea_state(elements_under_floor=7, fea_min_scaled_jacobian=7.5e-05)
     assert _status(state).succeeded
     assert not [r for r in vl.gating_rows("gmsh", state["mesh_manifest"]) if r["key"] == "elements_under_floor"]
-    assert fr.review_outcome_of(_final(state).to_dict()) == "passed_with_notes"
+    assert fr.review_outcome_of(_final(state).to_dict()) == "passed"
 
 
 def test_a_degenerate_fea_element_still_fails():
@@ -359,7 +362,7 @@ def test_a_flow_mesh_says_its_quality_floor_as_a_note():
     assert any(r["key"] == "elements_under_floor" for r in vl.demoted_rows("gmsh", _manifest(elements_under_floor=3)))
 
 
-# VER-6 / VER-7: job fb44fed7 - a valid FEA mesh recorded the model's FAIL over a point the
+# VER-6 / VER-7: a job - a valid FEA mesh recorded the model's FAIL over a point the
 # measurements settle. The general pattern: once the limits decide, the recorded review verdict is
 # theirs, and a point a measurement settles is not an open point.
 
@@ -448,7 +451,7 @@ def test_a_point_whose_measurement_misses_its_limit_stays_open():
 
 
 def test_the_fea_face_accounting_settles_a_face_count_point():
-    # fb44fed7: "142 named Face_k groups while the CAD has 146 faces" - the 4 are MESH-8 skins
+    # "142 named Face_k groups while the CAD has 146 faces" - the 4 are MESH-8 skins
     q = {"fea_faces": {"cad": 146, "named": 142, "accounted": 4, "missing": 0, "complete": True}}
     outcome = fr.RunOutcome.from_graph_state(_state(mesh_manifest=_manifest(**q)))
     assert "accounted for" in fr.settled_by_measurement(outcome, "fea_faces_named")
@@ -461,3 +464,17 @@ def test_an_axis_no_measurement_speaks_to_is_never_settled():
     outcome = fr.RunOutcome.from_graph_state(_state())
     for axis in ("surface_capture", "wake_resolution", "farfield_clearance", "lumen_fidelity"):
         assert fr.settled_by_measurement(outcome, axis) == ""
+
+
+# ---- VER-32: Opus's mesh is not judged by our limits again ----
+@pytest.mark.parametrize("worse", [{"max_non_ortho": 74.0}, {"layer_coverage_pct": 41.0}, {"skew_fraction": 0.02}])
+def test_the_platforms_own_limits_never_make_a_miss_on_opuss_mesh_and_stay_as_figures(worse):
+    mine = vl.inputs_for(engine="cfmesh", topology="external", manifest=_manifest(**worse), valid=True, layers_planned=True, opus=True)
+    kept = vl.inputs_for(engine="cfmesh", topology="external", manifest=_manifest(**worse), valid=True, layers_planned=True)
+    assert dr.verdict(kept)[0] != "pass" and dr.verdict(mine)[0] == "pass"
+    assert next(iter(worse)) in {r["key"] for r in mine["figures"]} - {r["key"] for r in mine["limits"]}
+
+
+def test_a_mesh_in_loose_pieces_still_counts_on_opuss_mesh():
+    broken = vl.inputs_for(engine="cfmesh", topology="external", manifest=_manifest(regions=3), valid=True, opus=True)
+    assert dr.verdict(broken)[0] != "pass"

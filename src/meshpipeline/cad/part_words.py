@@ -124,7 +124,7 @@ def part_table(record: Mapping, surface) -> list[dict]:
         if _f(tap.get("min_mm")) and _part_of(str(tap.get("face") or "")) == pid \
                 and float(tap["min_mm"]) < float(row.get("thinnest_wall_mm") or float("inf")):
             # a blade's faces read no wall of their own (they taper to an edge): their median wall is the part's
-            # thinnest, the one the panel shows (cad/fea_measure `thickness.tapered`; live run 3, 15 Dec)
+            # thinnest, the one the panel shows (cad/fea_measure `thickness.tapered`)
             row["thinnest_wall_mm"] = _g(float(tap["min_mm"]))
         bores = sorted({_g(2 * float(r["radius_mm"])) for r in own.values()
                         if r.get("kind") == "cylinder" and r.get("concave") and _f(r.get("radius_mm"))})

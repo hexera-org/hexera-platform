@@ -21,10 +21,6 @@ _VMTK_GUIDE = "https://www.vmtk.org/tutorials/MeshGeneration.html"
 # data point, not a distribution: treat 0.01 as "below any mesh we have actually seen pass",
 # and re-derive it if real runs show clean meshes sitting lower.
 QUALITY_FLOOR = 0.01
-#: THE SOLVER'S HARD NON-ORTHOGONALITY on the tet fill (LAD-cfd-11; the same bar as pipeline/engine_fallback.
-#: SOLVER_HARD_NON_ORTHO): measured as checkMesh measures it (vmtk_runner.check_mesh, VER-2). Past it the mesh is a
-#: solver-unsafe refusal - the run moves to the next engine, and this mesh is never delivered.
-HARD_NON_ORTHO = 85.0
 
 #: Fewest cells across the local passage diameter a delivered CFD mesh may have. Industry RANS
 #: practice on internal flow is 20-40; the engine's default edge factor (0.15) puts about 13;
@@ -76,7 +72,7 @@ CRITERIA_ROWS: tuple[Criterion, ...] = (
         evidence_url=_VMTK_GUIDE,
     ),
     Criterion(
-        key="layer_coverage", label="Near-wall layers inflated", op=">", threshold=0.0,
+        key="layer_coverage_pct", label="Near-wall layers inflated", op=">", threshold=0.0,
         gating=False,
         rationale=("Boundary layers are inflated inward from the lumen wall for near-wall "
                    "resolution; coverage % reports how much of the wall actually received them "
@@ -147,7 +143,7 @@ REVIEW_AXES: tuple[ReviewAxis, ...] = (
                          "layers so thick they pinch the passage"),
         evidence=("layer_report", "quality_metrics"),
         evidence_url=_VMTK_GUIDE,
-        requires=(MetricRequirement("layer_coverage"),
+        requires=(MetricRequirement("layer_coverage_pct"),
                   RenderTargetRequirement(TargetKind.LAYER_REGION, "layer_region:*")),
     ),
 )

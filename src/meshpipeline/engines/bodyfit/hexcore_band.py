@@ -12,6 +12,7 @@ import numpy as np
 
 from meshpipeline.engines.bodyfit import hexcore as HX
 from meshpipeline.engines.bodyfit.heard import heard
+from meshpipeline.engines.in_order import row_order
 
 MM = 1000.0
 
@@ -41,21 +42,53 @@ def canonical_join(xyz: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.nd
     return xyz[order], t
 
 
-#: close_on_join's answer when route P's `generate` lowered the filler's columns where gmsh stopped: fill again
-FILL_AGAIN = -1
+def inside_of(p: np.ndarray, X: np.ndarray, T: np.ndarray) -> bool:
+    """Whether the point p is inside the closed surface (X, T): the turns the surface makes round it."""
+    a, b, c = (np.asarray(X, float)[T[:, k]] - p for k in range(3))
+    la, lb, lc = (np.linalg.norm(v, axis=1) for v in (a, b, c))
+    up = np.einsum("ij,ij->i", a, np.cross(b, c))
+    down = la * lb * lc + np.einsum("ij,ij->i", a, b) * lc + np.einsum("ij,ij->i", b, c) * la + np.einsum("ij,ij->i", c, a) * lb
+    return bool(abs(np.arctan2(up, down).sum()) > np.pi)            # (these are half angles: 2 pi inside, 0 outside)
+
+
+def rooms(X: np.ndarray, parts: list[np.ndarray], bodies_at: list[np.ndarray]) -> list[tuple[list[int], list[int]]]:
+    """THE BAND IS ONE ROOM FOR EACH CLOSED PIECE OF THE JOIN, not one volume for all: (the join's pieces round and in it,
+    its bodies' places in `bodies_at`, a point of each). Two bodies far enough apart for cubes between them have a band
+    each, and gmsh finds nothing to fill in one volume made of two (22 Dec, two cylinders side by side: HXT stopped,
+    Delaunay left it empty). Everything in one room when a piece's room cannot be told."""
+    def around(p) -> list[int]:
+        return [k for k, T in enumerate(parts) if inside_of(np.asarray(p, float), X, T)]
+    whole = [(list(range(len(parts))), list(range(len(bodies_at))))]
+    if len(parts) < 2:
+        return whole
+    over = [[k for k in around(X[T[0, 0]]) if k != i] for i, T in enumerate(parts)]
+    out: dict[int | None, tuple[list[int], list[int]]] = {k: ([k], []) for k in range(len(parts)) if len(over[k]) % 2 == 0}
+    for k in range(len(parts)):
+        if k not in out:                    # (cubes standing free in a band: a hole of the room round them)
+            up = [j for j in over[k] if len(over[j]) == len(over[k]) - 1]
+            if len(up) != 1 or up[0] not in out:
+                return whole
+            out[up[0]][0].append(k)
+    for b, p in enumerate(bodies_at):
+        at = around(p)
+        room = max(at, key=lambda j: len(over[j]), default=None)
+        if room not in out:
+            return whole
+        out[room][1].append(b)
+    return list(out.values())
+
+
 #: the routes whose band is filled by gmsh's Delaunay filler, as their plain fill is (bodyfit_mesh.volume)
 DELAUNAY_ROUTES = ("P1",)
 
 
 def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: list, inner: list[int],
                   layer_vols: list[int], bare_tags: list[int] | tuple = (), stack=None,
-                  generate: Callable[[], bool] | None = None,
-                  lower: Callable[[np.ndarray], bool] | None = None) -> int:
+                  generate: Callable[[], None] | None = None) -> int:
     """The band volume between `inner` (the layer top and side walls, or the bare wall; route P: its layer stack's
     filler surface) and the join surface, meshed and written to bodyfit_<route>.msh (metres) - or, with route P's
-    `stack`, stitched with its prisms into constant/polyMesh. Returns 0, or FILL_AGAIN when `generate` (route P: the
-    stage's fill that lowers the columns where gmsh stopped at a point it named, LAD-cfd-19) asks for another fill,
-    or raises (the stage's record says why)."""
+    `stack`, stitched with its prisms into constant/polyMesh. `generate`: the stage's own fill, which says where it
+    stopped. Returns 0, or raises (the stage's record says why)."""
     geo = gmsh.model.geo
     geo.synchronize()
     j = np.load(ws / HX.JOIN_FILE)
@@ -64,43 +97,66 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
     rec["join_order_rule"] = RULE_JOIN_ORDER
     # LAD-cfd-tmp1: the band's largest cell is the wall cell; the finer cubes' own join triangles size it finer there
     hband = float(j["band_max_mm"]) if "band_max_mm" in j.files else float(j["cube_min_mm"])
-    s_join = gmsh.model.addDiscreteEntity(2)
     off = int(gmsh.model.mesh.getMaxNodeTag()) + 1
-    gmsh.model.mesh.addNodes(2, s_join, (np.arange(len(xyz)) + off).tolist(), xyz.ravel().tolist())
-    gmsh.model.mesh.addElementsByType(s_join, 2, [], (tris + off).ravel().tolist())
+    s_join, parts, given = [], [], np.zeros(len(xyz), bool)
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    at = np.zeros(len(tris), np.int64) if "floor_axis" in j.files else BM.bodies(tris)
+    for k in range(int(at.max()) + 1 if len(at) else 0):
+        T = tris[at == k]
+        used = np.unique(T)
+        new = used[~given[used]]
+        given[new] = True
+        s = gmsh.model.addDiscreteEntity(2)
+        gmsh.model.mesh.addNodes(2, s, (new + off).tolist(), xyz[new].ravel().tolist())
+        gmsh.model.mesh.addElementsByType(s, 2, [], (T + off).ravel().tolist())
+        s_join.append(s)
+        parts.append(T)
     s_floor = None
     if "floor_axis" in j.files:
         # LAD-cfd-20 + 21: the body stands on the floor; the cut reached it, so the band is closed by its own piece of
         # floor - from the cubes' edge on the floor to the wall's contact with it
         s_floor = _floor_piece(gmsh, j, tris, off, inner, hband, rec)
-        vband = geo.addVolume([geo.addSurfaceLoop([s_join, s_floor, *inner])])
+        vband = [geo.addVolume([geo.addSurfaceLoop([*s_join, s_floor, *inner])])]
     else:
-        vband = geo.addVolume([geo.addSurfaceLoop([s_join]), geo.addSurfaceLoop(inner)])
+        # (route A's layer tops have no nodes yet: they stand on the one wall, in one room)
+        first = [gmsh.model.mesh.getNodes(2, s, includeBoundary=True)[1][:3] for s in inner]
+        told = rooms(xyz, parts, first) if all(len(p) for p in first) else [(list(range(len(parts))), list(range(len(inner))))]
+        rec["band_rooms"] = len(told)
+        vband = [geo.addVolume([*(geo.addSurfaceLoop([s_join[k]]) for k in ks),
+                                *([geo.addSurfaceLoop([inner[b] for b in bs])] if bs else [])]) for ks, bs in told]
     geo.synchronize()
     # LAD-cfd-23: the band's cells on the layer top (the wall cell, finer under a thin last layer)
     h0 = HX.top_size(float(spec["wall_m"]), HX.last_layer(spec)) * MM
     rec["band_top_mm"] = round(h0, 6)
-    hmin = float(spec["min_m"]) * MM
+    from meshpipeline.engines.bodyfit.bodyfit_mesh import region_fields
+    # (a region asked finer than the part's smallest wall cell is filled at its own size)
+    hmin = min([float(spec["min_m"]), *(float(r["m"]) for r in spec.get("regions") or [] if float(r.get("m") or 0) > 0)]) * MM
     hcube = hband
     f1 = gmsh.model.mesh.field.add("Distance")
     gmsh.model.mesh.field.setNumbers(f1, "SurfacesList", inner)
     f2 = gmsh.model.mesh.field.add("MathEval")
     rate = float(spec["growth_rate"])
     gmsh.model.mesh.field.setString(f2, "F", f"min({hcube:.9g}, {h0:.9g} + {rate:.9g}*F{f1})")
+    # (the engineer's regions hold in the band as in the cubes: 22 Dec, cells asked finer at a spot in the band were not)
+    here = region_fields(gmsh.model.mesh.field, spec, hcube)
     grade = HX.band_grade_mm(hcube)
     if grade > 0:
         # LAD-cfd-tmp4: the band's cells grow from each boundary's own triangles (the layer top's, the join's) to the
         # wall cell within BAND_GRADE_CELLS wall cells, not across the whole band (gmsh's interpolation between the
         # two boundaries, which kept the band's cells near the top's size for most of its height)
         fe = gmsh.model.mesh.field.add("Extend")
-        gmsh.model.mesh.field.setNumbers(fe, "SurfacesList", [*inner, s_join] + ([s_floor] if s_floor is not None else []))
+        gmsh.model.mesh.field.setNumbers(fe, "SurfacesList", [*inner, *s_join] + ([s_floor] if s_floor is not None else []))
         gmsh.model.mesh.field.setNumber(fe, "DistMax", grade)
         gmsh.model.mesh.field.setNumber(fe, "SizeMax", hcube)
         gmsh.model.mesh.field.setNumber(fe, "Power", 1.0)
         fm = gmsh.model.mesh.field.add("Min")
-        gmsh.model.mesh.field.setNumbers(fm, "FieldsList", [fe, f2])
+        gmsh.model.mesh.field.setNumbers(fm, "FieldsList", [fe, f2, *here])
         gmsh.model.mesh.field.setAsBackgroundMesh(fm)
         rec["band_grade_mm"] = round(grade, 6)
+    elif here:
+        fm = gmsh.model.mesh.field.add("Min")
+        gmsh.model.mesh.field.setNumbers(fm, "FieldsList", [f2, *here])
+        gmsh.model.mesh.field.setAsBackgroundMesh(fm)
     else:
         gmsh.model.mesh.field.setAsBackgroundMesh(f2)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
@@ -113,47 +169,41 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
     # on HXT 6 of the 7 P1 cube fills on the board stopped (1 Dec); with the Delaunay band 00052596 and 00074491
     # were delivered with cubes (fewer cells, fewer faces past 70 than their tetrahedra)
     # (or the filler the engineer chose: route A has no name of its own for it)
-    from meshpipeline.engines.bodyfit.spot_fill import filler
+    from meshpipeline.engines.bodyfit.spot_fill import filler, filler_name
     gmsh.option.setNumber("Mesh.Algorithm3D", 1 if bare_tags or route in DELAUNAY_ROUTES else filler(spec))
+    rec["filler_ran"] = filler_name(gmsh.option.getNumber("Mesh.Algorithm3D"))
     gmsh.option.setNumber("Mesh.Optimize", 1)
     gmsh.model.addPhysicalGroup(2, [s[1] for s in base] + list(bare_tags), name=spec["wall_name"])
-    gmsh.model.addPhysicalGroup(2, [s_join], name=HX.JOIN_BAND)
+    gmsh.model.addPhysicalGroup(2, s_join, name=HX.JOIN_BAND)
     if s_floor is not None:
         gmsh.model.addPhysicalGroup(2, [s_floor], name=str(spec["ground"]["name"]))
-    gmsh.model.addPhysicalGroup(3, [vband, *layer_vols], name="fluid")
+    gmsh.model.addPhysicalGroup(3, [*vband, *layer_vols], name="fluid")
     rec["filler"] = HX.CUBES
     rec["join_triangles"] = int(len(tris))
     t = time.monotonic()
     if generate is None:
         with heard(gmsh):
             gmsh.model.mesh.generate(3)
-    elif not generate():
-        # LAD-cfd-19's refill on the band: the columns where gmsh stopped were lowered; the caller fills again
-        return FILL_AGAIN
+    else:
+        generate()
     rec["volume_s"] = round(time.monotonic() - t, 1)
     types: dict = {}
     for et, etags in zip(*gmsh.model.mesh.getElements(3)[:2], strict=True):
         types[gmsh.model.mesh.getElementProperties(int(et))[0]] = int(len(etags))
     rec["elements3d"] = types
     rec["band_cells"] = int(sum(types.values()))
-    flat = _flat_band(gmsh, h0)
-    rec["band_flat_tets"] = flat
-    if flat:
-        flat = _mend_flat(gmsh, h0, vband, rec)
-    if flat and stack is not None and lower is not None:
-        # LAD-cfd-tmp75: a flat band cell the optimisers could not mend (every corner on the boundary: the layer top
-        # pinched against the join there) is mended where it is - the layer columns under it lowered and the band
-        # filled again; the cubes and the rest of the stack are kept
-        pts = flat_points(gmsh, h0)
-        rec.setdefault("band_flat_lowered", []).append({"rule": RULE_FLAT_LOWER, "flat": int(flat),
-                                                        "points_mm": [[round(float(x), 4) for x in p] for p in pts[:8]]})
-        if lower(pts):
-            rec["band_flat_lowered"][-1]["lowered"] = True
-            return FILL_AGAIN
+    from meshpipeline.engines.bodyfit.spot_fill import note_made
+    note_made(ws, rec["band_cells"], "the pass that mends its flat cells")
+    flat = _mend_flat(gmsh, h0, vband, rec)
+    if stack is None:
+        # (route P's fill: at the end of bodyfit_mesh.kept_fill, after gmsh's own optimiser)
+        from meshpipeline.engines.bodyfit.straighten import straighten_in
+        from meshpipeline.engines.mark_rework import LIMITS
+        rec["fill_straightened"] = straighten_in(gmsh, vband, LIMITS["non_orthogonality"][1])
     if flat:
         rec["fill_points_mm"] = [[round(float(x), 6) for x in p] for p in flat_points(gmsh, h0)]
         # LAD-cfd-23's guard: a band tetrahedron with no real height (its corners in one plane - on the stepped join, a
-        # pinch the cut repair left) is a broken cell; the route is built with plain tetrahedra instead
+        # pinch the cut repair left) is a broken cell, and the build stops at it
         raise ValueError(f"{flat} band tetrahedra have no height (under {HX.BAND_HEIGHT_FLOOR:g} of the band's cell)")
     if stack is not None:
         _write_layered(gmsh, ws, spec, stack, xyz, rec, floor=_floor_of(j))
@@ -194,13 +244,10 @@ def boundary_faces_count(T: np.ndarray) -> int:
     if not len(T):
         return 0
     f = np.sort(np.concatenate([T[:, [1, 2, 3]], T[:, [0, 2, 3]], T[:, [0, 1, 3]], T[:, [0, 1, 2]]]), axis=1)
-    _u, c = np.unique(f, axis=0, return_counts=True)
-    return int((c == 1).sum())
+    f = f[row_order(f)]
+    same = np.concatenate([[False], (f[1:] == f[:-1]).all(axis=1), [False]])      # (each row like the one before it)
+    return int((~same[1:] & ~same[:-1]).sum())
 
-
-#: LAD-cfd-tmp75: a flat band cell left after the optimisers lowers the layer columns under it (route P's stack), and
-#: the band is filled again - at most bodyfit_mesh.HXT_RETRIES fills in all, as for a crossing gmsh names
-RULE_FLAT_LOWER = "LAD-cfd-tmp75"
 
 
 def flat_points(gmsh, size: float) -> np.ndarray:
@@ -235,35 +282,27 @@ def _flat_band(gmsh, size: float) -> int:
     return n
 
 
-#: LAD-cfd-tmp29, A FLAT BAND CELL IS MENDED WHERE IT IS: a band tetrahedron with no height (a pinch on the stepped
-#: join) was a stop for the whole cube core - one such cell on a 1.7 m body gave a mesh of tetrahedra only. Now gmsh's
-#: own local optimisers (FLAT_MEND_METHODS: they move and swap the band's cells, never the wall, the layers or the
-#: join) run on the band first; only a flat cell they leave is the stop it was
+#: LAD-cfd-tmp29, A FLAT BAND CELL IS MENDED WHERE IT IS (engines/bodyfit/flat_mend): a band tetrahedron with no height
+#: (a pinch on the stepped join) was a stop for the whole cube core - one such cell on a 1.7 m body gave a mesh of
+#: tetrahedra only. Now gmsh's own local optimisers run on the cells round it first, never on the wall, the layers or
+#: the join; only a flat cell they leave is the stop it was
 RULE_FLAT_MEND = "LAD-cfd-tmp29"
 RULE_JOIN_ORDER = "LAD-cfd-tmp28"
-FLAT_MEND_METHODS = ("Relocate3D", "Netgen", "")
 
 
-def _mend_flat(gmsh, size: float, vband: int, rec: dict) -> int:
-    """LAD-cfd-tmp29: the band's flat tetrahedra after gmsh's optimisers on the band alone, each method in turn until
-    none is left; each method's count recorded (band_flat_mend)."""
-    seen: list = []
-    flat = _flat_band(gmsh, size)
-    for m in FLAT_MEND_METHODS:
-        try:
-            with heard(gmsh):
-                gmsh.model.mesh.optimize(m, force=True, niter=2, dimTags=[(3, vband)])
-        except Exception as exc:  # noqa: BLE001 - an optimiser that stops leaves the band as it was
-            seen.append({"method": m or "gmsh", "stopped": str(exc)[:120]})
-            continue
-        flat = _flat_band(gmsh, size)
-        seen.append({"method": m or "gmsh", "flat_left": flat})
-        if not flat:
-            break
-    rec["band_flat_mend"] = seen
-    rec["band_flat_mend_rule"] = RULE_FLAT_MEND
-    rec["band_flat_tets_left"] = flat
-    return flat
+def _mend_flat(gmsh, size: float, vband: list[int], rec: dict) -> int:
+    """LAD-cfd-tmp29: the band's flat tetrahedra mended, and those stretched past what checkMesh takes (22 Dec: one of
+    3,772,872 cells, 0.00005 mm high on 2 mm, and the mesh was not OK); how many with no height are left."""
+    from meshpipeline.engines.bodyfit.flat_mend import mend, stretched
+    from meshpipeline.engines.mark_rework import LIMITS
+    most = LIMITS["aspect_ratio"][1]
+    t = time.monotonic()
+    found, left, seen = mend(gmsh, vband, lambda X, T: flat_mask(X, T, size) | (stretched(X, T) > most))
+    rec["band_flat_tets"] = found
+    if found:
+        rec.update({"band_flat_mend": seen, "band_flat_mend_rule": RULE_FLAT_MEND, "band_flat_mend_s": round(time.monotonic() - t, 1),
+                    "band_flat_tets_left": left})
+    return _flat_band(gmsh, size) if left else 0
 
 
 def _floor_of(j) -> tuple[int, float] | None:
@@ -441,7 +480,7 @@ def _write_layered(gmsh, ws: Path, spec: dict, stack, join_xyz: np.ndarray, rec:
     P = stack.points()
     span = float(np.ptp(np.vstack([P, join_xyz]), axis=0).max()) or 1.0
     # the band's tetrahedra after the judged quality pass (LAD-cfd-19, bodyfit_mesh.kept_fill)
-    Pall, tets, _matched = BM.kept_fill(gmsh, stack, rec, float(rec.get("band_top_mm") or float(spec["wall_m"]) * MM))
+    Pall, tets, _matched = BM.kept_fill(gmsh, stack, rec, float(rec.get("band_top_mm") or float(spec["wall_m"]) * MM), ws)
     jd, jn = cKDTree(Pall).query(join_xyz, k=1)
     on_join = np.zeros(len(Pall), bool)
     on_join[jn[jd <= 1e-9 * span]] = True
@@ -474,5 +513,5 @@ def _write_layered(gmsh, ws: Path, spec: dict, stack, join_xyz: np.ndarray, rec:
                          "layer cells (step bands merged)": res.get("layer_cells")}
 
 
-__all__ = ["DELAUNAY_ROUTES", "FILL_AGAIN", "boundary_edges", "boundary_faces_count", "chain_loops", "close_on_join",
+__all__ = ["DELAUNAY_ROUTES", "boundary_edges", "boundary_faces_count", "chain_loops", "close_on_join",
            "flat_tets", "nest_loops"]

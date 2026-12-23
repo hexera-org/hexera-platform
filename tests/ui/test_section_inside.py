@@ -1,6 +1,7 @@
 # Responsibility: Verify in a real browser that Section on an FEA solid shows its inside (Areen, 15 Dec): the cut is made
 # of whole elements, the plane is filled with element faces (not background), the faces drawn move with the slider,
-# Colour by colours the elements, and a surface-only mesh keeps today's clip.
+# Colour by colours the elements, and a surface-only mesh keeps today's clip; and that a solid whose build kept no
+# inside has it made when it is asked for, the page saying so meanwhile (22 Dec).
 # Boundaries: the payload and the packed elements are the backend's own for a small gmsh block (the viewer hook in
 # engines/gmsh/spec.py); only the network is stood in for.
 from __future__ import annotations
@@ -57,6 +58,8 @@ def _open(live, payload: dict, section_b64: str | None) -> None:
           {status: 200, headers: {'Content-Type': 'application/json'}}));
         if (s.includes('/simulation/__JOB__/section.bin')) {
           window.__sectionHits++;
+          if (window.__making) return Promise.resolve(new Response('{"detail": "being made"}', {status: 202}));
+          if (window.__none) return Promise.resolve(new Response(JSON.stringify({detail: window.__none}), {status: 404}));
           if (!SECTION) return Promise.resolve(new Response('', {status: 404}));
           const bin = Uint8Array.from(atob(SECTION), c => c.charCodeAt(0));
           return Promise.resolve(new Response(bin, {status: 200, headers: {'Content-Type': 'application/octet-stream'}}));
@@ -137,3 +140,58 @@ def test_a_surface_only_mesh_keeps_its_clip(live, tmp_path):
     assert c["mode"] == "clip" and c["elements"] == "none" and all(p == 1 for p in c["planes"]), c
     assert live.evaluate("window.__sectionHits") == 0
     assert_clean(live, "the clip of a surface mesh")
+
+
+NOTE = f"document.getElementById('v-cut-note-{JOB}')"
+MAKING = "Making the view of the inside from the stored mesh. Until it is ready, only the surface is cut."
+
+
+def _stored_without(tmp_path) -> tuple[dict, str]:
+    payload, section = _block(tmp_path)
+    payload.pop("section")
+    return {**payload, "fea": {"summary": "solid tetrahedra", "elements": 1000}}, section
+
+
+def test_a_solid_stored_without_its_inside_has_it_made_while_the_page_says_so(live, tmp_path):
+    payload, section = _stored_without(tmp_path)
+    _open(live, payload, section)
+    live.evaluate("window.__making = true")
+    _section_on(live)
+    live.wait_for(f"!{NOTE}.hidden && {NOTE}.textContent.startsWith('Making')", timeout=10, what="the words while it is made")
+    assert live.evaluate(f"{NOTE}.textContent") == MAKING
+    c = live.evaluate(f"{T}.cut()")
+    assert c["mode"] == "clip" and all(p == 1 for p in c["planes"]), c                  # the surface is cut meanwhile
+    live.evaluate(f"""window.__said = []; new MutationObserver(() => window.__said.push({NOTE}.textContent))
+      .observe({NOTE}, {{childList: true, characterData: true, subtree: true}}); true""")
+    live.wait_for("window.__sectionHits >= 2", timeout=15, what="it to be asked for again")
+    live.settle(0.3)
+    assert live.evaluate("window.__said") == []                                         # (the words stand still)
+    # turned off, it is not asked for; turned on again, it is
+    live.evaluate(f"document.getElementById('v-cut-on-{JOB}').click()")
+    hits = live.evaluate("window.__sectionHits")
+    live.settle(4)
+    assert live.evaluate("window.__sectionHits") == hits and live.evaluate(f"{NOTE}.hidden")
+    live.evaluate(f"window.__making = false; document.getElementById('v-cut-on-{JOB}').click()")
+    live.wait_for(f"{T}.cut().mode === 'volume'", timeout=20, what="the elements, once made")
+    assert live.evaluate(f"{T}.cut().cutFaces") > 20 and live.evaluate(f"{NOTE}.hidden")
+    assert_clean(live, "a solid whose inside is made when it is asked for")
+
+
+def test_a_solid_with_no_inside_to_be_had_says_why(live, tmp_path):
+    payload, section = _stored_without(tmp_path)
+    _open(live, payload, section)
+    live.evaluate("window.__none = 'This build kept no mesh to look inside of.'")
+    _section_on(live)
+    live.wait_for(f"!{NOTE}.hidden && !{NOTE}.textContent.startsWith('Loading')", timeout=10, what="the reason")
+    assert live.evaluate(f"{NOTE}.textContent") == "This build kept no mesh to look inside of. Only the surface is cut."
+    assert live.evaluate(f"{T}.cut().mode") == "clip" and live.evaluate("window.__sectionHits") == 1
+
+
+def test_a_solid_of_other_elements_says_so_without_asking(live, tmp_path):
+    payload, _section = _stored_without(tmp_path)
+    _open(live, {**payload, "section": {"volume": False}}, None)
+    _section_on(live)
+    live.wait_for(f"!{NOTE}.hidden", timeout=10, what="the reason")
+    assert live.evaluate(f"{NOTE}.textContent") \
+        == "Only a mesh of tetrahedra can be shown from the inside so far. Only the surface is cut."
+    assert live.evaluate("window.__sectionHits") == 0

@@ -125,7 +125,7 @@ def test_the_stop_is_the_stagings_refusal_and_moves_the_run_on(tmp_path, monkeyp
 
     from meshpipeline.pipeline import opus_run
     state = {"job_id": "j", "engine": "vmtk", "purpose": "internal_cfd", "input_kind": "fluid-domain",
-             "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("vessel.stl")}, "intake_patches": PATCHES,
+             "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("vessel.ecxml")}, "intake_patches": PATCHES,
              "executor_success": False, "executor_failed_gate": "staging",
              "executor_failure_cause": refusal.cause, "executor_failure_facts": dict(refusal.facts)}
     assert opus_run.owner_of(state) == opus_run.OWNER_OPUS

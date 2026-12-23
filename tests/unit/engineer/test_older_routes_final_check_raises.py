@@ -31,7 +31,7 @@ def test_a_final_check_that_raises_is_never_recorded_as_passing(tmp_path):
                     reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),
                     reply(("report", {"message": "Delivered: blocks at about 6 mm."}))],
                    when_empty=reply(("report", {"message": "Delivered."})))
-    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes(), rebuilds=0, checker_sendbacks=0)
+    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes(), rebuilds=0)
     s.final_check = _raises
     out = asyncio.run(s.turn("blocks about 6 mm"))
 

@@ -17,7 +17,6 @@ import math
 import re
 import tempfile
 import time
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -3032,29 +3031,7 @@ def run_geometry_naming(*, session_id: str, owner_id: str, purpose_text: str,
 
 def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: dict | None) -> dict:
     started = time.time()
-    # AN FEA PART IS MEASURED WHILE THE SCOUT STILL RUNS (_EarlyFea): the wait below used to be idle
-    early: list[_EarlyFea] = []
-
-    def begin_early(seen: dict | None) -> None:
-        # only while the scout is still measuring the part it has already shown (the preview names
-        # the upload); a scout that has landed is measured from straight away, as before
-        if not early and is_preview(seen):
-            got = _start_early_fea(session_id, seen, purpose_text, interpretation)
-            if got is not None:
-                early.append(got)
-
-    try:
-        return _name_after_wait(session_id=session_id, owner_id=owner_id, purpose_text=purpose_text,
-                                interpretation=interpretation, started=started,
-                                stored=_wait_for_scout(session_id, on_poll=begin_early),
-                                early=early[0] if early else None)
-    finally:
-        for e in early:
-            e.stop()
-
-
-def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, interpretation: dict | None,
-                     started: float, stored: dict | None, early) -> dict:
+    stored = _wait_for_scout(session_id)
     from meshpipeline.application import geometry_progress as gp
     from meshpipeline.contracts.geometry_source import GeometryInterpretationRef
     from meshpipeline.contracts.object_storage import get_object_store
@@ -3108,7 +3085,7 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
     if opus is None:
         # (every kept reading below: the route, shell or solid, the shell check, the rule sizing, the names, the
         # flow kind and setup from the words, the shape traits)
-        _kept_wire("the naming's word readings (geometry_check._name_after_wait)", session_id)
+        _kept_wire("the naming's word readings (geometry_check._name)", session_id)
     if naming_is_fea(session_id, purpose_text, opus):
         # AN FEA PART has no openings, no flow and no far field to name: the stage shows the part,
         # its size and unit, its bodies and the clean check, all measured. No model names anything.
@@ -3119,44 +3096,12 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
         # NOT ON OPUS'S PART (Areen, 21 Dec: "Dont include anything that'll slow it down"): its plan and build read
         # the part from Opus's own reading (application/engineer_part), never this record, and on ASM9 (9 bodies) the
         # joins alone took ~30 s of a geometry slot the engineer's reading shares. The naming lands in seconds.
-        facts[FACT_KEY] = (fea_measurements(stored, facts, interpretation, early=early, owner_id=owner_id)
-                           if opus is None else {"measured": False, "why": OPUS_NOT_MEASURED})
-        if facts[FACT_KEY].get("walls_measured") is False:
-            gp.note_work(sheet=True)            # SURF-19: read as a sheet - no wall was measured through it
-        elif not _has_solid(facts):
-            gp.note_work(sheet=False)           # faces that close: measured as a solid's are
+        facts[FACT_KEY] = {"measured": False, "why": OPUS_NOT_MEASURED}
+        if not _has_solid(facts):
+            gp.note_work(sheet=False)
         # NOTE-17: the faces a click on the settled stage can pick
         keep_face_map(session_id, stored, facts, interpretation)
-        # SHSTAGE-1: SHELL OR SOLID, when the user's words say it: the word table, the model only for a
-        # paraphrase (checked against the allowed values); the stage opens on it and never overrides it. NOT ON OPUS'S
-        # PART: Opus reads the words, and a shell it does not mesh is its set_route (opus_meshes false) - the record
-        # says nothing was read, so the older route's shell check can still start once the part is that route's
-        from meshpipeline.application import mesh_as
-
-        facts[MESH_AS_KEY] = dict(OPUS_MESH_AS) if opus is not None else mesh_as.as_record(
-            mesh_as.read_mesh_as_sync(purpose_text, session_id=session_id, owner_id=owner_id))
-        # PLAN-fea-22: A CAD PART'S MESH IS SIZED once the stage is shown (the size choice lands on it after) - only
-        # for the older FEA route that reads it (rule_sizing_due): never on Opus's solid
-        from meshpipeline.application.fea_check import PLAN_FACT_KEY
-        sizing = ""
-        if (facts[FACT_KEY].get("measured") and facts[FACT_KEY].get("basis") == "cad"
-                and not fea_blocker(facts) and rule_sizing_due(session_id, facts)):
-            sizing = uuid.uuid4().hex
-            # TIME-11: the marker carries its own end - every reader settles it past that (fea_check.sizing_now)
-            facts[PLAN_FACT_KEY] = {"sizing": True, "token": sizing, "since": round(time.time(), 1),
-                                    "until": round(time.time() + sizing_deadline_s(), 1)}
-        # SHSTAGE-2: THE SHELL CHECK, ONLY WHEN THE USER'S WORDS ASKED FOR A SHELL (plain FEA is a solid, and costs
-        # the worker nothing): its status says "measuring" before the stage opens, and the stage never waits on it.
-        # A shell asked for later is started by the stage's read (application/shell_check.start_if_asked)
-        try:
-            from meshpipeline.application import shell_check
-
-            # BACKGROUND MID-SURFACE: started for every FEA part of the older route, unseen unless a shell is said;
-            # stopped quietly if the part goes solid. Never on Opus's solid: Opus never reads it
-            if opus is None:
-                shell_check.start(session_id, owner_id, facts=facts, interpretation=interpretation)
-        except Exception as exc:  # noqa: BLE001 - no shell check: the run still makes a said shell
-            logger.warning("geometry naming: the shell check was not started (%s)", type(exc).__name__)
+        # (what the part is meshed as is a setting of Opus's plan, engineer/mesh_as: nothing is read of it here)
         # (Opus's marker goes on the record, as the flow branch's does: merged_onto_full then reads no word rule on it)
         proposal = _proposal(facts, {}, opus=opus)
         result = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}
@@ -3164,17 +3109,7 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
                       purpose_text=purpose_text[:2000], naming_seconds=round(time.time() - started, 1))
         landed = _land_named(session_id, result, stored)
         logger.info("geometry naming %s - session=%s (an FEA part: nothing to name)", landed["status"], session_id)
-        if sizing and landed.get("status") == STATUS_READY:
-            size_fea_plan(session_id, stored, interpretation, token=sizing, started=started, record=facts[FACT_KEY])
         return landed
-    # BACKGROUND MID-SURFACE: the part is not FEA now (named for a flow): a mid-surface started for it stops, quietly
-    try:
-        from meshpipeline.application import shell_check
-
-        shell_check.cancel_quietly(session_id)
-    except Exception as exc:  # noqa: BLE001 - not stopped: it ends by itself, unseen
-        logger.info("geometry naming: the background mid-surface was not stopped (%s)", type(exc).__name__)
-
     # ON A PART OPUS OWNS nothing but Opus reads the user's words (flow_kind FLOW-10, setup_words.from_opus; wave 4,
     # decision 3): the shape and the pictures propose, the picture models (naming, up axis) see the geometry only, and
     # what Opus set from the words (engineer/ws_tools/stage_flow; its own rename and up-axis tools) is applied
@@ -3236,35 +3171,6 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
     return landed
 
 
-def fea_blocker(facts: dict) -> bool:
-    """Whether the FEA stage stops this part (a surface, not a closed solid): nothing to size then."""
-    from meshpipeline.application.fea_check import blocker
-    return bool(blocker(facts)[0])
-
-
-def rule_sizing_due(session_id: str, facts: dict | None) -> bool:
-    """WHETHER THE STAGE'S RULE SIZING RUNS (cleanout, 19 Dec): only for a part the older FEA route meshes
-    (engines/fea_driver.drive; its kept plans feed the plan card's cost, fea_driver.run_plan) - a shell the user's words asked
-    for (shell_check.wants_shell: the naming's reading), or a shell / shell + solid already confirmed on the stage (a
-    naming run again after a unit change) - on a part Opus does not own (the OPUS_STAGE marker, which follows
-    engineer_chat.owns). Anything else is Opus's FEA solid: Opus plans its own mesh and never reads these plans, so the
-    sizing (up to fea_plan_options.BUDGET_S, or a VM of its own: application/big_sizing) is not started. A shell said
-    only after the naming gets no stage sizing: its card counts from the shell check (shell_check.with_shell_card) and
-    its run sizes the mesh itself, as every run that starts before the sizing lands does. Never raises: unknown is
-    Opus's solid (nothing started)."""
-    try:
-        if read_opus_stage(session_id) is not None:
-            return False                # (Opus's part, the marker kept in step with engineer_chat.owns: never sized)
-        from meshpipeline.application import shell_check
-        if shell_check.wants_shell(facts):
-            return True
-        return shell_check.stage_choice(session_id) in ("shell", "mixed")
-    except Exception:  # noqa: BLE001 - unknown: no sizing; a run sizes its own mesh
-        logger.warning("geometry naming: whether the part is sized was not read - session=%s", session_id,
-                       exc_info=True)
-        return False
-
-
 #: PLAN-fea-22: THE SIZING'S OWN TIME. It runs after the stage is shown (the naming has landed), for up to
 #: fea_plan_options.BUDGET_S whatever the naming itself took - the naming task is given that much more
 #: (naming_task_limits) - and stores what it made; a run started before it is done sizes its own mesh. This is what
@@ -3280,99 +3186,6 @@ def naming_task_limits(session_id: str) -> tuple[int, int]:
     soft, hard = naming_limits_for(session_id)
     extra = int(BUDGET_S + SIZING_MARGIN_S)
     return soft + extra, hard + extra
-
-
-def sizing_deadline_s() -> float:
-    """TIME-11: how long after its marker is written a sizing can still store its own end: the sizing's clock, the
-    margin the task keeps for storing it, and the time box's own margin (STALE_MARGIN_S). Past it, every reader
-    settles a marker still saying "sizing" as stopped by its clock (application/fea_check.sizing_now)."""
-    from meshpipeline.engines.fea_plan_options import BUDGET_S
-    return float(BUDGET_S + SIZING_MARGIN_S + STALE_MARGIN_S)
-
-
-def size_fea_plan(session_id: str, stored: dict, interpretation: dict | None, *, token: str,
-                  started: float, record: dict | None = None, away: bool = True, why: str = "") -> dict:
-    """PLAN-fea-22: the size choice for the FEA part just shown (engines/fea_plan_options), planned as the run
-    plans it in a child stopped within the naming's own time, and stored on the check - unless the check moved on
-    meanwhile (a new naming, a new unit: its marker's token is no longer this one). TIME-21: a part whose sizing is
-    predicted long on this worker (`record`: the check's measurement) is sized on a VM instead, when one can be had
-    (`away`): then this returns at once, its queue slot free, and the sizing's watch stores it when it lands
-    (application/big_sizing). Never raises; returns what it stored (the options, or why they were not sized)."""
-    from meshpipeline.application import big_sizing as BS
-    from meshpipeline.engines import fea_plan_options as PO
-
-    budget = PO.BUDGET_S
-    t0 = time.time()
-    got: dict = {"sized": False, "why": "The mesh could not be sized before it runs"}
-    if budget > 0:
-        try:
-            from meshpipeline.cad.ingest import canonicalise
-            from meshpipeline.contracts.geometry_source import GeometryInterpretationRef, GeometrySourceRef
-            from meshpipeline.contracts.intake_formats import GeometryKind
-
-            ref = GeometrySourceRef.from_payload(stored["source"])
-            interp_ref = GeometryInterpretationRef.from_payload(interpretation) if interpretation else None
-            with tempfile.TemporaryDirectory(prefix="fea_plan_") as tmp:
-                work = Path(tmp)
-                canonical = canonicalise(_fetch(ref, work), work, stem="geometry", ecxml_form="placed")
-                if canonical.kind is GeometryKind.cad:
-                    prepared, _note = _prepared_coordinates(canonical.path, interp_ref, ref)
-                    # TIME-21: A BIG SIZING ON A MACHINE OF ITS OWN, when it would be long here and one can be had
-                    if away and BS.send_away(session_id, canonical.path, to_metres=float(prepared.to_metres),
-                                             budget_s=budget, token=token, record=record,
-                                             interpretation=interpretation):
-                        return {"sizing": True, "where": BS.ON_VM}
-                    kept = work / PO.PLANS_FILE
-                    told: dict = {}
-                    options = PO.bounded(canonical.path, to_metres=float(prepared.to_metres), budget_s=budget,
-                                         plans_out=kept, told=told, owner=session_id)
-                    if options:
-                        got = {"sized": True, **options}
-                    elif told.get("out_of_time"):
-                        # TIME-11: stopped by its clock - said so, in minutes
-                        from meshpipeline.application.fea_check import out_of_time_words
-                        got = {"sized": False, "why": out_of_time_words(budget), "stopped": "clock"}
-                    if options and kept.exists():
-                        # PLANNED ONCE: the plans kept for the run (it reuses them when made for its staged solid)
-                        from meshpipeline.contracts.object_storage import get_object_store
-                        get_object_store().upload_file(local_path=kept,
-                                                       object_key=check_object_key(session_id, PO.PLANS_FILE))
-        except Exception as exc:  # noqa: BLE001 - the run sizes it; the stage says so
-            logger.warning("geometry check: the FEA mesh was not sized (%s: %s)", type(exc).__name__, str(exc)[:200])
-            got = {"sized": False, "why": "The mesh could not be sized before it runs"}
-    # TIME-21: where it was sized, and what was predicted (the same record wherever it ran)
-    got = {**got, "sized_on": BS.why_record(record, where="worker", seconds=time.time() - t0, why=why)}
-    store_plan_fact(session_id, token, lambda _mark: got)
-    logger.info("geometry check: FEA size choice %s - session=%s", "sized" if got.get("sized") else "not sized",
-                session_id)
-    return got
-
-
-def store_plan_fact(session_id: str, token: str, make) -> bool:
-    """The check's size choice (PLAN-fea-22's fact) replaced by `make(the marker)`, only while the check is READY
-    and its marker is still this sizing's (`token`): a check that moved on meanwhile (a new naming, a new unit) is
-    never written over. True when it was written. Never raises."""
-    from meshpipeline.application.fea_check import PLAN_FACT_KEY
-    try:
-        current = read_check(session_id)
-        facts = dict((current or {}).get("facts") or {})
-        mark = facts.get(PLAN_FACT_KEY)
-        if not current or current.get("status") != STATUS_READY or not isinstance(mark, dict) \
-                or mark.get("token") != token:
-            logger.info("geometry check: the FEA size choice is stale (the check moved on) - session=%s", session_id)
-            return False
-        facts[PLAN_FACT_KEY] = make(dict(mark))
-        write_status(session_id, STATUS_READY, **{**{k: v for k, v in current.items() if k not in _STAMPED_KEYS},
-                                                  "facts": facts})
-        if (facts.get(PLAN_FACT_KEY) or {}).get("sized"):
-            # CHAT-N8: notes read while the part was still being sized are read again now, so the plan with them
-            # follows in seconds (application/part_matches.cost_when_sized)
-            from meshpipeline.application import part_matches
-            part_matches.cost_when_sized(session_id)
-        return True
-    except Exception:  # noqa: BLE001 - the stage then keeps saying it is sizing; the run sizes it
-        logger.exception("geometry check: the FEA size choice could not be stored - session=%s", session_id)
-        return False
 
 
 def _land_named(session_id: str, result: dict, named_from: dict) -> dict:
@@ -3439,38 +3252,24 @@ def merged_onto_full(named: dict, named_from: dict, full: dict) -> dict:
 #: An upload larger than this is not measured for FEA in the naming step (the record says so; the
 #: plan then sizes from the part's size alone). Version 1's parts are single parts, far smaller.
 FEA_MEASURE_MAX_MB = 80.0
-#: SHSTAGE-1: where an FEA part's facts keep what the user's words said about meshing it as a shell or a
-#: solid (application/mesh_as.as_record).
-MESH_AS_KEY = "mesh_as_words"
-
 
 class _TooBig(ValueError):
     """A file past FEA_MEASURE_MAX_MB."""
 
 
 #: why an FEA part Opus owns has no naming measurement (its plan and build read Opus's own reading of the part)
-OPUS_NOT_MEASURED = "the AI mesh engineer reads the part itself"
+OPUS_NOT_MEASURED = "Opus reads the part itself"
 
 
-def measured_for_opus_only(stored: dict | None) -> bool:
-    """Whether a named check's FEA measurement was skipped because Opus owned the part (OPUS_NOT_MEASURED)."""
-    from meshpipeline.cad.fea_measure import FACT_KEY
-    rec = (((stored or {}).get("facts") or {}).get(FACT_KEY)) or {}
-    return (stored or {}).get("status") == STATUS_READY and isinstance(rec, dict) and rec.get("why") == OPUS_NOT_MEASURED
-
-
-def fea_measurements(stored: dict, facts: dict, interpretation: dict | None, early=None,
-                     owner_id: str = "") -> dict:
+def fea_measurements(stored: dict, facts: dict, interpretation: dict | None, owner_id: str = "") -> dict:
     """THE FEA MEASUREMENT of the stored check's upload (cad/fea_measure): bodies, the wall under
     every face and the hot spots, in millimetres under the facts' unit (`scale_to_m` says which;
     application/fea_check.in_unit re-reads it in another). A CAD file is read on its faces, in the
     coordinates the scout read it in; a triangle file on its triangles. Never fails the naming: a
     part it cannot measure says why, and the plan sizes from what the check has.
 
-    Nothing is measured twice: `early` is the same measurement begun while the naming waited for the
-    scout (_EarlyFea), used when it was made from this very upload and unit; and a measurement of the
-    same bytes, unit and clean verdict this owner already has (application/geometry_reuse, keyed on the
-    upload's digest) is reused whole."""
+    Nothing is measured twice: a measurement of the same bytes, unit and clean verdict this owner already has
+    (application/geometry_reuse, keyed on the upload's digest) is reused whole."""
     from meshpipeline.application import geometry_reuse as reuse
     from meshpipeline.cad.fea_measure import VERSION, measure_triangles
 
@@ -3493,34 +3292,23 @@ def fea_measurements(stored: dict, facts: dict, interpretation: dict | None, ear
             # solid - reused, the stage would stop the file as it did then. It is measured again, once
             known = None
         if known is not None:
-            if early is not None:
-                early.stop()
             logger.info("geometry check: FEA measurement reused from an earlier check of the same file")
             from meshpipeline.application import part_matches as PM
             if known.get(PM.PARTS_KEY) and session_id:
                 known = {**known, PM.PARTS_KEY: PM.copy_parts(known.get(PM.PARTS_KEY), session_id)}
             return known
         interp_ref = GeometryInterpretationRef.from_payload(interpretation) if interpretation else None
-        record = None
-        if early is not None and early.serves(ref, interpretation):
-            try:
-                record = early.record(validity)
-            except _NotEarly:
-                record = None
-        if record is None:
-            with tempfile.TemporaryDirectory(prefix="fea_measure_") as tmp:
-                work = Path(tmp)
-                fetched = _fetch(ref, work)
-                _too_big(fetched)
-                canonical = canonicalise(fetched, work, stem="geometry", ecxml_form="placed")
-                if canonical.kind is GeometryKind.cad:
-                    shape, record, surface = _fea_measure_cad(canonical.path, interp_ref, ref)
-                    record["suspects"] = _fea_suspects(shape, record, validity)
-                    _keep_parts(session_id, record, surface)
-                else:
-                    record = measure_triangles(read_triangles(canonical.path) * scale * 1000.0)
-        else:
-            _keep_parts(session_id, record, early.surface() if early is not None else None)
+        with tempfile.TemporaryDirectory(prefix="fea_measure_") as tmp:
+            work = Path(tmp)
+            fetched = _fetch(ref, work)
+            _too_big(fetched)
+            canonical = canonicalise(fetched, work, stem="geometry", ecxml_form="placed")
+            if canonical.kind is GeometryKind.cad:
+                shape, record, surface = _fea_measure_cad(canonical.path, interp_ref, ref)
+                record["suspects"] = _fea_suspects(shape, record, validity)
+                _keep_parts(session_id, record, surface)
+            else:
+                record = measure_triangles(read_triangles(canonical.path) * scale * 1000.0)
         record.update(measured=True, scale_to_m=scale)
     except Exception as exc:  # noqa: BLE001 - the measurement informs the plan; the check still lands
         logger.warning("geometry check: the FEA measurement did not run (%s: %s)", type(exc).__name__,
@@ -3551,7 +3339,7 @@ def walls_missing(session_id: str) -> bool:
 
 
 def measure_if_missing(session_id: str, owner_id: str = "") -> bool:
-    """THE FEA MEASUREMENT OF A CHECK NAMED BEFORE THE PART WAS FEA (live run 4, 16 Dec: a propeller uploaded before
+    """THE FEA MEASUREMENT OF A CHECK NAMED BEFORE THE PART WAS FEA (a propeller uploaded before
     any words was checked and named with no purpose, so its walls were never measured and the FEA panel had no
     "Thinnest wall" row): measured now, in the unit the check's facts are in, and kept on the check - only while it
     is still the same ready check that has none. True when it was stored. Never raises."""
@@ -3661,7 +3449,7 @@ def _fea_measure_cad(path: Path, interp_ref, ref):
         from meshpipeline.application import loose_surface
 
         loose_surface.measure(shape, record, surface)
-    # TIME-21: how big the surface the sizing measures against is (application/big_sizing.predicted_worker_s)
+    # how big the measured surface is
     record["surface_triangles"] = int(len(surface.tris))
     return shape, record, surface
 
@@ -3841,126 +3629,14 @@ def _same_json(a, b) -> bool:
     return json.dumps(jsonable(a), sort_keys=True) == json.dumps(jsonable(b), sort_keys=True)
 
 
-class _EarlyFea:
-    """AN FEA PART'S MEASUREMENT, BEGUN WHILE THE NAMING WAITS FOR THE SCOUT (1 Nov). The naming used to
-    sleep until the scout had landed and only then measure: a landing gear's 186 s after its 82 s. What it
-    measures needs only the upload and the unit (the walls, the hot spots, the assembly) and - for the
-    suspected defects - the clean verdict, which the scout publishes the moment it has it (EARLY_VALIDITY).
-    So both start as soon as they can, in a thread of the naming's own task, and the naming collects them
-    once the scout lands. Each is used only when it was made from exactly what the naming would have used
-    (the same upload digest, the same unit, the same clean verdict); otherwise it is measured as before.
-    A CAD file only: a triangle file is quick to measure and needs the scout's unit."""
-
-    def __init__(self, session_id: str, source: dict, interpretation: dict | None):
-        import threading
-
-        self.session_id = session_id
-        self.sha256 = str(source.get("sha256") or "")
-        self.interpretation = json.loads(json.dumps(jsonable(interpretation))) if interpretation else None
-        self._source = dict(source)
-        self._done = threading.Event()
-        self._stop = threading.Event()
-        self._shape = None
-        self._surface = None
-        self._record: dict | None = None
-        self._error: BaseException | None = None
-        self._suspects: list | None = None
-        self._suspects_for: object = None
-        self._thread = threading.Thread(target=self._run, name=f"fea-early-{session_id[:8]}", daemon=True)
-        self._thread.start()
-
-    def serves(self, ref, interpretation: dict | None) -> bool:
-        same = json.loads(json.dumps(jsonable(interpretation))) if interpretation else None
-        return ref.sha256 == self.sha256 and same == self.interpretation
-
-    def stop(self) -> None:
-        self._stop.set()
-
-    def surface(self):
-        """The labelled surface the early measurement measured on (None before, or when it did not run)."""
-        return self._surface
-
-    def _run(self) -> None:
-        try:
-            from meshpipeline.cad.ingest import canonicalise
-            from meshpipeline.contracts.geometry_source import GeometryInterpretationRef, GeometrySourceRef
-            from meshpipeline.contracts.intake_formats import GeometryKind
-
-            ref = GeometrySourceRef.from_payload(self._source)
-            interp_ref = GeometryInterpretationRef.from_payload(self.interpretation) if self.interpretation else None
-            with tempfile.TemporaryDirectory(prefix="fea_measure_") as tmp:
-                work = Path(tmp)
-                fetched = _fetch(ref, work)
-                _too_big(fetched)
-                canonical = canonicalise(fetched, work, stem="geometry", ecxml_form="placed")
-                if canonical.kind is not GeometryKind.cad:
-                    raise _NotEarly("a triangle file is measured once the scout lands")
-                self._shape, self._record, self._surface = _fea_measure_cad(canonical.path, interp_ref, ref)
-            # THE SUSPECTED DEFECTS, as soon as the clean verdict is known
-            while True:
-                validity = early_validity(self.session_id, self.sha256)
-                if validity is not None:
-                    self._suspects = _fea_suspects(self._shape, self._record, validity)
-                    self._suspects_for = validity
-                    break
-                if self._stop.wait(2.0):
-                    break
-        except BaseException as exc:  # noqa: BLE001 - said where the naming would have said it
-            self._error = exc
-        finally:
-            self._done.set()
-
-    def record(self, validity) -> dict:
-        """The record the naming would have measured, with `validity`'s suspects. Raises what measuring
-        raised (the naming says it the same way); _NotEarly when nothing was measured early."""
-        self.stop()                 # no more waiting for a verdict: the scout has landed with its own
-        self._done.wait()
-        if isinstance(self._error, _NotEarly) or (self._error is None and self._record is None):
-            raise _NotEarly("not measured early")
-        if self._error is not None:
-            raise self._error
-        record = dict(self._record or {})
-        if self._suspects is not None and _same_json(self._suspects_for, validity):
-            record["suspects"] = self._suspects
-        else:
-            record["suspects"] = _fea_suspects(self._shape, record, validity)
-        return record
-
-
-class _NotEarly(RuntimeError):
-    """The early measurement does not apply; the naming measures as before."""
-
-
-def _start_early_fea(session_id: str, stored: dict | None, purpose_text: str,
-                     interpretation: dict | None) -> _EarlyFea | None:
-    """Begin an FEA part's measurement while the scout still runs: once the stored check names the
-    upload (the preview carries its source) and the user's words send the part to stress analysis, and
-    only for an exact CAD upload (STEP, IGES)."""
-    try:
-        opus = read_opus_stage(session_id)
-        if not stored or not isinstance(stored.get("source"), dict) or opus is not None \
-                or not naming_is_fea(session_id, purpose_text, opus):
-            return None
-        suffix = str(stored["source"].get("suffix_hint") or "").lower()
-        if suffix not in (".step", ".stp", ".iges", ".igs", ".3dm"):
-            return None
-        return _EarlyFea(session_id, stored["source"], interpretation)
-    except Exception as exc:  # noqa: BLE001 - measured after the scout, as before
-        logger.info("geometry check: the FEA measurement could not start early (%s)", type(exc).__name__)
-        return None
-
-
-def _wait_for_scout(session_id: str, on_poll=None) -> dict | None:
+def _wait_for_scout(session_id: str) -> dict | None:
     """The stored scout, once it is no longer pending. The user's first answer can land while the
-    worker is still drawing; the naming waits rather than answering from nothing. `on_poll(stored)`
-    is told every record seen while waiting (the FEA measurement begins on the preview's)."""
+    worker is still drawing; the naming waits rather than answering from nothing."""
     # as long as this naming's own soft limit allows (sized to the file), less a minute to land
     wait_s = max(NAMING_WAIT_S, float(naming_limits_for(session_id)[0] - 60))
     deadline = time.time() + wait_s
     while True:
         stored = read_check(session_id)
-        if on_poll is not None:
-            on_poll(stored)
         # A PREVIEW is not the measured part: the scout is still at work on it, so the naming waits
         # for the full reading - and names the preview only if that does not come in time
         if stored is not None and stored.get("status") != STATUS_PENDING and not is_preview(stored):
@@ -4902,8 +4578,6 @@ def unit_inference(proposal: dict, facts: dict | None = None, words: str = "") -
     return inferred.as_dict() if inferred is not None else None
 
 
-#: the shell-or-solid record the naming keeps on Opus's part: nothing read from the words (Opus reads them)
-OPUS_MESH_AS = {"value": "", "by": "", "why": "Opus's part: Opus reads the words"}
 
 
 def _opus_route_said(session_id: str, purpose_text: str) -> str | None:

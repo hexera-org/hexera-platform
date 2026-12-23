@@ -187,12 +187,12 @@ def test_a_run_stopped_at_its_guard_on_the_mesh_job_is_replayed_then_ours(tmp_pa
     assert out["executor_failure_cause"] == FailureCause.ENGINE_TIMED_OUT.value
     guard = out["executor_failure_facts"]["guard"]
     assert guard["where"] == "cfmesh" and guard["guard_s"] == 1200.0
-    # a kept route's run (cfMesh 2D with its upload): the rule ladder's routing is the kept routes'
+    # a kept route's run: the rule ladder's routing is the kept routes'
     state = kept_part.kept_run("cfmesh", **{**out, "job_id": "rp-1", "retry_count": 1})
     assert G.route_after_executor(state) == "node_guard_replay"
     assert G.route_after_executor({**state, "guard_replay_count": 1}) == G.END
-    # the same stop on Opus's run (a 3D flow round the part) replays through Opus's own route, never the ladder
-    opus = {**state, "dimensionality": "3D"}
+    # the same stop on Opus's run (a flow round the part) replays through Opus's own route, never the ladder
+    opus = {**state, "purpose": "external_cfd", "flow_topology": "external"}
     assert opus_run.owner_of(opus) == opus_run.OWNER_OPUS
     assert G.route_after_executor(opus) == "node_guard_replay"
     what, nxt = describe(out["executor_failure_cause"], out["executor_failure_facts"],

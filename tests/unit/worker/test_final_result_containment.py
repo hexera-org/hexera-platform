@@ -184,7 +184,8 @@ async def test_exhausted_attempts_is_deterministic_failure(monkeypatch):
     fr = rec.repo.final_result
     _assert_not_a_success(closing, fr)
     assert fr["failure_category"] == "attempts_exhausted"
-    assert f"{_max}/{_max}" in closing
+    # how many it made, never of how many: a build has no fixed number of tries
+    assert f"Tries used: {_max}." in closing and f"/{_max}" not in closing
 
 
 # 4. a malformed reviewer verdict can never become a PASS

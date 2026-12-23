@@ -65,7 +65,9 @@ OUTLINE_DEG = 30.0
 #: plane): its layers and the cells next to them, not the whole box
 CUT_REACH = 0.15
 #: the files a build keeps, by payload kind
-FILES = ("surface", "volume_cut", "far_field", "layers")
+FILES = ("surface", "volume_cut", "far_field", "layers", "stop")
+#: a place a build stopped at is red at least this share of the part round it: less is not seen in a step's small picture
+PLACE_SHARE = 0.04
 
 
 @dataclass
@@ -184,7 +186,8 @@ def from_polymesh(polymesh_dir: Path | str, *, to_mm: float = 1000.0) -> Volume:
 READ_MSH_S = 600.0
 
 _READ_MSH = """
-import pickle, sys
+import json, pickle, sys
+sys.path[:0] = json.loads(sys.argv[3])          # (the parent's own path: an installed package or a checkout)
 from meshpipeline.engines.gmsh.viewer_surface import read_msh
 got = read_msh(sys.argv[1], by_face=False)
 with open(sys.argv[2], "wb") as f:
@@ -196,20 +199,18 @@ def _read_msh_apart(folder: Path) -> dict | None:
     """mesh.msh as read_msh gives it, read IN A PROCESS OF ITS OWN. gmsh keeps one model for the whole process and is not
     thread-safe, and these views are made on a thread of their own while the run goes on to write its delivery with
     gmsh: two threads in it at once end the worker with a segmentation fault. UnreadableMesh when that process gave none."""
-    import os
+    import json
     import pickle
     import subprocess
     import sys
     import tempfile
 
     from meshpipeline.render.face_quality import UnreadableMesh
-    from meshpipeline.settings.env import child_environment
     with tempfile.TemporaryDirectory(prefix="stage_views_") as tmp:
         out = Path(tmp) / "mesh.pickle"
-        env = child_environment(PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
         try:
-            run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out)], env=env,
-                                 capture_output=True, text=True, timeout=READ_MSH_S)
+            run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out),
+                                  json.dumps([p for p in sys.path if p])], capture_output=True, text=True, timeout=READ_MSH_S)
         except subprocess.TimeoutExpired:
             raise UnreadableMesh(f"reading the mesh took over {READ_MSH_S:.0f} s") from None
         if run.returncode or not out.exists():
@@ -592,9 +593,9 @@ def far_field(v: Volume) -> dict[str, Any] | None:
     return out
 
 
-def layers(v: Volume, counts: np.ndarray | None, asked: int | None) -> dict[str, Any] | None:
+def layers(v: Volume, counts: np.ndarray | None, asked: int | None, cover_pct: float | None = None) -> dict[str, Any] | None:
     """THE LAYERS (Layers step): the walls, each face with the layers it got (`counts`, over the wall faces in order;
-    None when they were not counted - the walls alone, then) against the `asked` count."""
+    None when they were not counted - the walls alone, then) against the `asked` count, and the part's own figure."""
     walls = v.n_internal + np.flatnonzero(v.wall)
     if not len(walls):
         return None
@@ -606,34 +607,39 @@ def layers(v: Volume, counts: np.ndarray | None, asked: int | None) -> dict[str,
         meta = {"key": "layers", "label": "layers", "unit": "", "low": True}
         if asked:
             meta.update(limit=float(asked), best=float(asked), asked=int(asked))
-            out["cover_pct"] = round(100.0 * float(np.minimum(vals, asked).sum()) / (asked * len(vals)), 1)
+            if cover_pct is not None:
+                out["cover_pct"] = round(cover_pct, 1)
         out["measure"] = _measure_of(meta, vals)
     return out
 
 
-def layer_counts(polymesh_dir: Path | str, v: Volume, asked: int) -> np.ndarray | None:
-    """How many layers each wall face got (engines/layer_census, the product's own walk), over v's wall faces in
-    order; None when the mesh cannot be walked (a binary polyMesh, too big) or no layers were asked."""
+def layer_counts(polymesh_dir: Path | str, v: Volume, asked: int) -> tuple[np.ndarray | None, float | None]:
+    """How many layers each wall face got (engines/layer_census, the product's own walk), over v's wall faces in order, and
+    the share of the layers asked on the part's walls, by area (the ground it stands on apart); (None, None) when the mesh
+    cannot be walked (a binary polyMesh, too big) or no layers were asked."""
     if not asked or asked <= 0:
-        return None
+        return None, None
+    from meshpipeline.engines.ground_plane import is_ground
     from meshpipeline.engines.layer_census import census
+    from meshpipeline.engines.layer_walls import shares
     walls = [v.patch_names[i] for i in range(len(v.patch_names))
              if np.any(v.wall[v.patch_of == i])]
     per: dict = {}
     try:
-        _res, why = census(Path(polymesh_dir), int(asked), walls, per_face=per)
+        res, why = census(Path(polymesh_dir), int(asked), walls, per_face=per)
     except Exception:  # noqa: BLE001 - the walls are drawn without their counts
         logger.info("stage views: the layers were not counted", exc_info=True)
-        return None
+        return None, None
     if why or not per:
-        return None
+        return None, None
     out = np.full(v.n_faces, np.nan)
     for got in per.values():
         ids = np.asarray(got.get("ids", []), np.int64)
         cnt = np.asarray(got.get("count", []), float)
         if len(ids) == len(cnt):
             out[ids] = cnt
-    return out[v.n_internal + np.flatnonzero(v.wall)]
+    own = shares({n: r for n, r in res.items() if not is_ground(n, "wall")}, int(asked))
+    return out[v.n_internal + np.flatnonzero(v.wall)], own.get("layer_coverage_pct")
 
 
 def asked_layers(controls: Sequence[Mapping[str, Any]] | None) -> int | None:
@@ -653,7 +659,10 @@ def payloads(v: Volume, *, polymesh: Path | str | None = None, asked: int | None
     q = v.quality = cell_quality(v)
     makers = {"surface": lambda: surface(v, q), "volume_cut": lambda: volume_cut(v), "far_field": lambda: far_field(v)}
     if polymesh is not None and asked:
-        makers["layers"] = lambda: layers(v, layer_counts(polymesh, v, asked), asked)
+        def _layers() -> dict | None:
+            counts, cover = layer_counts(polymesh, v, asked)
+            return layers(v, counts, asked, cover)
+        makers["layers"] = _layers
     for name, make in makers.items():
         try:
             got = make()
@@ -784,6 +793,53 @@ def keep_surface(job_id: str, build_id: str, path: Path, folder: Path, *, choose
         if still is None or still():
             SL.keep(job_id, build_id, looks, folder, store=store)
     return kept
+
+
+def wall(X: np.ndarray, T: np.ndarray) -> dict[str, Any]:
+    """The surface mesh a build made before it stopped, as its Surface step's picture (points in mm, triangles)."""
+    s = pack(X, T.reshape(-1), np.full(len(T), 3, np.int64))
+    return {"version": VERSION, "kind": "surface", "units": "mm", "cells": 0, "faces": int(len(T)), "surfaces": [s],
+            "decimated": s["decimated"]}
+
+
+def place_red(X: np.ndarray, T: np.ndarray, at: np.ndarray, reach: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, bool]:
+    """(points, triangles, 1 where a triangle lies within `reach` of a place `at` else 0, whether any was cut): long triangles
+    are cut up there first, so that a strip as long as the part is not red from end to end."""
+    from scipy.spatial import cKDTree
+    X, left, places, kept = np.asarray(X, float), np.asarray(T, np.int64), cKDTree(at), []
+    for _ in range(24):                                    # (each round halves the sides of what is too long at a place)
+        P = X[left]
+        mid = P.mean(axis=1)
+        out = np.linalg.norm(P - mid[:, None], axis=2).max(axis=1)
+        big = (places.query(mid)[0] <= reach + out) & (out > reach / 2)
+        kept.append(left[~big])
+        B = left = left[big]
+        if not len(B):
+            break
+        n, k = len(X), len(B)
+        X = np.vstack([X, *((X[B[:, i]] + X[B[:, (i + 1) % 3]]) / 2 for i in range(3))])
+        a, b, c = (np.arange(n + i * k, n + (i + 1) * k) for i in range(3))
+        left = np.vstack([np.stack(t, 1) for t in ((B[:, 0], a, c), (a, B[:, 1], b), (c, b, B[:, 2]), (a, b, c))])
+    cut, T = len(kept) > 1, np.vstack([*kept, left])
+    red = places.query(X[T].mean(axis=1))[0] <= reach
+    red[cKDTree(X[T].mean(axis=1)).query(at)[1]] = True
+    return X, T, red.astype(float), cut
+
+
+def stopped(X: np.ndarray, T: np.ndarray, places: Sequence[Mapping[str, Any]], look: Mapping[str, Any]) -> dict[str, Any] | None:
+    """THE PLACE A BUILD STOPPED AT (the step it stopped in): what the build left, or the part, whole, every place it stopped at
+    red, from the side Opus was shown it from (`look`). Points in mm."""
+    at = np.asarray([p["at_mm"] for p in places if p.get("at_mm")], float).reshape(-1, 3)
+    if not len(at) or not len(T):
+        return None
+    b = _box(X[np.unique(T)])
+    across = max([float(p.get("across_mm") or 0.0) for p in places] + [0.0])
+    X, T, red, cut = place_red(X, T, at, max(PLACE_SHARE * math.dist(b[::2], b[1::2]), min(across, math.dist(b[::2], b[1::2]) / 4) / 2))
+    s = pack(X, T.reshape(-1), np.full(len(T), 3, np.int64), red, low=False)
+    # (no edge is shown that the mesh does not have)
+    s["decimated"] = bool(s["decimated"] or cut)
+    return {"version": VERSION, "kind": "stop", "units": "mm", "cells": 0, "faces": int(len(T)), "surfaces": [s],
+            "decimated": s["decimated"], "places": len(at), "look": dict(look)}
 
 
 def _choose_looks(v: Volume, made: Mapping[str, Mapping[str, Any]], choose: Any) -> dict[str, dict[str, Any]]:

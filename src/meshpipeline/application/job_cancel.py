@@ -1,5 +1,6 @@
 # Responsibility: End a job on its owner's request, before the worker would have.
-# Owns: what may be cancelled, the eviction of the running worker's ownership, the terminal
+# Owns: the owner's Stop (stop_job: a run with a mesh ready hands it over and ends by itself, any other is cancelled), what may
+#       be cancelled, the eviction of the running worker's ownership, the terminal
 #       `cancelled` record with its announcement, and the withdrawal of a launch still queued.
 # Boundaries: it writes the ONE terminal transaction of a cancelled job; from that commit on the
 #             worker's own terminal path is refused by the fence and by the transition table. It runs
@@ -9,6 +10,7 @@
 #             and every build.
 from __future__ import annotations
 
+import asyncio
 import enum
 import logging
 import uuid
@@ -30,6 +32,7 @@ REASON_MAX = 500
 
 class CancelResult(str, enum.Enum):
     cancelled = "cancelled"                    # this call ended the job
+    finishing = "finishing"                    # it has a mesh ready: the run hands that over and ends by itself
     already_cancelled = "already_cancelled"    # a repeat: nothing changed, the same answer
     already_finished = "already_finished"      # succeeded or failed first - nothing to cancel
     not_found = "not_found"                    # no such job for this owner; a foreign one reads the same
@@ -40,6 +43,37 @@ class CancelOutcome:
     result: CancelResult
     status: JobStatus | None
     cancel_reason: str | None = None
+
+
+async def stop_job(job_id: uuid.UUID, *, owner_id: str, organization_id: str = "", reason: str = "",
+                   at_once: bool = False, session_factory=None, job_repo: JobRepository | None = None) -> CancelOutcome:
+    """THE OWNER PRESSES STOP. AT EVERY END THE BEST VALID MESH IS DELIVERED (Areen, 22 Dec), this one too: a run that has a
+    mesh ready is told to hand it over (engineer/ready_mesh.ask - the running build stops within seconds, and a run that
+    waits for Opus goes out without it). With none ready, pressed a second time, or `at_once`, the job is cancelled."""
+    if not at_once and await _hands_its_mesh_over(job_id, owner_id, organization_id, reason, session_factory, job_repo):
+        return CancelOutcome(CancelResult.finishing, JobStatus.running, reason or None)
+    return await cancel_job(job_id, owner_id=owner_id, organization_id=organization_id, reason=reason,
+                            session_factory=session_factory, job_repo=job_repo)
+
+
+async def _hands_its_mesh_over(job_id: uuid.UUID, owner_id: str, organization_id: str, reason: str, session_factory,
+                               job_repo: JobRepository | None) -> bool:
+    from meshpipeline.application import run_state
+    from meshpipeline.engineer import ready_mesh
+    if session_factory is None:
+        from meshpipeline.persistence.session import get_db as session_factory  # noqa: N813
+    async with session_factory() as db:
+        row = await (job_repo or JobRepository()).get_for_owner(db, job_id, owner_id, organization_id=organization_id)
+        running = row is not None and row.status == JobStatus.running
+        # (the row's own id, as cancel_job has it: never the one the caller sent)
+        row_id = str(row.id) if row is not None else ""
+    if not running or not await run_state.has_mesh_to_give(row_id):
+        return False
+    mark = await asyncio.to_thread(ready_mesh.ask, row_id, words=f"they pressed Stop{': ' + reason if reason else ''}",
+                                   why=ready_mesh.BY_STOP)
+    log.info("job %s was stopped by its owner with a mesh ready: the run hands it over (first asked: %s)", row_id,
+             mark.get("first"))
+    return bool(mark.get("first")) or mark.get("why") != ready_mesh.BY_STOP
 
 
 async def cancel_job(job_id: uuid.UUID, *, owner_id: str, organization_id: str = "",
@@ -154,4 +188,4 @@ async def _revoke_launch(row_id: uuid.UUID) -> None:
                     "still receives it refuses it as already terminal", row_id, type(exc).__name__)
 
 
-__all__ = ["CancelOutcome", "CancelResult", "REASON_MAX", "cancel_job"]
+__all__ = ["CancelOutcome", "CancelResult", "REASON_MAX", "cancel_job", "stop_job"]

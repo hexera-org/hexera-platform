@@ -69,7 +69,14 @@ def test_the_walls_are_the_machines():
     assert NT.wall_s(None) == NT.CLOUD_RUN_WALL_S == 14_400 - 600
     assert NT.wall_s({"where": "cloud_run"}) == NT.CLOUD_RUN_WALL_S
     assert NT.wall_s({"where": "gce", "machine": "n2-highmem-8"}) == NT.VM_WALL_S
-    assert NT.STALL_WINDOW_S == 900
+
+
+def test_one_silence_ends_every_mesher_and_before_its_job_is_given_away():
+    from meshpipeline.application import lease_keeper
+    from meshpipeline.engines import progress_watch
+    from meshpipeline.sandbox import liveness
+    assert NT.STALL_WINDOW_S == liveness.STILL_S == progress_watch.IDLE_WINDOW_S == 300
+    assert lease_keeper.STALL_WINDOW_S >= 2 * NT.STALL_WINDOW_S
 
 
 # THE cfMesh RUN
@@ -147,9 +154,9 @@ def test_the_aggregate_budget_gives_back_native_time():
     from meshpipeline.agents.builder.budget import settle
 
     now = time.time()
-    spent = settle(carried_epoch=now - 10, pipeline_deadline_epoch=None, now=now)
+    spent = settle(carried_epoch=now - 10, now=now)
     assert spent.exhausted
-    back = settle(carried_epoch=now - 10, pipeline_deadline_epoch=None, now=now, native_s=3600)
+    back = settle(carried_epoch=now - 10, now=now, native_s=3600)
     assert not back.exhausted and back.remaining_s == pytest.approx(3590, abs=2)
     assert back.deadline_epoch == spent.deadline_epoch        # the epoch is kept: added once
 

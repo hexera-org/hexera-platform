@@ -20,8 +20,8 @@ INT = {"purpose": "internal_cfd"}
 # ----------------------------------------------------------------------------------------------------- start_engine
 def test_an_automatic_run_starts_on_the_hex_core_with_why():
     assert CE.start_engine("external_cfd", None, "", "") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
-    # a system recommendation the user confirmed is not their own choice: the hex core
-    assert CE.start_engine("external_cfd", None, "cfmesh", "suggested_confirmed") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
+    # one that cannot mesh this flow and that nobody typed: the hex core, with nothing said of a wish
+    assert CE.start_engine("external_cfd", None, "vmtk", "suggested_confirmed") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
     assert CE.start_engine("internal_cfd", None, "", "") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
 
 
@@ -60,10 +60,10 @@ def test_a_typed_engine_that_cannot_mesh_this_flow_starts_on_the_hex_core_said_p
     assert CE.driver_for(st) is CE.drive
 
 
-def test_a_typed_engine_on_a_2d_case_keeps_its_own_route():
+def test_a_typed_engine_on_a_2d_case_is_opus_s_as_in_3d():
     st = {**EXT, "dimensionality": "2D", "engine": "snappy"}
-    assert CE.start_engine("external_cfd", None, "snappy", "user_direct", dimensionality="2D") is None
-    assert CE.driver_for(st) is None
+    assert CE.start_engine("external_cfd", None, "snappy", "user_direct", dimensionality="2D")[0] == "snappy"
+    assert CE.driver_for(st) is not None
 
 
 def test_the_typed_engines_spec_drives_through_opus_round_a_body_and_through_a_part():
@@ -93,75 +93,25 @@ class _HexCoreLike:
 def test_the_chat_can_settle_a_typed_mesher_the_run_builds(tmp_path):
     from meshpipeline.engineer import catalog as CAT
     from meshpipeline.engineer.session import EngineerSession
-    assert {"bodyfit", "snappy", "cfmesh", "shell"} <= CAT.connected({"bodyfit": _HexCoreLike()})
-    assert CAT.connected({"bodyfit": object()}) == {"bodyfit", "shell"}
+    assert {"bodyfit", "snappy", "cfmesh"} <= CAT.connected({"bodyfit": _HexCoreLike()})
+    assert CAT.connected({"bodyfit": object()}) == {"bodyfit"}
     s = EngineerSession(tmp_path / "run", purpose="cfd", routes={"bodyfit": _HexCoreLike()}, engineer=None,
                         checker=None)
     got = s._t_set_engine({"engine": "snappy", "as_asked": True}, {})
     assert got.get("engine") == "snappy" and s.s["engine"] == "snappy" and s.s["engine_as_asked"] is True
 
 
-def _on_record(monkeypatch, engine, saves=()):
-    """A conversation whose record has `engine`, with the card's Saves (`saves`: meshers set on it) not taken yet."""
-    from meshpipeline.application import card_form as CF
-    from meshpipeline.engineer import record as REC
-    monkeypatch.setattr(REC, "read_session", lambda sid, into, **_k: {"engine": engine} if engine else {})
-    monkeypatch.setattr(CF, "_log", lambda sid: [
-        {"id": f"s{i}", "ops": [{"op": "set", "key": "mesher", "value": v}]} for i, v in enumerate(saves)])
-
-
 @pytest.mark.parametrize("flow", [EXT, INT])
-@pytest.mark.parametrize("was", ["bodyfit", "snappy", "cfmesh"])
 @pytest.mark.parametrize("now", ["bodyfit", "snappy", "cfmesh"])
-def test_the_mesher_on_the_card_is_the_run_s_engine_from_its_start(flow, was, now, monkeypatch):
-    """Job a74716fc (22 Dec): the card was changed from the hex core to Snappy; the run built Snappy and was stored by
-    the hex core's file list, so a good mesh was never delivered. Any change, either way, on a Save or in Opus's own
-    record: the engine the run starts on, stages for, checks with and delivers as is the card's."""
+def test_the_mesher_the_run_was_made_with_is_its_engine_from_its_start(flow, now):
+    """A job (22 Dec): the card was changed from the hex core to Snappy; the run built Snappy and was stored by
+    the hex core's file list, so a good mesh was never delivered. The engine the run starts on, stages for, checks with
+    and delivers as is the one its card was pressed with."""
     from meshpipeline.engines.registry import get_spec
-    for record, saves in ((was, (now,)), (now, ())):
-        _on_record(monkeypatch, record, saves)
-        card = CE.card_engine("sid", flow)
-        assert card == now
-        engine, said = CE.start_engine(flow["purpose"], None, "bodyfit", "suggested_confirmed", card=card)
-        assert engine == now and CE.engine_builds(now) in said
-        assert get_spec(engine).build_driver_for({**flow, "engine": engine}) is CE.drive
-        assert CE.job_for({**flow, "engine": engine}).route_name == now
-
-
-def test_the_card_beats_the_mesher_named_at_the_first_message(monkeypatch):
-    _on_record(monkeypatch, "snappy", ("bodyfit",))
-    got = CE.start_engine("external_cfd", None, "snappy", "user_direct", card=CE.card_engine("sid", EXT))
-    assert got == ("bodyfit", CE.ENGINE_LINE)
-
-
-def test_a_card_mesher_that_cannot_mesh_this_flow_or_no_record_leaves_the_start_as_it_was(monkeypatch):
-    _on_record(monkeypatch, "vmtk")                             # a passage mesher round a body
-    assert CE.card_engine("sid", EXT) == "" and CE.card_engine("sid", INT) == "vmtk"
-    _on_record(monkeypatch, "")
-    assert CE.card_engine("sid", EXT) == "" and CE.card_engine("", EXT) == ""
-    assert CE.start_engine("external_cfd", None, "", "", card="") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
-
-
-def test_a_record_that_cannot_be_read_is_tried_again_and_never_guessed(monkeypatch):
-    import time
-
-    from meshpipeline.application import card_form as CF
-    from meshpipeline.engineer import record as REC
-    monkeypatch.setattr(time, "sleep", lambda _s: None)
-    monkeypatch.setattr(CF, "_log", lambda sid: [])
-    asked: list[int] = []
-
-    def _read(sid, into, **_k):
-        asked.append(1)
-        if len(asked) < 3:
-            raise OSError("the store did not answer")
-        return {"engine": "snappy"}
-
-    monkeypatch.setattr(REC, "read_session", _read)
-    assert CE.card_engine("sid", EXT) == "snappy" and len(asked) == 3
-    monkeypatch.setattr(REC, "read_session", lambda *_a, **_k: (_ for _ in ()).throw(OSError("down")))
-    with pytest.raises(OSError):
-        CE.card_engine("sid", EXT)
+    engine, said = CE.start_engine(flow["purpose"], None, now, "suggested_confirmed")
+    assert engine == now and CE.engine_builds(now) in said and "you asked for" not in said
+    assert get_spec(engine).build_driver_for({**flow, "engine": engine}) is CE.drive
+    assert CE.job_for({**flow, "engine": engine}).route_name == now
 
 
 # ---------------------------------------------------------------------------------- the routes' commands -> settings
@@ -170,7 +120,7 @@ SCENE = {"parts": [{"id": "P1"}, {"id": "P2"}]}
 
 def _strategy(cls, controls, monkeypatch):
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016, "afford_level": 2})
     applied: list = []
     notes: list = []
     route = cls.__new__(cls)
@@ -186,11 +136,12 @@ def test_snappy_sets_what_it_has_a_setting_for_and_says_the_rest(monkeypatch):
         {"id": "C4", "op": "layers", "count": 4, "first_mm": 0.1, "growth": 1.2, "where": ["all"]},
         {"id": "C5", "op": "count_target", "elements": 2_000_000},
         {"id": "C6", "op": "quality_limits", "max_skewness": 4}], monkeypatch)
-    assert s["max_cells"] == 2_000_000 and s["surface_level"] == [3, 3]        # 16 mm halved 3 times is 2 mm
+    assert s["max_cells"] == 2_000_000 and s["wall_cell_m"] == pytest.approx(2e-3)     # the size asked, not a level near it
     assert s["n_layers"] == 4 and s["first_layer_m"] == pytest.approx(0.1e-3)
     assert s["quality"] == "strict"
     assert rows["C1"]["done"] and rows["C4"]["done"] and rows["C5"]["done"] and rows["C6"]["done"]
-    assert not rows["C2"]["done"] and not rows["C3"]["done"]                   # single faces, a region: said, not set
+    assert rows["C3"]["done"] and [p["region"] for p in s["places"]] == [{"box": [0.0, 0.0, 0.0, 0.001, 0.001, 0.001]}]
+    assert not rows["C2"]["done"] and "not on this part" in rows["C2"]["note"]          # (this scene's P1 has no face)
 
 
 def test_cfmesh_sets_wall_size_regions_and_layers(monkeypatch):

@@ -1,7 +1,7 @@
 # Responsibility: Turn a closed CAD body in external flow into the body-fitted plan: the wall cell size, the growth into the air, the far-field and wake boxes, the prism-layer stack, the cell estimate - and say which route's mesh is delivered.
-# Owns: the sizing rule (PLAN-cfd-9), the layer stack on this route (CFDREQ-55), the A-then-B pick (LAD-cfd-17), the plain words, bodyfit_spec.json.
+# Owns: the sizing rule (PLAN-cfd-9), the layer stack on this route (CFDREQ-55), the plain words, bodyfit_spec.json.
 # Boundaries: pure and deterministic - numbers in, numbers out; it reads and writes no mesh. The measuring is engines/bodyfit/staging.py's, the meshing engines/bodyfit/bodyfit_mesh.py's.
-# Collaborates with: engines/bodyfit/driver.py (makes the plan), engines/bodyfit/runner.py (picks the route), engineer/routes/hexcore.py (Opus's layer commands).
+# Collaborates with: engines/bodyfit/driver.py (makes the plan), engines/bodyfit/runner.py (builds it), engineer/routes/hexcore.py (Opus's layer commands).
 """THE BODY-FITTED PLAN, in rules.
 
 PLAN-cfd-9  THE WALL CELL FROM THE BODY, ITS THIN PARTS AND ITS CURVES. The wall triangles are
@@ -28,19 +28,11 @@ PLAN-cfd-10 THE WALL IS FINER AT THE BODY'S SHARP EDGES AND TIGHT CURVES (engine
             finest edge cell. The estimate counts the edge bands (edge_triangles).
 CFDREQ-55   THE LAYER STACK. Every hex core build is Opus's: the engineer's layer commands set the
             stack (engineer/routes/hexcore), written over this plan's own. With nothing set:
-            DEFAULT_LAYERS layers growing DEFAULT_GROWTH, the last one LAST_LAYER_REL of the wall cell.
-LAD-cfd-17  ROUTE A, THEN ROUTE B, IN ONE ATTEMPT. A grows the layers with gmsh's own extrusion
-            (fast, the whole wall covered, but nothing stops two layer tops meeting at a fin root or
-            a knife edge); B fills the same wall with plain tetrahedra and lets snappyHexMesh add the
-            layers, shrinking them where they would collide. A whose mesh passes every check is
-            delivered and B is never run (every check passed, no face past 70 degrees of non-orthogonality, the full
-            stack on at least half the wall).
-            Otherwise B runs, and B passing every check that way is delivered.
-            Otherwise the one with no broken cell that kept its full stack on STACK_KEPT_PCT of the wall, then
-            the fewest failed checks, the fewest faces past 70 degrees, the more full-stack cover, is delivered with its checks said; neither without broken cells: nothing is
-            delivered and the run moves on. THE COVER LEAD: among sound meshes with no missed check, one
-            whose full-stack cover is COVER_LEAD_POINTS higher wins over a cleaner one while its faces past
-            70 degrees stay at most SEVERE_SHARE_MAX of its faces; a missed check always loses to none.
+            DEFAULT_LAYERS layers growing DEFAULT_GROWTH, the last one LAST_LAYER_REL of the wall cell
+            (a count or growth set without a height keeps that last layer: follow_wall).
+LAD-cfd-17  ONE WAY, ONCE. The layers are built the one way the plan and Opus's commands say (spot_fill._way); no second
+            method is run beside it and none is picked over it. A mesh with no broken cell is delivered with its
+            checks said; anything else stops the build at its place.
 """
 from __future__ import annotations
 
@@ -48,13 +40,13 @@ import json
 import math
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 SPEC_FILE = "bodyfit_spec.json"
 RULE_SIZE = "PLAN-cfd-9"
 RULE_EDGES = "PLAN-cfd-10"
 RULE_LAYERS = "CFDREQ-55"
 RULE_ROUTES = "LAD-cfd-17"
-RULE_CLOCK = "LAD-cfd-21"
 
 #: PLAN-cfd-9
 WALL_DIVISIONS = 64.0
@@ -82,10 +74,6 @@ MAX_COARSEN = 4.0
 DEFAULT_LAYERS = 5
 DEFAULT_GROWTH = 1.2
 LAST_LAYER_REL = 0.4
-#: LAD-cfd-17: the full-stack share of the wall a route's mesh must keep to be weighed first - under half the wall is
-#: the layer fault the engine record already counts against a mesher (engines/fitness.FAULT_LAYERS_PCT)
-STACK_KEPT_PCT = 50.0
-
 
 #: the cell estimate: a wall triangle of size h covers TRI_AREA_PER_H2 h^2 and carries its prisms; a regular
 #: tetrahedron of edge s fills TET_VOLUME_PER_S3 s^3, and gmsh's fill makes about TETS_PER_VOLUME times as many
@@ -200,10 +188,66 @@ def edge_triangles(edge_m: float, wall_m: float, growth_rate: float = GROWTH_RAT
     return extra_triangles(float(edge_m or 0.0), float(wall_m), float(growth_rate))
 
 
-def default_stack(wall_m: float) -> tuple[int, float, float]:
-    """CFDREQ-55 with nothing asked: (layers, first height, growth)."""
+def own_first(wall_m: float, growth: float, n: int, room_m: float = math.inf, last_rel: float = LAST_LAYER_REL) -> float:
+    """The first layer where nobody asked for one: the last layer `last_rel` of the wall cell, and the whole stack
+    no taller than `room_m`, what the wall's columns have room for - so the first layer said is the one built. (22 Dec:
+    cells of 8 mm in a bore 10 mm in radius planned 11.5 mm of layers from 1.54 mm; the wall got 4.0 from 0.80.)"""
+    return min(last_rel * float(wall_m) / float(growth) ** (n - 1), float(room_m) / stack_height(1.0, growth, n))
+
+
+def asked_first(wall_m: float | None, growth: float, n: int, *, first: float | None = None, total: float | None = None,
+                room_m: float = math.inf, last_rel: float = LAST_LAYER_REL) -> tuple[float, bool]:
+    """(the first layer of a stack, whether it is the mesher's own): the one asked, else the one that makes the height
+    asked, else own_first. Lengths all in one unit; 0.0 with no layers, or while the wall cell is not known."""
+    if n <= 0:
+        return 0.0, False
+    if first or total:
+        return (float(first), False) if first else (float(total or 0.0) / stack_height(1.0, growth, n), False)
+    return (own_first(wall_m, growth, n, room_m, last_rel) if wall_m else 0.0), True
+
+
+def follow_wall(spec: dict[str, Any]) -> dict[str, Any]:
+    """THE FIRST LAYERS NOBODY ASKED FOR, FOR THE WALL CELL THE PLAN HAS NOW (`first_own`, a group's and the rest's
+    alike), and the plan's words for its layers. (22 Dec, a propeller's 15 layers growing 1.25 on 2.1 mm cells were
+    given the first layer of 5 growing 1.2: 45 mm of layers, the last 4.4 cells tall, where the rule Opus reads - the
+    last 0.4 of the wall cell - makes 4.1 mm; and a size set on the wall left it where it was.)"""
+    wall, room = float(spec.get("wall_m") or 0.0), float(spec.get("layer_room_m") or math.inf)
+    groups = [dict(g) for g in spec.get("layer_groups") or []]
+    rest = {"count": spec.get("layers_rest"), "growth": spec.get("layers_rest_growth"), "first_own": spec.get("layers_rest_first_own"),
+            "first_m": spec.get("layers_rest_first_m")} if groups else \
+        {"count": spec.get("layers"), "growth": spec.get("layer_growth"), "first_own": spec.get("first_own"), "first_m": spec.get("first_m")}
+    stacks = [s for s in (*groups, rest) if int(s.get("count") or 0) > 0]
+    for s in stacks:
+        if s.get("first_own") and wall > 0.0:
+            s["first_m"] = own_first(wall, float(s["growth"]), int(s["count"]), room)
+    if groups:
+        spec.update(layer_groups=groups, layers_rest_first_m=rest["first_m"])
+    if stacks:
+        spec["first_m"] = max(float(s["first_m"] or 0.0) for s in stacks)
+    spec["layer_words"] = layers_said(spec, stacks)
+    return spec
+
+
+def layers_said(spec: Mapping[str, Any], stacks: list[Any]) -> str:
+    """The plan's layers in words, each place's own when they differ."""
+    whose = " (the engineer's layers)" if spec.get("layers_typed") or spec.get("layer_treatment") == "engineer" else ""
+    if not stacks:
+        return "no boundary layers"
+    if not spec.get("layer_groups"):
+        s = stacks[0]
+        return f"{int(s['count'])} layers growing {float(s['growth']):.3g}, the first {_mm(float(s['first_m'] or 0.0))} high{whose}"
+    each = [f"{int(s['count'])} on {', '.join(s['faces']) if s.get('faces') else 'the rest of the wall'} (first "
+            f"{_mm(float(s['first_m'] or 0.0))}, growing {float(s['growth']):g})" for s in stacks]
+    bare = [", ".join(g["faces"]) for g in spec["layer_groups"] if int(g.get("count") or 0) <= 0]
+    if not int(spec.get("layers_rest") or 0):
+        bare.append("the rest of the wall")
+    return f"layers {'; '.join([*each, *(f'none on {b}' for b in bare)])}{whose}"
+
+
+def default_stack(wall_m: float, room_m: float = math.inf) -> tuple[int, float, float]:
+    """CFDREQ-55 with nothing asked: (layers, first height, growth). `room_m`: own_first."""
     n, g = DEFAULT_LAYERS, DEFAULT_GROWTH
-    return n, LAST_LAYER_REL * float(wall_m) / g ** (n - 1), g
+    return n, own_first(wall_m, g, n, room_m), g
 
 
 def stack_height(first_m: float, growth: float, n: int) -> float:
@@ -211,12 +255,11 @@ def stack_height(first_m: float, growth: float, n: int) -> float:
     return float(first_m) * n if g <= 1.0001 else float(first_m) * (g ** n - 1.0) / (g - 1.0)
 
 
-def layer_plan(wall_m: float) -> dict:
-    """CFDREQ-55: {layers, first_m, growth, treatment, words} - the default stack for this wall cell (the engineer's
-    layers are written over it: engineer/routes/hexcore.plan_overrides, hexcore_internal)."""
-    n, first, g = default_stack(wall_m)
-    return {"layers": n, "first_m": first, "growth": g, "treatment": "ours",
-            "words": f"{n} layers growing {g:.3g}, the first {_mm(first)} high"}
+def layer_plan(wall_m: float, room_m: float = math.inf) -> dict:
+    """CFDREQ-55: {layers, first_m, first_own, growth, treatment} - the default stack for this wall cell (the engineer's
+    layers are written over it: engineer/routes/hexcore.plan_overrides, hexcore_internal; the words: follow_wall)."""
+    n, first, g = default_stack(wall_m, room_m)
+    return {"layers": n, "first_m": first, "first_own": True, "growth": g, "treatment": "ours"}
 
 
 def cell_aim() -> int:
@@ -253,179 +296,21 @@ def cell_ceiling(spec: Mapping | None = None) -> int:
     return max(cell_aim(), int((spec or {}).get("budget") or 0))
 
 
-def over_ceiling(r: Mapping | None) -> bool:
-    """Whether a route's mesh came out past cell_ceiling (its record's `over_cell_ceiling`, set where it was checked)."""
-    return bool(r and r.get("over_cell_ceiling"))
+def past_ceiling(spec: Mapping, cells) -> dict:
+    """A finished mesh past cell_ceiling, as facts ({} when it is within it): its cells, the ceiling, the wall cell it
+    was built with and about the wall cell that would come to the ceiling (the cells go as its inverse square)."""
+    n, most, h = int(cells or 0), cell_ceiling(spec), float(spec.get("wall_m") or 0.0)
+    if n <= most:
+        return {}
+    return {"cells": n, "ceiling": most, **({"wall_mm": round(1e3 * h, 4), "wall_mm_at_ceiling":
+                                             round(1e3 * h * (n / most) ** 0.5, 4)} if h > 0 else {})}
 
 
-#: LAD-cfd-17 amended (rulebook 146): checkMesh flags that are no fault of a layered mesh - its layer cells are long by
-#: design, and no CFD verdict limit reads aspect ratio (engines/checkmesh_validity). The lab NACA 0020 wing's route P
-#: (286 faces past 70, full stack on 98.6% of the wall) missed only this flag and lost to a route with 6,590 faces past 70
-NOT_A_MISS = ("aspect ratio",)
-
-
-def missed_checks(r: Mapping | None) -> int:
-    """The checkMesh checks a route's mesh missed, not counting the flags in NOT_A_MISS (by name, when the names are
-    known; without names every failed check counts)."""
-    n = int((r or {}).get("failed_checks") or 0)
-    names = (r or {}).get("failed_check_names") or []
-    if not n or not names:
-        return n
-    return max(0, n - sum(1 for x in names if any(w in str(x).lower() for w in NOT_A_MISS)))
-
-
-def checks_pass(r: Mapping | None) -> bool:
-    """checkMesh passed it, or it missed only flags in NOT_A_MISS."""
-    return bool(r and (r.get("mesh_ok") or (int(r.get("failed_checks") or 0) and not missed_checks(r))))
-
-
-def clean(r: Mapping | None) -> bool:
-    """A route's mesh that passes every checkMesh check with no face past 70 degrees of non-orthogonality and kept
-    its full layer stack on at least STACK_KEPT_PCT of the wall - and is within the cells built without asking."""
-    return bool(r and checks_pass(r) and not r.get("fatal") and not int(r.get("severe_non_ortho_faces") or 0)
-                and keeps_stack(r) and not over_ceiling(r))
-
-
-def keeps_stack(r: Mapping) -> bool:
-    """Whether a route's mesh kept the planned stack on the share of the wall the layer row needs (a record with no
-    census - no layers planned - keeps it)."""
-    full = r.get("layer_area_full_pct")
-    return full is None or float(full) >= STACK_KEPT_PCT
-
-
-#: LAD-cfd-17, the cover lead: among sound meshes with no missed check, one whose full-stack cover is this many points
-#: higher wins over a cleaner one, as long as its faces past 70 degrees are at most SEVERE_SHARE_MAX of its faces.
-#: From the 123-part run (routes A and B, 30 Nov; the 8 parts where both gave a sound mesh with no missed check):
-#: the two differ by 3-9 points when both layers are alike (00033015: 97 vs 95; 00008241: 98 vs 93; 00047627: 93
-#: vs 87; 00055908: 84 vs 75) and by 14-28 points when route B lost the stack at the sharp edges (00041362: 96 vs
-#: 82; 00048098: 96 vs 74; 00071867: 97 vs 69) - the route P boards showed the same (tail plane 93 vs 66).
-COVER_LEAD_POINTS = 10.0
-#: ...and those three high-cover meshes had 49, 74 and 43 faces past 70 degrees: 1.9e-5 to 7.4e-5 of their faces
-#: (2 faces a cell); meshes whose layers broke had 4.2e-3 (00047627 route A, 30,296 faces) and 4.7e-2 (00055908
-#: route A, 65,716), and route B's low-cover meshes 2.3e-4 to 3.4e-4. 1 in 10,000 sits between the two groups.
-SEVERE_SHARE_MAX = 1e-4
-#: the routes in their order, and the plain name of each in the user's line
-ROUTE_ORDER = ("A", "P", "P1", "A2", "B")
+#: the ways the layers are built, and the plain name of each in the user's line
 ROUTE_WORDS = {"A": "the layers grown on the wall",
                "P": "the layers built cell by cell", "P1": "the layers built cell by cell",
-               "A2": "the layers thinned where they broke",
-               "B": "the layers added after the fill"}
-
-
-def severe_share(r: Mapping) -> float | None:
-    """The faces past 70 degrees as a share of the mesh's faces (checkMesh's `faces:`); None when the face count is
-    not known and some face is past 70."""
-    s = int(r.get("severe_non_ortho_faces") or 0)
-    if not s:
-        return 0.0
-    n = int(r.get("faces") or 0)
-    return s / n if n > 0 else None
-
-
-def _leads(r: Mapping) -> bool:
-    """A mesh that may win on its layer cover: no missed check and few enough faces past 70 degrees."""
-    sh = severe_share(r)
-    return (not missed_checks(r) and r.get("layer_area_full_pct") is not None
-            and sh is not None and sh <= SEVERE_SHARE_MAX)
-
-
-def _ordered(cands: list[tuple[str, Mapping]]) -> list[tuple[str, Mapping]]:
-    """LAD-cfd-17's order of the sound meshes (no broken cell; broken ones last): the ones that kept the full stack
-    on STACK_KEPT_PCT of the wall first, then the fewest missed checks - a missed check always loses to none. Among
-    the best of those with no missed check, a mesh whose full-stack cover is COVER_LEAD_POINTS or more under that of
-    one with few faces past 70 degrees (_leads) is set behind. Then the clean one (no face past 70) in route order,
-    then the fewest faces past 70, the more cover, the earlier route."""
-    def pos(k: str) -> int:
-        return ROUTE_ORDER.index(k) if k in ROUTE_ORDER else len(ROUTE_ORDER)
-
-    def tier(r: Mapping) -> tuple:
-        # a mesh past the cells built without asking ranks after every one within them (never delivered: pick)
-        return (bool(r.get("fatal")), over_ceiling(r), not keeps_stack(r), missed_checks(r))
-
-    def tail(kr: tuple[str, Mapping]) -> tuple:
-        k, r = kr
-        if clean(r):
-            return (0, 0, 0.0, pos(k))
-        return (1, int(r.get("severe_non_ortho_faces") or 0), -float(r.get("layer_area_full_pct") or 0.0), pos(k))
-
-    out = sorted(cands, key=lambda kr: (tier(kr[1]), tail(kr)))
-    if not out:
-        return out
-    best = [kr for kr in out if tier(kr[1]) == tier(out[0][1])]
-    rest = out[len(best):]
-    if not tier(best[0][1])[0] and not tier(best[0][1])[3]:
-        tops = [float(r["layer_area_full_pct"]) for _, r in best if _leads(r)]
-        if tops:
-            line = max(tops) - COVER_LEAD_POINTS
-            ahead = [kr for kr in best if kr[1].get("layer_area_full_pct") is None
-                     or float(kr[1]["layer_area_full_pct"]) > line]
-            best = ahead + [kr for kr in best if kr not in ahead]
-    return best + rest
-
-
-def better(r: Mapping, than: Mapping) -> bool:
-    """Whether one route's mesh ranks strictly before another by LAD-cfd-17's order (a tie keeps the other)."""
-    return _ordered([("1", than), ("0", r)])[0][0] == "0" and _ordered([("0", r), ("1", than)])[0][0] == "0"
-
-
-def _plain(k: str) -> str:
-    return ROUTE_WORDS.get(k, ROUTE_WORDS["P"] if k.startswith("P") else "the layers")
-
-
-def pick(a: Mapping | None, b: Mapping | None, a2: Mapping | None = None,
-         p: Mapping | None = None) -> tuple[str | None, str]:
-    """LAD-cfd-17/18/19: which route's mesh is delivered - ("A" | "P" | "P1" | "A2" | "B" | None, why in plain
-    words). Each record: {mesh_ok, fatal: [...], failed_checks, severe_non_ortho_faces, faces,
-    layer_area_full_pct}; None when it was not run or gave no mesh (route P's record names "P" or "P1"). The first
-    clean one in route order (A, P, A2, B) unless a sound one with no missed check kept the full stack on
-    COVER_LEAD_POINTS more of the wall with at most SEVERE_SHARE_MAX of its faces past 70 degrees; else the best
-    sound one (_ordered)."""
-    pk = str((p or {}).get("route") or "P")
-    cands = [(k, r) for k, r in (("A", a), (pk, p), ("A2", a2), ("B", b)) if r]
-    ranked = _ordered(cands)
-    if not ranked or ranked[0][1].get("fatal"):
-        return None, "no method gave a mesh without broken cells"
-    if over_ceiling(ranked[0][1]):
-        # LAD-cfd-17 amended (RUN-18): every sound mesh came out past the cells built without asking - the best of
-        # them is named (never a refusal); the runner coarsens the wall and builds again (runner.CEILING_RETRIES)
-        k, r = ranked[0]
-        return k, (f"{_plain(k)} came out at {_cells(int(r.get('cells') or 0))} cells, more than the cells built "
-                   "without asking")
-    k, r = ranked[0]
-    if clean(r):
-        if k == "A":
-            return "A", "the layers grown on the wall passed every mesh check"
-        if a is None and k in (pk, "B"):
-            # route A gave no mesh or was not run (a body on the ground): no "did not pass" to tell
-            return k, (("the layers were built cell by cell and stopped in steps where there is no room"
-                        if k == pk else "the layers were added after the fill")
-                       + "; that mesh passed every check")
-        if k == pk:
-            return pk, ("the layers grown on the wall did not pass every mesh check, so they were grown again by "
-                        "the second method, which builds every layer cell itself and stops the layers in steps "
-                        "where there is no room; that mesh passed every check")
-        if k == "A2":
-            return "A2", ("the layers grown on the wall broke in a few places, so they were made thinner there only "
-                          "and kept in full everywhere else; that mesh passed every check")
-        return "B", ("the layers grown on the wall did not pass every mesh check, so the layers were added "
-                     "by the second method, which passed them all")
-    full = float(r.get("layer_area_full_pct") or 0.0)
-    s = int(r.get("severe_non_ortho_faces") or 0)
-    beaten = [(kk, rr) for kk, rr in ranked[1:] if clean(rr)]
-    if beaten and _leads(r):
-        kk, rr = beaten[0]
-        return k, (f"{_plain(k)} kept the full layer stack on {full:.0f}% of the wall, against "
-                   f"{float(rr.get('layer_area_full_pct') or 0.0):.0f}% for {_plain(kk)}, which passed every check; "
-                   f"it passed every check too, with {s} face{'s' if s != 1 else ''} past 70 degrees of "
-                   "non-orthogonality (fewer than 1 in 10,000), so the mesh with more layers was delivered")
-    n = missed_checks(r)
-    bits = [f"{n} check{'s' if n != 1 else ''} missed"] if n else []
-    if s:
-        bits.append(f"{s} face{'s' if s != 1 else ''} past 70 degrees of non-orthogonality")
-    if not keeps_stack(r):
-        bits.append(f"its full layer stack on {full:.0f}% of the wall")
-    return k, ("no method gave a mesh that passed every check; the one delivered has no broken cells"
-               + (", " + " and ".join(bits) if bits else ""))
+               "A2": "the layers thinned at the spots named",
+               "T": "no layers", "T1": "no layers"}
 
 
 def no_layer_words(any_pct) -> str:
@@ -529,7 +414,7 @@ def _cells(n: float) -> str:
     return f"{n / 1e6:.2g} million" if n >= 1e6 else f"{int(round(n / 1000.0))} thousand"
 
 
-__all__ = ["NOT_A_MISS", "checks_pass", "missed_checks", "RULE_CLOCK", "RULE_LAYERS", "RULE_ROUTES", "better", "RULE_SIZE", "SPEC_FILE",
-           "cell_aim", "cell_ceiling", "over_ceiling", "estimate_cells", "far_size", "fit_budget",
-           "layer_plan", "not_closed_words", "pick", "plan_words", "read_spec", "wake_box", "wake_size",
+__all__ = ["RULE_LAYERS", "RULE_ROUTES", "RULE_SIZE", "SPEC_FILE",
+           "cell_aim", "cell_ceiling", "past_ceiling", "estimate_cells", "far_size", "fit_budget",
+           "layer_plan", "not_closed_words", "plan_words", "read_spec", "wake_box", "wake_size",
            "wall_size", "write_spec"]

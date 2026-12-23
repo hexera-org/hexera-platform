@@ -4,7 +4,7 @@
 # engines/fea_view_quality.shell_fields colours by), a bore wall has its radius and elements round it, a plate its
 # thickness, and a pick is matched to its region by where the picked face is (its centre and area on the pick).
 # Boundaries: meshes made here with gmsh; the stored payload shape is the one dev stores (the hook's response as the
-# viewer payload's `surface`, read from dev jobs 47c3d6c3 bricks / 9a2f977a shell + solid, 11 Dec); no customer file.
+# viewer payload's `surface`, read from dev jobs, bricks and shell + solid, 11 Dec); no customer file.
 from __future__ import annotations
 
 import json

@@ -1,4 +1,4 @@
-# Responsibility: THE REAL STORE ADAPTER, OVER HTTP (live run 2, 15 Dec: a message sent during a run was "not kept"):
+# Responsibility: THE REAL STORE ADAPTER, OVER HTTP (a message sent during a run was "not kept"):
 # MinioStore's create-if-absent against a stand-in S3 server and a GCS-like one - each takes its own precondition, a
 # second write to the same key loses, a server that refuses the first header is asked with the other - and the
 # engineer's mid-run message slots kept and read back through it.
@@ -55,7 +55,7 @@ GOOGLE = {"google_hmac": "s"}
 
 @pytest.mark.parametrize("server", [GOOGLE], indirect=True)
 def test_minios_own_signing_can_never_carry_googles_precondition(server, tmp_path, monkeypatch):
-    # live run 3, 15 Dec: the S3 signer adds x-amz-date and x-amz-content-sha256, and GCS with an HMAC key refuses
+    # The S3 signer adds x-amz-date and x-amz-content-sha256, and GCS with an HMAC key refuses
     # any x-goog-* header beside them (400 ExcessHeaderValues) - the cause, kept on record
     st = _store()
     monkeypatch.setattr(st, "_google", lambda: False)
@@ -152,7 +152,7 @@ def _google_headers(monkeypatch):
 
 
 def test_the_create_only_write_on_google_sends_exactly_googles_headers(monkeypatch):
-    # live run 3, 15 Dec: 400 ExcessHeaderValues - GCS refuses x-amz-* beside x-goog-*. The exact set, pinned.
+    # 400 ExcessHeaderValues - GCS refuses x-amz-* beside x-goog-*. The exact set, pinned.
     _path, h = _google_headers(monkeypatch)
     assert sorted(n.lower() for n in h) == ["authorization", "content-length", "content-md5", "content-type", "host",
                                             "x-goog-content-sha256", "x-goog-date", "x-goog-if-generation-match"]

@@ -62,6 +62,8 @@ async def consume_anthropic_stream(stream: Any, *, label: str,
     tool_names: dict[int, str] = {}
     text_parts: list[str] = []
     async for event in stream:
+        if not n_events:
+            live_reply.answered()
         n_events += 1
         now = time.monotonic()
         kind = getattr(event, "type", None)
@@ -137,6 +139,7 @@ class AnthropicMessages:
         # `trace` is not forwarded: langfuse's {session_id, user_id, name} are not Messages API
         # parameters and langfuse does not wrap the anthropic SDK. OpenTelemetry, which instruments
         # the HTTP layer, and the product's own inference telemetry (routing._emit) are unaffected.
+        live_reply.asked()
         try:
             async with client.beta.messages.stream(**request) as stream:
                 reply = await consume_anthropic_stream(stream, label=label,
@@ -147,6 +150,8 @@ class AnthropicMessages:
             # there is no call to answer: the turn is asked for again, within routing's budget.
             # API errors are not ValueError and propagate to classification untouched.
             raise _EmptyResponse(f"{label}: unparseable tool input from the model ({exc})") from exc
+        finally:
+            live_reply.answered()
         reply.steer = steer
         anthropic_normalize.check_reply(reply, forced=forced, label=label)
         reply.unusable_tool_ids = anthropic_normalize.unusable_tool_inputs(reply.message, tools)

@@ -1,4 +1,4 @@
-# Responsibility: Verify CHAT-llm13 on the real path after delivery (dev, 11 Dec, session db73348c: a chip on "what's the
+# Responsibility: Verify CHAT-llm13 on the real path after delivery (dev, 11 Dec: a chip on "what's the
 # element size on this face?" was answered "Which face do you mean? Click it on the model"): the browser's own request
 # (POST /api/v1/chat/message, {session_id, content, faces: [{id, label}]}) goes through the real route, the real message
 # authority (the face kept on the stored message) and the real intake node, and the model's own copy of the turn names
@@ -71,12 +71,11 @@ def after_run(monkeypatch):
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.api.v1 import chat as C
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import face_pick, shell_check
+    from meshpipeline.application import face_pick
     # THE KEPT ROUTE (re-audit 2 tests R6): a STEP upload whose stage settled a shell - the real ownership check gives
     # the after-delivery turn to the older intake. On an FEA solid it is Opus's turn (test_older_routes_sendback_opus)
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
-    upload = SimpleNamespace(id=uuid.uuid4(), owner_id="u", object_key="uploads/panel.step", sha256="0" * 64,
-                             size_bytes=1000, original_filename="panel.step", suffix_hint=".step")
+    upload = SimpleNamespace(id=uuid.uuid4(), owner_id="u", object_key="uploads/panel.ecxml", sha256="0" * 64,
+                             size_bytes=1000, original_filename="panel.ecxml", suffix_hint=".ecxml")
     session = SimpleNamespace(
         id=SID, owner_id="u", job_id=None, request_txt="", review_brief_txt="", domain="fea", mesh_engine="gmsh",
         engine_params={}, intake_patches=[], dimensionality="3D", purpose="structural", input_kind="", user_notes=[],
@@ -163,7 +162,7 @@ def test_the_thinnest_wall_figure_is_placed_by_the_checks_own_row():
     assert bare["where"] == ML.WALL_NOT_PLACED
 
 
-# dev, 11 Dec, job 61b1cb74 (exercise_jion at 2 mm): "how many elements through the thin wall?" was answered "0.86
+# dev, 11 Dec, a job (exercise_jion at 2 mm): "how many elements through the thin wall?" was answered "0.86
 # through the 2.00 mm wall", no place. The REAL stored shapes: the payload's fea.through_wall (and quality.json's
 # fea.rules.through_wall) is {"min": 0.86, "needed": 2, "short": []} - the 0.86 is the 1.68 mm thin spot T7_3 on Face_7,
 # met against its own count (0.842 at the user's 2 mm), so no row is short; the place index (rebuilt from the delivered

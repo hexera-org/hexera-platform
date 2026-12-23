@@ -31,7 +31,7 @@ def _holes(rec):
     return [h for h in rec["hot_spots"] if h["type"] == "hole"]
 
 
-# THE DEFECT (job bf863215, 26 Oct): a 533 mm tube's bore was a "hole" hot spot - 3 elements through its
+# THE DEFECT (26 Oct): a 533 mm tube's bore was a "hole" hot spot - 3 elements through its
 # 1.2 mm wall along its whole length, 2.6M of the assembly's 3.9M elements; a 0.5 mm-walled cryostat liner's
 # bore the same way, 158M.
 

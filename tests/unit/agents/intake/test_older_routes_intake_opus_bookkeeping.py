@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from test_standard_questionnaire import SID, World, _Model
+from tests.unit.said_route import said_route
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as msg
@@ -28,9 +29,6 @@ def _world(monkeypatch, name: str = "car.step") -> World:
     world.session.geometry_source = SimpleNamespace(id=world.session.geometry_source_id, owner_id="alice",
                                                     object_key=f"uploads/{name}", sha256="0" * 64, size_bytes=1000,
                                                     original_filename=name, suffix_hint="")
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     return world
 
 
@@ -53,8 +51,7 @@ async def test_a_flow_said_before_the_plan_step_goes_on_no_form_by_rule(monkeypa
     world = _world(monkeypatch)
     _no_word_rule(monkeypatch)
     out = await _accept(world, "external aero over this car")
-    from meshpipeline.application import purpose_map as pm
-    world.session.messages = pm.with_route_set(world.session.messages, "external_cfd")   # Opus's set_route (no words route)
+    world.session.messages = said_route(world.session.messages, "external_cfd")   # Opus's set_route (no words route)
     assert EC.owns(world.session) and EC.early_route(world.session) == EC.EARLY_CFD
     out = await _accept(world, words)
     assert out.status is msg.MessageStatus.opus_reads and out.reply == ""
@@ -141,8 +138,7 @@ async def test_the_naming_waits_for_the_route_opus_part_is_on(monkeypatch):
     out = await _accept(world, "hi, can you mesh this for me")
     assert EC.owns(world.session) and EC.early_route(world.session) == EC.EARLY_UNSAID
     assert not out.queued_naming and not world.queued                # Opus asks what the mesh is for meanwhile
-    from meshpipeline.application import purpose_map as pm
-    world.session.messages = pm.with_route_set(world.session.messages, "fea")   # Opus's set_route
+    world.session.messages = said_route(world.session.messages, "fea")   # Opus's set_route
     out = await _accept(world, "ok")
     assert out.queued_naming and world.queued
 
@@ -178,12 +174,11 @@ async def test_opus_set_unit_reaches_the_change_as_opus_reading(monkeypatch):
 async def test_a_turn_the_app_writes_at_the_plan_step_is_opus_to_read(monkeypatch):
     from tests.unit.agents.intake import kept_part
 
-    from meshpipeline.application import purpose_map as pm
     # an external flow round the uploaded part at the plan step (Opus's set_route, its plan on the card): the real
     # checks say Opus's part, at the plan step (engineer_chat.applies)
     session = kept_part.session(sid=SID, purpose="external_cfd", dimensionality="3D",
-                                messages=pm.with_route_set([{"role": "user", "content": "air round this car"}],
-                                                           "external_cfd"),
+                                geometry_source=kept_part.step_upload("car.step"),
+                                messages=said_route([{"role": "user", "content": "air round this car"}], "external_cfd"),
                                 intake_gate={"approval": {"payload": {"mesh_engine": "gmsh",
                                                                       "request_txt": ap.ENGINEER_REQUEST}}})
     assert EC.owns(session) and msg._engineer_session(session)
@@ -209,7 +204,7 @@ async def test_the_press_on_opus_part_keeps_no_asks_by_rule(monkeypatch):
         raise AssertionError("the press read the user's words on Opus's part")
     monkeypatch.setattr(msg, "keep_asks_since_run", _never)
     why, held = await msg.arm_for_press(SID, "alice", session_repo=world.repo, db_factory=world.db,
-                                        plan={"analysis": "fea"})
+                                        plan={"analysis": "fea", "mesher": "gmsh"})
     assert why == "" and held is not None
     assert world.session.intake_gate["approval"]["status"] == ap.AWAITING
 
@@ -230,8 +225,7 @@ def test_records_kept_before_opus_owned_the_part_never_reach_its_run(monkeypatch
         assert PM.opus_run(state)
         assert PM.for_run(str(SID), [], "", state=state) is None
         assert SPEC.for_run(str(SID), state=state) is None and SPEC.read_for_run(str(SID), state=state) == ""
-    shell = {"purpose": "structural", "dimensionality": "3D", "fea_mesh_as": "shell"}
-    assert not PM.opus_run(shell) and not PM.opus_run(None)
+    assert not PM.opus_run({"purpose": "conjugate_heat_transfer"}) and not PM.opus_run(None)
 
 
 # ------------------------------------------------------------------- the press is the only consent
@@ -242,4 +236,4 @@ def test_the_plan_verifies_whatever_was_typed_since_and_carries_no_engine_choice
                      canonical={}, fingerprint="fp", payload={"mesh_engine": "gmsh"}, summary="s",
                      proposal_revision="r", proposal_msg_count=1)
     assert ap.verify(snap, owner_id="alice", session_id=str(SID), selection=sel) == (True, "")   # (no message count)
-    assert ap.engineer_payload({"analysis": "fea"})["engine_params"] == {}
+    assert ap.engineer_payload({"analysis": "fea", "mesher": "gmsh"})["engine_params"] == {}

@@ -43,13 +43,11 @@ def project_title(*, name: str | None, file: str | None, label: str | None) -> s
     return (name or "").strip() or file_title(file) or (label or "").strip() or "Untitled project"
 
 
-#: The review outcomes of a DELIVERED run that are not a clean pass (the console's run-status.ts DELIVERED_WITH_NOTES).
-#: A run nobody reviewed ("delivered_not_reviewed", or no outcome at all) is one of them: never "Passed".
-WITH_NOTES = frozenset({"passed_with_notes", "delivered_with_concerns", "review_inconclusive", "asks_not_met",
-                        "delivered_not_reviewed"})
 _STATUS_WORDS = {"succeeded": "Ready", "failed": "Failed", "running": "Running", "pending": "Queued",
                  "queued": "Queued", "pending_review": "Needs your review", "cancelled": "Cancelled"}
-_VERDICT_WORDS = {"passed_with_notes": "Passed, with notes", "delivered_with_concerns": "Delivered with concerns",
+#: What a delivered run that is not a clean pass says of itself. A run nobody reviewed ("delivered_not_reviewed", or no
+#: outcome at all) is one of them: never "Passed".
+_VERDICT_WORDS = {"passed_with_notes": "Delivered, with notes", "delivered_with_concerns": "Delivered with concerns",
                   "asks_not_met": "Delivered, but not everything you asked for was met",
                   "review_inconclusive": "Delivered, review not finished",
                   "delivered_not_reviewed": "Delivered, not reviewed"}
@@ -59,20 +57,34 @@ KIND_WORDS = {"cfd_external": "CFD external", "cfd_internal": "CFD internal", "f
 
 
 def mark(status: str | None, outcome: str | None) -> dict:
-    """How a run (or a project, by its latest run) is marked: the mark's tone, the status word and what the mark
-    means in words - the same reading as the console's run-status.ts (statusClass, statusLabel, verdictWords)."""
+    """How a run is marked: the mark's tone, the status word and what the mark means in words. A run that is over is
+    green or red, never yellow (Areen, 22 Dec): "ok" when it delivered its mesh, "bad" when it made none. What is off in
+    a delivered mesh is told in the verdict's words. "live" runs or waits; "" (grey) for a run the user stopped."""
     s = str(status or "")
     if s == "succeeded":
         # (no outcome on a succeeded run: nobody's review is on record - "delivered, not reviewed", never "Passed")
         said = outcome or "delivered_not_reviewed"
-        tone = "warn" if said in WITH_NOTES else "ok"
-        verdict = _VERDICT_WORDS.get(said, "Passed")
+        tone, verdict = "ok", _VERDICT_WORDS.get(said, "Passed")
     else:
         tone = "bad" if s == "failed" else "live" if s in _LIVE else ""
         verdict = ("Failed: the mesh did not fit the request" if s == "failed" and outcome == "wrong_problem"
                    else _STATUS_WORDS.get(s, s.replace("_", " ").capitalize()))
     words = _STATUS_WORDS.get(s, s.replace("_", " ").capitalize())
     return {"tone": tone, "status_words": words, "verdict": verdict}
+
+
+def project_mark(runs: list[dict]) -> dict:
+    """How a project is marked, from its runs newest first: its latest run's mark - and when that run ended without a
+    mesh and an earlier one of the project delivered one, that mesh's, for it is what the project still has to open;
+    the words say how the latest run ended."""
+    if not runs:
+        return {"tone": "", "status_words": "No run yet", "verdict": "No run yet"}
+    latest = {k: runs[0][k] for k in ("tone", "status_words", "verdict")}
+    kept = next((r for r in runs if r["tone"] == "ok"), None)
+    if kept is None or latest["tone"] in ("ok", "live"):
+        return latest
+    return {"tone": kept["tone"], "status_words": kept["status_words"],
+            "verdict": f"{latest['verdict']}; an earlier mesh is ready"}
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -153,12 +165,9 @@ def group(parts: list, runs: list, *, kind_of: Callable) -> list[dict]:
             "title": project_title(name=p["name"], file=p["file"], label=p["label"]),
             "name": p["name"], "file": p["file"],
             "created_at": _iso(p["created"]), "updated_at": _iso(p["updated"]),
-            # the project's mark is its latest run's: what the user would see if they opened it now
             "status": latest["status"] if latest else None,
             "review_outcome": latest["review_outcome"] if latest else None,
-            # a part with no run yet says so in the mark's words
-            **({k: latest[k] for k in ("tone", "status_words", "verdict")} if latest
-               else {"tone": "", "status_words": "No run yet", "verdict": "No run yet"}),
+            **project_mark(p["runs"]),
             "mesh_kind": latest["mesh_kind"] if latest else None,
             "kind_words": latest["kind_words"] if latest else "",
             "latest_run_id": latest["id"] if latest else None,

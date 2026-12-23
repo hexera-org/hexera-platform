@@ -62,8 +62,8 @@ CRITERIA_ROWS: tuple[Criterion, ...] = (
     ),
     _MAX_NON_ORTHO,
     Criterion(
-        # The manifest reports this as layer_coverage_pct (multiregion_runner.attach_layer_coverage
-        # threads the carve log's figure into the check_mesh quality dict); the key MUST match or
+        # The manifest reports this as layer_coverage_pct (multiregion_runner.layers_onto counts the
+        # layers on each region's mesh into the check_mesh quality dict); the key MUST match or
         # the row never evaluates - with the old key "layer_coverage" the measured value was always
         # None and the advisory silently skipped, exactly the dark-row bug the snappy engine fixed
         # (tests/unit/engines/test_multiregion_layer_coverage_criterion_evaluates.py pins this).

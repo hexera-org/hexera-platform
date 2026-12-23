@@ -65,9 +65,14 @@ def usable_gib(machine: Machine | None) -> float:
     return USABLE_SHARE * (CLOUD_RUN_GIB if machine is None else machine.memory_gib)
 
 
+def usable_gib_of(decision: dict | None) -> float:
+    """...and on the machine of a decision."""
+    return usable_gib(_by_name((decision or {}).get("machine")))
+
+
 def _by_name(name: str | None) -> Machine | None:
-    # the memory ladder, and RUN-10's speed machine (kept apart from it: memory never picks it)
-    return next((m for m in (*MACHINES, SPEED_MACHINE) if m.name == name), None)
+    # the memory ladder, and RUN-10's two (kept apart from it: memory never picks them)
+    return next((m for m in (*MACHINES, SPEED_MACHINE, SPEED_FALLBACK) if m.name == name), None)
 
 
 #: The files a flow mesh writes per cell, with room: a polyMesh is about 185-205 bytes a cell raw
@@ -159,9 +164,11 @@ SPEED_ELEMENTS = 300_000
 #: quickest of them, and 3.5 GB needs no highmem.
 SPEED_MACHINE = Machine("c2d-standard-32", 128.0, 32)
 SPEED_MACHINE_NAME = SPEED_MACHINE.name
-#: THE NEXT RUNG when the speed machine cannot be started (c2d has a smaller quota: 100 vCPUs in the region): the
-#: benchmark's next best (354 s on 16 threads against 331 on 32), then - for a plan that fits it - the Cloud Run job.
-SPEED_FALLBACK_NAME = "n2-highmem-16"
+#: THE NEXT RUNG when the speed machine cannot be started: as many cores of another family, which has a quota of its own
+#: (22 Dec: 984 of the region's 1,000 C2D vCPUs were in use and two of three conversations got no machine; N2 has 3,000).
+#: 32 vCPUs of N2 is what engines/mesher_cores was timed on. Then - for a plan that fits it - the Cloud Run job.
+SPEED_FALLBACK = Machine("n2-standard-32", 128.0, 32)
+SPEED_FALLBACK_NAME = SPEED_FALLBACK.name
 
 #: RUN-13: RUN-10 FOR A FLOW MESH (Areen, 26 Nov: give CFD the same machine as FEA): a snappyHexMesh or cfMesh plan of
 #: at least this many PLANNED cells runs on SPEED_MACHINE too, even when it fits the Cloud Run job, with the same fallback
@@ -174,14 +181,8 @@ SPEED_FALLBACK_NAME = "n2-highmem-16"
 SPEED_CELLS = 1_500_000
 
 
-def speed_machine() -> Machine:
-    return SPEED_MACHINE
-
-
 def speed_fallback() -> Machine:
-    m = _by_name(SPEED_FALLBACK_NAME)
-    assert m is not None, f"RUN-10 names {SPEED_FALLBACK_NAME}, which is not one of MACHINES"
-    return m
+    return SPEED_FALLBACK
 
 
 def cores_of(decision: dict | None) -> int:
@@ -305,6 +306,37 @@ def off_the_wall(decision: dict | None) -> dict | None:
              f"same plan runs again on a {machine.name} VM ({machine.memory_gib:.0f} GiB), which has no "
              "such limit - nothing coarsened.")
     return _on_a_vm(prev, machine, words=words, why="cloud_run_wall")
+
+
+#: RUN-20: THE MACHINE MADE READY BEFORE PROCEED for every mesh, whatever its size (Areen, 22 Dec). Its size is the largest
+#: any mesher gains from (engines/mesher_cores.CORES). In this order: the next one when a type is refused.
+READY_MACHINES: tuple[str, ...] = (SPEED_MACHINE_NAME, SPEED_FALLBACK_NAME)
+
+
+def held(name: str) -> dict:
+    """The decision for a run on the machine its job holds already."""
+    m = _by_name(name) or SPEED_MACHINE
+    return {**_on_a_vm({}, m, why="speed", words=(
+        f"It runs on a faster machine ({m.cores} cores), made ready while the plan was being discussed.")), "cloud_fits": True}
+
+
+def use_ready(workspace, job_id: str) -> dict | None:
+    """RUN-20, BEFORE A CASE MESHES: a case that would run on the standard machine runs on the machine its job
+    already has, when it is up and its memory holds the mesher; so does a plan sent to one of READY_MACHINES by its size,
+    whichever of them the job has. A plan that needs another VM keeps its decision. None: nothing changed."""
+    have = read(workspace)
+    if have and (have.get("why") == "vm_unavailable"
+                 or (have.get("where") != "cloud_run" and have.get("machine") not in READY_MACHINES)):
+        return None
+    from meshpipeline.contracts import mesh_execution as ME
+    m = _by_name(ME.ready_machine(job_id))
+    if m is None or m.name == (have or {}).get("machine") or float((have or {}).get("process_gib") or 0.0) > usable_gib(m):
+        return None
+    got = {**_on_a_vm(have or {}, m, why="speed", words=(
+        f"It runs on a faster machine ({m.cores} cores), made ready while the plan was being discussed.")),
+        "cloud_fits": True}
+    write(workspace, got)
+    return got
 
 
 def write(workspace, decision: dict) -> None:
@@ -448,6 +480,6 @@ def adopt_ran_on(workspace, result) -> dict | None:
 
 __all__ = ["CEILING", "CLOUD_RUN_CPUS", "CLOUD_RUN_GIB", "FELL_BACK_WHYS", "SPEED_CELLS", "SPEED_ELEMENTS",
            "SPEED_MACHINE_NAME", "adopt_ran_on", "cpus_of", "fallback",
-           "speed_machine", "SPEED_MACHINE", "SPEED_FALLBACK_NAME", "speed_fallback", "cores_of", "phrase", "FAST_WHYS", "FLOW_GIB_PER_MCELL", "MACHINES", "MACHINE_FILE", "TIME_MARGIN", "Machine",
+           "SPEED_MACHINE", "SPEED_FALLBACK_NAME", "speed_fallback", "cores_of", "phrase", "FAST_WHYS", "FLOW_GIB_PER_MCELL", "MACHINES", "MACHINE_FILE", "TIME_MARGIN", "Machine",
            "ceiling_cells", "ceiling_gib", "cells_carried", "choose", "for_cells", "for_time", "normal_cells",
            "off_the_wall", "read", "route_build", "route_cells", "step_up", "usable_gib", "write"]

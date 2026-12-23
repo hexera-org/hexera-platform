@@ -326,7 +326,6 @@ async def test_the_sequential_load_really_exceeds_pool_capacity(lifecycle):
     assert capacity * 3 >= capacity * 2, "the load must exceed capacity at least twice over"
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_the_dispute_route_itself_owns_its_dispatch_connection(lifecycle, monkeypatch):
     # THE production call site, not just the contract. This is what the defect was: dispute_job
     # passed a session whose scope had already closed into dispatch. The launcher is made to fail
@@ -335,11 +334,19 @@ async def test_the_dispute_route_itself_owns_its_dispatch_connection(lifecycle, 
     from meshpipeline.api.schemas.job import DisputeIn
     from meshpipeline.api.v1 import simulation as route
     from meshpipeline.persistence.models import JobStatus
+    from meshpipeline.pipeline import opus_run
 
     async with h.scope() as db:
         parent = await REPO_JOBS.create(db, owner_id="route-owner")
         parent.status = JobStatus.succeeded          # terminal: disputable, and not "active"
         parent_id = parent.id
+        # (the coupled thermal run of a whole thermal model, a kept route's: a change to one of Opus's is a turn of
+        # Opus's and dispatches nothing here)
+        parent.dispatch_payload = {"job_id": str(parent_id), "owner_id": "route-owner", "dimensionality": "3D",
+                                   "purpose": "conjugate_heat_transfer",
+                                   "request_txt": "the heat in this board and its air",
+                                   "mesh_engine": "snappy_multiregion"}
+        assert opus_run.owner_of(parent.dispatch_payload) == opus_run.OWNER_KEPT
         await db.commit()
     h.held.append(db)
 

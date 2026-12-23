@@ -95,14 +95,18 @@ def _face_centres(pm: Path, faces: np.ndarray, pts: np.ndarray) -> np.ndarray:
     return np.array(out)
 
 
+#: the sets of cells and faces no solver can run on; the others are only out of shape
+BROKEN = ("wrongOrientedFaces", "zeroVolumeCells", "nonClosedCells", "negativeVolumeCells", "zeroAreaFaces")
+
+
 def bad_places(workspace, most: int | None = MAX_PLACES) -> tuple[np.ndarray, dict]:
     """(places in metres (k, 3), {set name: count}) of everything checkMesh put in its sets beside the mesh.
     Empty when it wrote none. At most `most` of them, evenly taken (None: every one)."""
     pm = Path(workspace) / "constant" / "polyMesh"
     sets = pm / "sets"
     counts: dict = {}
-    faces: list[np.ndarray] = []
-    cells: list[np.ndarray] = []
+    faces: list[tuple[str, np.ndarray]] = []
+    cells: list[tuple[str, np.ndarray]] = []
     if not sets.is_dir():
         return np.zeros((0, 3)), counts
     for name in SETS:
@@ -114,12 +118,12 @@ def bad_places(workspace, most: int | None = MAX_PLACES) -> tuple[np.ndarray, di
         except (OSError, ValueError):
             continue
         counts[name] = int(len(labels))
-        (cells if "cell" in cls.lower() else faces).append(labels)
+        (cells if "cell" in cls.lower() else faces).append((name, labels))
     if not counts:
         return np.zeros((0, 3)), counts
     pts = _points(pm)
-    f = np.unique(np.concatenate(faces)) if faces else np.zeros(0, dtype=np.int64)
-    c = np.unique(np.concatenate(cells)) if cells else np.zeros(0, dtype=np.int64)
+    f, c = (np.unique(np.concatenate([np.zeros(0, dtype=np.int64), *(v for _k, v in rows)]))
+            for rows in (faces, cells))
     if len(c):
         # a cell is placed at the centre of a face it owns
         _fmt, _cls, ob = _body(_raw(pm / "owner"))
@@ -133,4 +137,110 @@ def bad_places(workspace, most: int | None = MAX_PLACES) -> tuple[np.ndarray, di
     return _face_centres(pm, f, pts), counts
 
 
-__all__ = ["MAX_PLACES", "SETS", "bad_places"]
+#: checkMesh's line of the set it wrote for the check before it
+_WROTE = re.compile(r"<<Writing\s+\d+\s.*\bset\s+(\S+)")
+#: the figure (cfd_cell_measures) that says how bad a face or a cell of a set is, as checkMesh itself measures it
+FIGURE = {"skewFaces": "skewness", "nonOrthoFaces": "non_orthogonality", "wrongOrientedFaces": "non_orthogonality",
+          "highAspectRatioCells": "aspect_ratio", "zeroVolumeCells": "min_volume", "negativeVolumeCells": "min_volume",
+          "underdeterminedCells": "determinant"}
+#: the figures that are worse the smaller they are
+LOW_IS_BAD = ("min_volume", "determinant")
+
+
+def failed_checks(log: str) -> list[tuple[str, list[str]]]:
+    """[(a check the mesh misses, in checkMesh's own words; the sets it wrote for it)] of a checkMesh log: its "***" lines. A
+    set of a line with fewer stars is a remark (faces past 70 degrees), no missed check."""
+    rows: list[tuple[str, list[str]]] = []
+    here = False
+    for line in (log or "").splitlines():
+        t = line.strip()
+        if t.startswith("***"):
+            rows.append((t.lstrip("*").strip(), []))
+            here = True
+        elif (m := _WROTE.search(t)) is not None:
+            if here:
+                rows[-1][1].append(m.group(1))
+        elif t:
+            here = False
+    return rows
+
+
+def missed(workspace, names) -> list[dict]:
+    """EVERY CELL AND EVERY FACE IN THESE SETS, none left out: [{"set", "cells" (whether its labels are cells), "at_m"
+    (k, 3), "figure" and "value" (k,), how bad each one is}]. The value is left out where the mesh does not fit this
+    process's memory or the set has no figure of its own; the place never is."""
+    from meshpipeline.engines import cfd_cell_measures as CM
+    ws = Path(workspace)
+    pm = ws / "constant" / "polyMesh"
+    m = CM.read(ws) if CM.fits(ws)[0] else None
+    out: list[dict] = []
+    for name in dict.fromkeys(names):
+        try:
+            labels, cls = _labels(pm / "sets" / name)
+        except (OSError, ValueError):
+            continue
+        if not len(labels):
+            continue
+        labels = np.sort(labels)
+        cells = "cell" in cls.lower()
+        row: dict = {"set": name, "cells": cells}
+        if m is None:
+            row["at_m"] = _placed(pm, labels, cells)
+        else:
+            vol, cc = CM.volumes_and_centres(m)
+            row["at_m"] = cc[labels] if cells else _middles(m, labels)
+            if (what := FIGURE.get(name)) is not None:
+                row.update(figure=what, value=_cells_value(m, labels, what, vol) if cells else _faces_value(m, labels, what, cc))
+        out.append(row)
+    return out
+
+
+def _placed(pm: Path, labels: np.ndarray, cells: bool) -> np.ndarray:
+    """The places of these faces, or of these cells by a face each owns, read from the files alone."""
+    if cells:
+        own = _list(_body(_raw(pm / "owner"))[2])
+        first: dict[int, int] = {}
+        for i in np.where(np.isin(own, labels))[0]:
+            first.setdefault(int(own[i]), int(i))
+        labels = np.array(sorted(first.values()), dtype=np.int64)
+    return _face_centres(pm, labels, _points(pm))
+
+
+def _some_faces(m: dict, f: np.ndarray) -> dict:
+    """These faces of a mesh (in order) with the cells on them, as a mesh of the same cells."""
+    from meshpipeline.engines.bodyfit.spot_mesh import _corners
+    size = m["size"][f].astype(np.int64)
+    inner = f[f < len(m["neighbour"])]
+    return {"points": m["points"], "verts": m["verts"][_corners(m["start"][f], size)], "start": np.cumsum(size) - size,
+            "size": size, "owner": m["owner"][f], "neighbour": m["neighbour"][inner], "n_cells": m["n_cells"]}
+
+
+def _middles(m: dict, f: np.ndarray) -> np.ndarray:
+    s = _some_faces(m, f)
+    who = np.repeat(np.arange(len(f)), s["size"])
+    X = s["points"][s["verts"]]
+    return np.stack([np.bincount(who, weights=X[:, c], minlength=len(f)) for c in range(3)], axis=1) / s["size"][:, None]
+
+
+def _faces_value(m: dict, f: np.ndarray, what: str, cc: np.ndarray) -> np.ndarray:
+    from meshpipeline.engines import cfd_cell_measures as CM
+    s = _some_faces(m, f)
+    if what == "skewness":
+        return CM.face_skewness(s, cc)
+    _Cf, Sf = CM._faces(s)
+    n = len(s["neighbour"])                                       # (a face on a patch has no angle between two cells)
+    d = cc[s["neighbour"]] - cc[s["owner"][:n]]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cos = (Sf[:n] * d).sum(axis=1) / (np.linalg.norm(Sf[:n], axis=1) * np.linalg.norm(d, axis=1))
+    return np.concatenate([np.degrees(np.arccos(np.clip(np.nan_to_num(cos, nan=1.0), -1.0, 1.0))), np.full(len(f) - n, np.nan)])
+
+
+def _cells_value(m: dict, cells: np.ndarray, what: str, vol: np.ndarray) -> np.ndarray:
+    from meshpipeline.engines import cfd_cell_measures as CM
+    if what == "min_volume":
+        return vol[cells]
+    got = CM.measure_read(m)
+    return got[what][cells] if got is not None else np.full(len(cells), np.nan)
+
+
+__all__ = ["BROKEN", "FIGURE", "LOW_IS_BAD", "MAX_PLACES", "SETS", "bad_places", "failed_checks", "missed"]

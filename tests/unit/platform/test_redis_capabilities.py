@@ -315,7 +315,7 @@ async def test_closing_an_unopened_subscription_is_harmless(monkeypatch):
 
 
 # the seam itself
-def test_every_redis_capability_is_bound_by_runtime_composition(monkeypatch):
+def test_every_redis_capability_is_bound_by_runtime_composition(monkeypatch, compose):
     from meshpipeline.contracts import (
         dead_letter,
         delivery_guard,
@@ -324,7 +324,6 @@ def test_every_redis_capability_is_bound_by_runtime_composition(monkeypatch):
         model_capacity,
         rate_limit,
     )
-    from meshpipeline.runtime.composition import install_adapters
 
     for mod, attr in ((delivery_guard, "_guard"), (rate_limit, "_store"),
                       (dead_letter, "_sink"), (mesh_timing, "_store"),
@@ -332,7 +331,7 @@ def test_every_redis_capability_is_bound_by_runtime_composition(monkeypatch):
                       (model_capacity, "_controller")):
         monkeypatch.setattr(mod, attr, None)
 
-    install_adapters()
+    compose()
 
     assert delivery_guard._guard is not None, "the delivery guard is not composed"
     assert rate_limit._store is not None, "the rate-limit store is not composed"
@@ -345,32 +344,30 @@ def test_every_redis_capability_is_bound_by_runtime_composition(monkeypatch):
     assert model_capacity._controller is not None, "the model-capacity controller is not composed"
 
 
-def test_the_composed_capacity_controller_is_the_redis_one(monkeypatch):
+def test_the_composed_capacity_controller_is_the_redis_one(monkeypatch, compose):
     # Admission has to be shared across the API and the worker; an in-process controller would
     # admit each of them separately and silently double the real concurrency ceiling.
     from meshpipeline.adapters.model_capacity.redis import RedisCapacityController
     from meshpipeline.contracts import model_capacity
-    from meshpipeline.runtime.composition import install_adapters
 
     monkeypatch.setattr(model_capacity, "_controller", None)
-    install_adapters()
+    compose()
     assert isinstance(model_capacity._controller, RedisCapacityController), (
         f"production composed {type(model_capacity._controller).__name__}, not "
         "RedisCapacityController")
 
 
 @pytest.mark.asyncio
-async def test_a_routed_model_call_no_longer_fails_for_want_of_composition(monkeypatch):
+async def test_a_routed_model_call_no_longer_fails_for_want_of_composition(monkeypatch, compose):
     # The exact failure this wiring fixes: routing.execute admits through model_capacity before
     # it calls a provider, so an uncomposed process died with CapacityError on the first turn.
     from meshpipeline.contracts import model_capacity
-    from meshpipeline.runtime.composition import install_adapters
 
     monkeypatch.setattr(model_capacity, "_controller", None)
     with pytest.raises(model_capacity.CapacityError, match="no capacity controller configured"):
         model_capacity.get_capacity_controller()
 
-    install_adapters()
+    compose()
     assert model_capacity.get_capacity_controller() is not None
 
     # ...and the explicit failure is still there for a process that never composed - the fix

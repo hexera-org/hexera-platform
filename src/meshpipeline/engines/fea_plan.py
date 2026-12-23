@@ -1557,7 +1557,7 @@ def user_words(plan: Mapping, measured: Mapping[str, tuple[float, bool | None]] 
         got = [seen[i] for i in ids if i in seen]
         if all(sizes[i].get("whole") for i in ids) and MEASURED_WHOLE in seen:
             # NOTE-55: the size for the whole mesh said as its row measured it on the built mesh, never the setting
-            # ("meshed at 5 mm, and nothing in them finer than 1.83 mm" beside "about 2.93 mm": dev, job 19ec1c38)
+            # ("meshed at 5 mm, and nothing in them finer than 1.83 mm" beside "about 2.93 mm": dev)
             mm, met = seen[MEASURED_WHOLE]
             ask_mm = 0.5 * (lo + hi) * 1e3
             how = ("" if met is not False else

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from meshpipeline.engines.gmsh import cell_script as CS
 from meshpipeline.engines.gmsh import fea_region_tools as RT
 from meshpipeline.engines.gmsh.abaqus_deck import GMSH_TET10_TO_SOLVER, SolidMesh
 from meshpipeline.engines.gmsh.abaqus_deck import tri_numbers as _keys
@@ -76,8 +77,13 @@ class Whole:
 
     # ------------------------------------------------------------------------------------------- the area asked
     def area(self, where: dict) -> tuple[np.ndarray, str]:
-        """(the elements asked for as rows, the place in words): faces (their elements and two layers), a box, or a
-        ball, in mm."""
+        """(the elements asked for as rows, the place in words): faces (their elements and two layers), a box, a ball, in mm,
+        several of them, or every element past a limit (`bad`)."""
+        if where.get("bad"):
+            return np.flatnonzero(self.each["past"]), "every element past a limit"
+        if where.get("places"):
+            got = [self.area(w) for w in where["places"]]
+            return np.unique(np.concatenate([r for r, _w in got])), f"{len(got)} places: " + ", ".join(w for _r, w in got[:3]) + (", ..." if len(got) > 3 else "")
         if where.get("faces"):
             want = [int(str(f)[1:]) for f in where["faces"]]
             tri = self.tri[np.isin(self.tri_face, want)]
@@ -168,7 +174,7 @@ def rework(w: Whole, cad, tool: str, rows: np.ndarray, args: dict, measure: Call
 
 
 def _rework(w: Whole, cad, tool: str, rows: np.ndarray, args: dict, measure: Callable) -> tuple[Whole, RT.ToolResult]:
-    bodies = RT.bodies_of(w.vol, rows)
+    bodies = RT.bodies_of(w.vol, rows) if tool != CS.TOOL else []          # (a script has every body there at once)
     if not bodies:
         got = _on_a_cut(w, cad, tool, rows, args)
         return (put_back(w, got, cad, measure) if got.ok else w), got
@@ -231,7 +237,7 @@ def _on_a_cut(w: Whole, cad, tool: str, rows: np.ndarray, args: dict) -> RT.Tool
             a["most_elements"] = max(int(a["most_elements"]) - (len(w.tags) - len(mine)), 1)
         try:
             with RT.inside(rim):
-                got = RT.apply_tool(mesh, cad, tool, a)
+                got = CS.run_one(mesh, cad, np.searchsorted(mine, rows), a) if tool == CS.TOOL else RT.apply_tool(mesh, cad, tool, a)
         except RT.PastTheRim:
             reach *= 2.0
             continue

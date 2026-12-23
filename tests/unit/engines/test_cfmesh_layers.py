@@ -11,7 +11,7 @@ from pathlib import Path
 from test_layer_census import _write_column_mesh
 
 from meshpipeline.engines.cfmesh.cfmesh_runner import render_cfmesh_case
-from meshpipeline.engines.cfmesh.finalize import census_quality
+from meshpipeline.engines.layer_walls import of_case
 
 
 def _render(ws: Path, strategy: dict, patches) -> str:
@@ -43,10 +43,6 @@ def test_the_layer_optimiser_is_written_in_full_so_one_layer_lands_at_its_planne
     assert ("optimisationParameters { nSmoothNormals 3; maxNumIterations 5; featureSizeFactor 0.4; "
             "reCalculateNormals 1; relThicknessTol 0.02; }") in layers
     assert "maxFirstLayerThickness 0.0013642;" in layers and layers.count("optimiseLayer 1;") == 1
-    # the rescue's protective re-mesh still swaps in its own parameters, once
-    from meshpipeline.engines.cfmesh import rescue as RS
-    again = RS.protective_meshdict(text)
-    assert again.count("optimisationParameters") == 1 and "relThicknessTol 0.05;" in again
 
 
 def test_no_layers_asked_renders_no_boundary_layers(tmp_path):
@@ -65,7 +61,7 @@ def _workspace(tmp_path: Path, heights, request: str, dict_layers: int) -> Path:
 
 def test_two_layers_where_five_were_asked_read_as_two_of_five(tmp_path):
     ws = _workspace(tmp_path, [0.05, 0.06, 1.0, 1.0], "5 prism layers (expansion ratio 1.2)", 2)
-    q = census_quality(ws, [{"name": "wall", "type": "wall"}, {"name": "side", "type": "outlet"}])
+    q = of_case(ws, [{"name": "wall", "type": "wall"}, {"name": "side", "type": "outlet"}])
     assert q["layer_coverage_source"] == "census"
     assert q["layers_requested"] == 5 and q["layers_in_meshdict"] == 2 and q["layers_stated"] == 5
     assert q["layer_coverage_pct"] == 40.0 and q["layers_mean"] == 2.0
@@ -73,22 +69,22 @@ def test_two_layers_where_five_were_asked_read_as_two_of_five(tmp_path):
     assert q["per_patch_layers"]["wall"]["target"] == 5
     # what the meshDict asked, when the request states no count
     ws2 = _workspace(tmp_path / "b", [0.05, 0.06, 1.0, 1.0], "mesh the duct", 2)
-    q2 = census_quality(ws2, [{"name": "wall", "type": "wall"}])
+    q2 = of_case(ws2, [{"name": "wall", "type": "wall"}])
     assert q2["layers_requested"] == 2 and q2["layer_coverage_pct"] == 100.0
 
 
 def test_a_mesh_that_cannot_be_measured_says_why(tmp_path, monkeypatch):
-    from meshpipeline.engines import layer_census as lc
+    from meshpipeline.engines import cfd_cell_measures as cm
     ws = _workspace(tmp_path, [0.05, 0.06, 1.0, 1.0], "5 prism layers", 2)
-    monkeypatch.setattr(lc, "CENSUS_MAX_CELLS", 3)
-    q = census_quality(ws, [{"name": "wall", "type": "wall"}])
-    assert q["layer_coverage_source"] == "unmeasured" and "census limit" in q["layer_census_note"]
+    monkeypatch.setattr(cm, "_limit_bytes", lambda: 1 << 10)
+    q = of_case(ws, [{"name": "wall", "type": "wall"}])
+    assert q["layer_coverage_source"] == "unmeasured" and "not walked" in q["layer_census_note"]
     assert "layer_coverage_pct" not in q and q["layers_requested"] == 5
     # nothing asked anywhere: nothing claimed
     ws3 = tmp_path / "none"
     (ws3 / "system").mkdir(parents=True)
     (ws3 / "system" / "meshDict").write_text("maxCellSize 1;")
-    assert census_quality(ws3, [{"name": "wall", "type": "wall"}]) == {}
+    assert of_case(ws3, [{"name": "wall", "type": "wall"}]) == {}
 
 
 def _review_context(quality: dict) -> str:
@@ -105,7 +101,7 @@ def _review_context(quality: dict) -> str:
 
 def test_the_reviewer_reads_the_counted_layers_against_the_request(tmp_path):
     ws = _workspace(tmp_path, [0.05, 0.06, 1.0, 1.0], "5 prism layers (expansion ratio 1.2)", 2)
-    ctx = _review_context(census_quality(ws, [{"name": "wall", "type": "wall"}]))
+    ctx = _review_context(of_case(ws, [{"name": "wall", "type": "wall"}]))
     assert "40.0%" in ctx and "wall: 40.0% (2.0/5 layers)" in ctx
     assert "COUNTED on the mesh itself" in ctx and "the mesher was told 2" in ctx
     assert "fewer layers than requested is a shortfall" in ctx

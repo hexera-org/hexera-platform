@@ -164,7 +164,7 @@ SPEC = EngineSpec(
         validation_coverage=(
             _VC(_VA.INTEGRITY, "checkMesh fatal-topology (negative-volume / open / mis-oriented cells)",
                 "a fatal topological defect is universally invalid - blocked by the manifest_valid "
-                "gate; a rung whose mesh has one is never delivered (the ladder moves on)"),
+                "gate; the build stops with the places of those cells"),
             _VC(_VA.QUALITY, "max non-orthogonality + skewness (checkMesh) + layer census",
                 "the measured OpenFOAM criteria the reviewer weighs, and the layers counted on the "
                 "delivered mesh against the request"),
@@ -216,7 +216,7 @@ SPEC = EngineSpec(
             watched=True,
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="Netgen failed",
-            fail_hint="No rung of the Netgen ladder produced a valid polyMesh.",
+            fail_hint="Netgen's run left no valid polyMesh.",
             submit_marker="constant/polyMesh/owner",
             submit_ok_key="polymesh",
             submit_hint="No mesh built yet: the AI mesh engineer's Netgen route runs the plan before submitting.",

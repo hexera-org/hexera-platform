@@ -1,4 +1,4 @@
-# Responsibility: Verify the live run 3 fixes (15 Dec) that need no mesher: the approved plan is what gets delivered,
+# Responsibility: Verify the fixes (15 Dec) that need no mesher: the approved plan is what gets delivered,
 # a folding face group is refused before it can crash gmsh, the run box says lines and meshes as the user knows them,
 # the engineer's figures for the largest element and the median shift are held to the record, the run box rounds as
 # the panel does, a blade's thinnest wall reaches the parts table, "Colour by size" has each element's size, and the
@@ -114,7 +114,7 @@ def test_a_blades_median_wall_is_the_parts_thinnest():
 
 
 def test_the_measurements_version_moved_with_the_blade_reading():
-    # a measurement kept under 7 had no blade reading and was reused for the same file (live run 3)
+    # a measurement kept under 7 had no blade reading and was reused for the same file
     from meshpipeline.cad.fea_measure import VERSION
     assert VERSION >= 8
 

@@ -139,7 +139,7 @@ def test_a_flow_mesh_prints_its_measures_with_the_faces_past_the_limit():
         "skewness": {"label": "skewness", "unit": "", "limit": 4, "max": 2.1,
                      "spread": {"noun": "face", "n": 52000, "past": 0}}}}
     lines = {"past": [{"key": "max_non_ortho", "words": "Worst non-orthogonality: measured 74.2, limit at most 70"}],
-             "notes": [], "verdict": "Verdict: passed, with notes", "engine": "Engine: Cube mesh (snappyHexMesh)",
+             "notes": [], "verdict": "Verdict: delivered, with notes", "engine": "Engine: Cube mesh (snappyHexMesh)",
              "size": "Size: 51,000 cells.", "checked": ""}
     facts = facts_of(lines, part="duct", when="1 May 2026", purpose="Flow analysis (CFD)", requirements=None,
                      view=view)

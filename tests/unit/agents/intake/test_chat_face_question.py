@@ -1,4 +1,4 @@
-# Responsibility: Verify CHAT-N11 for a question asked with a face picked (dev, 12 Dec, sessions 3c40aa20 and 71ca8286,
+# Responsibility: Verify CHAT-N11 for a question asked with a face picked (dev, 12 Dec,
 #       exercise_jion.igs, "FEA please, static stress, 2 mm on the whole part"): Face_13 picked, "what will the size be
 #       here?" was kept as the user's note n2 (the plan step kept every message that carries a face), so the notes had
 #       a new one to read, the plan with them was pending again, and the settled plan's "1.18 mm - the 4.5 mm hole needs

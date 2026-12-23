@@ -145,7 +145,7 @@ def test_a_run_starts_below_the_message_that_started_it_and_a_reload_draws_the_s
     assert _kinds(seen["order"]) == ["U:" + INTAKE[1], "BOX"], seen["order"]
     assert seen["order"][:3] == ["A:" + INTAKE[0], "U:" + INTAKE[1], "A:" + INTAKE[2]], seen["order"]
     assert seen["order"][-1] == "BOX:Generating mesh", seen["order"]
-    # LIVE RUN 1 (15 Dec): the box says the run is going and stays open, so a message can be sent during it
+    # The box says the run is going and stays open, so a message can be sent during it
     assert seen["placeholder"] == RUNNING and not seen["disabled"], seen
 
     _reload(live, base_url, cfg, job,
@@ -156,7 +156,7 @@ def test_a_run_starts_below_the_message_that_started_it_and_a_reload_draws_the_s
 
 
 def test_the_box_and_send_stay_open_during_a_run_and_a_message_goes_to_that_run(live):
-    # LIVE RUN 1 (15 Dec): the box was closed for the whole run, so nothing could be said to the run while it built
+    # The box was closed for the whole run, so nothing could be said to the run while it built
     job, session = "rb-open", "rb-sess-open"
     said = [{"role": "assistant", "content": INTAKE[0]}, {"role": "user", "content": PRESSED, "job_id": job}]
     cfg = {"jobs": {job: _job(job, session)}, "history": {session: _history(session, said)},

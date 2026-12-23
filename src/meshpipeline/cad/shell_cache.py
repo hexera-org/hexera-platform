@@ -1,12 +1,11 @@
 # Responsibility: Never extract the same mid-surface twice: a finished extraction (shell.json + midsurface.brep) is kept
 # under a key made of the part's GEOMETRY (the shape as read, not the file's bytes), the extraction's settings and the
-# code that made it; the shell check on the stage, the run and a rerun of the same part reuse it.
-# Boundaries: geometry and files; the owner's kept copy goes through the object store handed in (keep_remote,
-# fetch_remote: application/shell_check keeps the check's, engines/fea_driver the run's). A result a clock changed
+# code that made it; every sheet build of the same part reuses it.
+# Boundaries: geometry and files; an owner's kept copy goes through the object store handed in (keep_remote,
+# fetch_remote). A result a clock changed
 # (the work budget, a time limit) is never kept - it depends on the machine. A cache that cannot be read or written is
 # a miss, never the run's end.
-# Collaborates with: cad/midsurface.py (extract_path), cad/shell_preview.py (the stage's check),
-# engines/fea_driver.py (seeds the run from the stage), application/shell_check.py (stores the key beside the check).
+# Collaborates with: cad/midsurface.py (extract_path), engines/shell_run.py (the run).
 """THE SHELL CACHE.
 
     <HEXERA_SHELL_CACHE or ~/.cache/hexera/shell>/<key>/{shell.json, midsurface.brep}
@@ -48,8 +47,6 @@ ALIAS_FILE = "cache_alias.txt"
 LOCATOR_FILE = "cache_locator.txt"
 #: the folder in a run's workspace the kept extraction is copied into (engines/fea_driver.fetch_kept_shell)
 SEED_FOLDER = "_shell_seed"
-#: the owner's kept copies, in the object store
-REMOTE_PREFIX = "shell_cache/"
 #: the record says it was reused (its "seconds" are the first extraction's)
 REUSED_KEY = "reused"
 
@@ -256,57 +253,6 @@ def seed(folder: Path | str) -> bool:
     if (root / key).exists():
         return True
     return remember(key, f / RECORD_FILE, f / SURFACE_FILE)
-
-
-def _hex64(v: str) -> bool:
-    return len(v) == 64 and all(c in "0123456789abcdef" for c in v)
-
-
-def remote_prefix(owner: str, finger: str) -> str:
-    """The owner's kept copy's folder for a part (its faces' fingerprint); "" when either is not a plain name."""
-    import re
-
-    if not re.fullmatch(r"[A-Za-z0-9_.@-]{1,128}", str(owner or "")) or not _hex64(str(finger or "")):
-        return ""
-    return f"{REMOTE_PREFIX}{owner}/{finger}/"
-
-
-def keep_remote(store, prefix: str, folder: Path | str) -> bool:
-    """Keep an extraction made in `folder` (its own: its ALIAS_FILE written, so finished and keepable - never a
-    reuse) as the owner's copy under `prefix`; each second key's files under it, the pointer last (a copy half kept is
-    never fetched). Never raises."""
-    out = Path(folder)
-    try:
-        alias = (out / ALIAS_FILE).read_text().strip()
-        if not prefix or not _hex64(alias) or json.loads((out / RECORD_FILE).read_text()).get(REUSED_KEY):
-            return False
-        for name in (RECORD_FILE, SURFACE_FILE):
-            store.upload_file(local_path=out / name, object_key=f"{prefix}{alias}/{name}")
-        store.upload_file(local_path=out / ALIAS_FILE, object_key=prefix + ALIAS_FILE)
-        return True
-    except Exception as exc:  # noqa: BLE001 - not kept: the next one extracts it again
-        logger.info("shell cache: the owner's copy was not kept (%s)", type(exc).__name__)
-        return False
-
-
-def fetch_remote(store, prefix: str, dest: Path | str) -> bool:
-    """The owner's kept copy under `prefix` copied into `dest` (the run's SEED_FOLDER), its key last (seed passes a
-    folder without one by). Never raises."""
-    d = Path(dest)
-    try:
-        if not prefix or not store.exists(object_key=prefix + ALIAS_FILE):
-            return False
-        alias = store.get_bytes(object_key=prefix + ALIAS_FILE).decode().strip()
-        if not _hex64(alias):
-            return False
-        d.mkdir(parents=True, exist_ok=True)
-        for name in (RECORD_FILE, SURFACE_FILE):
-            store.download_file(object_key=f"{prefix}{alias}/{name}", destination=d / name)
-        (d / KEY_FILE).write_text(alias)
-        return True
-    except Exception as exc:  # noqa: BLE001 - none reused: extracted as before
-        logger.info("shell cache: the owner's copy was not fetched (%s)", type(exc).__name__)
-        return False
 
 
 def _trim(root: Path) -> None:

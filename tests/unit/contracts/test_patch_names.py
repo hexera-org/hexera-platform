@@ -22,7 +22,7 @@ def normalize_patches(patches):
 # the rule
 
 @pytest.mark.parametrize("typed,safe", [
-    ("car wall", "car_wall"),                 # job ac1daa3e: a space, 26 minutes, "zero faces"
+    ("car wall", "car_wall"),                 # a job: a space, 26 minutes, "zero faces"
     ("Inlet-1", "Inlet_1"),
     ("  outlet  ", "outlet"),
     ("2nd outlet", "p_2nd_outlet"),           # a leading digit

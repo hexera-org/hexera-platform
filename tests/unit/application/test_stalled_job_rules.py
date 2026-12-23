@@ -13,7 +13,7 @@ from meshpipeline.persistence.models import JobStatus
 
 NOW = datetime(2026, 9, 28, 6, 30, tzinfo=UTC)
 
-# THE DEFECT THIS PINS. Job 4243b45c on shared dev, 2026-09-28: its worker instance was replaced
+# THE DEFECT THIS PINS. A job on shared dev, 2026-09-28: its worker instance was replaced
 # by the autoscaler at 01:29 UTC and its heartbeat stopped there, yet it stayed `running` for the
 # next five hours because the only rule was "started more than four hours ago". A running job
 # holds back its organisation's base credits, so every new job that tenant submitted was refused

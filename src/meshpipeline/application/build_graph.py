@@ -19,17 +19,19 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from meshpipeline.contracts import run_rows as RR
+
 logger = logging.getLogger(__name__)
 
 #: every field a node may carry; a field with no data is absent
 NODE_FIELDS = ("id", "kind", "label", "status", "build", "tool", "started_at", "ended_at", "seconds", "skipped",
                "inputs", "checks", "outputs", "steps", "log", "pictures", "review", "decision", "delivered", "kept",
-               "finished", "detail", "views")
-#: the node statuses
-DONE, RUNNING, FAILED, SKIPPED, WAITING = "done", "running", "failed", "skipped", "waiting"
+               "finished", "detail", "views", "went_through")
+#: the node statuses (TRIED: a fix that did not work in a run that went on - it is told in its words, never in red)
+DONE, RUNNING, FAILED, SKIPPED, WAITING, TRIED = "done", "running", "failed", "skipped", "waiting", "tried"
 #: the stage labels, short and plain (the canvas's node titles)
 LABELS = {"cad": "CAD in", "check": "Check", "repair": "Repair", "surface": "Surface mesh", "volume": "Volume mesh",
-          "quality": "Quality", "review": "Opus review", "fix": "Fix", "export": "Export", "far_field": "Far field",
+          "quality": "Quality", "review": "Opus review", "fix": "Fix", "change": "Change", "export": "Export", "far_field": "Far field",
           "layers": "Layers"}
 #: a narration kind (contracts/narration.KINDS) whose mesher stages belong to the surface node; every other kind's
 #: stages are the volume node's (filling, layers, improving, curving, writing the mesher's own file)
@@ -107,7 +109,7 @@ def parse_events(raw: Iterable[Any]) -> list[dict[str, Any]]:
             e = json.loads(r) if isinstance(r, str | bytes) else r
         except (TypeError, ValueError):
             continue
-        if isinstance(e, Mapping) and e.get("type") in EVENT_TYPES and _iso(e.get("ts")):
+        if isinstance(e, Mapping) and (e.get("type") in EVENT_TYPES or RR.moves(e)) and _iso(e.get("ts")):
             out.append(dict(e))
     return out
 
@@ -115,7 +117,8 @@ def parse_events(raw: Iterable[Any]) -> list[dict[str, Any]]:
 def mesher_runs(events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Each mesher run in the log (a `meshing` event to its `meshed`), in order: its start and end, its count, and the
     stages it reported with their times (a stage ends where the next begins; the last where the run ended). A run
-    with no `meshed` yet is running. The n-th run is the run's n-th build."""
+    with no `meshed` yet is running; one that was lost with its machine is no build, and is left out. The n-th run is the
+    run's n-th build."""
     from meshpipeline.contracts.narration import STAGES
     runs: list[dict[str, Any]] = []
     cur: dict[str, Any] | None = None
@@ -124,6 +127,10 @@ def mesher_runs(events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
         if t == "meshing":
             cur = {"start": e["ts"], "steps": [], "running": True}
             runs.append(cur)
+        elif RR.moves(e):
+            if cur is not None:
+                runs.remove(cur)
+            cur = None
         elif cur is None:
             continue
         elif t == "mesh_stage" and e.get("key"):
@@ -146,6 +153,28 @@ def mesher_runs(events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 cur["steps"][-1].setdefault("end", e["ts"])
             cur = None
     return runs
+
+
+def after_mesh(events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """What the run does with the mesh it finished last, before the user has it - writing its files, its measures, its 3D
+    view, packing (the stages contracts/narration.STAGES calls `export`, said after the newest `meshed`): each with its
+    times and its count, as mesher_runs keeps a mesher's. A mesher that starts again drops them: that mesh is not the
+    one the user gets."""
+    from meshpipeline.contracts.narration import STAGES
+    rows: list[dict[str, Any]] = []
+    after = False
+    for e in events:
+        t = e.get("type")
+        if t in ("meshing", "meshed") or RR.moves(e):
+            rows, after = [], t == "meshed"
+        elif after and t == "mesh_stage" and STAGES.get(str(e.get("key") or ""), ("",))[0] == "export":
+            if rows:
+                rows[-1].setdefault("end", e["ts"])
+            rows.append({"key": str(e["key"]), "start": e["ts"]})
+        elif rows and t == "narrate" and e.get("kind") == "export" and _num(e.get("n")):
+            rows[-1].update({"n": int(e["n"]), **({"of": int(e["of"])} if _num(e.get("of")) else {}),
+                             **({"unit": str(e["unit"])} if e.get("unit") else {})})
+    return rows
 
 
 def _log(events: Sequence[Mapping[str, Any]], start: Any, end: Any) -> list[dict[str, Any]]:
@@ -182,6 +211,8 @@ def _steps(rows: Iterable[Mapping[str, Any]], *, running: bool = False) -> list[
             s["n"] = int(r["n"])
             if r.get("unit"):
                 s["unit"] = str(r["unit"])
+            if _num(r.get("of")):
+                s["of"] = int(r["of"])
         if _num(r.get("mesher_s")):
             s["mesher_seconds"] = float(r["mesher_s"])      # the mesher's own measured time for it
         out.append(s)
@@ -323,6 +354,93 @@ def _status_of(row: Mapping[str, Any], running: bool) -> str | None:
     return DONE if row.get("ok", True) else FAILED
 
 
+def _stage_of(key: str) -> str:
+    """The node a mesher step belongs to."""
+    from meshpipeline.contracts.narration import STAGES
+    if key in FAR_FIELD_STEPS:
+        return "far_field"
+    if key in LAYER_STEPS:
+        return "layers"
+    return "surface" if STAGES.get(key, ("",))[0] in SURFACE_KINDS else "volume"
+
+
+def _reached(b: Mapping[str, Any]) -> tuple[set[str], str | None]:
+    """(the stages a build that stopped had finished, the one it stopped in), from its own steps in the order they ran:
+    a stage with no step was not reached. Its steps not kept: nothing is known but that it stopped, told at the volume."""
+    raw = b["row"].get("steps") or (b["run"] or {}).get("steps") or []
+    at = [_stage_of(str(r["key"])) for r in raw if isinstance(r, Mapping) and r.get("key")]
+    return (set(at) - {at[-1]}, at[-1]) if at else (set(), None)
+
+
+def _missed(row: Mapping[str, Any]) -> bool:
+    """Something of this build's was found wrong: it stopped, or a line of its checks was missed (its checklist, the final
+    check, what the review calls broken)."""
+    return (row.get("ok", True) is False or bool(_m(row.get("review")).get("broken"))
+            or any(isinstance(c, Mapping) and c.get("passed") is False for c in row.get("checklist") or [])
+            or any(isinstance(c, Mapping) and c.get("what") and not c.get("not_judged") for c in row.get("final_check") or []))
+
+
+def _later_names(builds: Sequence[Mapping[str, Any]]) -> list[str]:
+    """What each build is called: "" for the first, "Fix n" for one made after a build with something wrong (_missed), and
+    "Change n" for one made after a mesh with nothing wrong: the user, or Opus, wanted something else of it."""
+    names, n = [""], {"fix": 0, "change": 0}
+    for before in builds[:-1]:
+        kind = "fix" if _missed(before["row"]) else "change"
+        n[kind] += 1
+        names.append(f"{LABELS[kind]} {n[kind]}")
+    return names
+
+
+def _follow_the_run(nodes: list[dict[str, Any]], builds: Sequence[Mapping[str, Any]], *, live: bool, handed_over: bool) -> None:
+    """THE MARK OF A STEP FOLLOWS THE BUILD THAT GOT THROUGH IT (in place). The step nodes are the first build's; when that
+    one stopped and a later one made its mesh, the step is done (`went_through` names the first that did, and the step says
+    so: a build after that one changed a mesh that was there, and got through nothing). A step is failed only where the run
+    itself ended. While the run goes on, a step no build has got through yet waits. For its picture (build_graph_detail.
+    views, which takes both off again): `seen_in`, the builds that finished the step, and `stopped_in`, the one that stopped in it."""
+    through = next((b for b in builds if b["row"].get("ok") and not b["running"]), None)
+    first = builds[0]
+    if first["row"].get("ok", True) is False and not first["running"]:
+        stages = [n for n in nodes if n["id"] in ("surface", "far_field", "volume", "layers", "quality")]
+        done, at = _reached(first)
+        at = at or "volume"
+        broke = next((n for n in stages if n["id"] == at), None)
+        if first["row"].get("error") and broke is not None:
+            broke.setdefault("log", []).append({"text": str(first["row"]["error"])})
+        if through is not None:
+            fix = _later_names(builds)[builds.index(through)]
+            for n in stages:
+                n["status"] = DONE
+                n["went_through"] = through["row"].get("id")
+                n["seen_in"] = [*([first["row"].get("id")] if n["id"] in done else []), through["row"].get("id")]
+            if broke is not None:
+                broke.setdefault("log", []).append({"text": f"The first try stopped here. {fix} went through it."})
+        else:
+            last = builds[-1]
+            stopped = last["row"].get("ok", True) is False and not last["running"]
+            if stopped:
+                done, at = _reached(last)
+                known = at is not None
+                at = at or "volume"
+            else:
+                known, last = True, first
+            for n in stages:
+                n["seen_in"] = [last["row"].get("id")] if n["id"] in done else []
+                if n["id"] == at:
+                    n["stopped_in"] = last["row"].get("id")
+                if n["id"] in done:
+                    n["status"] = DONE
+                elif live or n["id"] != at:
+                    n["status"] = WAITING if known or live else None
+                else:
+                    n["status"] = FAILED if stopped else None
+                if n["status"] is None:
+                    del n["status"]
+    fixes = [n for n in nodes if n["kind"] == "fix"]
+    for n in fixes:
+        if n.get("status") == FAILED and (live or handed_over or n is not fixes[-1]):
+            n["status"] = TRIED
+
+
 # ------------------------------------------------------------------------------------------------------- the nodes
 def _cad_node(trace: Mapping[str, Any], check: Mapping[str, Any]) -> dict[str, Any] | None:
     cad = _m(trace.get("cad"))
@@ -348,22 +466,24 @@ def _check_node(check: Mapping[str, Any]) -> dict[str, Any] | None:
     v = _m(facts.get("validity"))
     if not v:
         return None
+    from meshpipeline.application.fea_check import check_said
+    own, clean, said = check_said(dict(facts))
     checks = []
     for sev in ("reasons", "warnings", "notes"):
         for f in v.get(sev) or []:
-            if isinstance(f, Mapping) and f.get("code"):
+            if isinstance(f, Mapping) and f.get("code") and f["code"] not in own:
                 checks.append({"name": str(f.get("message") or f["code"]), "code": str(f["code"]),
                                "severity": {"reasons": "error", "warnings": "warning", "notes": "info"}[sev],
                                **({"count": int(f["count"])} if _num(f.get("count")) else {}),
                                **({"places": list(f["places"])} if f.get("places") else {})})
     outputs = []
-    if isinstance(v.get("clean"), bool):
-        outputs.append({"key": "clean", "value": v["clean"]})
+    if clean is not None:
+        outputs.append({"key": "clean", "value": clean})
     if isinstance(v.get("complete"), bool):
         outputs.append({"key": "complete", "value": v["complete"]})
     if isinstance(v.get("measured"), Mapping) and v["measured"]:
         outputs.append({"key": "measured", "value": dict(v["measured"])})
-    log = [{"text": str(v["summary"])}] if v.get("summary") else []
+    log = [{"text": said}] if said else []
     tool = {"name": "clean check", **({"version": str(v["version"])} if v.get("version") else {})}
     seconds = round(float(v["seconds"]), 1) if _num(v.get("seconds")) else None
     status = FAILED if v.get("kind") == "check_failed" else DONE
@@ -445,19 +565,21 @@ def _mesh_nodes(trace: Mapping[str, Any], events: Sequence[Mapping[str, Any]], b
                 outputs: list[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
     """Surface, volume and quality of the run's first build, Opus's review of it, each later build as a fix round, and
     the export of the delivered one."""
+    from meshpipeline.application.build_mesh import WITH_MESH
+    handed_over = str(build.get("status") or "") in WITH_MESH
     runs = mesher_runs(events)
     builds = _build_rows(trace, runs, live=str(build.get("status") or "") == "building")
     if not builds and build.get("steps"):
         # an older run or a study build: no trace and no log, only the ledger's timed steps (one build, as it ended)
         # (a delivered build's stages all finished; which stage an undelivered one stopped at is not recorded, so its
         # nodes carry no status)
-        delivered_statuses = ("passed", "notes", "concerns", "not_reviewed")
-        builds = [{"row": {"ok": True if build.get("status") in delivered_statuses else None, "ledger_only": True},
+        builds = [{"row": {"ok": True if handed_over else None, "ledger_only": True},
                    "run": None, "running": False}]
     delivered = trace.get("delivered")
     decisions = [d for d in trace.get("decisions") or [] if isinstance(d, Mapping)]
     nodes: list[dict[str, Any]] = []
     prev_controls: list[Mapping[str, Any]] = []
+    names = _later_names(builds)
     for i, b in enumerate(builds):
         row, run, running = b["row"], b["run"], b["running"]
         bid = row.get("id")
@@ -470,7 +592,9 @@ def _mesh_nodes(trace: Mapping[str, Any], events: Sequence[Mapping[str, Any]], b
         decision = next((d for d in decisions if d.get("after") == bid), None)
         review = row.get("review") if isinstance(row.get("review"), Mapping) else None
         checks = _mesh_checks(row)
-        is_delivered = bool(bid) and bid == delivered
+        # (the mesh Opus chose is the delivered one only once the job has handed it over: not while it is checked, nor
+        # when the run ended without it)
+        is_delivered = bool(bid) and bid == delivered and handed_over
         if is_delivered:
             checks = _ledger_checks(build) + [c for c in checks if c["name"] not in
                                               {x["name"] for x in _ledger_checks(build)}]
@@ -541,7 +665,7 @@ def _mesh_nodes(trace: Mapping[str, Any], events: Sequence[Mapping[str, Any]], b
             controls = row.get("controls") or []
             fix_out = _mesh_outputs(row, surface=False) or (
                 [{"key": "elements", "value": int(elements)}] if _num(elements) else [])
-            nodes.append(_node(id=f"fix:{bid or i + 1}", kind="fix", label=f"{LABELS['fix']} {i}", build=bid,
+            nodes.append(_node(id=f"fix:{bid or i + 1}", kind="fix", label=names[i], build=bid,
                                status=status, tool=tool, **_span(start, end), inputs=_changed(prev_controls, controls),
                                steps=steps, checks=[] if running else checks,
                                outputs=fix_out + ([] if running else _quality_outputs(row)),
@@ -549,16 +673,26 @@ def _mesh_nodes(trace: Mapping[str, Any], events: Sequence[Mapping[str, Any]], b
                                pictures=_pictures(build) if is_delivered else [],
                                delivered=is_delivered or None, kept=kept))
             prev_controls = list(controls)
-        if row.get("error") and status == FAILED:
-            mesher = next(n for n in reversed(nodes) if n["id"] in ("surface", "volume") or n["id"].startswith("fix:"))
-            mesher.setdefault("log", []).append({"text": str(row["error"])})
+            if row.get("error") and status == FAILED:
+                nodes[-1].setdefault("log", []).append({"text": str(row["error"])})
+    live = str(build.get("status") or "") == "building"
+    if builds:
+        _follow_the_run(nodes, builds, live=live, handed_over=handed_over)
+    handing = after_mesh(events)
+    if handing and not live:
+        handing[-1].setdefault("end", build.get("ended_at"))
+    spent = {"steps": _steps(handing, running=live),
+             **_span(handing[0]["start"], handing[-1].get("end"))} if handing else {}
+    if not outputs and handing and live:
+        # the mesh is made and on its way to the user: the step at work, minutes long on a large mesh
+        nodes.append(_node(id="export", kind="export", label=LABELS["export"], status=RUNNING, **spent))
     if outputs:
         rows = [{"key": str(o.get("kind") or ""), "label": str(o.get("label") or ""),
                  **({"bytes": int(o["bytes"])} if _num(o.get("bytes")) else {}),
                  **({"url": str(o["url"])} if o.get("url") else {})} for o in outputs]
         controls = next((b["row"].get("controls") for b in builds if b["row"].get("id") == delivered), None) or []
         nodes.append(_node(id="export", kind="export", label=LABELS["export"], status=DONE, build=delivered,
-                           inputs=_inputs(controls, "export"), outputs=rows))
+                           inputs=_inputs(controls, "export"), outputs=rows, **spent))
     return nodes
 
 
@@ -651,6 +785,7 @@ def graph_of(build: Mapping[str, Any], *, trace: Mapping[str, Any] | None = None
     application/build_graph_detail.VIEW_KINDS). Each node carries its step detail (build_graph_detail). Pure."""
     from meshpipeline.application import build_graph_detail as D
     trace = dict(trace or {})
+    events = list(events or ())
     ev = parse_events(events)
     check = dict(check or {})
     nodes: list[dict[str, Any]] = []
@@ -680,6 +815,8 @@ def graph_of(build: Mapping[str, Any], *, trace: Mapping[str, Any] | None = None
            **_span(build.get("started_at"), build.get("ended_at")), "nodes": nodes, "edges": edges_of(nodes)}
     if live and now is not None:
         out["now"] = _iso(now)
+    if live and (away := RR.away_of(events)):
+        out["waiting"] = away           # (the run waits for Opus: its words, and since when)
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -712,7 +849,10 @@ def family_of(study: Mapping[str, Any], members: list[tuple[Mapping[str, Any], M
     for nid in order:
         ns = seen[nid]
         finished = sum(1 for n in ns if n.get("status") in (DONE, SKIPPED))
-        node: dict[str, Any] = {"id": nid, "kind": ns[0].get("kind"), "label": LABELS.get(nid, ns[0].get("label")),
+        label = LABELS.get(nid, ns[0].get("label"))
+        if nid == "fix" and (changes := [str(n.get("label") or "").startswith(LABELS["change"]) for n in ns]) and any(changes):
+            label = LABELS["change"] if all(changes) else f"{label} or {LABELS['change'].lower()}"
+        node: dict[str, Any] = {"id": nid, "kind": ns[0].get("kind"), "label": label,
                                 "finished": {"n": finished, "of": of}}
         for st in (RUNNING, FAILED):
             k = sum(1 for n in ns if n.get("status") == st)
@@ -788,4 +928,4 @@ def read_check(session_id: str) -> dict[str, Any] | None:
 
 
 __all__ = ["DONE", "EVENT_TYPES", "FAILED", "LABELS", "NODE_FIELDS", "OP_STAGE", "RUNNING", "SKIPPED", "WAITING",
-           "aevents", "edges_of", "family_of", "graph_of", "mesher_runs", "parse_events", "read_check", "read_trace"]
+           "aevents", "after_mesh", "edges_of", "family_of", "graph_of", "mesher_runs", "parse_events", "read_check", "read_trace"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from meshpipeline.engines.bodyfit import cube_tree as CT
 from meshpipeline.engines.bodyfit import hexcore as HX
 from meshpipeline.engines.bodyfit import hexcore_block as HB
 
@@ -24,9 +25,9 @@ def _spec(marks):
             "far_name": "farfield", "marks": marks}
 
 
-def _corner(x0, y0):
-    """Points over the plate's 20 mm square at (x0, y0) (metres), as hexcore._write_marks samples a face."""
-    g = np.mgrid[x0:x0 + 0.02:0.002, y0:y0 + 0.02:0.002].reshape(2, -1).T
+def _corner(x0, y0, w=0.02):
+    """Points over the plate's square of side w at (x0, y0) (metres), as hexcore._write_marks samples a face."""
+    g = np.mgrid[x0:x0 + w:0.002, y0:y0 + w:0.002].reshape(2, -1).T
     return np.c_[g, np.zeros(len(g))].tolist()
 
 
@@ -52,51 +53,23 @@ def test_a_relative_or_spot_mark_no_plan_carries_moves_no_cube():
     assert HB.coarse_marks(_spec(old), t) == []
 
 
-def test_the_castellation_cuts_the_rest_of_the_wall_as_before_and_the_mark_a_level_lower(tmp_path):
+def test_the_cubes_at_the_mark_are_a_step_coarser_and_the_rest_of_the_wall_keeps_its_own():
     t = _plate()
-    spec = _spec([{"id": "p1", "what": "size", "mm": 20.0, "factor": None, "pts_m": _corner(0.0, 0.0)}])
-    core = HX.plan_core(spec)
-    k = int(core["levels"])
-    core["_tri_class"], core["fine_classes"] = np.zeros(len(t), int), {}
-    core["coarse_marks"] = HB.coarse_marks(spec, t)
-    d = HB.castellate_dict(spec, core)
-    full = " ".join(f"({r:.9g} {lv})" for r, lv in core["distance_levels"])
-    low = " ".join(f"({r:.9g} {max(lv - 1, 0)})" for r, lv in core["distance_levels"])
-    assert f"{HX.BODY_PATCH} {{ mode distance; levels ({full}); }}" in d
-    assert f"{HB.COARSE_PREFIX}0 {{ mode distance; levels ({low}); }}" in d
-    assert (f"refinementSurfaces {{ {HX.BODY_PATCH} {{ level ({k} {k}); }} {HB.COARSE_PREFIX}0 "
-            f"{{ level ({k - 1} {k - 1}); }} }}") in d
-    HB._write_case(tmp_path, spec, core, t)
-    surf = tmp_path / "constant" / "triSurface"
-    n_mark = int(core["coarse_marks"][0]["tri"].sum())
-    assert (surf / f"{HB.COARSE_PREFIX}0.stl").read_text().count("facet normal") == n_mark
-    assert (surf / f"{HX.BODY_PATCH}.stl").read_text().count("facet normal") == len(t) - n_mark
 
-
-def _boundary(pm, rows):
-    pm.mkdir(parents=True, exist_ok=True)
-    HB.write_boundary(pm, [{"name": n, "nFaces": nf, "startFace": sf,
-                            "body": f" type {ty}; inGroups List<word> 1({ty}); nFaces {nf}; startFace {sf}; "}
-                           for n, ty, nf, sf in rows])
-
-
-def test_the_marks_faces_go_back_to_the_body_patch_only_when_they_follow_it(tmp_path):
-    pm = tmp_path / "a"
-    _boundary(pm, [("box", "patch", 10, 100), (HX.BODY_PATCH, "wall", 50, 110), (f"{HB.COARSE_PREFIX}0", "wall", 7, 160)])
-    assert HB.merge_coarse(pm, 1)
-    got = HB.read_boundary(pm)
-    assert [(p["name"], p["nFaces"], p["startFace"]) for p in got] == [("box", 10, 100), (HX.BODY_PATCH, 57, 110)]
-    pm = tmp_path / "b"
-    _boundary(pm, [(HX.BODY_PATCH, "wall", 50, 110), ("box", "patch", 10, 160), (f"{HB.COARSE_PREFIX}0", "wall", 7, 170)])
-    before = (pm / "boundary").read_text()
-    assert not HB.merge_coarse(pm, 1) and (pm / "boundary").read_text() == before
-
-
-def test_with_no_coarser_mark_the_castellation_is_as_before():
-    t = _plate()
-    spec = _spec([])
-    core = HX.plan_core(spec)
-    core["_tri_class"], core["fine_classes"] = np.zeros(len(t), int), {}
-    assert HB.coarse_marks(spec, t) == []
-    d = HB.castellate_dict(spec, core)
-    assert f"{HX.BODY_PATCH} {{ mode distance" in d and HB.COARSE_PREFIX not in d
+    def finest_level_over(marks):
+        spec = _spec(marks)
+        core = HX.plan_core(spec)
+        core["_tri_class"], core["fine_classes"] = np.zeros(len(t), int), {}
+        core["coarse_marks"] = HB.coarse_marks(spec, t)
+        lo, hi = np.asarray(spec["domain_min"]), np.asarray(spec["domain_max"])
+        top, smaller = HB.cube_steps(spec, core, t, (hi - lo) / core["block_counts"])
+        tree = CT.grow(lo, hi, core["block_counts"], top, smaller, HB.WallDistance(t), core["between"])
+        _m, _p, mid, edge, _d = CT.mesh_of(tree)
+        def at(x, y):
+            return round(float(np.log2(core["cube_max_m"] / edge[np.linalg.norm(mid - [x, y, 0.0], axis=1).argmin()])))
+        return int(core["levels"]), at(0.0, 0.0), at(0.09, 0.09)
+    k, mark, rest = finest_level_over([{"id": "p1", "what": "size", "mm": 40.0, "factor": None,
+                                          "pts_m": _corner(0.0, 0.0, 0.08)}])
+    assert k >= 2 and rest == k and mark < k
+    k, mark, rest = finest_level_over([])
+    assert mark == rest == k

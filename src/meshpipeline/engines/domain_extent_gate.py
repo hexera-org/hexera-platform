@@ -343,7 +343,7 @@ def evaluate_domain_extents(requested: dict | None, reference_length_m: float | 
     if grounded is None:
         grounded = manifest_is_grounded(manifest)
     # The same for a symmetry plane: a half model lies on its cut, and judging the gap there
-    # blocked every half model (job 011e1fe0, the CRM high-lift airliner: "the box touches the
+    # blocked every half model (the CRM high-lift airliner: "the box touches the
     # body on the lateral side", on both attempts, before a single mesh).
     if symmetry_faces is None:
         symmetry_faces = manifest_symmetry_faces(manifest)

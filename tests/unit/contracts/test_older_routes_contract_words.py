@@ -14,7 +14,6 @@ from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines import meshing_standard as MS
 from meshpipeline.engines import model_route as MRT
 from meshpipeline.engines import resolution_policy as RP
-from meshpipeline.engines import shell_ai_fix as SAF
 
 _WE = re.compile(r"\b(?:we|our|ours|us|I)\b")
 _SAY = re.compile(r"\b(?:say|tell)\b|\btype (?:it|in)\b|for you to", re.I)
@@ -93,11 +92,7 @@ def test_control_appliers_and_resolution_notes_have_no_product_voice():
         assert not any(_WE.search(line) for line in RP.note_lines(c))
 
 
-def test_shell_lines_have_no_we_and_old_logs_still_count_an_area_that_needs_a_tool():
-    for outcome in (SAF.NEEDS_TOOL, "needs a tool we lack"):
-        lines = SAF.result_lines({"events": [{"signature": "a", "outcome": outcome}]}, 10, 10)
-        said = " ".join(lines)
-        assert "1 area needs a kind of fix not built yet" in said and not _WE.search(said)
+def test_a_part_that_cannot_be_swept_is_said_with_no_we():
     assert not _WE.search(MRT.NO_SWEEP)
 
 

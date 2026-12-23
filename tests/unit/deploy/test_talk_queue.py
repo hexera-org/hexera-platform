@@ -31,7 +31,8 @@ def test_a_chat_turn_is_not_on_the_geometry_queue():
     from meshpipeline.runtime import celery_worker
     routes = celery_app.conf.task_routes
     assert routes["worker.tasks.engineer_talk"] == {"queue": QUEUE}
-    assert [t for t, r in routes.items() if r["queue"] == QUEUE] == ["worker.tasks.engineer_talk"]
+    # (beside the turns only the word that keeps a conversation's mesh machine: a moment, never work on a part)
+    assert [t for t, r in routes.items() if r["queue"] == QUEUE] == ["worker.tasks.engineer_talk", "worker.tasks.keep_machine"]
     assert celery_worker.TALK_QUEUE == QUEUE
     # the part's first reading stays with the checks: it is work on the part, not an answer
     assert routes["worker.tasks.engineer_preread"] == {"queue": "geometry_checks"}

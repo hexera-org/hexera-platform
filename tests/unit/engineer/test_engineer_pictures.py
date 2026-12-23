@@ -52,7 +52,7 @@ def _fine_plate():
         Ts.append(T + off)
         Fs.append(F)
         off += len(P)
-    mesh = SimpleNamespace(MX=np.concatenate(Xs), MT=np.concatenate(Ts), MF=np.concatenate(Fs))
+    mesh = SimpleNamespace(MX=np.concatenate(Xs), MT=np.concatenate(Ts), MF=np.concatenate(Fs), size_where_asked=lambda *_a, **_k: None)
     c = np.array([[0, 0, 0], [200, 0, 0], [200, 100, 0], [0, 100, 0]], float)
     corners = np.concatenate([c, c + [0, 0, 4]])
     L, Lc = [], []

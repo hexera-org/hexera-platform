@@ -5,7 +5,8 @@
 #   message, no bubble, no request); putting the old value back dims Save; Save posts the ops against the revision on
 #   screen and Proceed then builds exactly the saved revision; a value that can't work is said on its own row in the
 #   server's words and Proceed stays held; a family card shows its range and says to ask Opus in the chat. Also the
-#   slot's other states (nothing while the part is read, the one thing missing, a failed reading), the repair choice,
+#   slot's other states (nothing while the part is read, a failed reading), a closed Proceed's reason beside it for
+#   every reason there is, the repair choice,
 #   a refused press, the record in the conversation after Proceed, a reload, and a narrow chat. Pictures of each state
 #   into SHOTS_DIR (1440x900, and 1920x1080 for the clean card) when CARD_SHOTS is set.
 # Boundaries: cards come the way the composer sends them (composer.noteCard / registry.emitPush "live_card"); Save and
@@ -24,6 +25,8 @@ from conftest import REPO, assert_clean
 from test_ws_chat_flow import _open
 
 from meshpipeline.application import card_form as CF
+from meshpipeline.application import card_part as CARD
+from meshpipeline.application import card_press as CP
 from meshpipeline.application.card_press import OLD_CARD, SAVE_ROWS
 
 pytestmark = pytest.mark.ui
@@ -90,8 +93,7 @@ READ = """(() => {
     why: [...el.querySelectorAll('.lc-why')].map(words),
     fields: el.querySelectorAll('.lc-body input:not([type=checkbox]), .lc-body select').length,
     files: [...el.querySelectorAll('.lc-file')].map((x) => { const i = x.querySelector('input'); return [words(x.querySelector('span')), i ? i.checked : true, !!i && !i.disabled]; }),
-    note: words(el.querySelector('.lc-note')), details: [...el.querySelectorAll('.lc-row')].map((x) => [...x.children].map(words)),
-    line: words(el.querySelector('.lc-line')) };
+    note: words(el.querySelector('.lc-note')), details: [...el.querySelectorAll('.lc-row')].map((x) => [...x.children].map(words)) };
 })()"""
 
 
@@ -152,7 +154,7 @@ def chat(page, base_url):
 
 
 #: the /chat/card requests stood in for, as api/v1/chat_card.py answers them: window.__answer(kind, body) ->
-#: [status, body], kind "read" | "approve" | "repair" | "save" | "change"; every card request kept in window.__sent as [kind, body],
+#: [status, body], kind "read" | "approve" | "repair" | "save" | "change" | "working"; every card request kept in window.__sent as [kind, body],
 #: every POST's url in window.__posts
 SERVER = """(async () => {
   (await import('/static/js/core/state.js')).set.sessionId('mock-wing');
@@ -161,7 +163,7 @@ SERVER = """(async () => {
   window.fetch = async (u, o) => {
     const url = String(u && u.url || u);
     if ((o && o.method) === 'POST') window.__posts.push(url);
-    const m = /\\/chat\\/card\\/[^/]+(\\/approve|\\/repair|\\/save|\\/change)?$/.exec(url);
+    const m = /\\/chat\\/card\\/[^/]+(\\/approve|\\/repair|\\/save|\\/change|\\/working)?$/.exec(url);
     if (!m) return window.__realFetch(u, o);
     const kind = m[1] ? m[1].slice(1) : 'read', body = o && o.body ? JSON.parse(o.body) : null;
     window.__sent.push([kind, body]);
@@ -182,7 +184,8 @@ def _server(page, answer, card=None):
 
 
 def _sent(page):
-    return page.evaluate("window.__sent.filter((s) => s[0] !== 'read')")
+    """What went to the card, but its reads and the word that the user is at work on it (their machine kept: RUN-20)."""
+    return page.evaluate("window.__sent.filter((s) => s[0] !== 'read' && s[0] !== 'working')")
 
 
 # ------------------------------------------------------------------------------------------------ the form
@@ -217,20 +220,23 @@ def test_an_edit_lights_save_holds_proceed_adds_nothing_to_the_chat_and_the_old_
     got = _type(chat, "size.base", "2.0")
     assert got["save"] is True and got["off"] and got["state"] == "held", "Save lights, Proceed waits"
     assert got["changed"] == ["size.base"] and got["was"] == ["2.5 mm"] and got["word"] == "Changed", got
-    assert got["foot"] == "1 change, not saved", got
-    # an edit is not a message: nothing in the chat, no request at all
+    assert got["foot"] == "1 change, not saved. Proceed opens after Save.", got
+    # an edit is not a message: nothing in the chat, and nothing of it is sent - only that the user is at work, once a
+    # minute at most, so their mesh machine stays ready (RUN-20)
     assert got["chat"] == before["chat"] and got["ccHtml"] == before["ccHtml"], "the conversation is as it was"
-    assert chat.evaluate("window.__posts") == [] and _sent(chat) == [], "nothing is sent"
+    working = ["/api/v1/chat/card/mock-wing/working"]
+    assert chat.evaluate("window.__posts") == working and _sent(chat) == [], "nothing of the edit is sent"
+    assert chat.evaluate("window.__sent.filter((s) => s[0] === 'working')") == [["working", None]]
     _shot(chat, "card_edited")
     # a second edit: a choice
     two = _pick(chat, '#live-card [data-pick="elements.order"]', "Linear")
-    assert two["changed"] == ["elements.order", "size.base"] and two["foot"] == "2 changes, not saved", two
+    assert two["changed"] == ["elements.order", "size.base"] and two["foot"].startswith("2 changes, not saved."), two
     assert two["was"] == ["Quadratic", "2.5 mm"], two
     # the old values back, typed another way: Save goes quiet, Proceed comes back
     _pick(chat, '#live-card [data-pick="elements.order"]', "Quadratic")
     back = _type(chat, "size.base", "2.50")
     assert back["save"] is False and not back["off"] and back["changed"] == [] and back["dirty"] == 0, back
-    assert back["word"] == "Waits for Proceed" and chat.evaluate("window.__posts") == [], back
+    assert back["word"] == "Waits for Proceed" and chat.evaluate("window.__posts") == working, back
     # the field keeps what was typed and the caret where it was through every redraw
     assert chat.evaluate("document.activeElement.dataset.edit") == "size.base"
     assert_clean(chat, "an edit on the card")
@@ -258,7 +264,7 @@ def test_save_posts_the_edits_on_the_revision_on_screen_and_proceed_builds_that_
     _type(chat, "limit:max_aspect_ratio", "8")
     _click(chat, '#live-card [data-tick="output:unv"]')
     dirty = chat.evaluate(READ)
-    assert dirty["foot"] == "5 changes, not saved" and dirty["off"] and dirty["save"], dirty
+    assert dirty["foot"].startswith("5 changes, not saved.") and dirty["off"] and dirty["save"], dirty
     _click(chat, "#live-card .lc-save")
     chat.wait_for("document.querySelector('#live-card').dataset.dirty === '0' && !window.__sent.some((s) => s[0] === 'approve')"
                   " && window.__sent.some((s) => s[0] === 'save')", what="the Save to be taken")
@@ -371,7 +377,7 @@ def test_everything_else_a_plan_holds_is_a_closed_line_opened_on_a_click_and_cha
     got = _pick(chat, '#live-card [data-add-one="joints"]', "Bolt + Clip")
     assert chat.evaluate("document.activeElement.dataset.pick") == "joints:P2+P3.how" and got["dirty"] == 2, got
     got = _pick(chat, '#live-card [data-pick="joints:P2+P3.how"]', "Contact")
-    assert got["dirty"] == 3 and got["foot"] == "3 changes, not saved" and got["inside"], got
+    assert got["dirty"] == 3 and got["foot"].startswith("3 changes, not saved.") and got["inside"], got
     _shot(chat, "card_lines_open")
     _click(chat, "#live-card .lc-save")
     chat.wait_for("document.querySelector('#live-card').dataset.dirty === '0' && window.__sent.some((s) => s[0] === 'save')",
@@ -420,6 +426,49 @@ def test_a_family_card_shows_its_range_and_says_to_ask_opus(chat):
     assert got["save"] is False and got["go"] == "Proceed" and not got["off"], got
     assert got["foot"] == "Only Proceed starts the meshes.", got
     _shot(chat, "card_family")
+
+
+def _family_with_builds():
+    """A family round a part as the server sends its card: what every mesh has, and what each has of its own."""
+    from meshpipeline.application import card_builds as CB
+    size = {"op": "size", "where": ["all"], "size_mm": 10}
+    rest = [{"op": "flow", "direction": "+y"}, {"op": "layers", "where": ["all"], "count": 8, "first_height_mm": 0.05, "growth": 1.2},
+            {"op": "graded_size", "from": ["F3"], "near_mm": 2, "far_mm": 10, "over_mm": 40}, {"op": "volume_mesher", "algorithm": "hxt"}]
+    of = {"s": {"engine": "bodyfit"}, "purpose": "cfd", "facts": None, "flow": "external"}
+    form = CF.family_form({"set": "Tube v1", "size_mm": 10, "plan": [{"scale": 1.4}, {"scale": 1.0}, {"scale": 0.7143}]}, of=of, builds=[
+        (n, [{**size, "size_mm": round(10 * k, 3)}, *rest]) for n, k in (("Coarse", 1.4), ("Medium", 1.0), ("Fine", 0.7143))])
+    far = [{**CF._setting(k, v, editable=True, unit="body lengths"), "lengths_mm": {"x": 60.0, "y": 60.0, "z": 60.0}}
+           for k, v in (("domain.upstream", 10), ("domain.downstream", 20))]
+    page = CF.page_form(CB.page(form, far))
+    return {**FAMILY_FORM, "form": {**page, "revision": FAMILY_FORM["revision"]}}
+
+
+def test_a_family_s_card_says_what_every_mesh_has_and_what_each_has_in_closed_lines(chat):
+    card = _family_with_builds()
+    _server(chat, "(kind) => [500, {}]", card)
+    got = chat.evaluate(READ)
+    assert got["sections"] == ["Variables", "Settings", "Details"] and got["fields"] == 0, got
+    heads = "[...document.querySelectorAll('#live-card .lc-more')].map((e) => [e.dataset.more, e.getAttribute('aria-expanded')])"
+    assert chat.evaluate(heads) == [["every", "false"], ["graded_size", "false"], ["domain", "false"], ["each", "false"]]
+    _shot(chat, "card_family_closed")
+    for line in ("every", "each"):
+        _click(chat, f"#live-card [data-more='{line}']")
+    chat.wait_for("document.querySelectorAll('#live-card .lc-more[aria-expanded=true]').length === 2", what="the lines to open")
+    text = chat.evaluate("document.querySelector('#live-card .lc-body').innerText.replace(/\\s+/g, ' ')")
+    for words in ("+y", "10 body lengths = 600 mm", "20 body lengths = 1200 mm", "14 mm", "7.143 mm", "Coarse", "Fine",
+                  "does not use: Volume mesher"):
+        assert words in text, (words, text)
+    got = chat.evaluate(READ)
+    assert got["fields"] == 0 and not got["off"] and not got["save"], "its rows are read, and changed through Opus"
+    _shot(chat, "card_family_open")
+
+
+def test_a_study_s_limits_are_read_on_its_card(chat):
+    form = CF.study_form({"name": "Base size", "limits": [{"field": "cells", "op": "<=", "value": 30000}],
+                          "vary": [{"field": "base_size_mm", "from": 3, "to": 6}]})
+    _server(chat, "(kind) => [500, {}]", _card("study", "Study · Base size", form={**CF.page_form(form), "revision": 1}))
+    assert chat.evaluate("document.querySelectorAll('#live-card .lc-rls input').length") == 0, "a field no Save takes"
+    assert "30,000" in chat.evaluate("document.querySelector('#live-card .lc-rls').textContent")
 
 
 def test_the_repair_choice_is_a_row_saved_with_the_card(chat):
@@ -486,16 +535,43 @@ def test_nothing_waits_nothing_there_and_the_old_bar_and_replaced_cards_are_gone
         assert not (REPO / "apps/console/public/static/js/workspace" / gone).exists(), gone
 
 
-def test_the_reading_is_never_said_in_the_slot_and_the_one_thing_missing_is(chat):
-    box = chat.evaluate(READ)["boxTop"]
+def test_the_reading_is_never_said_in_the_slot(chat):
     for reading in ({"state": "running", "why": "", "seconds": 0}, {"state": "done", "why": "", "seconds": 43}):
         got = _push(chat, None, reading)
         assert not got["shown"] and got["slots"] == 0, (reading, got)
-    unit = "What unit is this file in?"
-    miss = _push(chat, _card("plan", "Single mesh", can_approve=False, missing=unit))
-    assert miss["mode"] == "missing" and miss["say"] == unit and miss["go"] is None, miss
-    assert miss["host"] == "input-bar" and miss["first"] and miss["above"] and miss["boxTop"] == box, miss
-    assert_clean(chat, "the slot's one-line states")
+    assert_clean(chat, "the slot while the part is read")
+
+
+#: every reason the server closes Proceed for (application/card_press.held; the unit tests hold the list complete)
+CLOSED = [CP.OPUS_ANSWERING, CP.OPUS_MISSED, CP.OLDER_PLAN, CP.READING_FIRST, CP.RUN_GOING, CP.UNIT_TO_OPUS, CP.UNIT_FIRST,
+          CP.STUDY_GOING.format(name="Base size, 4 builds"), CARD.SET_UNIT,
+          CARD.SET_OPENINGS.format(due="an inlet and an outlet"),
+          CARD.PLAN_OF_OTHER.format(had="a flow around the part", now="a structural analysis")]
+
+
+@pytest.mark.parametrize("why", CLOSED)
+def test_a_closed_proceed_has_its_reason_beside_it(chat, why):
+    box = chat.evaluate(READ)["boxTop"]
+    got = _push(chat, {**PLAN, "can_approve": False, "missing": why})
+    assert got["mode"] == "card" and got["foot"] == why and got["go"] == "Proceed" and got["off"], got
+    assert got["word"] == "Proceed is closed" and got["above"] and got["boxTop"] == box and got["inside"], got
+    # (in full, and never over the buttons)
+    assert chat.evaluate("""(() => { const s = document.querySelector('#live-card .lc-says'), b = document.querySelector('#live-card .lc-save');
+      return s.scrollWidth <= s.clientWidth + 1 && s.scrollHeight <= s.clientHeight + 1 && s.getBoundingClientRect().right <= b.getBoundingClientRect().left + 1; })()""")
+    if why == CLOSED[-1]:
+        _shot(chat, "card_closed_reason")
+    opened = _push(chat, {**PLAN, "revision": 2})
+    assert opened["foot"] == "Only Proceed starts the mesh." and not opened["off"], opened
+
+
+def test_a_proceed_the_page_closes_by_itself_says_why_too(chat):
+    _push(chat, PLAN)
+    asked = _turn(chat, "running")
+    assert asked["off"] and asked["foot"] == "Opus is still answering. The card may change.", asked
+    done = _turn(chat, "idle")
+    assert not done["off"] and done["foot"] == "Only Proceed starts the mesh.", done
+    read = _push(chat, PLAN, {"state": "running", "why": "", "seconds": 3})
+    assert read["off"] and read["foot"] == CP.READING_FIRST, read
 
 
 def test_a_failed_reading_says_why(chat):
@@ -509,8 +585,6 @@ def test_a_plan_while_the_part_is_still_read_waits_for_it(chat):
     assert got["mode"] == "card" and got["word"] == "Still reading your part…" and got["off"], got
     read = _push(chat, PLAN, {"state": "done", "why": "", "seconds": 40})
     assert read["mode"] == "card" and read["word"] == "Waits for Proceed" and not read["off"], read
-    unit = _push(chat, {**PLAN, "revision": 4, "can_approve": False, "missing": "What unit is this file in?"})
-    assert unit["mode"] == "missing", unit
 
 
 def test_proceed_sends_the_card_and_the_approved_card_is_the_record_with_the_run_after_it(chat):
@@ -606,6 +680,14 @@ def test_a_started_plan_is_changed_for_the_next_run_from_its_record_once_its_run
     assert not chat.page_errors, chat.page_errors
 
 
+def test_the_run_of_a_reviewed_repair_offers_its_plan_for_the_next_run(chat):
+    over = _card("repair", "After the repair · Single mesh", state="approved", can_approve=False, can_change=True)
+    chat.evaluate(f"import('/static/js/shell/composer.js').then((c) => c.noteCard({json.dumps(over)}))")
+    chat.settle(0.3)
+    assert chat.evaluate("[...document.querySelectorAll('#cc .lc-record .lc-link')].map((b) => b.textContent)") == ["Change"]
+    assert not chat.page_errors, chat.page_errors
+
+
 def test_a_reload_shows_the_approved_card_where_the_word_proceed_is_stored(chat):
     card = {**{k: FAMILY[k] for k in ("kind", "ref", "title", "rows")}, "more": 0, "buttons": [], "state": "approved"}
     waited = {**card, "state": "waiting", "buttons": ["proceed"]}
@@ -626,7 +708,8 @@ def test_a_reload_shows_the_approved_card_where_the_word_proceed_is_stored(chat)
 
 
 @pytest.mark.parametrize(("kind", "title"), [("plan", "Single mesh"), ("family", "Mesh family"), ("study", "Study · Base size"),
-                                             ("version", "Version · Wing v1.2"), ("change", "Change to the delivered mesh")])
+                                             ("version", "Version · Wing v1.2"), ("change", "Change to the delivered mesh"),
+                                             ("repair", "After the repair · Single mesh")])
 def test_every_kind_is_the_same_card(chat, kind, title):
     got = _push(chat, _card(kind, title))
     assert (got["title"], got["go"], got["save"], got["state"]) == (title, "Proceed", False, "ready"), got

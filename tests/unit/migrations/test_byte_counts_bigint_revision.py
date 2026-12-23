@@ -15,7 +15,7 @@ from meshpipeline.persistence.models import Base
 REPO = Path(__file__).resolve().parents[3]
 REVISION = REPO / "alembic" / "versions" / "0018_byte_counts_bigint.py"
 
-# WHY. Job 986ea907 (2026-11-02): a 16.5M-tet FEA assembly built and passed review, then every
+# WHY. A job (2026-11-02): a 16.5M-tet FEA assembly built and passed review, then every
 # multi-GB file it produced - a 3.6 GB mesh.msh, 3.5-6.2 GB solver decks, the 4.5 GB required
 # bundle - was uploaded, refused a row (32-bit INTEGER, ceiling 2,147,483,647), deleted as an
 # orphan, and the user was told the mesh "could not be stored for download". These are the sizes

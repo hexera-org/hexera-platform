@@ -245,33 +245,16 @@ def test_the_engines_offered_for_a_file_are_exactly_those_that_take_it(flow, for
 
 
 #: the one spanwise patch a true 2D OpenFOAM case is declared with (engines/base: missing_empty_patch_2d)
-_EMPTY_2D = {"name": "frontAndBack", "type": "empty"}
-
-
-def _kept_kind(engine: str, flow: str) -> dict | None:
-    """What makes this (engine, flow) a REAL kept route's run (opus_run._kept_kind), or None when it has none: the
-    multi-region thermal run as it is (purpose conjugate_heat_transfer), a 2D flow on an engine that meshes 2D (with
-    the 'empty' front/back patch a 2D intake declares), a structural part the geometry stage settled as a shell. Every
-    3D flow run and every FEA solid is Opus's: no ladder walks there."""
-    if flow == "multi-region":
-        return {}
-    if flow == "structural":
-        return {"fea_mesh_as": "shell"}
-    if "2D" in get_spec(engine).input_contract.dimensionalities:
-        return {"dimensionality": "2D",
-                "intake_patches": [dict(p) for p in _PATCHES.get(flow, ())] + [dict(_EMPTY_2D)]}
-    return None
 
 
 def _kept_state(engine: str, flow: str, form: str, **kw) -> dict:
-    """A kept route's run, its owner read by the real start (opus_run.owner_of) - never set."""
-    from meshpipeline.pipeline import opus_run
-    st = _state(engine, flow, form, **{**_kept_kind(engine, flow), **kw})
-    assert opus_run.owner_of(st) == opus_run.OWNER_KEPT, (engine, flow, form)
-    return {**st, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
+    """A run the ladder can walk: the multi-region thermal run, or one the older path started (its owner recorded
+    then). Every FEA and CFD run starting now is Opus's: no ladder walks there."""
+    from tests.unit.agents.intake import kept_part
+    return kept_part.older_run(_state(engine, flow, form, **kw))
 
 
-_KEPT_CELLS = [c for c in _cells() if (c[0], c[1]) in EXPECTED and _kept_kind(c[0], c[1]) is not None]
+_KEPT_CELLS = [c for c in _cells() if (c[0], c[1]) in EXPECTED]
 
 
 @pytest.mark.parametrize("engine,flow,form", _KEPT_CELLS)
@@ -284,13 +267,6 @@ def test_the_ladder_never_carries_an_engine_that_cannot_take_the_file(engine, fl
     for other in rungs[1:]:
         assert form in EXPECTED[(other, flow)], (
             f"{other} is a rung for {flow} from {form}, which it cannot take")
-
-
-def test_the_kept_cells_cover_every_kept_route():
-    # the matrix above is no empty sweep: the 2D flows, the shell and the multi-region run are all in it
-    assert {(c[0], c[1]) for c in _KEPT_CELLS} == {
-        ("cfmesh", "external"), ("cfmesh", "internal"), ("gmsh", "external"), ("gmsh", "internal"),
-        ("gmsh", "structural"), ("snappy_multiregion", "multi-region"), ("snapgrid", "multi-region")}
 
 
 @pytest.mark.parametrize("upload,rung", [("board.ecxml", True), ("board.step", False), ("board.stl", False)])
@@ -597,12 +573,10 @@ def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
     ga, ex = run_nodes
     if (engine, flow, form) == _OLD_REFUSAL:
         _cad_only_fea(monkeypatch)
-    # the refusal machinery serves a kept route's run; on Opus's run an admission refusal goes to Opus before it builds
-    # (tests/unit/pipeline/test_older_routes_pipeline_runtime.py). A REAL kept run, read by the real gate: the shell the
-    # geometry stage settled for a structural part, a 2D flow otherwise - never a forged owner
-    kept = {"fea_mesh_as": "shell"} if flow == "structural" else {"dimensionality": "2D"}
+    # the refusal machinery serves a run the older path started; on Opus's run an admission refusal goes to Opus before
+    # it builds (tests/unit/pipeline/test_older_routes_pipeline_runtime.py)
     from meshpipeline.pipeline import opus_run
-    assert opus_run.owner_of(_state(engine, flow, form, **kept)) == opus_run.OWNER_KEPT
+    kept = {opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
     st, text, rec = _refused_run(ga, ex, tmp_path, engine, flow, form, **kept)
     label = engine_label(engine, start=True)
     assert st["executor_failed_gate"] == "geometry"
@@ -641,7 +615,7 @@ def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
 
 @pytest.mark.parametrize("engine", _SURFACE_TAKERS)
 def test_the_aorta_stl_is_no_longer_refused_before_building(run_nodes, tmp_path, engine):
-    # jobs d20ad762 / 26f5429a: the user named an engine, confirmed the STL as the fluid volume
+    # jobs: the user named an engine, confirmed the STL as the fluid volume
     # itself, internal flow - refused by every engine on 2026-10-03. Each internal-flow engine now
     # takes it through the shared staging: admission does not stop it on its form.
     from tests._geometry_support import geometry_state

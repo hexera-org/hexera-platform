@@ -175,9 +175,9 @@ VIEWS = {"cad_skin": f"/api/v1/geometry/{SID}/check/skin", "findings": f"/api/v1
                                                       ("round_surface", "surface"))}}
 
 
-def graph(done: bool = True) -> dict:
+def graph(done: bool = True, check: dict | None = None) -> dict:
     from meshpipeline.application.build_graph import graph_of
-    return graph_of(build_row("passed" if done else "building"), trace=trace(done), events=events(done), check=CHECK,
+    return graph_of(build_row("passed" if done else "building"), trace=trace(done), events=events(done), check=check or CHECK,
                     repair=REPAIR_OFF, outputs=OUTPUTS if done else None, now=NOW,
                     views=VIEWS if done else {k: VIEWS[k] for k in ("cad_skin", "findings")})
 
@@ -246,6 +246,7 @@ def _cfd_build() -> dict:
                                           "any_pct": 94.1}]},
             "cfd": {"engine": "snappy", "patches": ["inlet", "outlet", "farfield", "mirror"], "flow": "external",
                     "box_mm": [-660.0, -550.0, -300.0, 1540.0, 550.0, 800.0], "layer_coverage_pct": 94.1,
+                    "layer_shares": {"asked": 5, "every_pct": 91.2, "fewer_pct": 4.3, "none_pct": 4.5},
                     "layer_top_jump": {"median": 1.6, "warn_above": 2.5}},
             "layers_built": 4.7,
             "checklist": [{"id": "L1", "says": "five layers on the mirror", "measured": 4.7, "passed": True},

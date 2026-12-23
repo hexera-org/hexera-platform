@@ -323,7 +323,7 @@ def stage_declared(workspace, *, geometry_path, prepared, intake_patches: list,
     declared to open."""
     import shutil
 
-    from meshpipeline.cad.internal_surface import is_cad, stage_internal_surface
+    from meshpipeline.cad.internal_surface import is_cad, stage_wall_around_fluid
     ws = Path(workspace)
     ports = [p for p in (intake_patches or []) if isinstance(p, dict)
              and str(p.get("type") or "").strip() in ("inlet", "outlet")]
@@ -331,8 +331,8 @@ def stage_declared(workspace, *, geometry_path, prepared, intake_patches: list,
         return None
     if is_cad(geometry_path) and str(input_kind or "").strip() != "body-surface":
         return None
-    t = stage_internal_surface(ws / "input.stl", ws / "_internal_stls",
-                               intake_patches=intake_patches, input_kind=input_kind)
+    t = stage_wall_around_fluid(geometry_path, ws, prepared=prepared, intake_patches=intake_patches,
+                                input_kind=input_kind)
     shutil.copy2(t["fluid_boundary"], ws / FLUID_BOUNDARY)
     from meshpipeline.engines.region_check import record_port_openings
     record_port_openings(ws, t["openings"], intake_patches=intake_patches)
@@ -488,7 +488,7 @@ def inspect_stl(workspace, geometry_file: str = "input.stl", *, context=None) ->
         # surface_tags. For a SOLID model the curve table binds nothing and is pure bulk:
         # on a 57-face pump volute it was 73% of the report and pushed it past the builder's
         # tool-output cap, which replaced the whole report with an error the model could not
-        # act on - the builder never learned a single surface tag (job d0fc1033, 2026-08-28).
+        # act on - the builder never learned a single surface tag (2026-08-28).
         curves = []
         if n_volumes == 0:
             for _, tag in gmsh.model.getEntities(1):
@@ -525,7 +525,10 @@ def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
 
 def _run_gmsh_local(workspace, *, timeout: int, **_ignored) -> dict:
     ws = Path(workspace)
-    from meshpipeline.engines import shell_machine
+    from meshpipeline.engines import build_machine, shell_machine
+    if build_machine.is_job(ws):
+        # ONE BUILD OF THE ENGINEER'S (RUN-20): its own child program, here
+        return build_machine.run_job(ws)
     if shell_machine.is_job(ws):
         # A SHELL, SURFACE OR MIXED RUN sent by the worker (engines/shell_machine): its own process, here
         return shell_machine.run_job(ws, timeout=timeout)

@@ -12,7 +12,7 @@ def test_a_typed_ask_missed_reads_the_same_everywhere_and_never_as_a_pass(live):
     out = live.evaluate("""(async () => {
       const O = await import('/static/js/render/outcome.js');
       const { verdictOf } = await import('/static/js/viewer/result_panel.js');
-      const { reviewEnd, reviewMark } = await import('/static/js/render/review_row.js');
+      const { reviewEnd } = await import('/static/js/render/review_row.js');
       const { createRunProgress } = await import('/static/js/render/run_progress.js');
       const asks = {missed: 1, total: 3};
       const data = {pass: true, reviewOutcome: 'asks_not_met', asks, concerns: [], notes: [], findings: []};
@@ -27,17 +27,33 @@ def test_a_typed_ask_missed_reads_the_same_everywhere_and_never_as_a_pass(live):
         panel: verdictOf({outcome: 'asks_not_met', asks, withNotes: []}),
         panelOld: verdictOf({outcome: 'asks_not_met', asks: null}),
         notes: verdictOf({outcome: 'passed_with_notes', withNotes: ['x']}),
-        review: end.verdict, mark: reviewMark(end, {checks: {bad: []}}),
+        off: ((concerns) => { const off = O.offWords(concerns); let u = 0; const n = createRunProgress(() => u);
+          n.final({pass: true, notes: true, off, totalMs: 540000}, 0);
+          return [verdictOf({outcome: 'passed_with_notes', withNotes: concerns}).head, n.view().current,
+                  reviewEnd({pass: true, reviewOutcome: 'passed_with_notes', concerns}, {checks: {bad: []}}).verdict,
+                  head(O.outcomeHtml('Mesh generation completed successfully.', {notes: true, off})),
+                  O.offWords([...concerns, 'Not as planned: growth of the layers 1.2; it came out at 1.14'])]; })(
+          ['Not as planned: 1.2 mm on the tube; it came out at 0.79 mm']),
+        partly: ((concerns) => { const u = verdictOf({outcome: 'passed_with_notes', withNotes: concerns});
+          return [u.head, O.offWords(concerns), reviewEnd({pass: true, reviewOutcome: 'passed_with_notes', concerns}, {checks: {bad: []}}).verdict]; })(
+          ['Not everywhere: height of all layers 2.37 mm; lower on 55% of the wall, 0.602 mm at the thinnest (F1)']),
+        review: end.verdict,
         box: m.view().current,
         chat: head(O.outcomeHtml('Mesh generation completed successfully.', {asks, notes: false})),
       };
     })()""")
     said = "1 of the 3 things you asked for was not met"
     assert out["words"] == [said, "2 things you asked for were not met", "the one thing you asked for was not met", "", ""]
-    assert out["panel"]["cls"] == "warn" and out["panel"]["head"] == f"Delivered, but {said}.", out["panel"]
-    assert "Passed" not in out["panelOld"]["head"] and out["panelOld"]["cls"] == "warn", out["panelOld"]
-    assert out["notes"]["head"] == "Passed with notes.", "our own limits past their mark stay a pass with notes"
-    assert out["review"] == f"Delivered, but {said}." and out["mark"] == "warn"
+    assert out["panel"]["cls"] == "pass" and out["panel"]["head"] == f"Delivered, but {said}.", out["panel"]
+    assert out["panelOld"]["head"] == "Delivered, but something you asked for was not met.", out["panelOld"]
+    assert out["notes"]["head"] == "Delivered with notes.", "our own limits past their mark stay a pass with notes"
+    # a number Opus chose that came out otherwise is named in the headline, and is no "passed", no concern and nobody's ask
+    named = "not as planned: 1.2 mm on the tube"
+    assert out["off"] == ["Delivered. Not as planned: 1.2 mm on the tube; it came out at 0.79 mm.", f"Mesh ready in 9 min, {named}",
+                          f"Delivered, {named}.", f"Mesh ready, {named}.", f"{named} and 1 more"], out["off"]
+    # one the typical wall has and a share of it has not stays in the list: the headline says "with notes", and never that all matches
+    assert out["partly"][:2] == ["Delivered with notes.", ""] and "notes" in out["partly"][2], out["partly"]
+    assert out["review"] == f"Delivered, but {said}."
     assert out["box"] == f"Mesh ready in 9 min, but {said}", out["box"]
     assert out["chat"] == f"Mesh ready, but {said}."
 

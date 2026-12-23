@@ -160,8 +160,9 @@ function runPrompt(text) {
 }
 
 /* A RUN PARKED FOR REVIEW. The repair stopped on defects the rules were unsure about: the run
-   page says how many and that nothing was changed without the engineer, and opens the review. The
-   review's "Run it" resumes the SAME job, so the stream carries on from here. */
+   page says how many and that nothing was changed without the engineer, and opens the review - unless
+   its answers wait on the part's card already. The card's Proceed lets the SAME job go on, so the
+   stream carries on from here (reviewedRun). */
 const _parkedShown = new Set();
 function parkedRun(job) {
   if (!job) return;
@@ -171,7 +172,7 @@ function parkedRun(job) {
   const id = job.job_id || job.id || getState.jobId();
   if (_parkedShown.has(id)) return;
   _parkedShown.add(id);
-  const opts = { onRun: (r) => { _parkedShown.delete(id); Stage.chat("assistant", r.said); },
+  const opts = { onCard: () => { openParked(id, Stage.col(), opts); refreshCard(); },
     // the approved repair is gone: say so in the conversation and offer a fresh run, never start one
     // - offered only while this page still holds the run's own session: a later upload's chat is other geometry
     onLost: (r) => {
@@ -179,7 +180,12 @@ function parkedRun(job) {
       const session = getState.sessionId();
       if (session && session === getState.runSessionId()) offerNewRun();
     } };
-  openParked(id, Stage.col(), opts).then((el) => { el?.querySelector("button")?.click(); });
+  openParked(id, Stage.col(), opts).then((el) => { if (el && !("onCard" in el.dataset)) el.querySelector("button")?.click(); });
+}
+/* the card's Proceed let the parked run on this page go on: its box and its stream are here already */
+function reviewedRun(id) {
+  _parkedShown.delete(id);
+  document.getElementById("rv-parked-" + id)?.remove();
 }
 
 /* what "a run finished" means: attach the viewer, or do not */
@@ -197,7 +203,7 @@ setResultHandler((data, anchor) => {
   // is no mesh to open.
   if (data.repair && data.repair.choice === "standalone") {
     openRepairResult(job, anchor, data, { takeover: true });
-    offerReview(job, anchor, { onRun: (r) => Stage.chat("assistant", r.said) });
+    offerReview(job, anchor);
     return;
   }
   if (surface === "mesh") {
@@ -211,7 +217,7 @@ setResultHandler((data, anchor) => {
         // passed by the measured limits, with figures past a limit: listed as notes, as on the result screen
         withNotes: data.reviewOutcome === "passed_with_notes" || data.reviewOutcome === "asks_not_met"
           ? (data.concerns || []) : null,
-        // WORD-tmp1: a typed ask the mesh did not meet is said as that, never as "Passed with notes."
+        // WORD-tmp1: a typed ask the mesh did not meet is said as that, never as "Delivered with notes."
         asks: data.reviewOutcome === "asks_not_met" ? (data.asks || { missed: 1, total: 0 }) : null,
         notes: data.notes || [], replaces });
   } else if (surface === "unreviewed") {
@@ -240,7 +246,7 @@ setResultHandler((data, anchor) => {
   }
   // A QUIET WAY BACK to the defects the repair was unsure about, only when the run was delivered
   // and the server says it holds an offered review (it answers nothing otherwise).
-  offerReview(job, anchor, { onRun: (r) => Stage.chat("assistant", r.said) });
+  offerReview(job, anchor);
 });
 
 /* what "start a new run" means: one definition, used by three callers. `origin` is the
@@ -309,7 +315,7 @@ configureComposer({
   brief: (b) => Stage.brief(b, null, briefParts),
   // the buttons under an application question: what the mesh is for, an FEA part's analysis type
   choices: (list, pick) => Stage.choices(list, pick),
-  onJobStarted: (id) => attachJob(id),
+  onJobStarted: (id) => (id === getState.jobId() ? reviewedRun(id) : attachJob(id)),
   // a change asked in the chat: its run's mesh takes the old one's place (what changed is told in the chat)
   onChangeStarted: (from, id, { sessionId } = {}) => adoptChange(from, id, { sessionId }),
   // THE GEOMETRY CHECK TAKES THE STAGE, the way a delivered mesh does: the part in 3D and ONE read-only panel
@@ -347,7 +353,7 @@ setCancelHandler(() => Stage.isChangeRun() ? stopChange() : confirmCancel(getSta
 async function stopChange() {
   const b = document.getElementById("proc-cancel");
   if (b) { b.disabled = true; b.textContent = "Cancelling…"; }
-  try { await cancelJob(getState.jobId(), ""); }
+  try { await cancelJob(getState.jobId(), "", true); }
   catch {
     // a plain notice, never the assistant speaking (wave 3 decision 3)
     Notice.show("The change could not be stopped just now. Try again in a moment.", "warn");

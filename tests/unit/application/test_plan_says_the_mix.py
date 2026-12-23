@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from meshpipeline.application import intake_brief
 from meshpipeline.application import model_spec as SPEC
-from meshpipeline.application.shell_check import CARD_LABELS
 
 FACTS = {"bodies": [{"id": "1", "name": "Bottom_Plate"}, {"id": "2", "name": "Y_Panel"}, {"id": "3", "name": "mY_Panel"},
                     {"id": "4", "name": "Z_Panel"}, {"id": "5", "name": "mZ_Panel"}, {"id": "6", "name": "Block"}]}
@@ -45,12 +44,6 @@ def test_the_plan_cards_element_row_follows_the_mix():
         "elements": "4-node quads, a few triangles on the shell parts; tets on the solid parts", "noun": "elements"}
     left = {"purpose": "structural", "mesh_as": "Shell: Bottom_Plate; left out: Block"}
     assert intake_brief.mesh_plan_of(left)["elements"] == "4-node quads, a few triangles on the shell parts"
-
-
-def test_the_stages_own_rows_read_as_before():
-    for label in CARD_LABELS.values():
-        got = intake_brief.mesh_plan_of({"purpose": "structural", "mesh_as": label})
-        assert "on the shell parts" not in got["elements"]
 
 
 def test_the_plan_mix_never_raises_without_a_session():

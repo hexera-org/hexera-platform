@@ -1,0 +1,355 @@
+# Responsibility: THE USER TAKES A MESH THAT IS READY WHILE ITS RUN GOES ON (own manifold run, 22 Dec): a finished mesh of
+#   the run is ready the moment it is measured and said so; the chat's Opus is told the run as it stands (from another
+#   process, by the run's trace alone) and has one tool; the running build stops with every program it started; Opus
+#   delivers the ready mesh; with none ready nothing stops and that is said; a build that ends as they ask is offered
+#   beside the ready one; the next run builds as always. And: no number of rebuilds ends a turn.
+# Boundaries: real gmsh builds on synthetic parts and real child processes; recorded model replies; the object store in
+#   memory. The hex core and Snappy stop through mesh_execution's executor seam (a stand-in that waits as the Cloud Run
+#   client does); their real engines are run on a lab machine, not here.
+# Collaborates with: engineer/session.py, engineer/ready_mesh.py, engineer/ws_tools/take_ready.py,
+#   contracts/build_stop.py, contracts/mesh_execution.py, engineer/routes/base.py.
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+import sys
+import threading
+import time
+
+import pytest
+
+pytest.importorskip("gmsh")
+
+from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
+from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply, result, session  # noqa: E402
+from tests.unit.engineer.test_engineer_review_3 import _Store  # noqa: E402
+
+from meshpipeline.contracts import build_stop as BS  # noqa: E402
+from meshpipeline.contracts import fix_spot as FX  # noqa: E402
+from meshpipeline.engineer import ready_mesh as RM  # noqa: E402
+
+JOB = "job-take"
+LINE = {"id": "A1", "says": "blocks about 6 mm", "kind": "asked",
+        "measure": {"what": "element_size", "where": ["all"]}, "target": 6.0, "tolerance_pct": 60}
+WORDS = "that's good enough, just give me the mesh you already have"
+
+
+class Store(_Store):
+    def get_bytes(self, *, object_key):
+        with self._lock:
+            return self.objects[object_key]
+
+
+@pytest.fixture
+def store(monkeypatch):
+    from meshpipeline.contracts import object_storage as OS
+    held = Store()
+    monkeypatch.setattr(OS, "get_object_store", lambda: held)
+    # (the step pictures ask a real model for their views: not what is tested here)
+    from meshpipeline.engineer import ws_registry as R
+    R.load_all()
+    monkeypatch.setattr(R, "_hooks", {p: [h for h in hs if not h[0].endswith("stage_views_hook")]
+                                      for p, hs in R._hooks.items()})
+    return held
+
+
+def size(mm):
+    return ("set_size", {"where": ["all"], "size_mm": mm, "sources": {"size_mm": derived(f"try {mm} mm")}})
+
+
+FIRST = (size(6.0), ("state_plan", {"message": "Blocks at about 6 mm.", "acceptance": [LINE]}), ("build", {}))
+AGAIN = (("look_views", {"show": ["iso"]}), decide("rebuild", "finer everywhere"))
+REPORT = reply(("report", {"message": "Here is the mesh you asked for."}))
+
+
+def run_session(tmp_path, cad, eng, **caps):
+    """The run's session as engines/fea_engineer sets it up: its job, the mark it reads, the lines it says."""
+    s = session(tmp_path, cad, eng, checker_passes(), **caps)
+    s.job_id = JOB
+    s.take = BS.Reader(lambda: RM.taken(JOB), every_s=0.0)
+    s.lines = []
+
+    async def said(words):
+        s.lines.append(words)
+    s.on_ready = said
+    return s
+
+
+def chat(tmp_path, cad, eng, words, name="chat"):
+    """A message during the run, answered by the chat's own session: another process, which has only the store."""
+    c = session(tmp_path / name, cad, eng, checker_passes())
+    c.run_job, c.session_id = JOB, "sid"
+    out = asyncio.run(c.talk(words, running=True))
+    return c, out
+
+
+def told_of(eng: Recorded) -> str:
+    return json.dumps([m for r in eng.requests for m in r[0] if m.get("role") in ("tool", "user")], default=str)
+
+
+def slow_child(s, monkeypatch, *, builds_from=2, seconds=60):
+    """From the n-th build on, the mesher runs `seconds` longer: a real program that starts a program of its own."""
+    from meshpipeline.engineer.routes import base as B
+    route = s._route()
+    real, pids = route.build, []
+
+    def build(run_dir, bid, controls, **kw):
+        if int(bid[1:]) >= builds_from:
+            out = run_dir / "builds" / bid
+            out.mkdir(parents=True, exist_ok=True)
+            code = ("import subprocess,sys,time;p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(300)']);"
+                    f"open('pids.txt','w').write(str(p.pid));time.sleep({seconds})")
+            rc, took, tail = B.run_watched([sys.executable, "-c", code], log=out / "slow.log", cwd=out, poll_s=0.1)
+            pids.append(int((out / "pids.txt").read_text()))
+            if rc:
+                FX.unforeseen(out, B.exit_words(rc))        # (as gmsh's and Snappy's own routes do when one ends early)
+                return B.BuildResult(build_id=bid, ok=False, engine="gmsh", seconds=took, error=B.exit_words(rc))
+        return real(run_dir, bid, controls, **kw)
+    monkeypatch.setattr(route, "build", build)
+    return pids
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    with contextlib.suppress(OSError):
+        return open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[0] != "Z"
+    return True
+
+
+# -------------------------------------------------------------------------------------------- the running build stops
+@pytest.mark.skipif(os.name == "nt", reason="process groups")
+def test_a_rebuild_is_stopped_and_the_ready_mesh_delivered_from_another_process(tmp_path, monkeypatch, store):
+    cad = SP.two_blocks(tmp_path)
+    eng = Recorded([reply(*FIRST), reply(*AGAIN, size(5.0), ("build", {})), reply(decide("deliver", "they took it"))],
+                   when_empty=REPORT)
+    s = run_session(tmp_path, cad, eng)
+    pids = slow_child(s, monkeypatch)
+    seen = {}
+    talk = Recorded([reply(("take_ready_mesh", {"why": WORDS})),
+                     reply(("reply", {"message": "The mesh you have is on its way.", "about_run": "question"}))])
+
+    def ask():
+        while not (tmp_path / "run" / "builds" / "b2" / "pids.txt").exists():
+            time.sleep(0.05)
+        time.sleep(0.3)
+        seen["chat"], seen["out"] = chat(tmp_path, cad, talk, WORDS)
+        seen["at"] = time.monotonic()
+    th = threading.Thread(target=ask)
+    th.start()
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    took = time.monotonic() - seen["at"]
+    th.join()
+    # the chat knew the ready mesh with its numbers, the build running, what it tries and why
+    first = json.dumps(talk.requests[0][0], default=str)
+    assert "THE RUN NOW" in first and '\\"ready\\": [{\\"build\\": \\"b1\\"' in first
+    assert '\\"building\\": {\\"build\\": \\"b2\\"' in first and "finer everywhere" not in first.split("THE RUN NOW")[0]
+    assert seen["out"].messages == ["The mesh you have is on its way."]
+    # a build they stopped is no failure: it leaves Opus no spot to fix, now or in a later turn
+    assert s._spot_of("b2") is None and "failed_at" not in told_of(eng)
+    # the build and the program it started are gone, within seconds, and no other build ran
+    assert out.delivered == "b1" and s.s["turns"][-1]["builds"] == ["b1", "b2"]
+    assert took < 20 and not alive(pids[0])
+    b2 = s.s["builds"]["b2"]
+    assert b2["stopped"] is True and b2["error"] == BS.STOPPED_BY_USER
+    # Opus was told in the stopped build's own answer, in the user's words
+    assert WORDS in told_of(eng) and "stopped_build" in told_of(eng)
+    # the page: ready, being improved, then taken
+    assert s.lines[0] == RM.LINES["checking"] and s.lines[1].startswith(RM.LINES["improving"])
+    assert s.lines[-1] == RM.LINES["taken"]
+
+
+def RM_trace(store):
+    from meshpipeline.artifact_keys import build_trace_key
+    raw = store.objects.get(build_trace_key(JOB))
+    return json.loads(raw) if raw else None
+
+
+@pytest.mark.parametrize("how, says, never", [
+    ({"building": {"build": "b2"}}, "At this moment the build still runs", "no build is running"),
+    ({"between_builds": "deciding"}, "no build is running this moment", "stops its build"),
+    ({"waits": "the machine was taken back"}, "Once the next machine is up", "stops its build")])
+def test_what_comes_next_is_said_as_the_run_stands(monkeypatch, store, how, says, never):
+    """Real Opus said "I've stopped the build" of one only asked to stop, and "the run is stopping the build" of a run that
+    had no machine: what the tool tells it is what is so at that moment, with the stop and the mesh still to come."""
+    from types import SimpleNamespace
+
+    from meshpipeline.engineer.ws_tools import take_ready as TR
+
+    async def run_now(*_a):
+        return {"going": True, "ready": [{"build": "b1"}], **how}
+    monkeypatch.setattr(TR, "run_now", run_now)
+    monkeypatch.setattr(RM, "ask", lambda *a, **k: {"build": "b1", "first": True})
+    got = asyncio.run(TR.take_ready_mesh(SimpleNamespace(run_job=JOB, session_id="sid"), {"why": WORDS}))
+    assert got["asked"] is True and got["delivers"] == "b1"
+    assert says in got["next"] and never not in got["next"] and "is theirs" in got["next"]
+
+
+def test_with_nothing_ready_nothing_stops_and_that_is_said(tmp_path, monkeypatch, store):
+    cad = SP.two_blocks(tmp_path)
+    s = run_session(tmp_path, cad, Recorded([reply(*FIRST), reply(("look_views", {"show": ["iso"]}), decide())],
+                                            when_empty=REPORT))
+    seen = {}
+    talk = Recorded([reply(("take_ready_mesh", {"why": WORDS})),
+                     reply(("reply", {"message": "No mesh is finished yet, so the build goes on.",
+                                      "about_run": "question"}))])
+    route, real = s._route(), s._route().build
+
+    def build(*a, **k):
+        # (asked while the first build runs)
+        seen["chat"], seen["out"] = chat(tmp_path, cad, talk, WORDS)
+        return real(*a, **k)
+    monkeypatch.setattr(route, "build", build)
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    got = result(talk.requests[1][0], "take_ready_mesh")
+    assert got["nothing_ready"] is True and got["stopped"].startswith("nothing")
+    assert RM.taken(JOB, store=store) is None
+    assert out.delivered == "b1" and not s.s["turns"][-1].get("taken")
+
+
+def test_the_first_usable_mesh_as_soon_as_it_is_made(tmp_path, store):
+    # nothing is ready and they want the first one: the running build goes on, and its mesh is not improved
+    cad = SP.two_blocks(tmp_path)
+    eng = Recorded([reply(*FIRST), reply(decide("rebuild", "finer")), reply(decide())], when_empty=REPORT)
+    s = run_session(tmp_path, cad, eng)
+    RM.ask(JOB, words="give me the first one you get", store=store)
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert out.delivered == "b1" and s.s["turns"][-1]["builds"] == ["b1"]
+    assert "the user took the ready mesh b1: decide deliver" in told_of(eng)
+
+
+def test_a_build_that_ends_as_they_ask_is_offered_beside_the_ready_one(tmp_path, monkeypatch, store):
+    cad = SP.two_blocks(tmp_path)
+    eng = Recorded([reply(*FIRST), reply(*AGAIN, size(5.5), ("build", {})),
+                    lambda m: reply(("decide", {**decide()[1], "build": "b2"}))], when_empty=REPORT)
+    s = run_session(tmp_path, cad, eng)
+    route, real = s._route(), s._route().build
+
+    def build(run_dir, bid, controls, **kw):
+        got = real(run_dir, bid, controls, **kw)
+        if bid == "b2":
+            RM.ask(JOB, build="b1", words=WORDS, store=store)       # (they ask as it ends)
+        return got
+    monkeypatch.setattr(route, "build", build)
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert '\\"made_since\\": [\\"b2\\"]' in told_of(eng)
+    # both are Opus's to weigh; no third build runs
+    assert out.delivered == "b2" and s.s["turns"][-1]["builds"] == ["b1", "b2"]
+    assert not s.s["builds"]["b2"].get("stopped")
+
+
+def test_the_next_run_builds_as_always_even_the_stopped_commands(tmp_path, monkeypatch, store):
+    cad = SP.two_blocks(tmp_path)
+    eng = Recorded([reply(*FIRST), reply(*AGAIN, size(5.0), ("build", {})), reply(decide())], when_empty=REPORT)
+    s = run_session(tmp_path, cad, eng)
+    slow_child(s, monkeypatch)
+
+    def ask():
+        while not (tmp_path / "run" / "builds" / "b2" / "pids.txt").exists():
+            time.sleep(0.05)
+        RM.ask(JOB, words=WORDS, store=store)
+    threading.Thread(target=ask).start()
+    assert asyncio.run(s.turn("blocks about 6 mm")).delivered == "b1"
+    # a new run of the same conversation, on its record: its own job has no mark
+    eng2 = Recorded([reply(size(5.0), ("state_plan", {"message": "Finer.", "acceptance": [LINE]}), ("build", {})),
+                     reply(("look_views", {"show": ["iso"]}), decide())], when_empty=REPORT)
+    n = session(tmp_path, cad, eng2, checker_passes())
+    n.job_id = "job-next"
+    n.take = BS.Reader(lambda: RM.taken("job-next"), every_s=0.0)
+    out = asyncio.run(n.turn("go on with the finer one"))
+    assert out.delivered == "b3" and n.s["builds"]["b3"]["ok"]
+
+
+def test_a_second_ask_changes_nothing_and_a_run_that_ended_is_said(tmp_path, monkeypatch, store):
+    cad = SP.two_blocks(tmp_path)
+    s = run_session(tmp_path, cad, Recorded([reply(*FIRST), reply(("look_views", {"show": ["iso"]}), decide())],
+                                            when_empty=REPORT))
+    asyncio.run(s.turn("blocks about 6 mm"))
+    first = RM.ask(JOB, build="b1", words="one", store=store)
+    again = RM.ask(JOB, build="b9", words="two", store=store)
+    assert first["first"] and not again["first"] and again["build"] == "b1"
+    from meshpipeline.application import build_ledger as BL
+    from meshpipeline.engineer.build_trace import keep
+    keep(s, done=True)
+    # (Opus's own turn is over: the checks and the review go on, and only the job's row says the run is)
+    row = {"number": 1, "job_id": JOB, "status": "building", "status_words": "Building"}
+
+    class Ledger:
+        def list_builds(self, sid, *, study_id=None):
+            return [dict(row)]
+    monkeypatch.setattr(BL, "_backend", Ledger())
+
+    def asked(name):
+        talk = Recorded([reply(("take_ready_mesh", {"why": WORDS})),
+                         reply(("reply", {"message": "It has just finished: your mesh is above.", "about_run": "question"}))])
+        chat(tmp_path, cad, talk, WORDS, name)
+        return result(talk.requests[1][0], "take_ready_mesh")
+    got = asked("reviewing")
+    assert "run_is_over" not in got and got["already_chosen"]["build"] == "b1"
+    row.update(status="passed", status_words="Passed")
+    got = asked("ended")
+    assert got["run_is_over"] is True and got["handed_over"] is True
+
+
+def test_outside_a_run_the_tool_is_refused(tmp_path, store):
+    cad = SP.two_blocks(tmp_path)
+    talk = Recorded([reply(("take_ready_mesh", {"why": WORDS})), reply(("reply", {"message": "Nothing is running."}))])
+    c = session(tmp_path, cad, talk, checker_passes())
+    asyncio.run(c.talk(WORDS))
+    assert "refused" in result(talk.requests[1][0], "take_ready_mesh")
+
+
+# ----------------------------------------------------------------------------------------------------- what is ready
+def test_a_mesh_with_a_hard_miss_is_not_ready_and_one_with_a_caveat_is():
+    ok = {"ok": True, "mesh_path": "m", "final_check": []}
+    assert RM.ready(ok)
+    assert not RM.ready({**ok, "ok": False}) and not RM.ready({**ok, "mesh_path": ""})
+    assert not RM.ready({"ok": True, "mesh_path": "m"})                          # not judged yet
+    from meshpipeline.engines.cfd_engineer import final_check as cfd
+    from meshpipeline.engines.fea_engineer import final_check as fea
+    assert RM.ready({**ok, "final_check": fea({}, {"quality": {"min": 0.05}})})
+    assert not RM.ready({**ok, "final_check": fea({}, {"quality": {"min": -0.1}})})
+    assert not RM.ready({**ok, "final_check": fea({}, {"quality": {"min": 0.3, "inverted": 2}})})
+    assert callable(cfd)
+
+
+# --------------------------------------------------------------------------------------- a mesher on another machine
+@pytest.mark.parametrize("engine", ["bodyfit", "snappy"])
+def test_a_remote_mesher_is_told_to_stop_and_none_is_started_after(tmp_path, monkeypatch, engine):
+    from meshpipeline.adapters.mesh_execution import cloud_run_client as CR
+    from meshpipeline.contracts import mesh_execution as ME
+    ended = []
+
+    class Waits:
+        """Waits on the remote as cloud_run_client's poll does: the reason to give up is asked at each look."""
+
+        def run(self, workspace, *, engine, timeout, operation_key=""):
+            for _ in range(200):
+                why = ME.abandonment_reason()
+                if why:
+                    left, _said = CR.remote_left_running(why, {"stage": "layers"}, None, "out")
+                    ended.append((engine, left, why))
+                    return {"rc": ME.RC_INFRASTRUCTURE, "log_tail": why}
+                time.sleep(0.02)
+            return {"rc": 0}
+    monkeypatch.setattr(ME, "_executor", Waits(), raising=False)
+    monkeypatch.setattr(ME, "get_mesh_executor", lambda: Waits(), raising=False)
+    ask = {"now": False}
+    with BS.watching(lambda: ask["now"]):
+        threading.Timer(0.2, lambda: ask.update(now=True)).start()
+        ME.run_mesh(tmp_path, engine=engine, timeout=60)
+        assert ended == [(engine, False, BS.STOPPED_BY_USER)]          # not left running: the machine is told
+        got = ME.run_mesh(tmp_path, engine=engine, timeout=60)
+    assert got["stopped"] is True and len(ended) == 1                  # and nothing was started after
+
+
+def test_a_store_that_cannot_be_read_stops_nothing():
+    def down():
+        raise OSError("store down")
+    with BS.watching(BS.Reader(down, every_s=0.0)):
+        assert BS.asked() is False
+    assert BS.asked() is False

@@ -47,6 +47,9 @@ class FailureClass(str, enum.Enum):
     # fleet never woke, or its queue was never read). Also ours, also not the user's request -
     # but no worker was LOST, so it is not WORKER_LOST.
     NEVER_STARTED      = "never_started"
+    # Nothing moved in the run for a whole quiet window past its time - no mesher, no call of Opus, no work of
+    # its own - so it was ended (contracts/job_silence). Ours: something hung.
+    WENT_QUIET         = "went_quiet"
     # review evidence (we could not JUDGE the mesh; not the provider, not the mesh)
     # Telling a user "an AI service is unavailable" when the truth is "your mesh's quality
     # evidence was incomplete" is a lie that also hides a real quality signal. This is a
@@ -59,7 +62,7 @@ class FailureClass(str, enum.Enum):
             FailureClass.PROVIDER_TRANSIENT, FailureClass.PROVIDER_DOWN,
             FailureClass.DEPENDENCY_DOWN, FailureClass.RESOURCE, FailureClass.INTERNAL,
             FailureClass.REVIEW_EVIDENCE_MISSING, FailureClass.DATA_INTEGRITY,
-            FailureClass.WORKER_LOST, FailureClass.NEVER_STARTED,
+            FailureClass.WORKER_LOST, FailureClass.NEVER_STARTED, FailureClass.WENT_QUIET,
         )
 
     @property
@@ -245,6 +248,10 @@ _USER_MESSAGES: dict[FailureClass, str] = {
         "No worker picked this run up, so it never started and was marked failed. This is on "
         "our side, not your geometry or request. " + GO_AGAIN
     ),
+    FailureClass.WENT_QUIET: (
+        "The run stopped moving on our side before it had a finished mesh, so it was ended. This is not a "
+        "problem with your geometry or request. " + GO_AGAIN
+    ),
 }
 
 # THE DOMAIN CLASSES: the problem is the user's input, so the sentence says so and names the
@@ -287,6 +294,7 @@ _FAILED_REASON: dict[FailureClass, str] = {
     # What the reaper has always stamped a job it failed with.
     FailureClass.WORKER_LOST:             "unhandled",
     FailureClass.NEVER_STARTED:           "unhandled",
+    FailureClass.WENT_QUIET:              "unhandled",
 }
 
 

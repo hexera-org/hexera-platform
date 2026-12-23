@@ -1,4 +1,4 @@
-# Responsibility: Verify CHAT-F5 (dev, 11 Dec, session e1289dce, l_bracket, "FEA, static stress, hex mesh, 4 mm on the
+# Responsibility: Verify CHAT-F5 (dev, 11 Dec, l_bracket, "FEA, static stress, hex mesh, 4 mm on the
 # whole part"): the card said "Engine: hex mesh (bricks where the part sweeps)" and "Base size 4 mm: from you", and the
 # chat's "what will the mesh be?" said "Second-order 10-node tetrahedral elements". Three ways the tetrahedra reached
 # the model: the part check's own "a solid (tetrahedra)" for an FEA part, the notes' "Not applied: hex mesh" (no setting
@@ -22,7 +22,6 @@ from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import reply_writer as RW
 from meshpipeline.application import card_read
 from meshpipeline.application import model_spec as SPEC
-from meshpipeline.application import shell_check as SC
 
 TET = "10-node (quadratic) tetrahedra"
 WORDS = "FEA, static stress, the plate as a shell and the bracket as a hex mesh, 4 mm on the whole part"
@@ -34,7 +33,7 @@ EACH = {"each_part": [{"part": "plate", "meshed_as": RW._TREATMENT_WORDS["shell"
 CHECK = ("GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (bracket on plate), "
          "input_kind solid-body: the part itself is meshed, with no fluid around it. 2 bodies. Parts connected: bonded. "
          "Clean check: The geometry is clean. Part size: 120 x 50 x 60 mm. "
-         + SC.mix_declaration_words("Shell: plate; solid: l_bracket"))
+         + "Each part as the user set it: Shell: plate; solid: l_bracket.")
 # the checklist's view as dev held it: the costing with the typed 4 mm, and "hex mesh" matched to no setting of its own
 VIEW = {"status": "done", "rows": [],
         "cost": {"after": {"elements": 18414, "plan": {"base_mm": 4.0, "element": TET, "from_you": ["sizes"],
@@ -54,7 +53,6 @@ def stores(monkeypatch):
         "coarsest_mm": 6.1, "elements": 9100, "element_order": 2})
     monkeypatch.setattr(PR, "cost_state", lambda _s, _v: PR.COST_CURRENT)
     monkeypatch.setattr(RW, "reader_question", lambda _sid: "")
-    KP.settle_a_shell(monkeypatch, "mixed")
     monkeypatch.setattr(RW, "parts_as_set", lambda _sid: None)       # no per-part rows unless a test sets them
     monkeypatch.setattr(RW, "part_names", lambda _sid: {})
     monkeypatch.setattr(RW, "_has_pictures", lambda _sid: False)

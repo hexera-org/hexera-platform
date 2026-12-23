@@ -78,7 +78,7 @@ def test_the_face_map_is_copied_with_the_scout_and_a_lost_one_reads_again(store)
 
 # ------------------------------------- LOOSE-2b: a CAD scout from before the loose-face count is read again ----
 def test_a_cad_scout_remembered_before_the_loose_faces_were_counted_is_read_again(store):
-    # dev, 11 Dec, the yacht as external CFD: session bf9ec240 reused ff8c4899's scout from before LOOSE-2, so the
+    # dev, 11 Dec, the yacht as external CFD: one session reused another's scout from before LOOSE-2, so the
     # File row said "solid body" and no "Most of this model is loose surfaces" note came
     gr.remember_scout("s1", "owner", _record(facts={"read_as": "cad", "input_kind": "solid-body"}), None)
     assert gr.reuse_scout("s2", "owner", {"sha256": "ab" * 32}, None) is None

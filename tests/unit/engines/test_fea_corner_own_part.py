@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from meshpipeline.engines import fea_plan as P
 
-# THE DEFECT (job bf863215, 26 Oct): a tube's corners read no wall of their own and were capped at a
+# THE DEFECT (26 Oct): a tube's corners read no wall of their own and were capped at a
 # quarter of the WHOLE ASSEMBLY's thinnest reading - a 0.0055 mm membrane artefact - 1.4 um elements
 # along three edges. Any thin part (a 0.2 mm shim) would do the same to every other part's corners.
 

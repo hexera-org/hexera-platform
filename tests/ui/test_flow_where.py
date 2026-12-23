@@ -32,8 +32,8 @@ def _column(i: int) -> np.ndarray:
 
 def _flow_case(ws: Path) -> dict:
     """A 12 x 12 wall: layers on its left third, one layer in the middle, none on the right; an outlet the user
-    placed on it (and the run left as wall) and one the run names without a place."""
-    from meshpipeline.cad.internal_surface import LEFT_AS_WALL_FILE
+    placed on it (in a cavity no inlet opens into) and one the run names without a place."""
+    from meshpipeline.cad.fluid_passages import PASSAGES_READ_FILE
     from meshpipeline.engines import place_index_cfd as PC
     from meshpipeline.engines.snappy.viewer import polymesh_viewer
     pm = ws / "constant" / "polyMesh"
@@ -44,8 +44,8 @@ def _flow_case(ws: Path) -> dict:
                                + "\n".join(f"({x} {y} {z})" for x, y, z in pts) + "\n)\n")
     (ws / "port_declaration.json").write_text(json.dumps([
         {"name": "outlet_2", "type": "outlet", "near_mm": [10500, -3000, 0], "diameter_mm": 2000}]))
-    (ws / LEFT_AS_WALL_FILE).write_text(json.dumps({"openings": {
-        "outlet_2": "outlet_2 was left as wall: no opening of the part is where it was placed"}}))
+    (ws / PASSAGES_READ_FILE).write_text(json.dumps({"read": True, "not_meshed": {
+        "outlet_2": "outlet_2 was not meshed: no inlet opens into its cavity"}}))
     roles = {"wall": "wall", "side": "patch"}
     surf = polymesh_viewer(ws, roles=roles, units="m")
     manifest = {"quality": {"layers_requested": 3, "layer_coverage_pct": 41.7, "layer_coverage_source": "overall",
@@ -105,7 +105,7 @@ def test_the_wall_layers_row_colours_the_walls_and_frames_the_largest_place_with
     by = {r["key"]: r for r in rows if r["key"]}
     # snappy's figure is the layer cells built of those asked - said as that, never as a share of the walls - and the
     # face counts say what they are out of, so the row adds up
-    assert by["layers"]["tag"] == "BUTTON" and by["layers"]["title"] == "42% of the wall-layer cells asked were built", rows
+    assert by["layers"]["tag"] == "BUTTON" and by["layers"]["title"] == "41.7% of the wall layers asked were built", rows
     tot = sum(n.values())
     assert by["layers"]["cnt"] == (f"{n['none']} of {tot} wall faces have none, {n['fewer']} have fewer than the 3 "
                                    "asked"), rows
@@ -174,7 +174,6 @@ def test_a_wall_with_every_layer_built_reads_as_met_never_as_a_fault(live, tmp_p
     assert_clean(live, "a met wall-layer row")
 
 
-@pytest.mark.skip(reason="pre-existing on main: the UI suite never finished inside its old 20-min wall, so this failure was hidden; skipped to unblock ci-gate - see #663")
 def test_an_opening_placed_and_not_meshed_is_ringed_where_the_user_put_it(live, tmp_path):
     surf = _flow_case(tmp_path)
     miss = {o["name"]: o for o in surf["openings_missed"]}
@@ -187,14 +186,14 @@ def test_an_opening_placed_and_not_meshed_is_ringed_where_the_user_put_it(live, 
     by = {r["key"]: r for r in rows if r["key"]}
     # the user's own names as they typed them, in the row and the footer alike
     assert by["opening:outlet_2"]["tag"] == "BUTTON" and by["opening:outlet_2"]["title"] == "outlet_2", rows
-    assert by["opening:outlet_2"]["why"].startswith("outlet_2 was left as wall"), rows
+    assert by["opening:outlet_2"]["why"].startswith("outlet_2 was not meshed"), rows
     drain = next(r for r in rows if r["title"] == "drain")
     assert drain["tag"] == "DIV" and drain["cnt"] == "The run did not record where it was placed", rows
     groups = live.evaluate(f"[...document.querySelectorAll('#viewer-{job} .rp-notes .rp-gh')].map(x => x.textContent)")
     assert "Openings you placed that were not meshed" in groups and "Wall layers" in groups, groups
     heat = f"window._vdbg['{job}:heat']"
     live.evaluate(f"document.querySelector('#viewer-{job} button.rp-past[data-row=\"opening:outlet_2\"]').click()")
-    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the opening")
+    live.wait_for(f"{heat}.selection() && !{heat}.flying() && {heat}.selection().ringPx > 8", timeout=10, what="the opening")
     sel = live.evaluate(f"{heat}.selection()")
     assert sel["points"] == 1 and sel["ring"] == pytest.approx(1.0) and sel["ringPx"] > 8, sel
     assert live.evaluate(f"document.getElementById('v-hint-{job}').textContent") == "outlet_2 · Esc to go back"

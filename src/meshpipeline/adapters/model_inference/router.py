@@ -116,13 +116,14 @@ async def _run(route: ModelRoute, invoke, *, job_id: str) -> ModelRoundResult:
         return ModelRoundResult(
             failure_marker=marker_for(route.role, exc.category),
             provider=ProviderAttemptInfo(attempts=exc.attempts, provider=exc.provider,
-                                         model=exc.model))
+                                         model=exc.model, category=exc.category.value))
     except Exception as exc:  # noqa: BLE001 - see above: a marker, never a raw exception
         category = _unexpected_category(exc)
         logger.error("Router: %s route raised instead of answering - category=%s job_id=%s "
                      "detail=%s", route.role, category.value, job_id, describe_failure(exc),
                      exc_info=True)
-        return ModelRoundResult(failure_marker=marker_for(route.role, category))
+        return ModelRoundResult(failure_marker=marker_for(route.role, category),
+                                provider=ProviderAttemptInfo(category=category.value))
     # Read back through the protocol of the target that ACTUALLY answered, which failover may
     # have made a different one from the target the first attempt was built for.
     try:
@@ -137,7 +138,7 @@ async def _run(route: ModelRoute, invoke, *, job_id: str) -> ModelRoundResult:
         return ModelRoundResult(
             failure_marker=marker_for(route.role, FailureCategory.EMPTY_RESPONSE),
             provider=ProviderAttemptInfo(attempts=attempts, provider=target.provider,
-                                         model=target.model))
+                                         model=target.model, category=FailureCategory.EMPTY_RESPONSE.value))
 
 
 # builder + planner (streaming, tools)
@@ -218,7 +219,7 @@ async def call_reviewer_with_tools(messages: Conversation, tools: list[ToolDefin
 
 async def call_shell_fixer(messages: Conversation, tools: list[ToolDefinition],
                            job_id: str = "", user_id: str = "") -> ModelRoundResult:
-    """AILOOP-11: one round of the shell AI fix loop (pictures in, one tool call out) on its own route."""
+    """AILOOP-11: one round asked from a sheet's run at a stop (pictures in, one tool call out) on its own route."""
     import meshpipeline.engines.shell_ai_settings as aicfg
     return await _run_reviewer(aicfg.SHELL_FIXER_ROUTE, "ShellFixer", messages, tools, job_id, user_id)
 

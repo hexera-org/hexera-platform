@@ -35,26 +35,25 @@ _EPS = 1e-9  # so exact boundary ratios (0.75, 1.25) compare inclusively despite
 
 class BindError(ValueError):
     """A declaration that cannot be bound unambiguously. Raised before any meshing happens,
-    so it costs seconds and carries everything the user needs to disambiguate."""
+    so it costs seconds and carries everything needed to disambiguate, with the places (`at_mm`) when they are known."""
 
-
-class NoOpeningError(BindError):
-    """INT-tmp28: a declared port that no measured opening answers (fewer openings than ports, a location hint near
-    none, a size no opening has) - the one refusal an opening left as wall can settle (inside_stage.bind_or_wrap)."""
+    def __init__(self, words: str = "", *, at_mm: list[list[float]] | None = None) -> None:
+        super().__init__(words)
+        self.at_mm = [list(p) for p in at_mm or []]
 
 
 def _bore_mm(entry: dict):
     """The bore of a declared port. `outer_diameter_mm`, when the intake wrote one beside
     `inner_diameter_mm`, IS the bore - the model reads "between the centre-body outside diameter
     187 mm and the pipe bore diameter 312 mm - a 62 mm radial gap" and files the gap under
-    diameter_mm and the bore under a field of its own (job eea4fe22). A diameter smaller than the
+    diameter_mm and the bore under a field of its own. A diameter smaller than the
     centre body cannot be the bore either; the outer one is."""
     outer, d, inner = entry.get("outer_diameter_mm"), entry.get("diameter_mm"), entry.get("inner_diameter_mm")
     if isinstance(outer, (int, float)) and not isinstance(outer, bool) and outer > 0:
         if d is None or (isinstance(inner, (int, float)) and inner >= (d or 0.0)) or outer > (d or 0.0):
             return float(outer)
     # No bore field, and a "diameter" SMALLER than the centre body: no bore can be, so it is the
-    # radial gap the user quoted ("a 49.9 mm radial gap", blade_row_passage_002, job ac839f83) -
+    # radial gap the user quoted ("a 49.9 mm radial gap", blade_row_passage_002) -
     # the bore is the centre body plus a gap each side. Exact for a concentric annulus.
     if (isinstance(d, (int, float)) and not isinstance(d, bool) and isinstance(inner, (int, float))
             and not isinstance(inner, bool) and 0.0 < d < inner):
@@ -74,7 +73,7 @@ class DeclaredPatch:
     interchangeable_with: tuple[str, ...] = ()
     # An ANNULAR opening: the bore (diameter_mm) with a centre body of this diameter inside it.
     # The declared size is then the ring between them - stated, never computed by the model:
-    # the blade-row passage intake wrote 31,403 mm2 for a 104,603 mm2 annulus (job a1593cdc)
+    # the blade-row passage intake wrote 31,403 mm2 for a 104,603 mm2 annulus
     # because the schema gave it no way to say "453.3 mm bore around a 268.88 mm hub".
     inner_diameter_mm: float | None = None
 
@@ -270,6 +269,19 @@ def one_size_form(p: DeclaredPatch, openings: list) -> tuple[DeclaredPatch, str,
     return _one_form(p, chosen), chosen, words
 
 
+def _without_opening(ports: list, openings: list) -> list:
+    """The declared ports left when each opening found is given to the port placed nearest it; [] when a port has no place."""
+    if any(p.near_mm is None for p in ports):
+        return []
+    pairs = sorted((_dist(p.near_mm, [1e3 * v for v in c]), i, k)
+                   for i, p in enumerate(ports) for k, (_key, _a, c, _o) in enumerate(openings))
+    port_of: dict[int, int] = {}
+    for _d, i, k in pairs:
+        if i not in port_of.values() and k not in port_of:
+            port_of[k] = i
+    return [p for i, p in enumerate(ports) if i not in port_of.values()]
+
+
 def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
     walls = [d for d in declared if d.role == "wall"]
     ports = [d for d in declared if d.role in ("inlet", "outlet")]
@@ -304,11 +316,12 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
     # opening's planar face is encoded as a B-spline (the detector misses it) or the declaration
     # names a port the part does not have. Both need the user, not a retry.
     if len(openings) < len(ports):
-        raise NoOpeningError(
-            f"declared {len(ports)} ports but only {len(openings)} openings were detected.\n"
-            f"Detected openings:\n{_listing(openings)}\n{frame}\n"
-            f"If a real opening is missing its face may be modelled as a B-spline rather than "
-            f"a plane - pass opening_faces to identify the opening faces explicitly.")
+        lone = _without_opening(ports, openings)
+        named = "; ".join(f"'{p.name}'" + (f" at ({', '.join(f'{v:g}' for v in p.near_mm)}) mm" if p.near_mm else "") for p in lone)
+        raise BindError(
+            f"declared {len(ports)} ports but only {len(openings)} openings were detected"
+            + (f": none for {named}" if named else "") + f".\nDetected openings:\n{_listing(openings)}\n{frame}",
+            at_mm=[[float(v) for v in p.near_mm] for p in lone if p.near_mm])
 
     pool: dict[str, tuple] = {k: (a, c, o) for k, a, c, o in openings}
     bound: dict[str, str] = {}
@@ -345,7 +358,7 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
         d1 = _dist(hint_m, centroid)
         d2 = _dist(hint_m, ranked[1][1][1]) if len(ranked) > 1 else math.inf
         if d1 > HINT_MAX_BBOX_FRACTION * diag:
-            raise NoOpeningError(
+            raise BindError(
                 f"port '{p.name}' states a location {p.near_mm} mm but the nearest detected "
                 f"opening is {d1:.4f} m away (limit {HINT_MAX_BBOX_FRACTION * diag:.4f} m) - "
                 f"the hint does not plausibly refer to any opening.\n"
@@ -418,7 +431,7 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
                             key=lambda k: pool[k][1])
         names = sorted(p.name for p in class_ports)
         if len(candidates) < len(class_ports):
-            raise NoOpeningError(
+            raise BindError(
                 f"declared ports {names} ({class_area * 1e6:.1f} mm2) match only "
                 f"{len(candidates)} detected opening(s) of that size - a declared port has "
                 f"no opening.\nDetected openings:\n{_listing(openings)}\n{frame}\n"
@@ -443,8 +456,7 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
             if len(roles) > 1 or not confirmed:
                 raise BindError(
                     f"ports {names} declare the same size ({class_area * 1e6:.1f} mm2) and "
-                    f"cannot be told apart. If they truly carry no distinct streams, mark "
-                    f"them interchangeable; otherwise state rough locations (near_mm).\n"
+                    f"cannot be told apart: none is given as interchangeable with the others, and none has a rough location.\n"
                     f"Detected openings:\n{_listing(openings)}\n{frame}")
             # Deterministic tie-break, stable across attempt re-tessellation: names in
             # lexicographic order onto candidates in centroid (x, y, z) order.

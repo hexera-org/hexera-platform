@@ -31,6 +31,16 @@ def engineer_record_key(session: str) -> str:
     return f"sessions/{session}/engineer/record.tar.gz"
 
 
+def finished_mesh_key(job: str) -> str:
+    """The delivered build's whole folder, so a later change works on the finished mesh (engineer/finished_mesh)."""
+    return f"{_PREFIX}/{job}/finished_mesh.tar.gz"
+
+
+def finished_mesh_word_key(job: str) -> str:
+    """How far the keeping of that folder is (engineer/finished_mesh.word)."""
+    return f"{_PREFIX}/{job}/finished_mesh.json"
+
+
 def engineer_timings_key(session: str) -> str:
     """The engineer's timing lines for one conversation, beside its record (engineer/ports.TIMINGS): one JSON line
     per model call (role, effort, round, tokens, seconds) and per build (seconds, ok, error)."""
@@ -47,6 +57,11 @@ def engineer_midrun_key(session: str, name: str) -> str:
 def build_trace_key(job: str) -> str:
     """What one Opus run really did, build by build (engineer/build_trace): the pipeline canvas reads it."""
     return f"{_PREFIX}/{job}/build_trace.json"
+
+
+def take_ready_key(job: str) -> str:
+    """The mark that the user takes a mesh of this run that is ready (engineer/ready_mesh): written once."""
+    return f"{_PREFIX}/{job}/take_ready.json"
 
 
 def engineer_chat_key(session: str, name: str) -> str:
@@ -154,6 +169,11 @@ def repair_viewer_key(job: str, digest: str) -> str:
 
 def result_key_beside(output_object_key: str) -> str:
     return output_object_key.rsplit("/", 1)[0] + "/result.json"
+
+
+def stop_key_beside(output_object_key: str) -> str:
+    """Where the waiting worker asks a running remote build to stop (RUN-20, runtime/mesh_runner reads it)."""
+    return output_object_key.rsplit("/", 1)[0] + "/stop"
 
 
 def progress_key_beside(output_object_key: str) -> str:

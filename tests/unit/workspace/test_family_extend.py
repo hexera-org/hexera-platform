@@ -109,7 +109,7 @@ async def test_one_more_mesh_goes_on_one_card_that_adds_to_the_same_family(env):
     assert [c["size_mm"] for c in brief["commands"] if c["op"] == "size"] == [pytest.approx(1.8)]
     assert not any(c["op"] == "count_target" for c in brief["commands"])
     assert next(c for c in brief["commands"] if c["op"] == "layers")["count"] == 8, "nothing else changed"
-    assert brief["held"] == [], "the count the card showed is not held below"
+    assert "held" not in brief, "code never lowers a count the card showed"
     assert pressed["added"] == ["finer"] and pressed["builds"]["finer"] == rounds[1]["workers"][0]["build"]
     assert LEAD.study_meta(study)["closed"] is False, "its round wakes the lead again"
 

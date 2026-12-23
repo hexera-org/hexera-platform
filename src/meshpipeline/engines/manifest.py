@@ -83,7 +83,7 @@ def _engine_serves_region_slices(mesh_mode: str) -> bool:
     "call inspect_region(<name>)". The runtime kind-gates that tool on the session's
     REGION inspection targets, so on an engine that declares none (gmsh, vmtk) every call
     is refused - and a reviewer sent to a tool that never produces evidence stalls the
-    review into a no-progress non-verdict (job 63ff3d42: 8 rounds, 0 submissions,
+    review into a no-progress non-verdict (8 rounds, 0 submissions,
     reviewer_evidence_missing). The promise is published ONLY when the engine's own spec
     declares a REGION target. Fail closed: an unknown engine promises nothing.
     """
@@ -117,12 +117,16 @@ def _published_volume(ws: Path, volume_path: str | None) -> str | None:
 
 
 def _validation_block(types: set, owner: bool, fc: dict, roles: dict) -> dict:
+    from meshpipeline.engines.contract import foam_spelling
+
+    def faces(p: str) -> int:             # ('car wall' on the card is 'car_wall' in OpenFOAM: the same boundary)
+        return int(fc.get(p, 0) or fc.get(foam_spelling(p), 0))
     return {
         "has_wall": "wall" in types,
         "has_inflow": ("inlet" in types) or ("farfield" in types),
         "has_outflow": ("outlet" in types) or ("farfield" in types),
-        "patch_validation": {p: fc.get(p, 0) > 0 for p in roles},
-        "body_has_faces": any(fc.get(p, 0) > 0 for p, r in roles.items() if r == "wall"),
+        "patch_validation": {p: faces(p) > 0 for p in roles},
+        "body_has_faces": any(faces(p) > 0 for p, r in roles.items() if r == "wall"),
         "volume_exists": owner,
         "warnings": [],
     }

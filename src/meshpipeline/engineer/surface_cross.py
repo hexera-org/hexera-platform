@@ -15,6 +15,8 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engineer.gmsh_sizes import use
+
 #: the most times the surface is meshed again. Each round halves the size at the spots, so the chord error there falls
 #: 4x a round: 5 rounds is 1000x, past any gap a mesh of the part could resolve
 MAX_ROUNDS = 5
@@ -44,6 +46,10 @@ SAG_SHARE = 0.4
 WALL_PLACES = 12
 #: the most triangles round one edge looked at (a sheet edge shared by many bodies has a few)
 MAX_ROUND_EDGE = 12
+
+
+#: a body whose skin was cut and closed again keeps its volume to this share
+VOLUME_SHARE = 0.01
 
 
 def surface(gmsh) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -231,17 +237,82 @@ def drop_twins(gmsh, tips: bool = True) -> int:
     return n
 
 
-def _drop_bare_segments(gmsh, edges: dict[tuple[int, int], int]) -> None:
+def _drop_bare_segments(gmsh, edges: dict[tuple[int, int], int], curves: set[int] | None = None) -> None:
     """A curve's segments that lost both their triangles go too: a segment with no triangle is still a line the volume
-    mesher has to put in, through tets that have no reason to hold it."""
+    mesher has to put in, through tets that have no reason to hold it. `edges`: how many triangles each edge has, of
+    every edge that had one; with `curves`, of those still there, and only these curves are looked at."""
+    gone = -1 if curves is None else 0
     for _d, c in gmsh.model.getEntities(1):
+        if curves is not None and c not in curves:
+            continue
         for et, els, nodes in zip(*gmsh.model.mesh.getElements(1, c), strict=True):
             if int(et) != 1:
                 continue
             ends = np.sort(np.asarray(nodes, dtype=np.int64).reshape(-1, 2), axis=1).tolist()
-            bare = [int(e) for e, k in zip(els, ends, strict=True) if edges.get(tuple(k), -1) == 0]
+            bare = [int(e) for e, k in zip(els, ends, strict=True) if edges.get(tuple(k), gone) == 0]
             if bare:
                 gmsh.model.mesh.removeElements(1, c, bare)
+
+
+def drop_bare(gmsh) -> tuple[int, float, list[int]]:
+    """After the fill: the triangles of a solid's faces that no element of it stands behind, taken out - how many, their
+    area and the faces they were on. A film thinner than the elements is cut off where its two sides get the same nodes
+    (drop_twins), and the mesher leaves what is left of it empty; its triangles would stand in every file as a surface
+    with nothing under it, and be read as the part being there. So would those of a part that came out empty."""
+    from meshpipeline.engines.cad_shape import FACES
+
+    most = int(gmsh.model.mesh.getMaxNodeTag()) + 1
+    skin = np.zeros(most, dtype=bool)
+    on: list[tuple[int, np.ndarray, np.ndarray]] = []
+    for _d, s in gmsh.model.getEntities(2):
+        if not len(gmsh.model.getAdjacencies(2, s)[0]):
+            continue            # (a sheet of its own, no solid's face)
+        for et, els, nodes in zip(*gmsh.model.mesh.getElements(2, s), strict=True):
+            if int(et) in (2, 3):
+                on.append((s, np.asarray(els), np.asarray(nodes, dtype=np.int64).reshape(-1, int(et) + 1)))
+                skin[on[-1][2]] = True
+    if not on:
+        return 0, 0.0, []
+
+    def key(f: np.ndarray) -> np.ndarray:
+        f = np.sort(f, axis=1).astype(np.uint64)
+        k = np.zeros(len(f), np.uint64)
+        for c in range(f.shape[1]):
+            k = (k ^ f[:, c]) * np.uint64(0x9E3779B97F4A7C15)
+            k ^= k >> np.uint64(29)
+        return k
+    behind = []
+    for et in gmsh.model.mesh.getElementTypes(3):
+        _n, _d, _o, many, _l, corners = gmsh.model.mesh.getElementProperties(int(et))
+        conn = np.asarray(gmsh.model.mesh.getElementsByType(int(et))[1], dtype=np.int64).reshape(-1, many)[:, :corners]
+        for face in FACES.get(corners, ()):
+            on_it = [c for c in face if c >= 0]
+            hit = np.logical_and.reduce([skin[conn[:, c]] for c in on_it])
+            behind.append(key(conn[hit][:, on_it]))
+    has = np.unique(np.concatenate(behind)) if behind else np.zeros(0, np.uint64)
+    if not len(has):
+        return 0, 0.0, []       # (nothing filled: that is another fault, told where it is)
+    n, area, faces = 0, 0.0, []
+    for s, els, conn in on:
+        bare = ~np.isin(key(conn), has)
+        if not bare.any():
+            continue
+        P = np.asarray([gmsh.model.mesh.getNode(int(t))[0] for t in conn[bare].ravel()]).reshape(-1, conn.shape[1], 3)
+        area += sum(float(_area(P[:, [0, k, k + 1]]).sum()) for k in range(1, conn.shape[1] - 1))
+        gmsh.model.mesh.removeElements(2, s, els[bare].tolist())
+        n += int(bare.sum())
+        faces.append(int(s))
+    if n:
+        curves = {abs(int(c)) for s in faces for _d, c in gmsh.model.getBoundary([(2, s)], oriented=False)}
+        left: dict[tuple[int, int], int] = {}
+        for s in {int(f) for c in curves for f in gmsh.model.getAdjacencies(1, c)[0]}:
+            for et, _e, nodes in zip(*gmsh.model.mesh.getElements(2, s), strict=True):
+                if int(et) in (2, 3):
+                    c = np.asarray(nodes, dtype=np.int64).reshape(-1, int(et) + 1)
+                    sides = np.vstack([c[:, [k, (k + 1) % c.shape[1]]] for k in range(c.shape[1])])
+                    left.update(((a, b), 1) for a, b in np.sort(sides, axis=1).tolist())
+        _drop_bare_segments(gmsh, left, curves)
+    return n, area, faces
 
 
 class Walls:
@@ -394,7 +465,7 @@ class Spots:
         coarse = np.sqrt(_area(P) / 0.433) > STALE * self.asked(P.mean(axis=1), own, walls)
         faces = set(np.unique(own[coarse]).tolist()) | crossing
         curves: set[int] = set()
-        # (a segment's nodes are looked up in the whole mesh: a cusp closed by fea_cusp stands on another curve's, 22 Dec)
+        # (a segment's nodes are looked up in the whole mesh)
         tags, xyz, _u = gmsh.model.mesh.getNodes()
         p = np.zeros((int(max(tags, default=0)) + 1, 3))
         p[np.asarray(tags, dtype=np.int64)] = np.asarray(xyz, dtype=float).reshape(-1, 3)
@@ -427,49 +498,14 @@ class Spots:
             ids.append(i)
         top = f.add("Min")
         f.setNumbers(top, "FieldsList", ids)
-        f.setAsBackgroundMesh(top)
-
-
-def lent(gmsh) -> dict[int, set[int]]:
-    """{curve: the other curves whose nodes its segments stand on}: a cusp closed by engines/gmsh/fea_cusp, whose split
-    line follows the edge beside it."""
-    owner: dict[int, int] = {}
-    own: dict[int, set[int]] = {}
-    for _d, c in gmsh.model.getEntities(1):
-        inside = gmsh.model.mesh.getNodes(1, c)[0]
-        own[c] = {int(n) for n in gmsh.model.mesh.getNodes(1, c, includeBoundary=True)[0]}
-        owner.update((int(n), c) for n in inside)
-    out: dict[int, set[int]] = {}
-    for c, mine in own.items():
-        for nodes in gmsh.model.mesh.getElements(1, c)[2]:
-            if other := {owner[n] for n in {int(n) for n in nodes} - mine if n in owner} - {c}:
-                out[c] = out.get(c, set()) | other
-    return out
-
-
-def _with_lent(gmsh, what: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """`what`, and with it both curves that share nodes and every face on them, once any of these is meshed again: half of
-    such a pair cannot be kept (the faces round it stand on the nodes the other half loses). They are then meshed as the
-    CAD draws them."""
-    faces, curves = ({t for d, t in what if d == k} for k in (2, 1))
-    left = [{c} | of for c, of in lent(gmsh).items()]
-    while True:
-        round_ = [{int(f) for c in pair for f in gmsh.model.getAdjacencies(1, c)[0]} for pair in left]
-        now = [k for k, pair in enumerate(left) if pair & curves or round_[k] & faces]
-        if not now:
-            break
-        for k in now:
-            curves |= left[k]
-            faces |= round_[k]
-        left = [pair for k, pair in enumerate(left) if k not in now]
-    return [(2, f) for f in sorted(faces)] + [(1, c) for c in sorted(curves)]
+        use(gmsh, top)
 
 
 def again(gmsh, what: list[tuple[int, int]] | None) -> None:
     """The faces and curves of `what` meshed again (Spots.stale), every other face put back triangle for triangle; the
     whole surface when None. (gmsh drops the mesh of every face when it meshes a curve, so the kept ones are held here
     meanwhile.)"""
-    from meshpipeline.engineer.gmsh_prep import counted_as_made, from_triangles, make_surface
+    from meshpipeline.engineer.gmsh_prep import counted_as_made, from_triangles, make_surface, surfaces
     if not what:
         # (the corner points of a part read from triangles are its mesh's own nodes: cleared, they are gone. gmsh makes
         # those faces again as they are asked for)
@@ -478,38 +514,61 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
         make_surface(gmsh)
         return
     mesh = gmsh.model.mesh
-    what = _with_lent(gmsh, what)
-    redo = {f for d, f in what if d == 2}
+    redo, curves = {f for d, f in what if d == 2}, {c for d, c in what if d == 1}
+    # (a curve whose segments went with a cut-out stays without: made again it takes new points, and the faces beside it
+    # keep the old ones)
+    bare = [(1, c) for _d, c in gmsh.model.getEntities(1)
+            if c not in curves and not any(len(e) for e in mesh.getElements(1, c)[1]) and len(mesh.getNodes(1, c)[0])]
     kept = [(f, mesh.getNodes(2, f, False, True), mesh.getElements(2, f))
             for _d, f in gmsh.model.getEntities(2) if f not in redo]
+    # (after a cut-out a face's triangles may stand on a point of the face beside it: that one is made again with it)
+    inner = [np.asarray(mesh.getNodes(2, f)[0], dtype=np.int64) for f in redo]
+    if inner and len(lost := np.concatenate(inner)):
+        on_them = {f for f, _n, (_t, _els, nodes) in kept if any(np.isin(np.asarray(n, np.int64), lost).any() for n in nodes)}
+        redo, kept = redo | on_them, [k for k in kept if k[0] not in on_them]
+        what = [*what, *((2, f) for f in sorted(on_them))]
     was = {name: gmsh.option.getNumber(name) for name in ("Mesh.MeshOnlyEmpty", "Mesh.MeshOnlyVisible", "Mesh.Renumber")}
     mesh.clear(what)
     try:
         gmsh.option.setNumber("Mesh.MeshOnlyEmpty", 1)
         gmsh.option.setNumber("Mesh.Renumber", 0)           # (the kept triangles name their curves' nodes)
+        if bare:
+            gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
+            gmsh.model.setVisibility(bare, 0)
         mesh.generate(1)
         mesh.clear(gmsh.model.getEntities(2))
         nxt = int(max(mesh.getMaxNodeTag(), max((int(n[0].max()) for _f, n, _e in kept if len(n[0])), default=0))) + 1
-        for f, (tags, xyz, uv), (types, _els, nodes) in kept:
-            new = np.arange(nxt, nxt + len(tags), dtype=np.int64)
+        olds, news = [np.zeros(0, np.int64)], [np.zeros(0, np.int64)]
+        for f, (tags, xyz, uv), _elements in kept:
+            olds.append(np.asarray(tags, dtype=np.int64))
+            news.append(np.arange(nxt, nxt + len(tags), dtype=np.int64))
             nxt += len(tags)
             if len(tags):
-                mesh.addNodes(2, f, new, xyz, uv)
-            order = np.argsort(tags)
-            old = np.asarray(tags, dtype=np.int64)[order]
+                mesh.addNodes(2, f, news[-1], xyz, uv)
+        order = np.argsort(np.concatenate(olds))
+        old, new = np.concatenate(olds)[order], np.concatenate(news)[order]
+        for f, _nodes, (types, _els, nodes) in kept:
             for et, on in zip(types, nodes, strict=True):
                 on = np.asarray(on, dtype=np.int64)
                 if len(old):
                     at = np.minimum(np.searchsorted(old, on), len(old) - 1)
-                    on = np.where(old[at] == on, new[order][at], on)
+                    on = np.where(old[at] == on, new[at], on)
                 mesh.addElementsByType(f, int(et), [], on)
         # (only the faces to make are visible: gmsh makes the curves, and with them every face, again when a visible
         # curve does not carry its own "done" mark - one put back from a stopped build does not, engineer/spot)
         gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
         gmsh.model.setVisibility([(2, f) for f in sorted(redo)], 1)
         gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
+        had, given = {f for f, _n, (_t, els, _nodes) in kept if any(len(e) for e in els)} | redo, set(redo)
         with counted_as_made(gmsh):
-            mesh.generate(2)
+            surfaces(gmsh, curves=False)
+            # A FACE IT CANNOT MESH TAKES ITS NEIGHBOURS' MESH (22 Dec: a torus of a 122-part assembly; four parts beside it
+            # then held nothing): gmsh refines that face's edges and empties every other face on them, to be made with
+            # them - the hidden ones too, which it then passes over. Each is shown to it once
+            while emptied := {f for f in had if not any(len(e) for e in mesh.getElements(2, f)[1])} - given:
+                given |= emptied
+                gmsh.model.setVisibility([(2, f) for f in sorted(emptied)], 1)
+                surfaces(gmsh, curves=False)
     finally:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
         for name, value in was.items():
@@ -579,12 +638,14 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True, undo: Any = 
             # none: 33 -> 89 -> 12 -> 0 on a thin tube. Past that the crossings are in the CAD: 113 -> 1,101 on a cabinet)
             break
         best = min(best, got["count"])
+    back = 0                            # (how many crossed when the finer triangles were put back)
     if undo is not None and rounds and got["count"] > first["count"]:
         undo()
+        back = got["count"]
         twins, rounds, got = 0, 0, find(gmsh, leave)
     elif rounds and base is not None and got["count"] > first["count"]:
         # (a pipe fitting's faces cross in the CAD itself: finer triangles only crossed more often, 712 -> 4,061)
-        gmsh.model.mesh.field.setAsBackgroundMesh(base)
+        use(gmsh, base)
         remesh(None)
         twins, rounds = drop_twins(gmsh), 0
         got = find(gmsh, leave)
@@ -598,8 +659,71 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True, undo: Any = 
         more = drop_twins(gmsh)
         if more:
             twins, got = twins + more, find(gmsh, leave)
+    # (`undo`: Opus asked for finer sizes there and nothing else; cutting them out is a way of his own, spot's cut_out)
+    filled = refill(gmsh) if got["count"] and undo is None else None
+    if filled:
+        got = find(gmsh, leave)
     return {"rounds": rounds, "first": first["count"], "left": got["count"], "pairs": len(first["pairs"]),
-            "twins": twins, "between": got["between"], "words": words(first, got, rounds, twins)}
+            "twins": twins, "between": got["between"], "put_back_at": back,
+            "words": words(first, got, rounds, twins, filled, back)}
+
+
+def refill(gmsh) -> dict[str, Any] | None:
+    """The last crossings, those one body has with itself, cut out of its surface mesh and closed again between the same
+    points (engineer/surface_refill); a face two bodies share stays, their meshes meet on it. A body is changed only when
+    its skin closes, crosses itself at fewer places and holds the volume it held (VOLUME_SHARE). {"spots", "bodies",
+    "share" the largest part of a body's skin that was cut, "gone" the faces cut away whole}; None when nothing was changed."""
+    from meshpipeline.cad.ingest.surface import _consistent_flips
+    from meshpipeline.engineer import surface_refill as FILL
+
+    X, T, own = surface(gmsh)
+    tags = np.asarray(gmsh.model.mesh.getNodes()[0], dtype=np.int64)
+    pairs = FILL.crossing_pairs(X, T) if len(T) else np.zeros((0, 2), dtype=np.int64)
+    if not len(pairs):
+        return None
+    spots, bodies, share, gone = 0, 0, 0.0, []
+    for _d, v in gmsh.model.getEntities(3):
+        on = [abs(int(s)) for _f, s in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
+        faces = [s for s in set(on) if on.count(s) == 1]
+        mine = np.isin(own, faces)
+        if not (mine[pairs[:, 0]] & mine[pairs[:, 1]]).any():
+            continue
+        t, f = T[mine], own[mine]
+        # (wound one way by its own edges: gmsh's signs of a body's faces do not always agree with their triangles)
+        turned = np.asarray(_consistent_flips(t)).astype(bool)
+        t[turned] = t[turned][:, [0, 2, 1]]
+        back = {s: bool(turned[f == s].mean() > 0.5) for s in faces if (f == s).any()}
+        shared = np.array([s for s in faces if len(gmsh.model.getAdjacencies(2, s)[0]) > 1], dtype=np.int64)
+        t2, f2, did = FILL.mend(X, t, f, locked=shared)
+        was, now = _enclosed(X, t), _enclosed(X, t2)
+        if not did["spots"] or len(FILL.open_edges(t2)) or abs(now - was) > VOLUME_SHARE * abs(was):
+            print(f"surface_cross: body {v} not closed again: {did}, volume {was:.6g} -> {now:.6g}")
+            continue
+        # A SLIT OF NO WIDTH GOES WITH BOTH ITS FACES, and each keeps one triangle, the nearest (22 Dec, a hinge: left empty they
+        # were meshed again, and with none at all no volume mesher fills the part)
+        for s in sorted(set(f.tolist()) - set(f2.tolist())):
+            many = np.isin(f2, [k for k in set(f2.tolist()) - set(shared.tolist()) if (f2 == k).sum() > 1])
+            far = np.linalg.norm(X[t2].mean(axis=1) - X[t[f == s]].mean(axis=(0, 1)), axis=1)
+            f2[int(np.argmin(np.where(many, far, np.inf)))] = s
+            gone.append(int(s))
+        old = {tuple(e) for e in np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1).tolist()}
+        new = {tuple(e) for e in np.sort(np.vstack([t2[:, [0, 1]], t2[:, [1, 2]], t2[:, [2, 0]]]), axis=1).tolist()}
+        for s in sorted(set(faces) - set(shared.tolist())):
+            a, b = t[f == s], t2[f2 == s]
+            if len(a) == len(b) and (a == b).all():
+                continue
+            gmsh.model.mesh.removeElements(2, s)
+            if len(b):
+                b = b[:, [0, 2, 1]] if back.get(s) else b
+                gmsh.model.mesh.addElementsByType(s, 2, [], tags[b].ravel().tolist())
+        _drop_bare_segments(gmsh, {tuple(sorted(tags[list(e)].tolist())): 0 for e in old - new})
+        spots, bodies, share = spots + did["spots"], bodies + 1, max(share, did["cut_share"])
+    return {"spots": spots, "bodies": bodies, "share": share, "gone": gone} if bodies else None
+
+
+def _enclosed(X: np.ndarray, T: np.ndarray) -> float:
+    p = X[T]
+    return float(np.einsum("ij,ij->i", p[:, 0], np.cross(p[:, 1], p[:, 2])).sum() / 6.0)
 
 
 def _where(pairs: dict[tuple[int, int], list[Any]], n: int = 3) -> str:
@@ -609,12 +733,18 @@ def _where(pairs: dict[tuple[int, int], list[Any]], n: int = 3) -> str:
     return said + (f"; and {len(pairs) - n} more" if len(pairs) > n else "")
 
 
-def words(first: dict[str, Any], left: dict[str, Any], rounds: int, twins: int) -> str:
+def words(first: dict[str, Any], left: dict[str, Any], rounds: int, twins: int,
+          filled: dict[str, Any] | None = None, back: int = 0) -> str:
     """The one line Opus reads."""
     did = [f"meshed finer at those spots only ({rounds} round{'s' if rounds != 1 else ''})"] if rounds else []
     if twins:
         did.append(f"freed of {twins} pair{'s' if twins != 1 else ''} of triangles that lay on each other in the "
                    "shallow corners (no volume between them)")
+    if back:
+        did = [f"meshed finer there, crossed at {back} triangles instead of {first['count']} and was put back as it was"]
+    if filled:
+        did.append(f"cut open at {filled['spots']} spot{'s' if filled['spots'] != 1 else ''} it still crossed "
+                   f"({100 * filled['share']:.2g}% of that body's skin at most) and closed again across them")
     done = " and ".join(did) or "left as it was"
     if not left["count"]:
         return (f"the surface mesh crossed itself where faces run close together ({_where(first['pairs'])}); it was "

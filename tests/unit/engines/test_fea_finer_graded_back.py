@@ -68,7 +68,6 @@ def _mesh(graded: bool) -> dict:
         gmsh.finalize()
 
 
-@pytest.mark.skip(reason="pre-existing on main since #620: the mesh cannot hit the asked size inside its new 10% band - see #663")
 def test_the_face_gets_the_size_and_the_neighbours_return_to_their_own_size_within_a_few_layers():
     """c08: the faces beside the one asked finer no longer carry its fine edge across them (measured 10 Dec: 12-22 mm
     from it 4.6 mm before, 8.9 mm now; tetrahedra 11,495 -> 7,841)."""

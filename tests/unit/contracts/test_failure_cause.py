@@ -12,7 +12,7 @@ from meshpipeline.contracts.failure_cause import (
 )
 
 #: The words the old one-size headline used. No cause may fall back on them: a naming mismatch
-#: was reported as "did not meet the required quality checks" (job ac1daa3e).
+#: was reported as "did not meet the required quality checks".
 _OLD_HEADLINE = "required quality checks"
 
 
@@ -152,7 +152,7 @@ class TestWhatARetryCanChange:
 
 
 class TestAnFeaLadderThatRanOut:
-    """Job ab20566f (a SolidWorks bearing bracket, static stress): every pass of the FEA plan left a
+    """A job (a SolidWorks bearing bracket, static stress): every pass of the FEA plan left a
     few elements under the floor, a second identical 14-minute attempt followed, and the user was
     told to try fewer boundary layers."""
 

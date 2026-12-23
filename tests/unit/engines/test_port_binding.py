@@ -35,7 +35,7 @@ def make_t(openings: dict, bbox=((-0.2, -0.2, -0.05), (0.3, 0.2, 0.05))) -> dict
 
 WALL = DeclaredPatch("pipe_wall", "wall")
 
-# The live failure, job 7f838805: two 40 mm feeds combine into a 60 mm collector. The engine
+# The live failure: two 40 mm feeds combine into a 60 mm collector. The engine
 # named the LARGEST opening "inlet" - the collector, which is physically the outlet.
 WYE_T = make_t({
     "inlet":    (circle_area_m2(60), (0.25, 0.0, 0.0)),
@@ -179,7 +179,7 @@ class TestUnbindableDeclarationsDiePreMesh:
 
 
 class TestCountMismatch:
-    def test_fewer_openings_than_ports_lists_the_frame_and_the_remedy(self):
+    def test_fewer_openings_than_ports_names_the_one_left_and_lists_the_frame(self):
         declared = [WALL,
                     DeclaredPatch("in", "inlet", diameter_mm=40),
                     DeclaredPatch("out_1", "outlet", diameter_mm=60),
@@ -190,9 +190,14 @@ class TestCountMismatch:
             bind_ports(declared, t)
         msg = str(e.value)
         assert "declared 3 ports but only 2 openings" in msg
-        assert "opening_faces" in msg          # the remedy is named
+        assert "opening_faces" not in msg and e.value.at_mm == []        # facts, no way out; none of them has a place
         assert "bbox_min" in msg               # the coordinate frame is published
         assert "centroid=(0.2500, 0.0000, 0.0000)" in msg
+        placed = [WALL, DeclaredPatch("in", "inlet", near_mm=(250, 0, 0)), DeclaredPatch("out_1", "outlet", near_mm=(0, 0, 90)),
+                  DeclaredPatch("out_2", "outlet", near_mm=(-170, 100, 0))]
+        with pytest.raises(BindError, match="none for 'out_1' at") as e:
+            bind_ports(placed, t)
+        assert e.value.at_mm == [[0.0, 0.0, 90.0]]
 
     def test_a_surplus_plug_matching_no_declared_size_folds_into_the_wall(self):
         t = make_t({"inlet": (circle_area_m2(60), (0.25, 0.0, 0.0)),
@@ -266,7 +271,7 @@ class TestLocationHints:
 
 
 class TestRingFaceOpenings:
-    # The thin-ring failure, job 11b50253 (duct_circ_bend_red): the tessellation reports a
+    # The thin-ring failure (duct_circ_bend_red): the tessellation reports a
     # flanged duct's port faces as ANNULAR rings - 5014 mm² of metal around a 497,059 mm²
     # bore. The declaration talks about the bore, so the ring record carries what its inner
     # wire encloses and the size test accepts EITHER measure.

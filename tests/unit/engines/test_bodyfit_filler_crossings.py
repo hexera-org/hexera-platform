@@ -33,6 +33,29 @@ def test_neighbours_sharing_a_corner_or_an_edge_on_a_plain_wall_do_not_cross():
     assert PL.crossing_triangles(P, F).tolist() == []
 
 
+@pytest.mark.parametrize("unit", [1.0, 1e-3])
+def test_the_triangles_of_one_flat_face_never_cross_and_real_crossings_are_seen_in_any_unit(unit):
+    """A wall was stopped as crossing itself, at two neighbours on one flat face whose
+    corners stood 1e-16 mm off its plane. A test that measures against a fixed number says so, and misses small ones in m."""
+    from scipy.spatial import Delaunay
+
+    from meshpipeline.cad.internal_surface import _tri_tri_any
+    n = np.array([-0.8192, 0.2868, 0.4967]) / np.linalg.norm([-0.8192, 0.2868, 0.4967])
+    u = np.cross(n, [0.0, 0.0, 1.0])
+    u = u / np.linalg.norm(u)
+    uv = np.random.default_rng(3).uniform(0.0, 160.0, (1500, 2))                     # (about 4 mm triangles, 100 mm out)
+    V = (np.array([26.0, 100.0, -60.0]) + uv[:, :1] * u + uv[:, 1:] * np.cross(n, u)) * unit
+    T = Delaunay(uv).simplices
+    assert PL.crossing_triangles(V, T).tolist() == [] and BM.wall_crossings(V, T).tolist() == []
+    for t in range(0, len(T), 40):
+        far = np.flatnonzero(~np.isin(T, T[t]).any(axis=1))
+        assert not _tri_tri_any(V[T[t]], V[T[far]])
+    P, F = _knife_edge_pair()
+    small = P * 0.01 * unit                                                            # (a hundredth of a mm)
+    assert PL.crossing_triangles(small, F).tolist() == [0, 1] and BM.wall_crossings(small, F).tolist() == [0, 1]
+    assert _tri_tri_any(small[F[0]], np.array([small[F[1]] + [0.001 * unit, 0.001 * unit, 0.0]]))
+
+
 def test_the_glider_knife_edge_gmsh_stopped_on_is_seen():
     # the four filler triangles at the point gmsh's HXT stopped on ("Two facets intersect at point (56.0073, 16.6582,
     # 0.761092)") on a thin wing of a wrapped glider wall, to the last digit; the builder's check read 0 there
@@ -58,20 +81,6 @@ def _plate_stack():
     return PL.build(V, T, first=0.1, growth=1.2, n=4)
 
 
-def test_columns_near_a_named_point_are_lowered_and_no_others():
-    st = _plate_stack()
-    s0 = st.s.copy()
-    rec: dict = {}
-    n = PL.lower_at(st, [[5.0, 5.0, 0.3]], rec)
-    lowered = np.where(st.s < s0)[0]
-    cut = np.isclose(st.s, PL.UNTANGLE_CUT * s0) & (s0 > 0)
-    assert n == int(cut.sum()) > 0 and rec["lowered_at_points_nodes"] == n
-    # the columns around them only as far as the neighbour ratio asks, and nothing away from the point
-    assert len(lowered) >= n and (st.s[lowered] >= PL.UNTANGLE_CUT * s0[lowered] - 1e-12).all()
-    assert (np.linalg.norm(st.V[lowered] - [5.0, 5.0, 0.0], axis=1) < 5.0).all()
-    assert PL.lower_at(st, np.zeros((0, 3))) == 0
-
-
 class _FakeMesh:
     def __init__(self, fail_with: str | None):
         self.fail_with = fail_with
@@ -86,27 +95,20 @@ class _FakeMesh:
 
 class _FakeGmsh:
     def __init__(self, fail_with):
-        self.model = type("M", (), {})()
+        self.model = type("M", (), {"getEntities": staticmethod(lambda dim: [])})()
         self.model.mesh = _FakeMesh(fail_with)
 
 
-def test_a_stop_at_a_named_point_lowers_the_columns_there_and_asks_for_another_fill(capfd):
+def test_a_stop_at_a_named_point_is_raised_with_its_place_and_nothing_is_lowered_or_filled_again(capfd):
     st = _plate_stack()
     s0 = st.s.copy()
     rec: dict = {}
     g = _FakeGmsh("PLC Error:  Two facets intersect at point (5,5,0.3).\n")
-    assert BM._generate_or_lower(g, st, rec, 0) is False
-    assert (st.s < s0).any()
-    assert rec["filler_hxt_retries"][0]["points_mm"] == [[5.0, 5.0, 0.3]]
-    assert rec["filler_hxt_retries"][0]["columns_lowered"] > 0
+    with pytest.raises(Exception, match="HXT"):
+        BM._generate_named(g, rec, st)
+    assert g.model.mesh.calls == 1 and (st.s == s0).all()
+    assert rec["fill_points_mm"] == [[5.0, 5.0, 0.3]] and rec["fill_place"]["found_by"] == "gmsh's words"
     assert "Two facets intersect" in capfd.readouterr().out                 # gmsh's words still reach the log
-    # the last try, or a stop with no point named, is raised as before
-    with pytest.raises(Exception, match="HXT"):
-        BM._generate_or_lower(_FakeGmsh("PLC Error:  Two facets intersect at point (5,5,0.3).\n"), st, {},
-                              BM.HXT_RETRIES)
-    with pytest.raises(Exception, match="HXT"):
-        BM._generate_or_lower(_FakeGmsh("Error   : HXT 3D mesh failed\n"), st, {}, 0)
-    assert BM._generate_or_lower(_FakeGmsh(None), st, {}, 0) is True
 
 
 class _FakeMeshNodes(_FakeMesh):
@@ -117,15 +119,14 @@ class _FakeMeshNodes(_FakeMesh):
         return {3: ([5.0, 5.0, 0.3], [], 2, 1), 7: ([20.0, 20.0, 0.3], [], 2, 1)}[tag]
 
 
-def test_a_stop_that_names_no_point_lowers_the_columns_at_the_nodes_gmsh_recorded(capfd):
+def test_a_stop_that_names_no_point_has_the_nodes_gmsh_recorded_as_its_places(capfd):
     """'Invalid boundary mesh (overlapping facets)' names no point in its words: the nodes gmsh recorded with the stop
-    say where it was, and the columns there are lowered as for a named point."""
+    say where it was."""
     st = _plate_stack()
-    s0 = st.s.copy()
     g = _FakeGmsh("Error   : Invalid boundary mesh (overlapping facets) on surface 1 surface 1\n")
     g.model.mesh = _FakeMeshNodes(g.model.mesh.fail_with)
     rec: dict = {}
-    assert BM._generate_or_lower(g, st, rec, 0) is False
-    assert rec["filler_hxt_retries"][0]["points_mm"] == [[5.0, 5.0, 0.3], [20.0, 20.0, 0.3]]
-    assert (st.s < s0).any()
+    with pytest.raises(Exception, match="HXT"):
+        BM._generate_named(g, rec, st)
+    assert g.model.mesh.calls == 1 and rec["fill_points_mm"] == [[5.0, 5.0, 0.3], [20.0, 20.0, 0.3]]
     assert BM._error_nodes(_FakeGmsh(None)) == []                            # nothing recorded: nothing read

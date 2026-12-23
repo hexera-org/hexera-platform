@@ -166,7 +166,7 @@ SPEC = EngineSpec(
         name="vmtk",
         validation_notes=(
             "body-surface→fluid-volume INTERNAL: FULL PIPELINE DELIVERED on the real open "
-            "aorta (vmtk-test-data, 2026-07-11, job ecbb788a): 57,254 tets, metric review "
+            "aorta (vmtk-test-data, 2026-07-11): 57,254 tets, metric review "
             "PASS, bundle uploaded. Admission-rejection path e2e-proven on a self-"
             "intersecting lumen. Known limit: boundary layers on tight lumens invert tets "
             "(the repair ladder drops layers first). See docs/engines/overview.md + engines/validation_evidence.json."),
@@ -219,7 +219,7 @@ SPEC = EngineSpec(
         # WHAT FILE IT TAKES - the true path on main. The lumen is staged from a CAD solid
         # (lumen_staging.stage_lumen opens the declared ports and writes lumen.vtp). An STL upload
         # is copied as input.stl and nothing writes lumen.vtp from it, so the builder found no
-        # lumen and ran out of ways on (job a76e3ca1, 2026-10-03). Built for tubular passages; when
+        # lumen and ran out of ways on (2026-10-03). Built for tubular passages; when
         # surface internal flow lands, widen the forms here.
         accepts=(FlowSupport("internal", ("cad",),
                              designed_for="tubular passages: vessels, pipes, ducts"),),

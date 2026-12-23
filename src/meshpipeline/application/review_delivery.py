@@ -35,7 +35,7 @@ already holds replays to the same rule (contracts/decision_record.delivery_rule)
 
 THE DELIVERED ATTEMPT CARRIES ITS OWN ENGINE. A run the fallback ladder moved to another engine
 ends with `engine` naming the LAST engine; the attempt delivered here may have been built by the
-first. Job 0d0fc370 delivered snappyHexMesh's attempt 1 under cfMesh's name, and every upload was
+first. A job delivered snappyHexMesh's attempt 1 under cfMesh's name, and every upload was
 refused ("manifest engine 'snappy' disagrees with the execution's engine 'cfmesh'"). So the swap
 moves `engine` and `engine_params` onto the delivered attempt's (its review record, else its own
 manifest), records the last attempt on the ladder under the engine that really ran it, and says on
@@ -212,6 +212,12 @@ def _engine_of(manifest: Mapping, entry: Mapping, state: Mapping) -> str:
     what the uploader holds the delivery to), else its review record's, else the run's."""
     return (str(manifest.get("mesh_mode") or "") or str(entry.get("engine") or "")
             or str(state.get("engine") or ""))
+
+
+def mesher_built(state: Mapping) -> str:
+    """The mesher this run's result names: of a mesh, the one its own manifest says built it; the run's otherwise."""
+    held = state.get("mesh_manifest") if state.get("executor_success") is True else None
+    return _engine_of(held if isinstance(held, Mapping) else {}, {}, state)
 
 
 def candidates(state: Mapping) -> list[Candidate]:

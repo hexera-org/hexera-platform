@@ -1,4 +1,4 @@
-# Responsibility: Verify the run box follows a real engineer build in a real browser (Areen's run e20d1a11, 20 Dec):
+# Responsibility: Verify the run box follows a real engineer build in a real browser (Areen's run, 20 Dec):
 #                 the steps tick in order as their events come - "Creating the mesh" from the mesher starting to the
 #                 review - a step that ran never wears the skipped mark, the mesher's own progress (its stage and its
 #                 count) is on the live line, and every time shown comes from ONE clock: the press to the end, on the

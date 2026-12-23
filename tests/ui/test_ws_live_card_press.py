@@ -91,3 +91,49 @@ def test_typed_words_never_press_it(page, base_url, words):
       await new Promise((r) => setTimeout(r, 400)); })(__W__)""".replace("__W__", json.dumps(words)))
     assert page.evaluate("({posts: window.__card.posts, state: window.__card.card.state})") == \
         {"posts": [], "state": "waiting"}
+
+
+REVIEWED = """(async () => {
+  const S = window.__card, C = await import('/static/js/shell/composer.js');
+  const { set, get, beginRun } = await import('/static/js/core/state.js');
+  const { Stage } = await import('/static/js/render/stage.js');
+  const boxes = () => document.querySelectorAll('.proc').length;
+  Stage.newRun(); beginRun('j-parked', {sessionId: get.sessionId()}); Stage.ensureProc();
+  const line = document.createElement('div'); line.id = 'rv-parked-j-parked'; document.body.appendChild(line);
+  S.card = {id: 'c2', revision: 1, kind: 'repair', ref: 'j-parked', title: 'After the repair · Single mesh', short: '',
+    rows: [['Repaired part used', 'Yes, you approved every change'], ['Size', '4 mm']], state: 'waiting',
+    can_approve: true, missing: '', button: 'Proceed', started: null, repair: {choice: 'direct', locked: true, why: ''}};
+  const real = window.fetch;
+  window.fetch = async (u, o = {}) => {
+    const r = await real(u, o);
+    if (!String(u && u.url || u).endsWith('/approve') || !r.ok) return r;
+    return new Response(JSON.stringify({...(await r.json()), reply: '', study_id: null, job_id: __JOB__}),
+      {status: 200, headers: {'Content-Type': 'application/json'}});
+  };
+  C.noteCard({...S.card});
+  const slot = document.getElementById('live-card');
+  const drawn = {title: slot.querySelector('.lc-title').textContent, text: slot.textContent};
+  const before = boxes(), said = S.lines().length;
+  slot.querySelector('.lc-go').click();
+  await new Promise((r) => setTimeout(r, 500));
+  return {drawn, before, after: boxes(), posts: S.posts, job: get.jobId(), said: S.lines().length - said,
+    line: !!document.getElementById('rv-parked-j-parked')};
+})()"""
+
+
+def test_proceed_on_a_reviewed_repair_lets_the_run_on_screen_go_on_in_its_own_box(page, base_url):
+    """The run that waited for its review is the one on screen: it goes on in the box it has, with no second one and no
+    line of code's in the chat."""
+    _ready(page, base_url)
+    got = page.evaluate(REVIEWED.replace("__JOB__", "'j-parked'"))
+    assert got["drawn"]["title"] == "After the repair · Single mesh"
+    assert "Yes, you approved every change" in got["drawn"]["text"] and "4 mm" in got["drawn"]["text"]
+    assert got["posts"] == [{"id": "c2", "revision": 1}], got
+    assert got["before"] == got["after"] >= 1 and got["job"] == "j-parked" and got["said"] == 0, got
+    assert got["line"] is False, "the review's line is still there after the run went on"
+
+
+def test_a_press_that_starts_another_run_still_gets_its_own_box(page, base_url):
+    _ready(page, base_url)
+    got = page.evaluate(REVIEWED.replace("__JOB__", "'j-new'"))
+    assert got["after"] == got["before"] + 1 and got["job"] == "j-new", got

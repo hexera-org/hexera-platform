@@ -22,6 +22,7 @@ pytestmark = pytest.mark.ui
 SHOTS = Path(os.environ.get("SHOTS_DIR", str(Path.home() / "ui" / "shots" / "v3-pipeline")))
 MOCK = Path(__file__).parent / "fixtures" / "static" / "js" / "api" / "mock_data"
 CFD = json.loads((MOCK / "build_graph_cfd.json").read_text())
+STOP_URL = next(u for u in json.loads((MOCK / "views" / "index.json").read_text()) if u.endswith("/stop"))
 PICS = f"[...{PANE}.querySelectorAll('.wpl-pic img.sp-part')]"
 
 
@@ -51,12 +52,12 @@ def _slots(live):
       return [s.dataset.node, s.dataset.member || null,
               s.classList.contains('is-empty') ? 'dashed' : s.classList.contains('is-none') ? 'skipped' : 'box',
               Math.round(r.left), Math.round(r.width), Math.round(r.height), getComputedStyle(s).borderTopStyle,
-              !!s.querySelector('img.sp-part')]; }})""")
+              !!s.querySelector('img.sp-part'), getComputedStyle(s).boxShadow]; }})""")
 
 
 def _one_box(slots):
     """pictures, waiting slots and empty ones are one box with one left edge"""
-    boxes = {(left, w, h) for _node, _m, _st, left, w, h, _b, _p in slots}
+    boxes = {(left, w, h) for _node, _m, _st, left, w, h, *_more in slots}
     assert len(boxes) == 1, boxes
 
 
@@ -86,7 +87,7 @@ def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
     # slot is the picture's own box
     slots = _slots(live)
     assert not [x for x in slots if x[2] == "dashed"], slots
-    assert all(x[6] == "none" for x in slots if not x[7]), slots
+    assert all(x[6] == "none" and x[8] == "none" for x in slots if not x[7]), slots
     _one_box(slots)
     slot = live.evaluate(f"(() => {{ const r = {PANE}.querySelector('.wpl-pic[data-node=cad]').getBoundingClientRect();"
                          " return [Math.round(r.width), Math.round(r.height)]; })()")
@@ -118,6 +119,47 @@ def test_running_has_a_picture_of_each_finished_step(live, base_url, size):
     _one_box(slots)
     _shoot(live, f"running_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures, running")
+
+
+RED = """(img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let r = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; n++; if (d[i] > 90 && d[i] > 2.2 * d[i + 1] && d[i] > 2.2 * d[i + 2]) r++; }
+  return n ? r / n : 0; }"""
+
+
+@pytest.mark.parametrize("ended", [True, False], ids=["the_run_ended_there", "opus_is_at_it"])
+def test_a_stopped_build_shows_what_it_finished_and_where_it_stopped(live, base_url, ended):
+    """The surface it had finished keeps its picture, the step it stopped in shows the place in red, and a step with no
+    picture shows no frame: dashed while it may still come, nothing at all once the run has ended."""
+    g = json.loads(json.dumps(CFD))
+    g["nodes"] = [n for n in g["nodes"] if n["id"] in ("cad", "check", "repair", "surface", "far_field", "volume", "layers")]
+    ids = {n["id"] for n in g["nodes"]}
+    g["edges"] = [e for e in g["edges"] if e["from"] in ids and e["to"] in ids]
+    by = {n["id"]: n for n in g["nodes"]}
+    by["surface"]["views"] = [v for v in by["surface"]["views"] if v["kind"] == "round_surface"]
+    by["volume"].update(status="failed" if ended else "waiting", views=[{"kind": "stopped_at", "url": STOP_URL}])
+    by["layers"].update(status="waiting")
+    for k in ("far_field", "layers"):
+        by[k].pop("views", None)
+    g.update(status="not_delivered" if ended else "building", live=not ended)
+    if not ended:
+        g.pop("ended_at", None)
+        g.pop("seconds", None)
+    _open(live, base_url, graph=g, builds=[{"number": 14, "status": g["status"]}], size=SIZES[0])
+    got = _pictured(live, 5, "the stopped build's pictures")
+    assert sorted({x[0] for x in got}) == ["cad", "check", "repair", "surface", "volume"], got
+    red = {k: live.evaluate(f"({RED})({PANE}.querySelector('.wpl-pic[data-node={k}] img.sp-part'))") for k in ("surface", "volume")}
+    assert red["surface"] == 0 and 0.002 < red["volume"] < 0.2, red
+    slots = {x[0]: x for x in _slots(live)}
+    for k in ("far_field", "layers"):
+        assert slots[k][2] == ("box" if ended else "dashed") and slots[k][8] == "none", slots[k]
+        assert slots[k][6] == ("none" if ended else "dashed"), slots[k]
+    _one_box(list(slots.values()))
+    _shoot(live, f"stopped_{'ended' if ended else 'running'}.png")
+    st = _select(live, "volume")
+    assert st["stack"] == st["box"], st
+    _shoot(live, f"stopped_{'ended' if ended else 'running'}_open.png")
+    assert_clean(live, "a stopped build's pictures")
 
 
 def test_a_picture_kept_after_the_build_ended_still_comes(live, base_url):

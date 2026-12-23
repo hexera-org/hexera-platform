@@ -100,35 +100,6 @@ def _nodes(path):
         gmsh.finalize()
 
 
-def test_every_fea_solid_goes_to_the_engineer():
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import fea_engineer as FE
-    st = {"purpose": "structural"}
-    assert FD.driver_for(st) is FE.drive
-    # a shell asked for keeps the shell route; a CFD job is not this driver's
-    assert FD.driver_for({**st, "fea_mesh_as": "shell"}) is FD.drive
-    assert FD.driver_for({"purpose": "flow"}) is None
-
-
-def test_a_part_that_cannot_be_meshed_ends_with_the_reason_never_the_old_pipeline(tmp_path, wired, monkeypatch):
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import fea_engineer as FE
-    _box, said = wired
-
-    async def old(*_a, **_k):
-        raise AssertionError("the old FEA pipeline must never run")
-    monkeypatch.setattr(FD, "drive", old)
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "geometry.step").write_text("not a STEP file")
-    ok, marker, _outcome = asyncio.run(FE.drive(ws, {"purpose": "structural", "user_notes": []}, job_id="j0",
-                                                publish=None, run=_Run()))
-    assert not ok and marker == FD.BUILD_FAILED
-    assert said and said[-1][0] == FE.OP_STOPPED and FE.UNREADABLE in said[-1][1]
-    # (a plain fact: no guessed cause or remedy - lead decision 4, wave 13)
-    assert "usually fixes" not in said[-1][1] and "Re-export" not in said[-1][1]
-
-
 @pytest.mark.parametrize(("kinds", "meaning", "name", "why"), [
     ([], "", "Tetrahedral mesh", "it meshes any solid or thin-walled part and keeps its curved surfaces"),
     (["tetrahedra", "hexahedra"], "The part is made of plain blocks.", "Hex mesh (hexahedra where the part is made "
@@ -146,9 +117,8 @@ def test_the_engine_row_names_what_was_chosen_and_why(kinds, meaning, name, why)
 def test_no_engine_is_named_before_there_is_one():
     from meshpipeline.engines import cfd_engineer as CE
     from meshpipeline.pipeline.engine_select import chosen_while_designing
-    # an FEA solid: Opus picks as it designs, so the run starts naming none; a shell's engine is settled
+    # an FEA part: Opus picks as it designs, so the run starts naming none
     assert chosen_while_designing({"purpose": "structural"})
-    assert not chosen_while_designing({"purpose": "structural", "fea_mesh_as": "shell"})
     # external CFD starts on its engine: that engine is named, never "chosen by Opus"
     assert CE.ENGINE_LINE == ("Mesh engine: Hex core (wall layers + cube core) - its cells follow your CAD closely, "
                               "with wall layers on every wall")
@@ -156,7 +126,6 @@ def test_no_engine_is_named_before_there_is_one():
 
 @pytest.mark.parametrize(("state", "opened"), [
     ({"purpose": "structural", "job_id": "j1"}, [("engine_select", "choosing")]),
-    ({"purpose": "structural", "job_id": "j1", "fea_mesh_as": "shell"}, []),      # its engine was settled and said
     ({"purpose": "external_cfd", "job_id": "j1", "engine": "bodyfit"}, [])])
 def test_the_engines_step_opens_when_the_choice_begins(monkeypatch, state, opened):
     # (dev, 18 Dec: it opened as the run started, and its clock ran beside the CAD repair's for 11 minutes)

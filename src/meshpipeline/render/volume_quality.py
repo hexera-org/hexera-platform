@@ -14,11 +14,11 @@ from meshpipeline.contracts import quality_limits as _QL
 from meshpipeline.render.face_quality import (
     ASPECT_RATIO_LIMIT,
     INTERNAL_SKEW_LIMIT,
-    MAX_FACES_FOR_FIELDS,
     UnreadableMesh,
     _Mesh,
     _Patch,
     _unit_mm,
+    most_faces,
     quality_fields_of,
 )
 
@@ -165,8 +165,8 @@ def mesh_from_volume(points, cells: Sequence[np.ndarray],
     if points.ndim != 2 or points.shape[1] != 3:
         raise UnreadableMesh("points must be (P,3)")
     rows, cell_of, keys = _candidate_faces(points, cells)
-    if len(rows) > 2 * MAX_FACES_FOR_FIELDS:
-        raise UnreadableMesh(f"{len(rows)} cell faces exceed the {MAX_FACES_FOR_FIELDS} cap")
+    if len(rows) > 2 * (most := most_faces()):
+        raise UnreadableMesh(f"{len(rows)} cell faces, this machine measures {2 * most}")
 
     inv, counts = _same_rows(keys)
     if int(counts.max()) > 2 and overlaps:

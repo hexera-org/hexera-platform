@@ -25,7 +25,7 @@ INDEX = "index.json"
 #: the brightness jumps (an element edge) - a flat fill with no lines is about 1% (its outline only), a meshed view
 #: 12% and up (the reviewer's own screens and the solid skin of a swept-brick body, measured 11 Dec). Below this the
 #: picture is a flat fill: the reviewer's whole-body CAD comparison draws the mesh without its lines on purpose
-#: (agents/reviewer/cad_views.render), and a model-route review came back as flat blue fills (job 7e97c3eb).
+#: (agents/reviewer/cad_views.render), and a model-route review came back as flat blue fills.
 MIN_LINE_SHARE = 0.04
 #: brightness steps (0-255) that count as a line, and the fewest drawn pixels a picture needs at all
 LINE_STEP = 20

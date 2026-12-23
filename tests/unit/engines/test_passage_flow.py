@@ -1,6 +1,6 @@
 # Responsibility: Verify the resolution floor sets aside narrow passages the flow can go round, and still fails the passages it must go through.
 # Boundaries: engines/passage_flow on castellated boxes built cell by cell (the boundary a snappy fill has), and the gates, messages and note that read its verdict.
-"""Job 02ed0d14 (shell-and-tube exchanger, shell side, 2026-10-01): a sound 4.2 M-cell mesh was
+"""A job (shell-and-tube exchanger, shell side, 2026-10-01): a sound 4.2 M-cell mesh was
 refused twice because its narrowest wall - the 20.4 mm gaps between neighbouring tubes, 6% of the
 wall - held about 8 to 10 cells across against a floor of 12, while the flow's main way round the
 bundle held more. The flow can go round those gaps, so they are a side passage: the mesh is

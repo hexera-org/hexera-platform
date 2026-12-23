@@ -111,7 +111,7 @@ def _run_log_reaped(job, event: str, **fields) -> None:
     worker died (VM deleted, container OOM-killed, process crash) without saying so itself."""
     from meshpipeline.contracts import run_log
     was = fields.pop("was", "")
-    run_log.record(str(job.id), "job", event, severity="WARNING" if event == "job_rerun" else "ERROR",
+    run_log.record(str(job.id), "job", event, severity="WARNING" if event in ("job_rerun", "job_waits_on") else "ERROR",
                    was=str(getattr(was, "value", was) or ""),
                    lease_expires_at=str(getattr(job, "lease_expires_at", None) or ""),
                    started_at=str(getattr(job, "started_at", None) or ""),
@@ -142,6 +142,9 @@ def stalled_jobs_clause(now: datetime) -> ColumnElement[bool]:
     sixty-second cadence is not a hiccup. Past the pipeline deadline no heartbeat may extend the
     lease at all, so this is also what fails a zombie run within the hour of its ceiling.
 
+    WAITING FOR A WORKER ENDS NO RUN: a job selected here that nobody holds is launched again and stays pending
+    (waits_on). It is failed only when it has no payload to launch, or the deployment's launcher runs nothing itself.
+
     THE CEILING. A job that was created and never picked up, or that reached `running` WITHOUT
     EVER HOLDING A LEASE and started, more than STALLED_JOB_TIMEOUT_HOURS ago. A running job with
     a lease is judged by the lease alone: with a live one it is alive whatever its age, and the
@@ -155,8 +158,8 @@ def stalled_jobs_clause(now: datetime) -> ColumnElement[bool]:
     HANDED BACK. A job whose worker was shut down on purpose goes back to `pending` with its
     `started_at` kept (application/worker_handoff.py) and waits in the queue for the next worker.
     Its creation time says nothing about it - it may have run for hours before it moved - so it is
-    judged by the one clock that bounds every run, its pipeline deadline, with a lease of grace for
-    a worker that claimed it at the last moment and is refusing it truthfully. The never-started
+    judged by the deadline its release was given (persistence/lease.hand_back), with a lease of grace
+    for a worker that claimed it at the last moment. The never-started
     ceiling reaches only a job that has truly never started.
 
     QUEUED WITH NO CLOCK. A review re-run reuses its row with the deadline cleared (its claim
@@ -187,10 +190,12 @@ def stalled_jobs_clause(now: datetime) -> ColumnElement[bool]:
         & SimulationJob.lease_expires_at.is_(None)
         & SimulationJob.started_at.isnot(None)
         & (SimulationJob.started_at < started_cutoff),
-        # never picked up (started_at is NULL for these)
+        # never picked up (started_at is NULL for these). It is launched again and waits on (waits_on), looked at
+        # again a ceiling after that: updated_at is when it was last launched
         SimulationJob.status.in_([JobStatus.pending, JobStatus.queued])
         & SimulationJob.started_at.is_(None)
-        & (SimulationJob.created_at < started_cutoff),
+        & (SimulationJob.created_at < started_cutoff)
+        & or_(SimulationJob.updated_at.is_(None), SimulationJob.updated_at < started_cutoff),
         # handed back, and nothing finished it before its deadline
         SimulationJob.status.in_([JobStatus.pending, JobStatus.queued])
         & SimulationJob.started_at.isnot(None)
@@ -230,10 +235,6 @@ def restarts_of(job) -> int:
     return 1 if (getattr(job, "pipeline_dispatch_state", None) or "") == RERUN_MARK else 0
 
 
-#: A re-run with less than this left before the pipeline deadline would be stopped by the deadline
-#: before it meshed anything. Failing now tells the user sooner and truthfully.
-RERUN_MIN_REMAINING_SECONDS = 1800
-
 #: Said to the user when the reaper re-runs their job. Plain words: what happened, that it is
 #: handled, and that nothing is needed from them.
 #: Not "on another machine": a worker process that dies is now picked up within seconds
@@ -251,21 +252,21 @@ def rerun_eligible(job, now: datetime) -> bool:
     verdict, so nothing there argues against running it again.
 
     Only a job that HELD a lease and lost it: a running row that never held one predates leases.
-    Only once (RERUN_MARK). Only with a dispatch payload to re-launch, and with enough of the
-    pipeline deadline left for a new run to do something.
+    Only once (RERUN_MARK). Only with a dispatch payload to re-launch. However long it had run: the
+    new run starts from the beginning with its whole time (persistence/lease.claim_execution).
 
     A job RELEASED but never confirmed back on the queue (a pending job still carrying its release
     mark, see stalled_jobs_clause) is launched again whatever its mark says: nothing was lost
     there - no worker ran it - it is the launch that has to happen, and it happens until it
-    succeeds or the deadline makes it pointless."""
+    succeeds or the deadline its release was given passes."""
     from meshpipeline.persistence.models import JobStatus
 
     if getattr(job, "lease_expires_at", None) is None:
         return False
     if job.status == JobStatus.running:
-        if (getattr(job, "pipeline_dispatch_state", None) or "") == RERUN_MARK:
-            return False
-    elif not (job.status == JobStatus.pending
+        return ((getattr(job, "pipeline_dispatch_state", None) or "") != RERUN_MARK
+                and bool(getattr(job, "dispatch_payload", None)))
+    if not (job.status == JobStatus.pending
               and getattr(job, "active_worker_token", None) is None
               and getattr(job, "started_at", None) is not None):
         return False
@@ -275,9 +276,25 @@ def rerun_eligible(job, now: datetime) -> bool:
     if deadline is not None:
         if deadline.tzinfo is None:
             deadline = deadline.replace(tzinfo=UTC)
-        if deadline <= now + timedelta(seconds=RERUN_MIN_REMAINING_SECONDS):
+        if deadline <= now:
             return False
     return True
+
+
+#: Said once to the user of a run no worker has taken for the whole ceiling.
+WAITS_NOTE = ("No machine has been free for this run yet. It keeps waiting and starts by itself. Nothing is needed "
+              "from you.")
+
+
+def waits_on(job) -> bool:
+    """Whether a job nobody runs - never taken, or handed back and not taken since - goes on waiting (THE PIPELINE, 22 Dec:
+    no run ends on a time limit). It has everything it needs, so it is launched again - its message may be the thing that
+    was lost, and a second one is refused at the claim - and stays pending. Without a payload to launch, nothing would
+    ever run it: it is failed."""
+    from meshpipeline.persistence.models import JobStatus
+
+    return (job.status in (JobStatus.pending, JobStatus.queued) and getattr(job, "active_worker_token", None) is None
+            and bool(getattr(job, "dispatch_payload", None)))
 
 
 #: THE RUN BLOCK'S LINE when the job is a build of a part, and the same fact for Opus: the build's
@@ -343,6 +360,7 @@ async def _reap_stalled_async() -> dict:
     reaped: list[str] = []
     rerun: list = []
     rerun_ids: list[str] = []
+    waiting: list = []
     # Asked once: a deployment whose launcher only records a command for an operator (deferred)
     # would leave a re-run pending until somebody ran it, so it fails the job as it always did.
     _can_rerun = launcher_runs_work()
@@ -365,6 +383,9 @@ async def _reap_stalled_async() -> dict:
                                       "lease_expires_at": now, "updated_at": now}
                     if _was == JobStatus.running:
                         _release["pipeline_dispatch_state"] = RERUN_MARK
+                        # (its wait for a worker, bounded; the claim gives the new run its whole time)
+                        _release["pipeline_deadline_at"] = now + timedelta(
+                            seconds=int(rtcfg.PIPELINE_TOTAL_TIMEOUT_SECONDS))
                     res = await db.execute(
                         update(SimulationJob).where(
                             SimulationJob.id == job.id,
@@ -378,6 +399,10 @@ async def _reap_stalled_async() -> dict:
                     else:
                         rerun.append(job)
                         _run_log_reaped(job, "job_rerun", was=_was)
+                    continue
+                if _can_rerun and waits_on(job):
+                    waiting.append(job)
+                    _run_log_reaped(job, "job_waits_on", was=_was)
                     continue
                 # THE DURABLE ACCOUNT, by the rule that selected the row. The reaper used to stamp
                 # the status and nothing else, so once the event log expired the only thing left
@@ -456,11 +481,28 @@ async def _reap_stalled_async() -> dict:
                            "re-launched, automatically", job_id, job.lease_expires_at)
             publish_job_note(job_id, await lost_build_note(_SessionLocal, job.id) or RERUN_NOTE,
                              op_id=f"rerun:{job_id}")
+        for job in waiting:
+            job_id = str(job.id)
+            async with _SessionLocal() as db:
+                if not await relaunch(db, job_id, job.dispatch_payload, log=logger):
+                    continue                            # (the next sweep tries again)
+                # (looked at again a ceiling from now, or, once it had started, when this new deadline has passed)
+                _again: dict = {"updated_at": now, "lease_expires_at": None}
+                if job.pipeline_deadline_at is not None:
+                    _again["pipeline_deadline_at"] = now + timedelta(
+                        seconds=int(rtcfg.PIPELINE_TOTAL_TIMEOUT_SECONDS))
+                await db.execute(update(SimulationJob).where(
+                    SimulationJob.id == job.id, SimulationJob.status.in_([JobStatus.pending, JobStatus.queued]),
+                    SimulationJob.active_worker_token.is_(None)).values(**_again))
+                await db.commit()
+            logger.warning("reap_stalled_jobs: no worker has taken job %s since %s - launched again, it waits on",
+                           job_id, job.created_at)
+            publish_job_note(job_id, WAITS_NOTE, op_id=f"waits:{job_id}")
     finally:
         await _engine.dispose()
-    logger.info("reap_stalled_jobs: reaped %d stalled job(s), re-ran %d", len(reaped),
-                len(rerun_ids))
-    return {"reaped": reaped, "count": len(reaped), "rerun": rerun_ids}
+    logger.info("reap_stalled_jobs: reaped %d stalled job(s), re-ran %d, %d wait on", len(reaped),
+                len(rerun_ids), len(waiting))
+    return {"reaped": reaped, "count": len(reaped), "rerun": rerun_ids, "waiting": [str(j.id) for j in waiting]}
 
 
 

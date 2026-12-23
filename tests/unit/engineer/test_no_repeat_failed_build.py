@@ -79,8 +79,35 @@ def test_a_failed_build_is_not_run_again_in_the_next_turn(tmp_path):
     route.build = failing
     asyncio.run(s.turn("blocks about 6 mm"))
     asyncio.run(s.turn("try it again"))
-    # turn 1: Opus's b1 fails; the plain safety mesh would carry the very same settings, so it is not run; turn 2:
-    # Opus's same commands are refused - nothing ran twice
+    # turn 1: Opus's b1 fails; turn 2: Opus's same commands are refused - nothing ran twice
     assert [b for b, _c in ran] == ["b1"]
     said = json.dumps([m for r in eng.requests for m in r[0] if m.get("role") == "tool"])
     assert "already tried, same failure" in said and "built as b1" in said
+
+
+@gmsh_needed
+def test_nothing_is_built_in_opus_s_place_after_a_stop_it_gave_up_on(tmp_path):
+    from tests.unit.engineer import synthetic_parts as SP
+    from tests.unit.engineer.recorded import checker_passes, decide, derived, session
+
+    line = {"id": "A1", "says": "blocks about 6 mm", "kind": "asked",
+            "measure": {"what": "element_size", "where": ["all"]}, "target": 6.0, "tolerance_pct": 10}
+    size = ("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived("asked 6 mm")}})
+    plan = ("state_plan", {"message": "Blocks at about 6 mm.", "acceptance": [line]})
+    eng = Recorded([reply(size, plan, ("build", {}))],
+                   when_empty=reply(decide("deliver", "it failed"), ("report", {"message": "It fails."})))
+    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes())
+    route = s.routes["gmsh"]
+    ran: list[str] = []
+
+    def stops(run_dir, build_id, controls, **_kw):
+        ran.append(build_id)
+        folder = run_dir / "builds" / build_id
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "spot.json").write_text(json.dumps({"kind": "crossing", "why": "it crosses itself at F1"}))
+        return BuildResult(build_id=build_id, ok=False, seconds=0.1, engine="gmsh",
+                           error="stopped at one spot: it crosses itself at F1")
+
+    route.build = stops
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert ran == ["b1"] and not out.delivered

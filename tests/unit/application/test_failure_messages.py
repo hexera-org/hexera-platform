@@ -25,7 +25,7 @@ def _fail(gate: str, cause: str = "", facts: dict | None = None, **kw) -> FinalR
 
 
 def test_the_car_wall_job_is_told_the_truth():
-    """Job ac1daa3e as it would end today: manifest_valid named a missing patch."""
+    """A job as it would end today: manifest_valid named a missing patch."""
     fr = _fail("manifest_valid", FailureCause.CONTRACT_MISMATCH,
                {"missing": ["car wall"], "renamed": {"car wall": "car_wall"},
                 "present": ["car_wall", "farfield", "ground"]})

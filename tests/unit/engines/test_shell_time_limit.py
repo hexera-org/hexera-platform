@@ -56,6 +56,7 @@ def test_a_run_stopped_at_its_limit_delivers_its_best_mesh_so_far_and_says_so(mo
         raise AssertionError("pass 3 finished")
 
     monkeypatch.setattr(sa, "_mesh_shell", run)
+    monkeypatch.setattr(sa, "JUDGE_FINISHED", False)        # (one candidate: none is made beside it)
     monkeypatch.setattr(sa, "FACE_WATCH", False)
     monkeypatch.setattr(sa, "MESH_DEADLINE_S", 2.0)
     started = time.monotonic()
@@ -65,6 +66,22 @@ def test_a_run_stopped_at_its_limit_delivers_its_best_mesh_so_far_and_says_so(mo
     assert tl["reached"] and tl["meshes_made"] == 2 and tl["delivered_mesh"] == 2 and tl["delivered"] == "pass 2"
     assert any("SHMESH-21b" in n and "after 2 whole mesh(es)" in n for n in mesh.notes)
     assert sa._SO_FAR["dir"] is None
+
+
+def test_a_mesh_made_beside_the_first_is_delivered_when_the_first_is_stopped(monkeypatch):
+    # (the first candidate makes nothing in the time; the others were made while it was)
+    from meshpipeline.engines import shell_spot as SPOT
+
+    def run(*_a, requirements=None, **_k):
+        if SPOT.BESIDE[0]:
+            sa._so_far(_mesh(2), _applied(past=0), 0, requirements, name="beside")
+        time.sleep(30)
+
+    monkeypatch.setattr(sa, "_mesh_shell", run)
+    monkeypatch.setattr(sa, "FACE_WATCH", False)
+    monkeypatch.setattr(sa, "MESH_DEADLINE_S", 3.0)
+    _m, applied = sa.mesh_shell("x.brep", {}, requirements={"sizes": {"global_mm": 5.0}})
+    assert applied["quality"]["time_limit"]["delivered"] == "beside"
 
 
 def test_a_run_stopped_before_any_valid_mesh_ends_with_none_as_before(monkeypatch):
@@ -80,25 +97,6 @@ def test_a_run_stopped_before_any_valid_mesh_ends_with_none_as_before(monkeypatc
     monkeypatch.setattr(sa, "MESH_DEADLINE_S", 2.0)
     with pytest.raises(ValueError, match="SHMESH-21"):
         sa.mesh_shell("x.brep", {}, requirements={})
-
-
-def test_a_mesh_delivered_at_the_limit_is_not_aimed_again_at_the_users_count(tmp_path, monkeypatch):
-    # SHMESH-21b: SHMESH-23's second aim is a whole shell mesh more - not after the run reached its limit
-    import json
-
-    (tmp_path / "shell.json").write_text(json.dumps({"surface_faces": []}))
-    calls = []
-
-    def shell(*_a, **_k):
-        calls.append(1)
-        applied = _applied()
-        applied["quality"]["time_limit"] = {"reached": True}
-        applied["target"] = {"asked": 1000, "planned": 1000, "correction": 1.0}
-        return _mesh(), applied
-
-    monkeypatch.setattr(sa, "mesh_shell", shell)
-    _m, applied = sa.mesh_run(tmp_path, target={"elements": 1000})
-    assert len(calls) == 1 and "SHMESH-21b" in applied["target"]["not_reaimed"]
 
 
 def test_the_best_so_far_is_ranked_as_the_mesher_ranks_its_candidates():
@@ -359,3 +357,38 @@ def test_a_later_spot_pass_is_priced_with_the_growth_the_last_one_made(monkeypat
     assert sa._affords(sa._later_spot_price(grown))
     monkeypatch.setattr(sa, "SPOT_LATER_PRICED", False)
     assert sa._later_spot_price(grown) == sa._spot_price()
+
+
+def test_the_wait_for_opus_never_counts_against_the_meshs_limit(tmp_path, monkeypatch):
+    """At a face that stops the mesher and at a hole asked about on the finished mesh: an answer that takes longer than
+    the whole limit leaves the next mesh, the passes after it and the candidates compared all the time there was."""
+    clock = _Clock()
+    monkeypatch.setattr(sa, "time", clock)
+    left, took = [], []
+    said = iter(["trip", "hole", "whole"])
+
+    def child(brep, record, *, deadline, **kw):
+        left.append(deadline)
+        clock.now += 10.0
+        kind = next(said)
+        if kind == "trip":
+            return ("trip", ("gmsh", ((0.0, 0.0, 0.0), 1.0, "Mid_1"), [], "stopped"))
+        sa._FACE_FATE["fill"] = [1] if kind == "hole" else []
+        return ("ok", (_mesh(), _applied()), [])
+
+    def opus(*_a, **_k):
+        clock.now += 5000.0
+        return False
+    monkeypatch.setattr(sa, "_mesh_shell_child", child)
+    monkeypatch.setattr(sa, "_ask_spot", opus)
+    monkeypatch.setattr(sa, "_fill_spots", opus)
+    monkeypatch.setattr(sa.SPOT, "on", lambda: True)
+    monkeypatch.setattr(sa.SPOT, "place_for", lambda name: tmp_path)
+    monkeypatch.setattr(sa, "_quality_passes", lambda out, *a, **k: left.append(
+        sa._CLOCK["t0"] + sa._CLOCK["allowed"] - clock.monotonic()) or out)
+    monkeypatch.setattr(sa, "_Beside", lambda *a, **k: None)
+    monkeypatch.setattr(sa, "_judged", lambda out, *a, **k: took.append(k["took"]) or out)
+    sa.mesh_shell(tmp_path / "s.brep", {"mids": [], "surface_faces": ["Mid_1"]}, requirements={"x": 1})
+    whole = sa.MESH_DEADLINE_S
+    assert left == [whole, whole - 10.0, whole - 20.0, whole - 30.0]
+    assert took == [30.0], "what the mesh itself took prices the next one"

@@ -1,7 +1,8 @@
 # Responsibility: THE PICTURE OF EVERY STEP, AS THE STEP ENDS (Areen, 21 Dec: "build this as the pipeline steps
 #   progress"): the part as a run's first build starts, the surface mesh the moment the mesher has made it (a mesher
 #   that writes gmsh_prep.STAGE_SURFACE), and at a build's end - whichever route made it - its surface with quality, its
-#   cut, its far field and its layers (render/stage_views). For each, Opus chooses the view (render/stage_looks).
+#   cut, its far field and its layers (render/stage_views). For each, Opus chooses the view (render/stage_looks). Of a
+#   build that stopped: the steps it had finished, and the place it stopped at from the side Opus was shown it (no view is asked).
 # Boundaries: hooks only. The work runs on its own thread (a big mesh's read never holds the run up) and the job's end
 #   waits for it, bounded; nothing here ever fails a build or a turn. Only a finished step is ever kept, never a
 #   partial mesh.
@@ -106,6 +107,38 @@ def start(job_id: str, build: dict, folder: Path, choose: Any = None) -> threadi
                diag_mm=_diag_of(folder), choose=choose)
 
 
+def _stopped(job_id: str, build: dict, folder: Path, out: Path, spot: dict, step: Any) -> None:
+    """A STOPPED BUILD'S PICTURES (Areen, 22 Dec): the place it stopped at, on what it left; and the steps it had finished, from
+    its whole mesh where it kept one, else its wall."""
+    from meshpipeline.engineer import spot_pictures as SP
+    from meshpipeline.render import stage_views as SV
+    bid, views = str(build.get("id")), folder / "stage_views"
+    places = [p for p in spot.get("places") or [] if p.get("at_mm")] or [{"at_mm": p} for p in spot.get("at_mm") or []] \
+        or [p for p in spot.get("faults_of_that_surface") or [] if p.get("at_mm")]
+    made: dict[str, Any] = {}
+    if places:
+        with np.load(folder / "scene" / "scene.npz") as z:
+            X, T = z["X"], z["T"]
+        P = X[np.unique(T)]
+        way = SP.side_of(max(places, key=lambda p: int(p.get("how_many") or 1))["at_mm"], [*P.min(axis=0), *P.max(axis=0)])
+        up = np.array([0.0, 0.0, 1.0]) - way[2] * way
+        up = up / np.linalg.norm(up) if np.linalg.norm(up) > 1e-6 else np.array([0.0, 1.0, 0.0])
+        left = SP.surface_of(out, spot, step)
+        skin = left[:2] if left is not None and len(left[1]) else (X, T)
+        got = SV.stopped(skin[0], skin[1], places,
+                         {"dir": [round(float(v), 5) for v in way], "up": [round(float(v), 5) for v in up]})
+        made.update({"stop": got} if got else {})
+    whole = next((p for p in (out / "case" / "constant" / "polyMesh", out / "mesh.msh") if p.exists()), None) \
+        if spot.get("finished_mesh_kept") or spot.get("mesh_stands") else None
+    if whole is None and (wall := SP.wall_of(out, spot, step)) is not None and len(wall[1]):
+        made["surface"] = SV.wall(*wall)
+    kept = SV.store_views(job_id, bid, made, views) if made else {}
+    SV.note(job_id, bid, "stopped: kept" if kept else "stopped: nothing to picture", views, views=sorted(kept), places=len(places))
+    if whole is not None:
+        from meshpipeline.render import stage_views_apart
+        stage_views_apart.keep(job_id, build, whole, views, diag_mm=_diag_of(folder))
+
+
 def _part(job_id: str, folder: Path, choose: Any) -> None:
     """How the CAD steps are pictured: the part's own surface, from the scene Opus plans on."""
     from meshpipeline.render import stage_looks as SL
@@ -168,7 +201,14 @@ async def keep_stage_views(session: Any, build: dict) -> None:
         ended = _RUNNING.pop((job, str(build.get("id"))), None)
     if ended is not None:
         ended.set()
-    start(job, build, Path(session.dir), _chooser(session, job, str(build.get("id"))))
+    folder = Path(session.dir)
+    if job and not build.get("ok") and not build.get("stopped"):
+        # (what stopped, and where, is what Opus is told: session._stopped_at)
+        at = session._stopped_at(str(build.get("id"))) if hasattr(session, "_stopped_at") else None
+        if at is not None:
+            _go(job, f"{build.get('id')}-stop", folder, _stopped, job, dict(build), folder, folder / "builds" / at[0], dict(at[1]), at[2])
+        return
+    start(job, build, folder, _chooser(session, job, str(build.get("id"))))
 
 
 @R.hook("job_end")

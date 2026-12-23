@@ -62,7 +62,7 @@ class TestTheBoxDuctCase:
         assert sorted(select_declared_openings(BOX_FACES, declared)) == [0, 1]
 
     def test_a_hinted_port_is_not_pulled_to_a_far_face_that_matches_its_number(self):
-        # s_duct_001 (job 0a5ffe8e): the round inlet (58,870 mm2) declared as "367 mm round"
+        # s_duct_001: the round inlet (58,870 mm2) declared as "367 mm round"
         # (105,786 mm2) at its own centre; held to 25%, the port skipped the face it named and took
         # the exit section's top wall (99,376 mm2) two metres away
         faces = [(1, 0.058870, (0.0, 0.0, 0.0)),            # the round inlet
@@ -83,7 +83,7 @@ class TestTheBoxDuctCase:
         assert sorted(a) == sorted(b)
 
 
-# The thin-ring failure, job 11b50253 (duct_circ_bend_red): a flanged duct, wall 2 mm,
+# The thin-ring failure (duct_circ_bend_red): a flanged duct, wall 2 mm,
 # bore 796 mm. Every end face is an annular RING - the duct wall's own end ring measures
 # 5014 mm² of metal around the 497,644 mm² bore the declaration states, so pure face-area
 # matching finds nothing. The opening is what the ring's INNER WIRE encloses; the flange

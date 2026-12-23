@@ -78,42 +78,33 @@ def test_a_mesh_too_big_even_without_its_volume_says_so(tmp_path):
     assert rec and not rec["fits"] and (ws / "constant" / "polyMesh" / "owner").exists()
 
 
-def test_scratch_never_rides_home(tmp_path):
-    ws = _ws(tmp_path)
-    (ws / "_rescue" / "as_built").mkdir(parents=True)
-    (ws / "_rescue" / "as_built" / "owner").write_text("x")
-    rec = RS.scope_return(ws, ceiling=512 * 2**20)
-    assert rec and rec["scratch_removed"] == ["_rescue/"] and not (ws / "_rescue").exists()
-    assert (ws / "VTK" / "case_0" / "internal.vtu").exists()
-
-
 def test_every_engine_run_is_scoped_before_it_goes_home(tmp_path, monkeypatch):
     import meshpipeline.engines.dispatch as D
     ws = _ws(tmp_path)
-    (ws / "_rescue").mkdir()
 
     def _runner(workspace, *, bashrc, timeout):
         return {"rc": 0, "timed_out": False}
     monkeypatch.setattr(D, "engine_runners", lambda: {"gmsh": _runner})
+    monkeypatch.setattr(RS, "archive_ceiling", lambda: 1000)
     out = D.run_engine_local(ws, engine="gmsh", timeout=10)
-    assert out["rc"] == 0 and out["return_scope"]["scratch_removed"] == ["_rescue/"]
+    assert out["rc"] == 0 and out["return_scope"]["left_out"]
 
 
 def test_a_file_sent_home_on_its_own_is_never_left_out_for_the_archive(tmp_path, monkeypatch):
-    # A solver file big enough to go to the bucket on its own (RUN-7, engines/bucket_files.packable)
+    # A file big enough to go to the bucket on its own (RUN-7, engines/bucket_files.packable)
     # never rides in the archive, so the estimate never counted it. When what does ride there is too
     # big anyway, deleting that file saves the archive nothing: the user only loses the download,
     # and taking its bytes off the estimate makes the estimate read low.
     import meshpipeline.engines.bucket_files as BF
     ws = _ws(tmp_path, volume_bytes=50_000)
-    big = ws / "export_fluent.zip"
+    big = ws / "VTK" / "case_1" / "internal.vtu"
+    big.parent.mkdir()
     big.write_bytes(os.urandom(3_000_000))
     monkeypatch.setattr(BF, "PACK_FROM_BYTES", 2_000_000)
     assert big in BF.packable(ws)
     small = RS.estimate_archive_bytes(ws)              # the export is not in it
     rec = RS.scope_return(ws, ceiling=int(small * 0.5))
     assert big.exists(), "a file that never rides in the archive was deleted to make the archive fit"
-    assert "export_fluent.zip" not in [x["file"] for x in rec["left_out"]]
     # only what the estimate holds comes off it: the volume export's share, nothing more
     assert [x["file"] for x in rec["left_out"]] == ["VTK/case_0/internal.vtu"]
     # (the record itself, written after, adds its own few hundred bytes)

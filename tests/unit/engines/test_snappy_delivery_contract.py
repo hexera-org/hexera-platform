@@ -146,9 +146,6 @@ class _Engine:
     def build_review_msh(self, ws, solids):
         return {}, (0.0,) * 6
 
-    def export_volume_vtk(self, ws):
-        return None
-
     def inspect_stl(self, ws):
         return {}
 
@@ -246,7 +243,7 @@ def test_finalization_has_exactly_one_implementation():
 # 14+: the INTERNAL CARVE LEAK audit - an internal-flow mesh may only deliver the
 # patches the engine staged as triSurface STLs; a surviving blockMesh-skin patch
 # ('outer') with faces means the channel leaked to the exterior void (a hollow part
-# whose port mouths were not sealed - jobs 95bd0197, 0de57541) and must be flagged
+# whose port mouths were not sealed - jobs) and must be flagged
 # loudly in the quality report and the builder output.
 _LEAKY_INTERNAL_BOUNDARY = """FoamFile { version 2.0; format ascii; class polyBoundaryMesh; object boundary; }
 4

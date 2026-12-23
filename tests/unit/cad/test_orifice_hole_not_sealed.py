@@ -1,7 +1,7 @@
 # An orifice plate is a wall face with a hole in it - the hole the fluid is squeezed through.
 # The undeclared-opening sealer looked through that hole, saw the outside via the open pipe
 # end, and capped it: every orifice shape in the corpus meshed a 7 mm slab between two caps
-# and had its real ports "sealed over" (jobs 848d9dba, 6edbafb2, 1b20782b). A hole that sees
+# and had its real ports "sealed over". A hole that sees
 # the exterior only THROUGH a declared port's mouth is the flow passage, never sealable.
 # A hole that sees the exterior directly - a bore drilled through the pipe wall - still is.
 import math

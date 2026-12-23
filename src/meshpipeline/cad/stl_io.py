@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import struct
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -104,10 +105,53 @@ def read_binary_corners(path: Path, layout: StlLayout | None = None) -> np.ndarr
 _FLOAT_LINE = re.compile(r"\s+")
 
 
+#: the words of a plainly written facet, longest first: taken out, twelve numbers a facet are left
+_FACET_WORDS = (b"facet normal", b"outer loop", b"endfacet", b"endloop", b"vertex")
+
+
+def _plain_ascii_solids(path: Path) -> dict[str, np.ndarray] | None:
+    """The (n, 3, 3) corners by solid name of a file written the usual way (lower-case words, one triangle a facet), its
+    numbers read at one go; None for any other, which is read line by line (_ascii_solids). A nozzle of 2.2 million
+    triangles took 80 seconds by lines."""
+    data = path.read_bytes()
+    at = [0] if data.startswith(b"solid") else []
+    k = data.find(b"\nsolid")
+    while k >= 0:
+        at.append(k + 1)
+        k = data.find(b"\nsolid", k + 1)
+    if not at or data[:at[0]].strip():
+        return None
+    out: dict[str, list[np.ndarray]] = {}
+    for a, b in zip(at, [*at[1:], len(data)]):
+        eol = data.find(b"\n", a, b)
+        head, body = data[a:eol if eol >= 0 else b], data[eol if eol >= 0 else b:b]
+        end = body.rfind(b"endsolid")
+        body = body[:end] if end >= 0 else body
+        n = body.count(b"facet normal")
+        if head[5:6].strip() or [body.count(w) for w in _FACET_WORDS] != [n, n, n, n, 3 * n]:
+            return None
+        for w in _FACET_WORDS:
+            body = body.replace(w, b" ")
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")                      # (text left over: not the usual way)
+                x = np.fromstring(body, sep=" ") if n else np.zeros(0)
+        except (ValueError, DeprecationWarning):
+            return None
+        if len(x) != 12 * n:
+            return None
+        name = head[5:].decode("latin-1").strip() or "solid"
+        out.setdefault(name, []).append(x.reshape(-1, 12)[:, 3:].reshape(-1, 3, 3))
+    return {k: np.concatenate(v) for k, v in out.items()}
+
+
 def _ascii_solids(path: Path) -> dict[str, list[tuple]]:
     """An ASCII STL's triangles by solid name, in file order. Keywords in any case; "solid" with
     or without a name (a bare "solid" is the solid named "solid"); a facet loop of more than three
     vertices is fanned into triangles; vertices outside any solid line still count."""
+    plain = _plain_ascii_solids(path)
+    if plain is not None:
+        return {k: list(map(tuple, v.tolist())) for k, v in plain.items()}
     solids: dict[str, list[tuple]] = {}
     name: str | None = None
     loop: list[list[float]] = []
@@ -160,6 +204,18 @@ def read_stl_triangles(path: Path) -> list[tuple]:
     if layout.binary:
         return [tuple(t) for t in read_binary_corners(path, layout).tolist()]
     return [t for part in _ascii_solids(path).values() for t in part]
+
+
+def read_stl_corners(path: Path) -> np.ndarray:
+    """read_stl_triangles as one (n, 3, 3) array, with no Python object made for each triangle."""
+    path = Path(path)
+    layout = _layout_of(path)
+    if layout.binary:
+        return read_binary_corners(path, layout)
+    plain = _plain_ascii_solids(path)
+    if plain is None:
+        return np.asarray(read_stl_triangles(path), dtype=np.float64).reshape(-1, 3, 3)
+    return np.concatenate([*plain.values(), np.zeros((0, 3, 3))])
 
 
 def write_stl_binary(path: Path, tris: list[tuple] | np.ndarray) -> None:

@@ -42,7 +42,6 @@ def test_with_no_mesh_machine_the_run_is_made_here(tmp_path, monkeypatch):
     argv = [*ARGV_HEAD, str(ws), str(ws / "geometry.step"), "staged"]
     assert SM.run(argv, base_s=60, cap_s=90, folder=ws, env={}) == ("proc", 9.0)
     assert ran[0][0] == argv and ran[0][1]["base_s"] == 60
-    assert SM.machine_words() is None
     assert not (ws / SM.SHELL_JOB_FILE).exists()
 
 
@@ -87,7 +86,6 @@ def test_the_worker_sends_the_run_as_a_job_and_reads_its_result(tmp_path, monkey
     assert eng.seen["timeout"] == 3000 + SM.JOB_MARGIN_S
     assert not (ws / SM.SHELL_JOB_FILE).exists(), "a job file left behind would turn a solid pass into a shell run"
     assert MM.read(ws) == {"where": "gce", "machine": "n2-highmem-16"}
-    assert SM.machine_words() == "Meshing on the standard machine"
 
 
 def test_a_run_stopped_there_is_stopped_here(tmp_path, monkeypatch):
@@ -248,7 +246,7 @@ def test_the_worker_says_each_step_of_the_beacon_once_in_order(monkeypatch):
 
 
 def test_the_steps_on_the_last_beacon_are_said_before_the_result_and_waited_for(monkeypatch):
-    # dev-areen job 735f7acb (4 Dec): a 23-second shell run noted the mid-surface, the sizes and the faces; the worker
+    # dev-areen job (4 Dec): a 23-second shell run noted the mid-surface, the sizes and the faces; the worker
     # looked once (the mid-surface), and at its next look the result was there - the other two were never said
     import asyncio
 

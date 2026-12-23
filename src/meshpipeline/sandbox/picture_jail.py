@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -21,16 +22,40 @@ import sys
 import sysconfig
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-from meshpipeline.sandbox.picture_child import JAIL_FAILED
+from meshpipeline.contracts.mesh_execution import abandonment_reason
+from meshpipeline.sandbox.picture_child import JAIL_FAILED, NOT_JUDGED, RAN_THROUGH, WHERE_S
+
+
+class Refused(RuntimeError):
+    """A script that stopped, or whose mesh was not taken: why in facts, the places (mm), and the surface it had made, to be drawn.
+    `ours`: our own code failed on it, so it was not judged and is no try. `looked`: it was to look and print, not to mesh."""
+
+    looked = False
+
+    def __init__(self, why: str, at: list[list[float]] | None = None, surface: Any = None, ours: bool = False):
+        super().__init__(why)
+        self.at, self.surface, self.ours = at or [], surface, ours or NOT_JUDGED in why
+
+
+class Looked(Refused):
+    """A script that ran to its end and left no mesh: it looked, which is no failed fix. str() is that, and what it printed."""
+    looked = True
+
+
+#: the answer to a script's check(): the file it would leave -> "" when that would be taken, else why not (or Refused raised)
+Check = Callable[[Path], str]
 
 HERE = Path(__file__).resolve().parent
 CHILD = HERE / "picture_child.py"
-#: the files copied into a run's lib folder (the helper, and the close-up renderer it uses)
-LIB_FILES = (HERE / "picture_lib" / "hexera_data.py", HERE.parent / "render" / "mesh_closeup.py")
+#: the files copied into a run's lib folder (the pictures' helper, a script's measures of the part and what else stands in its room,
+#: and the close-up renderer)
+LIB_FILES = (HERE / "picture_lib" / "hexera_data.py", HERE / "picture_lib" / "hexera_part.py", HERE / "picture_lib" / "script_room.py", HERE / "picture_lib" / "part_sizes.py",
+             HERE.parent / "render" / "mesh_closeup.py", HERE.parent / "cad" / "occ_box.py")
 PNG = b"\x89PNG\r\n\x1a\n"
 #: system folders the interpreter may read (never /etc, /proc, /home, /root, /srv, /opt or the app's folder)
 SYSTEM_RO = ("/usr", "/lib", "/lib64", "/lib32")
@@ -42,8 +67,9 @@ APP = HERE.parent
 @dataclass(frozen=True)
 class Limits:
     memory_bytes: int = 3 * 1024 ** 3
-    cpu_s: int = 40
-    wall_s: float = 60.0
+    #: None: no clock at all, the code is ended by silence alone (SILENT_S)
+    cpu_s: int | None = 40
+    wall_s: float | None = 60.0
     file_bytes: int = 64 * 1024 ** 2
     open_files: int = 256
     pictures: int = 3
@@ -59,11 +85,61 @@ class Run:
     error: str = ""
     seconds: float = 0.0
     jailed: bool = False
+    #: what gmsh itself warned of and refused, its last words
+    mesher: str = ""
+    #: a script that stopped, or was refused: what it had meshed by then, as arrays (None: nothing)
+    left: dict[str, Any] | None = None
+    #: it ran to its end and left no mesh (ok is False, and nothing failed)
+    looked: bool = False
+
+    def print_out(self, most: int = 8000) -> str:
+        """What the script printed (the first and last of it past `most` characters) and what gmsh said, for the one who wrote it
+        ("" when neither said anything)."""
+        out = [f"it printed:\n{_ends(self.printed.strip(), most)}"] if self.printed.strip() else []
+        return "\n".join([*out, *([f"gmsh said:\n{_ends(self.mesher.strip(), 1500)}"] if self.mesher.strip() else [])])
+
+    def why(self) -> str:
+        """Why there is no mesh of a script's: its own error, or, when it had run through, what failed after it."""
+        return self.error if self.error.startswith(RAN_THROUGH) else f"the script stopped: {self.error}"
+
+    def told(self) -> str:
+        """Why, and all it said on the way."""
+        return "\n".join(x for x in (self.why().strip(), self.print_out(PRINTED)) if x)
+
+    def refused(self, surface: Any = None) -> Refused:
+        """This run, which left no mesh, as the error to raise."""
+        return looked(self) if self.looked else Refused(self.told(), surface=surface)
 
 
-#: a mesh script's room: the machine's memory is the build's own (the worker's cgroup holds it), and it is stopped
-#: only when it runs far past any build's volume stage
-MESH_WALL_S = 3600.0
+#: how much of what a script printed is told whole when it left no mesh, characters: a page of numbers for each of some hundred places
+PRINTED = 40_000
+
+
+def looked(run: Run, left: str = "") -> Looked:
+    """What comes back of a script that only looked. `left`: what it left as it was, when its room cannot say so itself."""
+    return Looked(look_words(left or run.error.removeprefix(f"{RAN_THROUGH}, but "), run.print_out(PRINTED)))
+
+
+def look_words(left: str, said: str) -> str:
+    """A script that only looked, at a stop and on a finished mesh of any route alike: what it left as it was, and all it `said`."""
+    return (f"your script ran to its end; {left}, so nothing of the part changed and it counts as a look, not as a fix\n"
+            + (said or "it printed nothing"))
+
+
+def _ends(text: str, most: int) -> str:
+    """A long text by its first and its last lines, with how much is left out."""
+    return text if len(text) <= most else (
+        f"{text[:most // 3]}\n... ({len(text) - most:,} characters left out here) ...\n{text[-(most - most // 3):]}")
+
+
+#: A MESHING SCRIPT HAS NO CLOCK (Areen, 22 Dec: only silence ends a job): it is stopped when for this long it printed nothing,
+#: gmsh said nothing and it wrote no file - the builds' own rule (engineer/routes/base.STALL_S), sooner than theirs, since Opus
+#: waits at the stop for it and can print as it goes. Its memory is the machine's own (the worker's cgroup holds it)
+SILENT_S = 5 * 60.0
+#: how often the box is looked at, and how often a script at work says so in the log its build is watched by
+LOOK_S, SAY_S = 0.2, 10.0
+#: how often a script at work is asked whether its run is given up (contracts/mesh_execution)
+STOP_S = 2.0
 
 
 def _granted_whole() -> list[str]:
@@ -144,35 +220,88 @@ def _env(work: Path) -> dict[str, str]:
             "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-def _mesh_limits(cores: int) -> Limits:
+def _mesh_limits(cores: int = 1) -> Limits:
     try:
         total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     except (ValueError, OSError):
         total = 16 * 1024 ** 3
-    return Limits(memory_bytes=max(8 * 1024 ** 3, int(total)), cpu_s=int(MESH_WALL_S * max(1, cores)),
-                  wall_s=MESH_WALL_S, file_bytes=8 * 1024 ** 3)
+    return Limits(memory_bytes=max(8 * 1024 ** 3, int(total)), cpu_s=None, wall_s=None, file_bytes=8 * 1024 ** 3)
 
 
-def run_surface(code: str, skin: bytes, spot: str, keep: Path, *, cores: int = 1, cad: str | Path = "") -> Run:
+def _part_file(part: Path | None) -> dict[str, bytes]:
+    """The part's own file as a script gets it. An IGES goes in as the shape the product read of it (cad/iges_read), as a BREP: what
+    the script measures and imports is then the part everything else measures."""
+    if part is None:
+        return {}
+    from meshpipeline.cad import iges_read
+    if not iges_read.is_iges(part):
+        return {f"part{part.suffix}": part.read_bytes()}
+    import io
+
+    from OCP.BRepTools import BRepTools
+    read = iges_read.iges_reader()
+    read.ReadFile(str(part))
+    read.TransferRoots()
+    out = io.BytesIO()
+    BRepTools.Write_s(read.OneShape(), out)
+    return {"part.brep": out.getvalue()}
+
+
+def run_surface(code: str, skin: bytes, spot: str, keep: Path, *, cores: int = 1, cad: str | Path = "", check: Check | None = None,
+                wall: Path | None = None) -> Run:
     """Run Opus's script jailed on the triangles a mesher reads (engineer/surface_fix): `skin` an .npz of P, T, L and
-    names, `spot` the stop as json, `cad` the part's own file; the surface it leaves is copied to `keep` (P, T, L)."""
+    names, `spot` the stop as json, `cad` the part's own file, `wall` the wall the stopped build made (mm), to look at; the
+    surface it leaves is copied to `keep` (P, T, L)."""
     part = Path(cad) if str(cad) and Path(cad).is_file() else None
     return run(code, {"skin.npz": skin, "spot.json": spot.encode(),
-                      **({f"part{part.suffix}": part.read_bytes()} if part else {})}, limits=_mesh_limits(cores), mesh_to=Path(keep),
+                      **({f"wall{wall.suffix}": wall.read_bytes()} if wall else {}),
+                      **_part_file(part)}, limits=_mesh_limits(cores), mesh_to=Path(keep),
+               cores=max(1, int(cores)), check=check)
+
+
+def run_cells(code: str, data: Mapping[str, bytes], keep: Path, *, cad: str | Path = "", cores: int = 1) -> Run:
+    """Run Opus's script jailed on the cells round a spot of a finished mesh (`data`: engines/spot_cells.given), `cad` the
+    part's own file; the cells it takes out and puts in are copied to `keep`."""
+    part = Path(cad) if str(cad) and Path(cad).is_file() else None
+    return run(code, {**data, **_part_file(part)}, limits=_mesh_limits(cores),
+               mesh_to=Path(keep), cores=max(1, int(cores)))
+
+
+def run_mesh(code: str, part: bytes | None, keep: Path, *, cores: int = 1, surface: bytes | None = None, whole: bytes | None = None, dim: int = 3,
+             triangles: bytes | None = None, spot: Mapping[str, Any] | None = None, check: Check | None = None) -> Run:
+    """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`.
+    `surface`: the script is for one spot of this surface mesh (engineer/spot), and only the spot's mesh comes back.
+    `dim` 2: the script draws and meshes surfaces of its own (a mid-surface), and only those come back.
+    `triangles`: a part with no CAD at all, as engineer/script_part writes it. `whole`: the surface mesh the stopped build kept and
+    our own numbers of the part (engineer/gmsh_script.given). `spot`: the stop, every place of it."""
+    data = {"part.brep": part, "surface.npz": surface, "triangles.npz": triangles, "whole.npz": whole,
+            "stop.json": json.dumps(dict(spot), default=float).encode() if spot else None}
+    return run(code, {k: v for k, v in data.items() if v}, limits=_mesh_limits(cores), mesh_to=Path(keep),
+               cores=max(1, int(cores)), dim=dim, check=check)
+
+
+def run_filled(code: str, filled: bytes, keep: Path, *, part: bytes | None = None, cores: int = 1) -> Run:
+    """Run Opus's script jailed on a part's whole filled mesh (engineer/filled), the CAD (`part`, a BREP in mm) under it when there
+    is one; the mesh it leaves comes back as plain arrays at `keep`, in the numbers of `filled`."""
+    return run(code, {"filled.npz": filled, **({"part.brep": part} if part else {})}, limits=_mesh_limits(cores), mesh_to=Path(keep),
                cores=max(1, int(cores)))
 
 
-def run_mesh(code: str, part: bytes, keep: Path, *, cores: int = 1, surface: bytes | None = None, dim: int = 3) -> Run:
-    """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`.
-    `surface`: the script is for one spot of this surface mesh (engineer/spot), and only the spot's mesh comes back.
-    `dim` 2: the script draws and meshes surfaces of its own (a mid-surface), and only those come back."""
-    return run(code, {"part.brep": part, **({"surface.npz": surface} if surface else {})}, limits=_mesh_limits(cores), mesh_to=Path(keep), cores=max(1, int(cores)), dim=dim)
+def run_between(code: str, surface: bytes, told: Mapping[str, object], keep: Path, *, part: bytes | None = None,
+                spot: Mapping[str, Any] | None = None) -> Run:
+    """Run Opus's script jailed on a mid-surface whose walls do not all meet (a BREP in mm; `told`: the wall of each of its
+    surfaces, and points on each wall's open edges); the surfaces it draws come back as a BREP at `keep`. `part`: the
+    part itself, for the script to look at."""
+    return run(code, {"part.brep": surface, "open.json": json.dumps(told).encode(), **({"metal.brep": part} if part else {}),
+                      **({"stop.json": json.dumps(dict(spot), default=float).encode()} if spot else {})},
+               limits=_mesh_limits(1), mesh_to=Path(keep))
 
 
 def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh_to: Path | None = None,
-        cores: int = 1, dim: int = 3) -> Run:
+        cores: int = 1, dim: int = 3, given: bool = False, check: Check | None = None, silent_s: float = SILENT_S) -> Run:
     """Run `code` jailed over `data` ({relative path: bytes}, copied into the read-only data folder). `mesh_to`: the
-    code is a meshing script (picture_child._mesh_run) and its mesh goes there."""
+    code is a meshing script (picture_child._mesh_run) and its mesh goes there; `check`: what its check() is answered by, on the
+    mesh as it would leave it now ("" when that would be taken)."""
     t0 = time.monotonic()
     root = Path(tempfile.mkdtemp(prefix="hx-pic-"))
     try:
@@ -190,10 +319,10 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
             shutil.copy(f, lib_dir / f.name)
         (work / "code.py").write_text(code, encoding="utf-8")
         spec = {"code_file": str(work / "code.py"), "data_dir": str(data_dir), "lib_dir": str(lib_dir),
-                "work_dir": str(work), "out_dir": str(out), "read_only": runtime_roots(),
+                "work_dir": str(work), "out_dir": str(out), "where_file": str(root / "where.log"), "read_only": runtime_roots(),
                 "list_only": list_roots(),
-                **({"mesh": True, "cores": cores, "dim": dim} if mesh_to is not None else {}),
-                "limits": {"memory_bytes": limits.memory_bytes, "cpu_s": limits.cpu_s,
+                **({"mesh": True, "cores": cores, "dim": dim, "given": given} if mesh_to is not None else {}),
+                "limits": {"memory_bytes": limits.memory_bytes, **({"cpu_s": limits.cpu_s} if limits.cpu_s else {}),
                            "file_bytes": limits.file_bytes, "open_files": limits.open_files,
                            "pictures": limits.pictures}}
         (root / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
@@ -201,18 +330,29 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
             for p in sorted(d.rglob("*"), reverse=True):
                 p.chmod(0o444 if p.is_file() else 0o555)
             d.chmod(0o555)
-        proc = subprocess.Popen([sys.executable, "-I", "-B", str(CHILD), str(root / "spec.json")],
-                                env={**_env(work), **({"OMP_NUM_THREADS": str(cores)} if mesh_to is not None else {})},
-                                cwd=str(work), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, close_fds=True, start_new_session=True)
-        try:
-            so, se = proc.communicate(timeout=limits.wall_s)
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.communicate()
-            return Run(False, error=f"the code ran past {limits.wall_s:.0f} s and was stopped", jailed=True,
-                       seconds=time.monotonic() - t0)
-        printed = (so or b"").decode("utf-8", "replace")[-limits.printed_chars:]
+        argv = [sys.executable, "-I", "-B", str(CHILD), str(root / "spec.json")]
+        if mesh_to is None:
+            proc = subprocess.Popen(argv, env=_env(work), cwd=str(work), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, close_fds=True, start_new_session=True)
+        else:
+            # (its logs stand beside the folder the code may write, so no name in it can stand for another file)
+            with open(root / "printed.txt", "wb") as said, open(root / "mesher.log", "wb") as log:
+                proc = subprocess.Popen(argv, env={**_env(work), "OMP_NUM_THREADS": str(cores)}, cwd=str(work),
+                                        stdin=subprocess.PIPE, stdout=said, stderr=log, close_fds=True, start_new_session=True)
+        stood = ""
+        if mesh_to is not None:
+            stood = _watched(proc, root, work, check, silent_s)
+            so, se = _bytes(root / "printed.txt"), _bytes(root / "mesher.log")
+        else:
+            try:
+                so, se = proc.communicate(timeout=limits.wall_s)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.communicate()
+                return Run(False, error=f"the code ran past {limits.wall_s:.0f} s and was stopped", jailed=True,
+                           seconds=time.monotonic() - t0)
+        printed = (so or b"").decode("utf-8", "replace")[-limits.printed_chars if mesh_to is None else 0:]
+        mesher = _warnings(root / "mesher.log") if mesh_to is not None else ""
         if proc.returncode == JAIL_FAILED:
             return Run(False, printed="", error="the picture jail could not be applied on this machine: nothing ran",
                        seconds=time.monotonic() - t0)
@@ -220,14 +360,15 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
         result = json.loads(res_file.read_text(encoding="utf-8")) if res_file.is_file() else {}
         if proc.returncode != 0 or not result:
             why = _signal_words(proc.returncode) or (se or b"").decode("utf-8", "replace")[-1500:]
-            return Run(False, printed=printed, error=f"the code stopped: {why}".strip(), jailed=True,
-                       seconds=time.monotonic() - t0)
+            return Run(False, printed=printed, error=stood or f"the code stopped: {why}".strip(), jailed=True,
+                       seconds=time.monotonic() - t0, mesher=mesher)
         if mesh_to is not None:
-            made = out / "mesh.npz"
-            if not result.get("error") and made.is_file():
+            made = next((p for p in (out / "mesh.npz", out / "mesh.brep") if _is_own(p)), None)
+            if not result.get("error") and made is not None:
                 shutil.move(str(made), str(mesh_to))
-                return Run(True, [], printed, "", time.monotonic() - t0, True)
-            return Run(False, [], printed, str(result.get("error") or "it made no mesh"), time.monotonic() - t0, True)
+                return Run(True, [], printed, "", time.monotonic() - t0, True, mesher)
+            return Run(False, [], printed, str(result.get("error") or "it made no mesh"), time.monotonic() - t0, True, mesher,
+                       _left(out / "left.npz"), bool(result.get("looked")))
         pics = []
         for name in result.get("saved") or []:
             p = out / Path(str(name)).name
@@ -240,6 +381,116 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
                    time.monotonic() - t0, True)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def _is_own(f: Path) -> bool:
+    """A file the code itself wrote: never a link to another one, which this process could read and the code could not."""
+    return f.is_file() and not f.is_symlink()
+
+
+def _where(root: Path, over_s: float) -> str:
+    """The line a script was on when it was last looked at, how long, and the lines it went round between in the last `over_s`,
+    from python's own watch of it ("": not known)."""
+    looks = _bytes(root / "where.log").decode("utf-8", "replace").split("Timeout (")[1:]
+    lines = []
+    for look in looks:
+        at = re.search(r'File "<opus>", line (\d+)', look)
+        lines.append(int(at.group(1)) if at else 0)
+    if not lines or not lines[-1]:
+        return ""
+    n = next((i for i, x in enumerate(reversed(lines)) if x != lines[-1]), len(lines))
+    try:
+        text = (root / "work" / "code.py").read_text(encoding="utf-8").splitlines()[lines[-1] - 1].strip()
+    except (OSError, IndexError):
+        text = ""
+    late = [x for x in lines[-max(1, round(over_s / WHERE_S)):] if x]
+    said = f"line {lines[-1]}" + (f" ({text[:160]})" if text else "")
+    if len(set(late)) > 1:
+        return (f"{said}, going round between lines {min(late)} and {max(late)}: {len(late)} looks at it, one every {WHERE_S:g} s, "
+                f"found it there")
+    return said + (f", on it for {n * WHERE_S / 60:.2g} minutes" if n * WHERE_S >= 60 else "")
+
+
+def _bytes(f: Path) -> bytes:
+    try:
+        return f.read_bytes()
+    except OSError:
+        return b""
+
+
+def _warnings(log: Path) -> str:
+    """gmsh's own warnings and errors out of all it wrote, each once."""
+    rows = [ln.strip() for ln in _bytes(log).decode("utf-8", "replace").splitlines() if ln.startswith(("Warning", "Error"))]
+    return "\n".join(dict.fromkeys(rows))
+
+
+def _left(f: Path) -> dict[str, Any] | None:
+    """What a script that stopped had meshed by then."""
+    import numpy as np
+    if not _is_own(f):
+        return None
+    try:
+        with np.load(f, allow_pickle=False) as z:
+            return {k: z[k] for k in z.files}
+    except (OSError, ValueError):
+        return None
+
+
+def _watched(proc: subprocess.Popen, root: Path, work: Path, check: Check | None, silent_s: float) -> str:
+    """The script until it ends, however long that takes while it moves; its questions (check()) answered as they come. "" or why
+    it was stopped."""
+    def moves() -> tuple:
+        out = []
+        for p in (root / "printed.txt", root / "mesher.log", *work.rglob("*")):
+            try:
+                st = p.lstat()
+                out.append((str(p), st.st_size, st.st_mtime_ns))
+            except OSError:
+                continue
+        return tuple(out)
+    last, moved, told, asked, t0 = moves(), time.monotonic(), time.monotonic(), 0, time.monotonic()
+    look, asked_stop = 0.02, time.monotonic()
+    while proc.poll() is None:
+        try:
+            proc.wait(look)
+            break
+        except subprocess.TimeoutExpired:
+            look = min(LOOK_S, look * 1.5)
+        q = work / f"ask_{asked + 1}.npz"
+        if _is_own(q):
+            asked += 1
+            try:
+                why = check(q) if check is not None else "nothing here can check it before it is left"
+            except Refused as exc:
+                why = str(exc)
+            except Exception as exc:  # noqa: BLE001 - a fault of ours, told as ours
+                why = f"{NOT_JUDGED}{type(exc).__name__}: {exc}"
+            q.unlink(missing_ok=True)
+            try:
+                proc.stdin.write(json.dumps({"why": why}).encode() + b"\n")          # type: ignore[union-attr]
+                proc.stdin.flush()                                                    # type: ignore[union-attr]
+            except OSError:
+                continue
+            moved = time.monotonic()
+        if time.monotonic() - asked_stop > STOP_S:
+            asked_stop = time.monotonic()
+            if gone := abandonment_reason():
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                return str(gone)
+        now = moves()
+        if now != last:
+            last, moved = now, time.monotonic()
+            if moved - told > SAY_S:            # (the build this runs in is watched by its log)
+                told = moved
+                print(f"your script is at work: {moved - t0:.0f} s", flush=True)
+        elif time.monotonic() - moved > silent_s:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            at = _where(root, silent_s)
+            return (f"it said nothing for {silent_s / 60:.3g} minutes, so it was ended" + (f" at {at}" if at else "") + ": nothing "
+                    "printed, no word of gmsh and no file in all that time. A script that prints as it goes runs as long as it needs")
+    return ""
 
 
 def _signal_words(rc: int | None) -> str:

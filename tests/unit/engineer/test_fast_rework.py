@@ -186,7 +186,7 @@ def test_every_patched_file_opens_in_gmsh_with_no_node_missing(built):
         r, out = fix(built, f"c{i}", {"tool": tool, "where": {"point": at, "radius_mm": 4}, "args": args},
                      {"tool": "move_nodes", "where": {"point": [160, 12, 8 * (i % 2)], "radius_mm": 6}}, base=base)
         assert r.ok, r.error
-        if any(a["done"] for a in r.applied if a["id"]):
+        if any(a["done"] for a in r.applied if a["id"] and a["op"] == "rework"):
             base = f"c{i}"
             assert "gmsh opened the file" in json.loads((out / "result.json").read_text())["rework_seconds"]
         w = LW.Whole.of(MshFile.read(out / "mesh.msh"), {})
@@ -199,10 +199,10 @@ def test_every_patched_file_opens_in_gmsh_with_no_node_missing(built):
     assert base != "b1"
 
 
-def test_a_file_gmsh_cannot_open_is_refused_with_the_reason_and_never_built_another_way(built, monkeypatch):
+def test_a_file_gmsh_cannot_open_is_refused_with_the_reason(built):
     from meshpipeline.engineer.routes import gmsh_fea as R
 
-    route, run = built
+    _route, run = built
     whole = LW.Whole.of(MshFile.read(run / "builds" / "b1" / "mesh.msh"), {})
     line = next(i for i, b in enumerate(whole.msh.elements) if b.dim == 1)
     b = whole.msh.elements[line]
@@ -213,12 +213,19 @@ def test_a_file_gmsh_cannot_open_is_refused_with_the_reason_and_never_built_anot
     bad = run / "bad.msh"
     whole.msh.write(bad)
     assert "nknown node" in R._opened(gmsh, bad, len(whole.tags))()
-    # a local fix that failed keeps its own reason: no second build with other commands over it
-    failed = R.BuildResult(build_id="b9", ok=False, seconds=1.0, error="the reason")
-    monkeypatch.setattr(route, "_watched", lambda *a, **k: pytest.fail("built again"))
-    merge = {"id": "C9", "op": "small_features", "merge": True}
-    r, _c = route._plain_again(run, "b9", [merge, {"id": "R1", "op": "rework", "base": "b1", **FINER}], failed, 60.0)
-    assert r.error == "the reason"
+
+
+def test_the_first_meshs_commands_are_still_answered_for_after_a_fix_at_a_place(built, finer):
+    """22 Dec: what the first mesh missed of the card was gone from the list once one place of it had been changed."""
+    _route, run = built
+    first = {r["id"]: r for r in json.loads((run / "builds" / "b1" / "result.json").read_text(encoding="utf-8"))["applied"]}
+    now = {r["id"]: r for r in finer[0].applied if r.get("op") != "rework"}
+    assert set(now) == set(first) >= {"C1", "C2", "C3"}
+    # (the size is measured again on the mesh as it is now, and said once)
+    assert now["C2"]["note"].count("measured") == first["C2"]["note"].count("measured") and now["C2"]["done"] == first["C2"]["done"]
+    r, _out = fix(built, "same", {"tool": "n_through_wall", "where": {"point": [60, 6, 8], "radius_mm": 5}, "args": {"n": 1}})
+    same = {x["id"]: x for x in r.applied if x.get("op") != "rework"}
+    assert set(same) == set(first) and same["C2"]["note"] == first["C2"]["note"]
 
 
 def test_a_fix_already_in_the_base_is_said_to_be_there(built, finer):

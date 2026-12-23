@@ -70,7 +70,7 @@ def test_fea_solid_applies_growth_and_elements_through_the_wall():
 
 
 def test_the_count_through_the_walls_wins_over_a_size_range():
-    """Job 4b1ee697: the saved meshing standard's 5-15 mm range (shortest edge 0.5 x the 10 mm global) held a 1 mm
+    """A job: the saved meshing standard's 5-15 mm range (shortest edge 0.5 x the 10 mm global) held a 1 mm
     wall's elements at 5 mm, so the 5 through it the notes asked became 0.2 - the count is applied after the range."""
     from meshpipeline.engines import fea_plan as P
     req, _d, _na = _read("5 elements through the thickness",
@@ -123,7 +123,7 @@ def test_a_real_part_takes_the_count_through_its_walls_over_a_size_range(tmp_pat
 
 
 def test_the_stages_plans_are_not_reused_when_the_notes_set_a_control(monkeypatch):
-    """Job 5656805e (no standard, no sizes): the stage's plan - made before the notes - was reused, so make_plan's
+    """A job (no standard, no sizes): the stage's plan - made before the notes - was reused, so make_plan's
     seam never ran and "5 elements through the thickness" was meshed at the rules' 2."""
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import fea_plan_options as PO
@@ -139,7 +139,7 @@ def test_the_stages_plans_are_not_reused_when_the_notes_set_a_control(monkeypatc
 
 
 def test_a_count_through_the_walls_is_met_when_the_mesh_measures_it():
-    """Hinge e0f6a98b: 3 asked, 3.0 measured through the limiting wall, yet "0 met; 1 applied as a setting"."""
+    """A hinge: 3 asked, 3.0 measured through the limiting wall, yet "0 met; 1 applied as a setting"."""
     from meshpipeline.engines import fea_requirements as FR
     req, _d, _na = _read("3 elements through the thickness",
                          controls=[_ctl("wall_elements", "3 elements through the thickness", 3)])
@@ -213,9 +213,9 @@ def test_the_report_holds_the_walls_to_the_count_asked():
 
 
 @pytest.mark.parametrize(("key", "quote", "value", "where"), [
-    ("wall_elements", "4 elements across the thickness of each wall", 4, "each wall"),            # job bfdc60b1
+    ("wall_elements", "4 elements across the thickness of each wall", 4, "each wall"),            # a job
     ("wall_elements", "I need five elements through the wall thickness everywhere", 5,
-     "the wall thickness everywhere"),                                                            # job f2c6fc7d
+     "the wall thickness everywhere"),                                                            # a job
     ("wall_elements", "4 elements through all the walls", 4, "all the walls"),
     ("wall_elements", "3 elements through the plate", 3, "the plate"),
     ("cells_across", "use 36 cells across the inlet passage", 36, "the inlet passage"),

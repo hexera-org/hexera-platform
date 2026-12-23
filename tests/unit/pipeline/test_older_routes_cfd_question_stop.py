@@ -25,7 +25,7 @@ def _stop_of(marker: str, monkeypatch, tmp_path) -> str:
     monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit", lambda rec: {})
     attempt = types.SimpleNamespace(engine="bodyfit", mode="initial", workspace=tmp_path, source_path="")
     _authored, _text, stop = asyncio.run(invoke._run_engine_driver(
-        _driver(marker), attempt, {"retry_count": 0}, job_id="j-asked", publish=None, timeout_s=60))
+        _driver(marker), attempt, {"retry_count": 0}, job_id="j-asked", publish=None))
     return stop
 
 

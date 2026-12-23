@@ -5,19 +5,22 @@
 from __future__ import annotations
 
 import asyncio
-import gzip
 import hashlib
 import json
 import logging
 import os
-import tarfile
 import tempfile
 import uuid
-from collections.abc import Callable, Container, Iterator
+from collections.abc import Callable, Container, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NamedTuple
+from threading import BoundedSemaphore
+from typing import Any, NamedTuple, TypeVar
 
+from meshpipeline.application.build_mesh import BuildMesh
+from meshpipeline.contracts import mesh_progress
 from meshpipeline.contracts.object_storage import get_object_store
 from meshpipeline.persistence.models import ArtifactType, FailedReason
 from meshpipeline.persistence.repositories.artifact_repository import (
@@ -26,6 +29,8 @@ from meshpipeline.persistence.repositories.artifact_repository import (
 )
 
 logger = logging.getLogger(__name__)
+T = TypeVar("T")
+R = TypeVar("R")
 
 
 @dataclass(frozen=True)
@@ -57,8 +62,9 @@ class _Planned:
     content_type: str
     local_path: Path
     required: bool
-    #: RUN-7: an artifact streamed from the files a big result kept in its exchange bucket - the
-    #: bytes, made on demand, and their length when it is known - instead of a local file
+    #: RUN-7: an artifact streamed instead of a local file - the bytes, made on demand (an archive's
+    #: packed on the way, a big result's from the files kept in its exchange bucket), and their length
+    #: when it is known
     chunks: Callable[[], Iterator[bytes]] | None = None
     expect_bytes: int | None = None
 
@@ -246,7 +252,7 @@ def is_the_mesh(spec, member) -> bool:
 
 def verify_workspace_contract(workspace: Path, spec) -> dict[str, str]:
     """THE ENGINE'S FILE LIST AGAINST THE WORKSPACE: {member: why} of every declared file that cannot be sent. A MESH
-    THAT WAS BUILT AND PASSED ITS CHECKS IS NEVER THROWN AWAY FOR A FILE BESIDE IT (22 Dec, job a74716fc: a good mesh
+    THAT WAS BUILT AND PASSED ITS CHECKS IS NEVER THROWN AWAY FOR A FILE BESIDE IT (22 Dec: a good mesh
     was refused for a missing bodyfit_spec.json): what is there is delivered, and what is not is named in the log, to
     the user and to Opus. Only the mesh itself (is_the_mesh) missing is a failure."""
     short = {m.path: why for m in spec.deliverable.members if m.required and (why := _member_ok(workspace, m))}
@@ -259,21 +265,10 @@ def verify_workspace_contract(workspace: Path, spec) -> dict[str, str]:
     return short
 
 
-def verify_archive(path: Path, spec, short: Container[str] = ()) -> None:
-    if not path.exists() or path.stat().st_size == 0:
-        raise BundleContractError(f"{spec.name}: archive is empty")
-    with tarfile.open(path) as tf:
-        names = tf.getnames()
-        for ti in tf.getmembers():
-            if ti.issym() or ti.islnk():
-                raise BundleContractError(f"{spec.name}: archive contains a link: {ti.name}")
-    verify_names(names, spec, short)
-
-
 def verify_names(names: list[str], spec, short: Container[str] = ()) -> None:
     """The bundle's member names against the engine's declaration: inside its prefix, none escaping
-    it, the marker there and every required member but those the workspace did not have (`short`). (A streamed bundle - RUN-7 - is checked here
-    before it is sent: its entries are only ever regular files and directories.)"""
+    it, the marker there and every required member but those the workspace did not have (`short`) - before it is
+    sent (_bundle_entries: its entries are only ever regular files and directories)."""
     d = spec.deliverable
     for name in names:
         if name.startswith("/") or ".." in Path(name).parts:
@@ -362,27 +357,15 @@ def fea_export_plan(job_id: uuid.UUID, workspace: Path) -> list[_Planned]:
 
 def cfd_export_plan(job_id: uuid.UUID, workspace: Path) -> list[_Planned]:
     """A FLOW MESH'S SOLVER FILES, one download each (engines/cfd_exports.py: the OpenFOAM case as a
-    zip, the Fluent mesh, the EnSight case - written on the mesher). Only the files that belong to
+    zip, the Fluent mesh, the EnSight case). Only the files that belong to
     the mesh delivered (cfd_exports.offered); nothing for any other run."""
     from meshpipeline.engines.cfd_exports import offered
     from meshpipeline.engines.fea_engineer import is_engineer_workspace
     if (workspace / "fea_plan.json").exists() or is_engineer_workspace(workspace):
         return []
     from meshpipeline.artifact_keys import export_key
-    from meshpipeline.engines.bucket_files import kept
-    held = kept(workspace)
-    out = []
-    for logical, file_name, _label in offered(workspace, held):
-        src = workspace / file_name
-        if src.is_file():
-            out.append(_Planned(ArtifactType.mesh, logical, export_key(str(job_id), file_name),
-                                "application/zip", src, required=False))
-        else:
-            k = held[file_name]
-            out.append(_Planned(ArtifactType.mesh, logical, export_key(str(job_id), file_name),
-                                "application/zip", src, required=False, chunks=_kept_raw(k),
-                                expect_bytes=k.bytes))
-    return out
+    return [_Planned(ArtifactType.mesh, logical, export_key(str(job_id), file_name), "application/zip",
+                     workspace / file_name, required=False) for logical, file_name, _label in offered(workspace)]
 
 
 def plan_artifacts(job_id: uuid.UUID, workspace: Path, scratch: list[Path], engine: str) -> list[_Planned]:
@@ -391,12 +374,66 @@ def plan_artifacts(job_id: uuid.UUID, workspace: Path, scratch: list[Path], engi
     return _build_plan(job_id, Path(workspace), scratch, engine)
 
 
+def _send(store, p: _Planned, scratch_dir: Path) -> tuple[Any, str | None]:
+    """One planned artifact put in the store: (what the store holds, what is wrong with it - its size, or its checksum
+    when the store reports an md5-shaped one - or None)."""
+    if p.chunks is not None:
+        stored = _upload_streamed(store, p, scratch_dir=scratch_dir)
+        return stored, _verify_streamed(store, stored, p)
+    stored = store.upload_file(local_path=p.local_path, object_key=p.object_key, content_type=p.content_type)
+    return stored, _verify_integrity(stored, p.local_path)
+
+
+def at_once(rows: Sequence[T], send: Callable[[T], R], *, holds: Callable[[T], int] = lambda _row: 0,
+            ended: Callable[[int], None] = lambda _n: None) -> list[R | Exception]:
+    """send(row) of every row at the same time (each waits on the network, not on a core): each one's result, or the error
+    it stopped with. `holds`: the bytes a row keeps in memory on its way - no more of those together than half of what
+    is free now takes. `ended`: told how many are through, as they end."""
+    from meshpipeline.cad.fork_map import limits
+    held = {i: n for i, r in enumerate(rows) if (n := holds(r)) > 0}
+    room = float(limits()["free_mb"]) * 2 ** 20 / 2
+    together = BoundedSemaphore(max(1, int(min(len(held), room // max(held.values()))))) if held else None
+
+    def one(i: int) -> R | Exception:
+        try:
+            with together if together is not None and i in held else nullcontext():
+                return send(rows[i])
+        except Exception as exc:  # noqa: BLE001 - the caller's to weigh, row by row
+            return exc
+    with ThreadPoolExecutor(max(1, len(rows))) as pool:
+        going = [pool.submit(one, i) for i in range(len(rows))]
+        for n, _done in enumerate(as_completed(going), start=1):
+            ended(n)
+        return [g.result() for g in going]
+
+
+def stream_holds(store, p: _Planned) -> int:
+    """What sending this artifact keeps in memory: a streamed one the store's own few parts, a file next to nothing."""
+    return int(getattr(store, "STREAM_HOLDS_BYTES", 0)) if p.chunks is not None else 0
+
+
+def _here(p: _Planned) -> bool:
+    """Whether the row's source is there: a regular file (never a symlink out of the workspace), or a streamed one
+    (RUN-7), which has none - its bytes are made on the way."""
+    return p.chunks is not None or (p.local_path.is_file() and not p.local_path.is_symlink())
+
+
+def _bundle_entries(workspace: Path, spec, members: list[str], short: Container[str]) -> list:
+    """The bundle's entries, checked before a byte is sent: only regular files and folders of this workspace (a link is
+    refused, wherever it points), under the engine's own prefix, every declared member there but `short`."""
+    from meshpipeline.engines.bucket_files import bundle_entries
+    entries = bundle_entries(workspace, members, spec.deliverable.prefix)
+    links = [name for name, p, _k in entries if isinstance(p, Path) and p.is_symlink()]
+    if links:
+        raise BundleContractError(f"{spec.name}: archive contains a link: {links[0]}")
+    verify_names([name for name, _p, _k in entries], spec, short)
+    return entries
+
+
 def upload_planned(store, p: _Planned, *, scratch_dir: Path):
-    """One planned artifact uploaded and checked as upload_job_artifacts does it (a streamed one from the exchange
-    bucket, RUN-7); an object that fails the check is deleted and the upload raises."""
-    stored = (_upload_streamed(store, p, scratch_dir=scratch_dir) if p.chunks is not None
-              else store.upload_file(local_path=p.local_path, object_key=p.object_key, content_type=p.content_type))
-    bad = _verify_streamed(store, stored, p) if p.chunks is not None else _verify_integrity(stored, p.local_path)
+    """One planned artifact uploaded and checked as upload_job_artifacts does it; an object that fails the check is
+    deleted and the upload raises."""
+    stored, bad = _send(store, p, scratch_dir)
     if bad:
         try:
             store.delete_object(object_key=stored.object_key)
@@ -406,8 +443,25 @@ def upload_planned(store, p: _Planned, *, scratch_dir: Path):
     return stored
 
 
-def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
-                engine: str, short: dict[str, str] | None = None) -> list[_Planned]:
+def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path], engine: str,
+                short: dict[str, str] | None = None, inside_of: BuildMesh | None = None) -> list[_Planned]:
+    """The delivery plan. A flow mesh's solver files are written while its view is made (cfd_exports.beside), and so is
+    its inside for Section when the build it is kept with is given (application/flow_inside)."""
+    from meshpipeline.application import flow_inside
+    from meshpipeline.engines import cfd_exports
+    if engine not in cfd_exports.ENGINES:
+        return _planned(job_id, workspace, scratch, engine, lambda: None, short)
+    if inside_of is not None:
+        flow_inside.begin(workspace, inside_of)
+    try:
+        with cfd_exports.beside(workspace) as done:
+            return _planned(job_id, workspace, scratch, engine, done, short)
+    finally:
+        flow_inside.alone(workspace)
+
+
+def _planned(job_id: uuid.UUID, workspace: Path, scratch: list[Path], engine: str,
+             exports_done: Callable[[], None], short: dict[str, str] | None = None) -> list[_Planned]:
     plan: list[_Planned] = []
     from meshpipeline.engines.cfd_exports import ENGINES as _FLOW_ENGINES
 
@@ -441,8 +495,7 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
                              chunks=_kept_raw(k), expect_bytes=k.bytes))
 
     plan.extend(fea_export_plan(job_id, workspace))
-    if engine in _FLOW_ENGINES:
-        plan.extend(cfd_export_plan(job_id, workspace))
+    _exports_at = len(plan)
 
     # REQUIRED: the engine-declared deliverable bundle (spec.deliverable) - what the user is promised.
     # requiredness is decided by the ONE artifact policy, keyed on the engine whose
@@ -454,6 +507,7 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
         short.update(_short)
     _recipe = spec.deliverable
 
+    mesh_progress.report({"key": "view", "label": "view"})
     # The VIEWER payload, rendered here because this process owns the engine workspace. The API
     # has no workspace in a hosted deployment, so anything it needs to show must become durable
     # before this one is cleaned up.
@@ -476,6 +530,9 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
         if not _fea:
             raise
         _payload = fea_viewer_fallback(workspace, f"{type(exc).__name__}: {exc}")
+    if engine in _FLOW_ENGINES:
+        from meshpipeline.application import flow_inside
+        flow_inside.say(workspace, _payload)
     _vfd, _vname = tempfile.mkstemp(prefix="viewer_", suffix=".json", dir=str(workspace))
     os.close(_vfd)
     _vpath = Path(_vname)
@@ -508,13 +565,15 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
     # result screen leaves out, as one page in the Everything bundle - written from the same payload the
     # viewer is served, so the copy in the bundle and the one the result screen downloads are the same.
     # A report that cannot be written never costs the user their mesh: the bundle ships without it.
-    _bundle: _Planned | None = None
     _members = [m.path for m in _recipe.members if m.path not in _short]
     if engine in _FLOW_ENGINES:
+        mesh_progress.report({"key": "writing", "label": "writing"})
+        exports_done()
+        plan[_exports_at:_exports_at] = cfd_export_plan(job_id, workspace)
         # the bundle carries a solver file only when it belongs to the mesh delivered (cfd_exports.offered)
         from meshpipeline.engines.cfd_exports import FILES as _FLOW_FILES
         from meshpipeline.engines.cfd_exports import offered as _offered
-        _good = {f for _k, f, _l in _offered(workspace, held)}
+        _good = {f for _k, f, _l in _offered(workspace)}
         _members = [m for m in _members if m not in _FLOW_FILES or m in _good]
     try:
         from meshpipeline.render.mesh_report import REPORT_FILE, mesh_report_html
@@ -523,49 +582,18 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
             _members.append(REPORT_FILE)
     except Exception:  # noqa: BLE001 - the report is a reading aid; the mesh is the deliverable
         logger.warning("mesh report: not written; the bundle ships without it", exc_info=True)
-    if any(Path(r).as_posix() in held or any(k.startswith(f"{Path(r).as_posix()}/") for k in held)
-           for r in _members):
-        # A BIG RESULT (RUN-7): some members stayed in the exchange bucket. The bundle is streamed
-        # into the store - each kept member's object passed through as it is stored, the rest
-        # packed here - one .tar.gz any gzip reader reads, and not a byte of it on this disk
-        from meshpipeline.engines.bucket_files import bundle_chunks, bundle_entries
-        _entries = bundle_entries(workspace, _members, _recipe.prefix)
-        _links = [name for name, _p, _k in _entries if _p is not None and _p.is_symlink()]
-        if _links:
-            raise BundleContractError(f"{spec.name}: archive contains a link: {_links[0]}")
-        verify_names([name for name, _p, _k in _entries], spec, _short)
-        _bundle = _Planned(ArtifactType.mesh_bundle, ArtifactType.mesh_bundle.value,
-                           f"jobs/{job_id}/{_recipe.bundle}", "application/gzip",
-                           workspace / _recipe.bundle,
-                           required=is_required_class(spec.name, ArtifactType.mesh_bundle.value),
-                           chunks=lambda: bundle_chunks(_entries, _opener()))
-    else:
-        _fd, _tmpname = tempfile.mkstemp(prefix="bundle_", suffix=".tar.gz", dir=str(workspace))
-        os.close(_fd)
-        _tmp = Path(_tmpname)
-        # DETERMINISTIC bundle: gzip mtime=0 and normalised tar entries (mtime/uid/gid/names),
-        # so the SAME content yields the SAME checksum across rebuilds. Otherwise a same-attempt
-        # retry would look like different content and trip the conflict guard.
-        def _norm(ti: tarfile.TarInfo) -> tarfile.TarInfo:
-            ti.mtime = 0
-            ti.uid = ti.gid = 0
-            ti.uname = ti.gname = ""
-            return ti
-
-        with gzip.GzipFile(filename="", fileobj=open(_tmp, "wb"), mode="wb", mtime=0) as _gz:  # noqa: SIM115
-            with tarfile.open(fileobj=_gz, mode="w") as _ctar:
-                for _rel in sorted(_members):
-                    _cp = workspace / _rel
-                    if _cp.exists():          # optional members ship when present
-                        _ctar.add(_cp, arcname=f"{_recipe.prefix}/{_rel}", filter=_norm)
-        verify_archive(_tmp, spec, _short)
-        scratch.append(_tmp)
-        _bundle = _Planned(ArtifactType.mesh_bundle, ArtifactType.mesh_bundle.value,
-                           f"jobs/{job_id}/{_recipe.bundle}",
-                           "application/gzip", _tmp,
-                           required=is_required_class(spec.name,
-                                                      ArtifactType.mesh_bundle.value))
-
+    # THE BUNDLE IS STREAMED INTO THE STORE (RUN-7): a member that stayed in the exchange bucket is passed through as it
+    # is stored, the rest packed here on every core - one .tar.gz any gzip reader reads, not a byte of it on this disk.
+    # The same content gives the same bytes (no times, no owners in it), so a retried delivery stores the same bundle
+    # and never trips the conflict guard.
+    from meshpipeline.engines.bucket_files import BUNDLE_LEVEL, bundle_chunks
+    _entries = _bundle_entries(workspace, spec, _members, _short)
+    _bundle = _Planned(ArtifactType.mesh_bundle, ArtifactType.mesh_bundle.value,
+                       f"jobs/{job_id}/{_recipe.bundle}", "application/gzip", workspace / _recipe.bundle,
+                       required=is_required_class(spec.name, ArtifactType.mesh_bundle.value),
+                       # (the bucket is only read for a member that is there: a worker with no reader of it still delivers)
+                       chunks=lambda: bundle_chunks(_entries, _opener() if any(k for _n, _p, k in _entries) else None,
+                                                    level=BUNDLE_LEVEL))
     plan.append(_bundle)
 
     # THE REVIEW SEED (VER-17): what a second look at this mesh needs, so it works on any worker - this
@@ -573,15 +601,13 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
     # download. Optional: a seed that cannot be made never costs the user their mesh.
     from meshpipeline.application import review_seed
     from meshpipeline.artifact_keys import review_seed_key
-    _sfd, _sname = tempfile.mkstemp(prefix="review_seed_", suffix=".tgz", dir=str(workspace))
-    os.close(_sfd)
-    _seed = Path(_sname)
-    scratch.append(_seed)
-    # this delivery's own scratch files (their names are random) stay out, so a repeated delivery of
-    # the same attempt stores the same bytes and never trips the conflict guard
-    if review_seed.pack(str(job_id), workspace, _seed, skip=scratch):
-        plan.append(_Planned(ArtifactType.viewer_data, review_seed.SEED_LOGICAL_KEY,
-                             review_seed_key(str(job_id)), "application/gzip", _seed, required=False))
+    # (this delivery's own scratch files - their names are random - stay out, so a repeated delivery of the same attempt
+    # stores the same bytes and never trips the conflict guard)
+    _seed = review_seed.entries(str(job_id), workspace, skip=scratch)
+    if _seed:
+        plan.append(_Planned(ArtifactType.viewer_data, review_seed.SEED_LOGICAL_KEY, review_seed_key(str(job_id)),
+                             "application/gzip", workspace / review_seed.SEED_RECORD, required=False,
+                             chunks=lambda: bundle_chunks(_seed)))
     # THE DELIVERED MESH, FOR THE CHAT (CHAT-llm10): a few of the reviewer's own pictures of this mesh and their
     # captions, kept so the chat can see how it came out. Internal and optional, as the seed (after it: not packed).
     from meshpipeline.application import chat_views
@@ -594,6 +620,16 @@ def _orphan_descriptor(p: _Planned, stored, delivery_attempt: int) -> OrphanObje
     return OrphanObject(object_key=p.object_key, checksum=stored.checksum,
                         size_bytes=stored.size_bytes, logical_key=p.logical_key,
                         artifact_type=p.artifact_type, delivery_attempt=delivery_attempt)
+
+
+def _send_all(store, plan: list[_Planned], scratch_dir: Path) -> list[tuple[Any, str | None] | Exception | None]:
+    """Every planned artifact on its way at once: for each, what the store holds and what is wrong with it, the error
+    its upload stopped with, or None when its source is not there. The run says how many are through."""
+    def said(n: int) -> None:
+        mesh_progress.report({"key": "packing", "label": "packing", "n": n, "of": len(plan), "unit": "files"})
+    said(0)
+    return at_once(plan, lambda p: _send(store, p, scratch_dir) if _here(p) else None,
+                   holds=lambda p: stream_holds(store, p), ended=said)
 
 
 async def upload_job_artifacts(db, job_id: uuid.UUID, workspace: Path, *,
@@ -612,9 +648,12 @@ async def upload_job_artifacts(db, job_id: uuid.UUID, workspace: Path, *,
     artifact_repo = ArtifactRepository()
     scratch: list[Path] = []
     report = ArtifactDeliveryReport()
+    unread: list[tuple[_Planned, Any]] = []
 
     try:
-        plan = _build_plan(job_id, workspace, scratch, engine, report.short)
+        # (off the event loop: minutes of work on a large mesh, and the run's own lines go out meanwhile)
+        plan = await asyncio.to_thread(_build_plan, job_id, workspace, scratch, engine, report.short,
+                                       BuildMesh(number=0, job_id=str(job_id)))
         report.planned = [p.artifact_type.value for p in plan]
         report.required = [p.artifact_type.value for p in plan if p.required]
 
@@ -624,10 +663,12 @@ async def upload_job_artifacts(db, job_id: uuid.UUID, workspace: Path, *,
             raise RequiredArtifactDeliveryError(
                 f"no required deliverable was produced for job {job_id} - refusing to report success")
 
-        for p in plan:
-            # 1: local source must be a regular file (never follow a symlink out of the workspace).
-            # A streamed one (RUN-7) has none: its bytes come from the exchange bucket.
-            if p.chunks is None and not (p.local_path.is_file() and not p.local_path.is_symlink()):
+        sent = await asyncio.to_thread(_send_all, store, plan, workspace)
+        for i, p in enumerate(plan):
+            unread = [(q, got) for q, got in zip(plan[i + 1:], sent[i + 1:], strict=True) if isinstance(got, tuple)]
+            got = sent[i]
+            # 1: the source must have been there.
+            if got is None:
                 _msg = f"required source missing for {p.artifact_type.value}: {p.local_path}"
                 if p.required:
                     raise RequiredArtifactDeliveryError(_msg)
@@ -635,25 +676,20 @@ async def upload_job_artifacts(db, job_id: uuid.UUID, workspace: Path, *,
                 continue
 
             # 2: upload. A required upload failure aborts delivery (no orphan - nothing was stored).
-            try:
-                stored = (_upload_streamed(store, p, scratch_dir=workspace) if p.chunks is not None
-                          else store.upload_file(local_path=p.local_path, object_key=p.object_key,
-                                                 content_type=p.content_type))
-            except Exception as exc:  # noqa: BLE001
+            if isinstance(got, Exception):
                 logger.warning("artifact_uploader: upload failed for %s key=%s: %s",
-                               p.artifact_type.value, p.object_key, exc)
+                               p.artifact_type.value, p.object_key, got)
                 if p.required:
                     raise RequiredArtifactDeliveryError(
-                        f"required upload failed for {p.artifact_type.value}: {exc}") from exc
+                        f"required upload failed for {p.artifact_type.value}: {got}") from got
                 report.optional_failures.append(p.artifact_type.value)
                 continue
 
+            stored, _bad = got
             _orphan_of = _orphan_descriptor(p, stored, delivery_attempt)
 
             # 3: integrity - the stored bytes must match the local file (size always; checksum when
             # the store reports an md5-shaped one). A corrupt/truncated object is NOT ready.
-            _bad = (_verify_streamed(store, stored, p) if p.chunks is not None
-                    else _verify_integrity(stored, p.local_path))
             if _bad:
                 logger.warning("artifact_uploader: integrity check failed for %s key=%s: %s",
                                p.artifact_type.value, p.object_key, _bad)
@@ -706,6 +742,12 @@ async def upload_job_artifacts(db, job_id: uuid.UUID, workspace: Path, *,
             report.stored.append(_orphan_of)
             logger.info("artifact_uploader: delivered %s (%d bytes, %s) - key=%s",
                         p.artifact_type.value, stored.size_bytes, outcome.value, stored.object_key)
+    except RequiredArtifactDeliveryError as exc:
+        # The rows after the one that stopped the delivery were on their way too: what they stored has no row of this
+        # attempt. Told to the reconciler, never deleted here: a file's key is the same on every attempt, so a row an
+        # earlier delivery committed may own it (the reconciler keeps what a ready row owns and deletes the rest).
+        exc.orphans += [_orphan_descriptor(q, got[0], delivery_attempt) for q, got in unread]
+        raise
     finally:
         for _t in scratch:
             try:
@@ -755,7 +797,9 @@ class RunDelivery(NamedTuple):
 async def deliver_succeeded_run(session_factory, *, job_id: str, owner_id: str, workspace: str,
                                 engine: str, delivery_attempt: int, execution_generation: int,
                                 jlog, publish, persist_orphans,
-                                fence_commit=None) -> RunDelivery:
+                                fence_commit=None, progress=None) -> RunDelivery:
+    # `progress` (contracts/event_stream.ExecutionEventPublisher): the run's own live lines, so the page says what the
+    # delivery is doing while it does it (contracts/mesh_progress; none: it says nothing until it is done).
     # `fence_commit(db)` is the orchestrator's: awaited in the registration transaction just before
     # it commits, it holds the claim under the job row's lock or raises StaleWorkerFenced. This
     # module stays neutral about ownership (it never reads or binds it), so the check is handed in
@@ -781,14 +825,15 @@ async def deliver_succeeded_run(session_factory, *, job_id: str, owner_id: str, 
             report = None
             try:
                 async with session_factory() as adb:
-                    report = await upload_job_artifacts(
-                        adb, uuid.UUID(job_id), _Path(workspace),
-                        # the engine the EXECUTION resolved, not one guessed from the workspace:
-                        # two engines share a deliverable marker
-                        engine=engine,
-                        delivery_attempt=delivery_attempt,
-                        execution_generation=execution_generation,
-                    )
+                    with mesh_progress.relayed(progress, mesh_progress.after_mesh(workspace, "downloads"), attempt + 1):
+                        report = await upload_job_artifacts(
+                            adb, uuid.UUID(job_id), _Path(workspace),
+                            # the engine the EXECUTION resolved, not one guessed from the workspace:
+                            # two engines share a deliverable marker
+                            engine=engine,
+                            delivery_attempt=delivery_attempt,
+                            execution_generation=execution_generation,
+                        )
                     # THE REGISTRATION IS FENCED UNDER THE FINALIZE'S LOCK. The orchestrator's
                     # ownership check before delivery is read-only, so an owner's cancel that
                     # commits between that check and this commit would otherwise leave artifact

@@ -128,17 +128,25 @@ async def test_current_owner_heartbeats_stale_owner_cannot(SessionLocal):
         assert await lease.heartbeat(s, stale) is False
 
 
-# pipeline deadline anchored once, never reset on takeover
-async def test_pipeline_deadline_anchored_once_and_not_reset_on_takeover(SessionLocal):
+# a takeover starts from the beginning, so it gets its whole time: neither the lost run nor the wait for a machine counts
+async def test_a_takeover_gets_the_whole_time_and_a_restart_of_the_same_run_keeps_its_deadline(SessionLocal):
     job = await _pending_job(SessionLocal)
     past = datetime.now(UTC) - timedelta(hours=2)
     _, o1 = await _claim(SessionLocal, job, token=uuid.uuid4(), exec_id="exec-A", now=past)
     row1 = await _row(SessionLocal, job)
     deadline1 = row1.pipeline_deadline_at
     assert deadline1 is not None
-    _, o2 = await _claim(SessionLocal, job, token=uuid.uuid4(), exec_id="exec-B")   # takeover
-    row2 = await _row(SessionLocal, job)
-    assert row2.pipeline_deadline_at == deadline1                # UNCHANGED across takeover/generation
+    _, o2 = await _claim(SessionLocal, job, token=uuid.uuid4(), exec_id="exec-A")   # the same run, started again
+    assert o2.execution_generation == o1.execution_generation and o2.pipeline_deadline_at == deadline1
+    whole = deadline1 - past
+    later = past + timedelta(hours=1)
+    async with SessionLocal() as s:                               # (that worker went away an hour later)
+        (await s.get(SimulationJob, job)).lease_expires_at = later
+        await s.commit()
+    took = datetime.now(UTC)
+    _, o3 = await _claim(SessionLocal, job, token=uuid.uuid4(), exec_id="exec-B", now=took)   # takeover
+    assert o3.execution_generation == o1.execution_generation + 1
+    assert (await _row(SessionLocal, job)).pipeline_deadline_at == took + whole
 
 
 # terminal job cannot be claimed

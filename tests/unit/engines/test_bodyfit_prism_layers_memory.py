@@ -8,7 +8,9 @@ import numpy as np
 import pytest
 from tests.unit.engines.test_bodyfit_prism_layers import _box, _grid
 
+from meshpipeline.engines.bodyfit import crossings as X
 from meshpipeline.engines.bodyfit import prism_layers as PL
+from meshpipeline.engines.bodyfit.wall_net import net_of
 
 
 def _cat(*parts):
@@ -44,7 +46,7 @@ def _all_pairs_crossing(P, F):
     for x, y in ((a, b), (b, a)):
         T0 = P[F[y]]
         for e0, e1 in ((0, 1), (1, 2), (2, 0)):
-            hit |= PL._seg_hits_tri(P[F[x][:, e0]], P[F[x][:, e1]], T0[:, 0], T0[:, 1], T0[:, 2])
+            hit |= X.seg_hits_tri(P[F[x][:, e0]], P[F[x][:, e1]], T0[:, 0], T0[:, 1], T0[:, 2])
     return np.unique(np.concatenate([a[hit], b[hit]]))
 
 
@@ -67,8 +69,8 @@ def test_the_crossing_check_in_blocks_finds_what_every_pair_at_once_finds(name, 
     if name == "parallel sheets apart":
         assert len(want) == 0
     # tiny blocks: the same answer, the memory bounded by the block whatever the count of close pairs
-    real = PL._box_pairs
-    monkeypatch.setattr(PL, "_box_pairs", lambda lo, hi, block=0: real(lo, hi, 97))
+    real = X.box_pairs
+    monkeypatch.setattr(X, "box_pairs", lambda lo, hi, block=0: real(lo, hi, 97))
     assert np.array_equal(PL.crossing_triangles(P, F), want)
 
 
@@ -78,7 +80,7 @@ def test_box_pairs_cover_every_meeting_pair_once_in_any_block_size(name):
     lo, hi = P[F].min(axis=1), P[F].max(axis=1)
     got = []
     for block in (13, 1000, 10 ** 8):
-        blocks = list(PL._box_pairs(lo, hi, block))
+        blocks = list(X.box_pairs(lo, hi, block))
         ab = np.vstack([np.stack(x, 1) for x in blocks]) if blocks else np.zeros((0, 2), np.int64)
         assert (ab[:, 0] < ab[:, 1]).all()
         assert len(np.unique(ab, axis=0)) == len(ab)                 # each pair once
@@ -206,7 +208,7 @@ def _cell_angles_reference(stack):
     """The earlier cell_angles: every level's centres over the whole wall, every face measured."""
     n, T = stack.n, stack.T
     P, ids, lay = stack.points(), stack.column_ids(), stack.layered
-    t1, t2, e = PL._pairs(T)
+    t1, t2, e, _e2 = net_of(T, len(stack.V)).pairs
     both = lay[t1] & lay[t2]
     t1, t2, e = t1[both], t2[both], e[both]
     ang, who, skw = [], [], []
@@ -378,7 +380,7 @@ def _stl_header(path, n):
     path.write_bytes(b"\0" * 80 + np.array([n], dtype="<u4").tobytes())
 
 
-def test_route_p_is_skipped_in_plain_words_where_its_memory_would_not_fit(tmp_path, monkeypatch):
+def test_layers_that_would_not_fit_the_memory_stop_with_the_numbers(tmp_path, monkeypatch):
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     _stl_header(tmp_path / BM.SURFACE_STL, 1_000_000)
     spec = {"layers": 5, "estimated_cells": 4_000_000}
@@ -387,7 +389,9 @@ def test_route_p_is_skipped_in_plain_words_where_its_memory_would_not_fit(tmp_pa
     monkeypatch.setattr(BM, "tier_room", lambda spec, need=None: (6e9, {}))       # a plan whose machine has 6 GB to spare
     rec: dict = {}
     assert BM.volume(tmp_path, spec, "P", rec) == BM.FAILED
-    assert "route P is skipped" in rec["why"] and "1,000,000 wall triangles" in rec["why"]
+    assert "the 5 wall layers on this wall (1,000,000 triangles, about 9.0 million cells) need about" in rec["why"]
+    assert "the largest machine has 6.0 GB: not even one would fit" in rec["why"] and rec["spot_layers_fit"] == 0
+    assert spec["layers"] == 5                                                    # none is taken away
     assert rec["p_memory_estimate_gb"] > rec["p_memory_room_gb"]
     monkeypatch.setattr(BM, "tier_room", lambda spec, need=None: (60e9, {}))      # 60 GB: it fits
     rec = {}
@@ -398,7 +402,7 @@ def test_the_stitch_stops_in_plain_words_when_the_fill_made_more_than_fits(monke
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     monkeypatch.setattr(BM, "tier_room", lambda spec, need=None: (8e9, {}))
     rec: dict = {}
-    assert not BM._stitch_fits(40_000_000, rec, spec={}) and "route P stops here" in rec["why"]
+    assert not BM._stitch_fits(40_000_000, rec, spec={}) and "40.0 million cells; joining them into one mesh needs about" in rec["why"]
     assert BM._stitch_fits(2_000_000, {}, spec={})
 
 

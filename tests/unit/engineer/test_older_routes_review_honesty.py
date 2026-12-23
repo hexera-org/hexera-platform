@@ -67,9 +67,27 @@ def test_looked_at_and_decided_with_the_checkers_verdict_is_reviewed(tmp_path):
 
 
 @gmsh_needed
-def test_steps_used_up_before_a_decide_is_not_reviewed_and_says_the_mesher_and_why(tmp_path):
-    # THE _force_report RAIL: Opus builds, then only looks until the steps run out; the note it gets says NOT
-    # REVIEWED, and its report (which claims a review) is followed by the code's plain line
+def test_a_run_that_ends_before_a_decide_shows_opus_the_mesh_and_reviews_it(tmp_path):
+    # THE _force_report RAIL: Opus builds, then only looks at the part until the run ends. The mesh that goes out is shown to
+    # it with the note it writes its report from, and reviewed: no mesh goes out unseen (the pipeline's step 9)
+    eng = Recorded([_plan_and_build()] + [reply(("look_parts", {}))] * 3
+                   + [reply(("report", {"message": "Delivered: no inverted elements."}))])
+    s = _session(tmp_path, eng, rounds=3)
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    t = s.s["turns"][-1]
+    assert out.delivered == "b1" and t["stopped_by"] == "rounds" and s.reviewed("b1") and not t.get("unreviewed")
+    note = next(m["content"] for m in eng.requests[-1][0] if m.get("role") == "user"
+                and "This run ends here" in str(m.get("content")))
+    assert [p["type"] for p in note] == ["text", "image_url"] and "say what is wrong there" in note[0]["text"]
+    res, led = _files_say(tmp_path, s, out)
+    assert res["reviewed"] is True and led["reviewed"] is True
+
+
+@gmsh_needed
+def test_a_run_that_ends_with_no_picture_to_show_says_the_mesh_was_not_reviewed(tmp_path, monkeypatch):
+    def broken(*a, **k):
+        raise RuntimeError("no display")
+    monkeypatch.setattr(S, "drawn", broken)
     eng = Recorded([_plan_and_build()] + [reply(("look_parts", {}))] * 3
                    + [reply(("report", {"message": "Delivered and reviewed: no inverted elements."}))])
     s = _session(tmp_path, eng, rounds=3)
@@ -77,11 +95,10 @@ def test_steps_used_up_before_a_decide_is_not_reviewed_and_says_the_mesher_and_w
     t = s.s["turns"][-1]
     assert out.delivered == "b1" and t["stopped_by"] == "rounds" and not s.reviewed("b1")
     note = next(m["content"] for m in eng.requests[-1][0] if m.get("role") == "user"
-                and "used its steps" in str(m.get("content")))
+                and "This run ends here" in str(m.get("content")))
     assert "NOT REVIEWED" in note and "the best mesh so far" in note
     said = " ".join(out.messages)
-    assert "This mesh was not reviewed: the run used up its steps before Opus finished reviewing it" in said
-    assert "built as a tetrahedral or shell mesh" in said and "picked by the code" in said
+    assert f"This mesh was not reviewed: {S.NOT_LOOKED}" in said and "built as a tetrahedral mesh: the best one this run had when it ended." in said
     assert t["unreviewed"]["build"] == "b1"
     res, led = _files_say(tmp_path, s, out)
     assert res["reviewed"] is False and res["check"]["outcome"] == "note" and led["reviewed"] is False
@@ -90,29 +107,62 @@ def test_steps_used_up_before_a_decide_is_not_reviewed_and_says_the_mesher_and_w
 
 @gmsh_needed
 def test_opus_unreachable_after_a_build_delivers_it_not_reviewed(tmp_path):
-    # THE _fallback_end RAIL: a valid build, then Opus cannot be reached for the decide nor for the ending
+    # THE _fallback_end RAIL: a valid build, then the service takes no request any more, not for the ending either (one that is
+    # only out of reach is waited for: test_run_ends)
     s = _session(tmp_path, Recorded([_plan_and_build()]))
     out = asyncio.run(s.turn("blocks about 6 mm"))
     t = s.s["turns"][-1]
     assert out.delivered == "b1" and t["ending_by"] == "code" and not s.reviewed("b1")
     said = " ".join(out.messages)
     # (the mesh by the user's own number, the mesher by the product's name for it: no build id, no tool name)
-    assert "This mesh was not reviewed: Opus could not be reached to review it. It is mesh 1, built as a tetrahedral " \
-        "or shell mesh" in said and "b1" not in said
+    assert "This mesh was not reviewed: the service did not take the request, so Opus could not finish reviewing it. " \
+        "It is mesh 1, built as a tetrahedral mesh: the best one this run had when it ended." in said and "b1" not in said
 
 
 @gmsh_needed
-def test_a_decide_with_no_look_is_refused_once_then_goes_out_not_reviewed(tmp_path):
+def test_no_mesh_is_delivered_before_opus_has_looked_at_it_however_often_it_asks(tmp_path):
+    # THE PIPELINE'S STEP 9 (Areen, 22 Dec): it was asked for once, and a second decide went out unseen
     from tests.unit.engineer.recorded import decide
-    eng = Recorded([_plan_and_build(), reply(decide()), reply(decide()),
+    eng = Recorded([_plan_and_build(), *[reply(decide())] * 4,
+                    reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),
                     reply(("report", {"message": "Delivered: no inverted elements."}))])
     s = _session(tmp_path, eng)
     out = asyncio.run(s.turn("blocks about 6 mm"))
+    *refused, last = _results(eng, "decide")[-5:]
+    assert len(refused) == 4 and all("look at b1 first" in r["refused"] for r in refused)
+    assert last["reviewed"] is True and out.delivered == "b1" and s.reviewed("b1")
+    assert "not reviewed" not in " ".join(out.messages)
+
+
+@gmsh_needed
+def test_a_mesh_no_picture_can_be_drawn_of_goes_out_with_that_said(tmp_path, monkeypatch):
+    from tests.unit.engineer.recorded import decide
+
+    def broken(*a, **k):
+        raise RuntimeError("no display")
+    monkeypatch.setattr(S, "drawn", broken)
+    eng = Recorded([_plan_and_build(), reply(decide()), reply(("look_views", {"build": "b1", "show": ["iso"]})), reply(decide()),
+                    reply(("report", {"message": "Delivered: no inverted elements."}))])
+    s = _session(tmp_path, eng)
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    look = _results(eng, "look_views")[-1]
+    assert "no picture of b1 can be drawn (no display)" in look["refused"]
     first, second = _results(eng, "decide")[-2:]
-    assert "look at b1 first" in first["refused"] and "NOT reviewed" in first["refused"]
+    assert "look at b1 first" in first["refused"]
     assert second["reviewed"] is False and second["not_reviewed_because"] == S.NOT_LOOKED
-    said = " ".join(out.messages)
-    assert f"This mesh was not reviewed: {S.NOT_LOOKED}" in said and "the mesh Opus decided to deliver" in said
+    assert out.delivered == "b1" and f"This mesh was not reviewed: {S.NOT_LOOKED}" in " ".join(out.messages)
+
+
+@gmsh_needed
+def test_views_that_cannot_be_drawn_show_the_whole_mesh_instead(tmp_path, monkeypatch):
+    real = S.EngineerSession._draw_views
+    monkeypatch.setattr(S.EngineerSession, "_draw_views", lambda self, bid, show, tag: real(self, bid, show, tag)
+                        if show[-1:] == ["iso"] else (_ for _ in ()).throw(ValueError("a face with no triangles")))
+    eng = Recorded([_plan_and_build(), reply(("look_views", {"build": "b1", "show": ["F1"]}))], when_empty=reply())
+    s = _session(tmp_path, eng)
+    asyncio.run(s.turn("blocks about 6 mm"))
+    look = _results(eng, "look_views")[-1]
+    assert look["views"] and look["views_asked_not_drawn"] == "a face with no triangles" and "b1" in s.t["looked"]
 
 
 @gmsh_needed
@@ -176,7 +226,7 @@ def test_opus_names_the_build_it_delivers(tmp_path):
         reply(("report", {"message": "Delivered: no inverted elements."}))])
     s = _session(tmp_path, eng)
     out = asyncio.run(s.turn("blocks about 6 mm"))
-    assert out.delivered == "b1" and s.s["builds"]["b1"]["chosen_by"] == "engineer" and s.reviewed("b1")
+    assert out.delivered == "b1" and s.t["decided"] == "b1" and s.reviewed("b1")
     got = _results(eng, "decide")[-1]
     assert [b["build"] for b in got["builds_this_turn"]] == ["b1", "b2"]
 
@@ -214,15 +264,11 @@ def test_a_card_claim_is_sent_back_and_never_cut(tmp_path):
 
 
 @gmsh_needed
-def test_a_reply_out_of_number_refusals_is_rewritten_by_opus_from_the_facts_before_any_canned_line(tmp_path):
-    # THE STAGE BEFORE THE PLAN STEP: a talk turn. Opus's reply quotes a number nobody measured three times; it is
-    # then asked once more from the facts, and its answer goes out - not the canned record line
-    bad = reply(("reply", {"message": "Use 1.75 mm everywhere."}))
-    good = reply(("reply", {"message": "I'd keep the sizes you have; tell me what to change and I'll measure it."}))
-    s = _session(tmp_path, Recorded([bad, bad, bad, good]))
+def test_a_reply_is_asked_about_once_and_the_answer_to_that_goes_out(tmp_path):
+    good = "I'd keep the sizes you have; tell me what to change and I'll measure it."
+    s = _session(tmp_path, Recorded([reply(("reply", {"message": "Use 1.75 mm everywhere."})), reply(("reply", {"message": good}))]))
     out = asyncio.run(s.talk("what size would you use?"))
-    assert out.messages == ["I'd keep the sizes you have; tell me what to change and I'll measure it."]
-    assert s.s["turns"][-1]["unchecked_numbers"][-1]["sent"] == out.messages[0]
+    assert out.messages == [good] and "unchecked_numbers" not in s.s["turns"][-1]
 
 
 def test_a_salvaged_turn_is_not_reviewed(tmp_path):
@@ -238,35 +284,25 @@ def test_a_salvaged_turn_is_not_reviewed(tmp_path):
 
 
 @gmsh_needed
-def test_steps_used_up_with_nothing_built_delivers_the_safety_mesh_labelled_not_reviewed(tmp_path):
-    # THE _force_report RAIL OVER NO MESH (re-audit tests, 20 Dec: _safety_build reached from _force_report): the
-    # plain mesh is built there, and it goes out said and recorded as not reviewed
+def test_steps_used_up_with_no_mesh_reports_what_stopped_and_delivers_nothing(tmp_path):
+    # THE _force_report RAIL OVER NO MESH (22 Dec): nothing is built in Opus's place; Opus writes what stopped, and where
     from tests.unit.engineer import synthetic_parts as SP
     from tests.unit.engineer.recorded import checker_passes
     from tests.unit.engineer.test_older_routes_safety_mesh import _NothingPlannedBuilds
 
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
     route = _NothingPlannedBuilds(GmshFea(SP.two_blocks(tmp_path)))
-    # (Opus's plan carries a shape command the plain mesh leaves out: a safety mesh with the very settings that just
-    # failed is never run - engineer/session._failed_before)
-    plan = _plan_and_build()
-    plan = reply(("set_elements", {"kind": "tetrahedra", "order": 1}),
-                 *[(c.name, json.loads(c.arguments)) for c in plan.tool_calls])
-    eng = Recorded([plan] + [reply(("look_parts", {}))] * 3
+    eng = Recorded([_plan_and_build()] + [reply(("look_parts", {}))] * 3
                    + [reply(("report", {"message": "Nothing I planned built."}))])
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={"gmsh": route}, engineer=eng,
                           checker=checker_passes(), caps=S.Caps(rounds=3))
     out = asyncio.run(s.turn("blocks about 6 mm"))
     t = s.s["turns"][-1]
-    assert out.delivered == "b2" and s.s["builds"]["b2"]["safety"] and not s.reviewed("b2")
+    assert [b for b, _c in route.got] == ["b1"] and not out.delivered and not out.mesh_path and "unreviewed" not in t
     note = next(m["content"] for m in eng.requests[-1][0] if m.get("role") == "user"
-                and "used its steps" in str(m.get("content")))
-    assert "plain safety mesh b2" in note and "NOT REVIEWED" in note
-    said = " ".join(out.messages)
-    assert "plain mesh of the whole part and it was not reviewed" in said \
-        and "it was meshed as a tetrahedral or shell mesh" in said
-    assert "the run used up its steps before Opus finished reviewing it" in said
-    assert t["unreviewed"]["build"] == "b2"
+                and "This run ends here" in str(m.get("content")))
+    assert "why no closer mesh could be made" in note and "the volume could not be meshed" in note
+    assert "Nothing I planned built." in " ".join(out.messages)
 
 
 def test_a_study_workers_not_reviewed_line_survives_the_cell_cap():
@@ -284,7 +320,7 @@ def test_a_study_workers_not_reviewed_line_survives_the_cell_cap():
 def test_plain_text_delivered_after_the_nudges_run_out_is_held_to_the_reports_checks(tmp_path):
     """clean-out re-audit 8, end_to_end R6: Opus must report and answers in plain text past its nudges. That text is
     the delivery only if it passes the report's own checks; an internal build id (or a number not in the record) is
-    never sent - Opus's ending from the facts goes instead."""
+    told to Opus, and what it then writes goes."""
     from tests.unit.engineer.recorded import decide
     raw = "Done: b1 is delivered with 98765 elements."
     eng = Recorded([_plan_and_build(), reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),

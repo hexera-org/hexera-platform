@@ -89,7 +89,7 @@ def test_engine_resolution_runs_on_real_code_without_crashing(monkeypatch):
 
 
 def test_a_stalled_review_of_a_mesh_the_gates_passed_ends_the_run(monkeypatch):
-    # The REAL compiled graph with every node stubbed: the Windsor run's shape (job 53bbce4b) - a
+    # The REAL compiled graph with every node stubbed: the Windsor run's shape - a
     # validated mesh whose first review stalls. The review only adds notes and the measured limits
     # decide (VER-5): the run ends at once, never in the failure sink and never on a review rerun.
     # Terminal assembly delivers it with the review marked as not concluded.

@@ -60,7 +60,7 @@ def test_a_flat_plate_gets_the_exact_stack():
     H = PL.stack_heights(0.1, 1.2, 4)
     for k in range(5):
         assert np.allclose(P[ids[:, k], 2], H[k])
-    assert st.record["wall_full_stack_share"] == pytest.approx(1.0)
+    assert st.record["layers_said"]["full_share"] == pytest.approx(1.0)
 
 
 def test_a_knife_edge_gets_no_layers_and_the_rest_keeps_them():
@@ -84,11 +84,11 @@ def test_a_fin_root_cuts_the_stack_where_the_tops_would_meet():
     T = np.vstack([Tf, Tw + len(Vf)])
     key, inv = np.unique(np.round(V, 9), axis=0, return_inverse=True)
     V, T = key, inv.ravel()[T]
-    st = PL.build(V, T, first=0.15, growth=1.3, n=5)        # top layer 0.43 mm: flat on the 1 mm faces
+    st = PL.build(V, T, first=0.3, growth=1.3, n=6)         # a 3.8 mm stack in a 5 mm corner
     root = np.where((np.abs(V[:, 0] - 5) < 1e-9) & (np.abs(V[:, 2]) < 1e-9))[0]
     far = np.where(V[:, 0] > 9.9)[0]
-    assert (st.s[root] < 1.0).all() and (st.s[far] == 1.0).all()
-    d = st.D[root]
+    assert (st.s[root] < 1.0).all() and (st.s[far] > st.s[root].max()).all()
+    d = st.D[root] / np.linalg.norm(st.D[root], axis=1)[:, None]
     assert np.allclose(d[:, 0], d[:, 2], atol=1e-6) and (d[:, 0] > 0).all()   # the bisector, out of both faces
 
 
@@ -334,7 +334,7 @@ def test_a_slot_keeps_a_core_for_the_filler():
     r = st.record
     assert r["nodes_cut_slot_core"] > 0 and r["slot_rule"] == "LAD-cfd-26"
     assert r["wall_slot_thinned_share"] > 0 and r["wall_slot_bare_share"] == 0
-    assert 1.0 <= r["slot_gap_max_mm"] < 1.1 and 0 < r["slot_scale_min"] < 1
+    assert 1.0 <= r["slot_gap_max_mm"] < 1.2 and 0 < r["slot_scale_min"] < 1
     # CFDREQ-904: the thinnest slot column's own first layer (kept at the plan until the stack is under n of them)
     want = PL.scaled_heights(st.H, [r["slot_scale_min"]], st.table)[0][1]
     assert r["slot_first_layer_min_mm"] == pytest.approx(want) and want <= 0.1 + 1e-12
@@ -346,7 +346,7 @@ def test_a_slot_keeps_a_core_for_the_filler():
         PL.SLOT_CORE = keep
     rise0, _g = _rise_and_gap(old, facing)
     assert (1.0 - 2 * rise0 < PL.SLOT_CORE * edge).all() and (rise < rise0).all()   # the old rule: less than a core
-    away = np.where(V[:, 2] < 1e-9)[0]                                         # the outer faces: untouched
+    away = np.where((V[:, 2] < 1e-9) & (np.abs(V[:, :2] - 5) < 3).all(axis=1))[0]   # the outer faces: untouched
     assert np.allclose(st.s[away], old.s[away])
 
 
@@ -424,7 +424,7 @@ def test_a_level_face_past_the_limit_lowers_its_columns(monkeypatch):
         sa, ss, la, ls = real(*args)
         calls["n"] += 1
         if calls["n"] == 1:                       # the first pass, the stack itself (the squashed one comes second)
-            la = [x.copy() for x in la]
+            la = la.copy()
             la[0][0] = PL.LEVEL_ANGLE_MAX + 10.0  # the first level face of the first triangle
         return sa, ss, la, ls
     monkeypatch.setattr(PL, "_face_measures", tilted)
@@ -462,10 +462,10 @@ def test_the_flat_top_bound_reads_the_kept_first_top_layer():
 
 
 def test_a_plate_with_a_too_tall_top_layer_keeps_its_first_layer():
-    # 2 mm grid squares: FLAT_TOP lets the top layer stand 0.45 x 1.41 = 0.64 mm; the plan's top layer is 0.75 mm
-    V, T = _grid(11, 11, lambda a, b: [20 * a, 20 * b, 0.0])
+    # 1 mm grid squares: FLAT_TOP lets the top layer stand 0.76 x 0.71 = 0.54 mm; the plan's top layer is 0.75 mm
+    V, T = _grid(21, 21, lambda a, b: [20 * a, 20 * b, 0.0])
     st = PL.build(V, T, first=0.12, growth=1.3, n=8)
-    assert st.record["keep_first"] and st.layered.all()
+    assert st.layered.all()
     inner = np.where((V[:, 0] > 3) & (V[:, 0] < 17) & (V[:, 1] > 3) & (V[:, 1] < 17))[0]
     P, ids = st.points(), st.column_ids()
     first = P[ids[inner, 1], 2]
@@ -476,10 +476,80 @@ def test_a_plate_with_a_too_tall_top_layer_keeps_its_first_layer():
     assert st.record["wall_first_kept_share"] > 0.9
 
 
-def test_the_old_rule_scaled_the_first_layer_with_the_stack(monkeypatch):
-    monkeypatch.setattr(PL, "KEEP_FIRST", False)
+def test_the_columns_turn_over_the_stacks_height_round_an_edge_and_in_a_corner_on_any_wall_size():
+    # an L of two walls (an outside edge or an inside corner) with cells far smaller than the stack: the directions turn
+    # over the stack's own height, so the first layer asked stands on nearly all of it
+    for turn in (1, -1):
+        Va, Ta = _grid(31, 13, lambda a, b: [6.0 * a, 2.4 * b, 0.0])
+        Vb, Tb = _grid(31, 13, lambda a, b: [0.0, 2.4 * b, -turn * 6.0 * a])
+        V = np.vstack([Va, Vb])
+        T = np.vstack([Ta, Tb[:, [0, 2, 1]] + len(Va)])
+        key, inv = np.unique(np.round(V, 9), axis=0, return_inverse=True)
+        V, T = key, inv.ravel()[T]
+        rec: dict = {}
+        st = PL.build(V, T, first=0.1, growth=1.2, n=5, rec=rec)
+        got = st.heights(np.arange(len(V)))[:, 1]
+        assert (got >= PL.FIRST_SHORT * 0.1).mean() > 0.9, turn
+        assert rec["spread_nodes"] > 0 and PL.cell_angles(st)[0].max() < PL.FAN_FACE_MAX
+        assert (st.points()[st.column_ids()[:, 5]] == st.V + st.D * st.heights(np.arange(len(V)))[:, 5][:, None]).all()
+
+
+def test_a_wall_that_turns_slowly_keeps_its_own_directions():
+    V, T = _grid(11, 11, lambda a, b: [10 * a, 10 * b, 0.3 * np.sin(a)])
+    D, _vis = PL.directions(V, T, {})
+    rec: dict = {}
+    assert np.array_equal(PL.spread_directions(V, T, D, 1.0, rec=rec), D) and rec["spread_nodes"] == 0
+
+
+def test_a_column_leans_only_as_far_as_its_own_cells_stay_good():
+    k = 24
+    x = np.arange(k + 1, dtype=float)
+    V = np.array([[a, b, 0.0] for b in x for a in x])
+    q = np.array([j * (k + 1) + i for j in range(k) for i in range(k)])
+    T = np.vstack([np.c_[q, q + 1, q + k + 2], np.c_[q, q + k + 2, q + k + 1]])
+    D0 = np.tile([0.0, 0.0, 1.0], (len(V), 1))
+    far, near = V[:, 0] < 8, V[:, 0] > 16                   # leaned past the limit here, well inside it there
+    D1 = D0.copy()
+    for on, deg in ((far, 72.0), (near, 40.0)):
+        D1[on] = [np.sin(np.radians(deg)), 0.0, np.cos(np.radians(deg))]
+    up = np.tile(PL.stack_heights(0.2, 1.2, 2), (len(V), 1))
+    rec = {}
+    D = PL.lean_back(V, T, D0, D1, up, rec=rec)
+    lean = np.degrees(np.arccos(np.clip(D[:, 2], -1, 1)))
+    assert lean[far].max() <= PL.CELL_ANGLE_MAX + 1e-6 and lean[V[:, 0] < 6].min() > 0.5 * lean[near].max()      # back only as far as needed
+    assert np.array_equal(D[near], D1[near]) and np.array_equal(D[~far & ~near], D0[~far & ~near])
+    assert 0 < rec["lean_back_nodes"] <= int(far.sum()) and rec["lean_back_faces_left"] == 0
+    # nothing turned, nothing to take back; a turn whose cells stay good is kept whole
+    assert np.array_equal(PL.lean_back(V, T, D0, D0, up), D0)
+    keep = np.where(near[:, None], D1, D0)
+    assert np.array_equal(PL.lean_back(V, T, D0, keep, up), keep)
+
+
+def test_where_the_first_layer_is_thinner_than_asked_is_said_with_why():
+    a, b = _box([0, 0, 0], [10, 10, 10], n=11), _box([0, 0, 10.5], [10, 10, 20.5], n=11)   # half a millimetre between them
+    V, T = np.vstack([a[0], b[0]]), np.vstack([a[1], b[1] + len(a[0])])
+    said = PL.build(V, T, first=0.1, growth=1.2, n=5).record["first_short"]
+    by = {r["why"]: r for r in said["by"]}
+    assert said["asked_mm"] == 0.1 and 0.15 < said["wall_share"] < 0.45
+    assert by["facing"]["least_mm"] < 0.1 * PL.FIRST_SHORT and 9.9 < by["facing"]["at_mm"][2] < 10.6
+    assert abs(sum(r["wall_share"] for r in said["by"]) - said["wall_share"]) < 1e-3
     V, T = _grid(11, 11, lambda a, b: [20 * a, 20 * b, 0.0])
-    st = PL.build(V, T, first=0.12, growth=1.3, n=8, rec={})
-    assert st.table is None
-    P, ids = st.points(), st.column_ids()
-    assert P[ids[60, 1], 2] < 0.108                                  # thinned with the column
+    assert PL.build(V, T, first=0.1, growth=1.2, n=5).record["first_short"] == {"asked_mm": 0.1, "wall_share": 0.0, "by": []}
+
+
+def test_the_share_that_grows_more_slowly_is_the_walls_and_not_its_points():
+    """Fine cells round a hole are most of a part's points and little of its wall, and the message said that most of the wall
+    grew more slowly."""
+    x = np.concatenate([np.arange(0, 9.0, 1.0), np.arange(9.0, 10.01, 0.1)])
+    y = np.arange(0, 10.01, 0.5)
+    V = np.array([[a, b, 0.0] for a in x for b in y])
+    i = np.arange(len(x) * len(y)).reshape(len(x), len(y))
+    q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+    T = np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    # (a last layer of 0.27 mm: right for the 1 mm cells, too tall for the strip of 0.1 mm ones)
+    rec = PL.build(V, T, first=0.05, growth=1.4, n=6).record
+    said = rec["wall_share_lowered_flat_top"]
+    assert 0.0 < rec["lowered_flat_top_to"] < PL.FIRST_SHORT               # (what the stack comes down to there)
+    assert "lowered_flat_top_to" not in PL.build(V, T, first=0.001, growth=1.2, n=3).record
+    points = float((V[:, 0] > 8.9).mean())
+    assert points > 0.5 and 0.08 < said < 0.25

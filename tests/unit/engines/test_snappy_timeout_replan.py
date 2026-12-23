@@ -1,6 +1,6 @@
 # Responsibility: Verify a mesh run that ran out of time is reported as a timeout, and that a snappy pass its guard clock stops is a guard trip - never a coarser re-plan.
 # Boundaries: the Cloud Run exchange's deadline, the snappy judge, the planner's coarsening and both snappy drivers' pass loops; the native toolchain is stubbed at the engine seam.
-"""Job 470c3eb9 (shell-and-tube exchanger, internal snappy): pass 1 dispatched snappyHexMesh to
+"""A job (shell-and-tube exchanger, internal snappy): pass 1 dispatched snappyHexMesh to
 Cloud Run and no result came back in 50 minutes. The worker reported exit -3, "INFRASTRUCTURE
 failure - the mesh run never started", the judge told the planner to resubmit the plan
 unchanged, and pass 2 rebuilt the identical case for another 50 minutes. A dispatched run that

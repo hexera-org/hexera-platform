@@ -4,36 +4,37 @@
 from __future__ import annotations
 
 import gzip
-import json
-import struct
 from typing import Any
 
 import numpy as np
 
-from meshpipeline.engines.fea_section import MAGIC
+from meshpipeline.engines.fea_section import FACES
+from meshpipeline.render import mesh_wire as MW
 
 
 def unpack(blob: bytes) -> dict[str, Any]:
-    """The file read back: {"points", "tets", "nbr", "values": {key: array}, "patches"} (tests, the AI's pictures)."""
-    raw = gzip.decompress(blob)
-    if raw[:4] != MAGIC:
-        raise ValueError("not a section file")
-    (hl,) = struct.unpack("<I", raw[4:8])
-    head = json.loads(raw[8:8 + hl].decode("utf-8"))
-    at = 8 + hl
-    P, T = int(head["n_points"]), int(head["n_tets"])
+    """The file read back: {"points", "tets", "nbr", "values": {key: array}, "patches"}."""
+    head, got = MW.read(gzip.decompress(blob))
+    tets = np.frombuffer(got[("tets",)], "<u4").reshape(-1, 4)
+    return {"points": np.frombuffer(got[("points",)], "<f4").reshape(-1, 3), "tets": tets,
+            "nbr": across(tets, np.frombuffer(got[("skin",)], "<i4")), "patches": head["patches"], "header": head,
+            "values": {k: np.frombuffer(got[("values", k)], "<f4") for k in head["metrics"]}}
 
-    def take(dtype: str, count: int) -> np.ndarray:
-        nonlocal at
-        a = np.frombuffer(raw, dtype=dtype, count=count, offset=at)
-        at += a.nbytes
-        return a
-    pts = take("<f4", P * 3).reshape(P, 3)
-    tet = take("<u4", T * 4).reshape(T, 4)
-    nbr = take("<i4", T * 4).reshape(T, 4)
-    values = {k: take("<f4", T) for k in head.get("metrics") or []}
-    return {"points": pts, "tets": tet, "nbr": nbr, "values": values, "patches": list(head.get("patches") or []),
-            "header": head}
+
+def across(tets: np.ndarray, skin: np.ndarray) -> np.ndarray:
+    """(T, 4): the element across each face, or on the skin -2 - its drawn patch (-1: none) - what the page works out."""
+    waiting: dict[tuple, int] = {}
+    nbr = np.full(tets.size, -1, dtype=np.int64)
+    for i, face in enumerate(np.sort(tets[:, FACES].reshape(-1, 3), axis=1).tolist()):
+        j = waiting.pop(tuple(face), None)
+        if j is None:
+            waiting[tuple(face)] = i
+        else:
+            nbr[i], nbr[j] = j // 4, i // 4
+    alone = np.flatnonzero(nbr < 0)
+    assert len(alone) == len(skin)
+    nbr[alone] = np.where(skin < 0, -1, -2 - skin)
+    return nbr.reshape(-1, 4)
 
 
 def crinkle(points: np.ndarray, tets: np.ndarray, nbr: np.ndarray, axis: int, at: float, *,

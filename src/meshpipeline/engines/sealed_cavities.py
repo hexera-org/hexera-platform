@@ -87,7 +87,7 @@ def read_cavities(tris, *, cell_m: float, gap_cells: float = SEAL_GAP_CELLS,
     any slit at least a cell across - the feature-edge refinement at the slit's own edges makes
     one - then meshes the whole inside. The wall, thinner than a cell, is then wetted on both
     sides: it cannot be castellated, it snaps to whichever skin is nearer, and prism layers
-    collapse on most of the body (job 9548829e: a 128 mm car shell with 0.29 mm walls and
+    collapse on most of the body (a 128 mm car shell with 0.29 mm walls and
     0.4-0.8 mm panel gaps, 17-18 % layer coverage over three passes).
 
     How: the triangles are rasterised into voxels of half the wall cell; the wall voxels are

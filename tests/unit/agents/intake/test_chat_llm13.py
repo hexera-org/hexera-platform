@@ -50,14 +50,8 @@ VIEWER = {"engine": "gmsh", "surface": {"kind": "stl", "mesh_units": "m", "place
 #: (pipeline/geometry_state.geometry_ref), on a part whose stage settled a shell (the fixture below) - the real ownership
 #: check (engineer_chat.owns) gives these turns to the older intake. On an FEA solid every after-delivery message is
 #: Opus's turn (test_older_routes_sendback_opus.py), never this intake's.
-UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.step",
-          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.step", "suffix_hint": ".step"}
-
-
-@pytest.fixture(autouse=True)
-def _stage_settled_a_shell(monkeypatch):
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.ecxml",
+          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.ecxml", "suffix_hint": ".ecxml"}
 
 
 def _reader(viewer):
@@ -102,7 +96,7 @@ def test_with_no_pick_the_thinnest_walls_and_worst_faces_are_there_place_by_plac
     first = seen["thinnest_walls"][0]
     assert (first["through_wall"], first["face"], first["at_mm"]) == (0.82, "Face_1", [-6.8, 26.3, 13.3])
     assert seen["thinnest_walls"][1]["through_wall"] == 0.86 and seen["thinnest_walls"][1]["at_mm"] == [1.0, 2.0, 3.0]
-    # the result's whole-mesh figure carries its place in the same row, the face named (dev, 61b1cb74)
+    # the result's whole-mesh figure carries its place in the same row, the face named (dev)
     assert seen["through_wall_whole_mesh"] == {"min": 0.86, "needed": 2, "walls": 98, "where": "a thin spot on Face_2",
                                                "face": "Face_2", "wall_mm": 1.6, "size_mm": 1.86,
                                                "at_mm": [1.0, 2.0, 3.0]}
@@ -171,7 +165,6 @@ def plan_question(monkeypatch):
     """The plan step's reply with the stores stubbed: the card holds ROW, the check kept PLAN. The plan-step writer is the
     kept routes' (an FEA solid is Opus's part): the session is a real kept part (re-audit 8 tests ROUTE 9) - a shell +
     solid model on its upload, Opus's set_route opus_meshes false and the stage's settled shell + solid, checked kept."""
-    KP.settle_a_shell(monkeypatch, "mixed")
     from meshpipeline.agents.intake import plan_talk as PT
     from meshpipeline.application import fea_check
     monkeypatch.setattr(RW, "part_facts", lambda _sid: {"body_count": 1})

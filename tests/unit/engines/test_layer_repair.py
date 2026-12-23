@@ -5,10 +5,13 @@
 # response is measured in the lab (production image), not here.
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from meshpipeline.engines import fatal_places as WHERE
 from meshpipeline.engines.snappy import snappy_runner as R
+from meshpipeline.sandbox.safe_exec import StalledExpired
 
 # base_cell 1/24, level 2 -> intended wall cell 1/96 ~ 0.0104 m
 REC = {"base_cell": 1.0 / 24, "surface_level": (2, 2), "afford_level": 3,
@@ -95,7 +98,7 @@ def test_obj_face_centres_reads_writemeshobj_output():
     assert WHERE._obj_face_centres("") == []
 
 
-def test_fatal_points_turns_checkmesh_sets_into_spots(tmp_path, monkeypatch):
+def test_checkmeshs_sets_are_turned_into_places(tmp_path, monkeypatch):
     sets = tmp_path / "constant" / "polyMesh" / "sets"
     sets.mkdir(parents=True)
     (sets / "wrongOrientedFaces").write_text("1\n(\n7\n)\n")
@@ -107,25 +110,82 @@ def test_fatal_points_turns_checkmesh_sets_into_spots(tmp_path, monkeypatch):
             "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4 1\n")
 
     monkeypatch.setattr(WHERE, "run_guarded", fake_run)
-    pts = WHERE.fatal_points(tmp_path)
-    assert pts == [[0.5, 0.5, 0.0]]
-    assert len(calls) == 1 and "writeMeshObj -constant -faceSet wrongOrientedFaces" in calls[0]
+    turned = [("faceSet", "wrongOrientedFaces")]
+    assert WHERE.places_of(tmp_path, turned) == ([[0.5, 0.5, 0.0]], "")
+    assert len(calls) == 1 and "writeMeshObj -constant -faceSet " in calls[0]
     assert not list(tmp_path.glob("*.obj")), "the tool's output is cleaned up"
+    assert [p.name for p in sets.iterdir()] == ["wrongOrientedFaces"], "and so is the set it was asked with"
     # no set written -> nothing located, nothing run
     (sets / "wrongOrientedFaces").unlink()
-    assert WHERE.fatal_points(tmp_path) == [] and len(calls) == 1
+    assert WHERE.places_of(tmp_path, turned) == ([], "") and len(calls) == 1
 
 
-def test_fatal_points_are_capped_to_a_sample(tmp_path, monkeypatch):
+def test_every_fatal_place_is_given(tmp_path, monkeypatch):
     sets = tmp_path / "constant" / "polyMesh" / "sets"
     sets.mkdir(parents=True)
-    (sets / "zeroVolumeCells").write_text("x")
+    (sets / "zeroVolumeCells").write_text("5000\n(\n" + "\n".join(map(str, range(5000))) + "\n)\n")
+    (sets / "zeroAreaFaces").write_text("2(7 8)")
+    asked = []
 
     def fake_run(cmd, cwd, **kw):
-        (tmp_path / "cells.obj").write_text("".join(f"v {i} 0 0\n" for i in range(50)))
+        labels = WHERE.labels_of(sets / cmd[-1].split()[-1])
+        asked.append((cmd[-1].split()[-2], len(labels)))
+        (tmp_path / "places.obj").write_text("".join(f"v {i} {len(asked)} 0\n" for i in labels))
 
     monkeypatch.setattr(WHERE, "run_guarded", fake_run)
-    assert len(WHERE.fatal_points(tmp_path, limit=10)) == 10
+    assert len(WHERE.places_of(tmp_path, list(WHERE.LOCATED.values()))[0]) == 5002
+    assert sorted(asked) == [("-cellSet", 5000), ("-faceSet", 2)]
+    q = {"fatal": ["negative-volume cells", "zero-area faces", "unused points"]}
+    WHERE.tell(q, tmp_path)
+    assert q["fatal_counts"] == {"negative-volume cells": 5000, "zero-area faces": 2} and q["fatal_count"] == 5002
+    assert len(q["fatal_points"]) == 5002 and q["fatal_unplaced"] == {"unused points": WHERE.NOT_WRITTEN}
+    assert WHERE.unplaced_words(q) == "the mesh also has unused points with no place known: checkMesh wrote no list of them"
+
+
+@pytest.mark.parametrize("ends, why", [
+    (SimpleNamespace(returncode=-11, stdout="Reading mesh\n", stderr=""), "it was killed (SIGSEGV); the last it wrote: Reading mesh"),
+    (SimpleNamespace(returncode=0, stdout="", stderr=""), "it ended with exit code 0; it wrote nothing"),
+    (StalledExpired(["writeMeshObj"], None, silence_s=900.0, ran_s=1000.0), "it gave no sign of life for 15 min, so it was stopped")])
+def test_a_place_that_could_not_be_worked_out_is_told_with_its_fault_and_why(tmp_path, monkeypatch, ends, why):
+    sets = tmp_path / "constant" / "polyMesh" / "sets"
+    sets.mkdir(parents=True)
+    (sets / "nonClosedCells").write_text("3(1 2 3)")
+    (sets / "wrongOrientedFaces").write_text("no list here")
+
+    def fake_run(cmd, cwd, **kw):
+        if isinstance(ends, Exception):
+            raise ends
+        return ends
+
+    monkeypatch.setattr(WHERE, "run_guarded", fake_run)
+    q = {"fatal": ["open cells", "incorrectly oriented faces"]}
+    WHERE.tell(q, tmp_path)                                    # (never an exception: the check's verdict stands)
+    assert "fatal_points" not in q and q["fatal_count"] == 3, "how many there are is known all the same"
+    told = WHERE.unplaced_words(q)
+    assert "the mesh also has 3 open cells with no place known" in told and f"writeMeshObj did not finish: {why}" in told
+    assert "incorrectly oriented faces with no place known: checkMesh's list of them could not be read" in told
+    assert why in WHERE.places_of(tmp_path, [("cellSet", "nonClosedCells")])[1]
+
+
+def test_a_face_wrong_in_two_ways_is_one_face(tmp_path, monkeypatch):
+    sets = tmp_path / "constant" / "polyMesh" / "sets"
+    sets.mkdir(parents=True)
+    (sets / "wrongOrientedFaces").write_text("2(7 8)")
+    (sets / "zeroAreaFaces").write_text("2(8 9)")
+    monkeypatch.setattr(WHERE, "run_guarded", lambda cmd, cwd, **kw: (tmp_path / "f.obj").write_text(
+        "".join(f"v {i} 0 0\n" for i in WHERE.labels_of(sets / cmd[-1].split()[-1]))))
+    q = {"fatal": ["incorrectly oriented faces", "zero-area faces"]}
+    WHERE.tell(q, tmp_path)
+    assert q["fatal_count"] == 3 and sorted(p[0] for p in q["fatal_points"]) == [7.0, 8.0, 9.0] and "fatal_unplaced" not in q
+
+
+def test_every_fault_checkmesh_writes_a_set_for_is_looked_for_there():
+    # (a fault with no set of its own: the words of an empty patch, a repeated or missing point, a broken topology)
+    from meshpipeline.engines import checkmesh_validity as V
+    words = {w for _m, w in (*V.CHECKMESH_FATAL, *V.STARRED_FATAL)}
+    assert set(WHERE.LOCATED) <= words
+    assert words - set(WHERE.LOCATED) == {"empty patches on a 3D mesh", "duplicate faces or points", "broken mesh topology",
+                                          "faces that name points the mesh does not have"}
 
 
 # -- the driver's decision ---------------------------------------------------------------------

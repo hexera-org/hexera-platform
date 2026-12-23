@@ -47,9 +47,9 @@ def _locked(**over):
             "intake_gate": {"approval": _dispatched_snapshot(),
                             "selection": {"id": "sel-1", "state": "confirmed"}},
             "purpose": "external_cfd", "dimensionality": "2D", "intake_patches": [],
-            "geometry_source": SimpleNamespace(id=SOURCE, owner_id=OWNER, object_key="uploads/wing.step",
-                                               sha256="0" * 64, size_bytes=1000, original_filename="wing.step",
-                                               suffix_hint=".step"),
+            "geometry_source": SimpleNamespace(id=SOURCE, owner_id=OWNER, object_key="uploads/box.ecxml",
+                                               sha256="0" * 64, size_bytes=1000, original_filename="box.ecxml",
+                                               suffix_hint=".ecxml"),
             "messages": [{"role": "user", "content": "2D external aero of this wing section, cfMesh"},
                          {"role": "assistant", "content": "Shall I proceed?"},
                          {"role": "user", "content": "yes"}],
@@ -247,7 +247,7 @@ class _Tx:
 
 
 class _Src:
-    def __init__(self, sid): self.source_id = str(sid); self.original_filename = "wing.step"
+    def __init__(self, sid): self.source_id = str(sid); self.original_filename = "box.ecxml"
     def to_payload(self): return {"source_id": self.source_id}
 
 
@@ -328,13 +328,13 @@ _AFTER_THE_RUN = [{"role": "user", "content": "2D external aero of this wing sec
 
 
 def _state(previous=None, gate=None, **over):
-    """The intake turn's state on the wing section: its STEP upload (the session's SOURCE) and Opus's 2D hand-off, so
-    the real check the turn reads (agent._opus_part) says the kept 2D route's (kept_part.turn_state asserts it)."""
+    """The intake turn's state on the wing section: its upload (the session's SOURCE, a whole thermal model), so
+    the real check the turn reads (agent._opus_part) says a kept route's (kept_part.turn_state asserts it)."""
     from tests.unit.agents.intake import kept_part as KP
     base = {"job_id": str(SID), "session_id": str(SID), "user_id": OWNER,
-            "geometry": {"ref": {**KP.upload_ref("wing.step", owner_id=OWNER), "source_id": str(SOURCE)}},
-            "request_txt": "", "engine": "cfmesh", "purpose": "external_cfd",
-            "input_kind": "body-surface", "dimensionality": "2D", "engine_params": {},
+            "geometry": {"ref": {**KP.upload_ref("wing.ecxml", owner_id=OWNER), "source_id": str(SOURCE)}},
+            "request_txt": "", "engine": "cfmesh", "purpose": "conjugate_heat_transfer",
+            "input_kind": "solid-assembly", "dimensionality": "3D", "engine_params": {},
             "intake_patches": [], "requested_mesh_fidelity": None,
             "intake_gate": gate if gate is not None else {"approval": _dispatched_snapshot()},
             "previous_run": previous or {"job_id": str(OLD_JOB), "status": "failed",
@@ -342,7 +342,7 @@ def _state(previous=None, gate=None, **over):
                                                      "successfully.\nThe mesh did not pass "
                                                      "review."}}
     base.update(over)
-    return KP.turn_state(_AFTER_THE_RUN, analysis="external_cfd", filename="wing.step", **base)
+    return KP.turn_state(_AFTER_THE_RUN, analysis="external_cfd", filename="wing.ecxml", **base)
 
 
 def test_the_turns_state_is_the_kept_2d_sections_with_its_upload():

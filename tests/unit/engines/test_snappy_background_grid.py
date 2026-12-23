@@ -32,7 +32,7 @@ def test_the_background_cells_are_cubic_and_the_box_fits_the_budget(ext):
 
 
 def test_the_supra_box_is_no_longer_a_cube_count_on_a_stretched_box():
-    # job 9548829e: 2.06 x 5.13 x 1.54 m around a 128 mm car came out 82 x 82 x 82
+    # a job: 2.06 x 5.13 x 1.54 m around a 128 mm car came out 82 x 82 x 82
     div, k = R.background_grid((2.05656, 5.12818, 1.53648), 0.00534121363375)
     assert div != [82, 82, 82]
     assert k == 3 and div == [48, 120, 36]

@@ -1,7 +1,7 @@
 # Responsibility: Verify an annular port can be declared as bore + centre-body diameters, and that a
 # ring face is measured by the disc its outer wire encloses as well as by its own area and its
 # inner opening.
-# The live failure, job a1593cdc (blade_row_passage_001 through snappy as a fluid domain): the
+# The live failure, a job (blade_row_passage_001 through snappy as a fluid domain): the
 # intake could only say 'diameter_mm' or 'area_mm2', invented 31,403 mm2 for a 104,603 mm2
 # annulus, and the binder refused a 3x size disagreement. A fluid-solid's port face IS the
 # annulus - the "pipe bore diameter" the user quotes is its OUTER wire.
@@ -70,7 +70,7 @@ def test_the_bore_alone_binds_through_the_ring_faces_outer_disc():
 
 
 def test_an_invented_size_is_still_refused():
-    # the model's 200 mm circle from job a1593cdc matches none of the ring's three measures
+    # the model's 200 mm circle from a job matches none of the ring's three measures
     declared = [WALL,
                 DeclaredPatch("inlet", "inlet", area_mm2=31403.5, near_mm=(-118.96, 0, 0)),
                 DeclaredPatch("outlet", "outlet", area_mm2=31403.5, near_mm=(113.46, 0, 0))]
@@ -79,7 +79,7 @@ def test_an_invented_size_is_still_refused():
 
 
 def test_a_wall_shells_thin_ring_still_binds_by_its_bore():
-    # the existing case (job 11b50253): 5,014 mm2 of metal around a 497,059 mm2 bore, declared
+    # the existing case: 5,014 mm2 of metal around a 497,059 mm2 bore, declared
     # by bore diameter - the inner opening measure keeps carrying it
     def rec(c):
         return {"area": 5014.0e-6, "centroid": list(c),
@@ -95,7 +95,7 @@ def test_a_wall_shells_thin_ring_still_binds_by_its_bore():
     assert bind_ports(declared, t).port_map == {"inlet": "inlet", "outlet": "outlet"}
 
 
-# ---- the bore filed as outer_diameter_mm, the gap as diameter_mm (job eea4fe22) --------------
+# ---- the bore filed as outer_diameter_mm, the gap as diameter_mm --------------
 
 
 def test_a_bore_named_outer_diameter_with_the_gap_in_diameter_is_the_ring():
@@ -121,7 +121,7 @@ def test_a_smaller_outer_diameter_does_not_override_a_real_bore():
 
 
 def test_a_diameter_smaller_than_the_centre_body_is_the_radial_gap():
-    # blade_row_passage_002 (job ac839f83): hub 208.6 mm, shroud 308.42 mm, "a 49.91 mm radial
+    # blade_row_passage_002: hub 208.6 mm, shroud 308.42 mm, "a 49.91 mm radial
     # gap" - the intake filed the gap as diameter_mm and named no bore at all
     p = DeclaredPatch.from_intake({"name": "inlet", "type": "inlet", "diameter_mm": 49.91,
                                    "inner_diameter_mm": 208.6})

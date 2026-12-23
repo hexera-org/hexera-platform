@@ -791,7 +791,7 @@ def stage(shape, connection: str, out_dir: Path | str, *, names: list[str] | Non
                      "(bonded, but their nodes are not shared).")
     # PLAN-fea-17: PARTS THAT MEET TANGENTIALLY (tangent_meets()): fused, they leave a crack of no angle between
     # their outer faces that no mesher can fill, so a bonded assembly with one is meshed apart and tied from the
-    # start - never a fused pass that can only fail first (job bf863215, 27 Oct: each bolt's head fillet runs
+    # start - never a fused pass that can only fail first (27 Oct: each bolt's head fillet runs
     # tangentially onto its washer, and the fused fill failed "PLC Error: A segment and a facet intersect" on
     # every subset of the parts that held a bolt and its washer)
     grazed = tangent_meets(fused) if mode == PAIR_BONDED and not fused.error else []

@@ -141,6 +141,12 @@ def builds_fea_solid(name: object) -> bool:
     return bool(spec is not None and spec.fea_solid_route)
 
 
+def makes_flow_2d(name: object) -> bool:
+    """Whether `name` is an engine whose engineer route makes a 2D flow mesh (EngineSpec.flow_2d_route)."""
+    spec = ENGINE_CATALOG.get(str(name or ""))
+    return bool(spec is not None and spec.flow_2d_route)
+
+
 def engines_reworking_a_kept_base(purpose: str) -> list[str]:
     """The engines that rework an area inside the mesh they already built for this purpose
     (EngineSpec.reworks_kept_base_for)."""

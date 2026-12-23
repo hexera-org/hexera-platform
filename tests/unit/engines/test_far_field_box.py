@@ -128,3 +128,11 @@ def test_a_length_typed_on_the_stage_reaches_the_far_field_request(tmp_path, mon
     # the body is 0.5 m along the flow, the length 0.5 m: only the flag can call it the user's
     words = reference_length_words(ff, [0, 0, 0], [0.5, 1, 1], 0)
     assert words == ("your reference length" if got else "the body's length along the flow (the default)")
+
+
+@pytest.mark.parametrize(("flow", "ground", "want"), [
+    ("+x", False, {"upstream": 3.0, "downstream": 9.0, "sides": 2.0, "top": 6.0, "bottom": 4.0}),
+    ("-x", True, {"upstream": 9.0, "downstream": 3.0, "sides": 2.0, "top": 6.0})])
+def test_how_far_the_box_lies_from_the_body_is_read_back_from_what_was_laid(flow, ground, want):
+    from meshpipeline.engines.far_field import box_reach
+    assert box_reach([0, 0, 0], [1, 1, 1], [-3, -2, -4], [10, 5, 7], flow_axis=flow, up_axis="z", ground=ground) == want

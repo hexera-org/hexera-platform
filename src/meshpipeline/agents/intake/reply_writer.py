@@ -772,7 +772,7 @@ def plan_now(view: Mapping | None, plan: Mapping | None = None, *, set_now: bool
     return first
 
 
-#: CHAT-llm13 (dev, 11 Dec, ae02afd5: "FEA, static stress, hex mesh, 4 mm on the whole part" was answered "Say go ... to
+#: CHAT-llm13 (dev, 11 Dec: "FEA, static stress, hex mesh, 4 mm on the whole part" was answered "Say go ... to
 #: create the quadratic tetrahedral mesh ... 10-node (quadratic) tetrahedra" beside a card saying "Engine: hex mesh
 #: (bricks where the part sweeps)"): THE PLAN THE CHAT IS TOLD IS THE CARD'S. When the user's model makes parts of
 #: bricks (or shells beside solids), the plan names that engine and those elements, as the card does (the same source:
@@ -972,7 +972,7 @@ def with_model_engine(plan: Mapping | None, model: Mapping | None) -> dict:
         tet = {k: p.pop(k) for k in TET_ONLY if k in p}
         p["engine"] = engine
         p["element"] = element
-        # CHAT-F5 (dev, 11 Dec, e1289dce: "what will the mesh be?" -> "Second-order 10-node tetrahedral elements"):
+        # CHAT-F5 (dev, 11 Dec: "what will the mesh be?" -> "Second-order 10-node tetrahedral elements"):
         # the notes' reading matched "hex mesh" to no setting of ITS OWN (plan_now's not_matched_by_any_setting), and
         # the model took that as no bricks; the user's model makes them, so that quote is applied - by the model
         unmatched = [str(q) for q in p.get("not_matched_by_any_setting") or ()]
@@ -1211,7 +1211,7 @@ SYSTEM_PROMPT = (
     "connection to anything outside this console: you "
     "cannot look up or check anything else (the weather, the news, the time, the web, their files or accounts) and "
     "you know nothing about them beyond what the conversation says.\n\n"
-    # dev, 18 Dec (session f6682737): asked "why do u take so long to reply", it said every message measured the part,
+    # dev, 18 Dec: asked "why do u take so long to reply", it said every message measured the part,
     # checked it and looked at renders again - none of it true
     "Asked about yourself or the app - what you are doing, how a reply is made, why one took long - answer from "
     "about_this_app in the note and nothing else. What it does not hold you do not know: say plainly that you don't know. "
@@ -1543,7 +1543,7 @@ def one_story(b: Mapping) -> dict:
     check_ = part.get("part_check")
     if isinstance(check_, Mapping) and check_.get("meshed_as") == _STAGE_TETS and (
             _plan_reading(out.get("plan")) or _NOT_ALL_TETS.search(element)):
-        # CHAT-F5 (dev, 11 Dec, e1289dce): the stage's own "a solid (tetrahedra)" for an FEA part beside a plan of
+        # CHAT-F5 (dev, 11 Dec): the stage's own "a solid (tetrahedra)" for an FEA part beside a plan of
         # bricks (or one whose elements are still being read) - the chat said "Second-order 10-node tetrahedral
         # elements" under a card of bricks. The part is a solid; its elements are the plan's
         part = {**part, "part_check": {**check_, "meshed_as": ONE_SOLID}}
@@ -1750,7 +1750,6 @@ RUNNING_FALLBACK = ("The mesh is still being made, so nothing can change in this
                     "the result shows there when it finishes.")
 
 
-
 def model_engine_block(model: Mapping | None) -> str:
     """CHAT-llm13: what the intake loop is told when the user's model makes bricks (or shells and solids): the plan's
     engine and elements as the card names them, over the FEA block's default tetrahedra. "" with no such model. Pure."""
@@ -1933,28 +1932,6 @@ def check_moved_on(session_id: str) -> bool:
         return gh.hold_applies(str(session_id)) not in ("wait", "queue")
     except Exception:  # noqa: BLE001 - as written
         return False
-
-
-#: the reply to words sent while only the file's unit holds the part check up
-UNIT_STAGE = ("the part is measured; nothing is being drawn or worked out now. The app is waiting for one thing from the "
-              "user: what unit the file's numbers are in")
-
-
-async def unit_holds(conversation: Sequence[Any], text: str, *, question: str, session_id: str = "", user_id: str = "",
-                     ask_fn: Callable | None = None) -> str:
-    """Words that are no unit while the unit is all that is missing: answered by the writer, always ending on the unit
-    question itself. Never raises."""
-    try:
-        part = await asyncio.to_thread(part_facts, str(session_id)) if session_id else {}
-        b = brief(words=text, stage=UNIT_STAGE, part=part, did=[item(text, NOTHING, why="no unit was named")],
-                  facts={"the_app_asks_after_your_reply": question})
-        got = await write(b, conversation=conversation, fallback="", where="unit_holds", session_id=session_id,
-                          user_id=user_id, ask_fn=ask_fn)
-        if got["text"] and got["source"] != SOURCE_FALLBACK:
-            return f"{got['text']}\n\n{question}"
-    except Exception as exc:  # noqa: BLE001 - the question alone
-        logger.info("chat reply: the unit reply fell back (%s) - session=%s", type(exc).__name__, session_id)
-    return question
 
 
 def run_facts(job: Any, *, now: Any = None) -> dict:

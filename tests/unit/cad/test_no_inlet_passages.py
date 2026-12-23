@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 
 from meshpipeline.cad.fluid_passages import (
-    NO_INLET_WAY_OUT,
     PASSAGES_FILE,
     PASSAGES_READ_FILE,
     openings_not_meshed,
@@ -53,7 +52,7 @@ def test_a_cavity_with_no_inlet_is_not_meshed_and_its_openings_are_told(tmp_path
     told = plan.not_meshed()
     assert sorted(told) == ["outlet_2", "outlet_3"]
     assert "no inlet opens into" in told["outlet_2"] and "was not meshed" in told["outlet_2"]
-    assert NO_INLET_WAY_OUT in told["outlet_3"]
+    assert "no flow can enter it" in told["outlet_3"] and "mark" not in told["outlet_3"]
     assert any("outlet_2, outlet_3 sit in a separate cavity" in n for n in plan.notes())
 
 

@@ -88,13 +88,13 @@ def test_ownership_is_asked_at_most_once_per_recheck_period(ownership):
     clock = _Clock()
     watch = abandonment_watch_for(OWN, clock=clock)
     assert watch() is None                                   # t=0: asked
-    clock.now += 10
-    assert watch() is None                                   # t=10: within the period, not asked
-    clock.now += OWNERSHIP_RECHECK_SECONDS - 10 - 0.5
+    clock.now += OWNERSHIP_RECHECK_SECONDS * 0.4
+    assert watch() is None                                   # within the period, not asked
+    clock.now += OWNERSHIP_RECHECK_SECONDS * 0.5
     assert watch() is None                                   # just inside it still
     assert len(ownership["asked"]) == 1
     ownership["owned"] = False                               # the cancel lands
-    clock.now += 1
+    clock.now += OWNERSHIP_RECHECK_SECONDS * 0.2
     assert watch()                                           # past it: asked, and told
     assert len(ownership["asked"]) == 2
 
@@ -239,3 +239,10 @@ def test_the_meshing_run_renews_its_hold_until_it_stops(monkeypatch):
     import time
     time.sleep(0.05)
     assert len(calls) <= n + 1 and set(calls) == {"job-1"}                  # stopped with the run
+
+
+def test_a_stop_is_seen_within_seconds_wherever_it_is_looked_for():
+    # a mesh ran on for half a minute after its Stop when the watch asked the database twice a minute
+    from meshpipeline.adapters.mesh_execution import cloud_run_client, gce_vm
+    assert OWNERSHIP_RECHECK_SECONDS <= cloud_run_client.POLL_S
+    assert OWNERSHIP_RECHECK_SECONDS + cloud_run_client.POLL_S + gce_vm.STOP_LOOK_S < 6

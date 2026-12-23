@@ -88,9 +88,9 @@ def test_the_gradient_runs_near_black_charcoal_at_the_top_to_warm_charcoal_at_th
 
 def _premultiplied(rgb, alpha):
     """What the renderer reads back for a colour covering `alpha` of a pixel over black, alpha 0 (it averages its
-    samples in linear light)."""
-    lin = UL._to_linear(np.asarray(rgb, float) / 255.0) * (alpha / 255.0)
-    return np.rint(UL._to_srgb(lin) * 255.0).astype(np.uint8)
+    samples as light)."""
+    light = (np.asarray(rgb, float) / 255.0) ** 2.2 * (alpha / 255.0)      # (VTK's resolve shader: gamma 2.2)
+    return np.rint(light ** (1.0 / 2.2) * 255.0).astype(np.uint8)
 
 
 def test_an_edge_pixel_gets_its_own_colour_back_never_a_dark_fringe():
@@ -313,7 +313,8 @@ def test_the_cad_comparison_has_a_copy_in_the_look_and_the_reviewers_stays_white
     assert u.shape[2] == 4 and u[0, -1, 3] == 0 and u[-1, -1, 3] == 0, "the copy is not see-through round the part"
     assert (u[:, :, 3] == 255).sum() > 5000
     # the titles sit on dark plates, never white boxes - and the plates stay (a page of any colour shows them)
-    plate = u[14:30, 14:120]
+    # (read where the words are: the plate's corners are round)
+    plate = u[14:30, 24:120]
     assert plate[..., :3].mean() < 120 and plate[..., 3].min() >= 170
 
 
@@ -356,7 +357,10 @@ def test_the_page_is_sent_the_copy_see_through_and_marked_and_an_older_picture_a
     from meshpipeline.trace import policy as trace_policy
     monkeypatch.setattr(trace_policy, "current_mode", lambda: trace_policy.RAW)
     ai = _png(np.full((60, 80, 3), 255) - np.arange(80)[None, :, None])
-    copy = _png(_see_through())
+    # (as large and as shaded as a real copy: a picture whose WebP would be no smaller is sent as it came)
+    drawn = _see_through(600, 800)
+    drawn[150:450, 200:600, :3] += (np.indices((300, 400)).sum(axis=0) * 7 % 5).astype(np.uint8)[:, :, None]
+    copy = _png(drawn)
     pub = _Pub()
     pics = visual._LivePictures(pub, "s")
     asyncio.run(pics(_content(ai), "Wall, front", copy))
@@ -365,7 +369,7 @@ def test_the_page_is_sent_the_copy_see_through_and_marked_and_an_older_picture_a
     sent = Image.open(io.BytesIO(base64.b64decode(pub.pictures[0])))
     assert sent.format == "WEBP" and sent.mode == "RGBA"
     got = np.asarray(sent)
-    assert got[0, 0, 3] == 0 and got[30, 40, 3] == 255 and _near(got[30, 40], UL.PART_COLOURS[0], 8)
+    assert got[0, 0, 3] == 0 and got[300, 400, 3] == 255 and _near(got[300, 400], UL.PART_COLOURS[0], 8)
     assert visual.compact_user_picture(pub.pictures[0]) == pub.pictures[0], "a compact copy is compacted again"
     # the same view again (the same picture the model saw) is not sent twice, whatever its copy
     asyncio.run(pics(_content(ai), "Wall, front", _png(_see_through(w=81))))

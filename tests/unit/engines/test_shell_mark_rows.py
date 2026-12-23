@@ -17,54 +17,18 @@ def _rep(asked="finer elements at the place you marked"):
 
 
 def _fx(kind="finer", after=0.9839, hole_after=(48, 0.6216), done=None):
-    return {"route": "local", "elements": [5568, 5664], "changed": [24, 120], "changed_outside": 0, "rest_kept": True,
+    return {"elements": [5568, 5664], "changed": [24, 120], "changed_outside": 0, "rest_kept": True,
             "marks": [{"ordinal": 1, "kind": kind, "size_mm": [1.8998, after], "hole_round": [24, hole_after[0]],
                        "hole_mm": [1.2433, hole_after[1]]}],
             "marks_done": [done or {"ok": True, "ordinal": 1, "kind": kind, "where": "hole", "rings": 1,
                                     "size_mm": 0.6216, "source": "measured", "measured_mm": 1.2433}]}
 
 
-def _result(rep, fx):
-    (row,) = SM.rows_with_facts(MR.mark_rows(rep, spot_kinds=("finer", "coarser", "size")), fx)
-    return row
-
-
-def test_a_hole_made_finer_on_the_finished_shell_is_told_made_with_its_numbers():
-    rep, fx = _rep(), _fx()
-    assert SM.local_rows({"requirements": rep}, fx) == 1
-    r = rep["rows"][0]
-    assert r["applied"] is True and r["met"] is True and rep["met"] == 1 and rep["missed"] == 0
-    said = r["delivered"]
-    assert "not applied" not in said
-    assert "1.9 mm -> 0.98 mm" in said and "48 elements round it (was 24)" in said and "0.62 mm each" in said
-    assert "one ring" in said and "kept exactly as it was (5,544 elements)" in said
-    row = _result(rep, fx)
-    assert row["status"] == "done" and row["said"] == said
-    assert "met - made finer there only" in MR.line(r)
-
-
-def test_a_typed_size_at_a_hole_is_judged_on_the_spacing_along_its_edge():
-    done = {"ok": True, "ordinal": 1, "kind": "size", "where": "hole", "rings": 1, "size_mm": 3.0, "source": "typed"}
-    rep, fx = _rep("3 mm at the place you marked"), _fx("size", 2.1, (12, 2.49), done)
-    SM.local_rows({"requirements": rep}, fx)
-    r = rep["rows"][0]
-    assert r["met"] is True and "(3 mm asked)" in r["delivered"] and "12 elements round it" in r["delivered"]
-    assert _result(rep, fx)["status"] == "done"
-    # (laid far off the size typed: never told done)
-    rep, fx = _rep("3 mm at the place you marked"), _fx("size", 5.0, (4, 7.5), done)
-    SM.local_rows({"requirements": rep}, fx)
-    assert rep["rows"][0]["met"] is False and rep["missed"] == 1
-    assert _result(rep, fx)["status"] == "partly"
-
-
-def test_a_mark_kept_as_it_was_says_so_and_a_rebuild_keeps_its_own_rows():
+def test_a_mark_kept_as_it_was_says_so():
     done = {"ok": True, "kept": True, "unchanged": True, "ordinal": 1, "kind": "finer", "note": SM.KEPT_WORDS}
     rep, fx = _rep(), _fx(after=1.8998, done=done)
     SM.local_rows({"requirements": rep}, fx)
     assert rep["rows"][0]["delivered"] == SM.KEPT_WORDS and rep["rows"][0]["applied"] is False
-    rep = _rep()
-    assert SM.local_rows({"requirements": rep}, {**_fx(), "route": "rebuild"}) == 0
-    assert rep["rows"][0]["delivered"] == NOT_APPLIED
     assert SM.local_rows(None, _fx()) == 0 and SM.local_rows({"requirements": rep}, None) == 0
 
 
@@ -76,7 +40,7 @@ def test_finish_on_the_local_route_tells_the_marks_row_from_the_mesh_it_made():
             "radius_m": 0.001, "picked": False, "faces": [], "change_of": "J1", "words": "make it finer here"}
     change = {"job": "J1", "marks": [spot], "other_notes": 0}
     new, info = SM.local(mesh, None, change)
-    assert info["route"] == "local" and new is not None
+    assert not info["marks"][0].get("kept")
     applied, rec = {"requirements": _rep()}, {}
     SM.finish(rec, {"change": change, "parent": mesh, "mesh": new, "local": info}, new, applied)
     r = applied["requirements"]["rows"][0]

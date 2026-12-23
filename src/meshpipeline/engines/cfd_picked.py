@@ -331,36 +331,50 @@ def triangles(ws, name: str) -> np.ndarray | None:
 
 def _samples(t: np.ndarray, h: float) -> np.ndarray:
     """Points over the triangles no farther apart than `h` (each triangle split into k^2 by its longest edge)."""
+    t = np.asarray(t, dtype=float).reshape(-1, 3, 3)
+    a, ab, ac = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    e = np.sqrt(np.max([np.einsum("ij,ij->i", x, x) for x in (ab, ac, ac - ab)], axis=0))
+    ks = np.clip(np.ceil(e / max(h, 1e-12)), 1, 200).astype(int)
     pts = []
-    for a, b, c in t:
-        e = max(np.linalg.norm(b - a), np.linalg.norm(c - b), np.linalg.norm(a - c))
-        k = int(min(200, max(1, math.ceil(e / max(h, 1e-12)))))
+    for k in np.unique(ks):                       # all the triangles split alike at once
         i, j = np.meshgrid(np.arange(k + 1), np.arange(k + 1), indexing="ij")
         m = (i + j) <= k
-        u, v = i[m] / k, j[m] / k
-        pts.append(a + u[:, None] * (b - a) + v[:, None] * (c - a))
+        uv, of = np.stack([i[m], j[m]], axis=1) / k, ks == k
+        pts.append((a[of, None] + np.einsum("pq,nqx->npx", uv, np.stack([ab[of], ac[of]], axis=1))).reshape(-1, 3))
     return np.concatenate(pts) if pts else np.zeros((0, 3))
 
 
+def spread(t: np.ndarray, h: float, most: int) -> np.ndarray:
+    """Points over the triangles about `h` apart, wider apart where that would be more than `most` of them. A part of
+    more triangles than `most` has points too: one per box of space, whose side grows until they fit."""
+    t = np.asarray(t, dtype=float).reshape(-1, 3, 3)
+    if not len(t):
+        return np.zeros((0, 3))
+    area = float(0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum())
+    h = max(h, math.sqrt(area / most), float(np.ptp(t.reshape(-1, 3), axis=0).max()) * 1e-9, 1e-12)
+    pts = _samples(t, h)
+    while len(pts) > most:
+        box = np.floor((pts - pts.min(axis=0)) / h).astype(np.int64)
+        pts = pts[np.sort(np.unique(box, axis=0, return_index=True)[1])]
+        h *= 1.25
+    return pts
+
+
 def _boundary(case: Path) -> dict[str, tuple[int, int, str]]:
+    from meshpipeline.engines.polymesh_surface import read_boundary_patches
     try:
-        t = (case / "constant" / "polyMesh" / "boundary").read_text(errors="replace")
+        return {p["name"]: (p["start_face"], p["n_faces"], p["type"])
+                for p in read_boundary_patches(case / "constant" / "polyMesh")}
     except OSError:
         return {}
-    out = {}
-    for name, blk in re.findall(r"(\w[\w.:-]*)\s*\{([^}]*)\}", t):
-        nf, sf, ty = re.search(r"nFaces\s+(\d+)", blk), re.search(r"startFace\s+(\d+)", blk), re.search(
-            r"\btype\s+(\w+)", blk)
-        if nf and sf:
-            out[name] = (int(sf.group(1)), int(nf.group(1)), ty.group(1) if ty else "")
-    return out
 
 
 def measure(case, *, picked: str | None = None, patches=None, size_m: float | None = None) -> dict | None:
     """CFDREQ-35: the wall cells the built mesh has on a place - the boundary faces lying on picked_<n> (within half
-    the size asked of its triangles), or the faces of the named patches - as {"median_m", "p90_m", "n_faces"} (the
-    square root of each face's area, the face's own cell size along the wall). None when not measurable."""
+    the size asked of its triangles), or the faces of the named patches - as {"median_m", "p90_m", "n_faces"} (each
+    face's size, engines/cell_size, by area). None when not measurable."""
     from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.cell_size import middle, of_faces
 
     case = Path(case)
     bnd = _boundary(case)
@@ -389,7 +403,8 @@ def measure(case, *, picked: str | None = None, patches=None, size_m: float | No
            "size": size[idx]}
     sub["start"] = np.cumsum(sub["size"]) - sub["size"]
     ctr, Sf = CM._faces(sub)
-    w = np.sqrt(np.linalg.norm(Sf, axis=1))
+    much = np.linalg.norm(Sf, axis=1)
+    w = of_faces(P, sub["verts"], sub["start"], sub["size"], much)
     if t is not None:
         from scipy.spatial import cKDTree
 
@@ -404,7 +419,7 @@ def measure(case, *, picked: str | None = None, patches=None, size_m: float | No
         tree = cKDTree(_samples(t, h))
         d, _i = tree.query(ctr, distance_upper_bound=tol)
         on = np.isfinite(d)
-        w = w[on]
+        w, much = w[on], much[on]
     if len(w) < MIN_FACES:
         return None
-    return {"median_m": float(np.median(w)), "p90_m": float(np.quantile(w, 0.9)), "n_faces": int(len(w))}
+    return {"median_m": middle(w, much), "p90_m": middle(w, much, 0.9), "n_faces": int(len(w))}

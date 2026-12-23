@@ -162,11 +162,25 @@ def test_a_bad_tet_pair_is_squared_and_only_the_free_point_moves(bad_case: Path)
     assert not list(pm.glob(".points*"))
 
 
+def test_a_pinned_pair_of_the_fill_is_joined(tmp_path: Path):
+    P, cells = _tets(_OFF_CENTRE)
+    pmesh = _polymesh(P, _merge(cells, 4, 5))
+    pm = _write(tmp_path / "pinned", pmesh)
+    before = CM.read(tmp_path / "pinned")
+    rec = B.mend_non_ortho(tmp_path / "pinned", LIMIT)
+    after = CM.read(tmp_path / "pinned")
+    assert rec["changed"] and rec["joined_in_the_fill"] >= 1 and rec["points_moved"] == 0
+    assert after["n_cells"] == before["n_cells"] - rec["joined_in_the_fill"] and np.array_equal(after["points"], before["points"])
+    assert rec["faces_over_after"] < rec["faces_over_before"] and _worst(tmp_path / "pinned") <= rec["max_before"]
+    assert len(rec["left"]) == rec["faces_over_after"] and (pm / "boundary").exists()
+
+
 def test_a_pinned_pair_is_reported_not_fixed_and_the_mesh_is_untouched(tmp_path: Path):
     P, cells = _tets(_OFF_CENTRE)
     # two tetrahedra round the inner point made one polyhedron: the inner point is now on the join (pinned)
     pmesh = _polymesh(P, _merge(cells, 4, 5))
     pm = _write(tmp_path / "pinned", pmesh)
+    (pm / "cellZones").write_text("zones")          # (named by number: no two cells may be joined either)
     raw0 = (pm / "points").read_bytes()
     rec = B.mend_non_ortho(tmp_path / "pinned", LIMIT)
     assert rec["faces_over_before"] > 0
@@ -179,6 +193,83 @@ def test_a_pinned_pair_is_reported_not_fixed_and_the_mesh_is_untouched(tmp_path:
         assert e["why"].startswith("no free point") and e["corners_free"] == 0
         assert "on the join" in e["why"] and len(e["centre_mm"]) == 3
     assert (pm / "points").read_bytes() == raw0
+
+
+def test_a_face_whose_cells_are_all_held_is_left_and_told_with_free_points_beside_it(tmp_path: Path, monkeypatch):
+    P, cells = _tets((0.005, 0.005, 0.005))
+    # two tetrahedra under the block: no corner of theirs is free, the block's inner point is one row away
+    P = np.vstack([P, (0.003, 0.008, -0.006), (0.005, -0.0197, -0.0955)])
+    for t in ((0, 2, 3, 9), (2, 3, 9, 10)):
+        cells.append([(t[0], t[1], t[2]), (t[0], t[1], t[3]), (t[0], t[2], t[3]), (t[1], t[2], t[3])])
+    _write(tmp_path, _polymesh(P, cells))
+    m = CM.read(tmp_path)
+    steep = B.face_non_ortho(m, m["points"], CM.volumes_and_centres(m)[1]) > 70
+    assert steep.sum() == 1
+    from meshpipeline.engines.bodyfit import skew_mend
+    looked: list = []
+
+    class Patch(skew_mend.Patch):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            looked.append(self.faces)
+    monkeypatch.setattr(skew_mend, "Patch", Patch)
+    X, rec = B.mend_points(m, 70.0, faces=steep)
+    assert looked and all(np.flatnonzero(steep)[0] in f for f in looked)         # never read where it is not
+    assert np.array_equal(X, m["points"]) and rec["faces_over_after"] == 1 and not rec["changed"]
+    assert "pinned" in rec["left"][0]["why"]
+
+
+def _blocks(tmp_path: Path, n: int, join: bool = False) -> dict:
+    """n blocks beside each other, no two touching, each with the same bad inner point (held on a joined cell: `join`)."""
+    P, cells = np.zeros((0, 3)), []
+    for k in range(n):
+        p, c = _tets(_OFF_CENTRE)
+        c = _merge(c, 4, 5) if join else c
+        cells += [[tuple(v + len(P) for v in f) for f in cell] for cell in c]
+        P = np.vstack([P, p + (0.02 * k, 0.0, 0.0)])
+    _write(tmp_path, _polymesh(P, cells))
+    return CM.read(tmp_path)
+
+
+def test_places_that_do_not_touch_are_squared_side_by_side_to_the_mesh_one_core_makes(tmp_path: Path, monkeypatch):
+    from meshpipeline.cad import fork_map as F
+    m = _blocks(tmp_path, 7)
+    asked: list[int] = []
+    monkeypatch.setattr(F, "workers", lambda n, *a, **k: asked.append(n) or 1)
+    X1, r1 = B.mend_points(m, LIMIT)
+    waves = asked[:]
+    monkeypatch.setattr(F, "workers", lambda n, *a, **k: min(n, 3))
+    X3, r3 = B.mend_points(m, LIMIT)
+    assert max(waves) > 3 and r1["faces_over_after"] == 0 and r1["points_moved"] == 7
+    assert np.array_equal(X1, X3) and r1 == r3
+    # and each as a block alone: what is squared beside it changes nothing
+    one = _blocks(tmp_path / "one", 1)
+    X0, _r = B.mend_points(one, LIMIT)
+    assert np.allclose(X1[8] - m["points"][8], X0[8] - one["points"][8], atol=1e-12)
+
+
+def test_the_spots_of_a_wave_share_no_cell_and_every_face_is_in_one(tmp_path: Path):
+    m = _blocks(tmp_path, 9)
+    no = B.face_non_ortho(m, m["points"], CM.volumes_and_centres(m)[1])
+    todo = [int(f) for f in np.flatnonzero(no > LIMIT)]
+    reg = B.Region(m, np.asarray(todo), B.RINGS)
+    waves = list(B._apart(m, reg, m["points"], todo))
+    assert sorted(f for w in waves for s in w for f in s) == sorted(todo)
+    for w in waves:
+        cells = [set(reg.cells_of_points(reg.points_of_cells(reg.cells_of_faces(np.asarray(s)))).tolist()) for s in w]
+        assert all(not (a & b) for i, a in enumerate(cells) for b in cells[:i])
+
+
+def test_where_fewer_than_half_can_be_cured_it_stops_and_says_what_has_to_change(tmp_path: Path, monkeypatch):
+    from meshpipeline.engines.bodyfit import skew_mend
+    m = _blocks(tmp_path, 6, join=True)                         # (every inner point held: nothing near may move)
+    monkeypatch.setattr(skew_mend, "SHARE_AFTER", 4)
+    X, rec = B.mend_points(m, LIMIT)
+    g = rec["gave_up"]
+    assert np.array_equal(X, m["points"]) and g["squared"] == 0 and g["gone_to"] >= 4 and g["not_tried"] > 0
+    assert g["gone_to"] + g["not_tried"] == rec["faces_over_before"]
+    said = B.words({**rec, "changed": True, "limit_deg": LIMIT})
+    assert f"{g['not_tried']} of them were not tried" in said and "the layers or the wall cells there" in said
 
 
 def test_the_mesh_is_untouched_when_the_write_fails(bad_case: Path, monkeypatch):

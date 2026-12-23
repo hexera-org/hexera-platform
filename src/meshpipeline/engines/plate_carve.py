@@ -482,6 +482,7 @@ def _bricks(solid, pr: pp.Prism, boxes: list, work: Path, size_mm: float, min_la
     return boxes, xyz, bricks, free_rows, notes, held, float(sum(pp.volume(s) for s in held))
 
 
+@pf.closes_gmsh
 def _mesh_carved(solid, work: Path, *, size_mm: float, min_layers: int) -> pf.Solid | None:
     from meshpipeline.engines.model_deck import solid_volumes
 
@@ -531,14 +532,14 @@ def _mesh_carved(solid, work: Path, *, size_mm: float, min_layers: int) -> pf.So
     try:
         on_skin, tri = _skin(gmsh, solid, _compound(held), work / "boxes", xyz, faces, size_mm, tol)
     finally:
-        gmsh.clear()
+        pf._gmsh_end()
     xyz = np.vstack([xyz, on_skin])
     skin = [*faces, *(tuple(int(n) for n in f) for f in tri)]
     gmsh = pf._gmsh_start("filled")
     try:
         pts, tets = _fill(gmsh, xyz, skin, size_mm)
     finally:
-        gmsh.clear()
+        pf._gmsh_end()
     blocks = {**bricks, **tets}
     free_from = len(xyz)
     xyz = np.vstack([xyz, pts])

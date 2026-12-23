@@ -104,7 +104,44 @@ def _off_the_wall(tmp_path, results):
 def test_a_run_still_working_at_the_cloud_run_wall_runs_again_on_a_vm(tmp_path):
     wall, done = {"rc": -1, "timed_out": True}, {"rc": 0, "timed_out": False}
     out, seen = _off_the_wall(tmp_path, [wall, done])
-    assert out == done and seen == [(NT.CLOUD_RUN_WALL_S, "cloud_run"), (NT.VM_WALL_S, "gce")]
+    assert {k: out[k] for k in done} == done and seen == [(NT.CLOUD_RUN_WALL_S, "cloud_run"), (NT.VM_WALL_S, "gce")]
+    # the build's notes tell it, and that nothing was kept to go on from
+    assert "time limit stopped it" in out["stage_words"]
+    assert out["stage_words"].endswith("Nothing of it was kept, so it started again from the beginning.")
+
+
+def test_a_bigger_machine_goes_on_from_the_step_the_run_before_kept(tmp_path):
+    import json
+    plan = tmp_path / "spot.json"
+    plan.write_text(json.dumps({"areas": [1]}))
+    starts = []
+    results = iter([
+        {"rc": -1, "out_of_memory": True, "used_gib": 30.0,
+         "goes_on_from": {"file": "spot.json", "plan": {"areas": [1], "from": "snapped"}, "words": "it went on from its snapped mesh"}},
+        {"rc": 0, "timed_out": False, "stage_words": "two faces were closed"}])
+
+    def _once(_cap):
+        starts.append(json.loads(plan.read_text()).get("from"))
+        return next(results)
+
+    out = NT.run_off_the_wall(tmp_path, _once, engine="snappy", job_id="t")
+    assert starts == [None, "snapped"], "the first run's good stages are not made again"
+    assert "ran out of memory" in out["stage_words"]
+    assert out["stage_words"].endswith("It went on from its snapped mesh. Two faces were closed.")
+
+
+def test_a_mesher_stopped_before_it_could_say_what_it_kept_is_asked_by_its_folder(tmp_path):
+    results = iter([{"rc": -1, "timed_out": True}, {"rc": 0}])
+    out = NT.run_off_the_wall(tmp_path, lambda _cap: next(results), engine="bodyfit", job_id="t",
+                              kept_by=lambda: {"file": "spec.json", "plan": {"spot_resume": True}, "words": "it went on from the finished wall"})
+    assert (tmp_path / "spec.json").read_text() == '{"spot_resume": true}'
+    assert out["stage_words"].endswith("It went on from the finished wall.")
+
+
+def test_a_run_that_never_moved_says_only_its_own_words(tmp_path):
+    done = {"rc": 0, "stage_words": "the snapped mesh was not here"}
+    out = NT.run_off_the_wall(tmp_path, lambda _cap: done, engine="snappy")
+    assert out == {"rc": 0, "stage_words": "The snapped mesh was not here."}
 
 
 def test_a_stuck_run_comes_back_at_once(tmp_path):
@@ -140,7 +177,7 @@ def test_the_builders_run_mesh_moves_a_run_off_the_wall_and_tells_a_stuck_one_as
     ctx = BuilderToolContext(workspace=tmp_path, geometry=object(), job_id="j", engine="vmtk")
     out = M._run_and_judge(ctx, M.PreparedMeshRun(engine="vmtk", cap=NT.CLOUD_RUN_WALL_S))
     assert caps == [(NT.CLOUD_RUN_WALL_S, "cloud_run"), (NT.VM_WALL_S, "gce")]
-    assert out["timed_out"] and out["stalled"] and "no progress for 15 min" in out["guidance"]
+    assert out["timed_out"] and out["stalled"] and "no progress for 5 min" in out["guidance"]
     assert "too fine" not in out["guidance"]
     # ...and a stuck run is a guard trip (docs/RULES.md TIME-3): the attempt is replayed as it was,
     # at the wall of the machine it ended on
@@ -181,8 +218,7 @@ def test_the_multiregion_stages_share_one_wall(monkeypatch, tmp_path):
 
     monkeypatch.setattr(MR, "run_guarded", _run)
     monkeypatch.setattr(MR, "scan_case_dicts", lambda ws: None)
-    MR.run_native_build(tmp_path, preflight=lambda ws: None, render_region_properties=lambda r: "",
-                        parse_layer_coverage=lambda s: {}, bashrc="/x", timeout=1000)
+    MR.run_native_build(tmp_path, preflight=lambda ws: None, render_region_properties=lambda r: "", bashrc="/x", timeout=1000)
     assert len(given) == 1 and 990 <= given[0] <= 1000
 
 
@@ -393,7 +429,7 @@ def test_a_run_out_of_memory_runs_again_one_machine_up(tmp_path):
     oom = {"rc": -1, "timed_out": False, "out_of_memory": True, "used_gib": 29.5}
     done = {"rc": 0, "timed_out": False}
     out, seen = _off_the_wall(tmp_path, [oom, done])
-    assert out == done and [w for _c, w in seen] == ["cloud_run", "gce"]
+    assert {k: out[k] for k in done} == done and [w for _c, w in seen] == ["cloud_run", "gce"]
     assert MM.read(tmp_path)["machine"] == MM.MACHINES[0].name and MM.read(tmp_path)["why"] == "out_of_memory"
 
 
@@ -472,7 +508,7 @@ def test_an_over_size_fill_moves_the_run_to_another_engine(monkeypatch, tmp_path
     # a passage-sized 3D fill is a 3D internal flow with its upload: Opus's run (re-audit 8 tests ROUTE 23), so the
     # reading is its ladder record's (engine_fallback.final_record) - Opus's route, not the ladder, decides what next
     state = {"engine": "gmsh", "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
-             "geometry": {"ref": KP.upload_ref("manifold.step")}, "job_id": "j",
+             "geometry": {"ref": KP.upload_ref("manifold.ecxml")}, "job_id": "j",
              "executor_success": False, "executor_failed_gate": "finalize",
              "executor_failure_cause": ref.cause, "executor_failure_facts": dict(ref.facts)}
     assert opus_run.owner_of(state) == opus_run.OWNER_OPUS

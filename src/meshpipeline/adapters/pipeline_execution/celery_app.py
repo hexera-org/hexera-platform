@@ -1,13 +1,13 @@
 # Responsibility: Configure the Celery application: broker, queues, routes, priorities and the periodic schedule.
 # Owns: the acknowledgement policy and the broker's visibility window - no long job is ever silently re-run by the broker.
 # Boundaries: configuration only; the task bodies live in celery.py and maintenance_tasks.py.
+from collections.abc import Callable
+from typing import Any
+
 from celery import Celery
 
 # The worker-side pieces of Celery a remote control command needs (stop_reading.py), handed out from here so this module
 # stays the one place outside the worker entrypoint that imports the SDK.
-from celery.worker import state as worker_state  # noqa: F401 - re-exported
-from celery.worker.control import control_command  # noqa: F401 - re-exported
-
 import meshpipeline.settings.providers as provcfg
 import meshpipeline.settings.runtime as rtcfg
 
@@ -123,20 +123,18 @@ celery_app.conf.update(
         # (application/engineer_chat), mostly waiting on the model, drained by a container of its own
         # (deploy/gcp/worker/startup.sh `hexera-talk-worker`, docker-compose.yml `worker-talk`)
         "worker.tasks.engineer_talk": {"queue": "engineer_talk"},
+        # the conversation's mesh machine asked for by the app (RUN-20): a moment's work on the chat's worker
+        "worker.tasks.keep_machine": {"queue": "engineer_talk"},
         # its first reading of a checked part, queued when the check finishes (application/engineer_part.preread)
         "worker.tasks.engineer_preread": {"queue": "geometry_checks"},
-        # SHSTAGE-2: an FEA part's shell check for the stage's "Mesh as" - minutes, not seconds, in a child
-        # process of its own; it holds one of the queue's slots while it runs
-        "worker.tasks.shell_check_geometry": {"queue": "geometry_checks"},
-        # TIME-21: a look at an FEA sizing on a VM of its own - a moment of a slot each, the sizing itself when the
-        # VM failed it
-        "worker.tasks.watch_fea_sizing": {"queue": "geometry_checks"},
         # WORKSPACE STUDIES (package 04): each worker Opus of a study builds on a queue of its own, so a study never
         # slows another user's chat; its fleet is sized apart (deploy/gcp/worker/study_workers.md)
         "worker.tasks.study_worker_turn": {"queue": "study_workers"},
         # a family or study build's 3D view made from its kept mesh, when its worker kept none (application/build_mesh):
         # seconds to a minute of the meshers, like a geometry check
         "worker.tasks.study_build_view": {"queue": "geometry_checks"},
+        # a solid's inside for Section made from its stored mesh, when its build kept none (application/build_inside)
+        "worker.tasks.build_inside": {"queue": "geometry_checks"},
         "tasks.cleanup.purge_expired_workspaces":  {"queue": "cleanup_tasks"},
         "tasks.cleanup.reap_stalled_jobs":         {"queue": "cleanup_tasks"},
         "tasks.cleanup.reconcile_orphan_artifacts": {"queue": "cleanup_tasks"},
@@ -210,3 +208,16 @@ celery_app.conf.update(
     task_acks_late=False,
     task_reject_on_worker_lost=False,
 )
+
+
+def worker_command(**spec: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """A remote command every worker answers in its main process (stop_reading.py). The worker's modules are loaded
+    here and not with this file, which the API imports too."""
+    from celery.worker.control import control_command
+    return control_command(**spec)
+
+
+def requests_at_work() -> list[Any]:
+    """The tasks this worker process has at work, as Celery's own requests."""
+    from celery.worker import state
+    return list(state.active_requests)

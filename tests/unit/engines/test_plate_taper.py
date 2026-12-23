@@ -762,7 +762,7 @@ def test_no_face_is_twisted_inside_the_corner_where_two_chamfers_meet(tmp_path):
     assert th["rows_move"] == "smooth" and th["past_a_limit"] == 0 and th["rows_follow_past"][0] == 8, th
     got = ss.measure(m)
     assert got["invalid"] == 0 and got["past_any"] == 0 and got["figures"]["warp_deg"]["worst"] < 10.0
-    # ... and the verdict's own comparison lists no row as past (dev, job e3465b85: "measured 45, limit at least 45"
+    # ... and the verdict's own comparison lists no row as past (dev: "measured 45, limit at least 45"
     # stood under past a limit - a mitre's corners are AT 45 and 135 degrees)
     from meshpipeline.contracts.decision_record import limit_met
 
@@ -786,7 +786,7 @@ def test_a_count_a_hair_either_side_of_a_half_is_the_same_count():
 
 
 def test_a_part_read_in_metres_and_scaled_is_meshed_as_the_part_itself(tmp_path):
-    """Read on dev (12 Dec, job 7eb48893): this plate at 2 mm was 17,390 hexahedra through the product (its file in
+    """Read on dev (12 Dec): this plate at 2 mm was 17,390 hexahedra through the product (its file in
     metres, scaled to millimetres) and 16,935 built from the shape - its 3 mm chamfer steps are 1.5 elements wide,
     and 2.9999999999 / 2 rounded the other way. Both paths now lay the same rows."""
     pytest.importorskip("OCP")

@@ -1078,7 +1078,7 @@ def test_the_chats_width_is_dragged_on_its_edge_and_kept(page, base_url, w, h):
 
 
 def test_a_reply_opus_was_writing_at_a_reload_still_arrives(page, base_url):
-    """Session 4605dd21 (18 Dec): the page stopped waiting for Opus's reply at a reload and Areen's message looked
+    """A session (18 Dec): the page stopped waiting for Opus's reply at a reload and Areen's message looked
     unanswered. The history names the reply still being written (engineer_reply, pkg 05): the reloaded page waits for
     it again and shows it."""
     from test_run_in_chat import _history, _job, _stub

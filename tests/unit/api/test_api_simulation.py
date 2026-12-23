@@ -136,7 +136,7 @@ async def test_the_reviewers_reasoning_is_served_as_plain_engineering_text(monke
     assert body["reviewer_reasoning"] == "First cell at y⁺ ≈ 80 on `wing_1`, outside 30–300."
 
 
-#: Job 4f18812f's durable record, as stored: the Windsor body, delivered with every gate passed and
+#: A job's durable record, as stored: the Windsor body, delivered with every gate passed and
 #: its review unfinished (the reviewer's model provider refused the first call).
 _DELIVERED_UNREVIEWED = {
     "engine": "snappy", "job_id": "4f18812f-d05c-4749-9072-af59c54b3764", "status": "succeeded",

@@ -23,7 +23,7 @@ def _ctx(tmp_path, *, engine="gmsh"):
 
 
 def _volute_shaped_report(n_surfaces=57, n_curves=161) -> dict:
-    # The shape of the report that killed job d0fc1033: a 2-solid pump volute whose 57
+    # The shape of the report that killed a job: a 2-solid pump volute whose 57
     # surfaces fit comfortably but whose 161-row curve table pushed the whole report past
     # the tool cap. Full-precision floats, exactly as the engine rounds them.
     surfaces = [{"tag": t, "area": round(0.00785398 + t * 1.7e-05, 8),

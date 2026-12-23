@@ -360,18 +360,20 @@ def raise_cell_ceiling(study_id: str, cells: int) -> dict[str, Any] | None:
     return _store().update(str(study_id), edit)
 
 
-def _held(commands: list[Any], ceiling: int) -> tuple[list[dict[str, Any]], list[str]]:
-    """The brief's commands with every element count held to the ceiling, and a line for each one held."""
-    out, said = [], []
-    for c in commands or []:
-        if not isinstance(c, Mapping):
-            continue
-        c = dict(c)
-        if c.get("op") == "count_target" and isinstance(c.get("elements"), int | float) and c["elements"] > ceiling:
-            said.append(f"count target {int(c['elements']):,} held to {ceiling:,} cells (no count was typed past it)")
-            c["elements"] = int(ceiling)
-        out.append(c)
-    return out, said
+def past_count(briefs: list[Any], user_cells: Any = None, kind: str = "") -> str:
+    """WHY THESE BRIEFS DO NOT START AS THEY ARE, for the Opus that wrote them; "" when they may: a count target past what a
+    study builds (cell_ceiling). Code never lowers a count by itself - Opus decides, and says it."""
+    ceiling = cell_ceiling({"user_cells": user_cells})
+    over = [(n, int(c["elements"])) for n, b in enumerate(briefs or [], 1) for c in (b or {}).get("commands") or []
+            if isinstance(c, Mapping) and c.get("op") == "count_target" and isinstance(c.get("elements"), int | float)
+            and c["elements"] > ceiling]
+    if not over:
+        return ""
+    whose = ("the most built when the user typed no count" if not user_cells else "the finest count on the card the user "
+             "approved" if kind == "family" else "the count the user typed for this study")
+    return ("nothing was started and nothing was changed: " + "; ".join(f"build {n} asks for {cells:,} cells" for n, cells in over)
+            + f", and {ceiling:,} is {whose}. It is yours to decide and to tell the user: another count, or their word for "
+              "this one first")
 
 
 def _engine_of(commands: list[dict[str, Any]]) -> str | None:
@@ -402,11 +404,14 @@ def start_round(study_id: str, *, why: str, briefs: list[dict]) -> Any:
         logger.info("study %s: %d of %d briefs started - the budget has %d left", study_id, len(take), len(briefs), room)
     n = len(_store().rounds(st["id"])) + 1
     ceiling = cell_ceiling(st)
+    # (the first round is the card's own, and its Proceed was pressed on the counts it shows)
+    if st["status"] != "waiting_proceed" and (why_not := past_count(take, st.get("user_cells"), str(st.get("kind")))):
+        raise StudyError(why_not)
     workers: list[dict[str, Any]] = []
     for b in take:
         b = dict(b or {})
         mode = b.get("mode") if b.get("mode") in cfg.WORKER_MODES else st["worker_mode"]
-        commands, held = _held(list(b.get("commands") or []), ceiling)
+        commands = [dict(c) for c in b.get("commands") or [] if isinstance(c, Mapping)]
         engine = _engine_of(commands)
         try:
             number = int(_ledger().reserve_build(
@@ -418,7 +423,7 @@ def start_round(study_id: str, *, why: str, briefs: list[dict]) -> Any:
             continue
         brief = {"commands": commands, "mode": mode, "report": [str(k) for k in b.get("report") or []],
                  "parent": b.get("parent"), "rework_of": b.get("rework_of"), "note": str(b.get("note") or ""),
-                 "held": held, "cell_ceiling": ceiling}
+                 "cell_ceiling": ceiling}
         if b.get("family_cells"):
             # (a mesh family's level: its planned count, the band its worker keeps to - engineer/session)
             brief["family_cells"] = int(b["family_cells"])
@@ -952,5 +957,5 @@ def use_memory() -> MemoryStudyStore:
 __all__ = ["StudyError", "StudyNotFound", "cell_ceiling", "configure", "create_study", "dump", "end_study",
            "estimate", "get_study", "list_studies", "lost", "now_iso", "owns", "pick", "public_worker", "pump", "reap",
            "reset", "attempt_of", "sweep_lost", "worker_beat",
-           "round_results", "start_round", "stop_study", "stopping", "study_record", "use_memory", "worker_brief",
+           "past_count", "round_results", "start_round", "stop_study", "stopping", "study_record", "use_memory", "worker_brief",
            "worker_doing", "worker_finished", "worker_report", "worker_report_of", "worker_started"]

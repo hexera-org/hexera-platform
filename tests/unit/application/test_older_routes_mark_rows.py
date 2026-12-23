@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from tests.unit.agents.intake import kept_part
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 from meshpipeline.application import final_result as FR
 from meshpipeline.application import mark_results as MRS
@@ -25,8 +26,8 @@ def _opus() -> dict:
 
 def _kept() -> dict:
     """A kept route's run: 2D plane stress of a section of the part's upload (Opus makes no 2D mesh)."""
-    state = {"purpose": "structural", "dimensionality": "2D", "user_notes": list(_NOTES),
-             "geometry": {"ref": kept_part.upload_ref("section.step")}}
+    state = {"purpose": "structural", "dimensionality": "2D", **KEPT_UPLOAD, "user_notes": list(_NOTES),
+             "geometry": {"ref": kept_part.upload_ref("section.ecxml")}}
     assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
     return state
 

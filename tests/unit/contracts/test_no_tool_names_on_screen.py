@@ -49,7 +49,7 @@ def test_every_switch_note_and_account_is_plain():
 
 
 def test_the_next_attempts_levers_name_no_tool():
-    for row in (*lad.GATE_LEVERS.values(), lad.HARD_NON_ORTHO_LEVERS):
+    for row in lad.GATE_LEVERS.values():
         for words in row.values():
             _clean(words)
 

@@ -459,7 +459,7 @@ def test_the_wake_gives_opus_the_part_unless_a_run_is_going(monkeypatch):
 
     from meshpipeline.application import engineer_chat as EC
     said = [{"role": "user", "content": "mesh this bracket as a shell"}]
-    opus_row = kept_part.session(sid="s1", owner_id="u1", messages=said)
+    opus_row = kept_part.opus_session(sid="s1", owner_id="u1", messages=said)
     kept_row = kept_part.session(sid="s1", owner_id="u1", messages=kept_part.opus_off(said))
     assert EC.owns(opus_row)
     kept_part.assert_kept(kept_row)
@@ -900,3 +900,22 @@ def test_a_turn_nobody_typed_while_a_run_goes_is_told_never_kept_as_the_users_wo
     record = json.loads((tmp_path / "running" / "session.json").read_text())
     assert not any(pressed in w for w in record["said"]), record["said"]
     assert not [c for c in record["chat"] if c["role"] == "user" and pressed in str(c.get("text"))]
+
+
+def test_a_part_whose_reading_did_not_fit_the_record_is_taken_up_again(upload_read, tmp_path):
+    """A record so big that the part's arrays were left out of it (22 Dec): the next message has the part again, from the
+    reading kept since the upload; once that is gone too, it is read again behind the answer."""
+    from meshpipeline.engineer import record as REC
+    EP, src = upload_read.EP, {"source_id": "s1"}
+    EP.queue_preread("s1", "u1", src)
+    assert EP.preread(**upload_read.queued[0])["state"] == "done"
+    assert EP.chat_part(tmp_path, "s1", "u1", src).reading == {"state": "done"}
+    for kept in (True, False):
+        (tmp_path / "scene" / "scene.npz").unlink()
+        REC.repoint(tmp_path)
+        if not kept:
+            upload_read.store.delete_object(object_key=EP._preread_keys("s1")[1])
+        part = EP.chat_part(tmp_path, "s1", "u1", src)
+        assert part.reading["state"] == ("done" if kept else "running")
+        assert (tmp_path / "scene" / "scene.npz").exists() or not kept
+    assert len(upload_read.queued) == 2

@@ -441,6 +441,11 @@ def _shifted(plane: dict, origin) -> dict:
     return out
 
 
+def is_thermal(ws: Path) -> bool:
+    """Whether the mesh in `ws` is a thermal model's: its report names the regions it meshed."""
+    return bool(_read(ws, REPORT_NAME).get("regions"))
+
+
 def thermal_results(ws: Path, origin=None) -> dict | None:
     """The results block a thermal model's viewer payload carries, or None when the case has no
     snap-grid report beside it."""
@@ -494,4 +499,4 @@ def thermal_results(ws: Path, origin=None) -> dict | None:
 
 
 __all__ = ["HOT_PARTS", "part_rows", "power_by_region", "per_part_csv", "quality_lines", "slice_pieces", "slice_planes",
-           "thermal_results"]
+           "is_thermal", "thermal_results"]

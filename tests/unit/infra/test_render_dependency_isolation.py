@@ -71,29 +71,28 @@ def test_this_process_resolved_the_real_render_dependencies_when_present():
 
 # negative control
 
-def test_restoring_the_leak_makes_the_ordered_pair_fail_again():
-    leak = (
+def test_restoring_the_leak_makes_the_ordered_pair_fail_again(tmp_path):
+    # THE LEAK COMES IN FROM BESIDE THE CHECKOUT: a plugin that puts the stand-in in place once the conftests have been
+    # read. It used to be written into tests/unit/conftest.py itself and taken out again, and for those 20 s every other
+    # test process that started from the same checkout ran with the stand-in (five tests of test_script_part.py failed
+    # that way in two whole runs, 23 Dec).
+    (tmp_path / "render_leak.py").write_text(
         "import sys, types\n"
-        "_pv = types.ModuleType('pyvista')\n"
-        "_pv.PolyData = object\n"
-        "sys.modules['pyvista'] = _pv\n"
-    )
-    conftest = REPO / "tests" / "unit" / "conftest.py"
-    original = conftest.read_bytes()
-    try:
-        conftest.write_bytes(original + b"\n\n# MUTATION\n" + leak.encode())
-        r = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly",
-             "--no-header", "tests/unit/engines/test_consolidated_matrix.py"],
-            # PYTEST_ADDOPTS removed for the same reason the plugin is disabled above: CI sets it
-            # to --randomly-seed=<n>, which a child running -p no:randomly cannot parse.
-            cwd=REPO, capture_output=True, text=True,
-            env={k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"})
-    finally:
-        conftest.write_bytes(original)
-    assert conftest.read_bytes() == original, "the mutation was not restored byte-for-byte"
-    assert r.returncode != 0, (
+        "def pytest_sessionstart(session):\n"
+        "    read = [p for p in session.config.pluginmanager.get_plugins() if hasattr(p, \"RENDER_STUBS_INSTALLED\")]\n"
+        "    assert read, \"the leak came before the conftest it stands for\"\n"
+        "    pv = types.ModuleType(\"pyvista\")\n"
+        "    pv.PolyData = object\n"
+        "    sys.modules[\"pyvista\"] = pv\n")
+    # PYTEST_ADDOPTS removed because CI sets it to --randomly-seed=<n>, which a child running -p no:randomly cannot parse.
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(tmp_path), env.get("PYTHONPATH", "")) if p)
+    r = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "render_leak", "-p", "no:cacheprovider", "-p", "no:randomly",
+         "--no-header", "tests/unit/engines/test_consolidated_matrix.py"],
+        cwd=REPO, capture_output=True, text=True, env=env)
+    assert r.returncode == 1, (
         "re-introducing the unconditional pyvista stub did NOT break the matrix tests, so this "
-        "contract is not load-bearing")
+        "contract is not load-bearing: " + (r.stdout + r.stderr)[-600:])
     assert "has no attribute" in (r.stdout + r.stderr), (
         "the failure was not the shadowing defect: " + (r.stdout + r.stderr)[-600:])

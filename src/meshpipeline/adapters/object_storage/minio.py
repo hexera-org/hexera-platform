@@ -8,7 +8,13 @@ from datetime import UTC, timedelta
 from pathlib import Path
 
 import meshpipeline.settings.providers as provcfg
-from meshpipeline.contracts.object_storage import ObjectNotFound, StorageError, StoredObject, normalize_key
+from meshpipeline.contracts.object_storage import (
+    ObjectNotFound,
+    OutsideObject,
+    StorageError,
+    StoredObject,
+    normalize_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +100,7 @@ class MinioStore:
         except Exception as exc:  # noqa: BLE001
             raise StorageError(f"minio upload failed for {key}: {exc}") from exc
 
-    #: THE CREATE-ONLY PRECONDITION EACH BACKEND DOCUMENTS (live run 2, 15 Dec: a message sent during a run was "not
+    #: THE CREATE-ONLY PRECONDITION EACH BACKEND DOCUMENTS (a message sent during a run was "not
     #: kept"): Google Cloud Storage's is `x-goog-if-generation-match: 0` - its `If-None-Match` is documented for reads
     #: only - and S3's and MinIO's is `If-None-Match: *`. Both were sent on every write, leaving GCS to make what it
     #: would of a header it does not document on a PUT. Now the backend's own header goes first, alone.
@@ -111,7 +117,7 @@ class MinioStore:
         return [self._GCS_CREATE] if self._google() else [self._S3_CREATE, self._GCS_CREATE]
 
     def _goog4_create(self, key: str, body: bytes, content_type: str) -> bool:
-        """THE CREATE-ONLY WRITE ON GOOGLE CLOUD STORAGE (live run 3, 15 Dec: every message sent during a run was
+        """THE CREATE-ONLY WRITE ON GOOGLE CLOUD STORAGE (every message sent during a run was
         refused with 400 ExcessHeaderValues). With an HMAC key GCS refuses a request that mixes x-amz-* and x-goog-*
         headers, and minio's S3 signer always adds x-amz-date and x-amz-content-sha256 - so its only create-only
         precondition, x-goog-if-generation-match: 0 (If-None-Match is ignored on a PUT: a second write overwrites),
@@ -196,14 +202,17 @@ class MinioStore:
     #: The part a streamed upload is sent in: the memory one stream holds, and at the store's limit
     #: of 10,000 parts a ceiling of 640 GB on one object.
     STREAM_PART_BYTES = 64 * 1024 * 1024
+    #: what one streamed upload holds at most: the client's three parts on their way, the one waiting for a place among
+    #: them, and the next being filled
+    STREAM_HOLDS_BYTES = 5 * STREAM_PART_BYTES
     #: how much of a stored object is read at once when it is passed on as it is stored
     READ_PIECE_BYTES = 1024 * 1024
 
     def upload_stream(self, *, chunks, object_key: str,
                       content_type: str | None = None) -> StoredObject:
         """Store the bytes `chunks` yields, of a length nobody knows up front, as one object - a
-        multipart upload in STREAM_PART_BYTES parts, so nothing is written to disk and only a part
-        is held at a time (RUN-7: a big result goes from its exchange bucket straight to here).
+        multipart upload in STREAM_PART_BYTES parts, so nothing is written to disk and only a few parts
+        (STREAM_HOLDS_BYTES) are held at a time (RUN-7: a big result goes from its exchange bucket straight to here).
         The checksum returned is the md5 of the bytes sent, measured on the way."""
         key = normalize_key(object_key)
         reader = ChunkReader(chunks)
@@ -234,15 +243,21 @@ class MinioStore:
                 resp.close()
                 resp.release_conn()
 
-    def open_pieces(self, *, object_key: str) -> Iterator[bytes]:
+    def open_pieces(self, *, object_key: str, start: int = 0, size: int | None = None) -> Iterator[bytes]:
         from minio.error import S3Error
         key = normalize_key(object_key)
         try:
-            resp = self._client().get_object(self._bucket, key)
+            resp = self._client().get_object(self._bucket, key, **({} if size is None else {"offset": start, "length": size}))
         except S3Error as exc:
             if exc.code in ("NoSuchKey", "NoSuchObject"):
                 raise ObjectNotFound(f"object not found: {key}") from exc
+            if exc.code == "InvalidRange":
+                raise OutsideObject(f"{key} has no byte {start}") from exc
             raise StorageError(f"could not read {key}") from exc
+        if size is not None and int(resp.headers.get("Content-Length") or 0) != size:      # (a store sends what there is)
+            resp.close()
+            resp.release_conn()
+            raise OutsideObject(f"{key} has fewer than {size} bytes from {start} on")
 
         def pieces() -> Iterator[bytes]:
             try:

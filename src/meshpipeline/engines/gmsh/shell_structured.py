@@ -546,13 +546,14 @@ def _on_loop(gmsh, w: Washer, curves: list[int]) -> bool:
 
 def _loop_ring_mesh(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: float) -> tuple[np.ndarray, np.ndarray]:
     """SHMESH-145: a loop washer's own ring of quads - each rim node joined to the ring node facing it (both loops
-    walked the same way), the rows between them on the face; at an O-grid corner the rim's corner node joined to the
-    ring's three corner nodes by one quad (and the rows outside it carry them on)."""
+    walked the same way), the rows between them on the face; an O-grid corner is a block of its own, as many quads each
+    way as the ring has rows, between the rim's corner node and the ring's corner."""
     inner = _loop_nodes(gmsh, w.hole_after, index)
     outer = _loop_nodes(gmsh, w.ring_parts or [w.ring], index)
-    n_c = len(w.loop_corner)
-    if len(inner) != w.n or len(outer) != w.n + 2 * n_c:
-        raise ValueError(f"a ring's loops carry {len(inner)} and {len(outer)} nodes, not {w.n} and {w.n + 2 * n_c}")
+    n_c, R_ = len(w.loop_corner), int(w.rows)
+    if len(inner) != w.n or len(outer) != w.n + 2 * R_ * n_c:
+        raise ValueError(f"a ring's loops carry {len(inner)} and {len(outer)} nodes, not {w.n} and "
+                         f"{w.n + 2 * R_ * n_c}")
     P, Q = w.loop * mm, w.loop_out * mm
     sP, sQ = _arc_len(P), _arc_len(Q)
 
@@ -569,29 +570,32 @@ def _loop_ring_mesh(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: flo
     if n_c:
         # (each O-grid corner: the ring node at its corner point and the rim node at the rim's corner)
         # (the quad mesher in the model halves a curve and splits it again at the middle of its chord, put back on the
-        # curve: a corner piece's middle node lands beside the corner point - it is slid onto it)
+        # curve: the middle node of a corner piece of two lands beside the corner point - it is known by its piece, the one
+        # node inside it, and slid onto the corner)
         rim_c, ring_c = [], []
+        middle = _corner_middles(gmsh, w, index)
         for k_q, p_c in w.loop_corner:
             d_o = np.linalg.norm(xyz[outer] - Q[k_q], axis=1)
             d_i = np.linalg.norm(xyz[inner] - p_c * mm, axis=1)
-            if float(d_o.min()) > RING_FOLLOW * step or float(d_i.min()) > 0.25 * step:
+            k_o = middle.get(k_q)
+            if (k_o is None and float(d_o.min()) > RING_FOLLOW * step) or float(d_i.min()) > 0.25 * step:
                 raise ValueError("a ring's O-grid corner has no node at its corner")
-            ring_c.append(int(np.argmin(d_o)))
+            ring_c.append(int(np.argmin(d_o)) if k_o is None else int(np.flatnonzero(outer == k_o)[0]))
             rim_c.append(int(np.argmin(d_i)))
         if len(set(ring_c)) != n_c or len(set(rim_c)) != n_c:
             raise ValueError("a ring's O-grid corners share nodes")
         for k_q, k_o in zip([k_ for k_, _p in w.loop_corner], ring_c, strict=True):
             xyz[outer[k_o]] = _on_face(gmsh, w.annulus, Q[k_q][None, :], mm)[0]
         is_x[ring_c] = True
-        # (both loops started at the first corner: the rim at its corner node, the ring one node before its corner)
-        outer, is_x = np.roll(outer, -(ring_c[0] - 1)), np.roll(is_x, -(ring_c[0] - 1))
+        # (both loops started at the first corner: the rim at its corner node, the ring where its corner's block starts)
+        outer, is_x = np.roll(outer, -(ring_c[0] - R_)), np.roll(is_x, -(ring_c[0] - R_))
         inner, a_in = np.roll(inner, -rim_c[0]), np.roll(a_in, -rim_c[0])
         partner = np.zeros(N_o, dtype=np.int64)
         r_i, k = 0, 0
         while k < N_o:
-            if is_x[(k + 1) % N_o]:
-                partner[k] = partner[(k + 1) % N_o] = partner[(k + 2) % N_o] = r_i
-                k += 3
+            if is_x[(k + R_) % N_o]:
+                partner[[(k + j) % N_o for j in range(2 * R_ + 1)]] = r_i
+                k += 2 * R_ + 1
             else:
                 partner[k] = r_i
                 k += 1
@@ -608,7 +612,7 @@ def _loop_ring_mesh(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: flo
         outer = np.roll(outer, -shift)
         partner = np.arange(N_o, dtype=np.int64)
     # (each side node slid along the ring to the point carried out from its rim node: the spokes square to the rim;
-    # an O-grid corner's own three nodes stay)
+    # an O-grid corner's own nodes stay)
     U = sP[w.loop_base]
     reps_u, reps_x = [], []
     i = 0
@@ -625,7 +629,7 @@ def _loop_ring_mesh(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: flo
     rx_w = np.vstack([rx, rx, rx])
     fan = np.zeros(N_o, dtype=bool)
     for k in np.flatnonzero(is_x):
-        fan[[(k - 1) % N_o, k, (k + 1) % N_o]] = True
+        fan[[(k + j) % N_o for j in range(-R_, R_ + 1)]] = True
     side_k = np.flatnonzero(~fan)
     if len(side_k):
         target = np.stack([np.interp(a_in[partner[side_k]], ru_w, rx_w[:, d]) for d in range(3)], axis=1)
@@ -634,29 +638,43 @@ def _loop_ring_mesh(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: flo
             xyz[outer[side_k]] = _on_face(gmsh, w.annulus, target, mm)
         # (further off the ring keeps the nodes its pieces were given)
         w.info["followed"] = float(f"{float(moved.max()) / step:.3g}")
-    rim = inner[partner]                                # (each ring node's rim node)
-    rows_ids = [outer]
+    # (each ring node's nodes out from its rim node, row by row; inside a corner's block the ring's nodes face none)
+    rim = inner[partner]
     new: list[np.ndarray] = []
-    base = len(xyz)
-    for j in range(w.rows - 1, 0, -1):
-        f = j / w.rows
-        new.append(_on_face(gmsh, w.annulus, (1 - f) * xyz[rim] + f * xyz[outer], mm))
-        rows_ids.insert(0, np.arange(base, base + N_o))
-        base += N_o
-    first = rows_ids[0]
+    count = len(xyz)
+
+    def put(p: np.ndarray) -> np.ndarray:
+        nonlocal count
+        new.append(_on_face(gmsh, w.annulus, p, mm))
+        count += len(p)
+        return np.arange(count - len(p), count)
+
+    rows_ids = [rim, *[put((1 - j / R_) * xyz[rim] + (j / R_) * xyz[outer]) for j in range(1, R_)], outer]
+    blocks = {(int(k) - R_) % N_o for k in np.flatnonzero(is_x)}
     quads_l: list[list[int]] = []
     k = 0
     while k < N_o:
-        k1 = (k + 1) % N_o
-        if is_x[k1]:
-            # (the corner's own quad: the rim's corner node and the row's three corner nodes)
-            quads_l.append([int(inner[partner[k]]), int(first[(k + 2) % N_o]), int(first[k1]), int(first[k])])
-            k += 2
+        if k in blocks:
+            # (the corner's block: from the rim's corner node out along its two sides' ends, its outer sides the ring)
+            G = np.zeros((R_ + 1, R_ + 1), dtype=np.int64)
+            last = (k + 2 * R_) % N_o
+            for j in range(R_ + 1):
+                G[0, j], G[j, 0] = rows_ids[j][k], rows_ids[j][last]
+                G[j, R_], G[R_, R_ - j] = outer[(k + j) % N_o], outer[(k + R_ + j) % N_o]
+            for i in range(1, R_):
+                u, v = i / R_, np.arange(1, R_)[:, None] / R_
+                X_ = np.vstack([xyz, *new])
+                G[i, 1:R_] = put((1 - u) * X_[G[0, 1:R_]] + u * X_[G[R_, 1:R_]] + (1 - v) * X_[G[i, 0]] + v * X_[G[i, R_]]
+                                 - (1 - u) * (1 - v) * X_[G[0, 0]] - u * (1 - v) * X_[G[R_, 0]]
+                                 - (1 - u) * v * X_[G[0, R_]] - u * v * X_[G[R_, R_]])
+            quads_l += [[int(G[i, j]), int(G[i + 1, j]), int(G[i + 1, j + 1]), int(G[i, j + 1])]
+                        for i in range(R_) for j in range(R_)]
+            k += 2 * R_
             continue
-        quads_l.append([int(inner[partner[k]]), int(inner[partner[k1]]), int(first[k1]), int(first[k])])
+        k1 = (k + 1) % N_o
+        quads_l += [[int(a_[k]), int(a_[k1]), int(b_[k1]), int(b_[k])]
+                    for a_, b_ in zip(rows_ids[:-1], rows_ids[1:], strict=True)]
         k += 1
-    for a_r, b_r in zip(rows_ids[:-1], rows_ids[1:], strict=True):
-        quads_l += np.column_stack([a_r, np.roll(a_r, -1), np.roll(b_r, -1), b_r]).tolist()
     quads = np.asarray(quads_l, dtype=np.int64)
     # (turned to the face's side, as the rest of the face)
     X = np.vstack([xyz, *new]) if new else xyz
@@ -1826,14 +1844,14 @@ def _piece_counts(gmsh, w: Washer, counts: list[int], even: bool) -> list[int]:
             got[j] += m
     if all(got[j] >= 1 for j in range(len(got)) if j not in corner) and sum(got) == w.n \
             and not any(got[j] for j in corner):
-        return [2 if j in corner else m for j, m in enumerate(got)]
+        return [2 * w.rows if j in corner else m for j, m in enumerate(got)]
     sides = [j for j in range(len(w.ring_parts)) if j not in corner]
     lengths = [float(gmsh.model.occ.getMass(1, w.ring_parts[j])) for j in sides]
     spread = _spread(w.n // 2, lengths) if even and w.n % 2 == 0 else _spread(w.n, lengths)
     if spread is None:
         raise ValueError(f"a ring of {len(lengths)} pieces for {w.n} elements round it")
     spread = [2 * m for m in spread] if even and w.n % 2 == 0 else spread
-    out = [2] * len(w.ring_parts)
+    out = [2 * w.rows] * len(w.ring_parts)
     for j, m in zip(sides, spread, strict=True):
         out[j] = m
     return out
@@ -1846,6 +1864,20 @@ def _corner_pieces(w: Washer) -> set[int]:
     K = len(w.loop_out)
     starts = {(k_ - 1) % K for k_, _p in w.loop_corner}
     return {j for j, a in enumerate(w.loop_splits) if a in starts}
+
+
+def _corner_middles(gmsh, w: Washer, index: np.ndarray) -> dict[int, int]:
+    """{an O-grid corner's ring point: the one mesh node inside its own ring piece}, for the corners whose piece has one."""
+    out: dict[int, int] = {}
+    K = len(w.loop_out)
+    at = {(k_ - 1) % K: k_ for k_, _p in w.loop_corner}
+    if len(w.ring_parts or []) != len(w.loop_splits):
+        return out
+    for a, c in zip(w.loop_splits, w.ring_parts, strict=True):
+        tags = gmsh.model.mesh.getNodes(1, c, includeBoundary=False)[0] if a in at else []
+        if len(tags) == 1:
+            out[at[a]] = int(index[int(tags[0])])
+    return out
 
 
 def _loop_nodes(gmsh, curves: list[int], index: np.ndarray) -> np.ndarray:

@@ -10,12 +10,11 @@ from pathlib import Path
 from meshpipeline.cad.stl_io import _write_solid, read_stl_triangles
 
 # The snappyHexMesh mechanics this engine shares with `snappy` - the case skeleton the mesher
-# needs, and how to read its log. gave them their own authority, so this engine no
+# needs. gave them their own authority, so this engine no
 # longer depends on another engine's runner for either.
 from meshpipeline.engines.snappy_hexmesh import (
     _write_case_skeleton,
     off_grid_point,
-    parse_layer_coverage,
 )
 from meshpipeline.engines.snappy_multiregion import region_select as _select
 from meshpipeline.engines.snappy_multiregion import thermal_fidelity as _thermal
@@ -1151,7 +1150,6 @@ def _run_snappy_multiregion_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
 
     return run_native_build(workspace, preflight=assembly_preflight,
                             render_region_properties=render_region_properties,
-                            parse_layer_coverage=parse_layer_coverage,
                             bashrc=bashrc, timeout=timeout)
 
 
@@ -1232,48 +1230,23 @@ def check_mesh(workspace) -> dict:
     }
 
 
-#: The carve-stage snappyHexMesh log (native.py's run_stage writes log.<stage>). The ONLY record
-#: of prism-layer coverage in a multi-region case: layers are added during the background carve,
-#: BEFORE splitMeshRegions, and per-region checkMesh knows nothing about them.
-LAYER_LOG = "log.snappyHexMesh"
-
-
-def attach_layer_coverage(ws: Path, q: dict) -> dict:
-    """Thread the carve log's prism-layer coverage into the manifest quality dict.
-
-    check_mesh() aggregates per-region checkMesh output, which carries NO layer key - so
-    without this the layer_coverage_pct criterion reads measured=None and silently never
-    evaluates. Same evidence pattern as engines/snappy/finalize.py: layer_coverage_pct plus
-    a layer_coverage_source provenance key ('overall' is the AREAL cells-added headline;
-    'per_patch_min' is a THICKNESS-percent fallback measuring a different thing - downstream
-    policy accepts only the areal figure and fails closed on the fallback or an absent key).
-    """
-    log = ws / LAYER_LOG
-    if not log.exists():
-        return q
+def layers_onto(ws: Path, q: dict) -> None:
+    """The wall layers of a case of several regions onto its quality record: counted on each region's own mesh, on the walls
+    that were given layers (the fluid's side of its interfaces), by the one count every mesher has (engines/layer_walls)."""
+    from meshpipeline.engines import layer_census as LC
+    from meshpipeline.engines import layer_walls as LW
+    from meshpipeline.engines.polymesh_surface import read_boundary_patches
+    from meshpipeline.engines.size_brake import layer_counts_of
     try:
-        lc = parse_layer_coverage(log.read_text(errors="replace"))
-        per = lc.get("per_patch", {}) or {}
-        # coverage on the LAYERED patches only - the fluid-side interface walls. Rows whose
-        # layer target is 0 (the background box faces, solid-side patches) carry no layers
-        # by design, so they must not drag the per-patch minimum to zero.
-        walls = {n: v for n, v in per.items() if (v.get("layers_target") or 0) > 0}
-        if lc.get("overall_pct") is not None:
-            q["layer_coverage_pct"] = lc["overall_pct"]
-            q["layer_coverage_source"] = "overall"
-            if lc.get("cells_with_layers") is not None:
-                q["layer_cells_with"] = lc["cells_with_layers"]
-                q["layer_cells_targeted"] = lc["cells_targeted"]
-        elif walls:
-            q["layer_coverage_pct"] = min(v["coverage_pct"] for v in walls.values())
-            q["layer_coverage_source"] = "per_patch_min"
-        if walls:
-            q["per_patch_layers"] = {
-                n: {"layers": v.get("layers"), "target": v.get("layers_target"),
-                    "coverage_pct": v.get("coverage_pct")} for n, v in walls.items()}
-    except Exception:
-        logger.exception("multiregion finalize: layer-coverage parse failed (non-fatal)")
-    return q
+        given, meshes = layer_counts_of(ws), {}
+        for name in _region_dirs(ws):
+            mesh = ws / "constant" / name / "polyMesh"
+            if walls := [str(p["name"]) for p in read_boundary_patches(mesh) if p["name"] in given and p.get("n_faces")]:
+                meshes[mesh] = walls
+        q.update(LW.record(meshes, max(given.values(), default=0), first_m=LC.planned_first_of(ws),
+                           growth=LC.planned_growth_of(ws)))
+    except Exception:  # noqa: BLE001 - evidence, not a verdict
+        logger.exception("multiregion finalize: the layers were not counted")
 
 
 # finalize: manifest (executor seam)
@@ -1292,9 +1265,7 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
         return {"success": False, "stdout": "", "stderr": "",
                 "output": f"[SNAPPY_MULTIREGION] {exc}"}
     q = check_mesh(ws)
-    # LAYER EVIDENCE: checkMesh carries no layer key - thread the carve log's coverage into the
-    # quality dict, or the layer_coverage_pct criterion never evaluates (see attach_layer_coverage).
-    attach_layer_coverage(ws, q)
+    layers_onto(ws, q)
     # DELIVERED USER BOUNDARIES (the user-contract surface): external, non-interface patches across
     # every region, each carrying the role the mesh actually evidences. See
     # delivered_user_boundary_types - extracted so the interface exclusion and role derivation are

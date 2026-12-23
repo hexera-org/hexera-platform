@@ -1,11 +1,10 @@
 # Responsibility: Verify a chat message and its gate are written under one row lock, so no race dispatches twice.
-# The seeded session is a kept route's (re-audit 2 tests R9; re-audit 8 tests ROUTE 18): a 2D flow through a duct on
-# gmsh, from a real STEP upload whose unit is confirmed (a geometry_sources row and its geometry_interpretations row, as
-# api/v1/upload.py and the unit confirmation leave them), with Opus's set_route on the user's first message saying
-# two_d / opus_meshes false (tests/unit/agents/intake/kept_part.opus_off_2d). The real ownership check
+# The seeded session is a kept route's (re-audit 2 tests R9; re-audit 8 tests ROUTE 18): its upload is a whole thermal
+# model, the one file Opus has no path for, with its unit confirmed (a geometry_sources row and its
+# geometry_interpretations row, as api/v1/upload.py and the unit confirmation leave them). The real ownership check
 # (engineer_chat.owns, through kept_part.assert_kept on the row as stored) says it is not Opus's, so the message
-# authority's word rules are the ones a real session of that route gets. On a 3D flow every message is Opus's
-# (message.opus_reads) and no word invalidates.
+# authority's word rules are the ones a real session of that route gets. On every CAD and triangle file each message is
+# Opus's (message.opus_reads) and no word invalidates.
 from __future__ import annotations
 
 import asyncio
@@ -91,8 +90,8 @@ async def _upload(s) -> tuple[uuid.UUID, uuid.UUID]:
     """The part's upload and its confirmed unit, through the repositories the upload and the unit answer write with:
     what a session at the plan step carries."""
     source = await GeometrySourceRepository().create(
-        s, owner_id=OWNER, original_filename="duct.step", suffix_hint=".step",
-        object_key=f"uploads/{uuid.uuid4()}/duct.step", sha256="0" * 64, size_bytes=1000)
+        s, owner_id=OWNER, original_filename="board.ecxml", suffix_hint=".ecxml",
+        object_key=f"uploads/{uuid.uuid4()}/board.ecxml", sha256="0" * 64, size_bytes=1000)
     unit = await GeometryInterpretationRepository().record(
         s, owner_id=OWNER, geometry_source_id=source.id, unit=LengthUnit.millimetre,
         basis=ResolutionBasis.user_confirmed)
@@ -100,8 +99,8 @@ async def _upload(s) -> tuple[uuid.UUID, uuid.UUID]:
 
 
 async def _seed(SessionLocal, *, with_approval: bool = True):
-    # Opus read the first message as a 2D flow and handed it to the kept 2D route (set_route two_d, opus_meshes false)
-    msgs = kept_part.opus_off_2d([{"role": "user", "content": "hi"}])
+    # (the upload alone makes the part the older intake's: kept_part.py)
+    msgs = kept_part.opus_off([{"role": "user", "content": "hi"}])
     async with SessionLocal() as s:
         source_id, unit_id = await _upload(s)
         row = ChatSession(owner_id=OWNER, messages=msgs, llm_metadata=[],
@@ -259,10 +258,9 @@ async def test_4_5_every_kind_of_correction_invalidates(SessionLocal, correction
     assert await _dispatch(SessionLocal, sid) != "dispatched"
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_4_5b_a_mesh_requirement_is_kept_and_the_plan_waits_for_a_fresh_go(SessionLocal):
-    # NOTE-18: "finer" is a requirement kept as the user's note, not a plan change: the plan stands, but the
-    # message that said it can never start the run - only a NEXT message read as a go can
+    # NOTE-18: "finer" is a requirement kept as the user's note, not a plan change: the plan stands, and the
+    # message that said it starts nothing - only the card's Proceed does (18 Dec), with the note kept for that run
     sid, _, _ = await _seed(SessionLocal)
     out = await _accept(SessionLocal, sid, "use a finer mesh please")
     after = await _state(SessionLocal, sid)
@@ -271,8 +269,9 @@ async def test_4_5b_a_mesh_requirement_is_kept_and_the_plan_waits_for_a_fresh_go
     async with SessionLocal() as s:
         row = await repo.get_for_owner(s, sid, OWNER)
     assert [n.get("text") for n in (row.user_notes or [])] == ["use a finer mesh please"]
-    assert await _dispatch(SessionLocal, sid) != "dispatched", "the old approval started a run on a correction"
-    assert after["jobs"] == 0 and after["linked_job"] is None
+    assert after["jobs"] == 0 and after["linked_job"] is None, "the requirement itself started a run"
+    assert await _press(SessionLocal, sid) == "dispatched"
+    assert (await _state(SessionLocal, sid))["jobs"] == 1
 
 
 async def test_6_the_user_selected_engine_is_never_changed_by_the_message_authority(SessionLocal):
@@ -418,7 +417,6 @@ async def test_8c_the_lock_covers_the_READ_so_two_messages_cannot_classify_the_s
 
 # racing the approval lifecycle
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_9_a_correction_racing_a_confirmation_never_lets_the_stale_snapshot_dispatch(
         SessionLocal):
     sid, _, _ = await _seed(SessionLocal)
@@ -441,6 +439,16 @@ async def test_9_a_correction_racing_a_confirmation_never_lets_the_stale_snapsho
         assert after["jobs"] == 0, "a withdrawn approval still created a job"
         assert after["approval_live"] is False
     assert after["jobs"] <= 1
+
+
+async def test_9b_a_press_that_waited_for_a_correction_does_not_start_the_plan_it_withdrew(SessionLocal):
+    # The order the race above meets only now and then: the correction has the session first.
+    sid, _, _ = await _seed(SessionLocal)
+    out = await _accept(SessionLocal, sid, "no, change the engine to cfMesh")
+    assert out.status is msg.MessageStatus.approval_invalidated
+    assert await _press(SessionLocal, sid) == msg.NO_PLAN_AT_PRESS
+    after = await _state(SessionLocal, sid)
+    assert after["jobs"] == 0 and after["approval_status"] == ap.INVALIDATED
 
 
 async def test_10_a_message_arriving_after_dispatch_is_recorded_and_changes_nothing(SessionLocal):
@@ -472,7 +480,6 @@ async def test_11_a_message_racing_dispatch_never_produces_two_jobs(SessionLocal
 
 # staleness, failure, identity
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_12_a_deferred_snapshot_still_answers_the_users_next_clear_reply(SessionLocal):
     sid, _, _ = await _seed(SessionLocal)
     before = await _state(SessionLocal, sid)
@@ -482,10 +489,10 @@ async def test_12_a_deferred_snapshot_still_answers_the_users_next_clear_reply(S
     assert hedge.status is msg.MessageStatus.approval_deferred
     assert mid["revision"] != before["revision"], "the conversation revision did not advance"
     assert mid["approval_status"] == ap.AWAITING, "a hedge invalidated the snapshot"
-    assert await _dispatch(SessionLocal, sid) != "dispatched", (
-        "the deferred snapshot dispatched without a press")
 
     assert (await _accept(SessionLocal, sid, "yes, proceed")).status is msg.MessageStatus.approval_deferred
+    said = await _state(SessionLocal, sid)
+    assert said["jobs"] == 0 and said["approval_status"] == ap.AWAITING, "a typed yes started a run without a press"
     assert await _press(SessionLocal, sid) == "dispatched"
     assert (await _state(SessionLocal, sid))["jobs"] == 1
 

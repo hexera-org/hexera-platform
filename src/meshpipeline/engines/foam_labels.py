@@ -3,7 +3,7 @@
 # Collaborates with: engines/snappy/solvability.py and engines/cfmesh/solvability.py (the trial solve and the lean region count).
 """AN OPENFOAM LABEL LIST, READ IN PIECES AND CHECKED.
 
-On the lab (28 Oct), the worker's lean region count for job 6cb2d606's 107 M-cell cfMesh mesh raised
+On the lab (28 Oct), the worker's lean region count for a job's 107 M-cell cfMesh mesh raised
 (scipy: "negative axis 1 index: -1") where it should have counted. cfMesh writes the neighbour list
 the length of ALL faces - 323,413,728 entries - with -1 for each boundary face after the internal
 ones, and the reader took the -1s as cells. A neighbour list is now cut at its first -1 (the

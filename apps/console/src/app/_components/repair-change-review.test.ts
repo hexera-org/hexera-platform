@@ -1,5 +1,5 @@
 // Responsibility: Pin the console's words for a repair change waiting for approval (public/static/js/core/repair_words.js):
-//                 which reviews are change reviews, what the screen says, and what finishing it says will happen.
+//                 which reviews are change reviews, and what the screen says.
 // Boundaries: pure functions only - the review screen that draws them is the browser tier's (tests/ui).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -7,7 +7,6 @@ import test from "node:test";
 type Review = { groups: { items: { origin: string; state?: string }[] }[] };
 type Words = {
   isChangeReview: (r: unknown) => boolean;
-  changeRunSaid: (groups: unknown) => string;
   CHANGE_WORDS: Record<string, string>;
   isPlain: (t: string) => boolean;
 };
@@ -25,17 +24,6 @@ test("a review of waiting repair changes is told apart from a review of unsure d
   assert.equal(W.isChangeReview(review({ origin: "triage" })), false);
   assert.equal(W.isChangeReview({ groups: [] }), false);
   assert.equal(W.isChangeReview(null), false);
-});
-
-test("finishing the review says what the answers give: every change approved, or the original kept", async () => {
-  const W = await load();
-  const approved = W.changeRunSaid(review({ origin: "change_review", state: "accepted" }).groups);
-  assert.match(approved, /repaired STEP will be ready/);
-  for (const state of ["left", "open"]) {
-    const kept = W.changeRunSaid(review({ origin: "change_review", state: "accepted" },
-      { origin: "change_review", state }).groups);
-    assert.match(kept, /Keeping your original file/);
-  }
 });
 
 test("every word of the change review is plain and never says mesh", async () => {

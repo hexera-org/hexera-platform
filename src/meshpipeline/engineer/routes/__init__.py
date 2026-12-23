@@ -22,6 +22,35 @@ def _netgen() -> type:
 PASSAGE_ROUTES: dict[str, Callable[[], type]] = {"vmtk": _vmtk, "netgen": _netgen}
 
 
+def _hexcore() -> type:
+    from meshpipeline.engineer.routes.hexcore import HexCore
+    return HexCore
+
+
+def _snappy() -> type:
+    from meshpipeline.engineer.routes.foam_cfd import SnappyCfd
+    return SnappyCfd
+
+
+def _cfmesh() -> type:
+    from meshpipeline.engineer.routes.foam_cfd import CfMeshCfd
+    return CfMeshCfd
+
+
+#: EVERY CFD MESHER OPUS BUILDS ON: engine name -> the loader of its route's class. What only one mesher does is said
+#: there (its own wall layers, its log's words), never asked by its name.
+CFD_ROUTES: dict[str, Callable[[], type]] = {"bodyfit": _hexcore, "snappy": _snappy, "cfmesh": _cfmesh, **PASSAGE_ROUTES}
+
+
+def cfd_route(engine: object) -> Any:
+    """The class of this engine's CFD route; the base every one shares for a name that has none."""
+    load = CFD_ROUTES.get(str(engine or ""))
+    if load is not None:
+        return load()
+    from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
+    return GmshCfd
+
+
 def passage_job(route_name: str | None) -> Any:
     """The CFD job of a typed passage mesher (engineer/routes/passage_cfd.PassageCfdJob), or None for any other."""
     if str(route_name or "") not in PASSAGE_ROUTES:
@@ -30,4 +59,4 @@ def passage_job(route_name: str | None) -> Any:
     return PassageCfdJob(str(route_name))
 
 
-__all__ = ["PASSAGE_ROUTES", "passage_job"]
+__all__ = ["CFD_ROUTES", "PASSAGE_ROUTES", "cfd_route", "passage_job"]

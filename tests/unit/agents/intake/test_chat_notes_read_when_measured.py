@@ -1,4 +1,4 @@
-# Responsibility: Verify CHAT-N13 (dev, 12 Dec, session b5719080, exercise_jion): "FEA please, static stress, 2 mm on
+# Responsibility: Verify CHAT-N13 (dev, 12 Dec, exercise_jion): "FEA please, static stress, 2 mm on
 # the whole part" was typed before the check was confirmed; the confirm's turn kept it as a note while the check was
 # still measuring the part (no parts to tie the words to yet: the card's checklist "waiting"), so no reading started -
 # and none started when the measurement landed: the card's poll saw the notes unread ("ready") and stopped, and the
@@ -34,8 +34,8 @@ def _session(*, kept: bool = True, job_id=None):
     """The session after the confirm's turn: the typed words kept as note n1 and the plan made (`kept`) - a STEP upload
     whose stage settled a shell (the `queued` fixture settles it), the kept FEA shell route."""
     notes = UN.clean([UN.make(WORDS, source=UN.SOURCE_CHAT, turn=1)]) if kept else []
-    upload = SimpleNamespace(id=str(uuid.uuid4()), owner_id="u1", object_key="uploads/panel.step", sha256="0" * 64,
-                             size_bytes=1000, original_filename="panel.step", suffix_hint=".step")
+    upload = SimpleNamespace(id=str(uuid.uuid4()), owner_id="u1", object_key="uploads/panel.ecxml", sha256="0" * 64,
+                             size_bytes=1000, original_filename="panel.ecxml", suffix_hint=".ecxml")
     return SimpleNamespace(id=str(uuid.uuid4()), user_notes=notes, request_txt="FEA shell, static stress" if kept else None,
                            job_id=job_id, owner_id="u1", purpose="structural", dimensionality="3D", intake_patches=[],
                            geometry_source=upload, intake_gate={}, messages=[{"role": "user", "content": WORDS}])
@@ -63,8 +63,6 @@ def _key(s):
 @pytest.fixture()
 def queued(monkeypatch):
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")      # (the stage settled a shell)
     assert not EC.owns(_session())                                          # the kept route, by the real check
     got: list[dict] = []
     monkeypatch.setattr(CGC, "enqueue_part_words", lambda **kw: got.append(kw) or True)
@@ -102,8 +100,8 @@ def test_notes_kept_while_the_part_is_measured_are_read_the_moment_it_lands(queu
 
 
 def test_the_cards_own_poll_reads_kept_notes_it_finds_unread(queued, monkeypatch):
-    """The part was measured after the confirm's turn kept the notes, and nothing was kept to read them then (the race
-    of b5719080 the other way round): the card's own poll starts the reading - the poll goes on while it is read."""
+    """The part was measured after the confirm's turn kept the notes, and nothing was kept to read them then (the same
+    race the other way round): the card's own poll starts the reading - the poll goes on while it is read."""
     from meshpipeline.api.v1 import geometry as G
     s = _session()
     GC.write_status(s.id, GC.STATUS_READY, **_landing(s.id))

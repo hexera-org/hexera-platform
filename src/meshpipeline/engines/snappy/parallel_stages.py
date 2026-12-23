@@ -12,6 +12,11 @@ from pathlib import Path
 REQUIRED_POLYMESH = ("points", "faces", "owner", "neighbour", "boundary")
 
 
+#: the run's code when every program ended well and the mesh is still not whole or not sound: the mesher's own failure, never
+#: the machine's (contracts/mesh_execution.RC_INFRASTRUCTURE)
+NOT_WHOLE = 1
+
+
 @dataclass(frozen=True)
 class StageResult:
     name: str
@@ -26,7 +31,7 @@ class StageResult:
 
     @property
     def ok(self) -> bool:
-        return self.rc == 0 and not self.timed_out
+        return self.rc == 0 and not self.timed_out and all(self.outputs_present.values())
 
     def to_dict(self) -> dict:
         return {"name": self.name, "command": self.command, "log": self.log, "rc": self.rc,
@@ -56,7 +61,7 @@ _BENIGN_PARALLEL_CONDITIONS: tuple[BenignCondition, ...] = ()
 
 
 #: OpenMPI's own words when `mpirun` could not start its ranks at all - snappyHexMesh never ran, so the mesh on
-#: disk is blockMesh's background box and nothing a re-plan changes can help (job c06bb745, 27 Nov: the mesh VM's
+#: disk is blockMesh's background box and nothing a re-plan changes can help (27 Nov: the mesh VM's
 #: TMPDIR was not writable, "orte_init failed", and nine passes re-planned an empty box)
 _MPI_LAUNCH_FAILED = re.compile(
     r"A call to mkdir was unable to create the desired directory:\s*Directory:\s*(?P<dir>\S+)\s*Error:\s*(?P<err>[^\n]+)"
@@ -148,19 +153,21 @@ def classify(
             why = f"nonzero with processor residue {residue}"
         elif cond:
             why = "matched benign signature but checkMesh did not pass"
-        return _result(s.rc, False, s.name, None, f"{s.name} exited {s.rc}: {why} - failing closed")
+        if not s.rc:
+            why = f"it left no {', '.join(p for p, there in s.outputs_present.items() if not there)}"
+        return _result(s.rc or NOT_WHOLE, False, s.name, None, f"{s.name} exited {s.rc}: {why} - failing closed")
 
     # 3) every authoritative stage exited zero. Still require a complete current-attempt mesh, no
     #    residue, and (when the caller supplies it) a clean checkMesh - a 'success' with a missing
     #    output, leftover processor dirs, or an invalid mesh is not a success.
     if not poly_ok:
-        return _result(-3, False, "reconstruction", None,
+        return _result(NOT_WHOLE, False, "reconstruction", None,
                        f"all stages exited zero but polyMesh is incomplete: {', '.join(poly_problems)}")
     if residue:
-        return _result(-3, False, "cleanup", None,
+        return _result(NOT_WHOLE, False, "cleanup", None,
                        f"all stages exited zero but processor residue remains: {residue}")
     if checkmesh_ok is not None and not checkmesh_ok():
-        return _result(-3, False, "checkMesh", None,
+        return _result(NOT_WHOLE, False, "checkMesh", None,
                        "all stages exited zero and polyMesh is complete, but checkMesh did not "
                        "pass the acceptance policy - the mesh is invalid")
     return _result(0, False, None, None, "all stages exited zero; mesh complete")

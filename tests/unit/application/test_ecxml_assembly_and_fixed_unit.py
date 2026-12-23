@@ -277,7 +277,7 @@ async def test_a_converted_ecxml_model_with_no_unit_recorded_is_never_asked_for_
                                  organization_id="org")
     outcome = await msg._settle(inbound, object(), gate={}, locked=session, messages=[],
                                 session_repo=repo, logger=MagicMock())
-    assert outcome.status is msg.MessageStatus.unit_recorded
+    assert outcome.status is msg.MessageStatus.proceed
     assert recorded == [(LengthUnit.millimetre, "file_declared",
                          "fixed by the conversion: " + ECXML.fixed_unit_reason)]
     assert len(bound) == 1

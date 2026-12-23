@@ -86,10 +86,11 @@ def diff(builds: list[Any]) -> tuple[list[dict], list[dict]]:
     """(settings, numbers): every fact whose value is not the same in every build, in the builds' order - {field,
     label, values: [one per build, None where that build does not carry it]}. The engine is a setting too. A fact no
     build carries is not listed; a fact every build carries with one value is not listed."""
+    from meshpipeline.application.build_ledger_record import engine_words
     facts = [dict(_get(b, "facts") or {}) for b in builds]
     for f, b in zip(facts, builds, strict=True):
         if _get(b, "engine") and "engine" not in f:
-            f["engine"] = _get(b, "engine")
+            f["engine"] = engine_words(_get(b, "engine"))        # (as every other screen names it, never its key)
     keys: list[str] = []
     for f in facts:
         for k in f:

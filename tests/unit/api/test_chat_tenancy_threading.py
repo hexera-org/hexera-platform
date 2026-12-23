@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import uuid
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 import meshpipeline.agents.intake.message as msg
-import meshpipeline.agents.intake.unit_clarification as uc
 from meshpipeline.api.security import org_dep, owner_dep
 from meshpipeline.api.v1.chat import router as chat_router
 
@@ -35,16 +34,16 @@ def _app() -> FastAPI:
 
 
 def _session(**over):
-    """A kept route's session awaiting the unit answer: the part's upload (sessions are created only by one), and Opus's
+    """A kept route's session with no unit bound yet: the part's upload (sessions are created only by one), and Opus's
     set_route on the user's message saying the part is a shell Opus does not mesh (kept_part.opus_off), so the older
-    intake reads the user's words on it. No interpretation is bound yet: the unit answer records it."""
+    intake reads the user's words on it."""
     from tests.unit.agents.intake import kept_part as KP
     base = {"id": SID, "owner_id": OWNER,
             "messages": KP.opus_off([{"role": "user", "content": "a shell mesh of this sheet-metal bracket for FEA"}]),
             "review_brief_txt": "", "mesh_engine": "", "domain": "", "engine_params": {},
-            "requested_mesh_fidelity": None, "geometry_source": KP.step_upload("bracket.step", owner_id=OWNER),
+            "requested_mesh_fidelity": None, "geometry_source": KP.step_upload("bracket.ecxml", owner_id=OWNER),
             "geometry_interpretation_id": None, "llm_metadata": [],
-            "intake_gate": {"unit_question": {"asked": True}}}
+            "intake_gate": {}}
     base.update(over)
     session = KP.session(**base)
     KP.assert_kept(session)
@@ -73,57 +72,33 @@ async def test_the_inbound_message_carries_the_callers_organisation():
         "turn makes would be stamped with the owner alone")
 
 
-async def test_a_unit_confirmed_in_conversation_is_recorded_for_the_organisation():
-    # The unit answer is the ONE geometry write the conversation makes. api/v1/upload.py stamps
-    # the file-declared interpretation with the organisation; this path must stamp the
-    # user-confirmed one the same way, or the dispute route's org-scoped read of it returns None.
+@pytest.mark.parametrize("organisation", [ORG, ""], ids=["organisation", "owner alone"])
+async def test_a_unit_the_conversation_records_is_stamped_with_owner_and_organisation(organisation, monkeypatch):
+    # The file's fixed unit is the ONE geometry write a kept route's message makes (a unit the upload could not record).
+    # api/v1/upload.py stamps the interpretation it writes with the organisation; this path must stamp its own the same
+    # way, or the dispute route's org-scoped read of it returns None. With no organisation the owner stands alone.
+    from meshpipeline.application import geometry_hold as gh
+    from meshpipeline.contracts.intake_formats import format_for_suffix
+    from meshpipeline.persistence.repositories import geometry_interpretation_repository as girmod
+    from meshpipeline.persistence.repositories import session_repository as srmod
     seen: dict = {}
 
-    async def _record(db, *, owner_id, geometry_source_id, unit, organization_id=""):
-        seen["owner_id"] = owner_id
-        seen["geometry_source_id"] = geometry_source_id
-        seen["organization_id"] = organization_id
-        return SimpleNamespace(interpretation_id=str(uuid.uuid4()))
+    class _Interpretations:
+        async def record(self, db, **kw):
+            seen.update(kw)
+            raise _Recorded
 
+    class _Recorded(Exception):
+        """The write was made: nothing after it is this test's."""
+
+    monkeypatch.setattr(girmod, "GeometryInterpretationRepository", _Interpretations)
+    monkeypatch.setattr(srmod, "SessionRepository", MagicMock())
+    monkeypatch.setattr(gh, "unit_fixing_format", AsyncMock(return_value=format_for_suffix(".ecxml")))
+    monkeypatch.setattr(gh, "interpretation_payload", AsyncMock(return_value=None))
     locked = _session()
-    repo = MagicMock()
-    repo.set_intake_gate = AsyncMock()
-    repo.append_message = AsyncMock()
-    repo.bind_geometry_interpretation = AsyncMock()
-
-    with patch.object(uc, "record", _record):
-        await msg._settle_unit(
-            msg.InboundMessage(session_id=SID, owner_id=OWNER, content="millimetres",
-                               organization_id=ORG),
-            AsyncMock(), gate=dict(locked.intake_gate), locked=locked,
-            session_repo=repo, logger=MagicMock())
-
-    assert seen["owner_id"] == OWNER
+    with pytest.raises(_Recorded):
+        await msg._settle(msg.InboundMessage(session_id=SID, owner_id=OWNER, content="mesh it", organization_id=organisation),
+                          AsyncMock(), gate={}, locked=locked, messages=list(locked.messages), session_repo=MagicMock(),
+                          logger=MagicMock())
+    assert seen["owner_id"] == OWNER and seen["organization_id"] == organisation
     assert str(seen["geometry_source_id"]) == str(locked.geometry_source_id), "the unit was recorded off the part's upload"
-    assert seen["organization_id"] == ORG, (
-        "the interpretation recorded from the conversation was not stamped with the "
-        "organisation")
-
-
-async def test_an_owner_with_no_organisation_still_records_the_unit():
-    # The fallback, unchanged: an empty organisation stamps owner_id alone rather than refusing.
-    seen: dict = {}
-
-    async def _record(db, *, owner_id, geometry_source_id, unit, organization_id=""):
-        seen["organization_id"] = organization_id
-        return SimpleNamespace(interpretation_id=str(uuid.uuid4()))
-
-    locked = _session()
-    repo = MagicMock()
-    repo.set_intake_gate = AsyncMock()
-    repo.append_message = AsyncMock()
-    repo.bind_geometry_interpretation = AsyncMock()
-
-    with patch.object(uc, "record", _record):
-        outcome = await msg._settle_unit(
-            msg.InboundMessage(session_id=SID, owner_id=OWNER, content="millimetres"),
-            AsyncMock(), gate=dict(locked.intake_gate), locked=locked,
-            session_repo=repo, logger=MagicMock())
-
-    assert outcome.status is msg.MessageStatus.unit_recorded
-    assert seen["organization_id"] == ""

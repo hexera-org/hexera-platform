@@ -283,7 +283,7 @@ class ReviewerRenderRuntime:
             # The same screen toggle_patch applies, for the same reason. A manifest names boundaries
             # no review geometry ever reaches (the far-field box, a ground plane), the reviewer is
             # told their names, and asking to isolate one used to come back as a bare "unknown
-            # patch" with no way forward. Job 53bbce4b asked for 'farfield' three times running,
+            # patch" with no way forward. A job asked for 'farfield' three times running,
             # each refusal counted as a round without progress, and the review ended with no
             # verdict on a mesh that had passed every gate. The refusal names the way out.
             renderable = list((await self.capabilities()).entities)

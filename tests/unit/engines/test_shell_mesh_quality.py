@@ -293,55 +293,24 @@ def test_a_relaxed_cylinder_keeps_every_node_on_its_surface(tmp_path):
     assert np.hypot(mesh.xyz[:, 0], mesh.xyz[:, 1]) == pytest.approx(30.0, abs=1e-6)
 
 
-def test_a_face_whose_boundary_gmsh_cannot_recover_is_re_made_as_a_b_spline(tmp_path, monkeypatch):
-    # SHMESH-11b: the first 2D mesh stops on the analytic cylinder ("impossible to recover the edge"); the face is
-    # re-made as the same surface in B-spline form and the part meshed again
+@pytest.mark.parametrize("said", ["Impossible to recover the edge 3 7", "The 1D mesh seems not to be forming a closed loop"])
+def test_a_face_gmsh_cannot_mesh_stops_the_mesh_with_its_name_and_place(tmp_path, monkeypatch, said):
+    """The code tries nothing else on it: with nobody to ask, the mesh ends there with gmsh's own words."""
     import gmsh
 
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
-    real = gmsh.model.mesh.generate
-    real_get = gmsh.logger.get
-    calls = {"n": 0}
+    real_get, tries = gmsh.logger.get, []
 
     def generate(dim=3):
-        if dim == 2 and calls["n"] == 0:
-            calls["n"] += 1
-            raise Exception("Impossible to recover the edge 3 7")
-        return real(dim)
+        tries.append(dim)
+        raise Exception(said)
 
     monkeypatch.setattr(gmsh.model.mesh, "generate", generate)
     monkeypatch.setattr(gmsh.logger, "get", lambda: real_get() + ["Info: Meshing surface 1 (Cylinder, Frontal-Delaunay)"])
-    mesh, applied = sa.mesh_shell(_cylinder_piece(tmp_path), _ring_record())
-    q = applied["quality"]
-    assert q["resplined_faces"] == 1 and q["valid"] and q["within_nastran"]
-    assert any("SHMESH-11" in n for n in mesh.notes)
-    assert np.hypot(mesh.xyz[:, 0], mesh.xyz[:, 1]) == pytest.approx(30.0, abs=1e-6)
-
-
-def test_a_face_whose_loop_gmsh_cannot_close_is_re_made_as_a_b_spline(tmp_path, monkeypatch):
-    # SHMESH-11c: the first 2D mesh stops on the cylinder ("the 1D mesh seems not to be forming a closed loop"); the
-    # face is re-made as a B-spline (no seam) and the part meshed again
-    import gmsh
-
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    real = gmsh.model.mesh.generate
-    real_get = gmsh.logger.get
-    calls = {"n": 0}
-
-    def generate(dim=3):
-        if dim == 2 and calls["n"] == 0:
-            calls["n"] += 1
-            raise Exception("The 1D mesh seems not to be forming a closed loop")
-        return real(dim)
-
-    monkeypatch.setattr(gmsh.model.mesh, "generate", generate)
-    monkeypatch.setattr(gmsh.logger, "get", lambda: real_get() + ["Info: Meshing surface 1 (Cylinder, Frontal-Delaunay)"])
-    mesh, applied = sa.mesh_shell(_cylinder_piece(tmp_path), _ring_record())
-    q = applied["quality"]
-    assert q["resplined_faces"] == 1 and q["valid"]
-    assert np.hypot(mesh.xyz[:, 0], mesh.xyz[:, 1]) == pytest.approx(30.0, abs=1e-6)
+    with pytest.raises(ValueError, match=f"cannot mesh this face: {said}.*Mid_1, near .* mm"):
+        sa._mesh_path(_cylinder_piece(tmp_path), _ring_record())
+    assert tries.count(2) == 1
 
 
 def test_a_b_spline_face_whose_loop_gmsh_cannot_close_is_not_re_made_again(tmp_path, monkeypatch):

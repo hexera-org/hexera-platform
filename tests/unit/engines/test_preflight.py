@@ -34,7 +34,7 @@ class TestTheZeroFaceGateTellsItsTwoCausesApart:
         (pm / "boundary").write_text(f"FoamFile {{}}\n{len(counts)}\n(\n{body})\n")
 
     def test_a_patch_not_in_the_mesh_is_a_contract_mismatch(self, tmp_path):
-        # job ac1daa3e: 'car wall' approved, 'car_wall' written, zero faces on both attempts
+        # a job: 'car wall' approved, 'car_wall' written, zero faces on both attempts
         self._boundary(tmp_path, {"car_wall": 5000, "ground": 900, "farfield": 300})
         fb = zero_face_feedback("zero faces: ['car wall']", ["car wall"], tmp_path)
         assert fb.cause == FailureCause.CONTRACT_MISMATCH
@@ -208,7 +208,7 @@ def test_a_deterministic_ladder_that_ran_out_travels_with_the_failure_of_its_mes
                                                                                     tmp_path):
     """The FEA driver left a mesh and its own verdict that every pass was tried: the mesh is judged
     as usual, and the verdict's facts ride along so the retry policy sees that another attempt
-    builds the same mesh (job ab20566f) and the user's sentence is the FEA one."""
+    builds the same mesh and the user's sentence is the FEA one."""
     from meshpipeline.contracts.failure_cause import retry_can_help
 
     ex = quiet_executor

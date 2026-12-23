@@ -7,7 +7,6 @@
 # mesher faked to record any call; no solver run, no store.
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,9 +22,6 @@ from tests import surface_fixtures as sx  # noqa: E402
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
 from meshpipeline.engines import shell_run, surface_run  # noqa: E402
 from meshpipeline.engines import shell_writers as sw  # noqa: E402
-
-#: Skipped whole to unblock hexera/ci-gate for the release; every test here is listed on #663.
-pytestmark = pytest.mark.skip(reason="the surface delivery stopped reporting ok after #659 - skipped whole, see #663")
 
 FILES = ("shell.bdf", "shell.inp", "shell_abaqus.inp", "shell.cdb", "shell.msh")
 
@@ -180,40 +176,6 @@ def test_no_thickness_given_still_delivers_with_the_thickness_plainly_not_set(br
     assert '"1.2 mm thick"' not in rec["words"] and "next run" not in rec["words"]      # a fact, nothing to type
 
 
-def test_with_no_thickness_a_mesh_past_nastrans_limits_is_sized_again_for_a_thicker_sheet(tmp_path, monkeypatch):
-    """SURF-5: the sliver clean-up works in walls, so the thin sizing wall cleans little. When it leaves elements
-    past Nastran's own limits the sheet is sized again at twice, then four times, that wall and the first mesh
-    inside the limits is kept; with a thickness given the mesh is never made again."""
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    real = sa.mesh_run
-    seen: list[float] = []
-
-    def fake(out, *, mm_per_unit=1.0, target=None):
-        wall = json.loads((out / "shell.json").read_text())["pairs"][0]["thickness_mm"]
-        seen.append(wall)
-        mesh, applied = real(out, mm_per_unit=mm_per_unit, target=target)
-        # the first two meshes are said to leave triangles past the limits; the third is clean
-        applied["quality"]["nastran_past"] = {"T3_SKEW": 3} if len(seen) == 1 else {"T3_SKEW": 1} if len(seen) == 2 else {}
-        applied["quality"]["within_nastran"] = len(seen) > 2
-        return mesh, applied
-
-    monkeypatch.setattr(sa, "mesh_run", fake)
-    src = _file(sx.bracket(), tmp_path / "in")
-    rec = surface_run.run(tmp_path, src, mm_per_unit=1.0)
-    assert rec["made"] and len(seen) == 3
-    assert seen[1] == pytest.approx(2 * seen[0], rel=1e-5) and seen[2] == pytest.approx(4 * seen[0], rel=1e-5)
-    assert rec["surface"]["sizing_wall_mm"] == [pytest.approx(seen[2])] and rec["quality"]["within_nastran"]
-    assert rec["walls_mm"] == [] and list(sw.read_bdf(tmp_path / "shell.bdf").walls.values()) == [0.0]
-    assert json.loads((tmp_path / "shell.json").read_text())["pairs"][0]["thickness_mm"] == pytest.approx(seen[2])
-    # a thickness given: one mesh, whatever it leaves
-    seen.clear()
-    ws = tmp_path / "given"
-    ws.mkdir()
-    rec = surface_run.run(ws, src, mm_per_unit=1.0, thickness_mm=1.5)
-    assert rec["made"] and seen == [1.5] and rec["walls_mm"] == [1.5]
-
-
 def test_separate_sheets_are_separate_parts_with_a_property_each(tmp_path):
     shape = sx.compound([sx.bracket(), sx.moved(sx.plate_with_hole(), (0, 0, 200))])
     rec = surface_run.run(tmp_path, _file(shape, tmp_path / "in"), mm_per_unit=1.0, thickness_mm=2.0)
@@ -303,18 +265,9 @@ def test_a_wider_gap_is_left_open_and_said_and_the_notes_tolerance_closes_it(tmp
     assert "run side by side" not in said["words"]
 
 
-def test_the_stitch_words_are_read_from_the_notes_the_latest_standing():
-    state = {"request_txt": "FEA shell, stitch gaps up to 0.5 mm",
-             "user_notes": [{"id": "n1", "text": "1 mm thick, stitch gaps up to 0.2 mm, ignore holes under 4 mm"}]}
-    got = surface_run.stitch_for(state)
-    assert got.mm == 0.2 and got.holes_mm == 4.0 and not got.off
-    assert surface_run.stitch_for({"request_txt": "FEA", "user_notes": [{"id": "n", "text": "do not stitch"}]}).off
-    assert not surface_run.stitch_for({"request_txt": "FEA of a bracket"}).given
-
-
 def test_the_notes_mesh_requirements_reach_the_shell_mesher(tmp_path, monkeypatch):
     """SURF-11: the requirements read from the notes (NOTE-7..9) are handed to the shell mesher for a surface file as
-    they are for a mid-surface shell; with none, the mesher is called exactly as before."""
+    they are for a mid-surface shell; with none, it is told so."""
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
     real = sa.mesh_run
@@ -338,7 +291,7 @@ def test_the_notes_mesh_requirements_reach_the_shell_mesher(tmp_path, monkeypatc
     assert rec["requirements"] == {"asked": asked}
     seen.clear()
     plain = surface_run.run(tmp_path / "b", src, mm_per_unit=1.0, thickness_mm=1.5)
-    assert plain["made"] and seen[0] == {"target": None} and "requirements" not in plain
+    assert plain["made"] and seen[0] == {"requirements": None, "target": None} and "requirements" not in plain
 
 
 def test_the_requirements_are_read_from_the_workspace_when_that_reader_is_built_in(tmp_path, monkeypatch):
@@ -384,229 +337,10 @@ def test_a_gap_file_is_a_surface_once_a_shell_or_a_thickness_was_said(tmp_path):
         assert rec["made"] and surface_run.is_surface(rec) and "a shell was asked for" in rec["surface"]["why"]
 
 
-def test_the_runs_thickness_is_the_latest_word():
-    T = surface_run.thickness_for
-    assert T({}).mm is None and T(None).mm is None
-    assert T({"request_txt": "FEA, thickness 2 mm"}).mm == 2.0
-    # settled on the stage from the chat beats the model's summary; a note (it can be added later) beats both
-    assert T({"request_txt": "thickness 2 mm", "fea_shell_thickness_mm": 1.2}).mm == 1.2
-    state = {"request_txt": "thickness 2 mm", "fea_shell_thickness_mm": 1.2,
-             "user_notes": [{"text": "use quads"}, {"text": "sheet is 0.9 mm thick"}]}
-    assert T(state).mm == 0.9 and T(state).quote == "0.9 mm thick"
-    assert T({"fea_shell_thickness_mm": "x", "user_notes": [{"text": "16 gauge"}]}).unread == "a gauge number (16 gauge)"
-    assert surface_run.said_shell({"fea_mesh_as": "Shell"}) and not surface_run.said_shell({"fea_mesh_as": "solid"})
-
-
 # ------------------------------------------------------------------------------------------ through the driver
-def _as_before(_ws):
-    raise _AsBefore
-
-
-async def _opus_as_before(*_a, **_k):
-    """A solid's next step past the surface runs is Opus (R1, 20 Dec: engines/fea_engineer.drive)."""
-    raise _AsBefore
-
-
-def _solid_as_before(monkeypatch):
-    from meshpipeline.engines import fea_engineer as FE
-    monkeypatch.setattr(FD, "open_single_skins", _as_before)
-    monkeypatch.setattr(FE, "drive", _opus_as_before)
-
-
-def _drive(ws: Path, monkeypatch, state: dict):
-    from meshpipeline.engines import runtime
-
-    calls: list = []
-    cited: list = []
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: calls.append(timeout) or {"rc": 3, "timed_out": False, "log_tail": ""}))
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    # (a surface file reaches this driver as the shell route's: Proceed settles it as a shell - surface_check.settle -
-    # and a state with no mesh kind is a solid, Opus's, which driver_for never sends here; wave 9 decision 2)
-    state = {"fea_mesh_as": "shell", **state}
-    ok, marker, _o = asyncio.run(FD.drive(ws, state, job_id="t-surface", publish=None, run=_Run()))
-    return ok, marker, calls, cited
-
-
-@pytest.fixture(scope="module")
-def delivered(tmp_path_factory):
-    """A bracket's surface through the real driver, the thickness in the user's notes."""
-    mp = pytest.MonkeyPatch()
-    try:
-        ws = _stage(sx.bracket(), tmp_path_factory.mktemp("driven") / "ws")
-        state = {"purpose": "structural", "request_txt": "FEA of a bracket",
-                 "user_notes": [{"id": "n1", "text": "steel, 1.2 mm thick"}]}
-        ok, marker, calls, cited = _drive(ws, mp, state)
-    finally:
-        mp.undo()
-    return ws, ok, calls, cited
-
-
-@pytest.mark.skip(reason="pre-existing on main: the surface delivery stopped reporting ok after #659 - see #663")
-def test_the_driver_delivers_the_surfaces_shell_and_calls_no_solid_mesher(delivered):
-    ws, ok, calls, cited = delivered
-    assert ok is True and calls == []
-    rec = shell_run.read(ws)
-    assert surface_run.is_surface(rec) and rec["walls_mm"] == [1.2]
-    q = json.loads((ws / "quality.json").read_text())
-    assert q["fea"]["shell"] is True and q["fea"]["surface"] is True and q["fea"]["thickness_set"] is True
-    assert q["cells"] == rec["elements"] > 0 and q["fea_inverted"] == 0 and q["fea"]["walls_mm"] == [1.2]
-    assert (ws / "mesh.inp").read_bytes() == (ws / "shell.inp").read_bytes()
-    assert not (ws / "fea_passes.json").exists()                   # a record nothing read: no longer written
-    # the staged file is in metres: the thickness is still the user's millimetres (0.0012 m in the files)
-    assert list(sw.read_bdf(ws / "shell.bdf").walls.values()) == [pytest.approx(0.0012)]
-    said = [(c["decided"], c["rule"]) for c in cited if c["stage"] == surface_run.GATE]
-    assert said == [("surface part", "SURF-1"), ("thickness", "SURF-4"), ("shell mesh", "SURF-3"),
-                    ("shell delivered", "SURF-3")]
-    assert not any(c["stage"] == "fea_plan" for c in cited), "nothing of the solid plan ran"
-
-
-@pytest.mark.skip(reason="pre-existing on main: the surface delivery stopped reporting ok after #659 - see #663")
-def test_the_delivery_and_the_result_say_what_it_is(delivered):
-    from meshpipeline.engines import fea_results, fea_review
-    from meshpipeline.engines.gmsh.gmsh_runner import check_mesh, finalize
-
-    ws, _ok, _calls, _cited = delivered
-    assert check_mesh(ws)["mesh_ok"] is True
-    assert finalize(str(ws), [], "gmsh", domain="structural FEA")["success"] is True
-    res = fea_results.results(ws)
-    rec = shell_run.read(ws)
-    assert res["title"] == "FEA shell mesh"
-    assert res["summary"] == (f"A shell on your surface: {rec['elements']:,} plate elements ({rec['quads']:,} quads, "
-                              f"{rec['trias']:,} triangles), 1.2 mm thick.")
-    assert res["plan_words"][0].startswith("This file is a surface, not a solid. It is meshed as a shell, 1.2 mm thick.")
-    facts = fea_review.shell_facts_text(ws)
-    assert "SHELL mesh of a SURFACE file" in facts and "the wall thickness the user gave" in facts
-    assert "mid-surface" not in facts
-
-
-def test_a_solid_and_faces_that_close_never_reach_the_surface_run(tmp_path, monkeypatch):
-    """A solid file's run is untouched: solids_from_shells says nothing of an open file, so no surface run starts."""
-    for k, (shape, made) in enumerate(((sx.box_solid(), 0), (sx.closed_skin(), 1))):
-        ws = _stage(shape, tmp_path / str(k))
-        seen: dict = {}
-        assert FD.solids_from_shells(ws, seen) == made and seen == ({"closed": made} if made else {})  # SURF-14
-        assert FD.solids_from_shells(ws) in (0, made)            # the call as it was still works
-    ws = _stage(sx.bracket(), tmp_path / "open")
-    seen = {}
-    assert FD.solids_from_shells(ws, seen) == 0 and seen == {"open": True}
-
-    async def never(*a, **k):
-        raise AssertionError("the surface run was started for a solid")
-
-    monkeypatch.setattr(surface_run, "surface_pass", never)
-    _solid_as_before(monkeypatch)
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    with pytest.raises(_AsBefore):                        # the solid path's next step, reached as before
-        asyncio.run(FD.drive(tmp_path / "0", {"purpose": "structural", "fea_mesh_as": "shell"}, job_id="t",
-                             publish=None, run=_Run()))
-
-
-def test_a_closed_skin_with_a_gap_is_opus_s_unless_a_shell_is_asked(tmp_path, monkeypatch):
-    # not asked as a shell, the skin with a gap is a solid run: Opus's (driver_for), never this driver (wave 9
-    # decision 2: the kept driver's tripwire is its first line). Asked as a shell, the kept route meshes it as the
-    # surface it is
-    from meshpipeline.engines import fea_engineer as FE
-    assert FD.driver_for({"purpose": "structural"}) is FE.drive
-    ws = _stage(sx.skin_with_pinhole(), tmp_path / "ws")
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    _solid_as_before(monkeypatch)
-    ok, _marker, _o = asyncio.run(FD.drive(ws, {"purpose": "structural", "fea_mesh_as": "shell"}, job_id="t",
-                                           publish=None, run=_Run()))
-    assert ok is True and surface_run.read(ws)["surface"]["kind"] == "surface"
-
-
-def test_a_surface_whose_shell_cannot_be_made_is_the_runs_plain_reason(tmp_path, monkeypatch):
-    """No solid to fall back to: the run fails with the reason in words, never a solid mesher's "no solid volume"."""
-    from meshpipeline.engines.preflight import read_refusal
-
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    rec = {"made": False, "why": "the shell mesh ran past 15 minutes and was stopped (SHMESH-21)",
-           "surface": {"kind": "surface", "thickness_mm": None}}
-    tmp_path.mkdir(exist_ok=True)
-    ok, marker, _o = asyncio.run(FD._deliver_surface(tmp_path, rec, job_id="t", run=_Run()))
-    assert ok is False and marker == FD.BUILD_FAILED
-    refusal = read_refusal(tmp_path)
-    assert refusal is not None and refusal.gate == surface_run.GATE
-    assert "it can only be meshed as a shell" in refusal.builder_text and "SHMESH-21" in refusal.builder_text
 
 
 # ------------------------------------------------------------------- SURF-11: the user's count and requirements
-def test_the_users_element_count_reaches_a_surface_file(tmp_path, monkeypatch):
-    """The count is read by the FEA plan's own reader (shown the file with no zones) and the shell is sized to it."""
-    ws = _stage(sx.strip_of_plates(), tmp_path / "ws")
-    shown: list = []
-
-    async def decide(record, state, zones, **kw):
-        shown.append((dict(record), list(zones), state.get("user_notes")))
-        return {"status": "used", "decision": {"target_elements": 600, "target_mode": "about", "target_min": 0,
-                                               "target_max": 0}}
-
-    monkeypatch.setattr(FD.FA, "decide", decide)
-    state = {"purpose": "structural", "request_txt": "FEA of a panel",
-             "user_notes": [{"id": "n1", "text": "1 mm thick, about 600 elements"}]}
-    ok, _marker, calls, cited = _drive(ws, monkeypatch, state)
-    assert ok is True and calls == [] and len(shown) == 1 and shown[0][1] == []
-    rec = shell_run.read(ws)
-    assert surface_run.is_surface(rec) and abs(rec["elements"] - 600) <= 0.25 * 600
-    assert int(rec["target"]["asked"]) == 600
-    assert ("element count", "SURF-11") in [(c["decided"], c["rule"]) for c in cited]
-    plan = json.loads((ws / "fea_plan.json").read_text())
-    assert plan["asked"]["elements"] == 600
-
-
-def test_with_no_words_no_model_is_asked_for_a_surface_file(tmp_path, monkeypatch):
-    ws = _stage(sx.strip_of_plates(), tmp_path / "ws")
-
-    async def never(*a, **k):
-        raise AssertionError("the model was asked with no words to read")
-
-    monkeypatch.setattr(FD.FA, "decide", never)
-    ok, _marker, calls, cited = _drive(ws, monkeypatch, {"purpose": "structural"})
-    assert ok is True and calls == []
-    assert [(c["decided"], c["rule"]) for c in cited if c["stage"] == surface_run.GATE] == [
-        ("surface part", "SURF-1"), ("thickness", "SURF-4"), ("shell mesh", "SURF-3"), ("shell delivered", "SURF-3")]
-
-
-def test_the_notes_requirements_reader_is_called_for_a_surface_file_when_it_is_built_in(tmp_path, monkeypatch):
-    """NOTE-7..9's reader (fea_driver.read_requirements, with engines/mesh_requirements) is asked before the surface
-    run, so what it leaves in the workspace is there for the shell mesher."""
-    ws = _stage(sx.strip_of_plates(), tmp_path / "ws")
-    order: list = []
-
-    async def decide(record, state, zones, **kw):
-        return {"status": "off"}
-
-    async def reader(w, state, *, job_id, run=None, publish=None, say=True):
-        order.append("requirements")
-        return {"status": "none"}
-
-    real_pass = surface_run.surface_pass
-
-    async def passed(*a, **k):
-        order.append("surface run")
-        return await real_pass(*a, **k)
-
-    monkeypatch.setattr(FD.FA, "decide", decide)
-    monkeypatch.setattr(FD, "read_requirements", reader, raising=False)
-    monkeypatch.setattr(surface_run, "surface_pass", passed)
-    state = {"purpose": "structural", "user_notes": [{"id": "n1", "text": "global size 4 mm"}]}
-    ok, _marker, _calls, _cited = _drive(ws, monkeypatch, state)
-    assert ok is True and order == ["requirements", "surface run"]
-
-
-def test_the_cleanup_is_cited_when_it_did_something(tmp_path, monkeypatch):
-    from meshpipeline.cad import surface_model as sm
-
-    tol = sm.read(sx.strip_of_plates(), mm_per_unit=1.0)[0]["sew_tolerance_mm"]
-    ws = _stage(sx.strip_of_plates(move={1: (0, 0, 3.0 * tol)}), tmp_path / "ws")
-    ok, _marker, _calls, cited = _drive(ws, monkeypatch, {"purpose": "structural"})
-    assert ok is True
-    (entry,) = [c for c in cited if c["decided"] == "surface cleaned"]
-    assert entry["rule"] == "SURF-8" and entry["value"] == 2 and entry["inputs"]["limit_from"] == "rule"
-    assert entry["words"].startswith("Closed both places where the surfaces did not meet")
-    res = shell_run.read(ws)
-    assert "Closed both places where the surfaces did not meet" in res["words"]
 
 
 # ------------------------------------------------------------------- SHELL-15j / SHELL-15k: MESH-1's reading
@@ -861,6 +595,8 @@ def test_a_step_wider_than_the_stitch_is_closed_by_default_and_told_where(tmp_pa
     assert rec["quality"]["invalid"] == 0 and rec["quality"]["within_nastran"] is True
     assert "Closed both places where the surfaces did not meet." in rec["words"]
     assert rec["words"].count("At (") == 2 and "do not meet" not in rec["words"]
+    told = surface_run.changed(rec)
+    assert told[0] == "Closed both places where the surfaces did not meet." and told[1].startswith("The widest gap closed was ")
 
 
 def test_do_not_stitch_closes_nothing_in_the_mesh_either(tmp_path):
@@ -895,6 +631,10 @@ def test_every_place_is_one_sentence_what_by_how_much_where():
         "you asked for (4 mm)."]
     words = surface_run.clean_words(cleaned, closing)
     assert words == ["Closed 2 of the 3 places where the surfaces did not meet."]
+    # what our code changed of the part, as Opus and the user are told it: how many, the widest and where, each place
+    assert surface_run.changed({"surface": {"cleaned": cleaned}, "mesh_close": closing}) == [
+        *words, "The widest gap closed was 3.6 mm, at (112, 0, -7.6) mm.", *said]
+    assert surface_run.changed({"surface": {"cleaned": {}}}) == []
 
 
 def test_a_hole_filled_is_one_sentence_naming_the_faces_round_it():

@@ -235,7 +235,7 @@ def _declared_area_mm2(p: dict) -> float | None:
                    p.get("height_mm"))
     di = p.get("inner_diameter_mm")
     do = p.get("outer_diameter_mm")
-    # the bore may arrive as outer_diameter_mm with the radial gap in diameter_mm (job eea4fe22)
+    # the bore may arrive as outer_diameter_mm with the radial gap in diameter_mm
     if (isinstance(do, (int, float)) and not isinstance(do, bool) and do > 0
             and (not isinstance(d, (int, float)) or isinstance(d, bool) or do > d)):
         d = do

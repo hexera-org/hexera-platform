@@ -4,13 +4,37 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 #: gmsh's verbosity while it fills: its information lines (each round of points put in, each improving pass)
 FILL_VERBOSITY = 4
+
+#: what a line of gmsh's means for the user, both fillers' (HXT and Delaunay); the last one said is what it does now
+_DOES = [(re.compile(r"(?:Tetrahedrizing (\d+) nodes|Recover(?:ing|\w*) .*(?:facet|boundary|Delaunay))"),
+          "Fitting the fill to the layers and the outer cells"),
+         (re.compile(r"It\. \d+ - ([1-9]\d*) nodes created"), "Filling the volume: {:,} points placed"),
+         (re.compile(r"Delaunay of +\d+ points .*mesh\.nvert: *(\d{2,})"), "Filling the volume: {:,} points placed"),
+         (re.compile(r"Improving +(\d+) tet"), "Improving the fill: {:,} cells to look at"),
+         (re.compile(r"Optimizing (?:volume|mesh)|edge swaps"), "Improving the fill's cells")]
+#: a new line for the user at most this often: a line to follow, not a counter
+TELL_EVERY_S = 10.0
+#: who is told (the stage sets it: bodyfit_mesh.main, internal_mesh.main); None: only the log
+tells: Callable[[str], None] | None = None
+
+
+def doing(text: str) -> str:
+    """What gmsh is doing at the end of `text`, in the user's words; "" when no line of it says."""
+    best, at = "", -1
+    for rx, words in _DOES:
+        for m in rx.finditer(text):
+            if m.start() > at:
+                best, at = words.format(int(m.group(1))) if "{" in words else words, m.start()
+    return best
 
 
 class Said:
@@ -49,8 +73,13 @@ def heard(gmsh) -> Iterator[Said]:
     end_r, end_w = os.pipe()
 
     def carry() -> None:
+        told, last = "", -TELL_EVERY_S
         while b := os.read(end_r, 1 << 16):
             said.add(b)
+            if tells is not None and time.monotonic() - last >= TELL_EVERY_S \
+                    and (now := doing(b.decode(errors="replace"))) not in ("", told):
+                told, last = now, time.monotonic()
+                tells(now)
             try:
                 os.write(kept[0], b)
             except OSError:         # (a log that takes no more: the fill goes on)
@@ -74,4 +103,4 @@ def heard(gmsh) -> Iterator[Said]:
             os.close(fd)
 
 
-__all__ = ["FILL_VERBOSITY", "Said", "heard"]
+__all__ = ["FILL_VERBOSITY", "Said", "doing", "heard"]

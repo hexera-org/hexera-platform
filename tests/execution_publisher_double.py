@@ -22,8 +22,8 @@ class RecordingExecutionPublisher:
     async def astage(self, op_id: str = "") -> None:
         self._record("astage", op_id=op_id)
 
-    async def aattempt(self, n: int, of: int, op_id: str = "") -> None:
-        self._record("aattempt", n=n, of=of, op_id=op_id)
+    async def aattempt(self, n: int, op_id: str = "") -> None:
+        self._record("aattempt", n=n, op_id=op_id)
 
     async def acheck(self, statement: str, *, ok: bool, detail: str = "") -> None:
         self._record("acheck", statement=statement, ok=ok, **({"detail": detail} if detail else {}))

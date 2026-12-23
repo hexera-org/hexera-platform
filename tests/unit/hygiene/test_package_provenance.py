@@ -45,18 +45,6 @@ def test_every_declared_package_data_glob_matches_real_files():
             assert list(root.glob(g)), f"package-data glob matches nothing: {g}"
 
 
-def test_the_shell_loop_ships_its_two_sheets_and_keeps_their_sources_in_docs():
-    # wave 10 decision 2: the reviewer reads only the two reference sheets; the close-ups they were built from (and
-    # examples.json) are design sources in docs, not shipped package data
-    from meshpipeline.engines import shell_ai_decide as D
-
-    assert sorted(p.name for p in D.EXAMPLES_DIR.iterdir()) == ["sheet_1.png", "sheet_2.png"]
-    assert len(D.reference_sheets()) == 2
-    src = REPO / "docs" / "design" / "shell" / "ai_loop_examples"
-    assert (src / "examples.json").is_file() and (src / "README.md").is_file()
-    assert len(list(src.glob("ex_*.png"))) == 18
-
-
 def test_no_stale_build_artifacts_shadow_the_source():
     for stale in ("build", "dist"):
         p = REPO / stale

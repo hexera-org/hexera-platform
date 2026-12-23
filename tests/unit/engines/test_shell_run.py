@@ -6,7 +6,6 @@
 # textbook cases are tests/unit/engines/test_shell_pipeline.py).
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
 
@@ -134,55 +133,6 @@ class _Run:
     deadline_s = None
 
 
-def test_the_driver_meshes_the_shell_only_when_shell_was_settled(tmp_path, tjoint, monkeypatch):
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "geometry.step").write_bytes((tjoint / "geometry.step").read_bytes())
-    assert asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "solid"}, job_id="j", run=_Run())) is None
-    assert asyncio.run(FD.shell_pass(ws, {}, job_id="j", run=_Run())) is None
-    assert cited == [] and not (ws / "shell.bdf").exists()
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run()))
-    assert rec["made"] is True and (ws / "shell.bdf").exists()
-    (entry,) = cited
-    assert entry["rule"] == "SHSTAGE-6" and entry["decided"] == "shell mesh" and entry["words"] == rec["words"]
-
-
-def test_a_shell_run_that_stops_is_said_and_the_solid_goes_on(tmp_path, monkeypatch):
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "geometry.step").write_text("not a step file")
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run()))
-    assert rec["made"] is False and cited[0]["decided"] == "no shell mesh"
-    assert json.loads((ws / shell_run.RECORD).read_text())["made"] is False
-    # ... and said where the result's words go (the "From your notes" remarks), never only in the record
-    from meshpipeline.contracts.user_notes import read_remarks
-
-    assert read_remarks(ws) == [rec["words"]] and rec["words"].startswith("No shell mesh was made")
-
-
-def test_a_shell_with_no_staged_solid_is_said_and_the_solid_goes_on(tmp_path, monkeypatch):
-    """No staged solid to take a mid-surface from (staged_solid None): no shell, said on the result."""
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run()))
-    from meshpipeline.contracts.user_notes import read_remarks
-
-    assert rec["made"] is False and read_remarks(ws) == [rec["words"]]
-    assert rec["words"].endswith("A solid mesh is delivered instead.")
-
-
-def test_a_shell_asked_for_as_2d_keeps_the_fea_driver():
-    state = {"purpose": "structural", "dimensionality": "2D"}
-    assert FD.applies(state) is False
-    assert FD.applies({**state, "fea_mesh_as": "shell"}) is True
-    assert FD.mesh_as_of({"fea_mesh_as": "SHELL"}) == "shell" and FD.mesh_as_of({}) == "solid"
-
-
 def test_the_downloads_offer_the_shell_files_nastran_first():
     from meshpipeline.engines.fea_writers import EXPORT_ARTIFACTS
     from meshpipeline.engines.registry import get_spec
@@ -235,24 +185,14 @@ def test_the_shell_follows_the_users_element_count(tmp_path, tjoint, rules_count
     assert rec["made"] is True
     assert abs(rec["elements"] - ask) <= 0.25 * ask, (rec["elements"], ask, rules_count)
     assert rec["target"]["asked"] == ask and rec["target"]["built"] == rec["elements"]
-    assert rec["target"]["scale"] < 1.0
-    assert f"Sized to the {ask:,} elements you asked for" in rec["words"]
+    assert rec["target"]["size_mm"] > 0 and not rec["target"]["end"]
+    # (one mesh is made: it meets the count, or the result says how many it has instead)
+    from meshpipeline.engines.shell_plan import count_met
+    assert (f"Sized to the {ask:,} elements you asked for" if count_met(rec["elements"], target) else
+            f"Not met: you asked for about {ask:,} elements and the mesh has {rec['elements']:,}") in rec["words"]
     plan = json.loads((ws / "_shell" / "shell_plan.json").read_text())
-    assert all(r["rule"].endswith("+SHMESH-23") for r in plan["faces"])
-
-
-def test_the_driver_hands_the_count_to_the_shell(tmp_path, tjoint, rules_count, monkeypatch):
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "geometry.step").write_bytes((tjoint / "geometry.step").read_bytes())
-    ask = 3 * rules_count
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "shell"}, job_id="j", run=_Run(),
-                                    target={"elements": ask, "mode": "about", "quote": "", "source": "ai"}))
-    assert rec["made"] is True and rec["target"]["asked"] == ask
-    assert abs(rec["elements"] - ask) <= 0.25 * ask
-    assert cited[0]["inputs"]["target"]["asked"] == ask
+    # (the count is one size, laid as a size the user types is)
+    assert all(r["rule"].endswith("+SHMESH-24") for r in plan["faces"])
 
 
 def test_short_walls_are_said_with_the_shell_and_a_part_with_no_plate_says_why():
@@ -269,30 +209,3 @@ def test_short_walls_are_said_with_the_shell_and_a_part_with_no_plate_says_why()
                        "only 40 mm wide, 1.3 times its thickness; under 2 times, it is a bar or a block, not a plate"}]}
     assert sr.no_shell_why(rec) == ("its most plate-like wall is 30 mm thick but only 40 mm wide, 1.3 times its "
                                     "thickness; under 2 times, it is a bar or a block, not a plate")
-
-
-def test_a_shell_whose_short_plates_will_not_mesh_is_made_without_them(tmp_path, monkeypatch):
-    # SHELL-26: the mesher cannot close the boundary where a part's short plates join; the run reads the part again
-    # without them, meshes that, and says so in one line
-    from meshpipeline.engines import shell_run as sr
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    step = sf.write_step(sf._fuse(sf._box(0, 0, 0, 200, 100, 3), sf._box(0, 0, 3, 5, 100, 20)), tmp_path / "p.step")
-    real, calls = sa.mesh_run, []
-
-    def flaky(out, **kw):
-        rec = json.loads((Path(out) / "shell.json").read_text())
-        calls.append(len(rec.get("short_walls") or []))
-        if rec.get("short_walls"):
-            raise ValueError("gmsh could not close the boundary of 5 faces in turn (SHMESH-11c)")
-        return real(out, **kw)
-
-    monkeypatch.setattr(sa, "mesh_run", flaky)
-    rec = sr.run(tmp_path / "ws", step, mm_per_unit=1.0)
-    assert calls == [1, 0] and rec["made"] is True
-    assert rec["plates_left_out"] == sr.PLATES_OUT and rec["advice"] == ""
-    assert rec["words"].endswith(" " + sr.PLATES_OUT)
-    # a shell with no short plate that will not mesh is not read again: the solid is delivered, as before
-    monkeypatch.setattr(sa, "mesh_run", lambda out, **kw: (_ for _ in ()).throw(ValueError("no")))
-    thin = sr.run(tmp_path / "ws2", sf.write_step(sf.flat_plate(2.0), tmp_path / "q.step"), mm_per_unit=1.0)
-    assert thin["made"] is False and "plates_left_out" not in thin

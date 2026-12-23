@@ -59,7 +59,7 @@ async def test_a_family_runs_on_the_real_study_engine(env):
         started = await VS.start_family(SID, got["study"])
     workers = env.study_store.rounds(got["study"])[0]["workers"]
     assert len(workers) == 2 and {w["brief"]["mode"] for w in workers} == {"fix"}
-    assert all(w["brief"]["held"] == [] for w in workers)
+    assert not any("held" in w["brief"] for w in workers)
     assert [w["brief"]["commands"][-1]["elements"] for w in workers] == \
         [round(10_000_000 / 1.3 ** 3), round(10_000_000 * 1.3 ** 3)]
     assert {env.ledger.get_build(SID, w["build"]).engine for w in workers} == {"hexcore"}
@@ -81,7 +81,7 @@ async def test_a_family_on_a_fresh_part_builds_three_at_once_and_is_put_right_in
     plan = [{"op": "size", "where": ["all"], "size_mm": 4.0}, BASE[1]]                # (as Opus's size tool keeps it)
     got = await VS.propose_family(SID, ratio=1.4, commands=plan, name="Bracket", cells=1_000_000)
     rows = {r[0]: r[1] for r in got["card"]["rows"]}
-    # (no count probe measured them here: the sizes, and the cells known after the build - never a guessed count)
+    # (nothing is meshed before Proceed: the sizes, and the cells known after the build - never a guessed count)
     assert rows["Coarse"] == "5.6 mm \u00b7 cells known after the build"
     assert rows["Medium"].startswith("4 mm \u00b7 cells known") and rows["Fine"].startswith("2.86 mm \u00b7 cells known")
     assert rows["Builds"] == ("3 meshes at once, each looked at and its bad spots fixed; up to 3 rebuilds, only if a "
@@ -158,7 +158,7 @@ def test_opus_is_given_the_fair_set_facts_in_its_family_tools_and_guidance():
         assert facts in json.dumps(spec["function"]["description"] if "function" in spec else spec)
     family = json.dumps(V.PROPOSE_FAMILY)
     assert "3 unless the user asks for another number" in family and "PLAN IT RIGHT THE FIRST TIME" in family
-    assert "count probe measures what your local refinement adds" in family
+    assert "nothing is meshed before Proceed" in family and "the counts are known after the builds" in family
     assert "up to 3 more builds (one per level) for the shared fix or an uneven step" not in family
     lead = R.prompt_text("lead")
     assert facts in lead and "rebuilds, only if a mesh breaks the fair-set rules" in lead

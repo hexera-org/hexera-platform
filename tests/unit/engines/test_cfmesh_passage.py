@@ -170,28 +170,22 @@ def test_size_caps_put_thirteen_across_the_narrowest_and_typical_passage():
     assert np.isclose(caps["wall_cell_floor"], 2 * 0.05 / 40), "40 across is the ceiling"
 
 
-def test_no_refinement_cuts_finer_than_forty_across_the_narrowest_passage(tmp_path):
-    # the builder asked for 3 mm boxes and a 2 mm wall on a 140 mm-radius tee: 79 across,
-    # 16.4 M hexes, 161 minutes (lvsth, 2026-09-12). The ceiling holds both at 40 across.
-    strategy = {"wall_cell": 0.002, "features": [
-        {"name": "junction", "type": "box", "cellSize": 0.003, "centre": [0.5, 0, 0],
-         "lengthX": 0.3, "lengthY": 0.3, "lengthZ": 0.3}]}
-    out = R.render_cfmesh_case(
-        tmp_path, surface_file="geom.fms", wall_patch="wall",
-        patches=[{"name": "wall", "type": "wall"}], body_bbox=([0, 0, 0], [2, 0.4, 0.4]),
-        L=2.0, domain_min=[0, 0, 0], domain_max=[2, 0.4, 0.4], strategy=strategy,
-        cell_budget=8_000_000, passage_radius={"p05": 0.14, "median": 0.19})
-    floor = 2 * 0.14 / 40
-    assert np.isclose(out["wall_cell_size"], round(floor, 6))
-    dic = (tmp_path / "system" / "meshDict").read_text()
-    assert f"junction {{ type box; cellSize {floor:.6g};" in dic
-    # without a passage reading nothing is floored: the builder's sizes stand
-    out = R.render_cfmesh_case(
-        tmp_path, surface_file="geom.fms", wall_patch="wall",
-        patches=[{"name": "wall", "type": "wall"}], body_bbox=([0, 0, 0], [2, 0.4, 0.4]),
-        L=2.0, domain_min=[0, 0, 0], domain_max=[2, 0.4, 0.4], strategy=strategy,
-        cell_budget=8_000_000)
-    assert "cellSize 0.003;" in (tmp_path / "system" / "meshDict").read_text()
+def test_a_size_that_was_set_stands_over_the_passages_own_caps(tmp_path):
+    # Areen, 22 Dec: only the card counts. 3.1 mm set inside a pipe was built as 1.4 mm by the passage's caps; what a set
+    # size gives a passage is told instead
+    def made(name: str, wall: float | None, features=()):
+        strategy = {**({"wall_cell": wall} if wall else {}), "features": list(features)}
+        out = R.render_cfmesh_case(
+            tmp_path / name, surface_file="geom.fms", wall_patch="wall", patches=[{"name": "wall", "type": "wall"}],
+            body_bbox=([0, 0, 0], [2, 0.4, 0.4]), L=2.0, domain_min=[0, 0, 0], domain_max=[2, 0.4, 0.4], strategy=strategy,
+            cell_budget=8_000_000, passage_radius={"p05": 0.14, "median": 0.19})
+        return out, (tmp_path / name / "system" / "meshDict").read_text(), " ".join(str(x) for x in out.get("told") or [])
+    box = {"name": "junction", "type": "box", "cellSize": 0.003, "centre": [0.5, 0, 0], "lengthX": 0.3, "lengthY": 0.3, "lengthZ": 0.3}
+    own = made("own", None)[0]["wall_cell_size"]
+    fine, dic, said = made("fine", 0.002, [box])
+    assert np.isclose(fine["wall_cell_size"], 0.002, rtol=2e-3) and "junction { type box; cellSize 0.003;" in dic and "mm set" not in said
+    coarse, _dic, said = made("coarse", 0.05)
+    assert coarse["wall_cell_size"] > own and np.isclose(coarse["wall_cell_size"], 0.05, rtol=2e-3) and "50 mm set" in said
 
 
 def _render(tmp_path, **kw):

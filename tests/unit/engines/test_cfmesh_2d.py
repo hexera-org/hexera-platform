@@ -1,13 +1,13 @@
 # Responsibility: Verify a declared 2D cfMesh case writes the marker dicts, merges on the contracted empty patch; the cfMesh builder prompt teaches only that 2D external workflow.
 from __future__ import annotations
 
+from pathlib import Path
+
 import meshpipeline.engines.cfmesh.cfmesh_runner as R
 import meshpipeline.engines.cfmesh.native as N
 
 
 def _surface(workspace, name="input.stl", **kw):
-    from pathlib import Path
-
     from tests._geometry_support import prepared_surface
     return prepared_surface(Path(workspace) / name, **kw)
 
@@ -120,6 +120,10 @@ def test_run_local_switches_binary_and_merges_on_marker(tmp_path, monkeypatch):
 
     def _fake_run(argv, **kw):
         cmds.append(argv[-1])
+        mesh = Path(kw["cwd"]) / "constant" / "polyMesh"
+        mesh.mkdir(parents=True, exist_ok=True)
+        for f in ("points", "owner", "boundary"):
+            (mesh / f).write_text("x")
         return _P()
 
     monkeypatch.setattr(N, "run_guarded", _fake_run)

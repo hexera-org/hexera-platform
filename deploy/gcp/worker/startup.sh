@@ -114,9 +114,6 @@ for pair in "deployment-id:DEPLOYMENT_ID" \
             "crs-v5-file-usd-cap:CRS_V5_FILE_USD_CAP" \
             "crs-v5-event-stdout:CRS_V5_EVENT_STDOUT" \
             "crs-v5-force-fail:CRS_V5_FORCE_FAIL" \
-            "shell-ai-fix:SHELL_AI_FIX" \
-            "shell-ai-fix-max-seconds:SHELL_AI_FIX_MAX_SECONDS" \
-            "shell-ai-fix-max-calls:SHELL_AI_FIX_MAX_CALLS" \
             "opus-pictures:OPUS_PICTURES" \
             "intake-provider:INTAKE_PROVIDER" \
             "intake-model:INTAKE_MODEL" \
@@ -248,6 +245,7 @@ docker rm -f hexera-worker >/dev/null 2>&1 || true
 docker run -d --name hexera-worker --restart always --stop-timeout "${WORKER_STOP_TIMEOUT}" --hostname "${WORKER_HOSTNAME}" \
   "${HEALTH_FLAGS[@]}" \
   --env-file /etc/hexera/worker.env \
+  -e "WORKER_STOP_SECONDS=${WORKER_STOP_TIMEOUT}" \
   -v /var/lib/hexera/workspaces:/srv/workspaces \
   -v /var/lib/hexera/data:/srv/data \
   "${WORKER_IMAGE}" \

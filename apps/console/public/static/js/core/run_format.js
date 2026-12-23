@@ -32,11 +32,9 @@ export function stepTitle(key, noun = "elements") {
   return s ? s.title.replace("{noun}", noun === "cells" ? "cells" : "elements") : "";
 }
 
-/** The heading of an attempt: "Attempt 2 of 3", or "Attempt 2" when the run does not know how many it may make. */
-export function attemptHeading(k, of) {
-  const t = Number(of);
-  return `Attempt ${k}` + (Number.isFinite(t) && t >= k ? ` of ${t}` : "");
-}
+/** The heading of a mesh made again inside one build: "Try 2", as the list of builds calls it ("Build 2" is the project's).
+ *  Never a total: a build has no fixed number of tries. */
+export function tryHeading(k) { return `Try ${k}`; }
 
 /** "1.2M", "850k", "4,200" - a count read at a glance. */
 export function countWords(n) {
@@ -93,7 +91,7 @@ export const RUNNING = {
 };
 
 /* THE DESIGN'S FOUR FACTS, always these four and in this order: element type, base size and why, the finest size and
- * where, the planned count and the machine. Each is read from the design receipt's labelled rows
+ * where, and the planned count. Each is read from the design receipt's labelled rows
  * (contracts/mesh_design) or, on a route that says its design as lines, from those lines. */
 const DESIGN_SLOTS = [
   { key: "element", label: /^(element|elements|element type|cells?)$/i,
@@ -110,10 +108,9 @@ function finestMm(t) {
 }
 
 /** THE DESIGN SECTION'S FACTS: {facts: [4 or fewer lines, in slot order], more: [every other line]}. `rows` are the
- *  design receipt's rows ({label, why|value}), `said` the design's own lines in the order they came, `machine` the
- *  machine sentence ("Meshing on a faster machine (16 cores)") or "". Nothing is reworded except the machine, which
- *  joins the planned count ("About 1M elements planned · on a faster machine (16 cores)"). */
-export function designFacts(rows, said, machine) {
+ *  design receipt's rows ({label, why|value}), `said` the design's own lines in the order they came. Nothing is
+ *  reworded. */
+export function designFacts(rows, said) {
   const lines = [];
   (rows || []).forEach((r) => { const t = String(r.why || r.value || "").trim(); if (t) lines.push({ label: String(r.label || ""), t }); });
   (said || []).forEach((t) => { if (t && !lines.some((l) => l.t === t)) lines.push({ label: "", t }); });
@@ -136,8 +133,6 @@ export function designFacts(rows, said, machine) {
     slot.base = a.replace(/[.,]?$/, ".");
     slot.finest = b ? b.charAt(0).toUpperCase() + b.slice(1) : "";
   }
-  const m = String(machine || "").trim().replace(/^Meshing on\s+/i, "on ");
-  if (m) slot.planned = slot.planned ? `${slot.planned.replace(/\.$/, "")} · ${m}` : `Meshing ${m}`;
   const facts = DESIGN_SLOTS.map((s) => slot[s.key]).filter(Boolean);
   const more = lines.filter((_, i) => !used.has(i)).map((l) => l.t).filter((t) => !facts.includes(t));
   return { facts, more };
@@ -182,7 +177,7 @@ export function notReviewed(outcome) {
 }
 
 /** THE REVIEW SECTION'S VERDICT, in a few words, the server's own status words (build_ledger_record.STATUS_WORDS):
- *  Passed, Passed with notes, Delivered with concerns, Delivered but an ask missed, Not reviewed, or Not delivered. */
+ *  Passed, Delivered with notes, Delivered with concerns, Delivered but an ask missed, Not reviewed, or Not delivered. */
 export function verdictWords(data) {
   const d = data || {};
   if (!d.pass) return d.cancelled ? "Cancelled" : "Not delivered";
@@ -191,8 +186,8 @@ export function verdictWords(data) {
   if (notReviewed(o)) return "Not reviewed";
   if (o === "passed") return "Passed";
   // "with notes" ONLY for a reviewed mesh whose non-deciding limits went past their mark (review_outcome_of)
-  if (o === "passed_with_notes") return "Passed with notes";
-  // a check or the review left open, or a typed ask missed, is never "Passed with notes" (wave 7 decision 1): the
+  if (o === "passed_with_notes") return "Delivered with notes";
+  // a check or the review left open, or a typed ask missed, is never "Delivered with notes" (wave 7 decision 1): the
   // same words as the result panel and the review row
   if (o === "delivered_with_concerns") return "Delivered with concerns";
   if (o === "asks_not_met") return `Delivered, but ${asksWords(d.asks) || "something you asked for was not met"}`;

@@ -388,7 +388,6 @@ def world(monkeypatch, tmp_path):
         "cap_frac": 0.1})
     for mod in (R, C):
         monkeypatch.setattr(mod, "check_mesh", lambda *_a, **_k: dict(_QUALITY), raising=False)
-        monkeypatch.setattr(mod, "export_volume_vtk", lambda *_a, **_k: None, raising=False)
         monkeypatch.setattr(mod, "build_review_msh",
                             lambda _ws, solids: ({n: [] for n in solids}, (0.0,) * 6),
                             raising=False)
@@ -442,12 +441,12 @@ def _internal_tessellation(ws: Path, patches: list[dict]):
 def _run_snappy(world, sc: Scenario, ws: Path, patches: list[dict]) -> None:
     # the case writers Opus's snappyHexMesh routes call (engineer/routes/foam_cfd): round a body configure_mesh, through
     # a part the staged fluid's patches (bound to the declaration as engines/bodyfit/internal.stage_fluid binds them)
-    from meshpipeline.cad.alpha_wrap.inside_stage import bind_or_wrap
+    from meshpipeline.cad.alpha_wrap.inside_stage import bind
     from meshpipeline.engines.snappy import snappy_runner as R
     from meshpipeline.engines.snappy.native import run_snappy
 
     if topology_of(sc.purpose) == "internal":
-        t, wall, _note = bind_or_wrap(_internal_tessellation(ws, patches)(), patches, bore=True)
+        t, wall, _note = bind(_internal_tessellation(ws, patches)(), patches, bore=True)
         prep = R.prepare_surface_internal(ws, surfaces_src=dict(t["stls"]))
         R.render_internal_case(ws, names=prep["names"], features=prep["features"], wall_key=wall,
                                interior_point=t["interior_point"], bbox_min=t["bbox_min"], bbox_max=t["bbox_max"],
@@ -475,8 +474,8 @@ def _run_cfmesh(world, sc: Scenario, ws: Path, patches: list[dict]) -> None:
     if topology_of(sc.purpose) == "internal":
         # the case writer Opus's cfMesh route through a part calls (engineer/routes/foam_cfd.CfMeshInside): the staged
         # fluid's patches, bound to the declaration as engines/bodyfit/internal.stage_fluid binds them
-        from meshpipeline.cad.alpha_wrap.inside_stage import bind_or_wrap
-        t, wall, _note = bind_or_wrap(_internal_tessellation(ws, patches)(), patches, bore=True)
+        from meshpipeline.cad.alpha_wrap.inside_stage import bind
+        t, wall, _note = bind(_internal_tessellation(ws, patches)(), patches, bore=True)
         out = C.configure_staged(ws, t=t, srcs=dict(t["stls"]), wall_key=wall, declaration=patches,
                                  sizing_declaration=patches, strategy={},
                                  wall_patch=contract_wall_patch(ws) or wall, contract_patches=contract_patches(ws),
@@ -791,7 +790,7 @@ def _boundary(ws: Path) -> dict:
 
 
 def test_the_car_that_meshed_for_26_minutes_reaches_the_mesh_as_approved(world):
-    # job ac1daa3e: "car wall", the ground, the far field - approved, meshed, failed as "quality"
+    # a job: "car wall", the ground, the far field - approved, meshed, failed as "quality"
     oc, ws = _walk_one(world, "car", Scenario(
         "founder car", "snappy", "external_cfd", "solid-body", "3D",
         [{"name": "car wall", "type": "wall"}, {"name": "ground", "type": "wall"},

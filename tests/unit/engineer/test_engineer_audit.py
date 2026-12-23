@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from tests.unit.agents.intake import kept_part
+
 from meshpipeline.engineer import prompts as PR
 from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer.routes import gmsh_fea as GF
@@ -47,17 +49,13 @@ def test_the_old_flow_notes_reader_does_not_run_under_the_engineer(monkeypatch, 
     monkeypatch.setattr(CR, "read_for_attempt", read)
     monkeypatch.setattr(CR, "flow_run", lambda ws, state: True)
     attempt = SimpleNamespace(workspace=tmp_path, engine="cfmesh")
-    # real run states, owned as the run's start records them (opus_run.owner_of): a 3D external flow is Opus's, a 2D
-    # section on cfMesh the kept 2D route's
+    # an external flow starting now is Opus's; one the older path started keeps its owner for the whole run
     flow = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
             "request_txt": "External flow around a wing at 40 m/s."}
-    three_d = {**flow, "dimensionality": "3D"}
-    two_d = {**flow, "dimensionality": "2D"}
-    three_d[opus_run.RUN_OWNER], two_d[opus_run.RUN_OWNER] = opus_run.owner_of(three_d), opus_run.owner_of(two_d)
-    assert (three_d[opus_run.RUN_OWNER], two_d[opus_run.RUN_OWNER]) == (opus_run.OWNER_OPUS, opus_run.OWNER_KEPT)
-    asyncio.run(INV._read_flow_requirements(attempt, three_d, job_id="j", publish=None))
+    assert opus_run.owner_of(flow) == opus_run.OWNER_OPUS
+    asyncio.run(INV._read_flow_requirements(attempt, flow, job_id="j", publish=None))
     assert called == []                                   # the engineer reads the words itself
-    asyncio.run(INV._read_flow_requirements(attempt, two_d, job_id="j", publish=None))
+    asyncio.run(INV._read_flow_requirements(attempt, kept_part.older_run(flow), job_id="j", publish=None))
     assert called == ["cfmesh"]                           # the platform's own route keeps its reader
 
 
@@ -66,7 +64,7 @@ def test_the_engineer_knows_each_meshers_defaults_before_it_decides():
     from meshpipeline.engines.bodyfit import plan as P
     assert d["curved_faces"]["points_per_circle"] == P.CURVATURE_POINTS
     assert d["layers"]["count"] == P.DEFAULT_LAYERS and abs(d["wall_cell_mm"]["value"] - 1044 / 64) < 1e-3
-    assert d["layer_routes"]["order"] == list(P.ROUTE_ORDER) and "shape_mend" in d
+    assert set(d["layer_builders"]["words"]) == {"A", "P"} and "once" in d["layer_builders"]["rule"] and "shape_mend" in d
     g = GF.GmshFea.defaults(None, None)
     assert g["element_order"]["value"] == 2 and "quadratic" in g["element_order"]["words"]
     assert g["automatic_refinement"]["points_per_circle"] == 12 and "none unless set" in g["shape_pass"]
@@ -92,12 +90,13 @@ def test_the_engineer_chooses_the_hex_core_layer_builder():
     applied: list = []
     got = HC.plan_overrides(dict(plan), [{"id": "C1", "op": "layers", "where": ["all"], "count": 6, "first_mm": 0.3,
                                           "growth": 1.25, "builder": "cell_by_cell"}], scene, applied)
-    assert got["layer_route"] == "P" and "cell by cell first" in applied[0]["note"]
+    assert got["layer_route"] == "P" and "built cell by cell" in applied[0]["note"]
     got = HC.plan_overrides(dict(plan), [{"id": "C1", "op": "layers", "where": ["all"], "count": 6,
                                           "builder": "auto"}], scene, [])
     assert "layer_route" not in got
-    runner = (SRC / "engines" / "bodyfit" / "runner.py").read_text(encoding="utf-8")
-    assert 'spec.get("layer_route") == "P"' in runner
+    # the one named is the one that runs; with none named, cell by cell
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    assert [SF._way({"layers": 6, **r}, "") for r in ({"layer_route": "A"}, {"layer_route": "P"}, {})] == ["A", "P", "P"]
 
 
 def test_the_prompt_gives_guidance_not_recipes_and_never_weighs_time_against_a_miss():

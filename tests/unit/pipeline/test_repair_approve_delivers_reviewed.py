@@ -111,8 +111,8 @@ def _park_and_hold(tmp_path, monkeypatch) -> tuple[dict, dict, bytes]:
 
 
 def _answered(item: dict, state: str):
-    """The directives the review route sends for the change answered `state` (api/v1/repair_review.run_review)."""
-    from meshpipeline.api.v1 import repair_review as route
+    """The directives the run goes on with for the change answered `state` (application/repair_review_run)."""
+    from meshpipeline.application import repair_review_run as route
     row = SimpleNamespace(id=uuid.UUID(int=7), state=state, proposal=item["proposal"], decision=None,
                           fingerprint=item["fingerprint"], defect_code=item["defect_code"],
                           origin=item["origin"])
@@ -374,7 +374,7 @@ def test_account_erasure_deletes_a_held_repair_by_its_job_even_without_a_park(tm
     from sqlalchemy.sql import Select
 
     from meshpipeline.application import privacy_service as ps
-    from meshpipeline.artifact_keys import held_keys
+    from meshpipeline.artifact_keys import finished_mesh_key, finished_mesh_word_key, held_keys
     from meshpipeline.persistence.models import SimulationJob
 
     _repairs(monkeypatch, PARKED, b"\n")
@@ -385,6 +385,10 @@ def test_account_erasure_deletes_a_held_repair_by_its_job_even_without_a_park(tm
     assert old is not None and ref is not None and old["step_key"] != ref["step_key"]
     store = get_object_store()
     assert all(store.exists(object_key=k) for k in held_keys(JOB, 1))
+    # (so are the finished mesh's own files: engineer/finished_mesh)
+    mesh = [finished_mesh_key(JOB), finished_mesh_word_key(JOB)]
+    for k in mesh:
+        store.upload_file(local_path=Path(__file__), object_key=k)
 
     class _Rows:
         def __init__(self, rows):
@@ -411,7 +415,7 @@ def test_account_erasure_deletes_a_held_repair_by_its_job_even_without_a_park(tm
             return None
 
     asyncio.run(ps._erase_bytes(_Db(), store, uuid.uuid4(), datetime.now(UTC)))
-    assert not any(store.exists(object_key=k) for k in held_keys(JOB, 1))
+    assert not any(store.exists(object_key=k) for k in [*held_keys(JOB, 1), *mesh])
 
 
 def test_a_replaced_generation_never_overwrites_the_parked_repair(tmp_path, monkeypatch):

@@ -82,7 +82,7 @@ BRICK_LOCAL_WHOLE = ("{name}: the {asked:g} mm you set in one place is used for 
 BRICK_LOCAL_CAPPED = ("{name}: you set {asked:g} mm in one place - a hex mesh is built at one size per part, and "
                       "the whole part at {asked:g} mm would pass 3 million hexahedra, so it is built at {built:g} mm "
                       "({was:g} mm before).")
-#: the state key (engines/fea_driver.mesh_as_of) and the record key of a model handed to the standard solid route
+#: the record key of a model handed to the standard solid route
 TO_SOLID_KEY = "model_to_solid"
 RULE_TO_SOLID = "NOTE-spec21"
 SHELL_SOLID = ("{name}: a shell was asked, but its mid-surface could not be meshed ({why}) - as a last fallback it "
@@ -425,7 +425,7 @@ def built_sizes(m) -> dict[str, dict]:
         return {}
 
 
-#: NOTE-spec26 (dev, 11 Dec, job f7e474b9): THE MESHER'S OWN ERROR TEXT IS OURS, NEVER THE USER'S. shell_run.json goes
+#: NOTE-spec26 (dev, 11 Dec): THE MESHER'S OWN ERROR TEXT IS OURS, NEVER THE USER'S. shell_run.json goes
 #: into the user's case bundle and held "the bricks-and-tetrahedra mesh could not be made (Exception: No corresponding
 #: point 788 for periodic connection of surface 553 to 555 ...)"; the same text fed a body's row ("meshed with
 #: tetrahedra instead: ..."). Everything the record, the rows and the lines say of a body is the plain part of the
@@ -466,15 +466,6 @@ def keep_raw(ws: Path | str, built: dict, **more) -> dict:
     except Exception as exc:  # noqa: BLE001 - the model is the result
         logger.warning("model route: the mesher's words were not set aside (%s)", type(exc).__name__)
     return raw
-
-
-def raw_detail(ws: Path | str) -> dict:
-    """NOTE-spec26: the mesher's own words of the run in `ws` ({} with none) - for our decision record, never shown."""
-    try:
-        got = json.loads(Path(ws, DETAIL_FILE).read_text())
-        return got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
-        return {}
 
 
 def said_name(labels: Mapping, pid: str, count: int) -> str:
@@ -803,5 +794,5 @@ def _plain(v):
 
 __all__ = ["DECKS", "FOLDER", "RULE", "RULE_WORDS", "along_words", "made_of", "not_taken", "outcome", "run", "taken", "TO_SOLID_KEY", "RULE_TO_SOLID",
            "no_bricks_why", "to_solid", "whole_size_mm", "built_sizes", "said_name", "plain", "keep_raw",
-           "raw_detail", "DETAIL_FILE", "local_sizes", "local_by_body",
+           "DETAIL_FILE", "local_sizes", "local_by_body",
            "wanted", "write_msh", "trace", "TRACE_KEY", "TRACE_KEYS"]

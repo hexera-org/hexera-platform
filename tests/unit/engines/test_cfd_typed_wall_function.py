@@ -1,4 +1,4 @@
-# Responsibility: Verify CFDREQ-52 on a TYPED wall-function y+ (the aircraft of 30 Nov, job 4655ada4: y+ 30 from the
+# Responsibility: Verify CFDREQ-52 on a TYPED wall-function y+ (the aircraft of 30 Nov: y+ 30 from the
 # settings) and RUN-19: the plan row carries the wall-function facts, and first cells that could not be measured are
 # said - never judged on the layer count.
 # Boundaries: the case as the dict writer leaves it (snappy_dict, the plan files), a small ascii polyMesh, the quality

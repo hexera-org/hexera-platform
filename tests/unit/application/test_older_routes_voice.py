@@ -1,5 +1,5 @@
 # Responsibility: Verify the application half of wave 4 group A: a build nobody reviewed (or whose review did not
-#   finish) is never "Passed" / "Passed with notes" in the build ledger; the code-written lines of the study / family
+#   finish) is never "Passed" / "Delivered with notes" in the build ledger; the code-written lines of the study / family
 #   press, the part panel and the run's closings are plain notices (no first person, no promised word action, the one
 #   GO_AGAIN way on); and on a part Opus owns, BEFORE THE PLAN STEP, the picture models (naming and up axis) read the
 #   geometry only - Opus reads the user's words.
@@ -193,10 +193,8 @@ def test_on_opus_s_part_the_naming_and_up_axis_models_read_the_geometry_only(sto
     for name in ("_keep_flow_parts", "keep_face_map", "_keep_shape_traits"):
         monkeypatch.setattr(gc, name, lambda *a, **k: None)
     monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "cancel_quietly", lambda sid: None)
     words = "external aero of this car at 30 m/s, the wheels on the ground"
     stored = {"status": "scouted", "facts": copy.deepcopy(CAR), "snapshots": []}
-    gc._name_after_wait(session_id=SID, owner_id="alice", purpose_text=words, interpretation=None, started=0.0,
-                        stored=stored, early=None)
+    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    gc._name(session_id=SID, owner_id="alice", purpose_text=words, interpretation=None)
     assert seen == ({"naming": "", "up": ""} if owned else {"naming": words, "up": words})

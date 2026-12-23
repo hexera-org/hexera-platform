@@ -7,6 +7,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from meshpipeline.engines.size_brake import PLAN_CELLS_FILE
 from meshpipeline.engines.snappy import snappy_runner as R
 
@@ -59,3 +61,26 @@ def test_the_plan_records_the_wall_faces_it_priced(tmp_path):
     rec = json.loads((tmp_path / PLAN_CELLS_FILE).read_text())
     assert rec["layers_est"] == 5 and rec["wall_faces_est"] > 0
     assert "wall_face_factor" not in rec
+
+
+# THE BANDS ROUND THE BODY NEVER GET FINER OUTWARDS (22 Dec: 32.5 mm set on a wing wrote levels ((6.25 6) (25 8)), and
+# snappyHexMesh stops on that before a cell is made)
+
+@pytest.mark.parametrize("wall", [0.4, 0.05, 0.02, 0.0325, 0.008, 0.003, 0.0011, None])
+@pytest.mark.parametrize(("feature", "area"), [(0.001, 6.0), (0.2, 6.0), (0.004, 1.3)])
+@pytest.mark.parametrize("surface", [None, 9])
+def test_the_bands_round_a_body_grow_coarser_outwards_at_every_wall_size(tmp_path, wall, feature, area, surface):
+
+    from meshpipeline.cad.analysis import recommend_refinement
+    rec = recommend_refinement({**ANALYSIS, "diag": 3 ** 0.5, "min_feature": feature, "surface_area": area}, wall_cell=wall)
+    (tmp_path / "system").mkdir()
+    R.render_snappy_case(tmp_path, surface_name="body", feature_file="body.eMesh", analysis={**ANALYSIS, "surface_area": area},
+                         recommendation=rec, domain_min=[-4.0, -3.0, -3.0], domain_max=[7.0, 4.0, 4.0],
+                         strategy={"n_layers": 3, "max_cells": 90_000_000, **({R.WALL_SET: wall} if wall else {}),
+                                   **({"surface_level": surface} if surface else {})})
+    text = (tmp_path / "system" / "snappyHexMeshDict").read_text()
+    bands = [[(float(d), int(lv)) for d, lv in re.findall(r"\(([\d.e+-]+) (\d+)\)", m)]
+             for m in re.findall(r"mode distance; levels \((.*?)\); \}", text)]
+    assert bands, "no band round the body"
+    for b in bands:
+        assert all(d0 <= d1 and l0 >= l1 for (d0, l0), (d1, l1) in zip(b, b[1:], strict=False)), b

@@ -489,6 +489,9 @@ def _enqueue_geometry_check(session_id: str, owner_id: str, *, source_payload: d
     src = source_payload or {}
     owned = opus_owns_upload(session_id, suffix=str(src.get("suffix_hint") or ""),
                              filename=str(src.get("original_filename") or ""))
+    if owned is not False:
+        from meshpipeline.contracts.mesh_execution import user_at_work
+        user_at_work(session_id)                    # RUN-20: its mesh machine starts with the upload
     # (unknown is Opus's part, nothing set - lead decision 2: the next read of the check corrects it)
     keep_opus_stage(session_id, None if owned is False else {})
     # The "pending" marker goes down before the task is published, and a scout nobody will run

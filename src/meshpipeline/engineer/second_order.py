@@ -19,6 +19,8 @@ TET4, TET10, TRI6, LINE3 = 4, 11, 9, 8
 #: a 10-node tetrahedron's edges in gmsh's own node order (its nodes 4..9)
 TET_EDGES = ((0, 1), (1, 2), (2, 0), (3, 0), (3, 2), (3, 1))
 TRI_EDGES = ((0, 1), (1, 2), (2, 0))
+#: gmsh's lines, triangles and quadrilaterals with middle nodes: (corners, the edge each middle node lies on)
+_SIDES = {LINE3: (2, ((0, 1),)), TRI6: (3, TRI_EDGES), 16: (4, ((0, 1), (1, 2), (2, 3), (3, 0)))}
 
 
 def _keys(a: np.ndarray, b: np.ndarray, base: int) -> np.ndarray:
@@ -36,6 +38,69 @@ def _skin_middles(mesh, base: int) -> tuple[np.ndarray, np.ndarray]:
             mids.append(nodes[:, corners + k])
     got, first = np.unique(np.concatenate(keys), return_index=True)
     return got, np.concatenate(mids)[first]
+
+
+def curve(gmsh) -> dict[int, tuple[str, float, float]]:
+    """The mesh made quadratic, its middle nodes on the CAD's curves and faces. gmsh works them out from where the two ends of
+    an edge stand in the curve's or face's own parameters. A mesh from outside gmsh (a script's) has none, and can have a node
+    filed on another curve than its element: gmsh died looking for them (22 Dec, a hinge: a segmentation fault). Then every
+    edge is halved, and the middle put on the point nearest to it of the curve or face its element is on. The middle nodes
+    with no place there, still on their straight edges because that point is further off than half the edge, which it is on no
+    arc: {node: (the curve E or face F, how far off it is, how long the edge is)}, mm."""
+    placed = [(d, t) for d in (1, 2) for _d, t in gmsh.model.getEntities(d) if "Discrete" not in gmsh.model.getType(d, t)]
+    if not any(_unplaced(gmsh, d, t) for d, t in placed):
+        make(gmsh)
+        return {}
+    straight(gmsh)
+    return _onto(gmsh, placed)
+
+
+def straight(gmsh) -> None:
+    """The mesh made quadratic with every edge straight: the CAD is asked nothing."""
+    was = gmsh.option.getNumber("Mesh.SecondOrderLinear")
+    gmsh.option.setNumber("Mesh.SecondOrderLinear", 1)
+    try:
+        make(gmsh)
+    finally:
+        gmsh.option.setNumber("Mesh.SecondOrderLinear", was)
+
+
+def _unplaced(gmsh, dim: int, tag: int) -> bool:
+    """Whether a node of this curve or face has no parameters there."""
+    nodes, _xyz, at = gmsh.model.mesh.getNodes(dim, tag, returnParametricCoord=True)
+    return len(at) != dim * len(nodes)
+
+
+def _onto(gmsh, placed: list[tuple[int, int]]) -> dict[int, tuple[str, float, float]]:
+    """The middle nodes of the elements on these curves and faces, each put on the nearest point of its own (the curves
+    first: an edge along one belongs to it)."""
+    mesh = gmsh.model.mesh
+    tags, xyz, _ = mesh.getNodes()
+    X = np.zeros((int(max(tags, default=0)) + 1, 3))
+    X[np.asarray(tags, dtype=np.int64)] = np.asarray(xyz).reshape(-1, 3)
+    done, off = np.zeros(len(X), dtype=bool), {}
+    for d, t in placed:
+        for kind, _tags, nodes in zip(*mesh.getElements(d, t), strict=True):
+            if int(kind) not in _SIDES:
+                continue
+            corners, sides = _SIDES[int(kind)]
+            T = np.asarray(nodes, dtype=np.int64).reshape(-1, corners + len(sides))
+            rows = np.concatenate([T[:, [a, b, corners + k]] for k, (a, b) in enumerate(sides)])
+            _m, first = np.unique(rows[:, 2], return_index=True)
+            rows = rows[first][~done[rows[first][:, 2]]]
+            if not len(rows):
+                continue
+            done[rows[:, 2]] = True
+            a, b = X[rows[:, 0]], X[rows[:, 1]]
+            mid = 0.5 * (a + b)
+            near = np.asarray(gmsh.model.getClosestPoint(d, t, mid.ravel().tolist())[0], dtype=float).reshape(-1, 3)
+            away, long = np.linalg.norm(near - mid, axis=1), np.linalg.norm(b - a, axis=1)
+            for n, x, w, e in zip(rows[:, 2].tolist(), near.tolist(), away.tolist(), long.tolist(), strict=True):
+                if w <= 0.5 * e:
+                    mesh.setNode(n, x, [])
+                else:
+                    off[n] = f"{'E' if d == 1 else 'F'}{t}", w, e
+    return off
 
 
 def make(gmsh) -> None:

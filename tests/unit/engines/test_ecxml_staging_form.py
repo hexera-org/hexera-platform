@@ -10,7 +10,7 @@ from meshpipeline.pipeline.geometry_admission import _form_refusal
 # PLACED parts, written as geometry.stl. The form gate read that staging and called the job "a
 # surface mesh (STL or a similar triangle file)", which snapgrid's own spec (multi-region from a CAD
 # solid) refuses - every snap-grid job failed in seconds, before anything was built (dev-areen
-# set_top_box job 7922fe65, 2026-10-11).
+# set_top_box a job, 2026-10-11).
 
 
 def _state(local_path: str, suffix: str, name: str, purpose: str = "conjugate_heat_transfer") -> dict:

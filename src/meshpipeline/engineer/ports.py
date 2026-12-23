@@ -36,7 +36,7 @@ def takes_effort(port: Any) -> bool:
         return False
 
 
-#: THE TIMING LINES IN THE RECORD (live run 2, 15 Dec: the worker's log never reaches Cloud Logging): one JSON line per
+#: THE TIMING LINES IN THE RECORD (the worker's log never reaches Cloud Logging): one JSON line per
 #: model call and per build in the engineer's folder, kept in the record and beside it in the store
 #: (engineer/record.save: sessions/<session>/engineer/timings.jsonl) - read without a shell on the worker
 TIMINGS = "timings.jsonl"

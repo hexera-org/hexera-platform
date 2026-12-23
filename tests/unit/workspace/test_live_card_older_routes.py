@@ -20,29 +20,27 @@ from meshpipeline.agents.intake import message as msg
 from meshpipeline.agents.intake import plan_go as PG
 from meshpipeline.application import card_press as CP
 from meshpipeline.application import engineer_chat as EC
-from meshpipeline.application import shell_check
 
 from .test_live_card_rule import GO
 from .test_study_lead_proceed_route import JOB, SID, route  # noqa: F401
 
-STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
+STEP = source_ref(owner_id="alice", filename="box.ecxml", source_id="22222222-2222-4222-8222-222222222222")
 
 
 @pytest.fixture
 def older(route, monkeypatch):  # noqa: F811
-    """A structural part from CAD that the part check settled as a shell: the FEA shell route, Opus's in no way."""
+    """A whole thermal model: the one upload Opus has no path for."""
     async def says_go(messages, *, job_id, user_id):
         return "go"
     route.mesh_as = "shell"
     row = route.repo.row
-    row.purpose, row.dimensionality, row.geometry_source, row.user_notes = "structural", "3D", source_row(STEP), []
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: route.mesh_as)
+    row.purpose, row.dimensionality, row.geometry_source, row.user_notes = "conjugate_heat_transfer", "3D", source_row(STEP), []
     monkeypatch.setattr(PG, "_ask", says_go)
     monkeypatch.setattr(msg.uc, "needs_confirmation", lambda locked: False)
     monkeypatch.setattr(ap, "approved_card", lambda s: {
         "mesh_as": "shell", "purpose": "structural", "engine": "gmsh",
         "mesh_fidelity": (s.intake_gate.get("approval") or {}).get("payload", {}).get("mesh_fidelity", "standard")})
-    assert not EC.owns(row), "the shell part was read as Opus's"
+    assert not EC.owns(row), "the thermal model was read as Opus's"
     return route
 
 
@@ -51,9 +49,6 @@ async def test_the_intakes_plan_is_the_card(older):
     assert card["kind"] == "plan" and card["title"] == "Single mesh" and card["can_approve"] is True
     assert ["Mesh", "shell"] in card["rows"] and ["For", "structural"] in card["rows"] and older.jobs == []
     assert "gmsh" not in str(card["rows"]).lower()                          # (no tool names)
-    # (the same part settled a solid is Opus's: the older card is a shell's because of the part, not a switch)
-    older.mesh_as = "solid"
-    assert EC.owns(older.repo.row)
 
 
 @pytest.mark.parametrize("words", GO)

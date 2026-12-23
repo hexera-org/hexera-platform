@@ -19,7 +19,7 @@ from meshpipeline.pipeline import opus_run
 
 jlog = logging.getLogger(__name__)
 
-# e0fa8ad0's last review, as recorded once its findings are judged: two concerns, no wrong problem
+# the job's last review, as recorded once its findings are judged: two concerns, no wrong problem
 CRM_FINDINGS = [
     {"axis_key": "surface_capture", "passed": True, "attempt": 2},
     {"axis_key": "prism_layer_coverage", "passed": False, "attempt": 2,
@@ -34,8 +34,8 @@ CRM_FINDINGS = [
 
 
 def _state(**over) -> dict:
-    s = {"job_id": "e0fa8ad0", "engine": "cfmesh", "purpose": "external_cfd",
-         "engine_source": "suggested_confirmed", "input_kind": "body-surface", "dimensionality": "2D",
+    s = {"job_id": "00000001", "engine": "cfmesh", "purpose": "conjugate_heat_transfer",
+         "engine_source": "suggested_confirmed", "input_kind": "body-surface", "dimensionality": "3D",
          "intake_patches": [{"name": "aircraft", "type": "wall"},
                             {"name": "farfield", "type": "farfield"},
                             {"name": "frontAndBack", "type": "empty"}],
@@ -96,7 +96,7 @@ def test_succeeded_beside_a_fail_still_requires_the_stated_concerns():
     with pytest.raises(ValueError):
         fr.build_final_result(
             job_id="j", owner_id="o", status=fr.TerminalStatus.succeeded, engine="cfmesh",
-            purpose="external_cfd", dimensionality="2D", approved_snapshot_id="",
+            purpose="conjugate_heat_transfer", dimensionality="3D", approved_snapshot_id="",
             executor_success=True, reviewer_verdict="FAIL", failed_gate="", api_failure="",
             attempts=2, attempts_max=3, required_ready=True, delivered_types=["mesh"],
             optional_warnings=[], requirement_caveats=[])

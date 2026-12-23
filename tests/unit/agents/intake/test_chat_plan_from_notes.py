@@ -19,7 +19,6 @@ from tests.unit.agents.intake import kept_part as KP
 from meshpipeline.application import fea_check as FC
 from meshpipeline.application import mesh_lookup as ML
 from meshpipeline.application import part_matches as PM
-from meshpipeline.application import plan_cost as PC
 from meshpipeline.contracts import user_notes as UN
 
 CHECK_PLAN = {"base_size_m": 0.004, "zones": [
@@ -53,16 +52,9 @@ def _key(session):
 
 @pytest.fixture(autouse=True)
 def _check_plan(monkeypatch):
-    KP.settle_a_shell(monkeypatch, "mixed")
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: {FC.PLAN_FULL: CHECK_PLAN})
     monkeypatch.setattr(ML, "PLAN_POLL_S", 0.02)
     monkeypatch.setattr(ML, "PLAN_WAIT_S", 1.0)                 # the wait is real: kept short here
-
-
-def _costed(sid, key):
-    PM._write(sid, PM.MATCHES, {"key": key, "status": "done", "at": time.time() - 5, "cost_pending": True})
-    PC.keep_notes_plan(sid, PC.zones_kept(NOTES_PLAN))
-    PM._write(sid, PM.MATCHES, {"key": key, "status": "done", "at": time.time() - 5, "cost": {"after": {}}})
 
 
 def test_while_the_notes_are_costed_the_checks_sizes_are_never_said_as_the_plan():
@@ -85,43 +77,12 @@ def test_notes_not_read_yet_are_waited_for_too():
     assert asyncio.run(ML.next_run_plan(s.id, session=s, wait_s=0)).get("pending")
 
 
-def test_a_question_waits_for_the_plan_with_the_notes_then_says_one_size():
-    """The case on dev: the question came straight after the check; the plan with the typed 2 mm landed a moment later.
-    The face's size is the one the mesh will have (1.18 mm, the hole held finer only to build valid) - one size."""
-    s = _session("n5-wait")
-    PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "reading", "at": time.time()})
-
-    async def go():
-        async def land():
-            await asyncio.sleep(0.1)
-            _costed(s.id, _key(s))
-        lander = asyncio.create_task(land())
-        got = await ML.at_plan_step(s.id, PICK, session=s)
-        await lander
-        return got
-    got = asyncio.run(go())["planned_for_the_next_run"]
-    face = got["faces"]["Face_13"]
-    assert face["planned_size_mm"] == 1.18 and face["set_by"]["kind"] == "hole", face
-    assert "plan_zones" not in face and face["other_zones_here"] == 2, face
-    assert got["plan_made"] == ML.WITH_NOTES and got["your_whole_part_size_mm"] == [2.0, 2.0]
-
-
 def test_with_no_notes_the_checks_plan_is_the_plan_and_said_so():
     s = _session("n5-none", words="")
     plan = asyncio.run(ML.next_run_plan(s.id, session=s, wait_s=0))
     assert plan.get("no_notes") and not plan.get("pending")
     got = ML.planned_at(plan, PICK)
     assert got["faces"]["Face_13"]["planned_size_mm"] == 0.442 and got["plan_made"] == ML.NO_NOTES
-
-
-def test_the_lookup_tool_answers_from_the_plan_with_the_notes_and_lists_zones_only_when_asked():
-    s = _session("n5-look")
-    _costed(s.id, _key(s))
-    one = asyncio.run(ML.plan_step_look(s.id, {"faces": ["Face_13"]}, session=s))
-    face = one["at_faces"]["Face_13"]
-    assert face["planned_size_mm"] == 1.18 and "plan_zones" not in face and "counts_there" not in one, one
-    every = asyncio.run(ML.plan_step_look(s.id, {"faces": ["Face_13"], "all_zones": True}, session=s))
-    assert len(every["at_faces"]["Face_13"]["plan_zones"]) == 3 and every["counts_there"], every
 
 
 def test_the_thinnest_wall_drops_the_plans_numbers_while_the_plan_is_worked_out():

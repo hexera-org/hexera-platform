@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from tests.unit.engineer.recorded import Recorded, checker_passes, reply
+from tests.unit.said_route import said_route
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.api.v1 import chat_card
@@ -35,6 +36,7 @@ from .test_study_lead_proceed_route import SID, route  # noqa: F401
 
 R_OUT, R_IN, LENGTH = 20.0, 15.0, 200.0
 AROUND, THROUGH, STRESS = "the air goes round it", "water goes through it", "I need the stress in it"
+SHEET, PLANE, FLOW_2D = "stress in it as thin sheet, 5 mm wall", "just its section, stress in 2D", "air round its section only, in 2D"
 
 
 def _facts(guess: str, roles=("inlet", "outlet")) -> dict:
@@ -114,6 +116,8 @@ def chat(live, tube, tmp_path, monkeypatch):
         got = await EC._talk(here, session_id=str(SID), owner_id="alice", text=words, faces=[], source=None,
                              purpose=purpose, flow=flow)
         assert model.last.replies == [], "Opus did not get to its reply"
+        from meshpipeline.engineer import record as REC
+        REC.save(here, str(SID))                       # (as the worker does after each turn: engineer_chat.run_talk)
         return got[0]
 
     async def press():
@@ -158,6 +162,12 @@ def stress(words=STRESS):
     return [_sets("fea", words), _plan("Second-order tetrahedra.")]
 
 
+def as_setting(analysis, words, kind, *engine, **more):
+    """The same analysis with "Mesh as" set by Opus: a setting of that card, never a kind of its own."""
+    return [_sets(analysis, words), *engine, reply(("set_mesh_as", {"as": kind, "where": ["all"], "why": "what they said", **more})),
+            _plan("As they said.")]
+
+
 def _keys(card):
     LiveCard.model_validate(card)
     return {r["key"] for r in card["form"]["settings"]}
@@ -197,8 +207,32 @@ def is_fea(card, payload=None):
         assert (payload["purpose"], payload["patches"], payload["mesh_engine"]) == ("structural", [], "gmsh")
 
 
-KIND = {"external": (around, is_around), "internal": (through, is_through), "fea": (stress, is_fea)}
-WORDS = {"external": AROUND, "internal": THROUGH, "fea": STRESS}
+def _set_as(is_kind, value):
+    def check(card, payload=None):
+        is_kind(card, payload)
+        assert {r["value"] for r in card["form"]["settings"] if r["key"] == "mesh_as"} == {value}
+        assert [c["as"] for c in run_commands() if c["op"] == "mesh_as"] == [value]
+    return check
+
+
+def run_commands():
+    """The commands a run starts from: the conversation's record, restored as the run's own drive restores it."""
+    import tempfile
+    from pathlib import Path
+
+    from meshpipeline.engines.fea_engineer import REC
+    with tempfile.TemporaryDirectory() as at:
+        assert REC.restore(str(SID), Path(at))
+        return json.loads((Path(at) / "session.json").read_text())["controls"]
+
+
+KIND = {"external": (around, is_around), "internal": (through, is_through), "fea": (stress, is_fea),
+        "sheet": (lambda w=SHEET: as_setting("fea", w, "thin_sheet", thickness_mm=5.0,
+                                                    sources={"thickness_mm": {"from": "user", "quote": "5 mm wall"}}), _set_as(is_fea, "thin_sheet")),
+        "plane": (lambda w=PLANE: as_setting("fea", w, "plane_stress"), _set_as(is_fea, "plane_stress")),
+        "flow_2d": (lambda w=FLOW_2D: as_setting("external_cfd", w, "flow_2d", reply(("set_engine", {
+            "engine": "cfmesh", "meaning": w, "why": "2D is its own"}))), _set_as(is_around, "flow_2d"))}
+WORDS = {"external": AROUND, "internal": THROUGH, "fea": STRESS, "sheet": SHEET, "plane": PLANE, "flow_2d": FLOW_2D}
 
 
 # ------------------------------------------------------------------------------------- said once: whatever was guessed
@@ -216,9 +250,11 @@ async def test_what_was_said_is_the_card_and_the_run_whatever_the_check_guessed(
 # ------------------------------------------------------------------------------------ then another: the same one card
 @pytest.mark.parametrize("ran", [False, True], ids=["before-a-run", "after-a-failed-run"])
 @pytest.mark.parametrize(("first", "then"), [("internal", "external"), ("external", "internal"), ("fea", "external"),
-                                             ("internal", "fea"), ("fea", "internal"), ("external", "fea")])
+                                             ("internal", "fea"), ("fea", "internal"), ("external", "fea"),
+                                             ("fea", "sheet"), ("sheet", "internal"), ("plane", "external"),
+                                             ("external", "flow_2d"), ("flow_2d", "sheet")])
 async def test_actually_it_is_another_changes_the_card_in_that_turn_and_back(chat, first, then, ran):
-    chat.check(_facts(first if first != "fea" else then))
+    chat.check(_facts("internal" if "internal" in (first, then) else "external"))
     ids = set()
     for kind in (first, then, first):
         rounds, is_kind = KIND[kind]
@@ -379,11 +415,9 @@ async def test_after_a_run_its_card_and_the_openings_on_the_part_are_changed_for
     mesher = next(r for r in (await chat.card())["form"]["settings"] if r["key"] == "mesher")
     other = next(a["value"] for a in mesher["allowed"] if a["value"] != mesher["value"])
     await chat.save([{"op": "set", "key": "mesher", "value": other}])
-    ports = _ports(await chat.press())
-    from meshpipeline.engineer import record as REC
-    from meshpipeline.engines import cfd_engineer as CE
-    monkeypatch.setattr(REC, "read_session", lambda sid, into, **_k: {"engine": mesher["value"]})
-    assert CE.card_engine(str(SID), {"purpose": "internal_cfd"}) == other
+    made = await chat.press()
+    ports = _ports(made)
+    assert made["mesh_engine"] == other
     assert {tuple(p["near_mm"]): p["type"] for p in ports.values()} == {
         tuple(outlet["near_mm"]): "inlet", (0.0, 20.0, 60.0): "outlet"}
 
@@ -424,9 +458,8 @@ async def test_a_save_after_the_stopped_message_leaves_nothing_to_say(chat, monk
 
 
 async def test_a_session_from_before_the_record_keeps_what_it_was_confirmed_with(chat):
-    from meshpipeline.application import purpose_map as pm
     chat.check(_facts("external"))
-    chat.row.messages = pm.with_route_set([{"role": "user", "content": THROUGH}], "internal_cfd")
+    chat.row.messages = said_route([{"role": "user", "content": THROUGH}], "internal_cfd")
     openings = [{**o, "role": r, "name": n} for o, r, n in zip(_facts("internal")["openings"], ("outlet", "inlet"),
                                                                ("hot out", "cold in"), strict=True)]
     gc._store_json(gc.check_object_key(str(SID), "confirmed.json"), {
@@ -446,6 +479,68 @@ async def test_the_older_intake_s_plan_is_never_what_opus_s_card_starts(chat):
     chat.row.intake_patches, chat.row.input_kind = [{"name": "inlet", "type": "inlet"}], "fluid-domain"
     is_around(await chat.card(), await chat.press())
     assert chat.row.intake_patches == [] and chat.row.input_kind == "body-surface"
+
+
+async def test_mesh_as_changed_and_back_is_one_row_and_leaves_the_rest_of_the_card(chat):
+    """Solid, then thin sheet, then 2D, then solid, each in a message of its own: one card, one "Mesh as" row, and the
+    size said at the start still on it (Areen, 22 Dec: changing it must not reset the rest of the card)."""
+    chat.check(_facts("external"))
+    size = reply(("set_size", {"where": ["all"], "size_mm": 3.0, "sources": {"size_mm": {"from": "user", "quote": "3 mm"}}}))
+    await chat.say(f"{STRESS}, 3 mm elements", _sets("fea", STRESS), size, _plan("Tetrahedra."))
+    first = await chat.card()
+
+    def shown(card):
+        return {(r["key"], tuple(r["where"] or ())): r["value"] for r in card["form"]["settings"]}
+    for kind in ("thin_sheet", "plane_stress", "solid"):
+        await chat.say(f"make it {kind}", *as_setting("fea", kind, kind)[1:])
+        card = await chat.card()
+        assert card["id"] == first["id"] and [r["value"] for r in card["form"]["settings"] if r["key"] == "mesh_as"] == [kind]
+        assert shown(card)[("size.base", ())] == 3.0
+        assert [c["as"] for c in run_commands() if c["op"] == "mesh_as"] == [kind]
+    assert shown(card) == shown(first)
+
+
+@pytest.mark.parametrize("kind", ["thin_sheet", "mix", "plane_stress"])
+async def test_from_the_words_through_the_card_to_the_mesh_of_a_real_part(chat, tmp_path, monkeypatch, kind):
+    """The whole way, only the model's turns played back: the user says what to mesh it as, Opus sets it on the card, a
+    size is changed on the card and saved, Proceed, and the run's own build on a real part is that mesh at the saved size."""
+    from tests import shell_fixtures as sf
+    from tests.unit.engineer.recorded import decide
+    from tests.unit.engineer.test_engineer_live import _Run, _stage
+
+    from meshpipeline.contracts import narration
+    from meshpipeline.engines import fea_engineer as FE
+    from meshpipeline.pipeline import opus_run as OR
+    chat.check(_facts("external"))
+    size = reply(("set_size", {"where": ["all"], "size_mm": 8.0, "sources": {"size_mm": {"from": "user", "quote": "8 mm"}}}))
+    await chat.say(f"{STRESS}, 8 mm elements, {kind}", *as_setting("fea", STRESS, kind, size))
+    row = next(r for r in (await chat.card())["form"]["settings"] if r["key"] == "mesh_as")
+    assert row["value"] == kind and row["editable"]
+    await chat.save([{"op": "set", "key": "size.base", "value": 5.0}])
+    payload = await chat.press()
+
+    async def asay(*a, **k):
+        return True
+    monkeypatch.setattr(narration, "asay", asay)
+    monkeypatch.setattr("meshpipeline.pipeline.engine_select.say_chosen", asay)
+    chat.model.rounds = [reply(("build", {})), reply(("look_views", {"show": ["iso"]}), decide("deliver")),
+                         reply(("report", {"message": "Done."}))]
+    ws = tmp_path / "ws"
+    _stage(sf.write_step({"mix": sf.plate_with_boss}.get(kind, sf.plate_with_hole)(), tmp_path / "part.step"), ws)
+    state = {"purpose": payload["purpose"], "session_id": str(SID), OR.RUN_OWNER: OR.OWNER_OPUS, "job_id": "j1", "user_notes": []}
+    ok, marker, _outcome = await FE.drive(ws, state, job_id="j1", publish=SimpleNamespace(), run=_Run())
+    assert ok, marker
+    s = json.loads((ws / FE.ENGINEER_DIR / "session.json").read_text())
+    built = list(s["builds"].values())[-1]
+    # Opus's own mesh, from its first build: Proceed is the approval, nothing asked for the plan again
+    assert s["turns"][-1]["best"] in s["builds"] and len(chat.model.last.requests) == 3
+    assert [ln["target"] for ln in s["turns"][-1]["lines"] if ln["id"].startswith("P")] == [5.0]
+    assert [c["as"] for c in built["controls"] if c["op"] == "mesh_as"] == [kind]
+    assert [c["size_mm"] for c in built["controls"] if c["op"] == "size"] == [5.0]
+    n = built["numbers"]
+    assert 0.6 * 5 <= n["size_mm"]["median"] <= 1.4 * 5, n["size_mm"]
+    assert ("tetrahedra" in n["kinds"]) is (kind == "mix") and {"quads", "triangles"} & set(n["kinds"]), n["kinds"]
+    assert ("TYPE=CPS" if kind == "plane_stress" else "TYPE=S4") in (ws / "mesh.inp").read_text()
 
 
 async def test_openings_the_tool_corrects_in_a_run_are_the_next_card_s_and_run_s(chat, run, tube, tmp_path):
@@ -486,7 +581,8 @@ async def test_openings_the_tool_corrects_in_a_run_are_the_next_card_s_and_run_s
 
     run("failed")
     back = await _change(await chat.card())
-    rows = [(r.label, r.value) for r in back.form.settings if r.key == "part.opening"]
+    # (the place it was read at first is one of the holes the run closes)
+    rows = [(r.label, r.value) for r in back.form.settings if r.key == "part.opening" and not r.fold]
     assert back.can_approve and sorted(v for _label, v in rows) == ["inlet", "outlet"], rows
     after = _ports(await chat.press())
     assert after[outlet]["near_mm"] == far and len(after) == 2

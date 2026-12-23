@@ -1,10 +1,10 @@
-# Responsibility: Verify the unit question is asked once, only when needed, that nothing but an
-# answer settles it, and that a reply which is not one is an ordinary turn the intake answers.
+# Responsibility: Verify that a unit the file's format fixes is never asked for and never changed by words, that the
+# user's own naming of it is recorded, and that any other reply is an ordinary turn the intake answers.
 # The session is a kept route's (re-audit 3 tests ROUTE 17; wave 3 decision 10), as
-# test_intake_message_concurrency_postgres.py's is: a real STEP upload of a 2D duct section whose flow is written (2D
-# internal CFD), which no Opus path owns (engineer_chat.owns is False on a 2D flow). On a generic 3D upload the part is
-# Opus's from the upload on: no unit question is asked by code, the unit is Opus's set_unit
-# (application/unit_change.engineer_unit_change) and chat._opus_turn answers.
+# test_intake_message_concurrency_postgres.py's is: the upload of a whole thermal model, the one file no Opus path owns
+# (engineer_chat.owns is False on it). On every CAD and triangle file the part is Opus's from the upload on: no unit
+# question is asked by code, the unit is Opus's set_unit (application/unit_change.engineer_unit_change) and
+# chat._opus_turn answers.
 from __future__ import annotations
 
 import os
@@ -35,18 +35,18 @@ def _no_model(monkeypatch):
 
 
 async def _session_with_unresolved_geometry(db, tmp_path, store):
-    """A real upload's session whose file states no unit, on the kept 2D flow route."""
+    """A real upload's session whose file states no unit, on the kept thermal route."""
     from tests._geometry_support import persisted_source
 
     from meshpipeline.application.job_service import JobService
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
 
     session_id = await JobService().create_session(db, _OWNER)
-    _row, ref = await persisted_source(db, owner_id=_OWNER, tmp_path=tmp_path)
+    _row, ref = await persisted_source(db, owner_id=_OWNER, tmp_path=tmp_path, filename="board.ecxml")
     await db.commit()                       # the source must exist before anything references it
     session = await SessionRepository().get_internal(db, session_id)
     session.geometry_source_id = uuid.UUID(ref.source_id)
-    session.purpose, session.dimensionality = "internal_cfd", "2D"
+    session.purpose, session.dimensionality = "conjugate_heat_transfer", "3D"
     await db.commit()
     from meshpipeline.application import engineer_chat as EC
     assert not EC.owns(await _session(session_id)), "the fixture is a part Opus owns: no unit question is asked there"
@@ -66,43 +66,35 @@ async def _session(session_id):
         return await SessionRepository().get_for_owner(db, session_id, _OWNER)
 
 
-# the grammar itself
-
-@pytest.mark.parametrize("answer,expected", [
-    ("mm", "mm"), ("millimetres", "mm"), ("Millimeters", "mm"),
-    ("cm", "cm"), ("centimetres", "cm"),
-    ("m", "m"), ("metres", "m"), ("meters", "m"),
-    ("in", "in"), ("inches", "in"), ("INCH", "in"),
-])
-def test_the_four_units_are_understood(answer, expected):
-    assert uc.classify(answer).value == expected
-
-
-@pytest.mark.parametrize("answer", [
-    "", "   ", "furlongs", "about 5", "yes", "the usual",
-    "it is not in metres",             # mentions a unit, states nothing
-    "somewhere between mm and cm",     # two units is not an answer
-])
-def test_anything_that_is_not_an_answer_is_refused(answer):
-    assert uc.classify(answer) is None
+async def _unit_of(session):
+    from meshpipeline.persistence.repositories.geometry_interpretation_repository import (
+        GeometryInterpretationRepository,
+    )
+    from meshpipeline.persistence.session import get_db
+    async with get_db() as db:
+        return await GeometryInterpretationRepository().get_for_owner(db, session.geometry_interpretation_id, _OWNER)
 
 
 # through the real conversation
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
-async def test_the_question_is_asked_once_and_stored_in_the_session_history(db, store, tmp_path):
+async def test_a_thermal_models_unit_is_the_files_own_and_is_never_asked(db, store, tmp_path):
+    # (every other file is Opus's part, and Opus asks for its unit: the one file the older intake still answers has its
+    # unit fixed by its format, geometry_hold.ensure_fixed_unit)
     session_id, _ = await _session_with_unresolved_geometry(db, tmp_path, store)
 
-    reply = await _say(session_id, "Mesh this 2D duct section for 5 m/s inlet flow.")
+    reply = await _say(session_id, "Mesh this board and the air round it.")
 
-    assert reply.reply == uc.QUESTION
-    assert reply.awaiting_confirmation
+    assert reply.reply == _MODEL_REPLY
+    # (awaiting_confirmation is the plan's card waiting for its Proceed - api/v1/chat, 18 Dec: no plan is up yet)
+    assert reply.card is None and not reply.awaiting_confirmation
 
     session = await _session(session_id)
+    unit = await _unit_of(session)
+    assert (unit.unit.value, unit.basis.value) == ("mm", "file_declared")
     roles = [(m.get("role"), m.get("content")) for m in (session.messages or [])]
-    # the user's own message and the question are both ordinary history, in order
+    # the user's own message and the answer are both ordinary history, in order
     assert roles[-2][0] == "user"
-    assert roles[-1] == ("assistant", uc.QUESTION)
+    assert roles[-1] == ("assistant", _MODEL_REPLY)
 
 
 async def test_a_confirmed_unit_is_recorded_and_bound_to_the_session(db, store, tmp_path):
@@ -133,28 +125,26 @@ async def test_a_confirmed_unit_is_recorded_and_bound_to_the_session(db, store, 
 async def test_an_unusable_answer_is_an_ordinary_turn_and_records_nothing(db, store, tmp_path):
     session_id, _ = await _session_with_unresolved_geometry(db, tmp_path, store)
     await _say(session_id, "mesh it")
+    before = (await _session(session_id)).geometry_interpretation_id
 
     again = await _say(session_id, "furlongs")
 
-    # the intake answers it; the question stays open, and the run cannot start without the unit
-    # (application/dispatch_contract refuses a source without an interpretation)
     assert again.reply == _MODEL_REPLY
-    session = await _session(session_id)
-    assert session.geometry_interpretation_id is None, "an unusable answer must record nothing"
+    assert (await _session(session_id)).geometry_interpretation_id == before, "an unusable answer must record nothing"
 
 
-async def test_a_unit_named_later_in_the_conversation_still_settles_it(db, store, tmp_path):
+async def test_no_words_later_in_the_conversation_change_a_unit_the_format_fixes(db, store, tmp_path):
     session_id, _ = await _session_with_unresolved_geometry(db, tmp_path, store)
     await _say(session_id, "mesh it")
 
-    for evasion in ("just use whatever", "the normal one", "you decide"):
-        assert (await _say(session_id, evasion)).reply == _MODEL_REPLY
-    assert (await _session(session_id)).geometry_interpretation_id is None
+    for words in ("just use whatever", "the normal one", "you decide"):
+        assert (await _say(session_id, words)).reply == _MODEL_REPLY
+        assert (await _unit_of(await _session(session_id))).unit.value == "mm", words
 
-    later = await _say(session_id, "ah, the coordinates are in millimetres")
+    told = await _say(session_id, "ah, the coordinates are in inches")
 
-    assert later.reply == _MODEL_REPLY
-    assert (await _session(session_id)).geometry_interpretation_id is not None
+    assert told.reply.startswith("This file's unit is fixed, so nothing changed")
+    assert (await _unit_of(await _session(session_id))).unit.value == "mm"
 
 
 async def test_once_answered_the_question_is_not_asked_again(db, store, tmp_path):
@@ -165,7 +155,6 @@ async def test_once_answered_the_question_is_not_asked_again(db, store, tmp_path
     session = await _session(session_id)
     assert session.geometry_interpretation_id is not None
     assert not uc.needs_confirmation(session)
-    assert not uc.already_asked(session.intake_gate), "the pending question was not cleared"
 
 
 async def test_a_session_whose_file_declared_its_unit_is_never_asked(db, store, tmp_path):

@@ -7,10 +7,10 @@
 
 The resolution floor holds 12 cells across the passage at the narrowest wall (the 5th percentile of
 the wall points, engines/passage.py). On a part whose narrowest gaps sit BESIDE a wider way through,
-that verdict judges the whole part by its gaps. Job 02ed0d14 (shell-and-tube exchanger, shell side,
+that verdict judges the whole part by its gaps. A job (shell-and-tube exchanger, shell side,
 2026-10-01) built a sound 4.2 M-cell mesh that cleared every quality bar and was refused twice: its
 narrowest wall was the 20.4 mm gap between neighbouring tubes (46.3 mm pitch, 25.87 mm tubes). On
-the same part's earlier mesh (job bc5ddb08) those gaps line 6% of the wall at about 7 cells
+the same part's earlier mesh those gaps line 6% of the wall at about 7 cells
 across, while the rest of the wall holds 25 or more at its 5th percentile. The flow does not have to
 go through the gaps - it goes round the bundle - so they are a SIDE passage.
 

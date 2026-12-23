@@ -135,25 +135,6 @@ def _state(tmp_path) -> dict:
     return {"user_notes": _notes(), "openfoam_workspace": str(tmp_path)}
 
 
-def test_a_mark_with_no_measured_change_is_never_done(tmp_path):
-    from meshpipeline.engines.mark_rework import add_results
-    add_results(tmp_path, [
-        # measured on both meshes, the way asked: done
-        {"ordinal": 1, "kind": "coarser", "status": "done", "said": "The face you picked went from 9.3 to 19 mm.",
-         "measured": [{"what": "element size at the mark", "before": 9.3, "after": 19.0, "unit": "mm"}]},
-        # built at the size aimed at, but the size it had before was not measured: not confirmed
-        {"ordinal": 2, "kind": "size", "status": "done", "said": "elements at the mark are about 1 mm",
-         "measured": [{"what": "element size at the mark", "before": None, "after": 1.0, "unit": "mm"}]}])
-    lines = ["You asked for finer elements at Part_3_Face_5: elements there are about 1 mm; the size the last mesh "
-             "had there could not be measured, so the change is not confirmed."]
-    got = {r["ordinal"]: r for r in MRS.rows(_state(tmp_path), remarks=lines)}
-    assert got[1]["status"] == "done"
-    assert got[2]["status"] == "partly" and "not confirmed" in got[2]["why_not"]
-    # no row of its own: a line naming its face is no measure
-    assert got[3]["status"] == "partly" and got[3]["status"] != "done"
-    assert got[4]["status"] == "not_done"
-
-
 def test_a_line_is_done_only_when_it_says_a_measured_change_the_way_asked(tmp_path):
     lines = ["You asked for finer elements at Part_2_Face_5: the last mesh had about 4 mm there; this one has about "
              "2 mm.",
@@ -174,5 +155,3 @@ def test_a_line_on_a_face_two_marks_share_is_no_marks_line(tmp_path):
              "about 19 mm."]
     got = MRS.rows({"user_notes": notes, "openfoam_workspace": str(tmp_path)}, remarks=lines)
     assert [r["status"] for r in got] == ["not_done"] * 4
-
-

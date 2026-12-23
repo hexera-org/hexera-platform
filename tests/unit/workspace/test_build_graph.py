@@ -73,6 +73,78 @@ def test_checks_carry_their_pass_counts_and_the_delivered_build_the_parts_limits
     assert worst["value"][0]["at_mm"] == [41.2, 8.0, 12.5]
 
 
+def _checked(shape, tmp_path, **facts) -> dict:
+    """The graph over the product's own clean check of this shape, as a run with the repair off has it."""
+    from OCP.STEPControl import STEPControl_StepModelType, STEPControl_Writer
+
+    from meshpipeline.cad.validity import check_cad_file
+    p = tmp_path / "part.step"
+    w = STEPControl_Writer()
+    w.Transfer(shape, STEPControl_StepModelType.STEPControl_AsIs)
+    w.Write(str(p))
+    v = check_cad_file(p).as_dict()
+    return _by(R.graph(check={"facts": {"source_format": "step", "validity": v, **facts}})) | {"v": v}
+
+
+def _plate():
+    """100 x 40 mm, flat, two holes: a 2D section as CAD draws it."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt
+    up, face = gp_Dir(0, 0, 1), BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), 0, 100, 0, 40).Face()
+    for x in (30, 70):
+        face = BRepAlgoAPI_Cut(face, BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, 20, -5), up), 6, 10).Shape()).Shape()
+    return face
+
+
+def _angle():
+    """Two walls that meet at an edge, drawn as surfaces: a thin part with no solid."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from OCP.gp import gp_Pnt, gp_Vec
+    a, b, c = gp_Pnt(0, 0, 0), gp_Pnt(10, 0, 0), gp_Pnt(10, 8, 0)
+    wire = BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(a, b).Edge(), BRepBuilderAPI_MakeEdge(b, c).Edge()).Wire()
+    return BRepPrimAPI_MakePrism(wire, gp_Vec(0, 0, 20)).Shape()
+
+
+@pytest.mark.parametrize(("shape", "codes", "said"), [
+    (_plate, {"flat", "open_shell"}, "The part is read as a flat section: 1 face, 6 edges, 2 holes."),
+    (_angle, {"open_shell"}, "The part is read as a surface, not a solid: 2 faces, 7 edges, 1 open outline."),
+])
+def test_a_part_read_as_a_surface_is_told_as_one_and_its_open_edges_are_no_fault(tmp_path, shape, codes, said):
+    by = _checked(shape(), tmp_path, solids=0)
+    assert {r["code"] for r in by["v"]["reasons"]} == codes and "sheet" not in by["v"]["summary"]
+    chk = by["check"]
+    assert chk["log"] == [{"text": said}]
+    assert not chk.get("checks") and {"key": "clean", "value": True} in chk["outputs"]
+    assert chk["detail"]["clean"] is True and not chk["detail"].get("findings")
+    assert not by["repair"]["skipped"].get("check_errors")                # (its outline is no problem kept)
+
+
+def test_an_open_triangle_file_keeps_what_was_found():
+    hole = {"code": "open_boundary", "severity": "error", "message": "1 hole in the surface", "count": 1}
+    v = {"clean": False, "kind": "triangles", "complete": True, "summary": "The geometry is not clean: 1 hole in the surface", "reasons": [hole]}
+    chk = _by(R.graph(check={"facts": {"source_format": "stl", "solids": 0, "validity": v}}))["check"]
+    assert chk["log"][0]["text"] == v["summary"] and [c["code"] for c in chk["checks"]] == ["open_boundary"]
+
+
+def test_an_assemblys_overlap_is_no_fault_and_a_real_one_is_still_said(tmp_path):
+    overlap = {"code": "bodies_overlap", "severity": "error", "message": "2 pair(s) of separate bodies pass into each other", "count": 2}
+    bad = {"code": "invalid_brep", "severity": "error", "message": "OpenCASCADE finds 1 face(s) invalid", "count": 1}
+    flat = {"code": "flat", "severity": "error", "message": "the geometry has no thickness along z", "count": 1}
+
+    def said(reasons, solids):
+        v = {"clean": False, "kind": "brep", "complete": True, "summary": "as it was", "reasons": reasons}
+        chk = _by(R.graph(check={"facts": {"source_format": "step", "solids": solids, "validity": v}}))["check"]
+        return chk["log"][0]["text"], [c["code"] for c in chk.get("checks") or []]
+    assert said([overlap], 3) == ("The geometry is clean.", [])
+    assert said([overlap, bad], 3) == ("The geometry is not clean: OpenCASCADE finds 1 face(s) invalid", ["invalid_brep"])
+    assert said([overlap], 1) == ("as it was", ["bodies_overlap"])
+    assert said([flat, bad], 0) == ("The part is read as a flat section. The geometry is not clean: OpenCASCADE finds "
+                                    "1 face(s) invalid", ["invalid_brep"])
+
+
 def test_the_check_and_a_skipped_repair_say_what_was_found():
     by = _by(R.graph())
     assert [(c["code"], c["severity"], c.get("count")) for c in by["check"]["checks"]] == [
@@ -117,6 +189,40 @@ def test_a_running_build_follows_the_runs_own_events():
     assert [(s["key"], s["status"]) for s in fix["steps"]] == [("edges", "done"), ("surface", "done"),
                                                                 ("volume", "running")]
     assert fix["steps"][-1]["n"] == 260000 and "ended_at" not in fix["steps"][-1]
+
+
+def _said(s, key, **n):
+    """A step the run says after its mesh, as contracts/mesh_progress publishes it: the stage, then its line."""
+    from meshpipeline.contracts.narration import STAGES
+    kind, words = STAGES[key]
+    return [json.dumps({"type": "mesh_stage", "ts": R.iso(s), "key": key, "label": key}),
+            json.dumps({"type": "narrate", "ts": R.iso(s), "kind": kind, "text": words, **n})]
+
+
+def test_what_is_done_with_a_finished_mesh_is_the_export_running():
+    """A finished mesh was silent for four minutes - nothing on the page moved while its
+    files were written and packed."""
+    ev = [json.dumps({"type": "meshing", "ts": R.iso(0)}), *_said(1, "writing"),
+          json.dumps({"type": "meshed", "ts": R.iso(9), "cells": 2019752}),
+          *_said(60, "writing"), *_said(70, "view"), *_said(80, "packing", n=0, of=7, unit="files"),
+          json.dumps({"type": "narrate", "ts": R.iso(84), "kind": "export", "text": "Packing your downloads",
+                      "n": 5, "of": 7, "unit": "files"})]
+    by = _by(BG.graph_of({"number": 1, "status": "building"}, events=ev))
+    out = by["export"]
+    assert out["status"] == "running" and "outputs" not in out and out["started_at"] == BG._iso(R.iso(60))
+    assert [(s["label"], s["status"], s.get("seconds")) for s in out["steps"]] == [
+        ("Writing the solver files", "done", 10.0), ("Making the 3D view", "done", 10.0),
+        ("Packing your downloads", "running", None)]
+    assert (out["steps"][-1]["n"], out["steps"][-1]["of"], out["steps"][-1]["unit"]) == (5, 7, "files")
+    # the same step inside a mesher's run is the mesher's
+    assert [s["key"] for s in by["volume"]["steps"]] == ["writing"]
+    # another build after it: that mesh is not the one the user gets
+    again = [*ev, json.dumps({"type": "meshing", "ts": R.iso(90)})]
+    assert "export" not in _by(BG.graph_of({"number": 1, "status": "building"}, events=again))
+    # and once it is delivered the files are the step's, with the time it took
+    done = _by(BG.graph_of({"number": 1, "status": "passed", "ended_at": R.iso(90)}, events=ev,
+                           outputs=[{"kind": "mesh", "label": "Mesh", "bytes": 4}]))["export"]
+    assert done["status"] == "done" and done["seconds"] == 30.0 and done["outputs"][0]["label"] == "Mesh"
 
 
 def test_events_alone_give_the_running_builds_steps():
@@ -187,7 +293,7 @@ def test_the_trace_is_the_runs_record_build_by_build():
                                       {"id": "L9", "says": "never measured"}],
          "checks": [{"build": "b1", "summary": "ok", "broken": False, "at": 1.0, "verdicts": {"L1": True}}],
          "decisions": [{"action": "deliver", "after": "b1", "why": "met", "seconds": 4, "at": 2.0}],
-         "best": "b1"}
+         "best": "b1", "delivered": "b1"}
     scene = {"parts": [{}], "faces": [{}] * 3, "edges": [{}] * 5, "box_mm": [0, 0, 0, 1, 1, 1], "diag_mm": 1.7,
              "loaded": {"unit_to_mm": 1.0, "reader": {"name": "gmsh", "version": "4.15.2"}}}
     tr = trace_of(s, t, job_id="j1", scene=scene, done=True)
@@ -201,6 +307,8 @@ def test_the_trace_is_the_runs_record_build_by_build():
     assert tr["decisions"] == [{"action": "deliver", "why": "met", "after": "b1", "at": 2.0}]
     assert tr["delivered"] == "b1" and tr["cad"]["faces"] == 3 and tr["cad"]["reader"]["version"] == "4.15.2"
     assert cad_of(None) == {} and "cad" not in trace_of({}, {}, job_id="j")
+    # a run that chose no mesh says none: the one an earlier run delivered is not this run's
+    assert "delivered" not in trace_of(s, {"builds": ["b1"]}, job_id="j2", done=True)
 
 
 def test_keep_writes_beside_the_record_and_to_the_store(tmp_path):
@@ -371,3 +479,95 @@ def test_a_failed_build_says_its_error_on_the_mesher_node():
     by = _by(BG.graph_of(R.build_row(), trace=tr))
     assert by["volume"]["status"] == "failed" and by["volume"]["log"][-1] == {"text": "gmsh made no volume elements"}
     assert "quality" not in by and "log" not in by["review"]
+
+
+# ---------------------------------------------------------------------------- the mark follows the build that counts
+def _stopped_in_the_fill(second=None, **run):
+    """A flow mesh whose first build stopped in its fill, after its surface and its far field; `second`: the build after it."""
+    def build(bid, t, ok, keys, **more):
+        return {"id": bid, "ok": ok, "started_at": R.at(t), "ended_at": R.at(t + 40), "controls": [
+            {"id": "C1", "op": "size", "size_mm": 5.0}, {"id": "C2", "op": "domain"}, {"id": "C3", "op": "layers"}],
+            "steps": [{"key": k, "start": R.at(t + 5 * i), "end": R.at(t + 5 * i + 4)} for i, k in enumerate(keys)], **more}
+    whole = ["surface", "background", "volume", "layers"]
+    rows = [build("b1", 40, False, whole[:3], error="the fill could not close at the tip")]
+    if second is not None:
+        rows.append(build("b2", 100, second, whole if second else whole[:1], **({} if second else {"error": "again"})))
+    return {**R.trace(), "builds": rows, "decisions": [], **run}
+
+
+def test_a_step_that_a_fix_got_through_is_green_and_says_so():
+    tr = _stopped_in_the_fill(True, delivered="b2")
+    refs = {"round_surface@b2": "/b2/surface"}
+    by = _by(BG.graph_of({**R.build_row(), "status": "passed"}, trace=tr, views=refs))
+    for step in ("surface", "far_field", "volume", "layers"):
+        assert by[step]["status"] == "done" and by[step]["went_through"] == "b2", step
+    assert [ln["text"] for ln in by["volume"]["log"]][-2:] == [
+        "the fill could not close at the tip", "The first try stopped here. Fix 1 went through it."]
+    assert "failed" not in {n.get("status") for n in by.values()}
+    # (a build that stopped keeps no picture: the step shows the surface of the build that went through it)
+    assert {"kind": "round_surface", "url": "/b2/surface"} in by["surface"]["views"]
+
+
+def test_while_it_is_being_fixed_nothing_is_red_and_what_was_finished_stays_finished():
+    by = _by(BG.graph_of({**R.build_row(), "status": "building"}, trace=_stopped_in_the_fill(delivered=None, done=False)))
+    assert [by[k]["status"] for k in ("surface", "far_field", "volume", "layers")] == ["done", "done", "waiting", "waiting"]
+    by = _by(BG.graph_of({**R.build_row(), "status": "building"}, trace=_stopped_in_the_fill(False, delivered=None, done=False)))
+    assert by["fix:b2"]["status"] == "tried" and "failed" not in {n.get("status") for n in by.values()}
+
+
+def test_a_step_is_red_only_where_the_run_ended():
+    by = _by(BG.graph_of({**R.build_row(), "status": "not_delivered"}, trace=_stopped_in_the_fill(delivered=None)))
+    assert [by[k]["status"] for k in ("surface", "far_field", "volume", "layers")] == ["done", "done", "failed", "waiting"]
+
+
+def test_a_step_shows_its_own_picture_and_the_step_that_stopped_shows_where():
+    refs = {f"{k}@{b}": f"/{b}/{k}" for b in ("b1", "b2") for k in ("round_surface", "round_quality", "stopped_at")}
+
+    def seen(second=None, status="not_delivered", refs=refs, **run):
+        by = _by(BG.graph_of({**R.build_row(), "status": status}, trace=_stopped_in_the_fill(second, **run), views=refs))
+        assert not [n for n in by.values() if "seen_in" in n or "stopped_in" in n]
+        assert all(len(n["views"]) == 1 for n in by.values() if any(v["kind"] == "stopped_at" for v in n.get("views") or []))
+        return {k: [v["url"] for v in n.get("views") or []] for k, n in by.items()}
+    # the run ended where its only build stopped: the surface it had finished, and the place; nothing on what never ran
+    got = seen(delivered=None)
+    assert got["surface"] == ["/b1/round_surface"] and got["volume"] == ["/b1/stopped_at"]
+    assert not got["layers"] and not got["far_field"] and not got.get("review")
+    # while Opus is at it: the same, on the step that waits for it
+    got = seen(status="building", delivered=None, done=False)
+    assert got["surface"] == ["/b1/round_surface"] and got["volume"] == ["/b1/stopped_at"] and not got["layers"]
+    # a second build that stopped earlier: the place on its own step, and on the step the run ended in
+    got = seen(False, delivered=None)
+    assert got["fix:b2"] == ["/b2/stopped_at"] and got["surface"] == ["/b2/stopped_at"] and not got["volume"]
+    # a build that went through: no step shows a stop any more, and the first build's surface stays its own
+    got = seen(True, status="passed", delivered="b2", refs={k: u for k, u in refs.items() if k != "stopped_at@b2"})
+    assert not [u for us in got.values() for u in us if "stopped_at" in u]
+    assert "/b1/round_surface" in got["surface"] and "/b1/round_surface" not in got["volume"]
+
+
+def test_only_the_build_after_a_stop_or_a_miss_is_a_fix_and_only_the_first_to_get_through_is_named():
+    """b1 stopped in its fill, b2 made the mesh, b3 only added what the user asked for next, and was delivered."""
+    refs = {"round_surface@b2": "/b2/surface", "round_surface@b3": "/b3/surface", "surface_mesh": "/mesh"}
+    tr = _stopped_in_the_fill(True, delivered="b3")
+    third = {**tr["builds"][1], "id": "b3", "started_at": R.at(160), "ended_at": R.at(200),
+             "controls": [*tr["builds"][1]["controls"], {"id": "C4", "op": "thickness", "mm": 2.0}]}
+    tr["builds"].append(third)
+
+    def seen(tr, status="passed"):
+        return _by(BG.graph_of({**R.build_row(), "status": status}, trace=tr, views=refs))
+    by = seen(tr)
+    assert by["fix:b2"]["label"] == "Fix 1" and by["fix:b3"]["label"] == "Change 1"
+    assert by["volume"]["log"][-1] == {"text": "The first try stopped here. Fix 1 went through it."}
+    for step in ("surface", "far_field", "volume", "layers"):
+        assert by[step]["status"] == "done" and by[step]["went_through"] == "b2", step
+    # (the step shows the build that got through it; the finished mesh is the delivered build's own)
+    assert [v["url"] for v in by["surface"]["views"]] == ["/b2/surface"]
+    assert "/mesh" in [v["url"] for v in by["fix:b3"]["views"]]
+    # while the third is still being made, nothing about the second changes
+    going = {**tr, "delivered": None, "done": False, "builds": [*tr["builds"][:2], {**third, "ok": None, "ended_at": None}]}
+    assert seen(going, "building")["volume"]["log"][-1] == by["volume"]["log"][-1]
+    # a second mesh that missed a line of its checks is followed by a fix; one the final check could not judge is not
+    for miss, name in (({"checklist": [{"id": "L1", "says": "2 mm walls", "passed": False}]}, "Fix 2"),
+                       ({"final_check": [{"what": "every element's scaled Jacobian at least 0.1", "measured": 0.04}]}, "Fix 2"),
+                       ({"final_check": [{"what": "a line", "not_judged": True}]}, "Change 1")):
+        got = seen({**tr, "builds": [tr["builds"][0], {**tr["builds"][1], **miss}, third]})
+        assert got["fix:b3"]["label"] == name, miss

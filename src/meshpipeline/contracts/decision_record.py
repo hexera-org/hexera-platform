@@ -150,11 +150,7 @@ SWITCH_RULES: tuple[tuple[str, str], ...] = (
     ("the fallback ladder is switched off", "SW-14"),
     ("the last attempt did not fail", "SW-15"),
     ("the mesh was built but a check refused it", "SW-17"),
-    # TIME-tmp1: the flow run's one clock is spent - no other engine starts (a stop, not a switch)
-    ("the run's time is spent", "TIME-tmp1"),
 )
-#: the switch rules a clock decides (SW-13 retired, docs/RULES.md TIME-1): only the run's one clock stopping the ladder
-_CLOCK_SWITCH_RULES: frozenset[str] = frozenset({"TIME-tmp1"})
 
 
 def switch_rule(why: str) -> str:
@@ -184,10 +180,6 @@ def switch(inputs: Mapping[str, Any]) -> tuple[str, str]:
             return str(to or ""), ""
         return str(to), rule
     return str(inputs.get("from") or ""), rule
-
-
-def switch_source(rule: str) -> str:
-    return SOURCE_GUARD_CLOCK if rule in _CLOCK_SWITCH_RULES else SOURCE_RULE
 
 
 # #
@@ -395,7 +387,6 @@ __all__ = ["DELIVERY_ONLY_ONE", "DELIVERY_RULES", "RULES_VERSION", "SOURCES",
            "ENGINE_PICK_ALSO", "Entry",
            "cite", "cited_for", "delivered", "delivery_rule", "engine_pick",
            "engine_pick_source", "record", "sentences", "switch", "switch_rule",
-           "switch_source",
            "OUTCOME_CONCERNS", "OUTCOME_FAIL", "OUTCOME_CLEAN", "OUTCOME_WRONG_PROBLEM",
            "STAGE_VERDICT", "VER_CONCERNS", "VER_FAIL", "VER_CLEAN",
            "VER_WRONG_PROBLEM", "WRONG_PROBLEM_CHECKS", "WRONG_PROBLEM_GATES", "failed_gating",

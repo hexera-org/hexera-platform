@@ -1,7 +1,7 @@
 # Responsibility: Pin FEA from a triangle file (18 Dec, the live grid: the bracket as STL, OBJ, GLB and a mesh 3DM was
 # refused before a job started, "export a STEP or IGES"): the intake's scripted turn submits the plan for an STL as
-# for a STEP, the run stages a closed triangle file as its solid (one per body, cavities kept, the same volume), makes
-# a file that does not close close (holes filled, else wrapped, said), and the engineer reads the triangles.
+# for a STEP, the run stages a closed triangle file as its solid (one per body, cavities kept, the same volume), closes
+# one that does not close only the way that was chosen (filled or wrapped, said), and the engineer reads the triangles.
 # Boundaries: real admission, real intake executor, real OpenCASCADE and gmsh; no model, no store, no worker.
 from __future__ import annotations
 
@@ -133,6 +133,10 @@ def test_a_missing_face_is_filled_flat_and_said(tmp_path, bracket):
     area = np.linalg.norm(np.cross(xyz[f[:, 1]] - xyz[f[:, 0]], xyz[f[:, 2]] - xyz[f[:, 0]]), axis=1)
     ws = _ws(tmp_path, xyz[np.delete(f, int(area.argmax()), axis=0)])
     rec = TS.stage(ws)
+    # a fact, and nothing done about it
+    assert not rec["closed"] and rec["words"] == [] and rec["open"]["open_edges"] == 3 and rec["open"]["holes"][0]["flat"]
+    assert not (ws / TS.UPLOADED_STL).exists() and not (ws / TS.SOLID_FILE).exists()
+    rec = TS.close(ws, {"close": TS.FILL})
     assert rec["as_uploaded"]["open_edges"] == 3
     assert rec["closed"] and rec["mended"]["holes"] == 1 and rec["mended"]["flat"] == 1 and rec["wrapped"] is None
     assert rec["solid"]["volume_m3"] == pytest.approx(TS.enclosed_volume(*TS.weld(bracket["tris_m"]))[0], rel=1e-6)
@@ -140,6 +144,18 @@ def test_a_missing_face_is_filled_flat_and_said(tmp_path, bracket):
     # the upload's own surface kept beside the closed one the run meshes
     assert (ws / TS.UPLOADED_STL).exists()
     assert TS.edge_use(TS.weld(TS.read_triangles(ws / TS.SURFACE_FILE))[1]) == (0, 0)
+
+
+def test_a_missing_corner_is_closed_across_its_edge_not_wrapped(tmp_path):
+    pytest.importorskip("manifold3d")
+    xyz, f = TS.weld(_grid_box(0.1, 10))
+    corner = int(np.argmin(np.linalg.norm(xyz, axis=1)))
+    ws = _ws(tmp_path, xyz[np.delete(f, [i for i, t in enumerate(f) if corner in t], axis=0)])
+    assert TS.stage(ws)["open"]["holes"][0]["flat"] is False
+    rec = TS.close(ws, {"close": TS.FILL})
+    assert rec["closed"] and rec["wrapped"] is None and rec["joined"]["holes"] == 1
+    assert rec["volume_m3"] == pytest.approx(1e-3, rel=2e-3)
+    assert "hole" in rec["words"][0]
 
 
 def _grid_box(size: float, n: int) -> np.ndarray:
@@ -161,15 +177,23 @@ def _grid_box(size: float, n: int) -> np.ndarray:
     return np.asarray(tris, dtype=float)
 
 
-def test_a_surface_too_open_to_fill_is_wrapped_and_said_never_refused(tmp_path):
+def test_a_surface_too_open_to_fill_says_so_and_is_wrapped_only_when_asked(tmp_path, monkeypatch):
+    from meshpipeline.cad import piece_union as PU
+
+    monkeypatch.setattr(PU, "CAP_SHARE", 0.0)             # a hole of any size counts as too open to close across
     box = _grid_box(0.1, 10)
     xyz, f = TS.weld(box)
     # one triangle off each of the three faces at a corner: an open rim that is not flat
     corner = int(np.argmin(np.linalg.norm(xyz, axis=1)))
     near = [i for i, t in enumerate(f) if corner in t]
     ws = _ws(tmp_path, xyz[np.delete(f, near, axis=0)])
-    rec = TS.stage(ws)
-    assert rec["mended"] is None and rec["wrapped"]["offset_mm"] > 0
+    before = TS.stage(ws)
+    assert not before["closed"] and before["wrapped"] is None
+    with pytest.raises(ValueError, match="filling its holes does not close it"):
+        TS.close(ws, {"close": TS.FILL})
+    assert json.loads((ws / TS.RECORD_FILE).read_text()) == before and not (ws / TS.UPLOADED_STL).exists()
+    rec = TS.close(ws, {"close": TS.WRAP, "distance_mm": 12.0})
+    assert rec["mended"] is None and rec["wrapped"]["offset_mm"] == 12
     assert rec["closed"] and rec["volume_m3"] >= TS.WRAP_HOLDS * 1e-3
     assert "wrapped" in rec["words"][0] and "upload a closed file" in rec["words"][0]
     assert TS.reads_triangles(ws)
@@ -287,3 +311,13 @@ def test_structural_from_a_surface_is_admitted_by_the_engines_own_declaration():
         engine="gmsh", purpose=purpose, input_kind="solid-body", geometry_form="surface"))}
     assert "geometry_form_unsupported" not in codes
     assert cap.engines_for("structural", "surface") == ["gmsh"]
+
+
+def test_a_surface_that_closes_exactly_is_closed_however_small_its_triangles():
+    from meshpipeline.engineer import gmsh_facts as GF
+
+    xyz, f = TS.weld(_grid_box(1.0, 4))
+    near = np.array([[0, 0, 0], [3e-8, 0, 0], [0, 3e-8, 0], [0, 0, 3e-8]]) + 2.0          # a tiny closed tet beside it
+    tet = near[np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]])]
+    assert GF.closed_surface(np.vstack([xyz[f], tet]))
+    assert not GF.closed_surface(xyz[f][1:])

@@ -174,26 +174,6 @@ def _turn(messages, gate, model, rec):
         return asyncio.run(intake.node_intake(state))
 
 
-def test_a_conversation_where_the_engine_is_chosen_and_the_user_switches_it():
-    msgs = [{"role": "assistant", "content": "Got your file. What will you use the mesh for?"},
-            {"role": "user", "content": "2D internal flow of water through this annulus section"}]
-    model = _Model(_resp([_tc("propose_engine_selection", {"engine": "Gmsh", "reason": "fast"})]))
-    out = _turn(msgs, None, model, _rec())
-    reply = out["messages"][-1]["content"]
-    # no engine question: the model goes straight on to what it still needs
-    assert reply == "Which fluid is it?"
-    assert "MEASURED ENGINE RECOMMENDATION" in model.systems[0]
-    gate = out["intake_gate"]
-    assert gate["selection"]["state"] == es.CONFIRMED and gate["selection"]["engine"] == "cfmesh"
-
-    # the user types "Use Gmsh": selected before the model runs, and the model goes on
-    msgs += [{"role": "assistant", "content": reply}, {"role": "user", "content": "Use Gmsh"}]
-    out = _turn(msgs, gate, _Model(_resp(content="Which fluid is it?")), _rec())
-    sel = out["intake_gate"]["selection"]
-    assert sel["state"] == es.CONFIRMED and sel["engine"] == "gmsh"
-    assert out["messages"][-1]["content"] == "Which fluid is it?"
-
-
 def test_a_comparison_the_user_asked_for_carries_the_measured_ranking():
     st, ex = _executor(_rec(), latest="which engine would you recommend?")
     st.rec_authorized = True
@@ -216,10 +196,10 @@ def test_the_worker_measures_the_upload_and_a_turn_ranks_on_what_it_kept(tmp_pat
     w = STEPControl_Writer()
     w.Transfer(BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(1, 0, 0)), 10.0, 200.0).Shape(),
                STEPControl_AsIs)
-    w.Write(str(tmp_path / "pipe.step"))
+    w.Write(str(tmp_path / "pipe.ecxml"))
     patches = [{"name": "inlet", "type": "inlet", "diameter_mm": 20.0},
                {"name": "outlet", "type": "outlet", "diameter_mm": 20.0}]
-    assert mc.keep_traits("sess-kept", tmp_path / "pipe.step", flow="internal", input_kind="fluid-domain",
+    assert mc.keep_traits("sess-kept", tmp_path / "pipe.ecxml", flow="internal", input_kind="fluid-domain",
                           patches=patches) is not None
     state = {"session_id": "sess-kept", "purpose": "internal_cfd", "input_kind": "fluid-domain",
              "intake_patches": [*patches, {"name": "wall", "type": "wall"}]}

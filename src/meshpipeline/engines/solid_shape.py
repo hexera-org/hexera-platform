@@ -9,6 +9,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from meshpipeline.contracts.solver_limits import AT_PART, is_past, nastran_geomcheck
+from meshpipeline.engines.in_order import BLOCK, in_blocks
 
 RULE = "NOTE-spec19"
 
@@ -127,12 +128,20 @@ def faces_of(kind: str) -> tuple[tuple[int, ...], ...]:
     return (*_QUADS[kind], *_TRIAS[kind])
 
 
+#: the bytes element_measures holds an element while it works (measured on a hexahedron, the largest)
+HELD_BYTES = 750.0
+
+
 def element_measures(x: np.ndarray, conn: np.ndarray, kind: str) -> dict[str, np.ndarray]:
     """Per element of one kind (conn: 0-based node rows): scaled_jacobian (the smallest corner Jacobian over the
     product of the corner's three edge lengths, scaled so a perfect element is 1; zero or less is a folded or flat
     element), aspect (longest edge over shortest), min/max_angle_quad, min/max_angle_tria (degrees; nan where the
     element has no such face), warp_deg and warp_cos of its four-sided faces."""
-    p = np.asarray(x, float)[np.asarray(conn)[:, :_CORNER_NODES[kind]]]
+    x, conn = np.asarray(x, float), np.asarray(conn)
+    if len(conn) > BLOCK:
+        parts = list(in_blocks(lambda rows: element_measures(x, conn[rows], kind), len(conn), row_bytes=HELD_BYTES))
+        return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+    p = x[conn[:, :_CORNER_NODES[kind]]]
     sj = np.full(len(p), np.inf)
     for c, i, j, k in _CORNERS[kind]:
         e1, e2, e3 = p[:, i] - p[:, c], p[:, j] - p[:, c], p[:, k] - p[:, c]

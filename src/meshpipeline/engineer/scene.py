@@ -10,6 +10,8 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engineer import narrow_places as NARROW
+
 
 def _unit(v: np.ndarray) -> np.ndarray:
     n = float(np.linalg.norm(v))
@@ -56,6 +58,31 @@ def named_camera(name: str, box: list[float]) -> dict[str, Any]:
     return {"eye": list(centre + _unit(np.asarray(d, float)) * diag * 2), "target": list(centre), "up": up}
 
 
+#: how many of each a part's finest things are told by
+FINEST = 4
+
+
+def finest(facts: dict[str, Any]) -> dict[str, Any]:
+    """The finest things the CAD draws, told before any mesh is planned: its shortest edges, narrowest faces and sharpest
+    corners (a groove goes into the part; one of 0 degrees is a slit of no width), each with its part and place. No limit
+    says what is fine: whether any of it matters at the size planned is Opus's to say."""
+    def place(r: dict[str, Any], key: str) -> dict[str, Any]:
+        return {"parts": r.get("parts") or [], **({"at_mm": r[key]} if r.get(key) else {})}
+    edges = [e for e in facts.get("edges") or [] if e.get("faces") and (e.get("length_mm") or 0) > 0]
+    faces = [s for s in facts.get("faces") or [] if (s.get("width_mm") or 0) > 0]
+    corners = [e for e in edges if e.get("wedge_deg") is not None]
+    out = {
+        "shortest_edges": [{"edge": e["id"], "long_mm": e["length_mm"], **place(e, "middle_mm")}
+                           for e in sorted(edges, key=lambda e: e["length_mm"])[:FINEST]],
+        "narrowest_faces": [{"face": s["id"], "wide_mm": s["width_mm"], **place(s, "centre_mm")}
+                            for s in sorted(faces, key=lambda s: s["width_mm"])[:FINEST]],
+        "sharpest_corners": [{"edge": e["id"], "deg": e["wedge_deg"], "long_mm": e["length_mm"], **place(e, "middle_mm"),
+                              **({"in_part": e["wedge_of"]} if e.get("wedge_of") else {}),
+                              **({"groove": True} if e.get("groove") else {})}
+                             for e in sorted(corners, key=lambda e: e["wedge_deg"])[:FINEST]]}
+    return {k: v for k, v in out.items() if v}
+
+
 class Scene:
     def __init__(self, scene_json: Path):
         self.path = Path(scene_json)
@@ -63,6 +90,8 @@ class Scene:
         arrays = np.load(self.path.with_suffix(".npz"))
         self.X, self.T, self.F = arrays["X"], arrays["T"], arrays["F"]
         self.L, self.Lc = arrays["L"], arrays["Lc"]
+        #: how thin the part is and how close its walls stand, point by point ({}: not measured)
+        self.near: dict[str, np.ndarray] = {k: arrays[k] for k in NARROW.KEYS if k in arrays.files}
         self.by_id: dict[str, dict[str, Any]] = {}
         for key in ("parts", "faces", "edges"):
             for row in self.facts[key]:
@@ -75,6 +104,16 @@ class Scene:
     @property
     def diag(self) -> float:
         return float(self.facts["diag_mm"])
+
+    def surface_points(self, refs: list[Any] | None = None) -> np.ndarray:
+        """The part's surface as drawn, as points (mm): the whole of it, or of the parts and faces named."""
+        faces: set[int] = set()
+        for r in refs or []:
+            row = self.by_id.get(str(r)) or {}
+            faces |= {int(f[1:]) for f in row.get("faces") or []} if str(r)[:1] == "P" else \
+                {int(row["tag"])} if row and str(r)[:1] == "F" else set()
+        tris = self.T[np.isin(self.F, sorted(faces))] if faces else self.T
+        return np.asarray(self.X, float)[np.unique(tris)] if len(tris) else np.asarray(self.X, float)
 
     def exists(self, ref: str) -> bool:
         return ref == "all" or ref in self.by_id
@@ -106,6 +145,17 @@ class Scene:
                 out["faces_the_camera"] = bool(float(np.dot(n, -basis["forward"])) > 0.05)
         return out
 
+    def wall_of(self, part: dict[str, Any]) -> dict[str, float]:
+        """How thin a part is, measured: its wall (twice its volume over its surface: a plate's own thickness, less on a
+        chunky part) and how many times wider than that wall it is; {} when it holds no volume."""
+        own = set(part.get("faces") or [])
+        area = sum(float(f.get("area_mm2") or 0.0) for f in self.facts.get("faces") or [] if f["id"] in own)
+        volume = float(part.get("volume_mm3") or 0.0)
+        if area <= 0.0 or volume <= 0.0:
+            return {}
+        wall = 2.0 * volume / area
+        return {"wall_mm": float(f"{wall:.4g}"), "times_wider": float(f"{(volume / wall) ** 0.5 / wall:.3g}")}
+
     def parts(self, basis: dict[str, Any] | None) -> list[dict[str, Any]]:
         rows = []
         for p in self.facts["parts"]:
@@ -113,6 +163,7 @@ class Scene:
             row = self.with_screen(p, basis)
             row["size_mm"] = [round(b[3] - b[0], 4), round(b[4] - b[1], 4), round(b[5] - b[2], 4)]
             row["face_count"] = len(p["faces"])
+            row.update(self.wall_of(p))
             row.pop("faces", None)
             rows.append(row)
         return rows
@@ -159,14 +210,32 @@ class Scene:
         return float(np.linalg.norm(np.maximum(0, np.maximum(lo - p, p - hi))))
 
     # -- what a pick points at -----------------------------------------------------------------------------------
+    def drawn(self, face: str) -> np.ndarray:
+        """A face's triangles (n, 3, 3), as the part is drawn."""
+        return np.asarray(self.X, float)[self.T[self.F == int(face[1:])]]
+
+    def faces_near(self, point: Any, leave: Any = (), most: int = 2) -> list[tuple[float, str]]:
+        """The faces nearest a point, each with its exact distance (mm), nearest first. (A long round face is drawn as strips
+        whose middles are far from its ends: by the triangles' middles a point on the wall of a long bore was
+        said to be on the outside of the pipe)"""
+        from meshpipeline.cad.scout_probe import _point_triangle_distance as distance
+        p, gone = np.asarray(point, float), set(leave)
+        best: list[tuple[float, str]] = []
+        lows = sorted((self._dist_box(p, r["box_mm"]) if r.get("box_mm") else 0.0, str(r["id"]))
+                      for r in self.facts["faces"] if r["id"] not in gone)
+        for low, face in lows:
+            if len(best) == most and low >= best[-1][0]:
+                break
+            if len(tris := self.drawn(face)):
+                best = sorted([*best, (float(np.nanmin(distance(p, tris))), face)])[:most]
+        return best
+
     def nearest(self, point: list[float]) -> dict[str, Any]:
         """The face and the edge nearest a picked point (geometry, not words)."""
         p = np.asarray(point, float)
         out: dict[str, Any] = {"point_mm": [round(float(v), 4) for v in p]}
-        if len(self.T):
-            c = self.X[self.T].mean(axis=1)
-            i = int(np.argmin(np.linalg.norm(c - p, axis=1)))
-            out["face"] = f"F{int(self.F[i])}"
+        if near := self.faces_near(p, most=1):
+            out["face"], out["face_gap_mm"] = near[0][1], round(near[0][0], 4)
         if len(self.L):
             j = int(np.argmin(np.linalg.norm(self.L - p, axis=1)))
             out["edge"] = f"E{int(self.Lc[j])}"
@@ -177,6 +246,11 @@ class Scene:
         """The face of this part a picked face is (geometry, not words): the console's face map gives its area and
         centre; the face with the same area (5%) nearest that centre (2% of the part's size) is it. The map's unit is
         tried as metres first, then as the part's own unit. None when no face fits."""
+        got = self._matched(sig)
+        return got[0] if got else None
+
+    def _matched(self, sig: dict[str, Any]) -> tuple[str, float] | None:
+        """match_face's face, with the millimetres per unit of the map it fitted in."""
         try:
             area = float(sig["area_m2"])
             cen = np.asarray(sig["centroid_m"], float).reshape(3)
@@ -192,48 +266,63 @@ class Scene:
                 if d <= 0.02 * self.diag and (best is None or d < best[0]):
                     best = (d, str(f["id"]))
             if best is not None:
-                return best[1]
+                return best[1], k
         return None
 
     def what(self, refs: list[str]) -> list[dict[str, Any]]:
         """What each named face or edge IS, from the part's facts: its kind and its own size (a 1.5 mm radius cylinder,
         a 40 mm long line), and how thin the wall behind a face is (17 Dec, Areen: "why doesn't Opus see the squashed
         elements and fix them?" - slivers in a 1.4 mm wall beside 3 mm holes, the wall never said). The place a worst
-        element is said at comes from here, never a guess (live run 1)."""
+        element is said at comes from here, never a guess."""
         rows = {r["id"]: r for r in [*self.facts["faces"], *self.facts["edges"]]}
         keep = ("id", "kind", "radius_mm", "area_mm2", "length_mm", "thickness_mm", "centre_mm", "middle_mm", "parts",
                 "neighbours")
         return [{k: rows[r][k] for k in keep if rows[r].get(k) not in (None, [])} for r in refs or () if r in rows]
 
     def describe_pick(self, pick: dict[str, Any]) -> dict[str, Any]:
+        """A pick in the engineer's own ids and millimetres: the face it is, and where on it they clicked with how wide
+        their view was there (contracts/user_notes.where_clicked says it). A click on no face, or on one that was not
+        found, says the nearest face and how far it is. A mark (`point`) is its nearest face and edge."""
         if pick.get("point") is not None:
             got = self.nearest(pick["point"])
             got.update({k: v for k, v in pick.items() if k != "point"})
             return got
+        got, to_mm = {k: v for k, v in pick.items() if k not in ("sig", "point_m", "view_m")}, 1000.0
         if isinstance(pick.get("sig"), dict):
-            got = {k: v for k, v in pick.items() if k != "sig"}
-            found = self.match_face(pick["sig"])
-            got["face"] = found or got.get("face")
-            if not got.get("face"):
+            found = self._matched(pick["sig"])
+            got["face"], to_mm = found if found else (got.get("face"), to_mm)
+            if not got["face"]:
                 got["not_found"] = "no face of this part has that face's area and centre: LOOK and ask if unsure"
-            return got
-        return dict(pick)
+        if pick.get("point_m"):
+            got["point_mm"] = [round(float(v) * to_mm, 4) for v in pick["point_m"]]
+            if pick.get("view_m"):
+                got["view_mm"] = float(f"{float(pick['view_m']) * to_mm:.3g}")
+            if not got.get("face") and (near := self.faces_near(got["point_mm"], most=1)):
+                got["nearest_face"], got["face_gap_mm"] = near[0][1], round(near[0][0], 4)
+        return got
 
     def summary(self) -> dict[str, Any]:
         f = self.facts
         out = {"parts": len(f["parts"]), "faces": len(f["faces"]), "edges": len(f["edges"]),
                "box_mm": f["box_mm"], "diag_mm": f["diag_mm"], "bonded": f.get("loaded", {}).get("bonded")}
+        if drawn := finest(f):
+            out["finest_in_the_cad"] = drawn
         if f.get("loaded", {}).get("bond_words"):
-            # parts the fragment could not make conformal: meshed as drawn and tied (engineer/gmsh_prep.bond)
+            # parts not in the one conformal mesh: left out as asked, or not joined and nobody has said what to do there, which
+            # stops a build (engineer/gmsh_prep.bond)
             out["apart"] = [f"P{t}" for t in f["loaded"].get("apart") or []]
             out["bond_words"] = f["loaded"]["bond_words"]
+            if f["loaded"].get("not_joined"):
+                out["not_joined"] = [{**r, "meets": [x["part"] for x in r["meets"]]} for r in f["loaded"]["not_joined"]]
+        if f.get("loaded", {}).get("read_words"):
+            out["read_words"] = f["loaded"]["read_words"]      # (what the reading could not do as asked)
         # HOW THE PART WAS READ (17 Dec): any reading but the exact CAD one says so in one plain line, a size that
         # differs from the geometry check's is said, and a part read from the check's facts alone carries them
         loaded = f.get("loaded") or {}
         if loaded.get("size_known") is False:
             del out["box_mm"], out["diag_mm"]       # nobody has measured it yet
         if loaded.get("read_as") == "facts":
-            for k in ("parts", "faces", "edges", "bonded"):
+            for k in ("parts", "faces", "edges", "bonded", "finest_in_the_cad"):
                 out.pop(k, None)                    # not counted: never said as none
         if loaded.get("file"):
             out["file"] = loaded["file"]
@@ -245,6 +334,11 @@ class Scene:
             out["check_measured"] = loaded["check_facts"]
         if loaded.get("faces_open"):
             out["faces_open"] = loaded["faces_open"]
+        if loaded.get("open_surface"):
+            # A TRIANGLE FILE THAT DOES NOT CLOSE (22 Dec): where, with the plan as in the run (gmsh_facts.load_surface)
+            out["does_not_close"] = loaded["open_surface"]
+        if loaded.get("closed_here") and not loaded.get("read_words"):
+            out["done_to_the_triangles"] = loaded["closed_here"]
         if loaded.get("unit"):
             # A FILE THAT STATES NO UNIT (17 Dec): the check's guess, how sure it is and the other reading
             out["unit"] = loaded["unit"]

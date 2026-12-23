@@ -115,15 +115,11 @@ def carried_on(messages: list[dict] | None) -> bool:
                and not asks_check_again(str(m.get("content"))) for m in said[last + 1:])
 
 
-#: What a message sent while an FEA part is still being checked is answered with: the stage step's line.
-FEA_WAIT_REPLY = HOLD_REPLY
-
-
 def _route(reading) -> str:
     return str(getattr(reading, "route", "") or "")
 
 
-def hold_reply(thermal: bool, headline: str = "", reading=None, *, solid: bool = False) -> str:
+def hold_reply(thermal: bool, headline: str = "", reading=None) -> str:
     """The holding line for this upload: the generic one (a picture with numbered openings to
     check), an FEA part's (its size, unit and clean check; no openings), or a thermal model's - its
     own headline when the check has read the file, else the plain "opening your thermal model"
@@ -132,7 +128,7 @@ def hold_reply(thermal: bool, headline: str = "", reading=None, *, solid: bool =
         from meshpipeline.application import purpose_map as pm
 
         if _route(reading) == pm.ROUTE_FEA:
-            return f"{DRAWING_MARK} {pm.fea_hold_text(reading, solid=solid)}"
+            return f"{DRAWING_MARK} {pm.fea_hold_text(reading)}"
         if _route(reading) == pm.ROUTE_ELECTRONICS:
             # cooling words on a file that is not an ECXML model: the cooling air is set up through
             # the flow check, and the line says where the full electronics setup comes from
@@ -144,15 +140,15 @@ def hold_reply(thermal: bool, headline: str = "", reading=None, *, solid: bool =
     return THERMAL_HOLD_REPLY.format(headline=said if said.endswith(".") else said + ".")
 
 
-def wait_reply(thermal: bool, reading=None, *, solid: bool = False) -> str:
-    """What a message sent while the check is still drawing is answered with (`solid`: the engineer's FEA solid)."""
+def wait_reply(thermal: bool, reading=None) -> str:
+    """What a message sent while the check is still drawing is answered with."""
     if thermal:
         return THERMAL_WAIT_REPLY
     from meshpipeline.application import purpose_map as pm
 
-    if solid and _route(reading) == pm.ROUTE_FEA:
+    if _route(reading) == pm.ROUTE_FEA:
         return f"{DRAWING_MARK} {pm.FEA_SOLID_HOLD}"
-    return FEA_WAIT_REPLY if _route(reading) == pm.ROUTE_FEA else WAIT_REPLY
+    return WAIT_REPLY
 
 
 def stored_thermal(session_id: str) -> tuple[bool, str]:
@@ -267,74 +263,6 @@ def stage_settles_unit(session_id: str) -> bool:
     if not isinstance(stored, dict):
         return False
     return str(stored.get("status") or "") in ("pending", "scouted", "ready")
-
-
-def check_ready(session_id: str) -> bool:
-    """Whether the part check has finished and only waits to be confirmed (never raises)."""
-    try:
-        from meshpipeline.application.geometry_check import check_object_key, read_check
-        from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
-        if (read_check(session_id) or {}).get("status") != "ready":
-            return False
-        try:
-            get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json"))
-            return False
-        except ObjectNotFound:
-            return True
-    except Exception:  # noqa: BLE001 - not known: the turn goes on as before
-        return False
-
-
-def measured_size_mm(session_id: str) -> list[float] | None:
-    """The part's size as the scout measured it - the file's own numbers read as millimetres -
-    for the unit question to show in each candidate unit. None when the check has not
-    measured the part yet, read the unit from the file, or cannot be read: the question is
-    then asked without the hint, and proposes nothing."""
-    from meshpipeline.application.geometry_check import read_check
-
-    try:
-        facts = (read_check(session_id) or {}).get("facts") or {}
-        size = facts.get("size_mm") if facts.get("unit_assumed", True) else None
-        if not isinstance(size, list) or len(size) != 3:
-            return None
-        return [float(v) for v in size]
-    except Exception as exc:  # noqa: BLE001 - a hint we cannot read is a question without one
-        logger.info("geometry check: measured size unavailable for the unit question (%s)", exc)
-        return None
-
-
-def measured_unit_inference(session_id: str, words: str = "") -> dict | None:
-    """The unit the check reads a unit-less file as - from what the part is (its shape and flow,
-    the naming's name and estimate, the user's words) - with how sure that is and the other
-    reading (application/geometry_check.unit_inference). The confirmed form wins over the scout's
-    guess for the flow, the ground and the part's name. None when there is nothing measured to
-    read, or the file stated its unit."""
-    import json
-
-    from meshpipeline.application.geometry_check import check_object_key, read_check, unit_inference
-    from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
-
-    try:
-        stored = read_check(session_id) or {}
-        facts = stored.get("facts") or {}
-        if not facts.get("unit_assumed", True):
-            return None
-        proposal = dict(stored.get("proposal") or {})
-        if not proposal.get("size_mm"):
-            proposal["size_mm"] = facts.get("size_mm")
-        try:
-            confirmed = json.loads(get_object_store().get_bytes(
-                object_key=check_object_key(session_id, "confirmed.json")))
-        except ObjectNotFound:
-            confirmed = None
-        if isinstance(confirmed, dict):
-            for key in ("flow", "grounded", "up_axis", "part"):
-                if confirmed.get(key) not in (None, ""):
-                    proposal[key] = confirmed[key]
-        return unit_inference(proposal, facts, words)
-    except Exception as exc:  # noqa: BLE001 - a reading we cannot make is a question without one
-        logger.info("geometry check: unit reading unavailable for the unit question (%s)", exc)
-        return None
 
 
 async def interpretation_payload(db, session, owner_id: str, organization_id: str) -> dict | None:
@@ -560,6 +488,6 @@ def withdraw_naming(session_id: str) -> None:
 
 __all__ = ["CONTINUE_TEXT", "DRAWING_MARK", "HOLD_REPLY", "reopen_stage", "stage_can_reopen", "THERMAL_HOLD_REPLY", "THERMAL_OPENING_REPLY",
            "THERMAL_WAIT_REPLY", "WAIT_GRACE_S", "WAIT_REPLY", "ensure_fixed_unit", "hold_applies",
-           "hold_decision", "hold_reply", "interpretation_payload", "measured_size_mm", "purpose_from",
+           "hold_decision", "hold_reply", "interpretation_payload", "purpose_from",
            "queue_naming", "record_unit", "stored_thermal", "unit_fixing_format",
            "upload_check_mode", "wait_reply", "withdraw_naming"]

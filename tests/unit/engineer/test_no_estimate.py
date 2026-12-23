@@ -20,11 +20,18 @@ def test_no_estimate_is_left_anywhere():
     from meshpipeline.engineer import prompts, routes, session, tools
     assert importlib.util.find_spec("meshpipeline.engineer.count_estimate") is None
     assert importlib.util.find_spec("meshpipeline.application.mesher_speed_store") is None
+    assert importlib.util.find_spec("meshpipeline.application.family_probe") is None
     from pathlib import Path
     assert not any("def probe(" in f.read_text() for f in Path(routes.__file__).parent.glob("*.py"))
     text = json.dumps(tools.ALL) + json.dumps(tools.REPLY) + prompts.ENGINEER + inspect.getsource(session)
     for word in ("expect_elements", "expect_about", "finish_options", "_probe_estimate", "count_probe"):
         assert word not in text, word
+    # (nor for a mesh family: its card and its tools once ran two test meshes to count cells before Proceed)
+    from meshpipeline.application import version_service
+    from meshpipeline.engineer.ws_tools import versions
+    family = (inspect.getsource(version_service) + inspect.getsource(versions)).lower()
+    for word in ("count probe", "count_probe", "count test", "count_test", "test mesh"):
+        assert word not in family, word
     assert "the count is said after the build, from the mesh" in prompts.ENGINEER
 
 
@@ -68,7 +75,7 @@ def test_a_count_target_lands_in_one_build(tmp_path):
     if "one build" in row["note"]:
         assert COUNT_BAND[0] <= res.elements / 40000 <= COUNT_BAND[1], res.elements
     else:      # (built twice only when the first landed far off: said)
-        assert any("far from the 40,000 asked" in n for n in res.notes)
+        assert any("where 40,000 were asked" in n and "changed once" in n for n in res.notes)
     assert abs(res.elements / 40000 - 1) < 0.35, res.elements
 
 
@@ -82,7 +89,7 @@ def test_opus_is_told_one_build_not_three_tries():
 
 # ------------------------------------------------------------------------------------------ the gaps fact
 def test_gaps_with_mesh_directly_give_opus_the_fact_once_and_block_nothing(monkeypatch):
-    """Areen's run on shared dev (20 Dec, job e20d1a11): 238 gaps meshed directly cost an hour. When the part check
+    """Areen's run on shared dev (20 Dec): 238 gaps meshed directly cost an hour. When the part check
     found gaps and the card is on Mesh directly, Opus is GIVEN the fact and a guidance line - no code-written chat
     message, nothing blocked."""
     from meshpipeline.application import card_press as CP

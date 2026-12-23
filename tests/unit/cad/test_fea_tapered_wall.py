@@ -1,6 +1,6 @@
 # Responsibility: A part whose thin faces all meet at a sharp edge (a blade) still shows its thinnest wall: the taper
-# rule leaves those faces unread for sizing, and the part's thinnest wall reads them by their median wall (live run 2,
-# 15 Dec: a propeller's panel said the hub's 3.17 mm beside blade tips 0.12-0.27 mm thick).
+# rule leaves those faces unread for sizing, and the part's thinnest wall reads them by their median wall
+# (15 Dec: a propeller's panel said the hub's 3.17 mm beside blade tips 0.12-0.27 mm thick).
 # Boundaries: a synthetic wedge-edged blade on a block (OCC), cad/fea_measure and application/fea_check.measure_view.
 from __future__ import annotations
 

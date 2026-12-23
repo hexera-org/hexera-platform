@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import os
+import time
 import uuid
 from pathlib import Path
 
@@ -25,8 +27,8 @@ REPO = Path(__file__).resolve().parents[3]
 
 # THE DEFECT THIS PINS. Shared dev, 2026-09-29: the autoscaler scaled the fleet in at 05:41, 06:39
 # and 07:32 UTC, each time deleting VMs that were running mesh jobs. Nothing told the jobs: the VMs
-# went down in under a minute and jobs 4c536ce5 (bend_elbow_010), 32423bfa (wing_001) and e5289e02
-# (ahmed_variant_001) were each failed about thirty minutes later as worker_lost.
+# went down in under a minute and three jobs (bend_elbow_010, wing_001 and
+# ahmed_variant_001) were each failed about thirty minutes later as worker_lost.
 
 
 @pytest.fixture(autouse=True)
@@ -130,6 +132,42 @@ async def test_a_run_that_will_not_unwind_is_handed_back_anyway():
     finally:
         task.cancel()
         await asyncio.wait({task}, timeout=1)
+
+
+def test_a_run_stops_within_what_its_machine_gives(monkeypatch, tmp_path):
+    # a reclaimed machine gives 25 s in all: a grace of 15 s and more behind it was not inside that
+    monkeypatch.setattr(worker_drain.rtcfg, "WORKER_STOP_SECONDS", 25.0)
+    mark = tmp_path / "draining"
+    monkeypatch.setattr(worker_drain, "_marks", lambda: (str(mark),))
+    assert worker_drain.release_in() == 12.5               # not told to stop yet
+    mark.touch()
+    assert 11.5 < worker_drain.release_in() <= 12.5
+    told = time.time() - 9.0
+    os.utime(mark, (told, told))
+    assert 2.5 < worker_drain.release_in() <= 3.5
+    os.utime(mark, (told - 60, told - 60))
+    assert worker_drain.release_in() == 0.0
+
+
+async def test_a_run_that_will_not_unwind_is_left_when_the_machine_says_so(monkeypatch, tmp_path):
+    monkeypatch.setattr(worker_drain.rtcfg, "WORKER_STOP_SECONDS", 1.0)
+    mark = tmp_path / "draining"
+    worker_drain.set_drain_probe(mark.exists, lambda: (str(mark),))
+    mark.touch()
+    let_go = asyncio.Event()
+
+    async def stubborn():
+        while not let_go.is_set():
+            try:
+                await let_go.wait()
+            except asyncio.CancelledError:
+                continue
+
+    t0 = time.monotonic()
+    with pytest.raises(WorkerDraining):
+        await run_unless_draining(stubborn(), poll_seconds=0.05)
+    assert time.monotonic() - t0 < 5.0
+    let_go.set()
 
 
 def test_a_probe_that_cannot_answer_reads_as_staying_up():

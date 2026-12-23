@@ -155,7 +155,7 @@ def test_an_element_past_two_of_nastrans_checks_is_counted_once():
 
 
 def test_a_worst_value_at_its_limit_is_listed_as_met_by_the_verdict():
-    """PLAN-hex18, read on dev (12 Dec, jobs e3465b85 and 4b12a0e1): "measured 45, limit at least 45" and "measured
+    """PLAN-hex18, read on dev (12 Dec): "measured 45, limit at least 45" and "measured
     135, limit at most 135" stood under "past a limit" with no element past either - the verdict compares the row's
     worst value with its limit again, exactly. A mitre's own corners: 45 and 135 degrees less and more one part in a
     hundred million. The rows now carry the limit itself, and the verdict's own comparison says met."""

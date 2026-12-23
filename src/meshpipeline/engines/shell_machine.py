@@ -54,20 +54,6 @@ def _mesh_machine_ready() -> bool:
     return REMOTE and ME.mesh_executor_bound()
 
 
-def machine_words() -> str | None:
-    """Where the next shell run meshes, in the user's words: the mesh machine's ("Meshing on the standard
-    machine"); None when it meshes here (shell_progress.machine_words says so then)."""
-    if not _mesh_machine_ready():
-        return None
-    from meshpipeline.engines import shell_ai_fix as SAF
-
-    if SAF.enabled():
-        return None         # AILOOP-11: shell and surface runs are made here while the AI fix loop is on
-    from meshpipeline.contracts import narration as N
-
-    return N.machine_words(_decision())
-
-
 def _decision() -> dict:
     """The machine a shell run is sent to: the Cloud Run mesh job (a shell mesh's memory is small beside it)."""
     from meshpipeline.contracts import mesh_machine as MM
@@ -107,12 +93,9 @@ def run(argv: list[str], *, base_s: float, cap_s: float, folder: Path | str, env
 
     ai_argv = SAF.placed(argv)
     if ai_argv is not None:
-        # AILOOP-11: the AI fix loop is on - the run is made here (the mesh job holds no model key), started through
-        # the entry that installs the model router, its outer stop moved out by the loop's own room (the shell mesh
-        # keeps the very stops it had; the loop's time is counted apart)
-        room = SAF.room_s()
-        SAF.stamp_end(ws, time.time() + max(float(base_s), float(cap_s)) + room)
-        return sa.run_following(ai_argv, base_s=base_s, cap_s=cap_s, folder=ws, env=env, after_s=room)
+        # AILOOP-11: Opus can be asked - the run is made here (the mesh job holds no model key), started through the
+        # entry that installs the model router
+        return sa.run_following(ai_argv, base_s=base_s, cap_s=cap_s, folder=ws, env=env)
     if not _mesh_machine_ready() or len(argv) < 3 or argv[1] != "-m" or argv[2] not in MODULES:
         return sa.run_following(argv, base_s=base_s, cap_s=cap_s, folder=ws, env=env)
     result = _remote(argv, ws, base_s=base_s, cap_s=cap_s)
@@ -152,7 +135,9 @@ def _remote(argv: list[str], ws: Path, *, base_s: float, cap_s: float) -> dict |
     before = machine_file.read_bytes() if machine_file.exists() else None
     try:
         (ws / SHELL_JOB_FILE).write_text(json.dumps(job, indent=1))
-        MM.write(ws, _decision())
+        from meshpipeline.contracts import mesh_execution as ME
+        up = ME.machine_up_now()                # RUN-20: the machine the job holds, when it is up
+        MM.write(ws, MM.held(up) if up else _decision())
         timeout = int(min(float(cap_s) + JOB_MARGIN_S, CLOUD_RUN_WALL_S))
         return get_engine("gmsh").run_cartesian_mesh(ws, timeout=timeout)
     except Exception as exc:  # noqa: BLE001 - then it runs here, as before
@@ -233,5 +218,5 @@ def run_job(workspace, *, timeout: int) -> dict:
                           "seconds": round(time.monotonic() - t0, 1), "cores": os.cpu_count()}}
 
 
-__all__ = ["JOB_MARGIN_S", "MODULES", "REMOTE", "SHELL_JOB_FILE", "is_job", "machine_words", "read_job", "run",
+__all__ = ["JOB_MARGIN_S", "MODULES", "REMOTE", "SHELL_JOB_FILE", "is_job", "read_job", "run",
            "run_job"]

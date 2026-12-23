@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from meshpipeline.contracts import mesh_progress
+from meshpipeline.contracts import narration as N
 from meshpipeline.engines import mesher_stage
 from meshpipeline.engines import shell_progress as P
 
@@ -112,6 +113,20 @@ def test_a_better_mesh_is_said_and_a_mesh_tried_only_moves_the_count(tmp_path):
     assert got[0]["key"] == "shell_better"
     assert got[0]["words"] == "Mesh 2 is the best so far: 12 elements, 100% quads"
     assert (got[1]["key"], got[1]["n"], got[1]["unit"]) == ("shell_trying", 3, "meshes made")
+
+
+def test_the_mesh_kept_is_named_once_the_finished_ones_were_compared(tmp_path, monkeypatch):
+    # (a thin sheet: "Mesh 3 is the best so far" was said, and mesh 2 was delivered)
+    from meshpipeline.engines.gmsh import shell_adapter as SA
+
+    P.start(tmp_path)
+    monkeypatch.setattr(SA, "_once", lambda name: False)
+    monkeypatch.setattr(SA, "_JUDGING", [True])
+    SA._said_made(_grid(), 3, kept=True)
+    P.compared(_grid(10, 10), 3)
+    said = _steps(tmp_path)
+    assert (said[0]["key"], said[0]["n"]) == ("shell_trying", 3)
+    assert said[-1]["words"] == "3 meshes compared, the best kept: 100 elements, 100% quads"
 
 
 def test_the_quality_passes_say_when_they_stop_in_minutes_into_the_run(tmp_path):
@@ -217,13 +232,13 @@ def test_watched_starts_the_build_says_each_step_and_points_to_no_frame(tmp_path
         mesh_progress.report({"preview_path": str(frame)})
 
     async def _go() -> None:
-        async with P.watched(tmp_path, pub, job_id="job-1", budget_s=2400, machine="Meshing on the mesh machine"):
+        async with P.watched(tmp_path, pub, job_id="job-1", budget_s=2400):
             await asyncio.to_thread(_run_side)
             await asyncio.sleep(0.05)
 
     asyncio.run(_go())
     ev = pub.events
-    assert ev[0] == ("narrate", "machine", "Meshing on the mesh machine", None, None, "")
+    assert ev[0] == ("narrate", "machine", N.MESHER_STARTS, None, None, "")
     assert ev[1] == ("meshing", "gmsh", 2400)
     said = [e[2] for e in ev if e[0] == "narrate"][1:]
     assert said == ["Making the mid-surface", "Meshing the faces", "First mesh done: 9,412 elements, 96% quads"]

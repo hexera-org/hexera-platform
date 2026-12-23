@@ -8,9 +8,9 @@ whose run the layer-stack gate moved from cfMesh to gmsh (the 2D same-contract p
 from __future__ import annotations
 
 import json
-import time
 
-from meshpipeline.contracts import native_time as NT
+from tests.unit.agents.intake import kept_part as KP
+
 from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import resolution_policy as RP
 from meshpipeline.engines import verdict_limits as VL
@@ -32,7 +32,6 @@ def _stack_concern(cover):
 def _state(tmp_path, *, cfmesh_cover=79.2, gmsh_q=None, cfmesh_refused=True):
     """The kept 2D run: cfMesh's mesh (attempt 1) refused by its layer-stack gate, the run moved to gmsh (attempt 2,
     whose verdict judges no layer row)."""
-    from meshpipeline.pipeline import opus_run
     c_ws = _mesh(tmp_path / "a1", "cfmesh", layer_coverage_pct=cfmesh_cover)
     g_ws = _mesh(tmp_path / "a2", "gmsh", **(gmsh_q or {"max_non_ortho": 75.07}))
     cfmesh = {"attempt": 1, "workspace": c_ws, "engine": "cfmesh", "engine_params": {},
@@ -43,8 +42,7 @@ def _state(tmp_path, *, cfmesh_cover=79.2, gmsh_q=None, cfmesh_refused=True):
     state = {"job_id": "t", "purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh", "retry_count": 2,
              "executor_success": True, "requirement_caveats": [], "openfoam_workspace": g_ws,
              RP.SOUND_KEY: [cfmesh, gmsh]}
-    assert not opus_run.owns(state)
-    return state
+    return KP.older_run(state)
 
 
 def test_the_gate_and_the_verdict_hold_one_bar():
@@ -103,9 +101,9 @@ def _one_engine(tmp_path, q1, q2):
     w2 = _mesh(tmp_path / "attempt_2", "cfmesh", **q2)
     rows = [{"attempt": n, "workspace": w, "engine": "cfmesh", "engine_params": {}, "requirement_caveats": []}
             for n, w in ((1, w1), (2, w2))]
-    return {"job_id": "t", "purpose": "external_cfd", "dimensionality": "2D", "engine": "cfmesh", "retry_count": 2,
+    return KP.older_run({"job_id": "t", "purpose": "external_cfd", "dimensionality": "2D", "engine": "cfmesh", "retry_count": 2,
             "executor_success": True, "requirement_caveats": [{"kind": "requirement", "gate": ""}],
-            "openfoam_workspace": w2, RP.SOUND_KEY: rows}
+            "openfoam_workspace": w2, RP.SOUND_KEY: rows})
 
 
 def test_one_engine_the_later_mesh_is_delivered_when_it_measures_better(tmp_path):
@@ -118,30 +116,3 @@ def test_one_engine_two_meshes_that_measure_alike_deliver_the_newer(tmp_path):
     state = _one_engine(tmp_path, {"layer_coverage_pct": 79.5}, {"layer_coverage_pct": 79.5})
     assert RP.deliverable_sound(state)["attempt"] == 2
     assert RP.better_earlier_sound(state) is None
-
-
-def test_a_held_run_ends_by_the_hand_back_time_and_is_not_moved_off_the_wall(tmp_path):
-    assert NT.wall_for(tmp_path) == NT.CLOUD_RUN_WALL_S
-    NT.hold_for_handback(tmp_path, time.time() + 3000)
-    assert 2990 <= NT.wall_for(tmp_path) <= 3000 and NT.held_short_of_the_wall(tmp_path)
-    caps = []
-
-    def once(cap):
-        caps.append(cap)
-        return {"timed_out": True, "rc": 124}
-    assert NT.run_off_the_wall(tmp_path, once, engine="cfmesh")["timed_out"] and len(caps) == 1
-    NT.hold_for_handback(tmp_path, None)
-    assert NT.handback_cap(tmp_path) is None and NT.wall_for(tmp_path) == NT.CLOUD_RUN_WALL_S
-
-
-def test_the_builder_holds_an_attempt_that_follows_a_kept_mesh(tmp_path):
-    from meshpipeline.agents.builder.agent import _hold_for_handback
-    state = _state(tmp_path)
-    state["pipeline_deadline_epoch"] = time.time() + 10_000
-    ws = tmp_path / "a3"
-    ws.mkdir()
-    _hold_for_handback(ws, state)
-    assert NT.handback_cap(ws) <= 10_000 - NT.HANDBACK_RESERVE_S
-    state[RP.SOUND_KEY] = []
-    _hold_for_handback(ws, state)
-    assert NT.handback_cap(ws) is None

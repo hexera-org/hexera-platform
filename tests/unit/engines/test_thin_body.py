@@ -123,7 +123,7 @@ def test_a_size_the_user_typed_wins():
     assert not TB.sizes_typed(None)
 
 
-def _snappy_case(tmp_path, tris_box, n=10, max_cells=None):
+def _snappy_case(tmp_path, tris_box, n=10, max_cells=None, **strategy):
     import pyvista as pv
 
     from meshpipeline.engines.snappy import snappy_runner as R
@@ -140,7 +140,7 @@ def _snappy_case(tmp_path, tris_box, n=10, max_cells=None):
            "distance_bands": [(0.04, 3), (0.12, 2)], "resolve_feature_angle": 30.0}
     summary = R.render_snappy_case(ws, surface_name="body", feature_file="body.eMesh", analysis=analysis,
                                    recommendation=rec, domain_min=[-1.0, -2.0, -2.0], domain_max=[2.0, 2.0, 2.0],
-                                   strategy={"n_layers": 3, **({"max_cells": max_cells} if max_cells else {})})
+                                   strategy={"n_layers": 3, **({"max_cells": max_cells} if max_cells else {}), **strategy})
     return ws, summary, (ws / "system" / "snappyHexMeshDict").read_text()
 
 

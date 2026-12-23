@@ -120,8 +120,12 @@ def _identity_terms() -> tuple[re.Pattern[str], ...]:
         + _QUAL + r"*" + r"(?:[-_/ ][a-z]*[0-9][a-z0-9.]*)" + _TAIL, re.I))
     pats.append(re.compile(
         r"\b(?:openai|anthropic|google|deepmind|mistralai|moonshotai|zai-org|"
-        r"together(?:ai)?|groq|fireworks|bedrock|vertex|azure openai|openrouter|"
-        r"deepinfra|novita|hyperbolic)\b", re.I))
+        r"groq|azure openai|openrouter|deepinfra|novita)\b", re.I))
+    # PROVIDERS NAMED BY ORDINARY WORDS go only with what makes them a company ("together.ai"): parts are joined
+    # together, a mesh has vertices and a wing sits over bedrock.
+    pats.append(re.compile(
+        r"\b(?:together|fireworks|vertex|hyperbolic)[-_. ]?ai\b|\bhyperbolic[-_ ]labs\b|"
+        r"\b(?:aws|amazon)[-_ ]bedrock\b", re.I))
     pats.append(re.compile(r"\bfp_[0-9a-f]{8,}\b"))          # system fingerprints
     return tuple(pats)
 

@@ -226,7 +226,7 @@ def _b64(values):
 
 
 def test_where_each_measure_is_worst_by_face_when_no_element_is_past_its_limit():
-    # dev job 4bf3e81c, 11 Dec: no hot spots (nothing past a limit), so "where is the mesh worst?" had no place
+    # dev job, 11 Dec: no hot spots (nothing past a limit), so "where is the mesh worst?" had no place
     fields = {"metrics": {"scaled_jacobian": {"label": "scaled Jacobian", "limit": 0.01, "low": True, "min": 0.1314,
                                               "n_over": 0},
                           "aspect_ratio": {"label": "aspect ratio", "limit": 20.0, "max": 6.06, "n_over": 0}},

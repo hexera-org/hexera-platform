@@ -437,11 +437,11 @@ export const CHANGE_WORDS = {
   open: "Review the changes",
   approve: "Approve this change",
   keep: "Keep my original",
-  finish: "Finish review",
+  finish: "Put it on the card",
   item: "Approving keeps this change in your repaired file.",
   part: "the whole part",
   done: "Approve every change to get your repaired file. If you keep your original for any change, none of them is "
-    + "applied and your file stays as it was.",
+    + "applied and your file stays as it was. Then put it on the card and press Proceed there.",
 };
 
 /** The words of the screen after a sample of like changes: one answer for the rest is an approval or a refusal, never
@@ -456,15 +456,6 @@ export function changeGroupWords(n) {
     kept: "You kept your original for every example, so the one answer on offer for the rest is the same.",
     paired: "These changes come in pairs, so each one needs its own answer.",
   };
-}
-
-/** What the run says once a change review is finished: what happens next, from the answers given. Any change kept as
- *  it was keeps the whole file as it was (pipeline/repair_result.accepted_by_person: never "some means all"). */
-export function changeRunSaid(groups) {
-  const items = (groups || []).flatMap((g) => g.items || []);
-  return items.length && items.every((i) => i.state === "accepted")
-    ? "Applying the changes you approved. Your repaired STEP will be ready when the repair finishes."
-    : "Keeping your original file: the changes were not applied. The repair report will say what we found.";
 }
 
 /* ---------- the deliverables ---------- */

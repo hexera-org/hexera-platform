@@ -179,11 +179,6 @@ def face_plan(record: Mapping, mid_id: str, *, width: float, radii: list[float],
     return out
 
 
-#: SHMESH-23: THE USER'S ELEMENT COUNT (engines/fea_driver.element_target, the same count the solid mesh is sized to)
-#: scales every size of the plan by one factor. The user's count beats our minimums - finer than half the wall, or
-#: coarser than the rules, is said, never refused - but the factor stays inside SCALE_RANGE (a count read wrongly
-#: by a thousand times must not ask for a billion elements).
-SCALE_RANGE = (0.02, 50.0)
 #: SHMESH-23: an "about" count is met when the built mesh is within this share of it; past it, the plan is aimed
 #: again once with the built-over-planned it measured. NOTE-new6: the one count band of every route
 COUNT_SHARE = COUNT_BAND
@@ -204,15 +199,6 @@ def count_aim(planned: float, target: Mapping | None) -> float | None:
     if mode == "at_least":
         return None if planned >= n else 1.1 * n
     return float(n)
-
-
-def count_scale(planned: float, aim: float | None) -> float:
-    """SHMESH-23: the factor on every element size that brings `planned` elements to `aim` (the count goes as the
-    inverse square of the size on a surface), held inside SCALE_RANGE; 1.0 with no aim."""
-    if not aim or planned <= 0:
-        return 1.0
-    lo, hi = SCALE_RANGE
-    return min(hi, max(lo, math.sqrt(float(planned) / float(aim))))
 
 
 def count_met(built: int, target: Mapping | None) -> bool:
@@ -236,12 +222,14 @@ def count_why(t: Mapping | None, built: int) -> str:
     asked = int(t.get("asked") or t.get("elements") or 0)
     if asked <= 0 or count_met(int(built), t if t.get("elements") else {**t, "elements": asked}):
         return ""
-    if built > asked:
-        return (f"every face keeps at least {MIN_ACROSS} elements across and every curve its share, so it cannot "
-                "go coarser")
-    if t.get("held"):
-        return "the sizes went as fine as they may"
-    return f"the sizes were aimed at it{' twice' if t.get('reaimed') else ''}, and the mesher made fewer"
+    if t.get("unsized"):
+        return "the part could not be measured for it, so our own sizes were used"
+    if built > asked and t.get("end") == "coarsest":
+        return "its holes, curves and narrow faces take that many even at the largest size its faces have room for"
+    if built < asked and t.get("end") == "finest":
+        return "the elements went as small as a shell of this size can be built with"
+    times = " twice" if t.get("corrected") else ""
+    return f"the sizes were aimed at it{times}, and the mesher made {'more' if built > asked else 'fewer'}"
 
 
 def count_words(t: Mapping | None) -> str:
@@ -251,28 +239,27 @@ def count_words(t: Mapping | None) -> str:
     if asked <= 0:
         return ""
     built = int(t.get("built") or 0)
-    if t.get("kept_rules"):
-        return f"Your count ({asked:,} elements) was already met by the rules' own sizes."
     mode = str(t.get("mode") or "about")
-    if built and mode in ("about", "at_most", "at_least") and not count_met(built, {"elements": asked, "mode": mode}):
+    missed = bool(built) and mode in ("about", "at_most", "at_least") and not count_met(built, {"elements": asked, "mode": mode})
+    if t.get("kept_rules") and not missed:
+        return f"Your count ({asked:,} elements) was already met by the rules' own sizes."
+    if missed:
         # NOTE-xx: a count the mesh missed is said as NOT MET, with the share that counts as met - never "sized to"
         bound = {"at_most": "at most ", "at_least": "at least "}.get(mode, "about ")
+        why = count_why(t, built)
         said = (f"Not met: you asked for {bound}{asked:,} elements and the mesh has {built:,}"
-                + (f" (within {round(COUNT_SHARE * 100)}% counts as met)" if mode == "about" else "") + ".")
-        if t.get("held"):
-            said += " That was as far as the sizes could go."
+                + (f" (within {round(COUNT_SHARE * 100)}% counts as met)" if mode == "about" else "")
+                + (f": {why}" if why else "") + ".")
     else:
         said = f"Sized to the {asked:,} elements you asked for ({built:,} made)."
-        if t.get("held"):
-            said += " That was as far as the sizes could go."
     rules = int(t.get("rules_elements") or 0)
-    if t.get("scale", 1.0) > 1.0 and rules:
+    if t.get("coarser") and rules > built:
         said += f" This is coarser than the accuracy rules ask for (about {rules:,} elements): results may be less exact."
-    if t.get("under_floor"):
+    if t.get("finer"):
         said += " Some elements are smaller than half the wall, finer than a shell usually needs."
     return said
 
 
 __all__ = ["BASE_DIVISIONS", "COUNT_SHARE", "CURVE_PER_QUARTER", "FLOOR_WALLS", "GROWTH", "MIN_ACROSS", "PANEL_ACROSS",
-           "PANEL_WALLS", "SCALE_RANGE", "base_size", "count_aim", "count_met", "count_scale", "count_why", "count_words",
+           "PANEL_WALLS", "base_size", "count_aim", "count_met", "count_why", "count_words",
            "curve_size", "face_plan", "feature_size", "flank_size", "sheet_regions", "smooth_link"]

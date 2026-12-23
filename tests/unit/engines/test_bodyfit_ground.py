@@ -131,7 +131,7 @@ def test_a_body_on_the_ground_meshes_closed_with_a_ground_wall(tmp_path, kind):
     assert BM.main([str(ws), "surface"]) == 0
     srec = json.loads((ws / "bodyfit_surface.json").read_text())
     assert srec["open_edges"] == 0 and srec["ground_triangles"] > 0
-    assert (srec["contact_nodes"] > 0) == (kind != "float") and "contact_recut" not in srec
+    assert (srec["contact_nodes"] > 0) == (kind != "float")
     # LAD-cfd-27: the floor as meshed is the box's floor less the footprint (the block's 0.08 m2, none floating)
     fl = srec["floor"]
     assert fl["area_mm2"] + fl["footprint_mm2"] == pytest.approx(fl["box_floor_mm2"], rel=1e-7)
@@ -209,39 +209,6 @@ def test_air_the_body_and_the_floor_close_off_is_left_out_and_said(tmp_path):
     assert BM.pocket_words([]) == ""
 
 
-def test_the_run_skips_gmsh_layers_on_the_ground_and_weighs_p_and_b(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import runner as R
-    (tmp_path / "bodyfit_cad.json").write_text("{}")
-    monkeypatch.setattr(R.P, "read_spec", lambda ws: {"wall_name": "body", "layers": 3, "first_m": 1e-4,
-                                                      "layer_growth": 1.2, "wall_m": 1e-3,
-                                                      "ground": {"name": "ground", "axis": 2, "side": "min"}})
-    monkeypatch.setattr(R, "_stage", lambda ws, stage, **kw: (0, {"seconds": 1.0}))
-    ran: list[str] = []
-
-    def route(ws, name, spec, **kw):
-        ran.append(name)
-        return {"route": name, "mesh_ok": True, "fatal": [], "failed_checks": 0, "severe_non_ortho_faces": 0,
-                "faces": 1000, "layer_area_full_pct": 60.0}
-
-    def route_p(ws, spec, *, record, log_lines, **kw):
-        ran.append("P")
-        return {"route": "P", "mesh_ok": True, "fatal": [], "failed_checks": 0, "severe_non_ortho_faces": 9,
-                "faces": 1000, "layer_area_full_pct": 90.0}
-
-    monkeypatch.setattr(R, "_route", route)
-    monkeypatch.setattr(R, "_route_p", route_p)
-    monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
-    # with A not run, the fill probe (LAD-cfd-21) runs first: here the bare wall fills
-    monkeypatch.setattr(R, "fill_probe", lambda ws, **kw: {"ok": True, "why": None, "seconds": 1.0})
-    out = R._run_bodyfit_local(tmp_path, timeout=3600)
-    assert "A" not in ran and ran == ["P", "B"]
-    first = out["bodyfit"]["routes"][0]
-    assert first["route"] == "A" and "ground" in first["why"]
-    # P: 9 faces past 70 of 1,000 is over 1 in 10,000 - the clean B is delivered, and the line says nothing of A
-    assert out["bodyfit"]["pick"]["route"] == "B" and "did not pass" not in out["bodyfit"]["pick"]["why"]
-
-
 def test_the_case_contract_reads_the_ground_the_plan_lays(tmp_path):
     # board 30 Nov: every grounded part stopped at the case contract ("the approved patch 'ground' (wall) is not
     # written - the case writes body, farfield") before any mesh was made
@@ -254,11 +221,11 @@ def test_the_case_contract_reads_the_ground_the_plan_lays(tmp_path):
     assert _bodyfit_boundary(tmp_path).patches == {"body": "wall", "farfield": "farfield", "Ground": "wall"}
 
 
-def test_a_floor_left_whole_under_the_body_is_cut_again_or_steps_aside(tmp_path, monkeypatch):
+def test_a_floor_left_whole_under_the_body_stops_the_wall_with_its_place(tmp_path, monkeypatch):
     # LAD-cfd-27: the CAD kernel's box cut kept the body's own face lying in the floor AND the whole floor under it on
     # two board bodies (00061861, 00062024: the floor faces covered 291.6 / 170.0 mm2 more than the box's floor, and the
-    # fill made flat cells between the two sheets). Such a cut is made again with a fuzzy tolerance; a floor that
-    # still covers more than the box steps aside with the plain reason
+    # fill made flat cells between the two sheets). The box is cut once, with a tolerance; a floor that still covers more
+    # than the box stops the wall there
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     gmsh = pytest.importorskip("gmsh")
     gmsh.initialize(interruptible=False)
@@ -276,28 +243,53 @@ def test_a_floor_left_whole_under_the_body_is_cut_again_or_steps_aside(tmp_path,
         assert BM._floor_overlap(gmsh, {whole: (2, 0)}, spec, [0, 0, 0], [10, 10, 5]) == 0.0
     finally:
         gmsh.finalize()
-    calls = []
-    real = BM._floor_overlap
-
-    def first_overlaps(*a, **k):                         # the first cut reads as the board's two did
-        calls.append(1)
-        return 291.6 if len(calls) == 1 else real(*a, **k)
-    monkeypatch.setattr(BM, "_floor_overlap", first_overlaps)
     ws, _spec = _case(tmp_path, "block")
-    assert BM.main([str(ws), "surface"]) == 0
-    srec = json.loads((ws / "bodyfit_surface.json").read_text())
-    assert srec["contact_recut"] == {"floor_overlap_mm2": 291.6, "floor_overlap_after_mm2": 0.0}
-    assert srec["open_edges"] == 0 and srec["fluid_volumes"] == 1
-    fl = srec["floor"]
-    assert fl["area_mm2"] + fl["footprint_mm2"] == pytest.approx(fl["box_floor_mm2"], rel=1e-7)
     monkeypatch.setattr(BM, "_floor_overlap", lambda *a, **k: 291.6)
-    ws2 = tmp_path / "again"
-    ws2.mkdir()
-    for f in ws.iterdir():
-        if f.is_file():
-            (ws2 / f.name).write_bytes(f.read_bytes())
-    assert BM.main([str(ws2), "surface"]) == BM.FAILED
-    assert json.loads((ws2 / "bodyfit_surface.json").read_text())["why"] == BM.CONTACT_WORDS
+    assert BM.main([str(ws), "surface"]) == BM.FAILED
+    got = _stop(ws)
+    assert got["kind"] == "folded" and got["why"] == BM.CONTACT_WORDS and got["places"][0]["at_mm"][2] == pytest.approx(0.0, abs=1e-6)
+
+
+def _stop(ws: Path) -> dict:
+    """The wall's stop as the runner tells it."""
+    from meshpipeline.engines.bodyfit import wall_spot as WS
+    rec = json.loads((ws / "bodyfit_surface.json").read_text())
+    got = rec.get("spot") or WS.from_record(rec)
+    assert got and got["places"] and got[WS.IN_ONE_GO], rec
+    return got
+
+
+def test_a_box_cut_in_two_or_with_no_body_in_it_stops_the_wall_with_its_places(tmp_path):
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    ws, spec = _case(tmp_path, "block")                  # 0.4 x 0.2 x 0.15 m, standing on the floor
+    small = {**spec, "domain_min": [-0.4, 0.05, 0.0], "domain_max": [0.8, 0.15, 0.1]}
+    P.write_spec(ws, small)
+    assert BM.main([str(ws), "surface"]) == BM.FAILED
+    got = _stop(ws)
+    assert "2 separate volumes" in got["why"] and got["volumes_mm3"] == pytest.approx([0.4 * 0.1 * 0.1 * 1e9] * 2, rel=1e-6)
+    assert sorted(round(p["at_mm"][0]) for p in got["places"]) == [-200, 600]
+    P.write_spec(ws, {**spec, "ground": {**spec["ground"], "at_m": 0.3}, "domain_min": [*spec["domain_min"][:2], 0.3]})
+    assert BM.main([str(ws), "surface"]) == BM.FAILED
+    got = _stop(ws)
+    assert "above the floor, which lies at 300 mm" in got["why"] and got["places"][0]["at_mm"] == pytest.approx([200, 100, 75])
+
+
+def test_a_face_of_a_grounded_body_that_cannot_be_meshed_is_named_with_its_place(tmp_path, monkeypatch):
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    ws, _spec = _case(tmp_path, "block")
+    real, bare = BM._mesh_wall, []
+
+    def one_left_bare(gmsh, spec, rec, wall):
+        real(gmsh, spec, rec, wall)
+        top = next(s for s in wall if abs(gmsh.model.getBoundingBox(2, s)[2] - 150.0) < 1e-3)
+        gmsh.model.mesh.clear([(2, top)])
+        bare.append(top)
+        raise RuntimeError("Impossible to recover edge 1 2")
+    monkeypatch.setattr(BM, "_mesh_wall", one_left_bare)
+    assert BM.main([str(ws), "surface"]) == BM.NOT_CLOSED
+    got = _stop(ws)
+    assert len(bare) == 1 and got["kind"] == "faces" and got["count"] == 1, got
+    assert got["places"][0]["at_mm"] == pytest.approx([200, 100, 150], abs=0.01)
 
 
 def test_the_plan_carries_the_wrapped_attempts_cap_and_no_words_lift_it(tmp_path):
@@ -314,9 +306,9 @@ def test_the_plan_carries_the_wrapped_attempts_cap_and_no_words_lift_it(tmp_path
         assert out[name]["attempt_max_s"] == polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S
 
 
-def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(tmp_path, monkeypatch):
-    # LAD-cfd-19 (bodyfit_mesh.kept_fill): each optimiser judged on flat tetrahedra, faces past 85, past 70 and the
-    # worst - kept only when no count is worse and something is better (fill_better); the fill's boundary never moves
+def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(tmp_path):
+    # LAD-cfd-19 (bodyfit_mesh.kept_fill): gmsh's own optimiser judged on flat tetrahedra, faces past 85, past 70 and
+    # the worst - kept only when no count is worse and something is better (fill_better); the fill's boundary never moves
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     ws, _spec = _case(tmp_path, "block")
     assert BM.main([str(ws), "surface"]) == 0
@@ -324,30 +316,8 @@ def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(t
     rec = json.loads((ws / "bodyfit_P.json").read_text())
     passes = rec["fill_quality_pass"]
     made = passes[0]["made"]
-    assert [p["method"] for p in passes[1:]] == ["gmsh", "Netgen"]
-    best = made
-    for p in passes[1:]:
-        if "skipped" in p:
-            # Netgen only on a small fill with a face past 70 left (NETGEN_MAX_TETS)
-            assert p["method"] == "Netgen" and best[2] == 0
-            continue
-        assert p["kept"] == BM.fill_better(p["score"], best)
-        if p["kept"]:
-            best = p["score"]
-    # no optimiser: the fill as gmsh made it, judged once
-    monkeypatch.setattr(BM, "FILL_OPTIMISERS", ())
-    assert BM.main([str(ws), "P"]) == 0
-    assert json.loads((ws / "bodyfit_P.json").read_text())["fill_quality_pass"] == [{"made": made}]
-
-
-def test_netgen_is_not_run_on_a_big_fill_or_one_with_nothing_past_70_left(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    ws, _spec = _case(tmp_path, "block")
-    assert BM.main([str(ws), "surface"]) == 0
-    monkeypatch.setattr(BM, "NETGEN_MAX_TETS", 10)
-    assert BM.main([str(ws), "P"]) == 0
-    passes = json.loads((ws / "bodyfit_P.json").read_text())["fill_quality_pass"]
-    assert passes[-1]["method"] == "Netgen" and "over 10" in passes[-1]["skipped"]
+    assert [p["method"] for p in passes[1:]] == ["gmsh"]
+    assert passes[1]["kept"] == BM.fill_better(passes[1]["score"], made)
 
 
 def test_the_fill_judge_lets_the_worst_face_rise_under_85_when_a_count_falls():

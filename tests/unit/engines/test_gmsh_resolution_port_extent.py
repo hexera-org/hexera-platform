@@ -1,6 +1,6 @@
 # Responsibility: Verify the gmsh resolution clamp and floor measure the smallest declared port, not
 # only the bounding box, so a wide part with a narrow bore is sized for the bore.
-# volute_scroll_005 (job ff0b121c) shipped 9,293 cells with 83.6 degrees of non-orthogonality: its
+# volute_scroll_005 shipped 9,293 cells with 83.6 degrees of non-orthogonality: its
 # box is wide every way, so eight cells across the narrowest box extent was met by a 21 mm element
 # on a part whose outlet bore is a few times that. The flow crosses the declared ports.
 from __future__ import annotations

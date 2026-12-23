@@ -435,6 +435,21 @@ def mock_views() -> dict:
     return out
 
 
+#: the flow build stopped in its volume at a place on the mirror's upper edge (render/stage_views.stopped)
+STOP_URL = "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/stop"
+
+
+def stop_view() -> dict:
+    from meshpipeline.render import stage_views as SV
+    v = solid_volume(mirror())
+    ids = np.arange(v.n_internal, v.n_faces)
+    T = v.face_flat[v.face_off[ids][:, None] + np.arange(3)]
+    top = v.points[np.unique(T)]
+    at = top[np.argmax(top @ np.array([0.3, 0.2, 1.0]))]
+    return SV.stopped(v.points, T, [{"at_mm": at.tolist(), "across_mm": 0.7}],
+                      {"dir": [0.40825, -0.40825, 0.8165], "up": [-0.57735, 0.57735, 0.57735]})
+
+
 def write_mock_views() -> None:
     """mock_data/views/: one file per view and index.json (url -> file), which mock_workspace.js answers from."""
     import json as _json
@@ -445,6 +460,8 @@ def write_mock_views() -> None:
         name = f"v{k}.{'bin' if isinstance(v, bytes) else 'json'}"
         (d / name).write_bytes(v if isinstance(v, bytes) else _json.dumps(v, separators=(",", ":")).encode())
         index[url] = name
+    (d / "stop.json").write_text(_json.dumps(stop_view(), separators=(",", ":")))
+    index[STOP_URL] = "stop.json"
     (d / "index.json").write_text(_json.dumps(index, indent=1) + "\n")
 
 

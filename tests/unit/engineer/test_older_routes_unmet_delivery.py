@@ -1,5 +1,5 @@
 # Responsibility: Verify wave 7 end_to_end R1: a line Opus's own checker failed on the mesh Opus delivered anyway (an ask
-# the user typed, a needed or quality line, a broken thing it named) reaches the delivery's record (engines/fea_engineer
+# the user typed, a broken thing it named; never a target Opus set itself: test_own_targets) reaches the delivery's record (engines/fea_engineer
 # delivery_floor -> floor["unmet"], read back by unmet_said) and the run's status reads concerns ("asks_not_met" /
 # "delivered_with_concerns", final_result.review_outcome_of), never "passed"; the result panel's check is a note.
 # Boundaries: a real gmsh build on a synthetic part with recorded model replies; the terminal rules are the real ones; no
@@ -52,7 +52,7 @@ def test_an_ask_opus_s_checker_failed_and_opus_delivered_anyway_reads_concerns_n
                     reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),
                     reply(("report", {"message": "Delivered: the size is not met, 6 mm against 2.2 mm asked."}))],
                    when_empty=reply(("report", {"message": "Delivered."})))
-    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_always_fails(), rebuilds=0, checker_sendbacks=0)
+    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_always_fails(), rebuilds=0)
     out = asyncio.run(s.turn("blocks about 2.2 mm"))
     assert out.delivered == "b1" and s.t["unmet"]          # Opus delivered with its checker's lines failed
 
@@ -69,13 +69,13 @@ def test_an_ask_opus_s_checker_failed_and_opus_delivered_anyway_reads_concerns_n
     assert check["outcome"] == "note" and "blocks about 2.2 mm" in check["words"]
 
 
-def test_a_needed_line_left_open_reads_delivered_with_concerns(tmp_path):
+def test_something_the_review_found_broken_reads_delivered_with_concerns(tmp_path):
     ws = _delivered(tmp_path, {"reviewed": True, "met": True, "misses": [],
                                "unmet": {"asks": {"total": 0, "missed": 0},
-                                         "lines": ["Not met: three layers on the wall (measured 1)"]}})
+                                         "lines": ["Found broken: no layers on the inside of the bend (12 %)"]}})
     status, concerns = _status(ws)
     assert status == "delivered_with_concerns"
-    assert "Not met: three layers on the wall (measured 1)" in concerns
+    assert "Found broken: no layers on the inside of the bend (12 %)" in concerns
 
 
 def test_a_reviewed_delivery_with_nothing_open_still_passes(tmp_path):

@@ -8,6 +8,15 @@
  */
 import { cancelJob } from "../api/endpoints.js";
 
+/** The runs that were stopped with a mesh ready and are handing it over (the API's `finishing`): stopping one again ends it
+ *  at once, with no mesh. */
+const finishing = new Set();
+
+/** What the dialog says will happen: the server decides it, by whether a mesh of the run is ready. */
+export const stopWords = (again) => again
+  ? "The mesh that was ready is being handed over. Stop now, and you get no mesh from this run."
+  : "The run ends now and cannot be resumed. If one of its meshes is ready, you get that one. With none, the run is not charged.";
+
 /** The dialog's line when the stop was refused. */
 export const STOP_FAILED = "The run could not be stopped just now. Try again in a moment.";
 
@@ -28,26 +37,27 @@ function modal(html) {
  *  plain line and stays open, so the user can try again or keep the run. */
 export function confirmCancel(jobId) {
   if (!jobId) return;
+  const again = finishing.has(jobId);
   const { el: m, close } = modal(`<div class="box"><h3>Stop this run?</h3>
-    <div>The run ends now and cannot be resumed. A cancelled run is not charged, and you can
-      start a new one straight away.</div>
+    <div>${stopWords(again)}</div>
     <textarea id="c-reason" maxlength="500" placeholder="Why are you stopping it? (optional - kept with the run)"></textarea>
     <div class="row2"><button class="v-btn" id="c-keep">Keep running</button>
-    <button class="v-btn primary" id="c-go">Cancel run</button></div></div>`);
+    <button class="v-btn primary" id="c-go">Stop run</button></div></div>`);
 
   m.querySelector("#c-keep").onclick = close;
   const go = m.querySelector("#c-go");
   go.onclick = async () => {
     go.disabled = true;
-    go.textContent = "Cancelling…";
+    go.textContent = "Stopping…";
     try {
-      await cancelJob(jobId, m.querySelector("#c-reason").value || "");
+      const got = await cancelJob(jobId, m.querySelector("#c-reason").value || "", again);
+      if (got && got.finishing) finishing.add(jobId);
       // Nothing to render here: the closing line arrives on the stream and the poller sees the
       // status, the same way a finished run reaches the page.
       close();
     } catch (e) {
       go.disabled = false;
-      go.textContent = "Cancel run";
+      go.textContent = "Stop run";
       // said in plain words, in the dialog itself: never a browser alert, a raw error or the assistant speaking
       let err = m.querySelector(".v-acc-err");
       if (!err) { err = document.createElement("p"); err.className = "v-acc-err"; err.setAttribute("role", "alert"); m.querySelector(".row2").before(err); }

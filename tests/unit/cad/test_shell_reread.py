@@ -56,3 +56,41 @@ def test_a_re_read_reads_the_walls_once(tmp_path, monkeypatch):
     monkeypatch.delenv("HEXERA_SHELL_REREAD")
     ms.extract_file(step, tmp_path / "c", mm_per_unit=1.0, deadline_s=0, slivers=False)
     _same(tmp_path / "b", tmp_path / "c")
+
+
+def test_a_wall_that_stands_still_is_named_and_left_out_with_every_other_one_kept(tmp_path, monkeypatch):
+    import time
+
+    monkeypatch.setenv("HEXERA_SHELL_REREAD", "1")
+    monkeypatch.setattr(ms, "STILL_S", 0.6)
+    step = sf.write_step(sf.t_joint(), tmp_path / "t.step")
+    made: list[tuple[str, int]] = []
+    real_map, real_mid = ms.fork_map, ms.mid_faces
+
+    def forked(fn, items, **kw):
+        made.append((kw.get("what", ""), len(items)))
+        return real_map(fn, items, **{**kw, "n_workers": 2} if kw.get("what") == "mid-faces" and len(items) > 1 else kw)
+
+    def one_hangs(a, b, t, fuzzy):
+        if abs(ms._area(a) - small) < 1e-9 or abs(ms._area(b) - small) < 1e-9:
+            time.sleep(60)
+        return real_mid(a, b, t, fuzzy)
+
+    whole = ms.extract_file(step, tmp_path / "whole", mm_per_unit=1.0, deadline_s=0)
+    walls = [p for p in whole["pairs"] if p["even"]]
+    area = {f"Face_{k + 1}": ms._area(f) for k, f in enumerate(ms._faces(ms._read_once(step)))}
+    small = min(area[f] for p in walls for f in p["faces"])
+    hung = next(p["faces"] for p in walls if small in [area[f] for f in p["faces"]])
+    ms._RR.clear()
+    ms._READ_ONCE.clear()
+    monkeypatch.setattr(ms, "fork_map", forked)
+    monkeypatch.setattr(ms, "mid_faces", one_hangs)
+    at = ms.extract_file(step, tmp_path / "a", mm_per_unit=1.0, deadline_s=0)["stopped_at"]
+    assert at["step"] == "making the mid-face of a wall" and sorted(hung) in [sorted(w) for w in at["walls"]]
+    assert at["still_s"] >= round(ms.ASLEEP * 0.6, 1) and at["made"] == at["of"] - len(at["walls"]) > 0 and at["at_mm"] and at["parts"]
+    assert not list((tmp_path / "a").glob("extract_at_*"))
+    made.clear()
+    again = ms.extract_file(step, tmp_path / "b", mm_per_unit=1.0, deadline_s=0, walls_out=at["walls"])
+    assert "stopped_at" not in again and ("mid-faces", 0) in made and ("wall pairs", 0) not in made
+    (left,) = [p for p in again["pairs"] if sorted(p["faces"]) == sorted(hung)]
+    assert not left["even"] and "left out" in left["why"]

@@ -28,8 +28,7 @@ OVERVIEW_N = 3
 
 #: what each part of a lookup means, as the chat is told it (the model reads the numbers with these)
 MEANS = {
-    "edge_mm": "element edge lengths on that face's surface: [smallest, median, largest] in mm - the median is "
-               "the element size there, as the FEA checks measure a face",
+    "edge_mm": "that face's surface elements, mm: [the shortest edge, the element size there (by area), the longest edge]",
     "behind_mm": "edge lengths of the volume elements right behind that face: [smallest, median, largest] in mm",
     "tris": "surface elements on that face", "behind": "volume elements touching that face",
     "quality": "each quality measure over the elements at that face: worst and typical (median), the limit the "
@@ -333,7 +332,7 @@ def overview(index: Mapping | None, n: int = OVERVIEW_N) -> dict:
     if index.get("through_wall"):
         whole = dict(index["through_wall"])
         least = whole.get("min")
-        # CHAT-llm13 (dev, 11 Dec, db73348c: "0.86 elements through the wall" said with no place): the checks' OWN row
+        # CHAT-llm13 (dev, 11 Dec: "0.86 elements through the wall" said with no place): the checks' OWN row
         # for the figure - it is that number, on its face (a thin spot, a band) - else the index's wall between its
         # faces, else the checks' wall row on its face
         own = [w for w in short if isinstance(least, (int, float)) and isinstance(w.get("elements"), (int, float))
@@ -351,7 +350,7 @@ def overview(index: Mapping | None, n: int = OVERVIEW_N) -> dict:
             whole["at_mm"] = (faces.get(w["face"]) or {}).get("centre_mm")
         elif there:
             # the result's figure WITH its place, in the same row: where in words with the face named, the wall's own
-            # thickness and the size there (dev, 11 Dec, 61b1cb74: "a thin spot on the face" with no face was said as
+            # thickness and the size there (dev, 11 Dec: "a thin spot on the face" with no face was said as
             # "the thinnest wall", no place)
             w = there[0]
             whole["where"] = w["where"]

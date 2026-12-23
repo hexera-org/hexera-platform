@@ -36,13 +36,6 @@ def test_the_narrow_words_say_the_width_and_what_cubes_need():
         assert not any(t in w.lower() for t in ("gmsh", "snappy", "openfoam", "int-tmp"))
 
 
-def test_hexahedra_are_the_way_inside_unless_the_plan_turns_them_off():
-    assert HX.INTERNAL_CUBES is True
-    assert HX.internal_cubes_on({})
-    assert HX.internal_cubes_on({"internal_cubes": True})
-    assert not HX.internal_cubes_on({"internal_cubes": False})
-
-
 def test_cubes_inside_are_chosen_only_with_layers_and_a_passage_with_room():
     spec = {"wall_m": 0.002, "layers": 3, "first_m": 0.0003, "layer_growth": 1.2}
     assert HX.choose_inside(spec, 0.06) == (True, "")
@@ -61,12 +54,7 @@ def test_the_box_round_the_fluid_is_whole_coarsest_cubes_with_one_of_margin():
     assert hi[0] >= 0.2 + 0.008 - 1e-12 and hi[1] >= 0.03 + 0.008 - 1e-12
 
 
-def test_the_point_inside_is_moved_off_a_cube_face_only():
-    assert HX.inside_point([0.004, 0.0013, 0.0], [0.0, 0.0, 0.0], 0.002) == pytest.approx([0.00402, 0.0013, 0.00002])
-    assert HX.inside_point([0.0013, 0.0017, 0.0033], [0.0, 0.0, 0.0], 0.002) == [0.0013, 0.0017, 0.0033]
-
-
-def test_the_core_dictionaries_inside_a_fluid():
+def test_the_core_is_planned_in_a_box_round_the_fluid():
     tris = np.array([[[0, -0.03, -0.03], [0.2, 0.03, -0.03], [0.2, -0.03, 0.03]]], float)
     spec = HB.inside_spec({"wall_m": 0.002, "max_m": 0.0075, "far_m": 0.0075, "layers": 3, "first_m": 3e-4,
                            "layer_growth": 1.2, "size_growth": 1.2, "interior_point": [0.1, 0.0, 0.0],
@@ -75,12 +63,8 @@ def test_the_core_dictionaries_inside_a_fluid():
     core = HX.plan_core(spec)
     assert core["levels"] == 1 and core["cube_max_m"] == pytest.approx(0.004)
     assert core["block_counts"] == [52, 17, 17]
-    core.update(inside=True, point=spec["interior_point"])
-    bm = HB.block_mesh_dict(spec, core)
-    assert bm.count(HX.BOX_PATCH) == 1 and "far" not in bm and bm.count("(0 4 7 3)") == 1
-    sd = HB.castellate_dict(spec, core)
-    loc = [float(v) for v in sd.split("locationInMesh (")[1].split(")")[0].split()]
-    assert loc == pytest.approx([0.1, 0.0, 0.0], abs=1e-4)
+    six = [{"box": (d, s), "startFace": 0, "nFaces": 1} for d in range(3) for s in (0, 1)]
+    assert {p["name"] for p in HB.box_patches(spec, six, internal=True)} == {HX.BOX_PATCH}
 
 
 # ------------------------------------------------------------------------------------------- synthetic octrees
@@ -173,10 +157,8 @@ def test_the_room_rule_keeps_cubes_in_the_wide_passage_and_drops_the_narrow_ones
     assert rec["narrow_passages"] and rec["narrow_passages"][0]["width_m"] == pytest.approx(6.0, abs=1.01)
 
 
-def _patches(m, box_faces: int = 0):
-    ni, nb = m["n_internal"], m["n_boundary"]
-    return [{"name": HX.BODY_PATCH, "startFace": ni, "nFaces": nb - box_faces},
-            {"name": HX.BOX_PATCH, "startFace": ni + nb - box_faces, "nFaces": box_faces}]
+def _patches(m):
+    return [{"name": HX.BOX_PATCH, "startFace": m["n_internal"], "nFaces": m["n_boundary"]}]
 
 
 def _core(stack=0.0):
@@ -196,10 +178,10 @@ def test_the_internal_cut_keeps_the_wide_duct_and_says_the_narrow_one():
     assert rec["islands_kept"] == 1
 
 
-def test_a_castellation_that_reached_the_box_is_a_leak_and_refused():
-    m, centre, edge, dist = _channel(h=0.001, ends=True)
-    _r, _rec, why, words = HB.cut_core(m, centre, edge, dist, {"wall_m": 0.001}, _core(), _patches(m, box_faces=4),
-                                       np.zeros((0, 3, 3)), internal=True)
+def test_cubes_that_reached_the_box_are_a_leak_and_refused():
+    m, centre, edge, _d = _channel(h=0.001, ends=True)
+    _r, _rec, why, words = HB.cut_core(m, centre, edge, np.full(m["n_cells"], 0.01), {"wall_m": 0.001}, _core(),
+                                       _patches(m), np.zeros((0, 3, 3)), internal=True)
     assert why.startswith("the cubes leaked out of the fluid") and "passages" in words
 
 
@@ -253,7 +235,7 @@ def test_the_fill_sentence_inside_speaks_of_passages():
 
 
 # ------------------------------------------------------------------------------------------- the run's wiring
-def _case(tmp_path, monkeypatch, recs, *, cubes=True, core_ok=True):
+def _case(tmp_path, monkeypatch, recs, *, core_ok=True):
     from meshpipeline.engines import passage as PA
     from meshpipeline.engines.bodyfit import internal_run as IR
     from meshpipeline.engines.bodyfit import runner as R
@@ -263,7 +245,6 @@ def _case(tmp_path, monkeypatch, recs, *, cubes=True, core_ok=True):
         staged.append(name)
         return 0, {"seconds": 1.0}
     monkeypatch.setattr(IR, "_stage", stage)
-    monkeypatch.setattr(IR, "fill_probe", lambda ws, **kw: {"ok": True, "hxt": True, "seconds": 1.0})
     prepared: list[dict] = []
 
     def prepare(ws, spec, record, **kw):
@@ -278,19 +259,19 @@ def _case(tmp_path, monkeypatch, recs, *, cubes=True, core_ok=True):
     def once(ws, name, spec_, *, filler="", **kw):
         started.append(f"{name}:{filler or '-'}")
         r = recs[f"{name}:{filler or '-'}"]
+        (ws / f"bodyfit_{name}.json").write_text(json.dumps({"ok": True}))
         if "mesh_ok" in r:
             (ws / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
             (ws / "constant" / "polyMesh" / "owner").write_text(name)
         return {**r, "route": name}
     monkeypatch.setattr(IR, "_route_once", once)
     monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
     monkeypatch.setattr(PA, "passage_of_polymesh", lambda *a, **kw: {})
     from meshpipeline.engines import cfd_cell_measures as CM
     monkeypatch.setattr(CM, "kind_volume_shares", lambda ws: {"hexahedra": 51.0, "polyhedra": 10.0, "prisms": 20.0,
                                                                "tetrahedra": 19.0})
-    spec = {"wall_name": "wall", "layers": 3, "first_m": 3e-4, "layer_growth": 1.2, "wall_m": 0.004,
-            "interior_point": [0, 0, 0], "internal_cubes": cubes}
+    spec = {"flow": "internal", "wall_name": "wall", "layers": 3, "first_m": 3e-4, "layer_growth": 1.2, "wall_m": 0.004,
+            "interior_point": [0, 0, 0]}
     return IR, spec, staged, started, prepared
 
 
@@ -299,7 +280,7 @@ def _ok(**kw):
             "layer_area_full_pct": 99.0, **kw}
 
 
-def test_switched_on_route_ip_fills_with_the_cubes_and_the_result_says_their_share(tmp_path, monkeypatch):
+def test_route_ip_fills_with_the_cubes_and_the_result_says_their_share(tmp_path, monkeypatch):
     q = {"cells": 100, "hexahedra": 40, "prisms": 30, "tetrahedra": 20, "polyhedra": 10}
     IR, spec, staged, started, prepared = _case(tmp_path, monkeypatch, {
         "iP:cubes": _ok(quality=q, cells=100, cell_types={"hexahedra": 40, "prisms": 30, "tetrahedra": 20,
@@ -312,33 +293,32 @@ def test_switched_on_route_ip_fills_with_the_cubes_and_the_result_says_their_sha
     assert share["count_pct"] == pytest.approx(48.0) and share["volume_pct"] == pytest.approx(59.0)
     assert share["hexahedra_pct"] == pytest.approx(40.0)
     assert share["join_cubes"] == 8 and share["filler"] == HX.CUBES
+    vol = out["quality"]["cell_census_volume_pct"]              # the same figure where the kinds are listed
+    assert vol["hexahedra"] == pytest.approx(59.0) and vol["polyhedra"] == pytest.approx(2.0)
     sentence = out["bodyfit"]["filler"]["sentence"]
     assert sentence.startswith("Cubes fill the middle of the wide passages (48% of the cells, 59% of the volume)")
     assert "passage 12 mm" in sentence
     assert out["quality"]["bodyfit"]["filler"]["sentence"] == sentence
 
 
-def test_a_cube_build_that_stops_gives_the_same_route_with_tetrahedra(tmp_path, monkeypatch):
-    IR, spec, _staged, started, _p = _case(tmp_path, monkeypatch, {
-        "iP:cubes": {"why": "hex core: stitchMesh rc 1"}, "iP:tets": _ok()})
+def test_a_cube_build_that_stops_is_never_filled_with_tetrahedra_by_itself(tmp_path, monkeypatch):
+    IR, spec, _staged, started, _p = _case(tmp_path, monkeypatch, {"iP:cubes": {"why": "hex core: stitchMesh rc 1"}})
     out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP:cubes", "iP:tets"]
-    assert out["bodyfit"]["pick"]["route"] == "iP"
-    assert out["quality"]["cube_share"]["filler"] == HX.TETS
-    assert "could not be built this time" in out["bodyfit"]["filler"]["sentence"]
+    assert started == ["iP:cubes"] and out["rc"] != 0
+    assert out["bodyfit"]["spot"]["kind"] == "join" and "stitchMesh rc 1" in out["bodyfit"]["spot"]["why"]
 
 
-def test_switched_off_nothing_changes(tmp_path, monkeypatch):
-    IR, spec, staged, started, prepared = _case(tmp_path, monkeypatch, {"iP:-": _ok()}, cubes=False)
+def test_an_inside_mesh_with_no_layers_has_no_hexahedra_and_says_so(tmp_path, monkeypatch):
+    IR, spec, staged, started, prepared = _case(tmp_path, monkeypatch, {"iB:tets": _ok()})
+    out = IR.run(tmp_path, {**spec, "layers": 0}, bashrc="")
+    assert "icore" not in staged and not prepared and started == ["iB:tets"]
+    assert "no wall layers are planned here" in out["bodyfit"]["filler"]["sentence"].lower()
+
+
+def test_a_core_that_was_not_built_stops_the_build(tmp_path, monkeypatch):
+    IR, spec, _staged, started, _p = _case(tmp_path, monkeypatch, {}, core_ok=False)
     out = IR.run(tmp_path, spec, bashrc="")
-    assert "icore" not in staged and not prepared and started == ["iP:-"]
-    assert "cube_share" not in out["quality"] and "filler" not in out["bodyfit"]
-
-
-def test_a_core_that_was_not_built_leaves_the_plain_fill(tmp_path, monkeypatch):
-    IR, spec, _staged, started, _p = _case(tmp_path, monkeypatch, {"iP:-": _ok()}, core_ok=False)
-    out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP:-"] and out["quality"]["cube_share"]["filler"] == HX.TETS
+    assert started == [] and out["rc"] != 0 and out["bodyfit"]["spot"]["kind"] == "cubes"
 
 
 # ------------------------------------------------------------------------------------------- gmsh: a real band
@@ -425,13 +405,12 @@ def test_route_ip_closes_its_fill_on_cubes_inside_a_straight_60_mm_pipe(tmp_path
     assert by[HX.JOIN_BAND] == jt and by["wall"] > 0 and by["in"] > 0 and by["out"] > 0
 
 def test_a_sheet_thinner_than_a_cube_keeps_its_cut():
-    """b001_011 (22 Dec): a 1.5 mm sheet in 4.8 mm cubes leaves no cube out of the octree, so the body has no face."""
+    """b001_011 (22 Dec): a 1.5 mm sheet in 4.8 mm cubes leaves no cube on its far side: the ones it runs through say it."""
     m = _grid(20, 20, 20, 0.001)
     centre, edge = HB.cell_boxes(m)
     # the sheet at z = 10.4 mm, 5 to 15 mm across in x and y
     off = np.maximum(np.abs(centre[:, :2] - 0.010) - 0.005, 0.0)
     dist = np.sqrt((off ** 2).sum(axis=1) + (centre[:, 2] - 0.0104) ** 2)
-    ni, nb = m["n_internal"], m["n_boundary"]
-    patches = [{"name": HX.BODY_PATCH, "startFace": ni, "nFaces": 0}, {"name": HX.BOX_PATCH, "startFace": ni, "nFaces": nb}]
-    removed, rec, why, _w = HB.cut_core(m, centre, edge, dist, {"wall_m": 0.0005}, _core(), patches, np.zeros((0, 3, 3)))
+    removed, rec, why, _w = HB.cut_core(m, centre, edge, dist, {"wall_m": 0.0005}, _core(), _patches(m),
+                                        np.zeros((0, 3, 3)))
     assert why == "" and rec["shells"] == 1 and rec["restored_cells"] == 0 and removed[dist < 0.0005].all()

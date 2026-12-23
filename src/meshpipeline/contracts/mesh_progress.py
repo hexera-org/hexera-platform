@@ -263,6 +263,14 @@ def relayed(publish, workspace, n: int, *, of: int | None = None, unit: str = ""
         yield
 
 
+def after_mesh(workspace, step: str) -> str:
+    """The name relayed() is given for what is done with a finished mesh (writing its files, its downloads): its own
+    for each attempt's workspace (generation_N/attempt_N), so a later attempt's lines are never taken for repeats."""
+    from pathlib import Path
+
+    return f"{step}/" + "_".join(Path(str(workspace)).parts[-2:])
+
+
 def stage_op_prefix(workspace, n: int) -> str:
     """The identity a mesh run's stage reports share: the attempt's workspace (generation_N/
     attempt_N) and which mesh run of it this is - so a later attempt's stages are never taken
@@ -273,4 +281,4 @@ def stage_op_prefix(workspace, n: int) -> str:
     return "mesh_stage:" + "/".join(parts) + f":{int(n)}"
 
 
-__all__ = ["StageSink", "Timeline", "beat", "publishing_sink", "relayed", "relaying", "report", "settle", "stage_op_prefix"]
+__all__ = ["StageSink", "Timeline", "after_mesh", "beat", "publishing_sink", "relayed", "relaying", "report", "settle", "stage_op_prefix"]

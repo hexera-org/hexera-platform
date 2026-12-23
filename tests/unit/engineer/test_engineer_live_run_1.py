@@ -1,6 +1,6 @@
 # Responsibility: Verify the fixes from the first live run of the AI mesh engineer on dev (15 Dec): Proceed offered for a
 # change plan after a delivered mesh; no rule estimate, rule verdict or canned stage words on the FEA solid path; the
-# engineer's report kept in its own lines and marked as its own; a checklist miss with rebuilds left is fixed, not
+# engineer's report kept in its own lines and marked as its own; a checklist miss a fix can close is fixed, not
 # delivered; every build comes back with its picture and its grading as a line the checklist can hold; the worst
 # element said from what it touches; the prompt's words for each.
 # Boundaries: no model, no worker, no browser (tests/ui/test_engineer_live_run_1.py has the console's side); gmsh only
@@ -13,6 +13,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 SID = "00000000-0000-0000-0000-000000000001"
 
@@ -30,22 +31,13 @@ def _session(**kw):
     return SimpleNamespace(**{**base, **kw})
 
 
-def _stage(monkeypatch, choice: str) -> None:
-    """What the part check's stage settled: "solid" is Opus's FEA solid, "shell" the kept shell route (the real
-    ownership check, engineer_chat.owns, reads it - nothing patched over it)."""
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: choice)
-
-
 def _brief_of(monkeypatch, session, *, offered: bool):
     from meshpipeline.api.v1 import chat
-    from meshpipeline.application import fea_check, part_matches, plan_cost
+    from meshpipeline.application import fea_check, part_matches
     monkeypatch.setattr(part_matches, "view", lambda s, owner_id="": None)
     monkeypatch.setattr(fea_check, "planned_sizes", lambda sid: {})
-    monkeypatch.setattr(plan_cost, "shell_planned", lambda sid: None)
     # (as the real one: no card once a dispatch cleared the request text)
     monkeypatch.setattr(chat, "build_brief", lambda s, **k: {"purpose": "structural"} if s.request_txt else None)
-    _stage(monkeypatch, "solid")
     # (the part's live card: what offers Proceed since 18 Dec, put up by Opus's turn and started by its button)
     card = {"kind": "plan", "state": "waiting", "can_approve": True} if offered else None
     return asyncio.run(chat._brief(session, "u1", card))
@@ -60,7 +52,7 @@ def test_a_change_plan_on_a_delivered_mesh_offers_proceed(monkeypatch):
 
 
 def test_a_change_plan_offers_proceed_once_the_run_cleared_the_request(monkeypatch):
-    # live run 2: after the first run request_txt is "" and build_brief has no card - Proceed never came back
+    # After the first run request_txt is "" and build_brief has no card - Proceed never came back
     from meshpipeline.api.v1 import chat
     assert _brief_of(monkeypatch, _session(job_id=None), offered=True) == chat.opus_brief()
     assert _brief_of(monkeypatch, _session(job_id=None, request_txt="mesh it"), offered=True) == chat.opus_brief()
@@ -72,12 +64,12 @@ def test_the_history_never_serves_the_old_card_on_the_engineers_session(monkeypa
     from meshpipeline.application import engineer_chat as EC
     card = {"engine": "tetrahedral or shell mesh", "label": "UNIDENTIFIED_PRODUCT", "plan_line": "Plan"}
     gate = {"approval": {"payload": {"x": 1}, "status": ap.DISPATCHED, "card": card, "job_id": "job-1"}}
-    _stage(monkeypatch, "solid")                                       # Opus's FEA solid
     assert EC.owns(_session(intake_gate=gate))
     assert asyncio.run(chat._history_brief(_session(intake_gate=gate), "u1")) is None
-    _stage(monkeypatch, "shell")                                       # the kept shell route
-    assert not EC.owns(_session(intake_gate=gate))
-    assert asyncio.run(chat._history_brief(_session(intake_gate=gate), "u1"))["label"] == "UNIDENTIFIED_PRODUCT"
+    # (a whole thermal model keeps its older card)
+    thermal = {"intake_gate": gate, "purpose": "conjugate_heat_transfer", "geometry_source": kept_part.step_upload()}
+    assert not EC.owns(_session(**thermal))
+    assert asyncio.run(chat._history_brief(_session(**thermal), "u1"))["label"] == "UNIDENTIFIED_PRODUCT"
 
 
 def test_an_answer_with_no_plan_to_build_offers_no_proceed_after_a_run(monkeypatch):
@@ -106,7 +98,7 @@ def test_the_record_holds_a_plan_to_build_until_a_mesh_is_delivered(tmp_path):
 
 
 def test_a_change_set_after_a_run_offers_proceed_without_the_plan_field(tmp_path):
-    # live run 2: five change plans after a run said "Press Proceed to build", the model left `plan` out, no Proceed
+    # Five change plans after a run said "Press Proceed to build", the model left `plan` out, no Proceed
     from meshpipeline.engineer import session as S
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={}, engineer=None, checker=None)
     size = {"id": "c1", "op": "size", "where": {"all": True}, "max": 2.0}
@@ -131,28 +123,17 @@ def test_a_change_set_after_a_run_offers_proceed_without_the_plan_field(tmp_path
 
 def test_the_solid_path_is_known_before_the_plan(monkeypatch):
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     before = _session(intake_gate={}, job_id=None)
     assert EC.solid_path(before) and not EC.applies(before)
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
-    assert not EC.solid_path(before)
+    assert not EC.solid_path(_session(intake_gate={}, job_id=None, purpose="external_cfd"))
 
 
-def test_the_hold_line_on_the_fea_solid_is_only_the_state():
+def test_the_hold_line_on_an_fea_part_is_only_the_state():
     from meshpipeline.application import geometry_hold as gh
     from meshpipeline.application import purpose_map as pm
     reading = pm.PurposeReading(route=pm.ROUTE_FEA)
-    said = [{"role": "user", "content": "Mesh this for a stress analysis, solid elements."}]
-    assert pm.solid_fea(reading, said)
-    line = gh.hold_reply(False, "", reading, solid=True)
-    assert line == f"{gh.DRAWING_MARK} {pm.FEA_SOLID_HOLD}"
-    assert "show on the right" not in line and "by itself" not in line
-    assert "show on the right" not in gh.wait_reply(False, reading, solid=True)
-    # a shell asked for is not the engineer's: its stage keeps its own line
-    shell = [{"role": "user", "content": "a shell mesh of the mid-surface please"}]
-    assert not pm.solid_fea(reading, shell)
-    assert gh.hold_reply(False, "", reading) == f"{gh.DRAWING_MARK} {pm.FEA_HOLD}"
+    line = gh.hold_reply(False, "", reading)
+    assert line == f"{gh.DRAWING_MARK} {pm.FEA_SOLID_HOLD}" == gh.wait_reply(False, reading)
 
 
 def test_the_engine_is_not_put_on_every_plan():
@@ -194,35 +175,31 @@ def _a_result(FR):
 
 
 # --------------------------------------------------------------------------------- 6. the engineer's own judgement
-def _deciding(tmp_path, *, rebuilds=0, stuck=0, measured=1.52):
+def _deciding(tmp_path, *, rebuilds=0, measured=1.52):
     from meshpipeline.engineer import session as S
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={}, engineer=None, checker=None)
     line = {"id": "L1", "says": "twice as coarse overall", "kind": "asked",
             "measure": {"what": "element_size", "where": ["all"]}, "target": 2.0, "tolerance_pct": 10}
     s.t = {"builds": ["b1"], "decisions": [], "best": "b1", "rebuilds": rebuilds, "sendbacks": 0, "lines": [line],
-           "stuck": {"L1": stuck} if stuck else {}, "started": s.clock(),
+           "started": s.clock(),
            "checks": [{"build": "b1", "verdicts": {"L1": False, "Q1": True}, "measured": {"L1": measured},
                        "notes": {"L1": "1.52x coarser, not 2x"}, "broken": [], "summary": "L1 missed"}]}
     s.s["builds"]["b1"] = {"final_check": [], "controls": [], "elements": 5071, "measured": {"L1": measured}}
     return s, S
 
 
-def test_a_missed_line_with_rebuilds_left_is_a_note_opus_weighs(tmp_path):
+def test_a_missed_line_is_a_note_opus_weighs_and_no_count_of_rebuilds_is_told(tmp_path):
     # (integration, 18 Dec: no longer refused - the note says what is off and that delivering now is Opus's call)
     s, S = _deciding(tmp_path)
     got = asyncio.run(s._t_decide({"action": "deliver", "why": "close enough; noted"}, S.TurnOutcome()))
     assert "refused" not in got and got["review"] == "failed" and [r["id"] for r in got["failed"]] == ["L1"]
-    assert "L1" in got["weigh"][0] and f"{s.caps.rebuilds} rebuild(s) left" in got["weigh"][0]
+    assert "L1" in got["weigh"][0] and "rebuild(s) left" not in str(got) and s.caps.rebuilds is None
     assert not s.t.get("rebuild_decided")
 
 
-def test_a_missed_line_goes_out_with_a_note_once_stuck_or_out_of_rebuilds(tmp_path):
-    from meshpipeline.engineer.session import STUCK_STOP
-    s, S = _deciding(tmp_path / "a", stuck=STUCK_STOP)
-    got = asyncio.run(s._t_decide({"action": "deliver"}, S.TurnOutcome()))
-    assert "fixed, not delivered" not in str(got.get("refused", ""))
-    s, S = _deciding(tmp_path / "b")
-    s.t["rebuilds"] = s.caps.rebuilds
+def test_a_missed_line_goes_out_with_a_note_after_many_rebuilds(tmp_path):
+    s, S = _deciding(tmp_path)
+    s.t["rebuilds"] = 40
     got = asyncio.run(s._t_decide({"action": "deliver"}, S.TurnOutcome()))
     assert "fixed, not delivered" not in str(got.get("refused", ""))
 
@@ -265,7 +242,7 @@ def test_the_worst_element_says_what_it_touches(tmp_path):
 def test_the_prompt_asks_for_the_judgement_live_run_1_missed():
     from meshpipeline.engineer import prompts as P
     text = " ".join(P.ENGINEER.split())
-    assert "A MISSED LINE WITH REBUILDS LEFT IS WORTH FIXING" in text                   # (a)
+    assert "A MISSED LINE IS WORTH FIXING WHILE A FIX CAN CLOSE IT" in text             # (a)
     # what the code does (session._t_deliver): one review send-back, then the next deliver goes out, never refused
     assert "comes back to you ONCE" in text and "Code never refuses a delivery" in text
     assert "refuses to deliver" not in text
@@ -309,11 +286,11 @@ def test_the_mesh_volume_is_measured_against_the_cads_and_a_line_can_hold_it(tmp
     blocks = [{"kind": "tetrahedra", "v": 1, "conn": np.array([[0, 1, 2, 3], [1, 2, 3, 4]])}]
     vol = GF.mesh_volume(X, blocks)
     assert vol["mesh_mm3"] == pytest.approx(36.0 + 72.0) and vol["by_part_mm3"] == {"P1": vol["mesh_mm3"]}
-    assert GF.mesh_volume(X, [{**blocks[0], "kind": "hexahedra"}]) is None
+    assert GF.mesh_volume(X, [{**blocks[0], "volume": None}]) is None          # (a kind whose volume was not read)
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={}, engineer=None, checker=None)
     s._ensure_scene = lambda: SimpleNamespace(facts={"parts": [{"id": "P1", "volume_mm3": 96.4}]})
     facts = {"volume": dict(vol)}
-    s._volume_vs_cad(facts)
+    s._shape_vs_cad(SimpleNamespace(facts=facts, path=tmp_path / "facts.json"))
     assert facts["volume"]["cad_mm3"] == 96.4 and facts["volume"]["off_pct"] == 12.03
     line = {"id": "N2", "says": "the mesh follows the part", "kind": "needed", "measure": {"what": "volume_off"},
             "at_most": 2}
@@ -339,10 +316,11 @@ def test_the_engineers_delivery_is_judged_and_said_as_a_solid(tmp_path):
     assert "fluid volume" in fluid and "one cell away" in fluid
 
 
-def test_the_prompt_asks_for_the_parts_shape_line():
+def test_the_prompt_says_how_the_parts_shape_is_held():
     from meshpipeline.engineer import prompts as P
     text = " ".join(P.ENGINEER.split())
-    assert "measure volume_off" in text and "thin blade" in text and "volume.off_pct" in text
+    assert "volume.off_pct" in text and "shape_faults" in text and "thin blade" in text
+    assert "The part's SHAPE needs no line of yours" in text and "never call the mesh sound over one that is left" in text
 
 
 # --------------------------------------------- B. a picture can be attached after a run, and during the engineer's run
@@ -358,18 +336,16 @@ def _png() -> bytes:
 def _attach(monkeypatch, *, job_id, status=None, engineer=False):
     import contextlib
 
-    from tests.unit.agents.intake import kept_part
-
     from meshpipeline.application import chat_attachments as ca
     from meshpipeline.application import engineer_chat as EC
     monkeypatch.setattr(ca, "_put", lambda *a, **k: None)
     monkeypatch.setattr(ca, "_drop", lambda *a, **k: None)
-    # the session with its upload; the one check chat_attachments reads (EC.owns) decides it for real: an FEA solid is
-    # Opus's, the same bracket Opus said it does not mesh (a shell, set_route opus_meshes false) is a kept route's
+    # the session with its upload; the one check chat_attachments reads (EC.owns) decides it for real: a CAD part is
+    # Opus's, a whole thermal model a kept route's
     said = [{"role": "user", "content": "mesh this bracket for stress"}]
-    session = (kept_part.session(sid=SID, job_id=job_id, attachments={}, purpose="structural", dimensionality="3D",
-                                 messages=said) if engineer
-               else kept_part.session(sid=SID, job_id=job_id, attachments={}, messages=kept_part.opus_off(said)))
+    session = (kept_part.opus_session(sid=SID, job_id=job_id, attachments={}, purpose="structural", dimensionality="3D",
+                                      messages=said) if engineer
+               else kept_part.session(sid=SID, job_id=job_id, attachments={}, messages=said))
     if engineer:
         assert EC.owns(session)
     else:
@@ -413,7 +389,7 @@ def test_another_routes_running_job_still_cannot_take_a_file(monkeypatch):
 
 
 def test_the_run_box_hears_each_step_and_why_a_mesh_is_built_again(tmp_path):
-    # live run 2: a propeller showed "Still designing the mesh" for 26 of its 29 minutes
+    # A propeller showed "Still designing the mesh" for 26 of its 29 minutes
     from meshpipeline.engineer import session as S
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={}, engineer=None, checker=None)
     heard: list[str] = []

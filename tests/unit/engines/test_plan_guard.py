@@ -191,20 +191,23 @@ def _external(tmp_path, **strategy) -> dict:
         cell_budget=LIMIT, wall_area=50.0)
 
 
-def test_the_planned_cells_cost_the_wall_at_its_octree_level_and_every_refinement(tmp_path):
+def test_the_planned_cells_cost_the_wall_at_the_size_set_and_every_refinement(tmp_path):
     level = _external(tmp_path / "m", max_cell_factor=40)["max_cell_size"] / 8.0
     on = _external(tmp_path / "a", max_cell_factor=40, wall_cell=level * 1.001, n_layers=3)
     under = _external(tmp_path / "b", max_cell_factor=40, wall_cell=level * 0.999, n_layers=3)
     assert R.planned_cells_of(on) and R.planned_cells_of(under)
-    # asked a hair finer than a level, cfMesh makes the next level: 4 x the wall's cells
-    bg = on["est_background_cells"]
-    assert under["est_background_cells"] == bg
-    assert under["planned_cells"] - bg == pytest.approx(4.0 * (on["planned_cells"] - bg), rel=0.01)
+    # a hair finer costs a hair more, never the next level's four times: the background moves to the size set
+    assert under["planned_cells"] == pytest.approx(on["planned_cells"], rel=0.02)
     box = {"name": "b", "type": "box", "cellSize": level * 1.001, "centre": [0, 0, 0],
            "lengthX": 1.0, "lengthY": 0.2, "lengthZ": 0.2}
     boxed = _external(tmp_path / "c", max_cell_factor=40, wall_cell=level * 1.001, n_layers=3,
                       features=[box])
-    assert boxed["planned_cells"] - on["planned_cells"] == pytest.approx(0.04 / level ** 3, abs=2)
+    # the box at its size, then three cells of twice the size round it, then three of four times (the background is eight)
+    # - every one of them on the wall's own size, which the background is laid out for
+    cell = box["cellSize"]
+    twice, four = 2 * 3 * 2 * cell, 2 * 3 * (2 + 4) * cell
+    steps = ((1.0 + twice) * (0.2 + twice) ** 2 / (2 * cell) ** 3 + (1.0 + four) * (0.2 + four) ** 2 / (4 * cell) ** 3)
+    assert boxed["planned_cells"] - on["planned_cells"] == pytest.approx(0.04 / cell ** 3 + steps, abs=2)
 
 
 def test_the_cfmesh_spec_reads_its_planned_cells():

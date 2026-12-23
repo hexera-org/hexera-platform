@@ -1,7 +1,7 @@
 # Responsibility: Verify faces lying on each other never read as a thin plate.
 # Boundaries: cad/thin_features.real_thickness on synthetic surfaces (engines/thin_body, engines/cad_fidelity and the
 # reviewer's CAD views read it); their own use of it is tested beside them.
-"""Job 470c3eb9 (shell-and-tube exchanger, shell side): the staged wall carries zero-thickness
+"""A job (shell-and-tube exchanger, shell side): the staged wall carries zero-thickness
 sheets - baffle and end faces lying on each other, a baffle rim touching the shell - and the
 thin-feature probe read them as plates "0.0 mm across". A reading inside the faces' own
 tessellation error is a contact, not a plate."""

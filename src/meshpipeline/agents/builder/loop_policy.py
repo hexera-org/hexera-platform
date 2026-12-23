@@ -57,7 +57,7 @@ SAME_CAUSE_RUNS_MAX = BUILDER_NO_PROGRESS_THRESHOLD
 EMPTY_SUBMITS_MAX = 2
 #: run_mesh result keys that name WHY a run made no mesh, in the order they are read (the first present is the cause)
 _RUN_CAUSES = ("oversize", "untangle_not_converging", "patch_contract_mismatch",
-               "out_of_memory", "stalled", "timed_out", "budget_tripped")
+               "out_of_memory", "stalled", "timed_out")
 
 
 #: each cause in the user's words (never a tool's or a setting's name)
@@ -68,7 +68,6 @@ _CAUSE_WORDS = {
     "out_of_memory": "each time it ran out of memory",
     "stalled": "each time it stopped making progress",
     "timed_out": "each time it ran out of time",
-    "budget_tripped": "each time a step ran out of its time",
     "failed": "each time it made no usable mesh",
 }
 

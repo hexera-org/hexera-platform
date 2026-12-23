@@ -13,9 +13,7 @@ from meshpipeline.adapters.model_inference.routes import missing_provider_creden
 from meshpipeline.agents.builder.settings import (
     BUILDER_LOOP_TIMEOUT,
     BUILDER_MAX_ROUNDS,
-    BUILDER_MAX_TOTAL_ATTEMPTS,
     BUILDER_RETRY_MAX_ROUNDS,
-    MAX_BUILDER_RETRIES,
 )
 from meshpipeline.agents.reviewer.settings import REVIEWER_MAX_ROUNDS
 from meshpipeline.settings.env import ConfigurationError
@@ -203,14 +201,11 @@ def validate() -> None:
         "Config resolved: ENV=%s auth=%s cors=%s "
         "BUILDER_MAX_ROUNDS=%d BUILDER_RETRY_MAX_ROUNDS=%d "
         "BUILDER_LOOP_TIMEOUT=%ds OPENFOAM_COMMAND_TIMEOUT=%ds "
-        "MAX_BUILDER_RETRIES=%d (%d regular attempts; %d at most with LAD-cfd-2's rung after a switch or the "
-        "job's one MESH-2 repair re-mesh) "
         "DEEPINFRA_CALL_TIMEOUT=%ds DEEPINFRA_READ_TIMEOUT=%ds "
         "SOLVABILITY_GATE_ENABLED=%s DATA_COLLECTION_ENABLED=%s",
         ENV, "enforced" if MESH_API_KEY else "DISABLED",
         "wildcard" if CORS_ORIGINS == ["*"] else ",".join(CORS_ORIGINS),
         BUILDER_MAX_ROUNDS, BUILDER_RETRY_MAX_ROUNDS, BUILDER_LOOP_TIMEOUT, OPENFOAM_COMMAND_TIMEOUT,
-        MAX_BUILDER_RETRIES, MAX_BUILDER_RETRIES + 1, BUILDER_MAX_TOTAL_ATTEMPTS,
         DEEPINFRA_CALL_TIMEOUT, int(DEEPINFRA_READ_TIMEOUT),
         SOLVABILITY_GATE_ENABLED, _policy.MODES.data_collection_enabled)
 
@@ -234,7 +229,6 @@ def summary() -> str:
         f"  Workspace base    : {WORKSPACE_BASE}",
         f"  Jobs dir          : {JOBS_DIR}",
         f"  Corpus dir : {rtmod.CORPUS_DIR}",
-        f"  Max retries       : {MAX_BUILDER_RETRIES}",
         f"  Reviewer max rounds: {REVIEWER_MAX_ROUNDS}",
         f"  OpenFOAM bashrc   : {OPENFOAM_BASHRC}",
         "============================",

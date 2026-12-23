@@ -47,14 +47,12 @@ def test_lay_tmp1_the_full_stack_is_said_against_the_count_asked():
     full = PL.build(V, T, first=0.05, growth=1.2, n=4)
     short = PL.build(V, T, first=0.05, growth=1.2, n=4, asked=6)
     r, s = full.record, short.record
-    # the count asked is built: one share, the same both ways
+    # the count asked is built
     assert r["stack_layers_asked"] == r["stack_layers_built"] == 4
-    assert r["wall_full_stack_share"] == r["wall_full_built_share"] > 0.5
-    # four built of six asked: no full stack against the asked count; the share with every built layer said apart
+    assert r["layers_said"]["full_share"] > 0.5
+    # four built of six asked: no wall has every layer asked, and how many it has is said
     assert (s["stack_layers_asked"], s["stack_layers_built"]) == (6, 4)
-    assert s["wall_full_stack_share"] == 0.0
-    assert s["wall_full_built_share"] == r["wall_full_built_share"]
-    assert s["full_stack_rule"] == PL.RULE_FULL_ASKED
+    assert s["layers_said"]["full_share"] == 0.0 and s["layers_said"]["median_built"] == 4
     # an asked count under the built one never lowers it
     assert PL.build(V, T, first=0.05, growth=1.2, n=4, asked=2).record["stack_layers_asked"] == 4
 

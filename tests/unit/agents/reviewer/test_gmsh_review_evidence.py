@@ -1,5 +1,5 @@
 # Responsibility: Prove a gmsh-shaped manifest + review context yields an ELIGIBLE submission
-# path - the contract job 63ff3d42 (internal fluid domain, gmsh) died without: the review must
+# path - the contract a job (internal fluid domain, gmsh) died without: the review must
 # be completable with exactly the evidence the gmsh session serves (iso opening + group
 # isolation + measured metrics), and still refuse when the group obligations go uninspected.
 from __future__ import annotations
@@ -10,6 +10,7 @@ import re
 
 import pytest
 from tests.execution_publisher_double import RecordingExecutionPublisher
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.deterministic_evidence import collect_deterministic_evidence
@@ -49,7 +50,7 @@ _TARGETS = tuple(
                      required=False)
     for tid in ("group:2:1", "group:2:2", "group:2:3", "group:3:1"))
 
-_PURPOSE = "internal_cfd"
+_PURPOSE = "conjugate_heat_transfer"
 
 
 def _plan():
@@ -234,7 +235,7 @@ def _drive(reviewer, monkeypatch, tmp_path):
         # the older reviewer judges only a kept route's run - a 2D flow, read as kept by the real gate (never a forged
         # owner): on Opus's run (a typed gmsh 3D flow too) a mesh Opus did not build is recorded as not reviewed
         # (tests/unit/pipeline/test_older_routes_pipeline_runtime)
-        "dimensionality": "2D",
+        "dimensionality": "2D", **KEPT_UPLOAD,
     }
     from meshpipeline.pipeline import opus_run
     assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
@@ -272,8 +273,8 @@ def test_gmsh_review_context_promises_no_interior_slices(tmp_path):
         step_basename="carve.step", patch_names=list(_MANIFEST["patches"]),
         patch_colour_legend="", mesh_units="m", request="r", review_brief="b",
         job_id="t", engine="gmsh", purpose=_PURPOSE)
-    # no named slice regions are handed to the reviewer (the block that sent job
-    # 63ff3d42 to a tool refused on every call)
+    # no named slice regions are handed to the reviewer (the block that sent a
+    # job to a tool refused on every call)
     assert "INTERNAL SLICES" not in context
     assert "inspect_region" not in context
     # the composed rubric's "evidence to weigh" lines no longer name the refused tool

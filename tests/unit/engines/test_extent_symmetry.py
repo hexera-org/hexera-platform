@@ -18,7 +18,7 @@ from meshpipeline.engines.snappy import snappy_runner as R
 
 # The NASA CRM high-lift half model as the pipeline staged it (crm_highlift_takeoff.step, inches,
 # to metres): the fuselage is cut on y = 0 - tessellation leaves it 0.65 micrometres below - and
-# the wing reaches +y. Job 011e1fe0 asked 5 / 10 / 5 / 5 reference lengths of 64.593 m, flow +x.
+# the wing reaches +y. A job asked 5 / 10 / 5 / 5 reference lengths of 64.593 m, flow +x.
 CRM = {"bbox_min": [2.3495, -6.488056e-07, 0.4617192],
        "bbox_max": [66.69876, 29.46196, 18.50279],
        "extent": [64.34926, 29.46196, 18.04107], "L": 64.34926, "diag": 73.03639,
@@ -131,7 +131,7 @@ class TestAHalfModelOnItsSymmetryPlane:
                   "flow_axis": "+x", "body_min": CRM["bbox_min"], "body_max": CRM["bbox_max"],
                   "domain_min": dmin, "domain_max": dmax, "grounded": False}
         assert check_domain(**common, symmetry_faces=R.symmetry_box_faces(sym)) is None
-        # without the plane it is the refusal job 011e1fe0 got on both attempts
+        # without the plane it is the refusal a job got on both attempts
         before = check_domain(**common)
         assert before is not None and before.cause == FailureCause.DOMAIN_EXTENT
         assert before.facts["misses"][0]["direction"] == "lateral"

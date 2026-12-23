@@ -1,5 +1,5 @@
 # Responsibility: Run OpenFOAM commands for Netgen with a bounded, secret-scrubbed environment.
-# Boundaries: every command is time-bounded, and parse-time code directives are refused before any mesher starts.
+# Boundaries: checkMesh is stopped on no sign of life, never at a time, and parse-time code directives are refused before any mesher starts.
 # ENGINE-LOCAL copy of engines/cfmesh/foam_exec.py (each OpenFOAM-family bundle owns its stack; divergence allowed).
 # Netgen hands over a finished polyMesh (gmshToFoam), so the delivery, quality and solvability machinery is cfMesh's;
 # comments that tell cfMesh's history are kept as they were.
@@ -8,10 +8,13 @@ from __future__ import annotations
 import json
 import logging
 import re
+import subprocess
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.engines.checkmesh_validity import fatal_defects
+from meshpipeline.contracts.native_time import STALL_WINDOW_S
+from meshpipeline.engines import check_stops
+from meshpipeline.engines.checkmesh_validity import CheckUnfinished, fatal_defects, read_whole, stopped_words
 from meshpipeline.sandbox.safe_exec import run_guarded
 
 logger = logging.getLogger(__name__)
@@ -70,9 +73,25 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
                 "skew_faces": 0, "skew_fraction": 0.0}
     _reg = f" -region {region}" if region else ""
     cmd = f"source {bashrc} >/dev/null 2>&1 && checkMesh -constant{_reg}"
-    proc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
-                       capture_output=True, text=True, timeout=900)
-    out = proc.stdout + proc.stderr
+    from meshpipeline.engines.binary_twin import binary_twin
+    log = ws / f"log.checkMesh{region and '.' + region}"
+    log.unlink(missing_ok=True)
+    try:
+        # (it runs while it gives a sign of life: a clock of ours would throw the check of a big mesh away)
+        with binary_twin(ws, bashrc=bashrc, region=region) as case:
+            proc = run_guarded(["bash", "-lc", cmd], cwd=str(case), env=_foam_env(),
+                               capture_output=True, text=True, stall_s=STALL_WINDOW_S)
+        log.write_text((proc.stdout or "") + (proc.stderr or ""), encoding="utf-8")
+        out = read_whole(proc)
+    except (CheckUnfinished, subprocess.TimeoutExpired, OSError) as exc:
+        # THE MESH STANDS AND ITS CHECK IS WHAT FAILED: said as that, with how it ended, never as a mesh without fault
+        if isinstance(exc, subprocess.TimeoutExpired):
+            log.write_text(str(exc.output or ""), encoding="utf-8")
+            words = stopped_words(exc)
+        else:
+            words = str(exc) if isinstance(exc, CheckUnfinished) else f"checkMesh could not be started: {exc}"
+        logger.warning("check_mesh: %s", words)
+        return check_stops.unfinished(words)
     q: dict = {"mesh_ok": "Mesh OK" in out}
     for k, pat in _CM.items():
         m = pat.search(out)
@@ -85,14 +104,9 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
     # is fully solvable; this fraction - not the single worst value - is the honest quality signal.
     q.setdefault("skew_faces", 0)
     q["skew_fraction"] = (q["skew_faces"] / q["faces"]) if q.get("faces") else 0.0
-    if not region and q["fatal"]:
-        # WHERE, not only that it is (the spot Opus fixes): evidence, never a verdict
-        try:
-            from meshpipeline.engines.fatal_places import fatal_points
-            if pts := fatal_points(ws, bashrc=bashrc):
-                q["fatal_points"] = pts
-        except Exception:  # noqa: BLE001
-            logger.warning("check_mesh: the invalid cells could not be located", exc_info=True)
+    if not region:
+        # every check it failed with its places (the spots Opus fixes): evidence, never a verdict
+        check_stops.tell(q, ws, out, bashrc=bashrc)
     mr = re.search(r"Number of regions:\s*(\d+)", out)
     if mr:
         # Region count is INFORMATION, not a hard gate. A disconnected region is a defect
@@ -111,20 +125,3 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
         except Exception:
             pass
     return q
-
-
-def export_volume_vtk(workspace, *, bashrc: str = _DEFAULT_BASHRC, timeout: int = 300) -> str | None:
-    ws = Path(workspace)
-    reason = scan_case_dicts(ws)
-    if reason:
-        logger.warning("export_volume_vtk: %s", reason)
-        return None
-    cmd = f"source {bashrc} >/dev/null 2>&1 && foamToVTK -constant -noFaceZones"
-    try:
-        run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
-                    capture_output=True, text=True, timeout=timeout)
-    except Exception:
-        logger.exception("export_volume_vtk: foamToVTK failed")
-        return None
-    hits = sorted(ws.glob("VTK/**/internal.vtu"))
-    return str(hits[0].relative_to(ws)) if hits else None

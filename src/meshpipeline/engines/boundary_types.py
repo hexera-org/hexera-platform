@@ -52,6 +52,9 @@ def roles_of(workspace, engine: str, names, intake_patches, *, internal: bool) -
         case = None
     planned = {n: r for n, r in case.patches.items() if r in ALL_ROLES} if case and case.kind == "roles" else {}
     types = boundary_foam_types(workspace)
+    if types:
+        # a surface file lying in the case is no patch: one is what the mesh has, or what the card names (boundary_of)
+        names = [n for n in names if n in types]
     of_type = {t: r for r, t in ROLE_REQUIRED_FOAM_TYPE.items()}
 
     def own(i: int, name: str) -> str:

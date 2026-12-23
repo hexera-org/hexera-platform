@@ -42,7 +42,7 @@ class SamplingSpec:
     #: anthropic protocol reads it (output_config.effort); "" = the protocol's own choice.
     effort: str = ""
     #: how long a provider with a prompt cache keeps this role's prefix ("1h"; "" = the provider's own, 5 minutes on
-    #: anthropic). The mesh engineer's user reads a mesh for minutes between replies (live run 3, 15 Dec: a reply after
+    #: anthropic). The mesh engineer's user reads a mesh for minutes between replies (a reply after
     #: 640 s read nothing back and wrote 120,661 tokens again); only the anthropic protocol reads it.
     cache_ttl: str = ""
     #: max_tokens is a HARD ceiling the caller has reserved spend against (the repair proposer), so
@@ -95,7 +95,7 @@ def spec_for(role: str) -> SamplingSpec:
                             temperature=provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                             thinking_off=True, effort=provcfg.SEARCH_SUMMARIZER_EFFORT)
     if role == "shell_fixer":
-        # AILOOP-11: the shell AI fix loop asks what the visual reviewer asks (pictures, one tool call), so it
+        # AILOOP-11: a sheet's run asks at a stop what the visual reviewer asks (pictures, one tool call), so it
         # samples as the reviewer does; how hard Claude thinks is its own
         return SamplingSpec(max_tokens=rcfg.REVIEWER_MAX_TOKENS,
                             temperature=rcfg.REVIEWER_TEMPERATURE,

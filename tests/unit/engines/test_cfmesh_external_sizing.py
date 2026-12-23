@@ -31,18 +31,24 @@ def test_more_layers_or_less_budget_coarsen_the_wall():
     assert R.external_wall_cell(10.0, 1_000_000, 2, 10.0) > base
 
 
-def test_the_render_lets_an_external_wall_sit_eight_halvings_below_the_background(tmp_path):
-    out = R.render_cfmesh_case(tmp_path, surface_file="geom.fms", wall_patch="body",
-                               patches=[{"name": "body", "type": "wall"}], body_bbox=None, L=1.0,
-                               domain_min=[0, 0, 0], domain_max=[14, 11, 11],
-                               strategy={"wall_cell": 0.004}, cell_budget=2_000_000,
-                               max_halvings=R.EXTERNAL_MAX_HALVINGS)
-    assert out["wall_cell_size"] == pytest.approx(max(0.004, out["max_cell_size"] / 256))
-    old = R.render_cfmesh_case(tmp_path, surface_file="geom.fms", wall_patch="body",
-                               patches=[{"name": "body", "type": "wall"}], body_bbox=None, L=1.0,
-                               domain_min=[0, 0, 0], domain_max=[14, 11, 11],
-                               strategy={"wall_cell": 0.004}, cell_budget=2_000_000)
-    assert old["wall_cell_size"] == pytest.approx(old["max_cell_size"] / 16)
+def _box(tmp_path, wall: float, **kw) -> dict:
+    return R.render_cfmesh_case(tmp_path, surface_file="geom.fms", wall_patch="body", patches=[{"name": "body", "type": "wall"}],
+                                body_bbox=None, L=1.0, domain_min=[0, 0, 0], domain_max=[14, 11, 11], strategy={"wall_cell": wall},
+                                cell_budget=2_000_000, **kw)
+
+
+@pytest.mark.parametrize("wall", [0.0007, 0.0031, 0.004, 0.0055, 0.031, 0.09, 0.4])
+def test_a_wall_size_that_was_set_is_the_one_cfmesh_halves_down_to(tmp_path, wall):
+    # (lab, 22 Dec: 3.1 mm set outside a bar was built as 1.9 mm, the next halving of the background)
+    out = _box(tmp_path, wall)
+    assert out["wall_cell_size"] == pytest.approx(wall, rel=0.002)
+    assert R.octree_cell(out["max_cell_size"], out["wall_cell_size"]) == pytest.approx(wall, rel=0.002)
+
+
+def test_a_wall_the_rule_sized_sits_no_deeper_than_the_halvings_allowed(tmp_path):
+    for deep in (4, R.EXTERNAL_MAX_HALVINGS):
+        out = _box(tmp_path, 0.0004, max_halvings=deep, snap_wall=True)
+        assert out["wall_cell_size"] == pytest.approx(out["max_cell_size"] / 2 ** deep, rel=0.002)
 
 
 def test_the_wall_cell_snaps_down_the_octree_to_the_level_at_or_above_it():

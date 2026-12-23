@@ -2,6 +2,7 @@
 # Boundaries: the HTTP identity boundary; what each route then does for its rightful owner is elsewhere.
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import os
@@ -352,31 +353,22 @@ async def test_metrics_exposes_no_identity_or_credential(api, alphas_session):
 
 # the chat dispatch path, for an owner who really has an organisation
 
-#: The approved configuration a seeded snapshot carries. The intake conversation that would
-#: normally produce one needs a model provider this tier does not run, so the gate is seeded with
-#: exactly the shape `agents/intake/approval` writes - see test_intake_approval_postgres.py.
-_APPROVED_PATCHES = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"},
-                     {"name": "wall", "type": "wall"}]
-_APPROVED_PAYLOAD = {"domain": "duct", "request_txt": "r" * 120, "review_brief_txt": "b" * 90,
-                     "dimensionality": "3D", "purpose": "internal_cfd",
-                     "input_kind": "fluid-domain", "mesh_engine": "gmsh",
-                     "mesh_fidelity": "standard", "engine_source": "user_direct",
-                     "engine_params": {"element_order": "2"}, "patches": _APPROVED_PATCHES}
-
-
 async def _approvable_session(base, db, owner: str, organization_id) -> uuid.UUID:
-    """Upload real geometry for `owner`, then seed the confirmed unit and the live approval."""
+    """Upload real geometry for `owner`, then seed what the chat with Opus would leave (it needs a model provider this
+    tier does not run): the confirmed unit and the plan on the part's card, written the one way every plan is
+    (application/card_rule.put_up), waiting for its Proceed."""
     import httpx
 
-    import meshpipeline.agents.intake.admission_token as at
-    import meshpipeline.agents.intake.approval as ap
-    import meshpipeline.agents.intake.engine_selection as es
+    from meshpipeline.application import card_form, card_part, card_rule, engineer_part, plan_record
     from meshpipeline.contracts.geometry_units import LengthUnit, ResolutionBasis
+    from meshpipeline.contracts.object_storage import get_object_store
     from meshpipeline.persistence.repositories.geometry_interpretation_repository import (
         GeometryInterpretationRepository,
     )
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    from meshpipeline.runtime.composition import install_adapters
 
+    install_adapters()                       # (the card and the part's record are written from this process too)
     r = httpx.post(f"{base}/api/v1/upload/step-file", headers=_headers(owner),
                    files={"file": ("part.step", _BODY, "application/octet-stream")},
                    timeout=60.0)
@@ -397,26 +389,28 @@ async def _approvable_session(base, db, owner: str, organization_id) -> uuid.UUI
     await sessions.bind_geometry_interpretation(db, session_id,
                                                 uuid.UUID(recorded.interpretation_id))
 
-    user_msgs = len([m for m in (row.messages or []) if m.get("role") == "user"])
-    selection = es.select_from_structured_input("gmsh", session_id=str(session_id),
-                                                owner_id=owner, revision="r1")
-    canonical = at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "3D",
-                                     _APPROVED_PATCHES, {"element_order": "2"})
-    intent = at.approved_intent_canonical(
-        engine="gmsh", purpose="internal_cfd", input_kind="fluid-domain", dimensionality="3D",
-        patches=_APPROVED_PATCHES, engine_params={"element_order": "2"},
-        requested_mesh_fidelity="standard", request_txt=_APPROVED_PAYLOAD["request_txt"])
-    snapshot = ap.create(
-        owner_id=owner, session_id=str(session_id), selection_id=selection["id"], token_id="tok",
-        canonical=canonical, fingerprint=at.fingerprint(canonical), intent_canonical=intent,
-        intent_fingerprint=at.fingerprint(intent), payload=_APPROVED_PAYLOAD,
-        summary="", proposal_revision="r1",
-        proposal_msg_count=user_msgs)
-    await sessions.set_intake_gate(db, session_id,
-                                   {"selection": selection, "admission": None,
-                                    "approval": snapshot})
     await db.commit()
+    # (the worker's read of the part, ended - no worker runs here - and then the plan Opus writes from it)
+    await asyncio.to_thread(engineer_part._put_marker, get_object_store(), str(session_id),
+                            {"sha": row.geometry_source.sha256, "state": "done", "since": time.time()})
+    assert await asyncio.to_thread(plan_record.set_analysis, session_id, plan_record.FEA)
+    await asyncio.to_thread(card_rule.put_up, str(session_id), "plan", None, card_rule.title("plan"),
+                            rows=[["Plan", "A solid mesh for a stress run"]], what="seeded plan",
+                            form=card_form.plan_form({"engine": "gmsh", "controls": []}, purpose="fea"),
+                            part=await asyncio.to_thread(card_part.part_of, str(session_id)))
     return session_id
+
+
+async def _press_proceed(base, owner: str, session_id):
+    """The part's card read and its Proceed pressed, through the real routes: the one way a run starts (18 Dec -
+    typed words start nothing)."""
+    async with await _client(base) as c:
+        shown = await c.get(f"/api/v1/chat/card/{session_id}", headers=_headers(owner))
+        assert shown.status_code == 200, shown.text
+        card = shown.json()["card"]
+        assert card and card["can_approve"], shown.text
+        return await c.post(f"/api/v1/chat/card/{session_id}/approve", headers=_headers(owner),
+                            json={"id": card["id"], "revision": card["revision"], "noted": True})
 
 
 async def _approved_job(db, owner: str):
@@ -433,8 +427,7 @@ async def _approved_job(db, owner: str):
     return found.scalar_one_or_none()
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
-async def test_a_job_approved_in_chat_is_readable_by_the_owner_who_approved_it(api, db):
+async def test_a_job_approved_on_the_card_is_readable_by_the_owner_who_approved_it(api, db):
     # THE PRIMARY PRODUCT FLOW, for the only identity that can catch this: a provisioned owner.
     # Every other approval test in the tree signs in as a self-asserted header name with no
     # `users` row, whose organisation resolves to "" - so the job is stamped owner_id-only AND
@@ -447,10 +440,7 @@ async def test_a_job_approved_in_chat_is_readable_by_the_owner_who_approved_it(a
     owner, org_id = await _provisioned_owner(db, org_name="chat-approval")
     session_id = await _approvable_session(base, db, owner, org_id)
 
-    async with await _client(base) as c:
-        approved = await c.post("/api/v1/chat/message", headers=_headers(owner),
-                                json={"session_id": str(session_id),
-                                      "content": "yes, proceed"})
+    approved = await _press_proceed(base, owner, session_id)
 
     # The LAUNCH needs a broker this tier does not run, so the run does not start here and that
     # outcome is deliberately not asserted on: the job row is created and COMMITTED before any
@@ -459,7 +449,7 @@ async def test_a_job_approved_in_chat_is_readable_by_the_owner_who_approved_it(a
     # longer points at that job - the row is found by its owner instead.
     job = await _approved_job(db, owner)
     assert job is not None, (
-        f"the chat approval created no job at all: {approved.status_code} {approved.text}")
+        f"the press created no job at all: {approved.status_code} {approved.text}")
 
     async with await _client(base) as c:
         status = await c.get(f"/api/v1/simulation/{job.id}", headers=_headers(owner))
@@ -469,8 +459,7 @@ async def test_a_job_approved_in_chat_is_readable_by_the_owner_who_approved_it(a
         "the org-scoped read matches nothing")
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
-async def test_an_organisation_out_of_credits_is_refused_in_chat_and_no_job_is_created(api, db):
+async def test_an_organisation_out_of_credits_is_refused_at_the_press_and_no_job_is_created(api, db):
     # THE CREDIT GATE, through the real route, the real principal resolution and a real ledger:
     # a signup grant is a budget, and an organisation with no paid plan and nothing left is told
     # so in the conversation rather than handed a run it cannot pay for.
@@ -480,9 +469,7 @@ async def test_an_organisation_out_of_credits_is_refused_in_chat_and_no_job_is_c
     owner, org_id = await _provisioned_owner(db, org_name="out-of-credits", credits=0)
     session_id = await _approvable_session(base, db, owner, org_id)
 
-    async with await _client(base) as c:
-        refused = await c.post("/api/v1/chat/message", headers=_headers(owner),
-                               json={"session_id": str(session_id), "content": "yes, proceed"})
+    refused = await _press_proceed(base, owner, session_id)
 
     assert "out of credits" in refused.text, (refused.status_code, refused.text)
     db.expire_all()
@@ -490,8 +477,7 @@ async def test_an_organisation_out_of_credits_is_refused_in_chat_and_no_job_is_c
     assert linked.job_id is None, "an organisation with no credits was handed a run anyway"
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
-async def test_a_job_approved_in_chat_carries_its_organisation(api, db):
+async def test_a_job_approved_on_the_card_carries_its_organisation(api, db):
     # The same defect stated as the column it lives in, so a regression names its own cause
     # rather than only its symptom. An unstamped row is also what would block 0005's NOT NULL.
 
@@ -499,9 +485,7 @@ async def test_a_job_approved_in_chat_carries_its_organisation(api, db):
     owner, org_id = await _provisioned_owner(db, org_name="chat-approval-stamp")
     session_id = await _approvable_session(base, db, owner, org_id)
 
-    async with await _client(base) as c:
-        await c.post("/api/v1/chat/message", headers=_headers(owner),
-                     json={"session_id": str(session_id), "content": "yes, proceed"})
+    await _press_proceed(base, owner, session_id)
 
     # (found by its owner, not through the session: a run that did not start - no broker in this
     # tier - frees the session for another Proceed, see the test above)

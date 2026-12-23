@@ -59,7 +59,7 @@ def _open(live, sid: str) -> None:
       window.__stages['__S__'] = await openGeometryStage('__S__', CHECK,
         async (body) => { window.__confirmed['__S__'] = body; return {message: 'ok'}; },
         {anchorEl: document.getElementById('stage'), fallback: () => {}});
-    })()""".replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps(_check(None)))
+    })()""".replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps(_check()))
                   .replace("__FACE__", json.dumps(_face())).replace("__S__", sid), timeout=60)
     live.wait_for(f"window._vdbg && window._vdbg['gstage:{sid}']", timeout=90, what="the stage to initialise")
 
@@ -100,8 +100,10 @@ def test_a_click_on_the_settled_part_picks_the_face(live):
     live.wait_for("window._vdbg.facepick.lit() === 1", timeout=10, what="the face to be lit")
     s = _state(live)
     assert s["asked"] == 1 and s["chat"] == ["Face 12 · round Ø15 mm"] and s["shown"] == ["Face 12 · round Ø15 mm"]
-    assert s["picked"] == ["Face_12"] and s["faces"] == [{"id": "Face_12", "label": "Face 12 · round Ø15 mm"}]
-    body = live.evaluate("window.__asked[0]")
+    face, body = s["faces"][0], live.evaluate("window.__asked[0]")
+    assert s["picked"] == ["Face_12"] and {k: face[k] for k in ("id", "label")} == {"id": "Face_12", "label": "Face 12 · round Ø15 mm"}
+    # where on it the click was goes with it, and how wide the view was there
+    assert len(s["faces"]) == 1 and face["point_m"] == body["point_m"] and face["view_m"] > 0
     assert all(abs(a - b) < 0.002 for a, b in zip(body["point_m"], SPOT)), body
     assert len(body["normal"]) == 3 and sum(n * n for n in body["normal"]) == pytest.approx(1, abs=1e-3)
     # THE SAME FACE AGAIN drops it, chip and light
@@ -211,7 +213,10 @@ def test_a_face_and_a_file_go_together_a_refused_send_keeps_both_and_the_face_lo
     assert r["picked"] == ["Face_12"] and r["lit"] == 1 and r["bubbles"] == 0, out
     assert r["line"].startswith("Face 12 is not on the model."), out
     # SENT: one message carries the file and the face; then the chips and the light go
-    assert out["sent"][-1]["attachments"] == ["a100000000000000"] and out["sent"][-1]["faces"] == [face], out
+    assert out["sent"][-1]["attachments"] == ["a100000000000000"] and len(out["sent"][-1]["faces"]) == 1, out
+    # ... and where on the face the click was, with how wide the view was there
+    went = out["sent"][-1]["faces"][0]
+    assert {**went, **face} == went and len(went["point_m"]) == 3 and went["view_m"] > 0, out
     assert out["done"]["chips"] == 0 and out["done"]["lit"] == 0 and out["done"]["picked"] == [], out
     assert out["done"]["pic"], out
     assert out["turn"]["attachments"][0]["id"] == "a100000000000000" and out["turn"]["faces"] == [face], out

@@ -192,36 +192,41 @@ def test_a_round_hole_of_a_curved_face_is_found_and_its_ring_drawn_on_the_face(g
     assert np.allclose(np.hypot(X[:, 0], X[:, 1]), 60.0, atol=1e-3)
 
 
-def test_a_face_the_quad_mesher_stops_on_is_meshed_after_it_and_the_rest_kept(gm, monkeypatch):
-    # SHMESH-127: local trouble never costs the whole mesh - the face named in its log goes to Frontal-Delaunay
+def _tries(tmp_path, monkeypatch, before=lambda topo, small, log: None):
+    """Each try of the quad mesher, in its own child as a real build makes it (a third quad mesh in one process can go
+    round in gmsh for ever): its topology option, read after; `before` runs in the child first."""
+    real, told = SQQ._in_model_child, tmp_path / "tries.txt"
+
+    def child(gmsh, hold, hidden, factor, log, small, sizes, topo, *rest):
+        with told.open("a") as fh:
+            fh.write(f"{topo}\n")
+        before(topo, small, log)
+        return real(gmsh, hold, hidden, factor, log, small, sizes, topo, *rest)
+
+    monkeypatch.setattr(SQQ, "_in_model_child", child)
+    return lambda: [None if x == "None" else int(x) for x in told.read_text().split()]
+
+
+def test_a_face_the_quad_mesher_stops_on_is_meshed_after_it_and_the_rest_kept(gm, tmp_path, monkeypatch):
+    # SHMESH-127: gmsh crashes on one face (named by the last line of its log); that face alone is meshed after it
+    import os
+
     faces, rings, held = _plate_with_rings(gm)
     plate = next(t for t in faces if t not in rings)
-    real = SQQ._in_model_child
-    seen: list[set] = []
 
-    def flaky(gmsh, hold, hidden, factor, log, small=frozenset(), *rest):
-        seen.append(set(small))
+    def crashes(topo, small, log):
         if plate not in small:
             with open(log, "a") as fh:
                 fh.write(f"Info    : - Face {plate}: optimize quad mesh topology\n")
-            raise RuntimeError("crash")
-        return real(gmsh, hold, hidden, factor, log, small, *rest)
+            os._exit(1)
 
-    monkeypatch.setattr(SQQ, "_in_model_child", flaky)
-    monkeypatch.setattr(SQQ, "_forked", lambda fn, _t: _raise_no_answer(fn))
+    topos = _tries(tmp_path, monkeypatch, crashes)
     out = SQQ.whole_model(gm, faces, held, set(rings), budget_s=200.0)
     assert out["kept"] == len(faces), out
-    assert out.get("crash_faces") == 1 and plate in seen[-1]
+    assert out.get("crash_faces") == 1 and out["stops"] == [["stopped", plate]] and len(topos()) >= 2
     for t in faces:
         _ty, et, _en = gm.model.mesh.getElements(2, t)
         assert sum(len(x) for x in et) > 0
-
-
-def _raise_no_answer(fn):
-    try:
-        return fn()
-    except RuntimeError as exc:
-        raise SQQ._NoAnswer() from exc
 
 
 def test_a_held_count_the_quad_mesher_changed_is_told_not_refused(gm, monkeypatch):
@@ -485,45 +490,86 @@ def test_a_fresh_process_takes_on_the_settings_and_run_state_it_is_handed():
         SQQ.CANARY_IDLE_S = was_flag
 
 
-@pytest.mark.skip(reason="hangs about 1 run in 6: gmsh's quad mesher (Algorithm 11, topology methods 110) can spin forever "
-                         "in generate(), and this test runs it in-process with _forked unbounded - SHMESH-140, see #663")
-def test_a_try_out_of_time_goes_again_without_the_cavity_remeshing_before_a_face_is_given_up(gm, monkeypatch):
+def _round_and_round(log, words=""):
+    with open(log, "a") as fh:
+        fh.write(words)
+    while True:
+        pass
+
+
+def test_a_try_that_goes_round_goes_again_without_the_cavity_remeshing_before_a_face_is_given_up(gm, tmp_path,
+                                                                                                monkeypatch):
     # SHMESH-148: gmsh's 0 is ALL its topology methods; the next try is 110 (no cavity remeshing), no face lost
     faces, rings, held = _plate_with_rings(gm)
-    real = SQQ._in_model_child
-    topos: list = []
-
-    def slow(gmsh, hold, hidden, factor, log, small, sizes, topo, *rest):
-        topos.append(topo)
-        if topo != SQQ.IN_MODEL_TOPO_LIGHT:
-            raise TimeoutError("ran out of time")
-        return real(gmsh, hold, hidden, factor, log, small, sizes, topo, *rest)
-
-    monkeypatch.setattr(SQQ, "_in_model_child", slow)
-    monkeypatch.setattr(SQQ, "_forked", lambda fn, _t: fn())
-    out = SQQ.whole_model(gm, faces, held, set(rings), budget_s=200.0)
-    assert topos[:2] == [SQQ.IN_MODEL_TOPO, SQQ.IN_MODEL_TOPO_LIGHT]
-    assert out["kept"] == len(faces) and not out.get("crash_faces")
+    monkeypatch.setattr(SQQ, "FORK_IDLE_S", 1.0)
+    topos = _tries(tmp_path, monkeypatch, lambda topo, small, log: topo == SQQ.IN_MODEL_TOPO_LIGHT or _round_and_round(log))
+    asked: list = []
+    out = SQQ.whole_model(gm, faces, held, set(rings), budget_s=200.0, stop_at=lambda f, why: asked.append(f))
+    assert topos()[:2] == [SQQ.IN_MODEL_TOPO, SQQ.IN_MODEL_TOPO_LIGHT]
+    assert out["stops"] == [[SQQ.ROUND, None]] and out["stops_s"][0][0] < 60.0      # (its time is 70 s)
+    assert out["kept"] == len(faces) and not out.get("crash_faces") and not asked
     assert out["topology_optimisation"] == "no cavity remeshing"
 
 
-@pytest.mark.skip(reason="hangs about 1 run in 6: gmsh's quad mesher (Algorithm 11, topology methods 110) can spin forever "
-                         "in generate(), and this test runs it in-process with _forked unbounded - SHMESH-140, see #663")
-def test_a_big_part_starts_without_the_cavity_remeshing(gm, monkeypatch):
+def test_a_big_part_starts_without_the_cavity_remeshing(gm, tmp_path, monkeypatch):
     faces, rings, held = _plate_with_rings(gm)
-    real = SQQ._in_model_child
-    topos: list = []
-
-    def seen(gmsh, hold, hidden, factor, log, small, sizes, topo, *rest):
-        topos.append(topo)
-        return real(gmsh, hold, hidden, factor, log, small, sizes, topo, *rest)
-
     monkeypatch.setattr(SQQ, "IN_MODEL_TOPO_BIG", 10)
-    monkeypatch.setattr(SQQ, "_in_model_child", seen)
-    monkeypatch.setattr(SQQ, "_forked", lambda fn, _t: fn())
+    topos = _tries(tmp_path, monkeypatch)
     out = SQQ.whole_model(gm, faces, held, set(rings), budget_s=200.0)
-    assert topos and set(topos) == {SQQ.IN_MODEL_TOPO_LIGHT}
+    assert topos() and set(topos()) == {SQQ.IN_MODEL_TOPO_LIGHT}
     assert out["kept"] == len(faces) and out.get("topology_light")
+
+
+def test_a_face_the_quad_mesher_goes_round_on_is_asked_about_before_it_is_given_up(gm, tmp_path, monkeypatch):
+    faces, rings, held = _plate_with_rings(gm)
+    plate = next(t for t in faces if t not in rings)
+    monkeypatch.setattr(SQQ, "FORK_IDLE_S", 1.0)
+    _tries(tmp_path, monkeypatch, lambda topo, small, log: plate in small or _round_and_round(
+        log, f"Info    : Meshing surface {plate} (Plane, Packing of Parallelograms)\n"))
+    asked: list = []
+
+    class Stop(BaseException):
+        pass
+
+    def stop(face, why):
+        asked.append((face, why))
+        raise Stop
+
+    before = _segments(gm, next(iter(held)))
+    with pytest.raises(Stop):
+        SQQ.whole_model(gm, faces, held, set(rings), budget_s=200.0, stop_at=stop)
+    assert asked == [(plate, f"gmsh's quad mesher {SQQ.ROUND} on this face")]
+    assert _segments(gm, next(iter(held))) == before                      # the first mesh stands
+    # nobody to ask: the face is meshed after the quad mesher, as given up; and so it is from the start once asked
+    out = SQQ.whole_model(gm, faces, held, set(rings), budget_s=200.0)
+    assert out["kept"] == len(faces) and out["crash_faces"] == 1
+    out = SQQ.whole_model(gm, faces, held, set(rings), budget_s=200.0, stop_at=stop, own={plate: 1})
+    assert out["kept"] == len(faces) and not out.get("stops") and len(asked) == 1
+
+
+def test_a_mesher_that_makes_something_is_never_stopped_for_silence(tmp_path, monkeypatch):
+    import time
+
+    log = tmp_path / "log"
+    log.write_text("")
+    monkeypatch.setattr(SQQ, "FORK_IDLE_S", 1.0)
+    monkeypatch.setattr(SQQ, "STILL_X", 0.0)
+
+    def works(seconds, step):
+        held, end = [], time.process_time() + seconds
+        while time.process_time() < end:
+            step(held)
+        return len(held)
+
+    def grows(held):                                    # (silent, and filling memory as gmsh does placing points)
+        held.append(bytes(1 << 20))
+        t = time.process_time() + 0.05
+        while time.process_time() < t:
+            pass
+
+    assert SQQ._forked(lambda: works(4.0, grows), 60.0, log=str(log)) > 0
+    with pytest.raises(TimeoutError, match=SQQ.ROUND):
+        SQQ._forked(lambda: works(30.0, lambda held: None), 60.0, log=str(log))
 
 
 def test_the_sizes_view_is_thinned_to_the_middle_size_keeping_the_fine_places():
@@ -535,7 +581,7 @@ def test_the_sizes_view_is_thinned_to_the_middle_size_keeping_the_fine_places():
         for j in range(100):
             for tri in (((i, j), (i + 1, j), (i + 1, j + 1)), ((i, j), (i + 1, j + 1), (i, j + 1))):
                 s = 0.5 if (40 <= i < 42 and 40 <= j < 42) else float(rng.uniform(4.0, 6.0))
-                rows.append([c for p in tri for c in (*p, 0.0)] + [s, s, s])
+                rows.append([float(p[0]) for p in tri] + [float(p[1]) for p in tri] + [0.0] * 3 + [s, s, s])
     V = np.array(rows, dtype=float)
     out = SQQ._thin_view(V, 100)
     assert 80 <= len(out) <= 400                               # (the cell with the patch keeps its 200 rows)

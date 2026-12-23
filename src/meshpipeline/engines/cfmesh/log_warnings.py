@@ -55,7 +55,7 @@ def count(log_text: str) -> dict:
 
 
 def read(workspace) -> dict:
-    """count() of the case's mesher log (the protective re-mesh's when that is the mesh kept is not told apart)."""
+    """count() of the case's mesher log."""
     try:
         return count((Path(workspace) / "cartesianMesh.log").read_text(errors="replace"))
     except OSError:

@@ -90,13 +90,13 @@ async def test_delivery_stores_object_and_row_with_integrity(SessionLocal, real_
 
 async def test_required_upload_failure_raises_and_writes_no_row(SessionLocal, real_store, tmp_path):
     job_id = await _seed_job(SessionLocal)
-    # force the bundle upload to fail while the store itself is real
-    _orig = real_store.upload_file
-    def _fail_bundle(*, local_path, object_key, content_type=None, metadata=None):
+    # force the bundle upload to fail while the store itself is real (an archive is streamed: packed on its way)
+    _orig = real_store.upload_stream
+    def _fail_bundle(*, chunks, object_key, content_type=None):
         if object_key.endswith("gmsh_case.tar.gz"):
             raise StorageError("injected MinIO failure on the required bundle")
-        return _orig(local_path=local_path, object_key=object_key, content_type=content_type)
-    real_store.upload_file = _fail_bundle
+        return _orig(chunks=chunks, object_key=object_key, content_type=content_type)
+    real_store.upload_stream = _fail_bundle
 
     async with SessionLocal() as db:
         with pytest.raises(au.RequiredArtifactDeliveryError):
@@ -122,12 +122,14 @@ async def test_row_failure_after_real_upload_deletes_the_orphan(SessionLocal, re
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(au, "ArtifactRepository", lambda: _FailingRepo())
         async with SessionLocal() as db:
-            with pytest.raises(au.RequiredArtifactDeliveryError):
+            with pytest.raises(au.RequiredArtifactDeliveryError) as failed:
                 await au.upload_job_artifacts(db, job_id, _ws(tmp_path, mesh=False), engine="gmsh")
             await db.rollback()
 
-    # the orphan object was best-effort deleted from the REAL store - not left dangling, no row
-    assert not osmod.get_object_store().exists(object_key=bundle_key)
+    # everything is sent at once, so the bundle may be the row that failed (deleted on the spot) or have been on its way
+    # behind it (told to the reconciler, which keeps what a ready row owns): nothing it stored is left with nobody knowing
+    told = {o.object_key for o in failed.value.orphans}
+    assert bundle_key in told or not osmod.get_object_store().exists(object_key=bundle_key)
     rows = await _artifacts(SessionLocal, job_id)
     assert rows == []
 

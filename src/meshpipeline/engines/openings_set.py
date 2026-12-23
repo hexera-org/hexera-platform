@@ -5,7 +5,7 @@
 # Boundaries: decides no opening; the finding is the engine's own (engines/bodyfit/internal.stage_fluid, or a passage
 #   mesher's stage_declared). The user's file is never changed.
 # Collaborates with: engineer/ws_tools/openings.py (fix_openings), pipeline/executor.py (the gates read the run's openings
-#   from here), engines/bodyfit/leak_close.py (the holes it closed for the run).
+#   from here).
 from __future__ import annotations
 
 import json
@@ -31,17 +31,14 @@ def read(ws) -> list[dict[str, Any]] | None:
     return [dict(p) for p in got if isinstance(p, dict)] if isinstance(got, list) else None
 
 
-def _earlier(ws: Path) -> set[str]:
+def earlier(ws: Path) -> set[str]:
     """The files an earlier staging of this run left: none is an input of the next."""
     from meshpipeline.cad.alpha_wrap.inside_stage import REPORT_FILE
-    from meshpipeline.cad.internal_surface import LEFT_AS_WALL_FILE
     from meshpipeline.engineer.routes.hexcore import NOT_INPUTS
     from meshpipeline.engines.bodyfit import internal as I
-    from meshpipeline.engines.bodyfit import leak_close as LC
     from meshpipeline.engines.preflight import PREFLIGHT_RECORD
-    return {*((I.read_staged(ws) or {}).get("made") or []), *NOT_INPUTS, REPORT_FILE, LEFT_AS_WALL_FILE, I.STAGED_FLUID,
-            I.STAGING_STOP, I.STAGING_FACT, I.FLUID_BOUNDARY, I.STAGED_DIR, LC.CHOICE_FILE, LC.CLOSED_FILE,
-            LC.WRAP_REPORT_BEFORE, PREFLIGHT_RECORD, OPENINGS_SET}
+    return {*((I.read_staged(ws) or {}).get("made") or []), *NOT_INPUTS, REPORT_FILE, I.STAGED_FLUID,
+            I.STAGING_STOP, I.STAGING_FACT, I.FLUID_BOUNDARY, I.STAGED_DIR, PREFLIGHT_RECORD, OPENINGS_SET}
 
 
 def _holes(ws: Path, patches: list[dict], close: list[dict]) -> list[dict]:
@@ -66,7 +63,7 @@ async def move(ws, state, patches: list[dict[str, Any]], *, close: Sequence[dict
     `engine` stages it); empty for the hex core and the OpenFOAM meshers."""
     from meshpipeline.engines.workspace_facts import CLOSED_HOLES_FILE
     ws = Path(ws)
-    gone = _earlier(ws) | ({staged_record} if staged_record else set())
+    gone = earlier(ws) | ({staged_record} if staged_record else set())
     trial = Path(tempfile.mkdtemp(prefix="openings_"))
     try:
         for f in ws.iterdir():
@@ -96,13 +93,11 @@ async def move(ws, state, patches: list[dict[str, Any]], *, close: Sequence[dict
                 source = str(trial / "input.stl")
             got = await stage_fluid(trial, state, job_id=job_id, publish=None, source_path=source)
             if not got.get("ok"):
-                from meshpipeline.engines.bodyfit.leak_close import CHOICE_FILE
-                try:
-                    c = json.loads((trial / CHOICE_FILE).read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    c = {}
+                problem = got.get("problem") or {}
+                at = problem.get("at_mm") or []
+                at = at[0] if at and isinstance(at[0], list) else at
                 return {"ok": False, "why": str(got.get("words") or "no fluid was found at these openings"),
-                        **({"at_mm": c["at_mm"], "gap_mm": c.get("width_mm")} if c.get("at_mm") else {})}
+                        **({"at_mm": at} if at else {}), **({"gap_mm": problem["width_mm"]} if problem.get("width_mm") else {})}
         for name in (*gone, CLOSED_HOLES_FILE):
             p = ws / name
             shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
@@ -117,4 +112,4 @@ async def move(ws, state, patches: list[dict[str, Any]], *, close: Sequence[dict
         shutil.rmtree(trial, ignore_errors=True)
 
 
-__all__ = ["OPENINGS_SET", "move", "read"]
+__all__ = ["OPENINGS_SET", "earlier", "move", "read"]

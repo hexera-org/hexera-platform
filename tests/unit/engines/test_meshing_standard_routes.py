@@ -2,7 +2,6 @@
 # Boundaries: the real FEA driver, shell run, mixed run and surface run on small built parts (gmsh + OCP, skipped without them); every reading stubbed (no model). No solver, no store.
 from __future__ import annotations
 
-import asyncio
 import json
 
 import pytest
@@ -11,15 +10,11 @@ pytest.importorskip("OCP.BRepPrimAPI")
 pytest.importorskip("gmsh")
 
 from tests import shell_fixtures as sf  # noqa: E402
-from tests import surface_fixtures as sx  # noqa: E402
 from tests.unit.engines import test_shell_requirements as TSR  # noqa: E402
-from tests.unit.engines import test_surface_requirements as TSU  # noqa: E402
 from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer  # noqa: E402
 
-from meshpipeline.contracts.user_notes import read_remarks  # noqa: E402
 from meshpipeline.engines import mesh_requirements as MR  # noqa: E402
 from meshpipeline.engines import meshing_standard as MS  # noqa: E402
-from meshpipeline.engines.fea_requirements import SET_PER_BUILT  # noqa: E402
 
 
 def _kept(text: str, answer: dict) -> dict:
@@ -93,50 +88,4 @@ def test_a_shell_with_both_takes_the_notes_size_and_the_standards_limits(tmp_pat
     assert {r["source"].split(" (")[0] for r in limits} == {"your settings", "your notes"}
 
 
-def test_a_mixed_run_applies_the_merged_set_to_its_shell_and_its_solid(tmp_path, monkeypatch):
-    from meshpipeline.engines import fea_driver as FD
-
-    class _Run:
-        deadline_s = None
-
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    ws = TSR._stage(sf.plate_with_boss(), tmp_path / "ws")
-    text, answer = _criteria_at(10.0)
-    notes = "Global Mesh Size = 6 mm"
-    MR.write(ws, MS.merge(_settings(text, answer), _notes_sec(notes, {
-        "stated_unit": "none", "element_kind": [], "limits": [], "other": [],
-        "sizes": [{"what": "global", "value": 6, "unit": "mm", "quote": notes}]})))
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "mixed"}, job_id="j", run=_Run()))
-    assert rec["made"] is True, rec.get("why")
-    rows = {r["field"]: r for r in rec["requirements"]["rows"]}
-    assert rows["global"]["from"] == "notes" and 0.7 * 6.0 <= rows["global"]["measured"] <= 1.3 * 6.0
-    assert rows["limit:warpage"]["from"] == "settings"
-    from meshpipeline.engines import mixed_run
-
-    plan = json.loads((ws / mixed_run.FOLDER / "solid" / "fea_plan.json").read_text())
-    # FEAREQ-new1/new2: the notes' 6 mm is the size asked; the mesher is set finer (SET_PER_BUILT), and the
-    # standard's longest edge caps it further
-    whole = next(v for v in plan["user_sizes"].values() if v.get("whole"))
-    assert (whole["min_m"] + whole["max_m"]) / 2 == pytest.approx(0.006)
-    assert plan["base_size_m"] <= 0.006 * SET_PER_BUILT * (1 + 1e-6)
-
-
 # ------------------------------------------------------------------ a surface file ------------------------------
-@pytest.mark.skip(reason="pre-existing on main since #620, SHMESH-140 - see #663")
-def test_a_surface_file_takes_the_standard_and_says_where_it_came_from(tmp_path, monkeypatch):
-    from meshpipeline.engines import fea_results, shell_run, surface_run
-
-    ws = TSU._stage(sx.bracket(), tmp_path / "ws")
-    text, answer = _criteria_at(TSU.G)
-    state = {"purpose": "structural", MS.STATE_KEY: _kept(text, answer)}
-    ok, calls, cited, asked_model = TSU._drive(ws, monkeypatch, state, None)   # no model may be asked
-    assert ok is True and asked_model == []
-    rec = shell_run.read(ws)
-    assert surface_run.is_surface(rec) and rec["sizing"]["global_mm"] == TSU.G
-    rows = json.loads((ws / "quality.json").read_text())["requirements"]["rows"]
-    assert len(rows) == 10 and {r["from"] for r in rows} == {"settings"}
-    words = " ".join(fea_results.results(ws)["plan_words"])
-    assert "Global element size 4 mm (from your settings): met" in words
-    remark = " ".join(str(r) for r in read_remarks(ws))
-    assert remark.startswith("From your settings: "), remark
-    assert any(c["rule"] == "STD-2" for c in cited)

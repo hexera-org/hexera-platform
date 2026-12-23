@@ -8,11 +8,8 @@ cfMesh / every re-plan: never budgeted under what the attempt before really buil
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
-from meshpipeline.engines import thin_body as TB
 from meshpipeline.engines.snappy.snappy_runner import castellated_estimate, final_estimate
 
 # part, background cells, wall faces area/wall cell^2, priced faces (RUN-12), distance-band cells (graded), wake and
@@ -63,25 +60,3 @@ def test_the_calibrated_estimate_lands_where_the_lab_meshes_built():
     # now: never more than 1.2 times the plan, and no plan more than about twice what is built
     assert max(new) <= 1.2 and min(new) >= 0.6
     assert sorted(new)[len(new) // 2] == pytest.approx(0.93, abs=0.08)
-
-
-def _attempt(tmp_path, n, cells, rec):
-    ws = tmp_path / "job" / f"attempt_{n}"
-    (ws / "constant" / "polyMesh").mkdir(parents=True)
-    (ws / "constant" / "polyMesh" / "owner").write_text(
-        f'FoamFile {{ note "nPoints:10 nCells:{cells} nFaces:10 nInternalFaces:5"; }}\n')
-    (ws / TB.FILE).write_text(json.dumps(rec))
-    return ws
-
-
-def test_a_re_plan_is_budgeted_on_what_the_attempt_before_built(tmp_path):
-    # the attempt before built 6.0 M cells, 1.0 M of them its bands' plan: the next plan's base is 5.0 M, not the
-    # 3.06 M estimate (abc 00116175 on cfMesh: 10.9 M built on a re-plan)
-    _attempt(tmp_path, 1, 6_000_000, {"cells": 1_000_000, "engine": "cfmesh"})
-    nxt = tmp_path / "job" / "attempt_2"
-    nxt.mkdir(parents=True)
-    assert TB.retry_base(nxt, 3_060_000) == pytest.approx(5_000_000, rel=1e-6)
-    # ...and never lowered by it
-    assert TB.retry_base(nxt, 7_000_000) == pytest.approx(7_000_000)
-    # a first attempt keeps its estimate
-    assert TB.retry_base(tmp_path / "job" / "attempt_1", 3_060_000) == pytest.approx(3_060_000)

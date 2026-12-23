@@ -23,13 +23,15 @@ export function countWords(n) {
 
 /* THE BUILD STATUSES (contracts/workspace.BuildStatus), each with its word and colour role - the one table the build
    list, the build header, the pipeline view, the study rows and the frame's live rows read. "not_reviewed": a mesh
-   delivered that no review passed (application/build_ledger_record.status_of) - never "Passed", never a tick.
-   "concerns": a mesh delivered with a check or the review left open, or an ask missed - never "Passed with notes". */
+   delivered that no review passed (application/build_ledger_record.status_of) - never "Passed". "concerns": a mesh
+   delivered with a check or the review left open, or an ask missed - never "Delivered with notes".
+   A BUILD THAT IS OVER IS GREEN OR RED, never yellow (Areen, 22 Dec): green when it delivered its mesh, red when it made
+   none; what is off in a delivered mesh is in the word. */
 export const BUILD_STATUS = {
   passed: ["Passed", "ok"],
-  notes: ["Passed with notes", "warn"],
-  concerns: ["Delivered with concerns", "warn"],
-  not_reviewed: ["Not reviewed", "warn"],
+  notes: ["Delivered with notes", "ok"],
+  concerns: ["Delivered with concerns", "ok"],
+  not_reviewed: ["Not reviewed", "ok"],
   not_delivered: ["Not delivered", "bad"],
   building: ["Building", "busy"],
   stopped: ["Stopped", "idle"],

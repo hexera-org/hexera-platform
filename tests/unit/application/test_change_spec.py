@@ -138,30 +138,6 @@ def test_a_reader_that_fails_leaves_the_run_as_it_was_said():
     assert got["edits"] == [] and got["failed"]
 
 
-def test_read_once_per_job_a_retry_takes_the_reading_kept(monkeypatch):
-    from meshpipeline.application import model_spec as SPEC
-    from meshpipeline.application import shell_check
-    store: dict = {}
-    monkeypatch.setattr(SPEC, "load", lambda sid: json.loads(json.dumps(store.get(sid, {}))))
-    monkeypatch.setattr(SPEC, "save", lambda sid, rec: store.__setitem__(sid, json.loads(json.dumps(rec))))
-    monkeypatch.setattr(SPEC, "_facts", lambda sid: SIX)
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
-    ask = _model([_row("make this part a shell", [{"path": "bodies.Part_3.treatment", "value": "shell"}],
-                       kind="part", ids=["Part_3"])])
-    notes = _notes("make this part a shell", faces=[{"id": "Part_3_Face_1", "label": "Face 1"}])
-    first = CS.at_run_start("s1", notes, job_id="run-2", ask_fn=ask)
-    again = CS.at_run_start("s1", notes, job_id="run-2", ask_fn=ask)
-    assert len(ask.calls) == 1 and first["edits"] == again["edits"]
-    edits = {e["path"]: e["value"] for e in store["s1"]["edits"]}
-    # the body asked is a shell; every other body stays what it was made as (a solid)
-    assert edits["bodies.Part_3.treatment"] == "shell"
-    assert all(edits[f"bodies.Part_{i}.treatment"] == "solid" for i in (1, 2, 4, 5, 6))
-    assert all(e[CS.EDIT_TAG] == "run-2" for e in store["s1"]["edits"])
-    spec = SPEC.spec_of(store["s1"], SIX)
-    from meshpipeline.contracts import model_spec as MS
-    assert MS.treatments(spec)["Part_3"] == "shell" and MS.treatments(spec)["Part_1"] == "solid"
-
-
 def test_at_run_start_never_raises(monkeypatch):
     from meshpipeline.application import model_spec as SPEC
 
@@ -175,12 +151,6 @@ def test_at_run_start_never_raises(monkeypatch):
 # #
 # VER-any3: a spec change re-meshes the whole part, and promises nothing of the rest
 # #
-
-def test_shell_local_route_steps_aside_for_a_spec_change():
-    from meshpipeline.engines import shell_mark as SM
-    change = {"marks": [{"ordinal": 1}], "other_notes": 0, "whole": CS.WHOLE_CLAUSE}
-    assert SM.local_reasons(change) == CS.WHOLE_CLAUSE
-
 
 def test_the_reply_promises_nothing_of_the_rest_when_the_run_reads_the_words():
     f = CR.ChangeFacts(kind=CR.KIND_CHANGE, words="make this part a shell", faces=[{"id": "Face_3", "label": "Face 3"}],
@@ -303,4 +273,3 @@ def test_the_marks_row_reads_the_told_rows(tmp_path):
 # #
 # VER-any5: "Elsewhere" when only the asked place moved
 # #
-

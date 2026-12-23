@@ -13,7 +13,7 @@ things can go wrong with a few elements, and neither is fixed by meshing again:
   sagitta there, a few microns.
 * A CUSP (PLAN-fea-10). Two CAD edges of one face leave a vertex in the same direction (a bore
   just touching a straight face): the material runs to nothing there, and no element there can be
-  well shaped at any size (Areen's bearing bracket, job ab20566f: every optimiser, the other 3D
+  well shaped at any size (Areen's bearing bracket: every optimiser, the other 3D
   algorithm, local refinement and other 2D algorithms all left the same slivers). The elements
   touching a cusp get straight sides and are SET ASIDE from the quality floor; every other element
   still has to meet it, and the delivery names each cusp (Areen's decision, 21 Oct).

@@ -25,7 +25,9 @@ from __future__ import annotations
 import logging
 import os
 import pickle
+import sys
 import tempfile
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -35,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 #: the most children at once. Measured (Dec 2026, 19 parts at 1-32 workers, same answer at every count): the time
 #: stops falling at 8-16 children; 32 helps only 20-body assemblies a little (51 -> 48 s)
-MAX_WORKERS = 16
+MAX_WORKERS = 16        # (engines/mesher_cores.CORES["sheet"], held equal by a test: cad reads no engine)
 #: the least memory each child is planned to need on top of the parent's, MB. A child is planned at the PARENT'S OWN
 #: SIZE when that is more: it is forked from a parent holding the whole model, and the copy-on-write pages it touches
 #: become its own. Measured on satbox.step (6 plates; the whole process tree's PSS, sampled every 0.1 s): parent 0.3 GB;
@@ -265,9 +267,9 @@ def threads() -> int:
 
 
 def _pack(value: Any, shapes: list) -> Any:
-    from OCP.TopoDS import TopoDS_Shape
-
-    if isinstance(value, TopoDS_Shape):
+    # (a shape in hand means the library is loaded: plain answers never load it in every worker)
+    cad = sys.modules.get("OCP.TopoDS")
+    if cad is not None and isinstance(value, cad.TopoDS_Shape):
         shapes.append(value)
         return _Shape(len(shapes) - 1)
     if isinstance(value, list):
@@ -342,9 +344,57 @@ def _handed_back(v: Any, path: str) -> Any:
 #: in its arguments, inherited by every process forked from it
 BEAT: list[str | None] = [None]
 
+#: a piece, or a whole extraction, that gave no sign of life stands still once it has been quiet for STILL_S seconds and
+#: STILL_TIMES the longest quiet stretch this work came back from, MOST_STILL_S at the most: the caller's own watch
+#: (engineer/routes/base.STALL_S) ends everything after it and names no place, so this one must always come first
+STILL_S, STILL_TIMES, MOST_STILL_S = 300.0, 3.0, 900.0
+#: a quiet piece that uses no processor time and no new memory either waits for something that never comes: it is given
+#: this share of the least wait, however slow the work was before, as the caller's watch ends such a build at that wait
+#: whole (sandbox/liveness.STILL_S)
+ASLEEP = 0.8
+
+
+def still_limit(longest_s: float, least_s: float | None = None) -> float:
+    """How long a quiet stretch may be before the work counts as standing still."""
+    least = STILL_S if least_s is None else float(least_s)
+    return max(least, min(STILL_TIMES * longest_s, MOST_STILL_S))
+
+
+class Stuck(RuntimeError):
+    """A piece of work that stood still for `seconds`."""
+
+    def __init__(self, seconds: float, words: str = ""):
+        super().__init__(words or f"it stood still for {seconds:.0f} s")
+        self.seconds = float(seconds)
+
+    def __reduce__(self):
+        return type(self), (self.seconds, str(self))
+
+
+class _Life:
+    """What one worker is on, read by its parent: the piece (-1: none), when it last moved, and the longest quiet stretch any
+    worker came back from (shared by all)."""
+
+    def __init__(self, ctx, longest) -> None:
+        self.on, self.since, self.longest = ctx.Value("l", -1, lock=False), ctx.Value("d", 0.0, lock=False), longest
+
+    def moved(self) -> None:
+        now = time.monotonic()
+        self.longest.value = max(self.longest.value, now - self.since.value)
+        self.since.value = now
+
+    def quiet(self) -> float:
+        return time.monotonic() - self.since.value if self.on.value >= 0 else 0.0
+
+
+#: this process's own life, when it is a worker that is watched; a process it starts moves it too
+_LIFE: list[_Life | None] = [None]
+
 
 def beat() -> None:
     """Something moved: a piece of work made, a stage reached. Nothing where nobody watches."""
+    if _LIFE[0] is not None:
+        _LIFE[0].moved()
     path = BEAT[0]
     if path:
         try:
@@ -365,30 +415,63 @@ def _here(fn: Callable, items: list, idx: list[int], out: list, tmp: str, failed
             failed.append((items[i], exc))
 
 
-_FAILED = object()
+#: what a failed piece's place holds in what fork_map returns
+_FAILED = FAILED = object()
 #: what fork_map gives for a piece its deadline passed before (the piece is not made here: there is no time left)
 LATE = object()
 
 
-def _child(fn: Callable, items: list, nxt, base: str) -> None:
+def _child(fn: Callable, items: list, nxt, base: str, life: _Life | None = None) -> None:
     # takes the next piece not yet taken (a long piece holds up no other) and writes each answer as it is made
+    _LIFE[0] = life
     while True:
         with nxt.get_lock():
             i = nxt.value
             nxt.value += 1
         if i >= len(items):
             return
+        if life is not None:
+            life.since.value, life.on.value = time.monotonic(), i
         try:
             ok, v = True, fn(items[i])
+        except Stuck as exc:                    # (it stood still by its own watch: not made again anywhere)
+            ok, v = False, exc
         except Exception as exc:  # noqa: BLE001 - made again in the parent, as before
             ok, v = False, f"{type(exc).__name__}: {exc}"
         shapes: list = []
         packed = _pack(v, shapes) if ok else v
-        _write_shapes(shapes, f"{base}_{i}.brep")
+        if shapes:
+            _write_shapes(shapes, f"{base}_{i}.brep")
         with open(f"{base}_{i}.part", "wb") as fh:
             pickle.dump((ok, packed), fh, protocol=pickle.HIGHEST_PROTOCOL)
         os.replace(f"{base}_{i}.part", f"{base}_{i}.pkl")
         beat()
+        if life is not None:
+            life.on.value = -1
+
+
+def _watched(running: list[tuple], begin: Callable, left: Callable[[], bool], still_s: float, deadline: float | None) -> dict[int, float]:
+    """The workers watched until each has ended: {piece: how long it stood still} of those stopped for it. A worker is
+    stopped only once no other one moves (what they can still make is made first), and another takes its place while pieces
+    are left. Past the `deadline` it returns with workers still running."""
+    from meshpipeline.sandbox.liveness import Stillness
+
+    stuck: dict[int, float] = {}
+    sleeps: dict[int, Any] = {}
+    while running and (deadline is None or time.monotonic() < deadline):
+        time.sleep(0.02)
+        for w in [w for w in running if not w[0].is_alive()]:
+            w[0].join()
+            running.remove(w)
+        limit = still_limit(running[0][1].longest.value, still_s) if running else 0.0
+        idle = {w[0].pid for w in running if sleeps.setdefault(w[0].pid, Stillness(ASLEEP * still_s)).over(w[0].pid)}
+        slow = [w for w in running if w[1].quiet() > (ASLEEP * still_s if w[0].pid in idle else limit)]
+        if slow and len(slow) == len(running):
+            for p, life in slow:
+                stuck[int(life.on.value)] = life.quiet()
+                _stop(p)
+            running[:] = [begin() for _ in slow] if left() else []
+    return stuck
 
 
 def _stop(p) -> None:
@@ -404,7 +487,7 @@ def _stop(p) -> None:
 
 def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = None, what: str = "pieces",
              min_items: int = MIN_ITEMS, worker_mb: float = WORKER_MB, deadline: float | None = None,
-             failed: list | None = None) -> list:
+             failed: list | None = None, still_s: float | None = None) -> list:
     """[fn(x) for x in items], the items shared among forked children (see the module). `n_workers`: the children
     (default `workers`); 1 makes everything here, as before (each piece's shapes as they were made), and so do
     fewer pieces than `min_items` (on every machine alike). Pieces made here for the machine's sake (one core, little
@@ -412,9 +495,10 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
     depends on the cores or the memory free. `deadline` (time.monotonic()): the pieces still unmade then are given as
     LATE - the pieces made by then are kept - and the workers are stopped; with a deadline the pieces are made in at
     least one child (so it can be stopped) wherever the system can fork. `failed`: a piece that cannot be made is put
-    there as (item, why) and the rest are still made; without it the first one's error is raised."""
+    there as (item, why) and the rest are still made; without it the first one's error is raised. `still_s`: a piece in a
+    worker that gives no sign of life (beat) for that long (still_limit) is stopped alone, never made again, and is a
+    failed one, why Stuck: every other piece is kept."""
     import multiprocessing as mp
-    import time
 
     items = list(items)
     w = workers(len(items), min_items, worker_mb) if n_workers is None else max(1, min(int(n_workers), len(items)))
@@ -443,23 +527,29 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
     out: list = [_FAILED] * len(items)
     late = False
     with tempfile.TemporaryDirectory(prefix="shell_fork_") as tmp:
-        nxt = ctx.Value("l", 0)
-        procs = []
-        for k in range(w):
-            base = os.path.join(tmp, f"w{k}")
+        nxt, longest = ctx.Value("l", 0), ctx.Value("d", 0.0, lock=False)
+        procs: list = []
 
-            def run(base=base) -> None:
+        def begin() -> tuple:
+            base, life = os.path.join(tmp, f"w{len(procs)}"), _Life(ctx, longest)
+
+            def run() -> None:
                 try:
                     os.setpgid(0, 0)
                     _BESIDE[0] *= w
-                    _child(fn, items, nxt, base)
+                    _child(fn, items, nxt, base, None if still_s is None else life)
                 finally:
                     os._exit(0)
 
             p = ctx.Process(target=run, daemon=False)      # (a body's worker forks its general join)
             p.start()
             procs.append(p)
-        killed = 0
+            return p, life
+
+        running = [begin() for _ in range(w)]
+        stood = {} if still_s is None else _watched(running, begin, lambda: nxt.value < len(items), still_s, deadline)
+        ended = {i: Stuck(s) for i, s in stood.items()}
+        killed = -len(stood)                        # (those stopped here were not killed from outside)
         for p in procs:
             p.join(None if deadline is None else max(0.0, deadline - time.monotonic()))
             if p.is_alive():
@@ -467,17 +557,18 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
                 _stop(p)
             elif (p.exitcode or 0) < 0:
                 killed += 1                         # killed from outside (SIGKILL: the memory killer, most likely)
-        if killed:
+        if killed > 0:
             _POOL_OFF["off"] = True
             logger.warning("shell: %d of %d workers making the %s were killed (memory, most likely); their pieces are "
                            "made here, and this run uses no more workers", killed, w, what)
-        for k in range(w):
+        for k in range(len(procs)):
             base = os.path.join(tmp, f"w{k}")
             for i in range(len(items)):
                 if out[i] is not _FAILED or not os.path.exists(f"{base}_{i}.pkl"):
                     continue
                 try:
-                    shapes = _read_shapes(f"{base}_{i}.brep")
+                    brep = f"{base}_{i}.brep"
+                    shapes = _read_shapes(brep) if os.path.exists(brep) else []
                     with open(f"{base}_{i}.pkl", "rb") as fh:
                         ok, v = pickle.load(fh)  # noqa: S301 - written by our own forked child, just now
                 except Exception as exc:  # noqa: BLE001 - made here
@@ -486,9 +577,15 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
                     continue
                 if ok:
                     out[i] = _unpack(v, shapes)
+                elif isinstance(v, Stuck):
+                    ended[i] = v
                 else:
                     logger.info("shell: one of the %s failed in a worker (%s); it is made here", what, v)
-    redo = [i for i, v in enumerate(out) if v is _FAILED]
+    if ended:
+        if failed is None:
+            raise ended[min(ended)]
+        failed += [(items[i], ended[i]) for i in sorted(ended)]
+    redo = [i for i, v in enumerate(out) if v is _FAILED and i not in ended]
     if redo and late:
         for i in redo:
             out[i] = LATE

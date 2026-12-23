@@ -6,7 +6,7 @@
 
 A retry that hands the mesher the same engine, the same authored case and the same staged
 surfaces as an earlier attempt of the run gets the same result back - it only burns another
-attempt and another 20 minutes (job d20ad762 ran an identical attempt twice). So before a retry's
+attempt and another 20 minutes (a job ran an identical attempt twice). So before a retry's
 mesher starts, its case is compared with every case an EARLIER attempt of this run already ran to a
 verdict: when it is byte for byte one of them, the run is refused before the announcement, with
 what that earlier run came to, and the builder must change something meaningful or stop.

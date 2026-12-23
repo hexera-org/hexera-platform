@@ -1,6 +1,6 @@
 # Responsibility: Prove a review is not ended by asking for a boundary the viewer cannot draw.
 # Boundaries: the review loop, its policy and its words, driven by a scripted model and a viewer double.
-# The live failure (Windsor body, job 53bbce4b, 2026-09-30): a 2.49M-cell snappyHexMesh mesh passed
+# The live failure (Windsor body, 2026-09-30): a 2.49M-cell snappyHexMesh mesh passed
 # every gate and a trial solve. The reviewer looked at the body, zoomed, asked to show 'ground' (no
 # review geometry), cut a slice, then asked to frame 'farfield' from the front, the rear and the
 # side. Each farfield call was refused as "unknown patch" and counted as a round without progress,

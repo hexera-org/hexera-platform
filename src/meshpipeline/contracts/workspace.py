@@ -432,6 +432,10 @@ class FormSetting(_Shape):
     place: str = ""
     # a local size can be taken off the card
     removable: bool = False
+    # nobody set it: why it stands here and what it comes to ("assumed, 588 mm long"). Proceed takes it, a change replaces it
+    assumed: str = ""
+    # rows of one kind there can be many of, drawn as one closed line of that name until it is opened
+    fold: str = ""
     # a value in body lengths: what one is in mm for a flow along x, y or z, so the page says the distance itself
     lengths_mm: dict[Literal["x", "y", "z"], Number] | None = None
 
@@ -524,10 +528,13 @@ class LiveCard(_Shape):
     plan (the id stays, the revision goes up), started only by its Proceed (POST /chat/card/{sid}/approve)."""
     id: str
     revision: int
-    kind: Literal["plan", "family", "study", "version", "change"]
+    kind: Literal["plan", "family", "study", "version", "change", "repair"]
     ref: int | str | None = None
     title: str
+    # a waiting card's rows are its form's (`form`); one that was started says them here, in words, as it was pressed
     rows: list[list[str]] = PField(default_factory=list)
+    # its one line, closed ("" for the first of its rows)
+    short: str = ""
     state: Literal["waiting", "approved"]
     can_approve: bool
     # the one thing missing before Proceed, in plain words; "" when it can be pressed

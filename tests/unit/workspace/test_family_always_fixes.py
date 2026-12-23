@@ -527,6 +527,47 @@ async def test_bad_spots_no_worker_cleared_are_fixed_by_the_lead_never_ended_wit
         await VS.family_fix_briefs(SID, got["study"], ["fine"], [{"faces": ["F6"]}])
 
 
+async def test_a_levels_finished_mesh_is_changed_in_place_when_the_lead_asks(env):
+    """A member's kept build is the base of its own fix (rework_of), as a region trial's is: nothing is meshed again, and the
+    level keeps its scale. The other levels named in roles are built again as before."""
+    got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Plate", cells=3_000)
+    with press.study(got["study"]):
+        b = (await VS.start_family(SID, got["study"]))["builds"]
+    for role, cells, under in (("coarse", 1_350, 0), ("medium", 3_000, 0), ("fine", 6_600, 4)):
+        _deliver(env, got["study"], b[role], [], cells=cells, under=under, worst=0.1)
+    assert VS.IN_PLACE_FACT in await VS.family_facts(got["study"])
+    briefs, roles = await VS.family_fix_briefs(SID, got["study"], [], in_place={"fine": "Four bad elements at F6."})
+    assert roles == ["fine"] and len(briefs) == 1
+    one = briefs[0]
+    assert (one["rework_of"], one["parent"], one["commands"], one["mode"]) == (b["fine"], b["fine"], [], "fix")
+    assert "Four bad elements at F6." in one["note"] and one["family_cells"] == 6_600
+    rnd = SS.start_round(got["study"], why="The fine mesh, in place.", briefs=briefs)
+    sent = env.study_store.rounds(got["study"])[-1]["workers"][0]["brief"]
+    assert sent["rework_of"] == b["fine"] and SW.rework_base(sent) == b["fine"], "its worker starts from the kept mesh"
+    before = {m["role"]: VS._scale_of(m) for m in (await VS._family_of(SID, got["study"]))["payload"]["plan"]}
+    await VS.family_fix_started(SID, got["study"], roles, [w.build for w in rnd.workers])
+    plan = {m["role"]: m for m in (await VS._family_of(SID, got["study"]))["payload"]["plan"]}
+    assert {r: VS._scale_of(m) for r, m in plan.items()} == before and plan["fine"]["earlier"] == [b["fine"]]
+    # one level built again beside one changed in place
+    _deliver(env, got["study"], rnd.workers[0].build, [], cells=6_610, under=0, worst=0.2)
+    briefs, roles = await VS.family_fix_briefs(SID, got["study"], ["coarse"], [_local(0.5)], in_place={"medium": "The sliver."})
+    assert roles == ["coarse", "medium"] and [x["rework_of"] for x in briefs] == [None, b["medium"]]
+    assert any(c["op"] == "size" and c["where"] == ["F12"] for c in briefs[0]["commands"]) and briefs[1]["commands"] == []
+
+
+async def test_a_level_changed_in_place_needs_its_mesh_and_one_way_only(env):
+    got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Plate", cells=3_000)
+    with press.study(got["study"]):
+        b = (await VS.start_family(SID, got["study"]))["builds"]
+    _deliver(env, got["study"], b["medium"], [], cells=3_000, under=0, worst=0.1)
+    with pytest.raises(VS.VersionError, match="was not built"):
+        await VS.family_fix_briefs(SID, got["study"], [], in_place={"fine": "The sliver."})
+    with pytest.raises(VS.VersionError, match="not both"):
+        await VS.family_fix_briefs(SID, got["study"], ["medium"], in_place={"medium": "The sliver."})
+    with pytest.raises(VS.VersionError, match="name the meshes"):
+        await VS.family_fix_briefs(SID, got["study"], [])
+
+
 async def test_the_lead_takes_a_fix_out_of_the_shared_fix_and_no_level_brings_it_back(env):
     """Lab shaft 19 Dec: the coarse level's worker set a finer size on the end chamfers; it joined the shared fix, went on
     every level, and the lead had no way to take it off."""

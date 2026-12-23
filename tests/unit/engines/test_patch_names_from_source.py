@@ -8,7 +8,7 @@ from meshpipeline.agents.intake.validation import preview_admission
 from meshpipeline.engines.admission import AdmissionEvidence, PatchSummary
 from meshpipeline.engines.registry import engine_names, get_spec
 
-# THE DEFECT (dev-areen set_top_box job 4b173bf0, 2026-10-11): the user set domain_xmin inlet,
+# THE DEFECT (dev-areen set_top_box a job, 2026-10-11): the user set domain_xmin inlet,
 # domain_xmax outlet and merged the other four sides into "closed_walls". The intake accepted it,
 # the summary was approved, and the snap-grid mesh - which writes the file's six sides under the
 # file's names - failed the patch contract after meshing.

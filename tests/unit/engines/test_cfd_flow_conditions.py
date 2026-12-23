@@ -89,7 +89,7 @@ def test_the_users_own_notes_win_over_the_conditions():
 
 
 def test_a_y_plus_typed_as_the_conditions_answer_is_sized_at_the_conditions_speed():
-    """Job 63b0fd25: "y+ of 1 at the wall" typed as the answer to the conditions question was read as a note too; the
+    """A job: "y+ of 1 at the wall" typed as the answer to the conditions question was read as a note too; the
     note's y+ won, but with no speed or fluid of its own it was never turned into a height ("1 could not be applied")
     and the layers kept our relative sizing. The conditions' water at 1 m/s fills what the note left."""
     req, _d, _na = _read("y+ of 1 at the wall",
@@ -111,7 +111,7 @@ def test_a_y_plus_typed_as_the_conditions_answer_is_sized_at_the_conditions_spee
 
 
 def test_the_first_layer_is_checked_on_the_built_mesh(tmp_path):
-    """Job 63b0fd25 (round 3): the first layer written exactly as asked and 100% of the wall covered, yet "Of the 1
+    """A job (round 3): the first layer written exactly as asked and 100% of the wall covered, yet "Of the 1
     thing you asked for: 0 met; 1 applied as a setting"."""
     req, _d, _na = _read("y+ of 1 at the wall",
                          layers=[{"what": "y_plus", "value": 1, "unit": "none", "quote": "y+ of 1 at the wall"}])
@@ -130,7 +130,7 @@ def test_the_first_layer_is_checked_on_the_built_mesh(tmp_path):
     assert row["met"] is True and row["measured"] == 2.243e-05
     assert row["delivered"] == "first layer 0.02243 mm high, as asked; layers on 100% of the wall"
     assert CR.summary(rep) == "Of the 1 thing you asked for: 1 met."
-    # the layers did not grow: not met, with the numbers (job f4019933's 0%)
+    # the layers did not grow: not met, with the numbers (a job's 0%)
     row = CR.report(ws, {"cells": 900_000, "layer_coverage_pct": 0.0}, "snappy")["rows"][0]
     assert row["met"] is False and row["delivered"].startswith("first layer 0.02243 mm high, as asked; layers on 0% "
                                                                 "of the wall - the rest of the wall has none")
@@ -166,9 +166,9 @@ ACCEPTED_FUNCTIONS = ("Internal flow through the diffuser, confirmed by the user
 
 
 @pytest.mark.parametrize(("job", "wall_cell_mm", "y50_first_mm", "built"), [
-    ("07fd516d", 1.716, 1.348, "resolved"),     # no-notes external rotor: 5.7% of the wall had layers
-    ("8eec5b7b", 1.716, 1.348, "resolved"),     # the same file with a note the checks set aside: 5.59%
-    ("c0b45ad1", 2.352, 0.989, "functions"),    # diffuser plenum: 4.18%
+    ("00000001", 1.716, 1.348, "resolved"),     # no-notes external rotor: 5.7% of the wall had layers
+    ("00000002", 1.716, 1.348, "resolved"),     # the same file with a note the checks set aside: 5.59%
+    ("00000003", 2.352, 0.989, "functions"),    # diffuser plenum: 4.18%
 ])
 def test_proposed_wall_functions_accepted_are_fitted_to_the_wall_cells(job, wall_cell_mm, y50_first_mm, built):
     """CFDREQ-13 (was round 4, F): pressing OK on the proposed wall functions made an absolute y+ 50 first layer about
@@ -312,11 +312,25 @@ def test_the_first_cell_and_the_cells_across_are_measured_on_the_body_not_the_gr
 
 
 def test_the_coverage_line_says_the_height_the_layers_stand_at():
-    """CFDREQ-14: the coverage limit's own line, when the census counted by height."""
-    from meshpipeline.engines.verdict_limits import coverage_words
-    q = {"layer_coverage_basis": "height", "layer_first_planned_m": 2.1e-05, "layer_first_cell_m": 3.2e-03,
-         "layer_coverage_shape_pct": 54.0, "layer_area_at_plan_pct": 0.0}
-    said = coverage_words(q, 0.0, 80.0)
+    """CFDREQ-14: the planned height's own line, beside the count's."""
+    from meshpipeline.engines.verdict_limits import coverage_words, height_words
+    q = {"layer_first_planned_m": 2.1e-05, "layer_first_cell_m": 3.2e-03, "layer_coverage_pct": 54.0, "layer_area_at_plan_pct": 0.0}
+    assert "planned" not in coverage_words(q, 54.0, 80.0) and height_words(q, 81.0, 80.0) == ""
+    said = height_words(q, 0.0, 80.0)
     assert said.startswith("The wall's layers were planned with a first layer 0.021 mm high; layers that thin stand "
-                           "on 0% of the wall (cells shaped like layers line 54%, but thicker than planned)")
+                           "on 0% of the wall (54% of the layers asked are there, but thicker than planned)")
     assert "the wall's first cell is 3.2 mm (median), 152 times the plan" in said
+
+
+def test_the_planned_height_has_its_own_limit_on_cfmesh_and_never_twice():
+    """CFDREQ-14, 22 Dec: every layer there, on a first cell far too thick, is not met; a wall-function wall is judged on
+    its first cell once."""
+    from meshpipeline.engines import verdict_limits as VL
+
+    def row(**q):
+        rows = VL.inputs_for(engine="cfmesh", topology="external", manifest={"quality": {"layer_coverage_pct": 100.0, **q}},
+                             valid=True, layers_planned=True)["limits"]
+        return next((r for r in rows if r["key"] == "layer_coverage_at_plan_pct"), None)
+    thick = row(layer_coverage_at_plan_pct=40.0, layer_area_at_plan_pct=40.0, layer_first_planned_m=2e-5, layer_first_cell_m=3e-3)
+    assert thick["measured"] == 40.0 and "planned with a first layer 0.02 mm high" in thick["said"]
+    assert row() is None and row(layer_coverage_at_plan_pct=40.0, layer_coverage_basis="first_cell") is None

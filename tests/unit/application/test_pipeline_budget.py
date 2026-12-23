@@ -1,4 +1,4 @@
-# Responsibility: Verify the pipeline deadline is absolute from creation and caps every child budget beneath it.
+# Responsibility: Verify the pipeline deadline's own arithmetic: absolute, finite, and never moved by reading it.
 from __future__ import annotations
 
 import time
@@ -36,29 +36,6 @@ def test_not_exhausted_for_a_fresh_job():
 def test_remaining_seconds():
     dl = time.time() + 100
     assert 95 < pb.remaining_seconds(dl) <= 100
-
-
-# child-budget composition
-def test_child_budget_capped_by_pipeline_remaining():
-    now = 1000.0
-    dl = 1050.0                                   # 50s of pipeline budget remain
-    assert pb.cap_child_budget(3600, dl, now=now) == 50.0     # child wants 3600, gets 50
-    assert pb.cap_child_budget(20, dl, now=now) == 20.0       # child wants 20, keeps 20
-
-
-def test_child_budget_zero_when_pipeline_exhausted():
-    assert pb.cap_child_budget(3600, 1000.0, now=2000.0) == 0.0
-
-
-def test_child_budget_uncapped_without_a_pipeline_deadline():
-    assert pb.cap_child_budget(3600, 0.0) == 3600.0
-    assert pb.cap_child_budget(3600, None) == 3600.0
-
-
-def test_child_deadline_epoch_takes_the_earlier():
-    assert pb.cap_child_deadline_epoch(2000.0, 1500.0) == 1500.0   # pipeline binds
-    assert pb.cap_child_deadline_epoch(1200.0, 1500.0) == 1200.0   # child binds
-    assert pb.cap_child_deadline_epoch(2000.0, None) == 2000.0     # no pipeline cap
 
 
 # the state field is registered

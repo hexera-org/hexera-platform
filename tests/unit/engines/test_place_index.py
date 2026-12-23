@@ -311,7 +311,7 @@ def test_an_index_that_fails_never_costs_the_view_or_the_stand_ins(tmp_path, mon
 
 
 def test_a_wall_of_two_faces_is_counted_as_the_checks_count_it_and_said_with_its_place(tmp_path):
-    # dev job 21840e4c (11 Dec): the result's 0.86 was put on "Face 3" by one source and "Face_7" by the index - the
+    # dev job (11 Dec): the result's 0.86 was put on "Face 3" by one source and "Face_7" by the index - the
     # wall lies BETWEEN its two faces, counted over both faces' sizes (engines/fea_checks.measure), said as one place
     ws = _ws(tmp_path, "plate_holes")
     top, bottom = _flat_face(ws, 0.002), _flat_face(ws, 0.0)

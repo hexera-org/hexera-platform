@@ -419,21 +419,12 @@ FEA_CHECK = "fea"
 _FEA_CASE = "input_kind solid-body: the part itself is meshed, with no fluid around it."
 
 
-#: How the older route (a shell or shell + solid: engines/fea_driver) joins an assembly's parts by its rule, said in
-#: its declaration. On Opus's solid the joins are Opus's call (its set_joints) and the declaration says none.
-FEA_RULE_JOIN_WORDS = ("Parts connected: bonded (welded or glued) - one mesh, the parts share their nodes where they "
-                       "touch.")
-
-
 #: PLAN-fea-17: the stage measured the parts and none touches another
 FEA_APART_WORDS = ("Parts connected: not joined - the parts do not touch each other, so each is a separate piece in "
                    "the mesh. To make them one structure, add the part that holds them together in your CAD, or hold "
                    "each piece with its own support in your solver.")
-#: how an assembly's parts are meshed, by what the stage settled (fea_mesh_as)
-ASSEMBLY_HOW = {"solid": "meshed together as solids",
-                "shell": "meshed together as one shell model (each part's mid-surface; a part with no plate in it "
-                         "kept solid)",
-                "mixed": "meshed together as shells and solids in one model"}
+#: how an assembly's parts are meshed
+ASSEMBLY_HOW = "meshed together as solids"
 
 
 def fea_confirmation_message(body) -> str:
@@ -448,29 +439,14 @@ def fea_confirmation_message(body) -> str:
     # AN ASSEMBLY: its parts, meshed together, and where they meet as measured
     said_parts = str(getattr(body, "parts_summary", "") or "").strip().rstrip(".")
     if said_parts:
-        # SHSTAGE-5: said as settled at Proceed - a shell stage's assembly is never "meshed together as solids"
-        how = ASSEMBLY_HOW.get(str(getattr(body, "fea_mesh_as", "") or "").strip().lower(), ASSEMBLY_HOW["solid"])
-        mix = str(getattr(body, "fea_mix_summary", "") or "").strip().rstrip(".")
-        if mix:
-            # CHAT-llm11: the user's own mix of parts, said part by part (application/model_spec.mix_words)
-            how = f"meshed together in one model, each part as the user set it ({mix})"
-        parts.append(f"An assembly of {said_parts}, {how}.")
+        parts.append(f"An assembly of {said_parts}, {ASSEMBLY_HOW}.")
         if getattr(body, "parts_apart", False):
             # PLAN-fea-17: measured - no part touches another, so whatever was asked nothing is joined
             parts.append(FEA_APART_WORDS)
-        elif getattr(body, "joined_by_rule", False):
-            parts.append(FEA_RULE_JOIN_WORDS)
         # where they meet, counted as the stage counts them (application/fea_check.joints_words)
         joints_said = str(getattr(body, "joints_summary", "") or "").strip().rstrip(".")
         if joints_said:
             parts.append(f"Where the parts meet: {joints_said}.")
-        gap_said = str(getattr(body, "gap_summary", "") or "").strip()
-        if gap_said:
-            parts.append(gap_said)
-    # SHSTAGE-5: shell or solid, as settled at Proceed, and why
-    mesh_as = str(getattr(body, "mesh_as_summary", "") or "").strip()
-    if mesh_as:
-        parts.append(mesh_as)
     clean = str(getattr(body, "clean_summary", "") or "").strip().rstrip(".")
     if clean:
         parts.append(f"Clean check: {clean}.")

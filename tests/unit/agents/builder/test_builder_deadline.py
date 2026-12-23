@@ -25,14 +25,14 @@ def _execution_publisher(monkeypatch):
 class _DriverProbe:
     called = False
 
-    async def __call__(self, workspace, state, *, job_id, publish, source_path):
+    async def __call__(self, workspace, state, *, job_id, publish, source_path, run):
         _DriverProbe.called = True
-        return True, "authored"
+        return True, "authored", run.outcome(produced_deliverable=True)
 
 
 def _run(state, driver, monkeypatch):
     class _Spec:
-        build_driver = staticmethod(driver)
+        build_driver = staticmethod(driver) if driver else None
 
     # Since the engine driver is resolved by `invoke` and the capture record is written
     # by `attempt_capture`; the node holds neither.
@@ -68,14 +68,24 @@ def test_retry_does_not_reset_the_deadline(monkeypatch):
 
 
 def test_exhausted_budget_fails_truthfully_without_a_new_attempt(monkeypatch):
-    _DriverProbe.called = False
     past = time.time() - 5.0
-    out = _run(_base_state(retry_count=1, builder_mode="retry", builder_deadline_epoch=past),
-               _DriverProbe(), monkeypatch)
-    assert _DriverProbe.called is False, "an exhausted budget must not start another build attempt"
+    started: list[str] = []
+
+    async def loop(*a, **k):
+        started.append("loop")
+        return "", []
+    monkeypatch.setattr(invoke, "_run_shared_loop", loop)
+    out = _run(_base_state(retry_count=1, builder_mode="retry", builder_deadline_epoch=past), None, monkeypatch)
+    assert not started, "an exhausted budget must not start another build attempt"
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1
     assert "executor_success" not in out
     assert out["builder_deadline_epoch"] == past   # carried, still not reset
+
+
+def test_a_driver_is_never_stopped_by_the_model_loops_budget(monkeypatch):
+    _DriverProbe.called = False
+    _run(_base_state(builder_deadline_epoch=time.time() - 5.0), _DriverProbe(), monkeypatch)
+    assert _DriverProbe.called is True
 
 
 def test_total_budget_is_finite_and_below_naive_worst_case():

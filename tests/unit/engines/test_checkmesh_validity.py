@@ -107,11 +107,24 @@ def test_snapgrid_reads_the_delivered_manifold_as_invalid():
     assert parse_check_mesh(_INVALID)["fatal"] == ["zero-area faces", "faces 90 degrees or more out of square"]
 
 
-def test_the_cfmesh_rescue_never_keeps_such_a_mesh_as_valid():
-    # the manifold's rescue kept this mesh over two broken ones as "no fatal defect"
-    from meshpipeline.engines.cfmesh import rescue as RS
-    as_read = {"cells": 1059052, "max_non_ortho": 118.682, "fatal": fatal_defects(_INVALID)}
-    assert RS.near_edge(as_read).startswith("checkMesh found zero-area faces")
-    # ranked by the number of fatal defects (ea3caae9): behind any valid mesh, however skewed
-    assert RS.rank(as_read)[0] == 2
-    assert RS.rank(as_read) > RS.rank({"cells": 1059052, "max_non_ortho": 89.0, "fatal": []})
+def test_the_long_cells_of_a_thin_wall_layer_are_no_missed_check():
+    from meshpipeline.engines.checkmesh_validity import missed
+    thin = {"mesh_ok": False, "failed_checks": 1, "failed_check_names": ["High aspect ratio cells found"]}
+    assert missed(thin) == 0 == missed({"mesh_ok": True, "failed_checks": 0}) == missed({})
+    assert missed({**thin, "failed_checks": 2, "failed_check_names": [*thin["failed_check_names"], "Max skewness"]}) == 1
+    # a check with no name, and one that did not finish, are never let through
+    assert missed({"mesh_ok": False}) == 1 == missed({"mesh_ok": False, "failed_checks": 1})
+    assert missed({"mesh_ok": False, "failed_checks": 1, "failed_check_names": ["the mesh check did not finish"]}) == 1
+
+
+def test_the_hex_core_stops_at_what_a_mesh_misses_and_never_at_its_thin_layers(tmp_path, monkeypatch):
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    said = "***High aspect ratio cells found, Max aspect ratio: 2358.1, number of cells 40\n"
+    more = "***Max skewness = 7.2, 3 highly skew faces detected\n"
+    got = {}
+    monkeypatch.setattr(SF, "_stop", lambda ws, spec, record, kind, why, at, log, **k: got.update(kind=kind, why=why))
+    from meshpipeline.engines.bodyfit import bad_cells as BC
+    monkeypatch.setattr(BC, "missed", lambda ws, names, *a: got.update(names=names) or [])
+    (tmp_path / "log.checkMesh").write_text(said + more)
+    SF._bad_cells(tmp_path, {}, {}, {"mesh_ok": False, "route": "P"}, [])
+    assert got["kind"] == "cells" and "aspect" not in got["why"].lower() and "skewness" in got["why"]

@@ -14,7 +14,7 @@ import pytest
 from meshpipeline.runtime import idle_retire as ir
 from meshpipeline.runtime.idle_retire import Action, GroupState
 
-# THE DEFECT THIS PINS. Shared dev, 2026-09-30, job bc5ddb08: the autoscaler scaled in 3 -> 2 at
+# THE DEFECT THIS PINS. Shared dev, 2026-09-30: the autoscaler scaled in 3 -> 2 at
 # 08:29:52 and 2 -> 1 at 09:00:13 on a correct demand figure, and both times the group deleted the
 # VM running the job rather than the idle one - a Compute Engine group cannot be told which VM is
 # idle. Removal is now the idle worker's own act, and these are its rules.
@@ -552,6 +552,7 @@ def test_the_celery_tap_asks_the_geometry_worker_on_its_own_vm(monkeypatch):
     import socket
     import types
 
+    from meshpipeline.application import flow_inside
     from meshpipeline.runtime import celery_worker
     asked: list = []
 
@@ -578,6 +579,13 @@ def test_the_celery_tap_asks_the_geometry_worker_on_its_own_vm(monkeypatch):
     assert tap.neighbour_holding() is None
     monkeypatch.setattr(celery_worker, "celery_app", _app(boom=True))
     assert tap.neighbour_holding() is None
+    # a flow mesh's inside still being made after its task keeps the VM too, whoever answers
+    monkeypatch.setattr(flow_inside, "being_made", lambda: 1)
+    assert tap.neighbour_holding() == 1
+    monkeypatch.setattr(celery_worker, "celery_app", _app({}))
+    assert tap.neighbour_holding() == 1
+    monkeypatch.setattr(celery_worker, "celery_app", _app({"geometry@dev-workers-w95h": [{}, {}]}))
+    assert tap.neighbour_holding() == 3
 
 
 def test_a_study_build_on_the_vm_keeps_it(monkeypatch):

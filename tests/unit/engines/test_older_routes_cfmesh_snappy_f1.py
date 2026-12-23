@@ -1,19 +1,13 @@
-# Responsibility: Verify wave 4 F1 on Opus's snappyHexMesh / cfMesh builds: before the plan step Opus reads cfMesh's
-#   near-edge rescue edge with its defaults; a max_non_ortho Opus sets in quality_limits is the edge the rescue judges
-#   the built mesh by (looser or tighter than the engine's own), written beside the case and read on the mesh machine;
-#   the numbers in the route's words are the runners' own constants; the build's words state facts and promise no
-#   typed reply ("in the notes"); a builder-loop call the engineer's routes replaced builds nothing and says why.
-# Boundaries: engineer/routes/foam_cfd (defaults, strategy), engines/cfmesh/{cfmesh_runner,native,rescue},
+# Responsibility: Verify what Opus's snappyHexMesh / cfMesh builds say: cfMesh takes no quality limit while meshing and
+#   its row says so; the numbers in the route's words are the runners' own constants; the build's words state facts and
+#   promise no typed reply; a builder-loop call the engineer's routes replaced builds nothing and says why.
+# Boundaries: engineer/routes/foam_cfd (defaults, strategy), engines/cfmesh/cfmesh_runner,
 #   engines/snappy/snappy_runner.configure_mesh; no mesher runs, fakes only.
 from __future__ import annotations
-
-import json
 
 import pytest
 
 from meshpipeline.engines.cfmesh import cfmesh_runner as C
-from meshpipeline.engines.cfmesh import native as N
-from meshpipeline.engines.cfmesh import rescue as RS
 
 SCENE = {"parts": [{"id": "P1"}]}
 
@@ -25,81 +19,25 @@ def _route(name: str):
 
 
 # ------------------------------------------------------------------------- before the plan step: what Opus reads
-def test_before_the_plan_opus_reads_cfmeshs_rescue_edge_from_the_rescue_itself():
-    d = _route("cfmesh").defaults(SCENE)
-    assert f"past {RS.NEAR_EDGE_NON_ORTHO:g} degrees" in d["added_by_the_mesher"]
-    assert "max_non_ortho of quality_limits" in d["added_by_the_mesher"]
-
-
 def test_before_the_plan_the_inside_defaults_read_cfmeshs_cells_across_constant():
     d = _route("cfmesh_inside").defaults(SCENE)
     assert f"about {C.CFMESH_CELLS_ACROSS:g} cells across" in d["wall_cells"]
 
 
-# ---------------------------------------------------------------------- Opus's quality limit is the rescue's edge
-def test_opus_max_non_ortho_reaches_the_strategy_and_is_said_applied():
+# ---------------------------------------------------------------------- cfMesh takes no quality limit while meshing
+def test_a_quality_limit_is_told_as_not_applied():
     applied: list = []
     s = _route("cfmesh").strategy([{"id": "q1", "op": "quality_limits", "max_non_ortho": 75}], SCENE, {}, applied, [])
-    assert s["max_non_ortho"] == 75.0
     row = next(r for r in applied if r["id"] == "q1")
-    assert row["done"] is True and "past 75 degrees" in row["note"]
-    applied = []
-    s = _route("cfmesh").strategy([{"id": "q2", "op": "quality_limits", "max_skewness": 3}], SCENE, {}, applied, [])
-    assert "max_non_ortho" not in s
-    assert next(r for r in applied if r["id"] == "q2")["done"] is False
-
-
-def test_the_limit_is_written_beside_the_case_and_read_back(tmp_path):
-    C.write_quality_limit(tmp_path, {"max_non_ortho": 72})
-    assert C.quality_limit(tmp_path) == 72.0
-    C.write_quality_limit(tmp_path, {})                         # a later build that set none leaves no stale edge
-    assert C.quality_limit(tmp_path) is None and not (tmp_path / C.QUALITY_LIMIT_FILE).exists()
-
-
-def test_render_writes_opus_limit_with_the_case(tmp_path):
-    C.render_cfmesh_case(tmp_path, surface_file="geom.fms", wall_patch="body",
-                         patches=[{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
-                         body_bbox=([0, 0, 0], [1, 1, 1]), L=1.0, domain_min=[-5, -5, -5], domain_max=[5, 5, 5],
-                         strategy={"max_non_ortho": 68})
-    assert json.loads((tmp_path / C.QUALITY_LIMIT_FILE).read_text()) == {"max_non_ortho": 68.0}
-
-
-def test_opus_limit_is_the_edge_looser_or_tighter_than_ours():
-    ours = RS.NEAR_EDGE_NON_ORTHO
-    just_past_ours = {"max_non_ortho": ours + 2.0}
-    assert RS.near_edge(just_past_ours)                                        # ours fires
-    assert RS.near_edge(just_past_ours, ours + 5.0, opus=True) == ""            # Opus's looser limit holds
-    why = RS.near_edge({"max_non_ortho": ours - 2.0}, ours - 5.0, opus=True)    # Opus's tighter one fires
-    assert why.endswith(f"(over {ours - 5.0:.0f}, the limit Opus set)")
-    # the notes' limit on the kept 2D route only ever tightens ours, and says whose it is in plain words
-    assert RS.near_edge(just_past_ours, ours + 5.0) != ""
-    assert "you" not in RS.near_edge({"max_non_ortho": ours - 2.0}, ours - 5.0)
-
-
-def test_the_mesh_machine_rescue_takes_opus_limit(tmp_path, monkeypatch):
-    C.write_quality_limit(tmp_path, {"max_non_ortho": RS.NEAR_EDGE_NON_ORTHO + 5.0})
-    seen = {}
-    monkeypatch.setattr(RS, "rescue", lambda ws, q, **kw: seen.update(kw) or q)
-    q = {"max_non_ortho": RS.NEAR_EDGE_NON_ORTHO + 2.0}
-    # past ours but inside Opus's: no rescue is run at all
-    assert N._rescued(tmp_path, q, bashrc="", timing={}, t0=0.0, timeout=100, is_2d=False) is q and not seen
-    C.write_quality_limit(tmp_path, {"max_non_ortho": RS.NEAR_EDGE_NON_ORTHO - 5.0})
-    q = {"max_non_ortho": RS.NEAR_EDGE_NON_ORTHO - 2.0}
-    N._rescued(tmp_path, q, bashrc="", timing={}, t0=0.0, timeout=100, is_2d=False)
-    assert seen["limit"] == RS.NEAR_EDGE_NON_ORTHO - 5.0 and seen["opus_limit"] is True
+    assert "max_non_ortho" not in s and row["done"] is False and "no quality setting while meshing" in row["note"]
 
 
 # ------------------------------------------------------------------------------------- words: facts, no promises
-def test_the_dropped_opening_words_state_the_fact_and_promise_no_typed_reply():
-    assert "notes" not in N.PORT_REGION_WAY_OUT and "ask for" not in N.PORT_REGION_WAY_OUT
-    assert "a smaller cell size near that opening" in N.PORT_REGION_WAY_OUT
-
-
 def test_snappy_strict_quality_words_read_the_dicts_own_skewness_bar(monkeypatch):
     from meshpipeline.engines.snappy import snappy_runner as R
     applied: list = []
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016, "afford_level": 2})
     s = _route("snappy").strategy([{"id": "q", "op": "quality_limits", "max_skewness": R.MAX_INTERNAL_SKEWNESS}],
                                   SCENE, {}, applied, [])
     assert s["quality"] == "strict"

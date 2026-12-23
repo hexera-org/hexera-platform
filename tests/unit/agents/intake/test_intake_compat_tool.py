@@ -121,7 +121,7 @@ def test_a_tool_call_the_agent_does_not_offer_writes_no_structured_state():
     # older-intake turn reads; an FEA solid is Opus's from the upload)
     from tests.unit.agents.intake import kept_part as KP
     state = KP.turn_state([{"role": "user", "content": "structural shell mesh from a body surface with snappy"}],
-                          analysis="fea", two_d=False, filename="plate.step")
+                          analysis="fea", filename="plate.ecxml")
     out = _run(state, [
         _resp([_tool_call("check_engine_compatibility",
                           '{"engine":"snappy","purpose":"structural","input_kind":"body-surface"}')]),

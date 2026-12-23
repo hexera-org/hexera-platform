@@ -88,7 +88,7 @@ def test_the_refused_speed_machine_falls_back_to_the_next_fast_vm_said_in_plain_
     _op, fell, _t = C._start_or_fall_back(True, "b", "in", "out", engine="snappy", timeout=1000,
                                          operation_key="op-1", machine=decision)
     assert fell is not None and fell["machine"] == MM.SPEED_FALLBACK_NAME
-    assert [m for m, _z in gce["posted"]] == ["c2d-standard-32", "n2-highmem-16"]
+    assert [m for m, _z in gce["posted"]] == ["c2d-standard-32", "n2-standard-32"]
     assert said and "could not be started just now" in said[-1]["label"]
 
 

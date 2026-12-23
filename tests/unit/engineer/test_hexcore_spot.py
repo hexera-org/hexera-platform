@@ -16,7 +16,7 @@ from meshpipeline.engines.bodyfit import prism_layers as PL
 from meshpipeline.engines.bodyfit import spot_fill as SF
 from meshpipeline.sandbox import picture_jail
 
-PLAN = {"wall_m": 0.004, "layers": 5, "first_m": 0.0002, "layer_growth": 1.2, "spots": True}
+PLAN = {"wall_m": 0.004, "layers": 5, "first_m": 0.0002, "layer_growth": 1.2}
 
 
 def _box(n: int = 12, side: float = 48.0):
@@ -65,9 +65,9 @@ def test_a_stop_says_the_faces_the_place_and_the_reason(case):
     root, _ws, scene = case
     got = _spot(root, scene, at=((24, 24, 0), (25, 24, 0), (24, 24, 48)))
     assert got["faces"] == ["F1", "F2"] and got["parts"] == ["P1"] and got["kept"] == ["wall", "cubes"]
-    assert got["places"][0]["at_mm"] == [24.5, 24, 0] and got["places"][0]["off_the_face_mm"] == 0
+    assert got["places"][0]["at_mm"] == [24, 24, 0] and got["places"][0]["off_the_face_mm"] == 0
     said = SC.words(got)
-    assert "stopped at 2 spots" in said and "HXT 3D mesh failed" in said and "F1 near (24.5, 24, 0) mm" in said
+    assert "stopped at 2 spots" in said and "HXT 3D mesh failed" in said and "F1 near (24, 24, 0) mm" in said
 
 
 def _stack(case, fixes):
@@ -108,12 +108,13 @@ def test_fewer_layers_are_counted_there(case):
     assert isinstance(st, PL.LayerStack)
 
 
-def _run(ws, spec, entry, stage=None, core_ok=True):
+def _run(ws, spec, entry, stage=None, core_ok=True, made=lambda: None):
     calls, cores = [], []
 
     def route(_ws, route, _spec, *, filler, **_k):
         calls.append((route, filler))
         (ws / f"bodyfit_{route}.json").write_text(json.dumps(stage or {}))
+        made()
         return {"route": route, **entry}
 
     def prepare():
@@ -176,14 +177,22 @@ def test_a_fill_that_went_silent_reaches_opus_as_a_fill_with_a_place(case):
     assert spot["kind"] == "fill" and spot["suspected"] and "5 minutes" in spot["why"]
     at = np.asarray(spot["at_mm"])
     assert len(at) and (np.abs(at[:, 2] - 48.15) < 1.0).any()          # where the two walls all but touch
-    assert SC.say(root / "builds" / "b1", spot, scene)["places_known"]
+    told = SC.say(root / "builds" / "b1", spot, scene)
+    assert told["places"] and not told["places_known"]                 # (a gap with no room for a cell, told as that)
+    assert min(p["gap_mm"] for p in told["places"]) == pytest.approx(0.3, abs=0.01) and all(p["gap_mm"] < p["fill_cell_there_mm"] for p in told["places"])
+    assert "no place is known" in SC.words(told) and "0.3 mm wide" in SC.words(told)
+    # with room for its cells everywhere, nothing is named
+    clear = _silent(ws, dict(PLAN), (np.vstack([far, V]), np.vstack([T, T + len(V)])))
+    assert clear["kind"] == "fill" and not clear["at_mm"] and not clear.get("suspected")
+    assert "where in it is not known" in SC.words(SC.say(root / "builds" / "b1", clear, scene))
+    assert "at_mm|where|faces" in SC.ways(told)["layers"].needs                # a fix there says the place itself
     # a step that went silent before its fill is what it was: a quiet step, and no place is made up
     assert _silent(ws, dict(PLAN), None)["kind"] == "quiet"
 
 
 def test_layers_gmsh_grew_broken_are_built_by_columns_after_a_fix(case):
     _root, ws, _scene = case
-    spec = {**PLAN, SF.DRIVEN: True, SF.RESUME: True,
+    spec = {**PLAN, SF.RESUME: True,
             SF.FIXES: [{"id": "C1", "how": "layers", "count": 0, "places": [[0, 0, 0, 1.0, 0.5]]}]}
     (ws / SF.KEPT).write_text("{}")
     assert SF._collapse(ws, spec) == "A2"
@@ -194,7 +203,7 @@ def test_layers_gmsh_grew_broken_are_built_by_columns_after_a_fix(case):
 def test_broken_cells_are_said_to_be_in_the_layers_or_in_the_fill():
     said = SC.words({"kind": "cells", "why": "the mesh has open cells", "in_the_layers": 52, "in_the_fill": 1,
                      "places": [], "spots": 13})
-    assert "52 of the broken ones in the wall layers, which no other filler changes, 1 in the fill" in said
+    assert "52 of them in the wall layers, 1 in the fill" in said
 
 
 def test_the_next_build_goes_on_from_the_wall_and_the_cubes(case):
@@ -266,7 +275,7 @@ def test_only_an_exact_repeat_of_a_fix_is_refused(case):
     s.s = {"engine": "bodyfit", "builds": {}, "controls": [], "next_control": 1}
     s._checker = lambda: SimpleNamespace(review=lambda c: (SC.problems(c), []))
     ask = {"how": "layers", "count": 0, "why": "two stacks meet there"}
-    assert "did not stop at a spot" in s._t_fix_spot(ask, None)["refused"]
+    assert "no build has stopped or left a mesh yet" in s._t_fix_spot(ask, None)["refused"]
     s.s["builds"]["b1"] = {"ok": False}
     _spot(root, scene)
     got = s._t_fix_spot(ask, None)
@@ -285,3 +294,278 @@ def test_only_an_exact_repeat_of_a_fix_is_refused(case):
         assert s._t_fix_spot({**ask, "count": k}, None).get("next") == "build", k
         stop(k)
     assert "b14 did exactly this" in s._t_fix_spot({**ask, "count": 14}, None)["refused"]
+
+
+def _built(case):
+    """The case with its columns noted, as a stopped build leaves them: the wall's nodes, all at the full height."""
+    root, ws, scene = case
+    V, T, _tri = _box()
+    SF.note_columns(ws, PLAN, V, T, np.ones(len(V)), np.r_[0.0, 0.2 * (1.2 ** np.arange(1, 6) - 1) / 0.2])
+    (root / "scene").mkdir()
+    for f in ("scene.json", "scene.npz"):
+        (root / "scene" / f).write_bytes((scene.parent / f).read_bytes())
+    return root, ws, V
+
+
+def test_a_fix_is_made_where_opus_says_by_place_by_face_or_by_box(case):
+    root, ws, V = _built(case)
+    ways = SC.ways({"kind": "layers", "layers": 5, "at_mm": [[0, 0, 0]]})
+    assert {"where", "faces", "at_mm"} <= set(ways["layers"].uses())
+
+    def heights_after(**where):
+        a = {"how": "layers", "height": 0.5, "why": "the roots", **where}
+        assert FX.wrong(a, ways) == ""
+        c = {"id": "C1", "base": "b1", **SC.own(a, {})}
+        assert SC.problems(c) == [] and FX.lost(a, c) == ""
+        P.write_spec(ws, PLAN)
+        assert SC.arm(root, ws.parent, [c], resumed=True) == ""
+        stack = PL.build(V, _box()[1], first=0.2, growth=1.2, n=5)
+        SF.shape(ws, stack, P.read_spec(ws), {})
+        return stack.s
+    # a box round the lower half: every column in it, and none far above it
+    s = heights_after(where=[{"box": [-1, -1, -1, 49, 49, 20]}])
+    assert s[V[:, 2] <= 20].max() <= 0.5 and s[V[:, 2] > 40].max() == pytest.approx(1.0)
+    # a face by its name
+    s = heights_after(faces=["F1"])
+    assert s[V[:, 2] == 0].max() <= 0.5 and s[V[:, 2] > 20].max() == pytest.approx(1.0)
+    # nothing stands in the box: said before a build, not passed over
+    c = SC.own({"how": "layers", "height": 0.5, "why": "x", "where": [{"box": [900, 900, 900, 901, 901, 901]}]}, {})
+    assert "there is no wall in the box" in SC.before(c, ws.parent, root / "scene" / "scene.npz")[0]
+
+
+@pytest.mark.parametrize("a, said", [
+    ({"how": "layers", "height": 0.5, "more": {"where": {"box_mm": [[0, 0, 0], [1, 1, 1]]}}}, "does not use more.where"),
+    ({"how": "layers", "height": 0.5, "at_mm": [[0, 0, 0]], "more": {"radius_mm": 3}}, "does not use more.radius_mm"),
+    ({"how": "layers", "height": 0.5, "box_mm": [[0, 0, 0], [1, 1, 1]]}, "does not use box_mm"),
+    ({"how": "layers", "height": 0.5, "faces": ["F1"], "reach_mm": 3}, "reach_mm is how far round a place"),
+    ({"how": "layers", "height": 0.5, "where": [{"box": [1, 2, 3]}]}, "where"),
+    ({"how": "again", "by": "delaunay", "size_mm": 3}, "does not use size_mm")])
+def test_a_word_no_fix_uses_is_refused_by_name_never_dropped(a, said):
+    a = {"why": "x", **a}
+    got = FX.wrong(a, SC.ways({"kind": "layers", "layers": 5, "at_mm": [[0, 0, 0]]})) or "; ".join(SC.problems(SC.own(a, {})))
+    assert said in got
+
+
+def test_opus_is_told_how_many_of_the_places_it_fixed_are_cured(case):
+    root, _ws, scene = case
+    _spot(root, scene, at=((24, 24, 0), (30, 24, 0), (24, 24, 48)), kind="cells")
+    b2 = root / "builds" / "b2"
+    b2.mkdir()
+    (b2 / "plan.json").write_text(json.dumps(PLAN))
+    (b2 / "job.json").write_text(json.dumps({"controls": [
+        {"id": "C1", "op": "fix_spot", "how": "layers", "height": 0.5, "base": "b1"}]}))
+    stop = {"kind": "cells", "why": "open cells", "count": 2, "at_mm": [[24, 24, 0], [30, 24, 0]], "kept": ["wall", "cubes"],
+            "every_fault": True}
+    got = SC.say(b2, stop, scene)
+    assert got["of_the_places_fixed"] == {"build": "b1", "were": 3, "still": 2, "cured": 1}
+    assert "of the 3 places the last fix was made at, 2 are still bad and 1 are cured" in SC.words(got)
+    # a step that ends at the first fault it meets never shows that a place is good
+    got = SC.say(b2, {**stop, "every_fault": False}, scene)
+    assert got["of_the_places_fixed"] == {"build": "b1", "were": 3, "still": 2, "not_named_this_time": 1}
+    assert "1 are not named this time; this step stops at the first fault it meets" in SC.words(got) and "cured" not in SC.words(got)
+    assert "stops at the first fault" in FX.told(got, SC.step(got), SC.ways(got))["places_are"]
+
+
+LOG = """Checking geometry...
+ ***High aspect ratio cells found, Max aspect ratio: 43056.2, number of cells 1
+  <<Writing 1 cells with high aspect ratio to set highAspectRatioCells
+   *Number of severely non-orthogonal (> 70 degrees) faces: 3.
+  <<Writing 3 non-orthogonal faces to set nonOrthoFaces
+ ***Max skewness = 6.1, 2 highly skew faces detected which may impair the quality of the results
+  <<Writing 2 skew faces to set skewFaces
+Failed 2 mesh checks.
+"""
+
+
+def _made(ws, log, sets, tmp=None):
+    """A mesh on disk with these cells and faces in checkMesh's sets, and its log."""
+    from tests.unit.engines.test_local_rework import _hex_grid
+    if not (ws / "constant" / "polyMesh").exists():
+        _hex_grid(ws, n=4)
+    d = ws / "constant" / "polyMesh" / "sets"
+    d.mkdir(exist_ok=True)
+    for name, (kind, labels) in sets.items():
+        head = f"FoamFile\n{{\n    version 2.0;\n    format ascii;\n    class {kind};\n    object {name};\n}}\n"
+        (d / name).write_text(head + f"\n{len(labels)}\n(\n" + "\n".join(map(str, labels)) + "\n)\n")
+    (ws / "log.checkMesh").write_text(log)
+
+
+SETS = {"highAspectRatioCells": ("cellSet", [21]), "nonOrthoFaces": ("faceSet", [1, 2, 3]), "skewFaces": ("faceSet", [5, 9])}
+
+
+def test_one_bad_cell_stops_at_that_cell_with_the_mesh_kept(case):
+    """A mesh that stands and misses a check comes to Opus as a stop: every cell and face that misses it, its place and how
+    bad it is; what is only a remark of checkMesh's, or a thin layer's long cells, is not among them; the mesh stays, and
+    nothing is made in its place."""
+    root, ws, scene = case
+    got, rec, calls, _c = _run(ws, dict(PLAN), {"mesh_ok": False, "cells": 64}, {"fill_threads": 1}, made=lambda: _made(ws, LOG, SETS))
+    assert got is None and calls == [("P", HX.CUBES)]
+    s = rec["spot"]
+    assert s["kind"] == "cells" and s["count"] == 2 and s["mesh_stands"] and s["checks"] == {"skewFaces": 2}
+    assert [m[0] for m in s["misses"]] == ["skewFaces", "skewFaces"] and s["misses"][0][1] is not None
+    assert "Max skewness" in s["why"] and "aspect ratio" not in s["why"].lower() and "non-orthogonal" not in s["why"]
+    assert (ws / "constant" / "polyMesh" / "owner").exists() and json.loads((ws / SF.ENTRY).read_text())["cells"] == 64
+    told = SC.say(root / "builds" / "b1", s, scene)
+    assert told["mesh_stands"] and [p.get("misses") for p in told["places"]] != [None]
+    assert "2 skewFaces" in SC.words(told) or "skew" in SC.words(told)
+
+
+def test_the_mesh_is_kept_as_it_is_only_when_opus_says_so(case):
+    _root, ws, _scene = case
+    spec = {**PLAN}
+    _run(ws, spec, {"mesh_ok": False, "cells": 64}, {"fill_threads": 1}, made=lambda: _made(ws, LOG, SETS))
+    keep = {**spec, SF.RESUME: True, SF.FIXES: [{"id": "C1", "how": "as_is"}]}
+    got, rec, calls, _c = _run(ws, keep, {"mesh_ok": True})
+    assert got["cells"] == 64 and got["mesh_ok"] is False and not calls and "mesh" in rec["kept"]
+    other = {**spec, SF.RESUME: True, SF.FIXES: [{"id": "C1", "how": "layers", "count": 0, "places": [[0, 0, 0, 1.0, 0.0]]}]}
+    got, _rec, calls, _c = _run(ws, other, {"mesh_ok": True})
+    assert calls and not (ws / SF.ENTRY).exists()                       # the old mesh's entry never outlives a new build
+
+
+def test_a_broken_cell_is_the_stop_and_a_leaning_face_is_not(case):
+    _root, ws, _scene = case
+    log = LOG.replace(" ***Max skewness = 6.1, 2 highly", " ***Error in face pyramids: 2 faces are incorrectly oriented.\n  <<Writing 2 faces with incorrect "
+                      "orientation to set wrongOrientedFaces\n ***Max skewness = 6.1, 2 highly")
+    sets = {**SETS, "wrongOrientedFaces": ("faceSet", [7, 8])}
+    _got, rec, _calls, _c = _run(ws, dict(PLAN), {"mesh_ok": False, "fatal": ["2 wrongly oriented faces"]}, {"fill_threads": 1},
+                                 made=lambda: _made(ws, log, sets))
+    s = rec["spot"]
+    assert {m[0] for m in s["misses"]} == {"wrongOrientedFaces"} and s["count"] == 2 and not s.get("mesh_stands")
+    assert not (ws / SF.ENTRY).exists()
+
+
+# ---------------------------------------------------------------- where a filler stopped: its skin measured first (22 Dec)
+def _boxes(missing: bool):
+    """A box in a box (mm), as a filler is given them; `missing`: one triangle of the inner one is not there."""
+    V, T, _tri = _box()
+    k = int(np.linalg.norm(V[T].mean(axis=1) - [24.0, 24.0, 48.0], axis=1).argmin())
+    return V, T, (np.delete(T, k, axis=0) if missing else T), k
+
+
+def test_a_filler_that_fails_has_its_skin_measured_and_the_missing_triangle_is_the_place(case):
+    """A real gmsh fill on a wall with one triangle missing: the stop is there, with what is wrong and what it lies on; no
+    narrow gap elsewhere is named in its place."""
+    gmsh = pytest.importorskip("gmsh")
+    from meshpipeline.engines.bodyfit import fill_skin as FS
+    root, ws, scene = case
+    V, T, holed, k = _boxes(True)
+    BM._write_stl(ws / "bodyfit_surface.stl", V[T])
+    BM._start(gmsh, 1)
+    rec: dict = {}
+    try:
+        gmsh.model.add("t")
+        far = BM.add_bodies(gmsh, np.vstack([V, (V - 24.0) * 3 + 24.0]), np.vstack([holed, T + len(V)]))
+        gmsh.model.geo.addVolume([gmsh.model.geo.addSurfaceLoop([s]) for s in reversed(far)])
+        gmsh.model.geo.synchronize()
+        gmsh.option.setNumber("Mesh.Algorithm3D", 10)
+        try:
+            BM._generate_named(gmsh, rec)
+        except Exception:  # noqa: BLE001 - what the test is about
+            pass
+        SF.name_a_place(ws, dict(PLAN), rec, *BM._wall_mesh(gmsh, None), FS.of(gmsh))
+    finally:
+        gmsh.finalize()
+    assert [f[0] for f in rec["skin_faults"]][:3] == [FS.OPEN] * 3 and {f[1] for f in rec["skin_faults"][:3]} == {FS.WALL}
+    at = np.asarray(rec["fill_points_mm"])[:3]
+    assert np.linalg.norm(at - V[T[k]].mean(axis=0), axis=1).max() < 4.0 and rec["fill_place"]["found_by"] == SF.MEASURED
+    said = SC.say(root / "builds" / "b1", {"kind": "fill", "why": "HXT 3D mesh failed", "count": len(rec["fill_points_mm"]),
+                                         "at_mm": rec["fill_points_mm"], "skin_faults": rec["skin_faults"]}, scene)
+    assert said["places"][0]["measured"][0] == {"what": FS.OPEN, "how_many": 3, "on": FS.WALL}
+    assert f"3 x {FS.OPEN}, on {FS.WALL}" in SC.words(said) and "F2 near" in SC.words(said)
+
+
+def test_the_skin_of_the_fill_is_measured_apart_from_the_layers_gmsh_grows():
+    from meshpipeline.engines.bodyfit import fill_skin as FS
+    V, T, holed, _k = _boxes(True)
+    none = np.zeros((0, 4), np.int64)
+    at, what, _c = FS.faults(V, T, {"T": T, "Q": none}, {})
+    assert not len(at) and not what
+    assert FS.faults(V, holed, None, {})[1] == []                       # surfaces of more than the fill: their edges are not judged
+    twice = np.vstack([T, [[*T[0][:2], T[40][2]]]])
+    assert FS.MANY in FS.faults(V, twice, {"T": twice, "Q": none}, {})[1]
+    # squares close a skin as triangles do
+    q = np.array([[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]])
+    assert [len(e) for e in FS.edges(np.zeros((0, 3), np.int64), q)] == [0, 0]
+    assert [len(e) for e in FS.edges(np.zeros((0, 3), np.int64), q[1:])] == [4, 0]
+
+
+def test_a_guess_is_never_told_as_a_place_on_a_face(case):
+    root, _ws, scene = case
+    said = SC.say(root / "builds" / "b1", {"kind": "fill", "why": "HXT 3D mesh failed", "count": 1, "at_mm": [[24, 24, 0]],
+                                         "suspected": True, "found_by": SF.SUSPECT, "gaps_mm": [[0.2, 1.5]]}, scene)
+    w = SC.words(said)
+    assert "no place is known" in w and "(0.2 mm wide, a cell there 1.5 mm)" in w and " near (" not in w and "F1" not in w
+
+
+@pytest.mark.parametrize("how", ["killed", "wrote nothing"])
+def test_a_filler_that_dies_or_writes_nothing_is_a_stop_at_the_fill(case, how):
+    """The filler's own process killed (no record of its own; the one before it is never read as its word), or ended with no
+    cells: a stop at the fill with its skin measured, and nothing run in its place."""
+    from meshpipeline.engines.bodyfit import fill_skin as FS
+    _root, ws, _scene = case
+    V, T, holed, _k = _boxes(True)
+    BM._write_stl(ws / "bodyfit_surface.stl", V[T])
+    (ws / "bodyfit_P.json").write_text(json.dumps({"why": "the build before this one", "fill_threads": 1, "fill_points_mm": [[9, 9, 9]]}))
+    record: dict = {"routes": [], "surface": {"triangles": 1}}
+    calls = []
+
+    def route(_ws, name, _spec, **_k):
+        calls.append(name)
+        SF.note_fill_surface(ws, V, holed, {}, {"T": holed, "Q": np.zeros((0, 4), np.int64)})
+        if how == "killed":
+            return {"route": name, "why": "the P step stopped (exit -11)"}
+        rec = {"fill_threads": 4, "why": "gmsh stopped: RuntimeError: the filler ended with no cells in 1 of the 1 volumes"}
+        SF.name_a_place(ws, dict(PLAN), rec, V, holed, {"T": holed, "Q": np.zeros((0, 4), np.int64)})
+        (ws / "bodyfit_P.json").write_text(json.dumps(rec))
+        return {"route": name, "why": rec["why"]}
+    got = SF.run(ws, dict(PLAN), record, route_fn=route, prepare=lambda: record.update(hexcore={"ok": False, "why": HX.WHY_RULE}),
+                 bashrc="", threads=1, log_lines=[])
+    s = record["spot"]
+    assert got is None and len(calls) == 1 and s["kind"] == "fill" and [f[0] for f in s["skin_faults"]] == [FS.OPEN] * 3
+    assert ("its program ended on signal SIGSEGV (Segmentation fault)" if how == "killed" else "no cells") in s["why"]
+    assert not s.get("suspected")
+
+
+def test_a_finishing_pass_that_kills_the_step_is_told_as_that_and_no_place_is_guessed(case):
+    _root, ws, _scene = case
+    V, T, _holed, _k = _boxes(False)
+    record: dict = {"routes": [], "surface": {"triangles": 1}}
+
+    def route(_ws, name, _spec, **_k):
+        SF.note_fill_surface(ws, V, T, {}, {"T": T, "Q": np.zeros((0, 4), np.int64)})
+        SF.note_made(ws, 1234567, "gmsh's own optimiser")
+        return {"route": name, "why": "the P step stopped (exit -11)"}
+    assert SF.run(ws, dict(PLAN), record, route_fn=route, prepare=lambda: record.update(hexcore={"ok": False, "why": HX.WHY_RULE}),
+                  bashrc="", threads=1, log_lines=[]) is None
+    s = record["spot"]
+    assert s["kind"] == "fill" and "the fill was made (1,234,567 cells), and gmsh's own optimiser" in s["why"] and "exit -11" in s["why"]
+    assert not s["at_mm"] and not s.get("suspected")
+
+
+@pytest.mark.parametrize(("inside", "stage"), [(False, "P"), (True, "iP")])
+@pytest.mark.parametrize(("code", "says"), [
+    ("import os; os.kill(os.getpid(), 9)", ["stopped (exit -9)"]),
+    ("pass", ["ended as if done (exit 0) and wrote no mesh", "constant/polyMesh/points", "the hex core's own, with gmsh running inside it"])])
+def test_a_step_that_ends_with_no_word_is_told_by_the_name_the_user_reads(tmp_path, monkeypatch, inside, stage, code, says):
+    """A real process killed, and one that ends well and writes nothing: the step's name on the run's line, the exit, the files."""
+    import subprocess
+    import sys
+
+    from meshpipeline.contracts.narration import STAGES
+    from meshpipeline.engines import watched_step
+    from meshpipeline.engines.bodyfit import internal_run as IR
+    from meshpipeline.engines.bodyfit import runner as R
+    from meshpipeline.engines.mesher_stage import note
+
+    def run(_cmd, _kind, *, cwd, **_k):
+        note(cwd, "cells", stage)
+        return subprocess.run([sys.executable, "-c", code], cwd=cwd)
+    monkeypatch.setattr(watched_step, "run_step", run)
+    note(tmp_path, "cubes")
+    spec = {"layers": 3, **({"flow": "internal"} if inside else {})}
+    why = (IR if inside else R)._route_once(tmp_path, stage, spec, bashrc="", threads=1, filler="tetrahedra")["why"]
+    assert why.startswith(f'the step "{STAGES["cells"][1]}" ') and stage not in why.split() and all(s in why for s in says), why
+    # stopped before it noted a step of its own: its first one, never the cubes' before it
+    monkeypatch.setattr(watched_step, "run_step", lambda _cmd, _kind, *, cwd, **_k: subprocess.run([sys.executable, "-c", code], cwd=cwd))
+    why = (IR if inside else R)._route_once(tmp_path, stage, spec, bashrc="", threads=1, filler="tetrahedra")["why"]
+    assert why.startswith(f'the step "{STAGES["layers"][1]}" '), why

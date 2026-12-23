@@ -199,9 +199,10 @@ CARD_SLOT = r"""(() => { const el = document.getElementById('live-card'); if (!e
           text: el.innerText.replace(/\s+/g, ' ').trim(), inChat: !!el.closest('#cc')}; })()"""
 
 
-def _enter(live, *texts):
-    """Typed in the box and sent with Enter, as a person would - several, one right after the other."""
-    live.evaluate("""(() => { const i = document.getElementById('chat-input');
+def _enter(live, *texts, tag=None):
+    """Typed in the box and sent with Enter, as a person would - several, one right after the other. `tag`: what the marks
+    are counted under from the same moment on (set before, a count in between found no mark yet)."""
+    live.evaluate((f"window.__CF.tag = {json.dumps(tag)};" if tag else "") + """(() => { const i = document.getElementById('chat-input');
       for (const t of __T__) { i.focus(); i.value = t; i.dispatchEvent(new Event('input', {bubbles: true}));
         i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); } })()"""
                   .replace("__T__", json.dumps(list(texts))))
@@ -271,8 +272,7 @@ def test_the_done_bar_one_upload_two_quick_messages_one_mark_streamed_replies_th
     _shot(live, "done_1_upload.png")
 
     # ---- 2. TWO QUICK MESSAGES: both bubbles at once, in order, on the right; ONE mark, under the first
-    _tag(live, "thinking1")
-    _enter(live, M1, M2)
+    _enter(live, M1, M2, tag="thinking1")
     live.wait_for("window.__CF.sent.length === 2", what="both messages sent")
     live.wait_for("window.__CF.t.mark1 != null", timeout=3, what="the first mark")
     seen = live.evaluate(READ)

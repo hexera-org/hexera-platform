@@ -33,7 +33,7 @@ def _wires(face):
 
 def _tube_with_a_pocket_to_its_bore(r_in=8.0, r_out=10.0, length=60.0, r_hole=3.0, skin_first=False):
     """A tube with a radial pocket cut to its inner wall, its floor left as a disk of the bore's own surface lying
-    on the uncut bore - the CAD defect of job fb44fed7's tube (pocket floors lying on the inner wall)."""
+    on the uncut bore - the CAD defect of a job's tube (pocket floors lying on the inner wall)."""
     from OCP.BRep import BRep_Tool
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
@@ -157,7 +157,7 @@ def test_the_face_check_settles_a_face_count_finding_and_a_valid_fea_review_pass
     q["fea_faces"] = fea_review.face_accounting(q, _plan)
     measured = RP.measurements_from({"quality": q}, {"purpose": "structural"})
     assert measured["fea_valid"] is True and measured["fea_faces_complete"] is True
-    # the finding job fb44fed7's review filed: 142 named against 146
+    # the finding a job's review filed: 142 named against 146
     claim = AxisFinding(axis_key="fea_faces_named", passed=False, severity="material",
                         finding=f"{len(named)} named Face_k groups while the CAD has {len(cad)} faces",
                         brief_requirement="every face named", wrong_problem="requirement_absent")
@@ -174,49 +174,6 @@ def test_the_face_check_settles_a_face_count_finding_and_a_valid_fea_review_pass
 
 
 # ---------------------------------------------------------------- MESH-8 for a single part ----
-
-def test_a_single_parts_skin_is_left_out_and_every_face_keeps_its_cad_name(tmp_path):
-    """The tube alone, its skin sewn in so it is not the last face: the part is staged opened, and every face of
-    the opened solid is named for the CAD face it came from - the faces after the skin are not renumbered."""
-    from OCP.BRepTools import BRepTools
-
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines.gmsh.abaqus_deck import SolidMesh, retagged
-
-    tube = _tube_with_a_pocket_to_its_bore(skin_first=True)
-    (skin,) = Z.find(tube)
-    n = len(Z._faces(tube))
-    BRepTools.Write_s(tube, str(tmp_path / "geometry.brep"))
-    info = FD.open_single_skins(tmp_path)
-    assert info and len(info["origin"]) == n - 1 and skin.skin not in info["origin"]
-    assert info["skins"][0]["pairs"][0]["face"] == f"Face_{skin.skin}"
-    assert (tmp_path / FD.CAD_SOLID).exists() and (tmp_path / FD.SKINS_FILE).exists()
-    # driven again, the workspace's record stands (the staged solid is the opened one now)
-    assert FD.open_single_skins(tmp_path) == info
-    record, surface, _diag = FD.measure_staged(tmp_path)
-    named = FD.named_as_cad(record, surface, info)
-    assert set(named["faces"]) == {f"Face_{k}" for k in range(1, n + 1)}
-    assert named["faces"][f"Face_{skin.skin}"]["kind"] == "skin"
-    assert sorted(surface.names) == sorted(f"Face_{o}" for o in info["origin"])
-    assert any("left out of the mesh" in t for t in named["notes"])
-    # the mesh's faces keyed by the CAD's tags: Face_k is the CAD's face k
-    import numpy as np
-    m = SolidMesh(np.zeros(0, dtype=np.int64), np.zeros((0, 3)), np.zeros((0, 4), dtype=np.int64),
-                  np.zeros(0, dtype=np.int64), {k: np.zeros((0, 3)) for k in range(1, n)}, by_tag=True)
-    assert sorted(retagged(m, dict(enumerate(info["origin"], start=1))).faces) == sorted(info["origin"])
-
-
-def test_a_single_part_without_a_skin_is_staged_as_it_was(tmp_path):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
-    from OCP.BRepTools import BRepTools
-
-    from meshpipeline.engines import fea_driver as FD
-
-    BRepTools.Write_s(BRepPrimAPI_MakeCylinder(5.0, 20.0).Shape(), str(tmp_path / "geometry.brep"))
-    before = (tmp_path / "geometry.brep").read_bytes()
-    assert FD.open_single_skins(tmp_path) is None
-    assert (tmp_path / "geometry.brep").read_bytes() == before and not (tmp_path / FD.SKINS_FILE).exists()
-
 
 def test_a_single_parts_skins_are_accounted_for_from_its_plan():
     plan = {"faces": [{"name": f"Face_{k}"} for k in range(1, 7)],

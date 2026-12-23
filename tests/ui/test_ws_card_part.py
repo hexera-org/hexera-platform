@@ -24,11 +24,11 @@ THROUGH = {"input_kind": "body-surface", "flow": "internal", "size_mm": [40.0, 4
            "openings": [{"id": 1, "name": "inlet", "role": "inlet"}, {"id": 2, "name": "side port", "role": "inlet"}]}
 
 
-def _flow_card(stage, unit="mm", engine="bodyfit", controls=CONTROLS, **more):
+def _flow_card(stage, unit="mm", engine="bodyfit", controls=CONTROLS, assumed=None, **more):
     form = CF.plan_form({"engine": engine, "controls": controls,
                          "card_plan": "Hexahedra round the body, layers on the whole wall."}, purpose="cfd",
                         flow=stage["flow"])
-    form = CF.with_live(form, [*CARD.part_rows(stage, unit, editable=True), *CARD.default_rows(form, stage)])
+    form = CF.with_live(form, CARD.live_rows(None, form, {"stage": stage, "unit": unit, "assumed": assumed}))
     return _card("plan", "Single mesh", 3, rows=[["Plan", "Hexahedra"]], form={**CF.page_form(form), "revision": 3},
                  repair={"choice": "direct", "suggested": False, "why": "", "locked": False}, **more)
 
@@ -42,7 +42,7 @@ def test_a_flow_round_a_part_has_every_setting_on_the_card_and_an_edit_waits_for
     _server(chat, "(kind) => [500, {}]", _flow_card(AROUND))
     got = chat.evaluate(READ)
     assert got["mode"] == "card" and got["save"] is False and got["inside"], got
-    assert got["rows"][1:5] == ["part.unit", "part.flow", "part.reference", "mesher"], got
+    assert got["rows"][1:6] == ["part.unit", "part.flow", "part.up", "part.reference", "mesher"], got
     assert got["rows"][-6:] == ["flow.direction", "ground", "domain.upstream", "domain.downstream", "domain.sides",
                                 "domain.top"], got
     # each stage is named once
@@ -79,6 +79,74 @@ def test_a_card_that_waits_for_its_outlet_stays_open_with_the_openings_on_it(cha
     assert_clean(chat, "the openings on the card")
 
 
+def test_an_assumed_unit_says_so_with_the_length_and_proceed_is_open(chat):
+    _server(chat, "(kind) => [500, {}]", _flow_card(AROUND, unit="", assumed={"unit": "mm", "longest_mm": 820.0}))
+    got, beside = chat.evaluate(READ), "document.querySelector('#live-card [data-row=\"part.unit\"] .lc-assumed')"
+    assert not got["off"] and got["word"] == "Waits for Proceed", got
+    assert chat.evaluate(f"{beside}.textContent") == "assumed, 820 mm long"
+    assert chat.evaluate("document.querySelector('#live-card [data-pick=\"part.unit\"]').selectedOptions[0].textContent") == "Millimetres"
+    assert chat.evaluate(FITS) == [True, []]
+    _shot(chat, "card_unit_assumed")
+    # (once it is changed here it is no longer the assumed one)
+    now = _pick(chat, '#live-card [data-pick="part.unit"]', "Inches")
+    assert now["changed"] == ["part.unit"] and not chat.evaluate(f"{beside}.checkVisibility()"), now
+    assert_clean(chat, "the assumed unit")
+
+
+HOLED = {**THROUGH, "leaks": {"found": 2, "close_up_to_mm": 0.5}, "perforated": "plate", "openings": [
+    {"id": 1, "name": "inlet", "role": "inlet", "set": True, "diameter_mm": 40.0}, {"id": 2, "name": "outlet", "role": "outlet", "set": True, "diameter_mm": 40.0},
+    *({"id": k, "role": "not_an_opening"} for k in range(3, 9))]}
+
+
+def test_what_the_mesher_picks_by_itself_is_on_the_card_marked_and_can_be_changed(chat):
+    _server(chat, "(kind) => [500, {}]", _flow_card(AROUND, controls=[]))
+    layers = [f"layers.{k}@all" for k in ("count", "first", "growth", "total")]
+    got = chat.evaluate(READ)
+    assert ["size.base", *layers] == [r for r in got["rows"] if r.startswith(("size.", "layers."))] and not got["off"], got
+    said = "Object.fromEntries([...document.querySelectorAll('#live-card [data-row]')].map((r) => [r.dataset.row, (r.querySelector('.lc-assumed') || {}).textContent]))"
+    beside = chat.evaluate(said)
+    assert beside["size.base"] == CARD.ABOUT and beside[layers[0]] == CARD.ASSUMED and _stages(chat)[3:5] == ["Sizes", "Layers"], beside
+    assert chat.evaluate(FITS) == [True, []]
+    chat.evaluate("document.querySelector('#live-card [data-row=\"size.base\"]').scrollIntoView({ block: 'start' })")
+    _shot(chat, "card_layers_assumed")
+    now = _type(chat, layers[1], "0.05")
+    assert now["changed"] == [layers[1]] and now["save"], now
+    _click(chat, "#live-card .lc-save")
+    chat.settle(0.5)
+    assert _sent(chat)[0][1]["ops"] == [{"op": "set", "key": "layers.first", "where": ["all"], "value": 0.05}]
+    assert_clean(chat, "the mesher's own layers")
+
+
+def test_a_number_only_the_build_finds_is_an_empty_field_that_says_so(chat):
+    _server(chat, "(kind) => [500, {}]", _flow_card(HOLED, engine="netgen", controls=[]))
+    first = "document.querySelector('#live-card [data-row=\"layers.first@all\"]')"
+    assert chat.evaluate(f"[{first}.querySelector('input').value, {first}.querySelector('input').placeholder, {first}.querySelector('.lc-assumed').textContent]") \
+        == ["", "Automatic", CARD.LATER]
+    assert chat.evaluate(FITS) == [True, []] and not chat.evaluate(READ)["changed"]
+    chat.evaluate(f"{first}.scrollIntoView({{ block: 'end' }})")
+    _shot(chat, "card_layers_later")
+
+
+def test_the_holes_the_run_closes_are_one_line_until_it_is_opened(chat):
+    _server(chat, "(kind) => [500, {}]", _flow_card(HOLED))
+    line = f'#live-card [data-more="fold:{CARD.CLOSED_HOLES}"]'
+    rows = chat.evaluate(READ)["rows"]
+    assert {"part.holes", "part.gaps", "part.opening@1", "part.opening@2"} <= set(rows) and "part.opening@3" not in rows, rows
+    assert chat.evaluate(f"document.querySelector('{line}').textContent.trim()") == f"{CARD.CLOSED_HOLES}6"
+    _shot(chat, "card_closed_holes")
+    _click(chat, line)
+    chat.settle(0.2)
+    assert {f"part.opening@{k}" for k in range(3, 9)} <= set(chat.evaluate(READ)["rows"])
+    _shot(chat, "card_closed_holes_open")
+    now = _pick(chat, '#live-card [data-pick="part.opening@4"]', "Outlet")
+    assert now["changed"] == ["part.opening@4"] and now["save"], now
+    # (one that is changed keeps the line open)
+    _click(chat, line)
+    chat.settle(0.2)
+    assert "part.opening@4" in chat.evaluate(READ)["rows"] and chat.evaluate(FITS) == [True, []]
+    assert_clean(chat, "the closed holes")
+
+
 def test_a_saved_unit_change_takes_the_card_away_until_opus_has_planned_again(chat):
     _server(chat, "(kind, body) => [200, { card: null, part_reading: null }]", _flow_card(AROUND))
     _pick(chat, '#live-card [data-pick="part.unit"]', "Inches")
@@ -91,7 +159,7 @@ def test_a_saved_unit_change_takes_the_card_away_until_opus_has_planned_again(ch
 
 MM = "Object.fromEntries([...document.querySelectorAll('#live-card [data-mm]')].map((e) => [e.dataset.mm, e.textContent]))"
 FITS = """(() => { const b = document.querySelector('#live-card .lc-body');
-    const cut = [...b.querySelectorAll('.lc-mm, .lc-hint, .lc-num, .lc-sel')].filter((e) => e.scrollWidth > e.clientWidth + 1
+    const cut = [...b.querySelectorAll('.lc-mm, .lc-assumed, .lc-hint, .lc-num, .lc-sel')].filter((e) => e.scrollWidth > e.clientWidth + 1
         || e.getBoundingClientRect().right > b.getBoundingClientRect().right).map((e) => e.className + ' ' + e.textContent);
     return [b.scrollWidth <= b.clientWidth, cut]; })()"""
 
@@ -128,10 +196,11 @@ def test_a_mesher_shows_its_own_rows_and_says_what_it_does_not_use(chat):
     assert {"growth", "refinement@all", "size.local@F12"} <= set(chat.evaluate(READ)["rows"])
     snappy = _flow_card(AROUND, engine="snappy", controls=more)
     got = snappy["form"]
-    assert "does not use: Local size on F12, Growth, Automatic refinement, Elements round a circle" in got["left_out"]
+    assert "does not use: Growth, Automatic refinement, Elements round a circle" in got["left_out"]
     _server(chat, "(kind) => [500, {}]", {**snappy, "id": "c_other"})
     now = chat.evaluate(READ)
-    assert not {"growth", "refinement@all", "size.local@F12"} & set(now["rows"]) and "size.base" in now["rows"], now
+    assert not {"growth", "refinement@all"} & set(now["rows"]), now
+    assert {"size.base", "size.local@F12"} <= set(now["rows"]), now
     assert chat.evaluate("document.querySelector('#live-card .lc-left').textContent") == got["left_out"]
     assert chat.evaluate(FITS)[0]
     _shot(chat, "card_mesher_left_out")

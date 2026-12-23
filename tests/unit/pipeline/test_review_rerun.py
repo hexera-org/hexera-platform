@@ -1,6 +1,6 @@
 # Responsibility: Prove a review that ends without a verdict is never rerun on a mesh the gates passed (the measured limits decide, VER-5), and that a user's dispute review is started again on the same mesh only when that can help.
 # Boundaries: the graph's routing, the rerun node and the compiled wiring; the review itself is stubbed.
-# The live failure (Windsor body, job 53bbce4b, 2026-09-30): a 28-minute snappyHexMesh run produced a
+# The live failure (Windsor body, 2026-09-30): a 28-minute snappyHexMesh run produced a
 # 2.49M-cell mesh that passed every gate and a trial solve; the review stalled after seven rounds,
 # route_after_reviewer sent every api_failure to the failure sink, and the job failed on attempt 1
 # of 3 with the mesh thrown away. Nothing about the mesh was ever judged. Today such a run ends at
@@ -42,7 +42,7 @@ def test_a_review_of_a_gate_passed_mesh_that_did_not_finish_ends_the_run(marker)
 # which non-verdicts of a dispute's review are looked at again
 
 @pytest.mark.parametrize("marker", [
-    "reviewer_stalled",               # the conversation stalled (job 53bbce4b)
+    "reviewer_stalled",               # the conversation stalled
     "reviewer_exhausted",             # out of rounds or its own time
     "reviewer_render_unavailable",    # the renderer fell over
     "reviewer_timeout",               # a transient provider failure
@@ -118,19 +118,6 @@ def test_a_stalled_review_starts_again_at_once_and_a_transient_one_waits():
         assert slept == []
         asyncio.run(G.node_review_retry({**_VALIDATED, "api_failure": "reviewer_timeout"}))
         assert slept == [90]
-
-
-def test_the_wait_never_eats_the_window_the_rerun_needs():
-    slept: list[float] = []
-
-    async def _sleep(s):
-        slept.append(s)
-
-    with patch.object(rcfg, "REVIEWER_RERUN_BACKOFF_S", 90), patch("asyncio.sleep", _sleep):
-        left = G.REVIEW_RERUN_MIN_WINDOW_S + 30
-        asyncio.run(G.node_review_retry({**_VALIDATED, "api_failure": "reviewer_timeout",
-                                         "pipeline_deadline_epoch": time.time() + left}))
-    assert slept and slept[0] <= 30
 
 
 def test_the_graph_wires_the_rerun_back_to_the_reviewer():

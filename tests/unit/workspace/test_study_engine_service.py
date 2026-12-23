@@ -283,14 +283,19 @@ def test_the_fair_share_is_pure_and_never_passes_the_pool():
 
 
 # ------------------------------------------------------------------------------------------------------------ caps
-def test_a_count_past_the_ceiling_is_held_and_a_mesh_past_it_is_delivered_with_a_note(eng):
-    st = _study()
+def test_a_count_past_the_ceiling_goes_back_to_the_lead_and_a_mesh_past_the_typed_one_is_delivered_with_a_note(eng):
+    st = _study(user_cells=20_000_000)
+
+    def asks(elements):
+        return [{"commands": [{"op": "count_target", "elements": elements}], "mode": "free", "report": [], "parent": None,
+                 "rework_of": None, "note": ""}]
     with press.study(st.id):
-        SS.start_round(st.id, why="map", briefs=[{"commands": [{"op": "count_target", "elements": 50_000_000}],
-                                                  "mode": "free", "report": [], "parent": None, "rework_of": None,
-                                                  "note": ""}])
+        SS.start_round(st.id, why="map", briefs=asks(20_000_000))
+    with pytest.raises(SS.StudyError, match="build 1 asks for 50,000,000 cells, and 20,000,000 is the count the user typed"):
+        SS.start_round(st.id, why="finer", briefs=asks(50_000_000))
+    assert len(SS.get_study(st.id).rounds) == 1, "nothing was started"
     brief = SS.worker_brief(st.id, 1)["brief"]
-    assert brief["commands"][0]["elements"] == 20_000_000 and brief["held"]
+    assert brief["commands"][0]["elements"] == 20_000_000
     eng.outcomes[1] = {"status": "passed", "facts": {"cells": 25_000_000}}
     eng.run(1)
     row = eng.ledger.get_build(SID, 1)
@@ -302,7 +307,7 @@ def test_a_count_past_the_ceiling_is_held_and_a_mesh_past_it_is_delivered_with_a
 @pytest.mark.parametrize("status", ["not_reviewed", "concerns"])
 def test_a_worker_build_nobody_reviewed_or_with_concerns_keeps_its_status_in_the_ledger(eng, status):
     """Wave-6 A1 (end_to_end R1): an unreviewed worker build is "not_reviewed" and one a check refused is "concerns" in
-    its ledger row - never "notes" ("Passed with notes"), even past the cell ceiling."""
+    its ledger row - never "notes" ("Delivered with notes"), even past the cell ceiling."""
     st = _study()
     with press.study(st.id):
         SS.start_round(st.id, why="map", briefs=_briefs(2))

@@ -1,58 +1,18 @@
-# Responsibility: Ask, once, what physical unit an ambiguous geometry is in - and remember the answer.
-# Boundaries: STL and VTK carry no unit, so the question is asked once per session rather than
-# defaulted. When the part has been measured the question proposes millimetres and shows the
-# part's size in every candidate unit, so "ok" is an answer the user can check against what they
-# know of their part. A reply that names no unit is an ordinary turn, not a refusal: the run
-# itself cannot start without the unit (application/dispatch_contract refuses the pair), and the
-# approval asks once more before it.
+# Responsibility: Read what the user's words say about the unit a file is in.
+# Boundaries: pure text in, a unit or a yes / no out. Nothing here asks: on every CAD and triangle file Opus asks and
+# records the unit (its set_unit, application/unit_change), and a whole thermal model's is fixed by its format
+# (application/geometry_hold.ensure_fixed_unit).
 from __future__ import annotations
 
 import re
 
-from meshpipeline.contracts.geometry_units import (
-    LengthUnit,
-    UnitResolutionError,
-    parse_unit,
-    scale_to_metres,
-)
-from meshpipeline.contracts.unit_plausibility import (
-    UNIT_WORDS,
-    expected_from_words,
-    length_words,
-    proposed_unit,
-    suggest,
-)
-
-#: Asked once, when a session's geometry has no confirmed scale and the part was not measured.
-QUESTION = (
-    "Meshing needs to know what one unit in your geometry means, and this file does not state it. "
-    "Are the coordinates in millimetres, centimetres, metres, or inches?"
-)
-
-#: The unit the question proposes for a file that carries none, once the part is measured: what
-#: nearly every CAD file is drawn in - unless that makes the part implausible (a 1.04-unit Ahmed
-#: body is a 1.04 m car, not a 1 mm one; see `proposal_for`). A proposal the user confirms with
-#: the sizes in front of them - never a default that is taken in silence.
-PROPOSED = LengthUnit.millimetre
-
-_UNIT_WORDS = UNIT_WORDS
-_CANDIDATES = (LengthUnit.millimetre, LengthUnit.centimetre, LengthUnit.metre, LengthUnit.inch)
+from meshpipeline.contracts.geometry_units import LengthUnit, UnitResolutionError, parse_unit
 
 #: A unit named anywhere in a sentence: "the coordinates are in millimetres", "mm I think". The
 #: bare "m" and "in" are too common as words to count here; as the whole answer parse_unit
 #: reads them.
 _UNIT_WORD = r"(?:millimet(?:er|re)s?|mm|centimet(?:er|re)s?|cm|met(?:er|re)s?|inch(?:es)?)"
 _UNIT_ANYWHERE = re.compile(r"\b(" + _UNIT_WORD + r")\b")
-#: A number right before the unit word makes it a size ("about 2 metres long"), not the file's
-#: unit - the one thing this question must never take from a sentence about size.
-_SIZE_BEFORE = re.compile(r"\d\s*" + _UNIT_WORD + r"\b")
-#: A negation right before it names the unit the user rejects ("not millimetres", "it isn't in
-#: inches"), never the one the file is in.
-_NEGATED_BEFORE = re.compile(r"\b(?:not|no|isn'?t|aren'?t|never|nor|rather than|instead of)\s+(?:in\s+|the\s+)?"
-                             + _UNIT_WORD + r"\b")
-
-#: What confirms a proposed unit: the whole message, nothing else in it. A sentence that merely
-#: contains "yes" is not an answer to a question about scale.
 #: A unit word typed with one slip ("metrees", "metrse", "milimetres", "inchs") is that unit. Only
 #: the long spellings are repaired: "mm", "cm", "m" and "in" are too short to tell a slip from
 #: another word.
@@ -90,174 +50,15 @@ def _respelled(low: str) -> str:
     return _LONG_WORD.sub(fix, low)
 
 
-_ASSENT = frozenset({"ok", "okay", "yes", "yep", "yeah", "sure", "fine", "correct", "right",
-                     "that's right", "thats right", "go on", "go ahead", "confirmed", "confirm",
-                     "yes please", "ok go", "sounds right", "looks right", "agreed", "y"})
-
-
-_length_words = length_words
-
-#: "I don't know the unit" in the words people use for it, beyond the general deferrals
-#: (turn.defers_to_default): "not sure", "best guess". Only ever read as an answer to the unit
-#: question, never as a deferral of anything else.
-_UNIT_UNKNOWN = re.compile(r"\b(?:not\s+sure|unsure|no\s+clue|not\s+known|unknown|(?:best|your|a)\s+guess|"
-                           r"guess\s+(?:it|from|the|one)|can'?t\s+(?:say|tell)|cannot\s+(?:say|tell))\b")
-
-#: Said when the user leaves the unit to us before the part is measured (`unit_to_stage`): the
-#: stage shows the part's length and proposes a unit from it, and its Proceed records the unit -
-#: the way an FEA part's unit is settled. Asked again in the chat instead, the user who did not
-#: know had no way on: the check waited for the unit, and the unit waited for the check.
-ON_STAGE = ("The file does not say its unit, so one is proposed from the part's size: it is shown "
-            "with the part's length. If it is wrong, name the right one in the chat.")
-
-
-def leaves_unit_to_us(message: str) -> bool:
-    """Whether a reply to the unit question leaves the unit to us ("I don't know", "not sure -
-    use your best guess", "you choose") and names no unit, rejects none and asks nothing."""
-    from meshpipeline.agents.intake import turn as _turn
-
-    text = str(message or "")
-    if "?" in text or mentions_unit(text):
-        return False
-    return _turn.defers_to_default(text) or bool(_UNIT_UNKNOWN.search(text.lower()))
-
-
-def size_hint(size_mm) -> str:
-    """The part's longest side in each candidate unit, for the user to tell which one their file
-    is in: "Its longest side would be 1.05 m if millimetres, 10.5 m if centimetres, ...\"."""
-    longest = max(float(v) for v in size_mm)
-    return "Its longest side would be " + ", ".join(
-        f"{_length_words(longest * scale_to_metres(u))} if {_UNIT_WORDS[u]}" for u in _CANDIDATES) + "."
-
-
 def mentions_unit(message: str) -> bool:
     """Whether the message names any unit at all - to take, to reject or to doubt."""
     low = _respelled(str(message or "").lower())
     return bool(_UNIT_ANYWHERE.search(low))
 
 
-def believable(size_mm, unit: LengthUnit, words: str = "") -> bool:
-    """Whether the part is believable in `unit`: nothing measured yet (there is nothing to doubt it
-    with), or the size under it raises no other reading - the rule the stage uses for a unit the
-    file declares, with what the user says the part is speaking first."""
-    if not size_mm:
-        return True
-    return suggest(max(float(v) for v in size_mm), unit, declared=True,
-                   expected=expected_from_words(words)) is None
-
-
-def proposal_for(size_mm, words: str = "", inference: dict | None = None) -> LengthUnit:
-    """The unit the question proposes for a measured part: the check's reading of what the part
-    is (`inference`: its shape and flow - a 4.7-unit car-like body on the ground is 4.7 m - and
-    the naming's estimate), when there is one; else millimetres, unless that makes it implausible
-    - by size alone (a 1.04-unit car read as 1 mm) or by what the user said it is (a "city block"
-    229 mm long) - and another unit does not."""
-    if inference:
-        try:
-            return LengthUnit(str(inference.get("unit")))
-        except ValueError:
-            pass
-    if not size_mm:
-        return PROPOSED
-    return proposed_unit(max(float(v) for v in size_mm), expected_from_words(words))
-
-
-#: What the question adds after the reading, by how sure the reading is.
-_SURE = {"high": "", "medium": " That reading is fairly, not fully, sure.",
-         "low": " The shape alone does not settle it, so please check."}
-
-
-def question_for(size_mm, proposal: LengthUnit | None = None, inference: dict | None = None) -> str:
-    """The unit question. With the part's measured size in hand it proposes a unit - the check's
-    reading of what the part is when it has one ("This reads as a car-like body on the ground,
-    4.7 m long - metres?"), else millimetres unless the size says otherwise - and shows how long
-    the part would be in each unit, so the user can tell at a glance which one their file is in
-    and a plain "ok" confirms the proposal. Never a default taken in silence. Without a size it
-    is the plain question: nothing is proposed that the user cannot check."""
-    if not size_mm:
-        return QUESTION
-    take = proposal or PROPOSED
-    reading = ""
-    if inference and str(inference.get("unit")) == take.value and inference.get("words"):
-        reading = f"{inference['words']}{_SURE.get(str(inference.get('confidence')), '')} "
-    others = [_UNIT_WORDS[u] for u in _CANDIDATES if u != take]
-    return ("This file does not say what one unit of its coordinates means, and meshing needs it. "
-            f"{reading}{size_hint(size_mm)} The proposal is {_UNIT_WORDS[take]}: is it that, or "
-            f"{', '.join(others[:-1])} or {others[-1]}?")
-
-
-def before_run(size_mm, proposal: LengthUnit | None, inference: dict | None = None) -> str:
-    """The question once more, when the user approves a run while it is still open - with the
-    proposal when the part was measured, and why it cannot wait."""
-    body = question_for(size_mm, proposal, inference)
-    if not size_mm and proposal is not None:
-        body += f" The proposal is {_UNIT_WORDS[proposal]}."
-    return "One thing is open before the run starts. " + body
-
-
-def holding(size_mm, proposal: LengthUnit | None = None, inference: dict | None = None) -> str:
-    """The question when the unit is the ONE thing the part check waits for (session f7da0adf: "Proceed" was answered
-    "I'm still drawing your part"): what is holding things up, then the question with the part's sizes."""
-    if not size_mm:
-        return ("Your part is measured. One thing is open before the check goes on: what unit is the file in - "
-                "millimetres, centimetres, metres, or inches?")
-    take = proposal or PROPOSED
-    reading = f"{inference['words']} " if inference and str(inference.get("unit")) == take.value \
-        and inference.get("words") else ""
-    return ("Your part is measured. One thing is open before the check goes on: what unit the file is in, because it "
-            f"does not say. {reading}{size_hint(size_mm)} The proposal is {_UNIT_WORDS[take]}: is it that, or "
-            "another unit?")
-
-
-def holds_check(intake_gate) -> bool:
-    """Whether the question was asked because the part check waits for nothing but the unit."""
-    return bool(((intake_gate or {}).get("unit_question") or {}).get("holds"))
-
-
-def noted(unit: LengthUnit) -> str:
-    return f"The file is in {_UNIT_WORDS[unit]}."  # CHAT-new2: the fact, no filler
-
-
 def needs_confirmation(session) -> bool:
     return bool(getattr(session, "geometry_source_id", None)) and not getattr(
         session, "geometry_interpretation_id", None)
-
-
-def already_asked(intake_gate) -> bool:
-    return bool((intake_gate or {}).get("unit_question"))
-
-
-def proposed(intake_gate) -> LengthUnit | None:
-    """The unit the question proposed, when it did; a plain "ok" confirms only that."""
-    value = ((intake_gate or {}).get("unit_question") or {}).get("proposed")
-    try:
-        return LengthUnit(value) if value else None
-    except ValueError:
-        return None
-
-
-def classify(message: str, proposal: LengthUnit | None = None) -> LengthUnit | None:
-    """The unit the message names, or the proposed one when the message is a plain assent to
-    it. A bare unit word is the answer, as before; so is a unit named anywhere in the sentence
-    ("the coordinates are in millimetres", "yes, mm", "mm I think") when it is the only one
-    named, no number sits before it - "about 2 metres long" states a size, not the file's
-    scale - and no negation does: "not millimetres" rejects one. Anything else names nothing."""
-    text = str(message or "").strip()
-    try:
-        return parse_unit(text)
-    except UnitResolutionError:
-        pass
-    low = _respelled(text.lower())
-    try:
-        return parse_unit(low)                  # a bare unit word typed with a slip: "metrse"
-    except UnitResolutionError:
-        pass
-    named = {parse_unit(word) for word in _UNIT_ANYWHERE.findall(low)}
-    if len(named) == 1 and not _SIZE_BEFORE.search(low) and not _NEGATED_BEFORE.search(low):
-        return named.pop()
-    if proposal is not None and " ".join(low.replace(",", " ").split()).strip(" .!") in _ASSENT:
-        return proposal
-    return None
 
 
 #: A sentence that says what unit the FILE is in, unasked: "the file is in metres", "it's in
@@ -373,28 +174,3 @@ def only_states_unit(message: str) -> bool:
     rest = [w for w in _WORD.findall(low)
             if w not in _UNIT_SENTENCE_WORDS and not _UNIT_ONLY.fullmatch(w)]
     return not rest and bool(_UNIT_ANYWHERE.search(low))
-
-
-def asked(intake_gate, proposal: LengthUnit | None = None, *, holds: bool = False) -> dict:
-    gate = dict(intake_gate or {})
-    gate["unit_question"] = {"asked": True, **({"proposed": proposal.value} if proposal else {}),
-                             **({"holds": True} if holds else {})}
-    return gate
-
-
-def answered(intake_gate) -> dict:
-    gate = dict(intake_gate or {})
-    gate.pop("unit_question", None)
-    return gate
-
-
-async def record(db, *, owner_id: str, geometry_source_id, unit: LengthUnit,
-                 organization_id: str = ""):
-    from meshpipeline.contracts.geometry_units import ResolutionBasis
-    from meshpipeline.persistence.repositories.geometry_interpretation_repository import (
-        GeometryInterpretationRepository,
-    )
-    return await GeometryInterpretationRepository().record(
-        db, owner_id=owner_id, geometry_source_id=geometry_source_id, unit=unit,
-        basis=ResolutionBasis.user_confirmed, evidence="confirmed in conversation",
-        organization_id=organization_id)

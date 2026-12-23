@@ -1,7 +1,7 @@
 # Responsibility: Verify from the source itself that nothing starts without the button (Areen, 18 Dec): every place that
 #   creates a job, launches a new run, starts a study's round or saves a version is listed here with the gate it passes,
 #   and a new caller fails this test until it is gated and listed; the gate stands at the three points every start goes
-#   through; and only the card's press, the repair review's answer and the operator's re-run open it.
+#   through; and only the card's press and the operator's re-run open it.
 # Boundaries: reads the source files; the behaviour is proven by test_live_card_rule and test_live_card_older_routes.
 from __future__ import annotations
 
@@ -43,14 +43,26 @@ def test_every_new_run_is_dispatched_from_a_listed_place():
         "agents/intake/approval.py": 1,                    # a plan's press (card_press -> confirm_pending_approval)
         "application/dispute_operation.py": 1,             # a change's press (send_change(pressed=True))
         "application/engineer_followup.py": 1,             # the press of a change sent during a run (start_change)
-        "api/v1/repair_review.py": 1,                      # "run it" on a repair review: its own button
+        "application/repair_review_run.py": 1,             # the press of a repair's review: its run goes on (resume_reviewed)
         "api/v1/admin_repair.py": 1,                       # the operator's re-run
     }
 
 
 def test_only_those_buttons_open_the_gate():
     assert set(_callers(r"\b(?:start_gate|GATE)\.pressed\(")) == {
-        "application/card_press.py", "api/v1/repair_review.py", "api/v1/admin_repair.py"}
+        "application/card_press.py", "api/v1/admin_repair.py"}
+    from meshpipeline.contracts import start_gate
+    assert not hasattr(start_gate, "REPAIR_REVIEW")
+
+
+def test_a_repair_review_goes_on_only_from_the_cards_press():
+    """(22 Dec: "run it" on the review was a second button that started a mesh.)"""
+    assert _callers(r"\bresume_reviewed\(") == {"application/card_press.py": 1}
+    assert "REVIEW.resume_reviewed(" in _body("application/card_press.py", "_start_repair")
+    routes = (SRC / "api/v1/repair_review.py").read_text(encoding="utf-8")
+    code = "\n".join(line.split("#")[0] for line in routes.splitlines())
+    for start in (r"\bresume_reviewed\(", r"\bdispatch\(", r"\.launch\(", r"\bpressed\(", r"set_dispatch_payload\(", r"\.transition\("):
+        assert not re.search(start, code), start
 
 
 def test_a_launch_that_is_not_a_dispatch_only_carries_an_approved_run_on():

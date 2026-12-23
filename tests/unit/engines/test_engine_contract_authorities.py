@@ -361,21 +361,6 @@ def test_no_two_engines_share_a_gate_chain_wholesale():
                     "has taken the other's contract")
 
 
-def test_the_layer_coverage_capability_is_declared_not_inferred_from_the_engine_name():
-    import importlib
-
-    declares = {}
-    for engine, module in (("snappy", "meshpipeline.engines.snappy.snappy_runner"),
-                           ("snappy_multiregion",
-                            "meshpipeline.engines.snappy_multiregion.multiregion_runner"),
-                           ("cfmesh", "meshpipeline.engines.cfmesh.cfmesh_runner"),
-                           ("gmsh", "meshpipeline.engines.gmsh.gmsh_runner"),
-                           ("vmtk", "meshpipeline.engines.vmtk.vmtk_runner")):
-        declares[engine] = hasattr(importlib.import_module(module), "parse_layer_coverage")
-    assert declares == {"snappy": True, "snappy_multiregion": True,
-                        "cfmesh": False, "gmsh": False, "vmtk": False}, declares
-
-
 def test_the_snappy_family_shares_one_snappyhexmesh_implementation():
     import ast
     from pathlib import Path
@@ -384,18 +369,15 @@ def test_the_snappy_family_shares_one_snappyhexmesh_implementation():
     import meshpipeline.engines.snappy_hexmesh as SH
     import meshpipeline.engines.snappy_multiregion.multiregion_runner as MR
 
-    assert SR.parse_layer_coverage is SH.parse_layer_coverage is MR.parse_layer_coverage
     assert SR._write_case_skeleton is SH._write_case_skeleton is MR._write_case_skeleton
 
     src = Path(__file__).resolve().parents[3] / "src" / "meshpipeline"
     homes = []
     for py in scanned(sorted(src.rglob("*.py")), "the shipped source tree"):
         for n in ast.parse(py.read_text(encoding="utf-8", errors="replace")).body:
-            if isinstance(n, ast.FunctionDef) and n.name in (
-                    "parse_layer_coverage", "_write_case_skeleton"):
+            if isinstance(n, ast.FunctionDef) and n.name == "_write_case_skeleton":
                 homes.append(f"{py.relative_to(src)}::{n.name}")
-    assert sorted(homes) == ["engines/snappy_hexmesh.py::_write_case_skeleton",
-                             "engines/snappy_hexmesh.py::parse_layer_coverage"], homes
+    assert homes == ["engines/snappy_hexmesh.py::_write_case_skeleton"], homes
 
 
 def test_the_shared_snappyhexmesh_authority_knows_no_engine():
@@ -458,18 +440,17 @@ def test_every_snappy_stage_runs_in_the_case_directory(tmp_path, monkeypatch):
     assert _sp is not None
 
 
-def test_the_shared_authority_exposes_exactly_its_three_mechanics():
+def test_the_shared_authority_exposes_exactly_its_two_mechanics():
     import ast
     import inspect
 
     import meshpipeline.engines.snappy_hexmesh as SH
 
-    # The third is where snappyHexMesh can be told locationInMesh (off_grid_point): both snappy
+    # The second is where snappyHexMesh can be told locationInMesh (off_grid_point): both snappy
     # engines build a background box round the part and seed inside it, and a seed on a cell face
     # of that box stops the mesher in either - one rule, so they cannot drift apart again.
-    assert set(SH.__all__) == {"SEED_OFF_GRID_LEVEL", "_write_case_skeleton", "off_grid_point",
-                               "parse_layer_coverage"}
+    assert set(SH.__all__) == {"SEED_OFF_GRID_LEVEL", "_write_case_skeleton", "off_grid_point"}
     defined = {n.name for n in ast.parse(inspect.getsource(SH)).body
                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
-    assert defined == {"_write_case_skeleton", "off_grid_point", "parse_layer_coverage"}, (
-        f"the shared authority grew a fourth definition: {sorted(defined)}")
+    assert defined == {"_write_case_skeleton", "off_grid_point"}, (
+        f"the shared authority grew a third definition: {sorted(defined)}")

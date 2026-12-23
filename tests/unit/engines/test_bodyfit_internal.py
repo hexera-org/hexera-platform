@@ -100,14 +100,6 @@ def test_turf_takes_internal_cad_and_steps_out_for_triangles_and_one_opening():
     assert verdict(SPEC, "multi-region", {"flow": "multi-region"}).severity == "outside"
 
 
-def test_layers_only_dictionary_names_the_wall_and_the_inside_point():
-    from meshpipeline.engines.bodyfit.internal_run import snappy_layers_dict
-    d = snappy_layers_dict({"interior_point": [0.001, 0.002, 0.003], "layers": 5, "layer_growth": 1.2,
-                            "first_m": 1e-4, "wall_name": "pipe_wall"})
-    assert "castellatedMesh false" in d and "pipe_wall { nSurfaceLayers 5; }" in d
-    assert "locationInMesh (0.001 0.002 0.003)" in d
-
-
 def test_aside_words_are_plain_and_promise_no_other_mesher():
     from meshpipeline.engines.bodyfit.fluid_solid import WORDS, aside_words
     for code in WORDS:
@@ -330,14 +322,14 @@ def test_the_plan_reads_its_passages_on_the_fluid_solid(tmp_path, monkeypatch):
     assert BI.plan_field(probe, np.array([0.035]), None)[1] == "staged wall"
 
 
-def _internal_case(tmp_path, monkeypatch, recs: dict, probe: dict | None = None, **spec):
-    """LAD-cfd-21 on the internal ladder: internal_run.run with each route's result faked (`recs`: name -> record,
+def _internal_case(tmp_path, monkeypatch, recs: dict, **spec):
+    """LAD-cfd-21 inside a part: internal_run.run with each route's result faked (`recs`: name -> record,
     an exception to raise, or a callable); returns (module, the routes started in order)."""
     from meshpipeline.engines import passage as PA
     from meshpipeline.engines.bodyfit import internal_run as IR
     from meshpipeline.engines.bodyfit import runner as R
     monkeypatch.setattr(IR, "_stage", lambda ws, stage, **kw: (0, {"seconds": 1.0}))
-    monkeypatch.setattr(IR, "fill_probe", lambda ws, **kw: dict(probe or {"ok": True, "hxt": True, "seconds": 1.0}))
+    monkeypatch.setattr(IR, "cubes_inside", lambda *a, **kw: None)
     started: list[str] = []
 
     def once(ws, name, spec_, **kw):
@@ -353,9 +345,8 @@ def _internal_case(tmp_path, monkeypatch, recs: dict, probe: dict | None = None,
         return {**r, "route": name}
     monkeypatch.setattr(IR, "_route_once", once)
     monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
     monkeypatch.setattr(PA, "passage_of_polymesh", lambda *a, **kw: {})
-    full = {"wall_name": "wall", "layers": 5, "first_m": 1e-4, "layer_growth": 1.2, "interior_point": [0, 0, 0], **spec}
+    full = {"flow": "internal", "wall_name": "wall", "layers": 5, "first_m": 1e-4, "layer_growth": 1.2, "interior_point": [0, 0, 0], **spec}
     return IR, started, full
 
 
@@ -364,86 +355,60 @@ def _ok(failed=0, full=95.0):
             "faces": 1_000_000, "layer_area_full_pct": full}
 
 
-@pytest.mark.parametrize("stop", ["memory", "stall"])
-def test_an_internal_route_stopped_by_memory_or_a_stall_ends_only_that_route(tmp_path, monkeypatch, stop):
-    import subprocess
-
-    from meshpipeline.sandbox.safe_exec import MemoryExpired
-    exc = MemoryExpired(["iP"], 60, used_gib=19.5, limit_gib=20.0) if stop == "memory" else \
-        subprocess.TimeoutExpired(["iP"], 60)
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": exc, "iP1": exc, "iA": _ok(failed=1),
-                                                               "iB": _ok(failed=2)})
+def test_inside_a_part_the_mesh_is_built_once(tmp_path, monkeypatch):
+    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": _ok()})
     out = IR.run(tmp_path, spec, bashrc="")
-    # INT-tmp11: iB (the probe's fill) before iA; INT-tmp48: a stopped route is followed by the next planned one
-    assert started == ["iP", "iP1", "iB", "iA"]
-    routes = {r["route"]: r for r in out["bodyfit"]["routes"]}
-    assert routes["iP"]["stopped"] == stop and out["bodyfit"]["pick"]["route"] == "iA"
-    assert (tmp_path / "constant" / "polyMesh" / "owner").read_text() == "iA" and not out.get("out_of_memory")
+    assert out["rc"] == 0 and started == ["iP"] and out["bodyfit"]["pick"]["route"] == "iP"
 
 
-def test_nothing_built_internally_and_out_of_memory_says_so(tmp_path, monkeypatch):
+def test_inside_a_mesh_that_misses_a_check_stops_there_and_the_mesh_stays(tmp_path, monkeypatch):
+    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": _ok(failed=1)})
+    out = IR.run(tmp_path, spec, bashrc="")
+    assert out["rc"] != 0 and started == ["iP"] and out["bodyfit"]["spot"]["kind"] == "cells"
+    assert (tmp_path / "constant" / "polyMesh" / "owner").read_text() == "iP"
+
+
+def _stall():
+    from meshpipeline.sandbox.safe_exec import StalledExpired
+    return StalledExpired(["iP"], 60, silence_s=900.0, ran_s=1000.0)
+
+
+@pytest.mark.parametrize("how", ["stall", "why"])
+def test_an_inside_step_that_fails_stops_the_build_and_nothing_else_is_tried(tmp_path, monkeypatch, how):
+    IR, started, spec = _internal_case(tmp_path, monkeypatch,
+                                       {"iP": _stall() if how == "stall" else {"why": "the layer stack stopped"}})
+    out = IR.run(tmp_path, spec, bashrc="")
+    rec = out["bodyfit"]
+    assert started == ["iP"] and out["rc"] != 0 and rec["spot"]["why"] == rec["no_mesh_why"]
+    assert not out.get("out_of_memory") and "pick" not in rec
+
+
+@pytest.mark.parametrize("largest", [False, True])
+def test_inside_out_of_memory_moves_up_a_machine_or_stops(tmp_path, monkeypatch, largest):
+    from meshpipeline.contracts import mesh_machine as MM
+    from meshpipeline.engines.bodyfit import runner as R
     from meshpipeline.sandbox.safe_exec import MemoryExpired
+    if largest:
+        MM.write(tmp_path, {"where": "gce", "machine": MM.CEILING.name})
     mem = MemoryExpired(["iP"], 60, used_gib=19.5, limit_gib=20.0)
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": mem, "iP1": mem, "iA": {"why": "gmsh stopped"},
-                                                               "iB": {"why": "gmsh stopped"}})
-    out = IR.run(tmp_path, spec, bashrc="")
-    assert out["rc"] != 0 and out["out_of_memory"] and out["used_gib"] == pytest.approx(19.5)
-
-
-def test_an_internal_wall_hxt_cannot_fill_skips_ip_and_keeps_ip1(tmp_path, monkeypatch):
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": _ok(), "iP1": _ok(), "iA": _ok(), "iB": _ok()},
-                                       probe={"ok": True, "hxt": False, "why": None, "seconds": 3.0})
-    out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP1"] and out["bodyfit"]["pick"]["route"] == "iP1"
-    assert "fill probe" in {r["route"]: r for r in out["bodyfit"]["routes"]}["iP"]["why"]
-
-
-def test_with_no_mesh_from_any_planned_route_the_internal_routes_step_aside(tmp_path, monkeypatch):
-    import time as _t
-
-    def slow():
-        _t.sleep(0.3)
-        return {"why": "the layer stack or its fill stopped"}
-
-    def none():
-        return {"why": "gmsh stopped"}
-    # INT-tmp48: every planned route runs to its end (slow or not) and gives nothing: the hex core steps aside
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": slow, "iP1": none, "iA": none, "iB": none})
-    out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP", "iP1", "iB", "iA"] and out["rc"] != 0
-    assert out["bodyfit"]["ladder"]["stepped_aside"]
-
-
-def test_with_a_sound_internal_mesh_ib_still_runs_however_long_ip_took(tmp_path, monkeypatch):
-    import time as _t
-
-    def slow_missed():
-        _t.sleep(0.3)
-        return _ok(failed=1)
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": slow_missed, "iP1": _ok(), "iA": _ok(),
-                                                               "iB": _ok()},
-                                       probe={"ok": True, "hxt": True, "seconds": 0.01})
-    out = IR.run(tmp_path, spec, bashrc="")
-    # INT-tmp11: after a sound layer route, iB (its fill already built) - iA is not run on a sound iP
-    assert started == ["iP", "iB"] and out["bodyfit"]["pick"]["route"] == "iB"
-    assert not out["bodyfit"]["ladder"].get("stepped_aside")
-
-
-def test_a_clean_internal_mesh_ends_the_ladder_at_once(tmp_path, monkeypatch):
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": _ok(), "iP1": _ok(), "iA": _ok(), "iB": _ok()})
-    out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP"] and out["bodyfit"]["pick"]["route"] == "iP"
+    _IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": mem})
+    (tmp_path / "bodyfit_spec.json").write_text(json.dumps(spec))
+    (tmp_path / "bodyfit_fluid.brep").write_text("")
+    out = R._run_bodyfit_local(tmp_path, timeout=60)
+    assert started == ["iP"] and out["rc"] != 0
+    if largest:
+        assert out["bodyfit"]["spot"]["kind"] == "memory"
+    else:
+        assert out["out_of_memory"] and out["used_gib"] == pytest.approx(19.5) and "spot" not in out["bodyfit"]
 
 
 def test_a_cap_the_rim_layers_would_push_out_of_the_part_is_measured_before_route_ia_builds_it():
     # LAD-cfd-25: 131564's inlet met its wall tangentially; the stack leant out and the cap bulged 1.12 mm out
     from meshpipeline.engines.bodyfit import internal_mesh as IM
-    X = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]])
-    T = np.array([[0, 1, 2], [1, 3, 2]])                      # the stack grows along +z
-    sc = np.ones(4)
-    out = IM.cap_bulge(X, T, sc, 0.5, [("in", np.array([0, 1]), np.array([0.0, 0.0, 1.0]), 2.0)])
+    columns = np.tile([0.0, 0.0, 0.5], (4, 1))                 # the stack grows along +z
+    out = IM.cap_bulge(columns, [("in", np.array([0, 1]), np.array([0.0, 0.0, 1.0]), 2.0)])
     assert out[0][0] == "in" and out[0][1] == pytest.approx(0.5) and out[0][2] == pytest.approx(1.0)
-    beside = IM.cap_bulge(X, T, sc, 0.5, [("in", np.array([0, 1]), np.array([1.0, 0.0, 0.0]), 2.0)])
+    beside = IM.cap_bulge(columns, [("in", np.array([0, 1]), np.array([1.0, 0.0, 0.0]), 2.0)])
     assert beside[0][1] == pytest.approx(0.0)                   # the stack runs along the opening's plane: no bulge
 
 
@@ -472,7 +437,7 @@ def test_where_the_gate_would_read_under_its_floor_the_plans_size_shrinks_by_rea
     assert np.all(readings[:5] * (sizes[:5] / new[:5]) == pytest.approx(13.0))
 
 
-def test_the_fluid_side_of_the_openings_is_kept_from_a_fluid_solid_in_two_volumes(tmp_path):
+def test_the_fluid_side_of_the_openings_is_kept_from_a_fluid_solid_in_two_volumes(tmp_path, monkeypatch):
     # INS-50 (161951, 171119): a second volume beyond the inlet turned its cap into an inner face and the opening
     # vanished ("no CAD face found for the opening inlet"); the volumes beyond an opening are dropped
     from meshpipeline.engines.bodyfit import internal_mesh as IM
@@ -502,27 +467,22 @@ def test_the_fluid_side_of_the_openings_is_kept_from_a_fluid_solid_in_two_volume
     rec: dict = {}
     assert IM.surface(tmp_path, spec, rec) == 0, rec
     assert rec["volumes_beyond_openings_dropped"] == 1 and rec["surfaces"]["inlet"] == 1
+    # a wall gmsh's 2D mesher stops on is meshed once: the build stops at the faces left bare, never on another mesher
+    import gmsh
+    passes, real = [], IM._generate
 
-
-def test_a_gate_refined_wall_no_filler_fills_goes_back_to_the_plans_sizes(tmp_path, monkeypatch):
-    # 147264: HXT, Delaunay and the frontal filler all stopped on the wall the gate pass made finer
-    from meshpipeline.engines.bodyfit import internal_mesh as IM
-    from meshpipeline.engines.bodyfit import internal_run as IR
-    (tmp_path / IM.SIZE_PLAN_FILE).write_text("planned")
-    (tmp_path / "bodyfit_size.txt").write_text("refined")
-    spec = {"size_file": "bodyfit_size.txt", "wall_name": "wall"}
-    staged = []
-    monkeypatch.setattr(IR, "fill_probe", lambda ws, **kw: {"ok": False, "why": "every 3D algorithm failed"})
-    monkeypatch.setattr(IR, "_stage", lambda ws, stage, **kw: (staged.append(stage), (0, {"triangles": 10}))[1])
-    record: dict = {}
-    rc, surf = IR._undo_gate_if_unfillable(tmp_path, spec, {"gate_points_scaled": 5}, record, threads=1)
-    assert rc == 0 and staged == ["isurface"] and record["gate_undone_unfillable"]
-    assert (tmp_path / "bodyfit_size.txt").read_text() == "planned"
-    assert json.loads((tmp_path / "bodyfit_spec.json").read_text())["gate_passes"] == 0
-    # a refined wall that fills is kept
-    monkeypatch.setattr(IR, "fill_probe", lambda ws, **kw: {"ok": True})
-    rc, surf = IR._undo_gate_if_unfillable(tmp_path, spec, {"gate_points_scaled": 5}, {}, threads=1)
-    assert rc == 0 and surf == {"gate_points_scaled": 5}
+    def one_face_only(g, dim):
+        passes.append(int(g.option.getNumber("Mesh.Algorithm")))
+        real(g, 1)
+        g.model.mesh.setAlgorithm(2, g.model.getEntities(2)[0][1], 6)
+        raise Exception("Impossible to mesh periodic surface 8")
+    monkeypatch.setattr(IM, "_generate", one_face_only)
+    rec = {}
+    with pytest.raises(Exception, match="periodic surface 8"):
+        IM.surface(tmp_path, spec, rec)
+    spot = rec["spot"]
+    assert passes == [IM.WALL_2D_ALGORITHM] and not gmsh.isInitialized()
+    assert spot["kind"] == "faces" and "periodic surface 8" in spot["why"] and len(spot["places"]) == spot["count"] == 6
 
 
 def test_the_core_quality_pass_moves_only_the_fills_inside_nodes(tmp_path):
@@ -582,22 +542,6 @@ def test_the_fills_worst_angle_is_read_on_the_faces_two_tets_share():
     assert IM.fill_worst_angle(xyz, tets[:1]) == 0.0
 
 
-def test_route_ib_layer_ranks_come_from_the_job_not_the_machine(monkeypatch):
-    # repeatable on any machine: iB's snappy layers ran on as many ranks as the machine had cores
-    from meshpipeline.engines import determinism as det
-    from meshpipeline.engines.bodyfit import internal_run as IR
-    monkeypatch.setattr(det, "cpu_quota", lambda: 6)
-    monkeypatch.setattr(det, "_SNAPPY_RANKS", None, raising=False)
-    import os
-    if hasattr(os, "sched_getaffinity"):
-        monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(64)))
-    # (LAD-cfd-tmp73: from the plan's machine - the standard machine's vCPUs with no plan - never the box's cores)
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    assert IR.ib_layer_ranks() == det.snappy_ranks(BM.tier_cpus({}), 0)[0]
-    monkeypatch.setattr(det, "cpu_quota", lambda: 3)
-    assert IR.ib_layer_ranks() == det.snappy_ranks(BM.tier_cpus({}), 0)[0]
-
-
 def test_the_gate_pass_adds_its_own_size_points_where_the_plans_are_too_far_to_reach():
     # CFDREQ-61: a wall node reading 8 across where the law has grown from a size point far off gets a point of its own
     # asking the size that puts the aim across its passage, held across it - and the size file keeps it whole
@@ -625,14 +569,6 @@ def test_the_gate_pass_predicts_the_wall_it_would_make_before_meshing_it():
     assert IM.wall_triangles_predicted(1000, a, h, h) == 1000
     assert IM.wall_triangles_predicted(1000, a, h, h / math.sqrt(2.0)) == 2000
     assert IM.wall_triangles_predicted(1000, a, h, np.array([0.5, 1.0, 1.0])) == 1750
-
-
-def test_the_finer_walls_fill_is_probed_only_when_the_gate_pass_kept_it():
-    from meshpipeline.engines.bodyfit import internal_run as IR
-    assert IR.gate_changed_wall({"gate_points_scaled": 5})
-    assert not IR.gate_changed_wall({"gate_points_scaled": 0})
-    for k in ("gate_skipped_at_limit", "gate_undone_at_limit", "gate_undone_after_error"):
-        assert not IR.gate_changed_wall({"gate_points_scaled": 5, k: True})
 
 
 def test_the_layer_top_is_cut_where_it_would_cross_an_opening_cap():

@@ -48,12 +48,3 @@ def test_the_latest_word_stands_and_other_thicknesses_are_listed_not_applied():
     # the same value said twice is one thickness
     assert st.read_text("1 mm thick, thickness 1.0 mm").others_mm == ()
     assert st.read(["", None]).mm is None
-
-
-def test_a_runs_words_are_the_summary_then_the_notes():
-    state = {"request_txt": "FEA of a bracket, thickness 2 mm",
-             "user_notes": [{"id": "n1", "text": "the sheet is 1.2 mm thick"}, {"id": "n2", "text": "quads please"}]}
-    assert st.texts_of(state) == ["FEA of a bracket, thickness 2 mm", "the sheet is 1.2 mm thick", "quads please"]
-    assert st.read(st.texts_of(state)).mm == 1.2
-    assert st.texts_of(None) == []
-    assert st.words(1.2) == "1.2 mm" and st.words(0.05) == "0.05 mm" and st.words(12) == "12 mm"

@@ -35,7 +35,7 @@ def test_the_canonical_payload_carries_the_centre_body():
 
 
 def test_the_bore_may_arrive_as_outer_diameter_with_the_gap_in_diameter():
-    # job eea4fe22: diameter_mm held the 62.39 mm radial gap, outer_diameter_mm the 311.92 mm bore
+    # a job: diameter_mm held the 62.39 mm radial gap, outer_diameter_mm the 311.92 mm bore
     a = _declared_area_mm2({"diameter_mm": 62.39, "inner_diameter_mm": 187.14,
                             "outer_diameter_mm": 311.92})
     assert a == pytest.approx(math.pi * ((311.92 / 2) ** 2 - (187.14 / 2) ** 2), rel=1e-9)

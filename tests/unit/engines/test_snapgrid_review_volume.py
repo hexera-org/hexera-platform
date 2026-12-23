@@ -14,7 +14,7 @@ from meshpipeline.engines.snapgrid.adapter import ENGINE
 from meshpipeline.sandbox.render_adapter import expand_region_targets
 from meshpipeline.sandbox.render_inputs import resolve_regions
 
-# THE DEFECT (dev-areen set_top_box job d6a0ac60, 2026-10-11): the mesh was delivered with every
+# THE DEFECT (dev-areen set_top_box a job, 2026-10-11): the mesh was delivered with every
 # check passing, but the review stopped before it began - "the mesh did not expose review targets
 # this engine expects". The manifest promised interior slices (snapgrid declares REGION targets),
 # the renderer offers them only over a volume, and snapgrid exported none: export_volume_vtk

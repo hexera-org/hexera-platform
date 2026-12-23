@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from html import unescape
 
+import pytest
+
 from meshpipeline.render.mesh_report import REPORT_FILE, mesh_report_html
 
 
@@ -75,7 +77,7 @@ def test_the_report_holds_everything_the_result_screen_leaves_out():
     text = _text(html)
     assert REPORT_FILE == "mesh_report.html"
     # the kept FEA block's own limits past their mark: notes, and which ones are open (WORD-tmp1, wave 6 A2)
-    assert "Passed with notes" in text and "Not met: 2 element(s) at a cusp in the CAD" in text
+    assert "Delivered with notes" in text and "Not met: 2 element(s) at a cusp in the CAD" in text
     # every limit, with its measured number
     assert "Worst scaled Jacobian (1 is a perfect element)" in text and "0.31" in text and "at least 0.2" in text
     # the cusp and micro-detail coordinates, every one
@@ -138,6 +140,65 @@ def test_a_cfd_report_holds_what_the_result_screen_no_longer_shows():
                  "Max non ortho 64.2", "Avg non ortho 8.1", "Max skewness 3.1", "Skew faces 2",
                  "Max aspect ratio 41.3"):
         assert said in text, said
+
+
+# Areen, 22 Dec: a mesh that was delivered is green or red, never yellow; what is off is said in the words
+_LIMIT = {"key": "max_non_ortho", "label": "Max non-orthogonality", "gating": True, "ok_when": "<= 70",
+          "measured": 64.2, "passed": True}
+
+
+def _cfd_with(*, rows=(_LIMIT,), **extra) -> dict:
+    return {"engine": "cfmesh", "surface": {"kind": "polymesh", "is_mesh": True, "quality": {"cells": 1000}},
+            "quality": {"cell_count": 1000, "mesh_units": "m", "criteria": list(rows)}, **extra}
+
+
+def _fea_with(**fea) -> dict:
+    p = _fea_payload(spots=1)
+    p["surface"]["fea"].update(fea)
+    return p
+
+
+@pytest.mark.parametrize("payload, words, mark", [
+    (_cfd_with(), "Passed", "pass"),
+    (_cfd_with(rows=[_LIMIT, dict(_LIMIT, key="aspect", gating=False, passed=False)]), "Delivered with notes", "pass"),
+    (_cfd_with(opus_unmet=["The first cell height is 0.4 mm."]), "Delivered with concerns", "pass"),
+    (_cfd_with(not_reviewed="The review ran out of time."), "Delivered, not reviewed", "pass"),
+    (_cfd_with(asked={"rows": [{"asked": "12 layers", "met": False}]}), "Delivered, but", "pass"),
+    (_cfd_with(rows=[]), "Not checked", "pass"),
+    (_cfd_with(rows=[dict(_LIMIT, passed=False)]), None, "fail"),
+    (_fea_with(check={"outcome": "pass"}), "Passed", "pass"),
+    (_fea_with(check={"outcome": "concerns"}), "Delivered with notes", "pass"),
+    (_fea_with(check={"outcome": "note"}), "Delivered with concerns", "pass"),
+    (_fea_with(check={"outcome": "unmeasured"}), "Not fully checked", "pass"),
+    (_fea_with(check={}, reviewed=False), "Delivered, not reviewed", "pass"),
+    (_fea_with(check={"outcome": "fail"}), None, "fail")])
+def test_a_delivered_mesh_is_green_in_the_report_and_a_failed_one_red_never_yellow(payload, words, mark):
+    html = mesh_report_html(payload)
+    said = re.findall(r'<p class="verdict ([^"]*)">([^<]*)</p>', html)
+    assert [c for c, _ in said] == [mark], said
+    assert words is None or said[0][1].startswith(words), said
+    colour = dict(re.findall(r"\.verdict\.(\w+)\{color:var\((--\w+)\)\}", html))
+    assert colour == {"pass": "--ok", "fail": "--no"}, colour
+
+
+def test_only_a_pass_and_a_miss_have_a_colour_in_the_report():
+    # a value nobody measured, an ask set as asked and a solver's warnings are plain text: no yellow anywhere
+    p = _cfd_with(rows=[_LIMIT, {"key": "aspect", "label": "Aspect ratio", "gating": False, "ok_when": "<= 100",
+                                 "measured": None, "passed": None}])
+    fea = mesh_report_html(_fea_with(solvers=[{"label": "Abaqus", "rows": [], "outcome": o} for o in ("warnings", "unmeasured")]))
+    assert '<span class="tag warnings">Warnings</span>' in fea and ">Not fully checked</span>" in fea
+    for html in (mesh_report_html(p), fea):
+        style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+        assert set(re.findall(r"[;{]color:(var\(--\w+\)|#\w+)", style)) <= {
+            "var(--ink)", "var(--muted)", "var(--faint)", "var(--ok)", "var(--no)", "var(--accent)"}, style
+        assert "--warn" not in html and "#9a6a12" not in html
+    assert "<td>Not measured</td>" in mesh_report_html(p)
+
+
+def test_the_line_on_why_no_sheet_mesh_was_made_is_plain_text_above_the_verdict():
+    html = mesh_report_html(_fea_with(lead="No shell mesh was made: the wall is too thick.", check={"outcome": "pass"}))
+    assert '<p class="verdict">No shell mesh was made' in html
+    assert html.index("No shell mesh was made") < html.index('class="verdict pass"')
 
 
 def test_a_value_from_the_part_is_escaped():

@@ -42,7 +42,7 @@ MAX_BLOCKS = 8
 LAYOUT_TRIES = 4
 
 
-#: PLAN-hex11 (dev, 11 Dec, job 583b58ed, bosses on two sides at "hex mesh, 5 mm"): THE SIZE THE BLOCKS FIT AT. The
+#: PLAN-hex11 (dev, 11 Dec, bosses on two sides at "hex mesh, 5 mm"): THE SIZE THE BLOCKS FIT AT. The
 #: rings and rows are laid out in whole elements, so a coarse size can leave no room for a ring beside an edge or a
 #: step ("a hole stands in a corner of the section") while a size a step finer fits - and the part was given a mesh of
 #: bricks, tetrahedra and pyramids with 7 shape limits past instead of the all-brick mesh it has at 4 mm. A layout

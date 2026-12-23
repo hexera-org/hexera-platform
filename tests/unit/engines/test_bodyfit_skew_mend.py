@@ -253,7 +253,7 @@ def test_mend_on_a_case_reads_the_set_writes_points_and_restores(tmp_path):
     m2 = CM.read(tmp_path)
     assert float(_measure(m2)["skew"][bad].max()) < float(_measure(m)["skew"][bad].max())
     assert (tmp_path / SM.BACKUP).exists()
-    assert SM.restore(tmp_path)
+    assert SM.swap(tmp_path)
     assert (tmp_path / "constant" / "polyMesh" / "points").read_text() == orig
     SM.drop_backup(tmp_path)
     assert not (tmp_path / SM.BACKUP).exists()
@@ -271,7 +271,7 @@ def test_no_set_does_nothing(tmp_path):
 
 def _runner_case(tmp_path, monkeypatch):
     # the runner mends past checkMesh's own line; here the line is lowered so the crooked edge is past it
-    monkeypatch.setattr(SM, "mend", lambda ws, faces=None, _m=SM.mend: _m(ws, faces, limit=3.0, aim=2.7))
+    monkeypatch.setattr(SM, "mend", lambda ws, mesh=None, _m=SM.mend: _m(ws, mesh, limit=3.0, aim=2.7))
     m = corner(90.0, 35.0)
     bad = _bad(m, 3.0)
     _write_case(tmp_path, m, bad)
@@ -322,3 +322,42 @@ def test_a_mesh_far_past_the_line_is_mended_too(tmp_path, monkeypatch):
     monkeypatch.setattr(SM, "mend", lambda ws: {"changed": True, "faces_mended": len(bad)})
     q, rec = R._check_mended(tmp_path, bashrc="x")
     assert q["mesh_ok"] and rec["max_skewness_before"] == 6.25 and rec["skew_faces_after"] == 0
+
+
+def test_a_mesh_still_in_memory_is_mended_before_its_one_check(tmp_path, monkeypatch):
+    # the joining holds the whole mesh: its skewed faces are found by the same measure as checkMesh's, so the mesh is
+    # checked once (a fan of 2.9 million cells: a check is 15 s)
+    from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.bodyfit import runner as R
+    m = corner(90.0, 35.0)
+    skew = CM.face_skewness(m, CM.volumes_and_centres(m)[1])
+    assert np.allclose(skew, _measure(m)["skew"], rtol=1e-9)
+    bad = _runner_case(tmp_path, monkeypatch)
+    rec = SM.mend(tmp_path, m)
+    assert rec["skew_faces_before"] == len(bad) == rec["faces_asked"] and rec["changed"]
+    checks = []
+    monkeypatch.setattr(R, "_check", lambda ws, bashrc: checks.append(1) or {
+        "mesh_ok": True, "failed_checks": 0, "skew_faces": 0, "max_skewness": 2.9, "fatal": []})
+    q, rec = R._check_mended(tmp_path, bashrc="x", mended=rec)
+    assert len(checks) == 1 and q["mesh_ok"] and rec["max_skewness_after"] == 2.9
+    assert rec["max_skewness_before"] == pytest.approx(skew.max()) and not (tmp_path / SM.BACKUP).exists()
+
+
+@pytest.mark.parametrize("built_fatal", [False, True])
+def test_a_mend_before_the_check_is_put_back_only_when_the_mesh_was_better_without_it(tmp_path, monkeypatch, built_fatal):
+    from meshpipeline.engines.bodyfit import runner as R
+    m = corner(90.0, 35.0)
+    _runner_case(tmp_path, monkeypatch)
+    pts = tmp_path / "constant" / "polyMesh" / "points"
+    orig = pts.read_text()
+    rec = SM.mend(tmp_path, m)
+    mended = pts.read_text()
+    assert mended != orig
+
+    def check(ws, bashrc):
+        as_built = pts.read_text() == orig
+        return {"mesh_ok": False, "failed_checks": 1, "fatal": ["open cells"] if built_fatal or not as_built else []}
+    monkeypatch.setattr(R, "_check", check)
+    q, rec = R._check_mended(tmp_path, bashrc="x", mended=rec)
+    assert pts.read_text() == (mended if built_fatal else orig) and bool(q["fatal"]) is built_fatal
+    assert rec["changed"] is built_fatal and not (tmp_path / SM.BACKUP).exists()

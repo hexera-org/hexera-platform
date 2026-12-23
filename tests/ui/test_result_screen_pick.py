@@ -63,8 +63,9 @@ HARNESS = """(async () => {
 def test_a_face_picked_on_the_delivered_mesh_is_a_chat_chip_only(live):
     got = live.evaluate(HARNESS)
     assert got["first"] == {"picked": "Face_31"}, got
-    assert got["chip"] == [["Face 31 on Board:1", {"id": "Face_31", "label": "Board:1 face 31 · flat 40 × 25 mm"}]], got
-    assert got["payload"] == [{"id": "Face_31", "label": "Board:1 face 31 · flat 40 × 25 mm"}], got
+    # the face, with where on it the click was (metres)
+    face = {"id": "Face_31", "label": "Board:1 face 31 · flat 40 × 25 mm", "point_m": [0.01, 0.005, 0]}
+    assert got["chip"] == [["Face 31 on Board:1", face]] and got["payload"] == [face], got
     # one face lit once: its accent wash and its fine outline (viewer/face_pick.lightOn), nothing else
     assert got["lit"] == 2 and got["ownUi"] == 0, got
     assert got["afterX"] == [0, 0], got

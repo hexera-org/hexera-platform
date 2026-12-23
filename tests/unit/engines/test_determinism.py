@@ -12,7 +12,7 @@ def test_the_native_environment_is_pinned_not_taken_from_the_host():
     assert env["OMP_NUM_THREADS"] == str(det.threads_for("cfmesh"))
     assert env["OMP_DYNAMIC"] == "FALSE"
     assert env["PYTHONHASHSEED"] == "0"
-    assert env["OPENBLAS_NUM_THREADS"] == env["OMP_NUM_THREADS"]
+    assert env["OPENBLAS_NUM_THREADS"] == "1"        # a fork beside a numpy product never waits on its threads
 
 
 def test_snappy_ranks_come_from_the_job_not_the_host(monkeypatch):

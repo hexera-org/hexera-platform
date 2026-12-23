@@ -7,10 +7,11 @@ from __future__ import annotations
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
+from meshpipeline.contracts.mesh_execution import user_at_work
 from meshpipeline.contracts.workspace import LiveCard
 from meshpipeline.persistence.session import get_db
 
@@ -131,6 +132,7 @@ async def change_card(session_id: uuid.UUID, body: ChangeIn, owner_id: str = Dep
         raise HTTPException(404, "Session not found")
     if not got.ok:
         raise HTTPException(409, {"message": got.reply, "card": got.card})
+    user_at_work(session_id)
     return await _out(session_id, got.card)
 
 
@@ -148,6 +150,7 @@ async def choose_repair(session_id: uuid.UUID, body: RepairIn, owner_id: str = D
         raise HTTPException(404, "Session not found")
     if not got.ok:
         raise HTTPException(409, {"message": got.reply, "card": got.card})
+    user_at_work(session_id)
     return await _out(session_id, got.card)
 
 
@@ -169,4 +172,19 @@ async def save_card(session_id: uuid.UUID, body: SaveIn, owner_id: str = Depends
         if got.rows:
             raise HTTPException(422, {"message": got.reply, "rows": got.rows, "card": got.card})
         raise HTTPException(409, {"message": got.reply, "card": got.card})
+    user_at_work(session_id)
     return await _out(session_id, got.card)
+
+
+@router.post("/card/{session_id}/working", status_code=204, response_class=Response,
+             description="The user is changing the card and has not saved yet: the page says so at most once a minute, so "
+                         "the machine their mesh runs on stays ready. Changes nothing.")
+async def working_on_card(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                          organization_id: str = Depends(org_dep)) -> Response:
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    async with get_db() as db:
+        session = await SessionRepository().get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+    if session is None:
+        raise HTTPException(404, "Session not found")
+    user_at_work(session_id)
+    return Response(status_code=204)

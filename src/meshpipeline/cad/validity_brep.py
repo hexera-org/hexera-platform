@@ -142,7 +142,7 @@ def _plausible(lo, hi, diag: float) -> list[Finding]:
     if flat:
         out.append(Finding("flat", ERROR,
                            f"the geometry has no thickness along {'/'.join('xyz'[a] for a in flat)}: "
-                           "a sheet, not a solid", len(flat)))
+                           "a flat surface, not a solid", len(flat)))
     if not (MIN_SIZE_MM <= diag <= MAX_SIZE_MM):
         out.append(Finding("implausible_size", ERROR,
                            f"the part is {diag:.3g} mm across - not a believable size for a real part",
@@ -175,7 +175,7 @@ def _open_shell(loops, loose: list, diag: float, tried_sewing: bool, tol: float)
                    f"the surface is not closed: {' and '.join(what) or 'free edges'}{how}"
                    + (f"; the largest boundary runs {biggest['length']:.4g} mm round, at {biggest['at']}"
                       if biggest.get("length") else ""),
-                   len(loops) + len(loose), tuple(places))
+                   len(loops) + len(loose), tuple(places), {"outlines": len(loops), "loose_faces": len(loose)})
 
 
 def _free_faces(shape) -> list:

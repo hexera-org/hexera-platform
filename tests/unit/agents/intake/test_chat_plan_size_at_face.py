@@ -7,11 +7,7 @@
 # Boundaries: the object store is the unit tier's in-memory double; the planning itself is engines/fea_plan's tests.
 from __future__ import annotations
 
-import time
-
 from meshpipeline.application import mesh_lookup as ML
-from meshpipeline.application import part_matches as PM
-from meshpipeline.application import plan_cost as PC
 
 CHECK_PLAN = {"base_size_m": 0.004, "zones": [
     {"id": "W1", "kind": "wall", "faces": ["Face_13", "Face_14"], "size_m": 0.003217, "thickness_m": 0.006434},
@@ -38,21 +34,3 @@ def test_the_size_at_the_picked_face_is_the_finest_zone_and_said_as_that():
     assert [z["kind"] for z in every["plan_zones"]][:2] == ["blend", "hole"], every
     # the check's plan is said as made before the notes
     assert got["plan_made"] == ML.BEFORE_NOTES
-
-
-def test_the_plan_with_the_notes_is_kept_and_read_while_its_reading_is_the_latest():
-    sid = "sess-f4"
-    kept = PC.zones_kept(NOTES_PLAN)
-    assert kept["whole_mm"] == [2.0, 2.0] and kept["zones"][0]["kind"] == "hole", kept
-    PM._write(sid, PM.MATCHES, {"key": "k1", "status": "done", "at": time.time() - 5, "cost": {"after": {}}})
-    PC.keep_notes_plan(sid, kept)
-    plan = ML.kept_plan(sid)
-    assert plan.get("with_your_notes") is True, plan
-    got = ML.planned_at(plan, [{"id": "Face_13"}])
-    assert got["faces"]["Face_13"]["planned_size_mm"] == 1.18 and got["plan_made"] == ML.WITH_NOTES, got
-    assert got["your_whole_part_size_mm"] == [2.0, 2.0], got
-    looked = ML.planned_look(plan, {"faces": ["Face_13"]})
-    assert looked["at_faces"]["Face_13"]["planned_size_mm"] == 1.18 and looked["plan_made"] == ML.WITH_NOTES
-    # a newer reading of the notes, not costed yet: the plan kept for the older one is not read
-    PM._write(sid, PM.MATCHES, {"key": "k2", "status": "done", "at": time.time() + 5, "cost_pending": True})
-    assert ML.notes_plan(sid) == {}

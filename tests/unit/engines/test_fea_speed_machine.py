@@ -1,7 +1,7 @@
 # Responsibility: Pin RUN-10 - a big FEA plan runs on the compute-optimised speed machine (c2d-standard-32, kept apart
 # from the memory ladder) even when it fits the Cloud Run job's memory (contracts/mesh_machine.for_time), the memory
 # rule still wins when the plan needs more memory than the speed machine has, a VM that cannot be started falls back
-# c2d -> n2-highmem-16 -> the job (told) for a plan that fits it, the HXT fill and surface workers never run more than
+# c2d -> n2-standard-32 -> the job (told) for a plan that fits it, the HXT fill and surface workers never run more than
 # 32 threads (MESH-25 / MESH-23), and the plan step's estimate row names the same machine the run uses, with its time
 # at the measured speed-up of that machine's threads.
 # Boundaries: pure apart from the mesh client's exchange, which runs against an in-memory bucket (as
@@ -35,16 +35,6 @@ def _run_machine(elements: int, *, rate: float = FD.FILL_RATES["moderate"]) -> d
     return MM.for_time(memory, planned_s=FD.planned_seconds(plan, rate), wall_s=WALL, elements=float(elements))
 
 
-def test_the_speed_machine_is_compute_optimised_and_not_on_the_memory_ladder():
-    fast = MM.speed_machine()
-    assert (fast.name, fast.cpus, fast.cores, fast.memory_gib) == ("c2d-standard-32", 32, 16, 128.0)
-    assert fast.name == MM.SPEED_MACHINE_NAME and fast not in MM.MACHINES
-    assert all(m.name.startswith(("n2-highmem", "m1-")) for m in MM.MACHINES)
-    # memory alone never picks it, whatever the need
-    for gib in (1.0, 40.0, 100.0, 200.0, 2000.0):
-        assert MM.choose(process_gib=gib, workspace_gib=0.0)["machine"] != fast.name
-
-
 def test_the_owners_857k_plan_fits_the_job_but_runs_on_the_faster_machine():
     process, files = FD.memory_need(857_000.0)
     memory = MM.choose(process_gib=process, workspace_gib=files)
@@ -53,13 +43,11 @@ def test_the_owners_857k_plan_fits_the_job_but_runs_on_the_faster_machine():
     assert got["where"] == "gce" and got["machine"] == "c2d-standard-32" and got["cpus"] == 32
     assert got["why"] == "speed" and got["cloud_fits"] is True
     assert "c2d" not in got["words"] and "16 cores" in got["words"]
-    assert N.machine_words(got) == "Meshing on a faster machine (16 cores)"
 
 
 def test_a_100k_plan_stays_on_the_cloud_run_job():
     got = _run_machine(100_000)
     assert got["where"] == "cloud_run" and got["machine"] is None
-    assert N.machine_words(got) == "Meshing on the standard machine"
 
 
 def test_the_threshold_is_at_or_above():
@@ -70,35 +58,18 @@ def test_the_threshold_is_at_or_above():
     assert MM.for_time(cloud, planned_s=60.0, wall_s=WALL) is cloud
 
 
-def test_the_memory_rule_wins_when_the_plan_needs_more_than_the_speed_machine_holds():
-    # 40 M elements: about 240 GiB of mesher - past the speed machine's 115 GiB, so the memory ladder's machine
-    got = _run_machine(40_000_000)
-    assert got["machine"] == "n2-highmem-64" and got["cpus"] == 64 and got["why"] != "speed"
-    assert FD.memory_need(4e7)[0] > MM.usable_gib(MM.speed_machine())
-    # a plan that needs a VM by memory, but one the speed machine's memory holds, goes to the speed machine
-    mid = _run_machine(10_000_000)
-    assert MM.choose(process_gib=FD.memory_need(1e7)[0], workspace_gib=0.0)["machine"] == "n2-highmem-16"
-    assert mid["machine"] == "c2d-standard-32" and mid["why"] == "speed" and not mid.get("cloud_fits")
-    # just past the speed machine's usable memory: the ladder's next machine, never the speed machine
-    over = MM.choose(process_gib=MM.usable_gib(MM.speed_machine()) + 0.5, workspace_gib=0.0)
-    assert MM.for_time(over, planned_s=None, wall_s=WALL, elements=5e6)["machine"] == "n2-highmem-32"
-    # out of memory on the speed machine: the next ladder machine with more memory
-    assert MM.step_up(_run_machine(857_000))["machine"] == "n2-highmem-32"
-
-
 def test_the_fallback_order_is_c2d_then_n2_highmem_16_then_the_job():
     fast = _run_machine(857_000)
     second = MM.fallback(fast)
-    assert second["where"] == "gce" and second["machine"] == "n2-highmem-16" and second["why"] == "speed_fallback"
+    assert second["where"] == "gce" and second["machine"] == "n2-standard-32" and second["why"] == "speed_fallback"
     assert second["cloud_fits"] is True and "could not be started" in second["words"]
-    assert N.machine_words(second) == "Meshing on a faster machine (8 cores)"
     third = MM.fallback(second)
     assert third["where"] == "cloud_run" and third["why"] == "vm_unavailable"
     assert "standard machine" in third["words"]
     assert MM.fallback(third) is None
-    # a plan that needs a VM's memory: the n2-highmem-16 rung when it holds it, never the job
+    # a plan that needs a VM's memory: the n2-standard-32 rung when it holds it, never the job
     mid = _run_machine(10_000_000)
-    assert MM.fallback(mid)["machine"] == "n2-highmem-16" and MM.fallback(MM.fallback(mid)) is None
+    assert MM.fallback(mid)["machine"] == "n2-standard-32" and MM.fallback(MM.fallback(mid)) is None
     assert MM.fallback(_run_machine(40_000_000)) is None           # needs the VM's memory: no fallback
     assert MM.fallback(_run_machine(100_000)) is None              # already on the job
 
@@ -129,8 +100,8 @@ def test_a_speed_machine_that_cannot_be_started_runs_on_the_next_fast_vm(tmp_pat
     said: list = []
     monkeypatch.setattr(mesh_progress, "report", lambda stage: said.append(stage))
     out = C.run_mesh_remote(ws, engine="gmsh", timeout=72_000, operation_key=hashlib.sha256(b"op").hexdigest())
-    assert out["rc"] == 0 and tried == ["c2d-standard-32", "n2-highmem-16"] and not remote["job"]
-    assert out["ran_on"]["machine"] == "n2-highmem-16" and out["ran_on"]["why"] == "speed_fallback"
+    assert out["rc"] == 0 and tried == ["c2d-standard-32", "n2-standard-32"] and not remote["job"]
+    assert out["ran_on"]["machine"] == "n2-standard-32" and out["ran_on"]["why"] == "speed_fallback"
     assert remote["vm"][0]["timeout"] == 72_000                    # a VM has no wall: the timeout stands
     assert any(s.get("key") == "machine_fallback_vm" for s in said)
     assert N.stage_words("machine_fallback_vm")[0] == "machine"
@@ -143,7 +114,7 @@ def test_neither_vm_started_falls_back_to_the_job_and_says_so(tmp_path, remote, 
     said: list = []
     monkeypatch.setattr(mesh_progress, "report", lambda stage: said.append(stage))
     out = C.run_mesh_remote(ws, engine="gmsh", timeout=72_000, operation_key=hashlib.sha256(b"op").hexdigest())
-    assert tried == ["c2d-standard-32", "n2-highmem-16"]
+    assert tried == ["c2d-standard-32", "n2-standard-32"]
     assert out["rc"] == 0 and len(remote["job"]) == 1 and not remote["deleted"]
     assert out["ran_on"]["where"] == "cloud_run" and out["ran_on"]["why"] == "vm_unavailable"
     # started with the job's own wall, waited for as a job run
@@ -202,4 +173,3 @@ def test_the_estimate_row_names_the_machine_the_run_uses_and_its_time_on_those_c
     eight = FD.planned_seconds({"estimate": {"elements": 857_000}}, rate)
     assert r["minutes"] == int(-(-eight / 1.3 // 60))             # the measured 1.3x of 32 threads against 8
     assert r["standard"] is False and r["cores"] == 16
-

@@ -104,8 +104,9 @@ async def test_a_body_in_a_flow_has_its_part_rows_first_and_its_direction_and_fa
     card = await part.up(CAR)
     LiveCard.model_validate(card)
     form = card["form"]
-    keys = [r["key"] for r in form["settings"]]
-    assert keys == ["part.unit", "part.flow", "part.reference", "mesher", "flow.direction", "ground", *SIDES]
+    # (what the mesher picks by itself, and is marked so: test_card_says_what_the_run_takes)
+    keys = [r["key"] for r in form["settings"] if r["key"] in ("part.up", "flow.direction") or not r.get("assumed")]
+    assert keys == ["part.unit", "part.flow", "part.up", "part.reference", "mesher", "flow.direction", "ground", *SIDES]
     got = _rows(card)
     assert (got["part.unit"], got["part.flow"], got["ground"]) == ("mm", "external", part.stage()["grounded"])
     assert got["part.reference"] == pytest.approx(part.stage()["reference_length_mm"], rel=1e-5)
@@ -117,9 +118,25 @@ async def test_a_body_in_a_flow_has_its_part_rows_first_and_its_direction_and_fa
     assert [r["key"] for r in CR.front(str(SID))["form"]["settings"]] == ["mesher"]
 
 
+async def test_opus_is_told_every_row_the_user_sees_and_which_of_them_the_user_set(part):
+    """It was told the rows as they are kept, so of a flow it never heard the direction, the ground and the far field its own
+    card showed; and a build was not told which of them the user had changed."""
+    card = await part.up(CAR)
+    drawn = [[a, b] for a, b in CF.said_rows(card["form"])]
+    told = CF.told_rows(CR.front(str(SID)), str(SID))
+    assert [[a, b] for a, b, _ in told if a != CF.PLAN_LINE] == drawn and not any(mine for *_, mine in told)
+    said = CR.said_to_opus(str(SID))
+    assert all(f"{a}: {b}" in said for a, b in drawn) and "the user set this on the card" not in said
+    await part.save(card, [_set("domain.downstream", 30)])
+    told = {a: (b, mine) for a, b, mine in CF.told_rows(CR.front(str(SID)), str(SID))}
+    assert [a for a, (_b, mine) in told.items() if mine] == [next(r["label"] for r in card["form"]["settings"]
+                                                                  if r["key"] == "domain.downstream")]
+    assert CR.said_to_opus(str(SID)).count("(the user set this on the card)") == 1
+
+
 async def test_a_flow_through_the_part_has_its_openings_and_no_far_field(part):
     card = await part.up(PIPE)
-    assert [r["key"] for r in card["form"]["settings"]] == [
+    assert [r["key"] for r in card["form"]["settings"] if not r.get("assumed")] == [
         "part.unit", "part.file", "part.flow", "part.opening", "part.opening", "mesher"]
     openings = [r for r in card["form"]["settings"] if r["key"] == "part.opening"]
     assert [(r["where"], r["value"]) for r in openings] == [(["1"], "inlet"), (["2"], "outlet")]
@@ -158,7 +175,7 @@ async def test_a_default_side_that_is_changed_becomes_a_command_in_body_lengths_
     by = {c["op"]: c for c in s["controls"]}
     assert by["domain"]["downstream"] == 30 and by["domain"]["unit"] == "lengths" and "upstream" not in by["domain"]
     assert by["flow"]["direction"] == "+y"
-    assert part.live.asked == [] and part.live.jobs == []
+    assert [a["kind"] for a in part.live.asked] == [EC.CHECK_KIND] and part.live.jobs == []
 
 
 async def test_an_opening_closed_on_the_card_stays_on_it_so_it_can_be_opened_again(part):
@@ -207,6 +224,31 @@ def test_opus_is_sent_back_once_when_its_line_was_kept_over_a_change(plan, was, 
     assert card_saved.plan_line_agrees(session, "Here is the plan.") is None
 
 
+async def test_an_opening_changed_on_the_part_takes_opus_s_line_about_the_old_ones_off_the_card(part):
+    # (an outlet added and another made an inlet on the part; the line above them named the old ones)
+    from meshpipeline.engineer.ws_tools import stage_inputs as SI
+    line = lambda card: [v for k, v in card["rows"] if k == CF.PLAN_LINE] + [card["form"]["goal"]["text"]]      # noqa: E731
+    before = await part.up(PIPE)
+    assert line(before) == ["Hexahedra round the part."] * 2
+    opus = SimpleNamespace(s=_s(card_plan_part=CARD.part_said(CARD.part_of(str(SID)))), t={}, session_id=str(SID))
+    assert card_saved.plan_line_agrees(opus, "Here it is.") is None
+    SI.user_openings(str(SID), [{"id": 2, "role": "inlet"}], 0.001)
+    card = await part.live.card()
+    assert line(card) == [""] and card["revision"] == before["revision"] + 1 and _rows(card)["part.opening@2"] == "inlet"
+    # Opus is asked for the line again at its next reply; the line it gives then is about the part as it is
+    assert "inlet" in card_saved.plan_line_agrees(opus, "Here it is.")["refused"] and CF.plan_line(opus.s) == ""
+    opus.t = {"reply_plan": "Two inlets."}
+    card_saved.plan_line_agrees(opus, "Here it is.")
+    assert opus.t["part_said"] == CARD.part_said(CARD.part_of(str(SID)))
+
+
+def test_what_the_check_measures_later_makes_no_line_old():
+    was = [["part.unit", "Unit", ""], ["part.flow", "Flow", "internal"]]
+    more = [["part.unit", "Unit", "mm"], ["part.flow", "Flow", "internal"], ["part.opening", "in", "inlet"]]
+    assert CARD.part_moved(was, more) == [] == CARD.part_moved(None, more) == CARD.part_moved(more, was[1:])
+    assert CARD.part_moved(more, [*more[:2], ["part.opening", "feed", "inlet"]]) == ["feed: inlet", "in: gone"]
+
+
 def test_no_words_of_opus_s_line_are_read_for_a_count():
     s = _s([_layers(7)], plan="7 layers on the wall, at least 3 cell layers across the gap.", card_plan_controls=[_layers(7)])
     assert CF.plan_line(s) == s["card_plan"]
@@ -234,7 +276,7 @@ async def test_the_reference_length_typed_on_the_card_is_the_run_s_and_the_far_f
     assert run["reference_length_m"] == 0.5 and run["requested_extents"]["upstream"] == _rows(got)["domain.upstream"]
     assert run["record"]["reference_length_typed"] and run["record"]["reference_length_mm"] == 500
     # (Opus is told on its next turn; it is asked nothing and nothing starts)
-    assert CF.changes(str(SID))[-1]["said"] and part.live.asked == [] and part.live.jobs == []
+    assert CF.changes(str(SID))[-1]["said"] and [a["kind"] for a in part.live.asked] == [EC.CHECK_KIND] and part.live.jobs == []
 
 
 async def test_the_ground_on_the_card_is_the_run_s_ground(part):
@@ -303,12 +345,61 @@ async def test_one_bad_row_keeps_nothing_of_the_save(part):
 async def test_a_message_opus_never_got_to_holds_proceed_until_the_card_has_it(part, monkeypatch):
     card = await part.up(CAR)
     assert card["can_approve"]
-    now = {"key": "k", "status": "failed", "since": CR.front(str(SID))["at"] + 5}
-    monkeypatch.setattr(EC, "owed", lambda sid: dict(now))
+    EC._write_owed(str(SID), {"key": "k", "asked": ["k"], "since": 1.0})
+    EC._write_slot(str(SID), "k", {"status": "failed", "since": 1.0, "words": "finer at the holes"})
     late = await part.live.card()
     assert not late["can_approve"] and late["missing"] == CP.OPUS_MISSED
     with pytest.raises(HTTPException) as no:
         await part.live.press()
     assert no.value.status_code == 409 and part.live.jobs == []
-    now["since"] -= 10                      # (the card came after it: a later turn's plan, or a Save)
+    EC._answered(str(SID), "k2", EC.unanswered(str(SID)))      # (the next turn took it in and answered it)
     assert (await part.live.card())["can_approve"]
+
+
+# --------------------------------------------------------------------- one direction, from one place
+#: a blower whose longest side is x and whose shape is read along y (22 Dec: Opus said "along the blower's longest side"
+#: to a card that showed +y)
+BLOWER = {**CAR, "size_mm": [51.8, 51.0, 15.0], "up_evidence": None,
+          "flow_axis_reading": [{"rule": "along", "axes": ["y"], "confidence": 0.8, "reason": "its blades turn round y"}]}
+
+
+def _told(controls=()) -> str:
+    from meshpipeline.engineer.ws_tools import stage_inputs as SI
+    return SI.stage_text(CARD.stage_of(str(SID)), controls)
+
+
+async def test_the_direction_nobody_gave_is_one_on_the_card_for_opus_and_in_the_run(part):
+    card = await part.up(BLOWER)
+    row = next(r for r in card["form"]["settings"] if r["key"] == "flow.direction")
+    assert (row["value"], row["assumed"]) == ("+y", "assumed, from the shape")
+    said = _told()
+    assert "the flow runs along +y" in said and "nobody gave a direction" in said and "its blades turn round y" in said
+    assert "longest side" not in said and "reference length 51 mm, along +y" in said
+    assert _rows(card)["part.reference"] == 51
+    # (a single run's own record, and a study's or family's)
+    assert CARD.run_of(card["form"], CARD.part_of(str(SID)))["flow_axis"] == "+y"
+    assert CARD.around_of(str(SID))["far_field"]["flow_axis"] == "+y"
+
+
+async def test_a_direction_opus_or_the_user_sets_is_the_row_and_the_words_and_is_no_longer_assumed(part):
+    flow = {"id": "C1", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "the inlet faces x"}}}
+    card = await part.up(BLOWER, [flow])
+    row = next(r for r in card["form"]["settings"] if r["key"] == "flow.direction")
+    assert row["value"] == "+x" and not row.get("assumed")
+    said = _told([flow])
+    assert "the flow runs along +x (as set_flow has it)" in said and "+y" not in said
+    assert f"reference length {_rows(card)['part.reference']:g} mm, along +x" in said
+
+
+@pytest.mark.parametrize(("by", "mark"), [("shape", "assumed, from the shape"), ("pictures", "assumed, from the pictures"),
+                                          ("words", None), (None, "assumed")])
+def test_the_direction_row_says_what_it_was_read_from(by, mark):
+    stage = {"flow": "external", "size_mm": [51.8, 51.0, 15.0], "flow_axis": "+y", **({"flow_axis_by": by} if by else {})}
+    row = next(r for r in CARD.default_rows({"settings": []}, stage) if r["key"] == "flow.direction")
+    assert row["value"] == "+y" and row.get("assumed") == mark
+
+
+def test_the_flow_tool_names_no_direction_of_its_own():
+    from meshpipeline.engineer import tools as T
+    said = next(t for t in T.ACT if t["function"]["name"] == "set_flow")
+    assert "longest side" not in str(said)

@@ -1,9 +1,8 @@
 # Responsibility: Verify an approval round-trips through Postgres and two concurrent confirmations dispatch once.
 # The claim is the product's own (approval._open_transaction, which confirm_pending_approval runs after the card's
 # press: the row lock, the compare-and-set on the snapshot, the job row and its link) with the product's real
-# collaborators, never a copy of it (re-audit 8 tests ROUTE 19). The seeded session is a kept route's: a 2D flow
-# through a duct on gmsh, from a real STEP upload with a confirmed unit, with Opus's set_route on the user's first
-# message saying two_d / opus_meshes false (tests/unit/agents/intake/kept_part.opus_off_2d); the real ownership check
+# collaborators, never a copy of it (re-audit 8 tests ROUTE 19). The seeded session is a kept route's: its upload is a
+# whole thermal model, the one file Opus has no path for, with a confirmed unit; the real ownership check
 # (engineer_chat.owns, through kept_part.assert_kept) says it is not Opus's. No typed "yes" is seeded: the press is
 # the consent (approval.verify counts no typed yes).
 from __future__ import annotations
@@ -89,13 +88,13 @@ async def _seed(SessionLocal, *, mesh_fidelity: str = "standard") -> tuple[uuid.
     async with SessionLocal() as s:
         # the part's upload and its confirmed unit, through the repositories the upload and the unit answer write with
         source = await GeometrySourceRepository().create(
-            s, owner_id=OWNER, original_filename="duct.step", suffix_hint=".step",
-            object_key=f"uploads/{uuid.uuid4()}/duct.step", sha256="0" * 64, size_bytes=1000)
+            s, owner_id=OWNER, original_filename="board.ecxml", suffix_hint=".ecxml",
+            object_key=f"uploads/{uuid.uuid4()}/board.ecxml", sha256="0" * 64, size_bytes=1000)
         unit = await GeometryInterpretationRepository().record(
             s, owner_id=OWNER, geometry_source_id=source.id, unit=LengthUnit.millimetre,
             basis=ResolutionBasis.user_confirmed)
-        # Opus read the first message as a 2D flow and handed it to the kept 2D route (set_route two_d)
-        row = ChatSession(owner_id=OWNER, messages=kept_part.opus_off_2d([{"role": "user", "content": "hi"}]),
+        # (the upload alone makes the part the older intake's: kept_part.py)
+        row = ChatSession(owner_id=OWNER, messages=kept_part.opus_off([{"role": "user", "content": "hi"}]),
                           llm_metadata=[], mesh_engine="gmsh", purpose="internal_cfd", input_kind="fluid-domain",
                           dimensionality="2D", request_txt=_PAYLOAD["request_txt"],
                           geometry_source_id=source.id, geometry_interpretation_id=uuid.UUID(unit.interpretation_id))

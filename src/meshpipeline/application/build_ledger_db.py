@@ -94,8 +94,7 @@ def job_fields(job: Any) -> dict[str, Any]:
     payload = getattr(job, "dispatch_payload", None) or {}
     fr = getattr(job, "final_result", None) if isinstance(getattr(job, "final_result", None), dict) else None
     status = R.status_of(getattr(job, "status", None), fr)
-    ladder = _ladder if isinstance(_ladder := (fr or {}).get("engine_ladder"), Mapping) else {}
-    engine = str(ladder.get("delivered_engine") or (fr or {}).get("engine") or payload.get("mesh_engine") or "")[:32]
+    from meshpipeline.application.run_facts import mesher_of_job
     # ONE CLOCK, FROM PROCEED (Areen, 20 Dec): a build's time counts from the press that made its job (created_at) - the
     # run box's own start - never from when a worker took it up (started_at, which a review rerun also moves on)
     started = getattr(job, "created_at", None) or getattr(job, "started_at", None)
@@ -107,7 +106,7 @@ def job_fields(job: Any) -> dict[str, Any]:
     summary: str | None = R.summary_of(status, facts, fr)
     if status == "building" and _restarted(job):
         summary = None          # (the reaper's "machine taken back" line stays on the row while it runs again)
-    return {"status": status, "engine": engine, "started_at": started, "ended_at": ended, "facts": facts,
+    return {"status": status, "engine": mesher_of_job(job)[:32], "started_at": started, "ended_at": ended, "facts": facts,
             "summary": summary, "study_id": st.get("id"), "round": st.get("round"),
             "worker_mode": st.get("worker_mode"), "started_by": "opus" if st else "user", "build": st.get("build")}
 
@@ -250,7 +249,7 @@ async def record_job_end(job_id: str, session_id: str = "", *, workspace: str | 
         facts = R.facts_of(engineer=eng, final_result=fr, quality=rec.get("quality"),
                            seconds=f["facts"].get("seconds")) if f["status"] != "building" else {}
         row.status = f["status"]
-        row.engine = f["engine"] or str((eng or {}).get("engine") or "")[:32]
+        row.engine = f["engine"]
         row.started_at, row.ended_at = f["started_at"], f["ended_at"]
         row.facts = {**R.clean_facts(row.facts), **facts}
         flow = str(payload.get("purpose") or "").endswith("_cfd") or bool((eng or {}).get("flow"))

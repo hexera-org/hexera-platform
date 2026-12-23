@@ -47,18 +47,10 @@ def _cht(engine: str, upload: str = "board.ecxml", **kw) -> dict:
 
 
 def _real_kept_states() -> list[dict]:
-    ext = [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}, _EMPTY]
-    inn = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}, {"name": "wall", "type": "wall"},
-           _EMPTY]
-    two_d = [_real(_base(engine="cfmesh", purpose="external_cfd", input_kind=k, dimensionality="2D",
-                         intake_patches=ext, engine_params={})) for k in ("body-surface", "solid-body")]
-    two_d += [_real(_base(engine="gmsh", purpose=p, input_kind="fluid-domain", dimensionality="2D",
-                          intake_patches=pp, engine_params={"element_order": "2"}))
-              for p, pp in (("external_cfd", ext), ("internal_cfd", inn))]
     cht = [_cht(e, upload, **extra) for e, upload in (("snapgrid", "board.ecxml"), ("snappy_multiregion", "board.ecxml"),
                                                        ("snappy_multiregion", "board.step"))
            for extra in ({}, {"effective_mesh_fidelity": "draft"}, {"request_txt": "No layers, please."})]
-    return two_d + cht
+    return cht
 
 
 def test_only_the_cht_multiregion_case_with_no_layers_planned_has_a_same_contract_rung():
@@ -74,10 +66,8 @@ def test_only_the_cht_multiregion_case_with_no_layers_planned_has_a_same_contrac
             assert others == [], st
         elif st["engine"] == "snappy_multiregion" and no_layers:
             assert others == [("snapgrid", True)], st
-        elif st["purpose"] == "conjugate_heat_transfer":
-            assert [e for e, same in others if same] == [] and len(others) == 1, (st["engine"], others)
         else:
-            assert others == [], (st["engine"], st["input_kind"], others)
+            assert [e for e, same in others if same] == [] and len(others) == 1, (st["engine"], others)
         assert not hasattr(rungs[0], "kind_only")
 
 

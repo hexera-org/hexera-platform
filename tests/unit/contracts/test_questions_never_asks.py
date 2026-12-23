@@ -215,7 +215,7 @@ AFTER = ["how is it going?", "what's the weather like?", "how did it come out?",
 
 def _fault8_messages():
     out = [{"role": "user", "content": t} for t in THE_TALK]
-    out.append({"role": "user", "content": "Proceed", "job_id": "2fa8d6d9"})
+    out.append({"role": "user", "content": "Proceed", "job_id": "00000001"})
     for t in AFTER:
         out.append({"role": "user", "content": t})
         out.append({"role": "assistant", "content": "Should I read that as about 1 mm around the bolt holes?"

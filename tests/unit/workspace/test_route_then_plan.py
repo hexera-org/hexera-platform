@@ -1,4 +1,4 @@
-# Responsibility: Verify THE PLAN CARD COMES IN THE SAME REPLY AS THE PURPOSE (dev-areen, 20 Dec, session 0ce4b579: Opus
+# Responsibility: Verify THE PLAN CARD COMES IN THE SAME REPLY AS THE PURPOSE (dev-areen, 20 Dec: Opus
 #   set the route, said "I'll put that plan up next", no card came, and a message queued behind it was asked what the
 #   mesh is for again). At the stage before the plan step, through the real chat API (its turn, its reply poll, the
 #   route applied), the real engineer_chat queue and worker step (run_talk, _talk with its card gate, _route_now, the
@@ -28,7 +28,6 @@ from meshpipeline.application import chat_attachments as CA
 from meshpipeline.application import chat_extras as CX
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import plan_record as PR
-from meshpipeline.application import shell_check
 from meshpipeline.contracts import geometry_check as seam
 from meshpipeline.engineer import ws_registry as WR
 from meshpipeline.engineer.ws_tools import route_set as RS
@@ -149,7 +148,6 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(chat, "_keep_unasked_before", AsyncMock())
     monkeypatch.setattr(chat, "_live_card", AsyncMock(return_value=None))
     monkeypatch.setattr(CA, "resolve", lambda s, a: [])
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid_: "solid")
     # the worker's side: the record, the pushes, the part's reading, the session's row as the worker reads it
     monkeypatch.setattr(rtcfg, "JOBS_DIR", str(tmp_path / "jobs"))
     monkeypatch.setattr(REC, "restore", lambda sid_, here: None)

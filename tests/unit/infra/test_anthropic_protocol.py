@@ -192,7 +192,7 @@ def test_request_shape_per_role(role):
     kept = {"type": "ephemeral", **({"ttl": spec.cache_ttl} if spec.cache_ttl else {})}
     assert req["system"][-1]["cache_control"] == kept
     assert req["cache_control"] == kept
-    if role == "planner":                       # the mesh engineer's route keeps its cache an hour (live run 3)
+    if role == "planner":                       # the mesh engineer's route keeps its cache an hour
         assert kept["ttl"] == "1h"
     assert req["messages"][-1]["role"] == "user"
     assert forced is None and steer == ""

@@ -371,7 +371,7 @@ A job is failed truthfully when nothing will finish it. Two rules, both in
 | Rule | A job is reaped when | Setting |
 |---|---|---|
 | the lease | it is `running` and its lease has been expired for a whole further lease period - by default about thirty minutes after the worker's last heartbeat | `WORKER_LEASE_SECONDS` |
-| the ceiling | it is `pending`/`queued` and was created, or is `running` without ever having held a lease and started, more than this many hours ago. A running job with a lease is judged by the lease alone: this ceiling (4 h) is shorter than the pipeline deadline (6 h), so it must never apply to a live job | `STALLED_JOB_TIMEOUT_HOURS` |
+| the ceiling | it is `pending`/`queued` and was created, or is `running` without ever having held a lease and started, more than this many hours ago. A running job with a lease is judged by the lease alone: this ceiling (4 h) is shorter than the time silence can end a job after (6 h), so it must never apply to a live job | `STALLED_JOB_TIMEOUT_HOURS` |
 
 The lease rule is the one that matters on a worker fleet. When the autoscaler replaces the
 instance running a job, the heartbeat stops and no other worker picks the task up on its own: a
@@ -380,11 +380,16 @@ task is acknowledged on receipt, so the broker never redelivers it. Without the 
 (`JOB_BASE_CREDITS`), its organisation was refused every new job for that long.
 
 A job whose worker was lost is **run again once, automatically** (`rerun_eligible`): it held a
-lease and lost it, it has not been re-run before, it has an approved dispatch payload, and enough of
-the pipeline deadline is left for a new run to do something. It goes back to `pending`, is
-launched again once that is committed, and the user is told the job was started again and nothing
+lease and lost it, it has not been re-run before, and it has an approved dispatch payload. The new
+run starts from the beginning with its whole time. It goes back to `pending`, is launched again
+once that is committed, and the user is told the job was started again and nothing
 is needed from them. A deployment whose launcher only records a command for an operator (deferred)
 does not re-run; its jobs are failed as below.
+
+A `pending`/`queued` job that nobody holds **waits on** (`waits_on`): it is launched again, stays
+pending, and the user is told once that it keeps waiting and starts by itself. The sweep looks at it
+again a ceiling later. Its base credits stay held back until it runs or the user presses Stop. It is
+failed only when it has no payload to launch, or the launcher is a deferred one.
 
 Every other reaped job is marked `failed` with a durable record of why: the worker running it was
 lost, or no worker ever picked it up. Its live stream gets that record's own sentence as a closing
@@ -473,6 +478,9 @@ Setting one of these makes the API refuse to start, naming the variable and its 
 | `REVIEWER_MODEL` | yes | see guidance | deleted. The job record takes the reviewer's model from its route (VISUAL_REVIEWER_MODEL). |
 | `RUNTIME_DATA_ROOT` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `RUNTIME_SAMPLES_DIR` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
+| `SHELL_AI_FIX` | yes | see guidance | deleted. Opus fixes the spot where a sheet mesh stops, always, wherever the worker holds the key of the model it asks (engines/shell_ai_fix.no_key): there is nothing to switch. |
+| `SHELL_AI_FIX_MAX_CALLS` | yes | see guidance | deleted with the tidy of the finished mesh they held. Opus is asked at a stop for as long as it has something new to try. |
+| `SHELL_AI_FIX_MAX_SECONDS` | yes | see guidance | deleted with the tidy of the finished mesh they held. Opus is asked at a stop for as long as it has something new to try. |
 | `TRACE_CAPTURE_ENABLED` | yes | see guidance | deleted. It gated a trace.jsonl file nothing read, and because it wrapped the durable write it silenced capture entirely: so a deployment that had collection on got no records. DATA_COLLECTION_ENABLED is the one switch. |
 | `UPLOADS_BASE` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `UPLOAD_STAGING_ROOT` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
@@ -704,7 +712,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (384 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (380 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -930,21 +938,18 @@ Every supported setting (384 entries). `template` settings are the ones `.env.ex
 | `WORKER_HEARTBEAT_SECONDS` | template | app |  |
 | `WORKER_IDLE_RETIRE_MINUTES` | template | app |  |
 | `WORKER_LEASE_SECONDS` | template | app |  |
+| `WORKER_STOP_SECONDS` | template | app |  |
 | `WORKER_WAKE_MINUTES` | template | app |  |
 | `BODYFIT_WRAPPED_ATTEMPT_MAX_S` | template | app |  |
 | `CAD_FIDELITY_RETRY_ENABLED` | template | app |  |
 | `CELL_BUILD_WITHOUT_ASKING` | template | app |  |
 | `CELL_HARD_LIMIT` | template | app |  |
-| `CFD_RUN_TIME_CEILING_S` | internal | app |  |
 | `DOMAIN_EXTENT_GATE_ENABLED` | template | app |  |
 | `ENGINE_FALLBACK_ENABLED` | template | app |  |
 | `MESH_SCRIPT_SCAN_ENABLED` | template | app |  |
 | `RUN_PYTHON_REQUIRE_SANDBOX` | template | app |  |
 | `SOLVABILITY_GATE_ENABLED` | template | app |  |
 | `OPUS_PICTURES` | template | app |  |
-| `SHELL_AI_FIX` | template | app |  |
-| `SHELL_AI_FIX_MAX_CALLS` | template | app |  |
-| `SHELL_AI_FIX_MAX_SECONDS` | template | app |  |
 | `FEA_REGION_DEBUG` | internal | app |  |
 | `FEA_REGION_OPT` | internal | app |  |
 | `FEA_REGION_TRACE` | internal | app |  |
@@ -966,7 +971,6 @@ Every supported setting (384 entries). `template` settings are the ones `.env.ex
 | `DEEPINFRA_CONNECT_TIMEOUT` | template | app |  |
 | `DEEPINFRA_READ_TIMEOUT` | template | app |  |
 | `DEEPINFRA_WRITE_TIMEOUT` | template | app |  |
-| `MAX_BUILDER_RETRIES` | template | app |  |
 | `REVIEWER_RERUN_BACKOFF_S` | template | app |  |
 | `REVIEWER_RERUN_MAX` | template | app |  |
 | `TAVILY_API_KEY` | template | app | yes |

@@ -168,7 +168,7 @@ the contamination guard.
 | **container-smoke** | `make test-container-smoke` | Docker (builds the `pipeline` image); **no** Postgres/Redis/MinIO, run with `--network none` | **Yes**: the image ships them | the one licensed-CAD skip | the installed distribution imports + reports the version `src/meshpipeline/__init__.py` declares + ships exactly the prompts `REQUIRED_PROMPTS` declares and no closer asset + celery entrypoint imports, and the `hermetic`-marked integration subset (graph wiring, surface metrics, no service) passes. Makes **no** integration-coverage claim |
 | **container-integration** (alias: **container**) | `make test-container-integration` | Docker builds the `pipeline` image, then provisions + health-checks real Postgres + Redis + MinIO on a throwaway network (`tests/integration/run_in_container.sh`) | **Yes**: the image ships them | the same skips the integration tier permits; a missing service is a hard **failure** | the FULL integration tier passes against the image's real deps and three real services; the stack is torn down afterwards. This is the local equivalent of CI's BLOCKING integration job |
 | **external-fixtures** | `make test-external-fixtures` | licensed CAD under `tests/fixtures/external/` (gitignored; per machine) | as marked | fixture absence is **reported** (`-rs` shows every skip + reason), never counted as ordinary coverage | licensed-CAD tests pass where the CAD is present; absence is said plainly |
-| **ui** | `make test-ui` | a **real headless Chrome** (`CHROME_BIN`, or Chrome/Chromium on PATH) + the ASGI app on a loopback port; no other service | **Yes**: the browser is the runtime under test | **none: a missing browser FAILS the gate**, with installation instructions. Skipping would let a release pass with its browser validation absent | the live page BOOTS: every module parses, every asset it asks for is served, nothing throws, the dialog opens and closes from the keyboard, credentials stay out of the socket URL, the mesh viewer loads its vendored bundle and explains a surface it cannot fetch, and delivered text cannot become markup in the DOM |
+| **ui** | `make test-ui` (CI: `make test-ui-shard`, 3 shards) | a **real headless Chrome** (`CHROME_BIN`, or Chrome/Chromium on PATH) + the ASGI app on a loopback port; no other service | **Yes**: the browser is the runtime under test | **none: a missing browser FAILS the gate**, with installation instructions. Skipping would let a release pass with its browser validation absent | the live page BOOTS: every module parses, every asset it asks for is served, nothing throws, the dialog opens and closes from the keyboard, credentials stay out of the socket URL, the mesh viewer loads its vendored bundle and explains a surface it cannot fetch, and delivered text cannot become markup in the DOM |
 | **all** | `make test-all` | the union, as separate sessions | - | - | every tier green in its own session |
 
 ### Where the tiers run when the host cannot run them
@@ -246,13 +246,14 @@ software, never anything a user's job depends on. One directory per capability; 
 | group | holds | run by |
 |---|---|---|
 | `env/` | `setup.sh`, `doctor.sh` | `make setup`, `make dev-doctor` |
-| `quality/` | `check_dependency_drift.py`, `check_gcloud_flags.py`, `mypy_ratchet.py` + `mypy_baseline.txt` | `make check`, `make gcloud-flags`, CI |
+| `quality/` | `check_dependency_drift.py`, `check_gcloud_flags.py`, `mypy_ratchet.py` + `mypy_baseline.txt`, `premerge.py` | `make check`, `make gcloud-flags`, `make premerge`, CI |
 | `release/` | `validate.sh`, `publish.sh`, `reuse.sh`, `record.py` | `make release-validate`, `make release-publish`, the deploy workflow (`reuse.sh`), the deploy scripts |
 
 These quality gates are the ones a machine runs and a human reads only when they fail:
 
 | gate | enforces |
 |---|---|
+| `devtools/quality/premerge.py` | run before a merge, in a checkout of the branch merged with main, on a machine with many cores: ruff, the mypy ratchet, the repository contracts and every unit test file under 90 s, each on cores of its own. It names what failed by itself (never "the same as on main") and what is left to CI, and exits 1 on any failure |
 | `devtools/quality/mypy_ratchet.py` | exit 0 while the known baseline of pre-existing type errors holds; FAIL on any NEW one, on a baseline entry whose file no longer exists (a rename without re-keying), and `--update` refuses in an environment missing a canonical dependency (mypy sees fewer errors there: a baseline rewritten in a thin env breaks CI) |
 | `devtools/quality/mypy_baseline.txt` | data for the ratchet: the accepted pre-existing errors, normalized (path, code, message); canonical to the FULL dependency set |
 | `devtools/quality/check_dependency_drift.py` | one dependency source of truth: no inline pins in CI/Makefile/Dockerfile, no package pinned twice, no runtime pins in pyproject |

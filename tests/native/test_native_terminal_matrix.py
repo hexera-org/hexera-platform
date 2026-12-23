@@ -176,7 +176,8 @@ def test_native_to_terminal_agreement(engine, tmp_path, monkeypatch, canonical_p
         assert surf["rest_msg"] == surf["ws_msg"]
         assert len(surf["redis_closings"]) == 1, surf["redis_closings"]
         assert surf["redis_closings"][0] == surf["rest_msg"]
-        assert "ready to download" in surf["rest_msg"]
+        # (the download button is beside the mesh: the words are for a file that is not ready - final_result, #620)
+        assert "completed successfully" in surf["rest_msg"] and "Required deliverable" not in surf["rest_msg"]
         return {"engine": engine, "job_id": job_id, "final_result": surf["final_result"],
                 "artifacts": surf["artifacts"], "native_marker_sha256": native_marker_sha,
                 "rest_msg": surf["rest_msg"]}

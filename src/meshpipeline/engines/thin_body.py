@@ -1,7 +1,7 @@
 # Responsibility: An external body's THIN PARTS get cells of their own size (docs/RULES.md CFDREQ-43, CFDREQ-44): find, on the staged wall, the regions thinner than a few wall cells (a wing, a fin, a blade, a strut, a trailing edge), give each its own refinement - about CELLS_ACROSS cells across its own local thickness, in a band round its own faces - and, when the one-job cell limit binds, give up cells where the part is thickest first.
 # Owns: the regions, their levels, what they cost, how they are held to the cell limit and the plain words said about it; the thin faces written per level for the engines; the plan's record beside the case (FILE).
-# Boundaries: measurement and planning only - each engine writes its own refinement from the plan (snappyHexMesh: a distance refinement round each level's surface; cfMesh: a surfaceMeshRefinement entry per level). It reads the shared thickness probe (cad/thin_features); it knows no part names and no part classes. A size the user typed wins (the caller does not ask for a plan then).
-# Collaborates with: engines/snappy/snappy_runner.render_snappy_case, engines/cfmesh/cfmesh_runner.render_cfmesh_case (the callers), cad/thin_features (measure_from_triangles, real_thickness, _cluster_boxes), cad/stl_io (write_stl_binary).
+# Boundaries: measurement and planning only - each engine writes its own refinement from the plan (snappyHexMesh: a distance refinement round each level's surface; cfMesh: a surfaceMeshRefinement entry per level). It reads the shared thickness probe (cad/thin_features); it knows no part names and no part classes.
+# Collaborates with: engines/snappy/snappy_runner.render_snappy_case, engines/cfmesh/cfmesh_runner.render_cfmesh_case (the callers), engines/thin_need (what a size asked would lose), cad/thin_features (measure_from_triangles, real_thickness, _cluster_boxes), cad/stl_io (write_stl_binary).
 """THIN PARTS OF AN EXTERNAL BODY, MESHED AT THEIR OWN SIZE.
 
 The wall cell of an external body is chosen from its area, its length and the cell budget. None of
@@ -25,6 +25,8 @@ as the thinnest part needs spends the budget on the thick parts too, so the refi
   * a knife edge (a trailing edge closing to nothing) never drives the size to zero: no face goes past
     MAX_LEVEL_BUMP, so the edge is meshed at the cells of the wedge's thinnest strip beside it
     (CFDREQ-44, amended by CFDREQ-53);
+  * where the wall's size was ASKED, it stands: only what cells of that size would lose goes finer, and only as fine as it
+    takes to keep it (engines/thin_need), be it a thin part or a narrow groove or hole in one body. The rules above are for a size of our own;
   * the regions are priced (CELLS_PER_FACE cells per face they add, and the layers on them) and held to
     the cells left under the one-job limit: a level is given up where the part is THICKEST first, the
     thinnest last; a region that keeps no level is dropped, the thickest first.
@@ -70,6 +72,8 @@ CELLS_PER_FACE = 7.5
 BIN_CELLS = 3.0
 #: the most regions one plan grades (the grid is made coarser past it)
 MAX_REGIONS = 256
+#: a triangle this near a face with a size of its own, in wall cells, is that face's (two tessellations of one face)
+ON_THE_FACE = 0.05
 #: the plan's record beside the case; the surfaces it writes, per level
 FILE = "thin_regions.json"
 SURFACE_PREFIX = "thin_level"
@@ -166,6 +170,11 @@ class ThinPlan:
     #: them (reading)
     thick: np.ndarray | None = field(default=None, repr=False)
     area: np.ndarray | None = field(default=None, repr=False)
+    #: the wall's size was asked: only what it would lose goes finer (engines/thin_need)
+    asked: bool = False
+    #: ...each face's own reading there: how thick the part is, or, where `gap`, how wide the groove or hole in it
+    width: np.ndarray | None = None
+    gap: np.ndarray | None = None
 
     @property
     def kept(self) -> list[Region]:
@@ -226,6 +235,8 @@ class ThinPlan:
 
     def note(self, *, base_cells: float | None = None, limit: float | None = None) -> str:
         """The plain line: what the thin parts got, and - when the cell limit held them - what the full rule needs."""
+        if self.asked:
+            return self.asked_words(limit=limit)
         thin_m = self.thinnest_m()
         if thin_m is None:
             return ""
@@ -238,6 +249,53 @@ class ThinPlan:
         lim = f" one job builds ({limit / 1e6:.3g} M)" if limit else " one job builds"
         return (f"{head}, not the {CELLS_ACROSS:.0f} the rule asks for: that would need about {full / 1e6:.3g} M cells, "
                 f"more than{lim}; the thickest of them gave up cells first")
+
+    def sizes(self) -> list[dict]:
+        """Where the wall is finer than the size asked: for each size built, what share of the wall has it, how thick the
+        part is there (its middle value by area, and the least but for a twentieth; how wide its groove or hole, with
+        "gap", where most of it is that), the cells across that and where the largest of it lies. Finest last."""
+        out: list[dict] = []
+        if self.width is None or self.gap is None or self.area is None or self.tris is None:
+            return out
+        for b in sorted({r.bump for r in self.kept}):
+            R = [r for r in self.kept if r.bump == b]
+            ids = np.concatenate([r.ids for r in R])
+            a_gap = bool(self.area[ids[self.gap[ids]]].sum() > 0.5 * self.area[ids].sum())
+            told = ids[self.gap[ids] == a_gap]
+            told = told[np.argsort(self.width[told])]
+            share = np.cumsum(self.area[told]) / max(float(self.area[told].sum()), 1e-300)
+            least, middle = (float(self.width[told[min(int(np.searchsorted(share, s)), len(told) - 1)]]) for s in (0.05, 0.5))
+            cell = self.wall_cell / 2.0 ** b
+            big = max(R, key=lambda r: r.area_m2)
+            at = self.tris[big.ids[np.argmax(self.area[big.ids])]].mean(axis=0)
+            out.append({"cell_mm": float(f"{cell * 1e3:.3g}"), "wall_pct": round(100.0 * float(self.area[ids].sum() / self.area.sum()), 1),
+                        **({"thick_mm": float(f"{middle * 1e3:.3g}"), "thinnest_mm": float(f"{least * 1e3:.3g}"),
+                            "cells_across": round(middle / cell, 1)} if np.isfinite(middle) else {}),
+                        **({"gap": True} if a_gap else {}),
+                        "at_mm": [round(float(x) * 1e3, 2) for x in at]})
+        return out
+
+    def asked_words(self, limit: float | None = None) -> str:
+        """Where the wall is finer than the size asked, how fine, and why."""
+        got = self.sizes()
+        if not got and not self.held:
+            return ""
+        def one(s: dict) -> str:
+            here = f"{s['cell_mm']:g} mm on {s['wall_pct']:g}% of the wall"
+            if "thick_mm" not in s:
+                return here
+            what = f"a gap in the part is about {s['thick_mm']:g} mm wide" if s.get("gap") else f"the part is about {s['thick_mm']:g} mm thick"
+            return f"{here}, where {what} ({s['cells_across']:g} cells across)"
+        out = (f"Finer only where cells of {self.wall_cell * 1e3:.3g} mm would lose {'thin parts and narrow gaps' if any(s.get('gap') for s in got) else 'thin parts'}: "
+               + ("; ".join(one(s) for s in got if s["wall_pct"] >= 0.1) or "under 0.1% of the wall"))
+        if self.held:
+            out += (f". The thin parts are held back: all of them would add {self.full_cells / 1e6:.3g} M cells, more than "
+                    "one job has room for" + (f" ({limit / 1e6:.3g} M in all)" if limit else "") + "; the thickest gave up theirs first")
+        return out + ". A size set on those faces is built there instead"
+
+    def finer(self, *, base_cells: float | None = None, limit: float | None = None) -> dict:
+        """What the size's row is given by both meshers: the sentence and the sizes under it."""
+        return {"told": self.note(base_cells=base_cells, limit=limit), "sizes": self.sizes()}
 
     def record(self) -> dict:
         thin = self.thinnest()
@@ -252,7 +310,8 @@ class ThinPlan:
                 "thinnest_mm": round(thin_m * 1e3, 4) if thin_m is not None else None,
                 "across_at_thinnest": round(self.across_at_thinnest() or 0.0, 2) if thin_m is not None else None,
                 "thinnest_region_mm": round(thin.thickness_m * 1e3, 4) if thin is not None else None,
-                "levels": sorted({r.bump for r in self.regions})}
+                "levels": sorted({r.bump for r in self.regions}),
+                **({"asked": True, "sizes": self.sizes()} if self.asked else {})}
 
     def write(self, workspace, **extra) -> None:
         try:
@@ -279,146 +338,8 @@ class ThinPlan:
         return out
 
 
-# #
-# CFDREQ-46: another attempt, at the full rule, when the wall missed the thin parts
-# #
-
-RULE_FULL = "CFDREQ-46"
-#: the requirement caveat a sound mesh gets when its wall missed the thin parts while their plan was held back and
-#: the full rule fits one job (resolution_policy.retry_can_change sends it to another attempt; its words are the CAD
-#: check's own, so the delivery and the verdict count it once - as the CAD-fidelity row)
-THIN_SHORT = "thin_parts_short"
-#: ...also when the full rule is over the one-job limit, if the room the limit leaves is at least this many times what
-#: the thin parts were given (the next attempt then takes all of it; the thickest regions give up cells first)
-ROOM_GAIN = 2.0
-#: what the CAD check's body verdict reads on a wall that does not follow the part (engines/cad_fidelity, VER-20/22)
-_CONCERN = "concern"
-
-
-def _json(path) -> dict:
-    try:
-        out = json.loads(Path(path).read_text())
-    except (OSError, ValueError, TypeError):
-        return {}
-    return out if isinstance(out, dict) else {}
-
-
-def _follows_body(manifest: dict) -> str:
-    q = manifest.get("quality") if isinstance(manifest, dict) else None
-    fid = (q or {}).get("cad_fidelity") if isinstance(q, dict) else None
-    v = (fid or {}).get("verdicts") if isinstance(fid, dict) else None
-    return str((v or {}).get("follows_body") or "") if isinstance(v, dict) else ""
-
-
-def full_rule_short(rec: dict) -> tuple[bool, float, float]:
-    """(the plan's thin parts got less than their full rule, the cells that full rule makes in all, the one-job
-    limit) from a thin plan record (FILE)."""
-    cells, full = float(rec.get("cells") or 0.0), float(rec.get("full_cells") or 0.0)
-    base, limit = float(rec.get("base_cells") or 0.0), float(rec.get("limit") or 0.0)
-    return (bool(rec.get("held")) or full > cells * (1.0 + 1e-6)), base + full, limit
-
-
-def retry_caveat(workspace, manifest: dict | None, *, engine: str = "") -> dict | None:
-    """CFDREQ-46: the caveat that sends a SOUND mesh to another attempt on the same engine - its wall missed the thin
-    parts (follows_body a concern), their plan was held back, and the full rule fits the one-job limit; None
-    otherwise (then the mesh is delivered with the CAD check's note only)."""
-    rec = _json(Path(workspace) / FILE)
-    verdict = _follows_body(manifest or {}) or _follows_body(_json(Path(workspace) / "mesh_manifest.json"))
-    if not rec or verdict != _CONCERN:
-        return None
-    short, total, limit = full_rule_short(rec)
-    base, given = float(rec.get("base_cells") or 0.0), float(rec.get("cells") or 0.0)
-    built = built_base(workspace)
-    if built is not None and built > base:
-        # CFDREQ-49: the room the limit leaves is judged on the cells this mesh really built without its bands
-        total, base = total + (built - base), built
-    room = limit - base
-    fits = 0.0 < total <= limit
-    # the full rule over the limit: still another attempt when the room the limit leaves is at least ROOM_GAIN times
-    # what the thin parts were given (the aircraft of job b9e4082f: 1.64 M given, full rule 5.66 M, 5.32 M left)
-    gains = room > 0.0 and room >= ROOM_GAIN * max(given, 1.0)
-    if not short or not (fits or gains):
-        return None
-    use = total if fits else limit
-    share = "their full share" if fits else "all the room one job leaves them"
-    return {"kind": THIN_SHORT, "gate": "cad_fidelity", "rule": RULE_FULL, "engine": str(engine or ""),
-            "cells": int(given), "full_cells": int(rec.get("full_cells") or 0), "full_fits": bool(fits),
-            "total_cells": int(use), "cell_limit": int(limit), "thinnest_mm": rec.get("thinnest_mm"),
-            "words": (f"the mesh does not follow the thin parts of your CAD, and their finer cells were held back: "
-                      f"the next attempt gives them {share} (about {use / 1e6:.3g} M cells in all, within "
-                      f"the {limit / 1e6:.3g} M one job builds)")}
-
-
-def full_rule_asked(workspace, engine: str) -> bool:
-    """CFDREQ-46: whether this attempt plans the thin parts at their FULL rule - the attempt before it (attempt_<n-1>,
-    beside it) was made on the same engine, its wall missed the thin parts and their plan was held back."""
-    import re as _re
-    ws = Path(workspace)
-    m = _re.fullmatch(r"attempt_(\d+)", ws.name)
-    if m is None or int(m.group(1)) < 2:
-        return False
-    prev = ws.parent / f"attempt_{int(m.group(1)) - 1}"
-    rec = _json(prev / FILE)
-    if not rec or str(rec.get("engine") or "") != str(engine):
-        return False
-    return retry_caveat(prev, None, engine=engine) is not None
-
-
-def built_base(workspace) -> float | None:
-    """CFDREQ-49: the cells an attempt's mesh really holds without its thin bands - its mesh's cells (the owner
-    file's note; cfMesh's estimate errs high) less the band cells its plan priced (FILE). None without both."""
-    from meshpipeline.engines import cfd_cell_measures as CM
-    rec = _json(Path(workspace) / FILE)
-    got = CM.counts(workspace)
-    if not rec or not got or not got.get("cells"):
-        return None
-    return max(0.0, float(got["cells"]) - float(rec.get("cells") or 0.0)) + missing_layer_cells(workspace, rec)
-
-
-def _wall_faces(workspace) -> int:
-    """The wall patches' faces of an attempt's mesh (its boundary file), 0 unread."""
-    import re as _re
-    try:
-        text = (Path(workspace) / "constant" / "polyMesh" / "boundary").read_text(errors="replace")
-    except OSError:
-        return 0
-    n = 0
-    for body in _re.findall(r"\{([^{}]*)\}", text):
-        if _re.search(r"\btype\s+wall\s*;", body):
-            m = _re.search(r"\bnFaces\s+(\d+)\s*;", body)
-            n += int(m.group(1)) if m else 0
-    return n
-
-
-def missing_layer_cells(workspace, rec: dict | None = None) -> float:
-    """CFDREQ-49 amended: the layer cells an attempt's stack did not build - its plan's layer count on the wall faces
-    the layers missed (the wall's faces times the uncovered share, from the attempt's measured layer coverage). The
-    next attempt's stack is planned to stand (CFDREQ-48), so its base must hold them: the aircraft of 30 Nov built
-    4.88 M with layers on 24.5% of the wall, 8.73 M at its full rule with layers on 10%, and 12.1 M once the stack
-    stood on 90% - over the 8 M limit. 0 when the count, the faces or the coverage cannot be read."""
-    rec = rec if rec is not None else _json(Path(workspace) / FILE)
-    n = int((rec or {}).get("n_layers") or 0)
-    faces = _wall_faces(workspace)
-    q = (_json(Path(workspace) / "mesh_manifest.json").get("quality") or {})
-    cover = q.get("layer_coverage_pct") if isinstance(q, dict) else None
-    if n <= 0 or faces <= 0 or not isinstance(cover, (int, float)) or isinstance(cover, bool):
-        return 0.0
-    return float(n) * float(faces) * max(0.0, 1.0 - float(cover) / 100.0)
-
-
-def retry_base(workspace, planned_base: float) -> float:
-    """CFDREQ-49: the base a full-rule attempt (full_rule_asked) is budgeted on - the larger of the plan's own estimate
-    and what the attempt before really built without its bands (the aircraft of 30 Nov: planned 1.26 M, built 3.3 M,
-    so the full rule's 6.26 M came to 8.73 M, over the 8 M limit)."""
-    import re as _re
-    ws = Path(workspace)
-    m = _re.fullmatch(r"attempt_(\d+)", ws.name)
-    got = built_base(ws.parent / f"attempt_{int(m.group(1)) - 1}") if m is not None and int(m.group(1)) >= 2 else None
-    return max(float(planned_base or 0.0), float(got or 0.0))
-
-
 def full_budget(base_cells: float, job_cells: float) -> float:
-    """CFDREQ-46: the thin parts' budget at their full rule - all the one-job limit leaves over the plan without them
+    """RUN-18: the thin parts' budget at their full rule - all the one-job limit leaves over the plan without them
     (no share of the plan, no half of the limit, not the pass's own budget)."""
     return max(0.0, float(job_cells) - max(0.0, float(base_cells)))
 
@@ -500,11 +421,27 @@ def smoothed_reading(T: np.ndarray, t: np.ndarray, area: np.ndarray, radius: flo
     return np.where(spread <= SMOOTH_SPREAD, med, t)
 
 
+def _sized(T: np.ndarray, surfaces, wall_cell: float) -> np.ndarray:
+    """The triangles of the wall T that lie on one of `surfaces` (STL files): faces with a size of their own."""
+    from meshpipeline.cad.stl_io import read_stl_triangles
+    from meshpipeline.engines.thin_need import surface
+    on = np.zeros(len(T), dtype=bool)
+    if surfaces:
+        import pyvista as pv
+        middle = pv.PolyData(T.mean(axis=1))
+        for s in surfaces:
+            d = middle.compute_implicit_distance(surface(np.asarray(read_stl_triangles(Path(s)), dtype=float))).point_data["implicit_distance"]
+            on |= np.abs(np.asarray(d)) < ON_THE_FACE * wall_cell
+    return on
+
+
 def plan(tris, *, wall_cell: float, budget_cells: float, n_layers: int = 0, key=None,
-         cost_scale: float = 1.0) -> ThinPlan | None:
+         cost_scale: float = 1.0, asked: bool = False, sized: tuple = ()) -> ThinPlan | None:
     """The thin regions of the wall `tris` (metres) for a wall meshed at `wall_cell`, held to `budget_cells`
     (the cells left under the one-job limit). None when no part of the wall is thinner than CELLS_ACROSS wall
-    cells, or the probe could not run: the plan is then exactly what it was."""
+    cells, or the probe could not run: the plan is then exactly what it was. `asked`: the size was the user's or
+    Opus's, so it stands wherever it does not lose the part (engines/thin_need); `sized`: the surfaces (STL files) of the
+    faces given a size of their own, which stands whatever it loses."""
     try:
         wall_cell = float(wall_cell)
     except (TypeError, ValueError):
@@ -514,10 +451,16 @@ def plan(tris, *, wall_cell: float, budget_cells: float, n_layers: int = 0, key=
     T = np.asarray(tris, dtype=float)
     if T.ndim != 3 or len(T) < 4:
         return None
-    probe = _probe(T, key)
-    if probe is None:
-        return None
-    t, sharp = probe
+    if asked:
+        from meshpipeline.engines.thin_need import levels, parts, read_through
+        bodies, t, sharp = parts(T), np.full(len(T), np.inf), np.zeros(len(T), dtype=bool)
+        for body, _own in bodies:
+            t[body] = read_through(T[body], CELLS_ACROSS * wall_cell)
+    else:
+        probe = _probe(T, key)
+        if probe is None:
+            return None
+        t, sharp = probe
     area = 0.5 * np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
     # CFDREQ-tmp21: the levels are set on the smoothed reading; the thickness the plan reports (and the CAD check
     # reads, VER-22) stays each face's own
@@ -526,6 +469,25 @@ def plan(tris, *, wall_cell: float, budget_cells: float, n_layers: int = 0, key=
     # facets are wide, so it cannot be left out. A knife edge is held by the region's percentile instead - its
     # zero reading lies under it - and by the level cap
     thin = np.isfinite(ts) & (ts < CELLS_ACROSS * wall_cell)
+    width, gap = t, np.zeros(len(T), dtype=bool)
+    if asked:
+        stands = _sized(T, sized, wall_cell)
+        ts[stands] = np.inf
+        theirs = np.zeros(len(T), dtype=int)
+        for body, _own in bodies:
+            theirs[body] = levels(T[body], ts[body], wall_cell, across=CELLS_ACROSS, most=MAX_LEVEL_BUMP)
+        # a groove or a hole of a body is its shape too: the same is asked of the air, body by body
+        width = t.copy()
+        for body in (b for b, own in bodies if own):
+            air = T[body][:, ::-1]
+            wide = read_through(air, CELLS_ACROSS * wall_cell)
+            over = smoothed_reading(air, wide, area[body], SMOOTH_CELLS * wall_cell)
+            over[stands[body]] = np.inf
+            need_air = levels(air, over, wall_cell, across=CELLS_ACROSS, most=MAX_LEVEL_BUMP)
+            more = need_air > theirs[body]
+            theirs[body[more]], width[body[more]], gap[body[more]] = need_air[more], wide[more], True
+            ts[body[more]] = over[more]
+        thin = theirs > 0
     if not bool(thin.any()):
         return None
     from meshpipeline.cad.thin_features import _cluster_boxes
@@ -543,11 +505,13 @@ def plan(tris, *, wall_cell: float, budget_cells: float, n_layers: int = 0, key=
     with np.errstate(divide="ignore", invalid="ignore"):
         lv = np.ceil(np.log2(np.maximum(wall_cell * CELLS_ACROSS / np.where(ts > 0.0, ts, 1e-300), 1.0)) - 1e-9)
     face_need = np.clip(np.nan_to_num(lv, nan=MAX_LEVEL_BUMP, posinf=MAX_LEVEL_BUMP), 1, MAX_LEVEL_BUMP).astype(int)
+    if asked:
+        face_need = theirs
     regions: list[Region] = []
     for g in groups:
         for need in sorted(set(face_need[idx_thin[g]].tolist())):
             ids = idx_thin[g][face_need[idx_thin[g]] == need]
-            tt, aa = np.where(np.isfinite(t[ids]), t[ids], ts[ids]), area[ids]
+            tt, aa = np.where(np.isfinite(width[ids]), width[ids], ts[ids]), area[ids]
             o = np.argsort(tt)
             cum = np.cumsum(aa[o])
             tk = float(tt[o][min(int(np.searchsorted(cum, REGION_PERCENTILE / 100.0 * cum[-1])), len(o) - 1)])
@@ -564,7 +528,7 @@ def plan(tris, *, wall_cell: float, budget_cells: float, n_layers: int = 0, key=
         return None
     p = ThinPlan(wall_cell=wall_cell, regions=regions, budget=max(0.0, float(budget_cells)),
                  n_layers=int(n_layers), knife_triangles=int((thin & sharp).sum()), tris=T,
-                 thick=np.where(np.isfinite(t), t, np.inf), area=area)
+                 thick=np.where(np.isfinite(t), t, np.inf), area=area, asked=asked, width=width, gap=gap)
     _hold(p)
     from meshpipeline.engines.gates import rss_words
     logger.info("thin regions (%s): %d region(s), thinnest 5%% %.4g m at %.3g cells across, levels %s, about %d "
@@ -616,28 +580,33 @@ def cfmesh_surfaces(p: ThinPlan, *, max_cell: float, tri_dir, rel_dir: str = "co
 
 
 def for_stl(path, *, wall_cell: float, budget_cells: float, n_layers: int = 0,
-            cost_scale: float = 1.0) -> ThinPlan | None:
-    """plan() on a staged STL (degenerate facets dropped, as the probe's other readers stage it). Never raises."""
+            cost_scale: float = 1.0, asked: bool = False, sized: tuple = (), said: list[str] | None = None) -> ThinPlan | None:
+    """plan() on a staged STL (degenerate facets dropped, as the probe's other readers stage it). Never raises: a part that
+    could not be measured has no plan, and `said` tells the build so."""
     try:
         from meshpipeline.cad.thin_features import staged_triangles
         return plan(staged_triangles(path), wall_cell=wall_cell, budget_cells=budget_cells, n_layers=n_layers,
-                    key=_key(path), cost_scale=cost_scale)
-    except Exception:  # noqa: BLE001 - a measurement is an improvement, never a failure
+                    key=_key(path), cost_scale=cost_scale, asked=asked, sized=sized)
+    except Exception as exc:  # noqa: BLE001 - told; the mesh is made with the wall's own cells
         logger.warning("thin regions: not planned", exc_info=True)
+        if said is not None:
+            said.append(f"how thin the part is could not be measured ({type(exc).__name__}: {exc})"[:300]
+                        + ", so no finer cells are planned at thin places")
         return None
 
 
 def typed_words(ask, wall_cell: float, path) -> str:
     """A size the user typed wins: when it leaves thin parts with under CELLS_ACROSS cells across, said once."""
-    p = for_stl(path, wall_cell=wall_cell, budget_cells=float("inf"))
+    said: list[str] = []
+    p = for_stl(path, wall_cell=wall_cell, budget_cells=float("inf"), said=said)
     r = p.thinnest() if p is not None else None
     if r is None:
-        return ""
+        return " ".join(said)
     return (f"with the cell sizes you gave, the thin parts of your model (down to about {r.thickness_m * 1e3:.3g} mm "
             f"thick) get {across_words(r.thickness_m / wall_cell)}; give a smaller size there if you want "
             "them followed more closely")
 
 
-__all__ = ["RULE_READING", "THIN5_SHARE", "thin5_reading", "across_words", "RULE_FULL", "THIN_SHORT", "CFMESH_BAND_SCALE", "full_budget",
-           "full_rule_asked", "full_rule_short", "retry_caveat", "BAND_CELLS", "CELLS_ACROSS", "FILE", "RULE_EDGES", "RULE_REGIONS", "Region", "SURFACE_PREFIX",
-           "ROOM_GAIN", "ThinPlan", "cfmesh_surfaces", "for_stl", "plan", "sizes_typed", "snappy_regions", "typed_words"]
+__all__ = ["RULE_READING", "THIN5_SHARE", "thin5_reading", "across_words", "CFMESH_BAND_SCALE", "full_budget",
+           "BAND_CELLS", "CELLS_ACROSS", "FILE", "RULE_EDGES", "RULE_REGIONS", "Region", "SURFACE_PREFIX",
+           "ThinPlan", "cfmesh_surfaces", "for_stl", "plan", "sizes_typed", "snappy_regions", "typed_words"]

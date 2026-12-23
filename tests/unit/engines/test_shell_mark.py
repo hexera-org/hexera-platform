@@ -1,12 +1,19 @@
 # Responsibility: Prove a mark on a finished shell changes the mesh at the mark, the way asked, and nowhere else (docs/RULES.md VER-shmark1..4): asks sized from what stood there, the finished plan kept, the change made on the finished mesh, and the facts counted.
-import json
+
+import os
+import signal
+import subprocess
+import sys
+import time
 
 import numpy as np
+import pytest
 from tests.unit.engines.test_shell_region_tools import _plate, _round_hole_plate
 
 from meshpipeline.engines import shell_mark as SM
 from meshpipeline.engines import shell_places as SP
 from meshpipeline.engines.gmsh import shell_region_tools as RT
+from meshpipeline.sandbox import liveness
 
 
 def _mark(kind, ordinal=1, centre=(6.0, 6.0, 0.0), r_mm=3.0, **ask):
@@ -55,50 +62,13 @@ def test_a_place_asked_finer_never_takes_its_holes_coarser():
     assert sa._place_ask(places, {}) == ""
 
 
-# VER-shmark2: the finished run's plan kept
-
-def test_a_change_keeps_each_mid_face_at_the_size_it_was_built():
-    applied = {"faces": [{"mid": "Mid_1", "size_mm": 15.4, "curve_mm": 1.27}, {"mid": "Mid_2", "size_mm": 9.0}]}
-    kept = SM.plan_rows(applied)
-    rows = [{"size_mm": 7.0, "curve_mm": 0.9}, {"size_mm": 8.0, "curve_mm": 1.0}, {"size_mm": 5.0}]
-    assert SM.keep_rows(rows, ["Mid_1", "Mid_2", "Mid_3"], kept) == 2
-    assert rows[0] == {"size_mm": 15.4, "curve_mm": 1.27}
-    assert rows[1] == {"size_mm": 9.0}
-    assert rows[2] == {"size_mm": 5.0}                                 # a face the finished run had not
-
-
-def test_a_spot_entry_measured_on_the_finished_mesh():
-    mesh = _plate(12, 12, tri_block=((0, 0), (0, 0)))
-    req = {"places": {"entries": [{"ask": "refine", "spot_m": [0.006, 0.006, 0.0, 0.002]}, {"ask": "size"}]}}
-    got = SM.with_measured(req, mesh)
-    assert abs(got["places"]["entries"][0]["at_mark_mm"] - 1.0) < 0.05
-    assert "at_mark_mm" not in got["places"]["entries"][1]
-    assert "at_mark_mm" not in req["places"]["entries"][0]             # the requirements read are not changed
-
-
 # VER-shmark3: which changes go the local route
 
-def test_only_mark_asks_go_the_local_route_and_every_other_says_why():
+def test_a_change_a_finished_sheet_cannot_take_at_a_place_says_why():
     one = {"marks": [_mark("finer")], "other_notes": 0}
-    assert SM.local_reasons(one) == ""
-    assert "whole part" in SM.local_reasons({**one, "other_notes": 1})
-    assert "several bodies" in SM.local_reasons(one, parts=2)
-    assert "could not be read" in SM.local_reasons(one, parent=False)
-    assert "only a new mesh" in SM.local_reasons({"marks": [_mark("layers")], "other_notes": 0})
-    assert SM.local_reasons({"marks": [], "other_notes": 0})
-
-
-def test_the_marks_are_kept_for_the_shell_run_and_counted_one_per_mark_or_note(tmp_path):
-    notes = [{"text": "finer here", "change_of": "J1",
-              "mark": {"ordinal": 1, "center_m": [0, 0, 0], "radius_m": 0.004, "ask": {"kind": "finer"}}},
-             {"text": "coarser here", "change_of": "J1",
-              "mark": {"ordinal": 2, "center_m": [0.1, 0, 0], "radius_m": 0.004, "ask": {"kind": "coarser"}}},
-             {"text": "the first run's note"}]
-    got = SM.write_marks(tmp_path, notes)
-    assert got["job"] == "J1" and len(got["marks"]) == 2 and got["other_notes"] == 0
-    assert SM.marks_in(tmp_path) == json.loads((tmp_path / SM.MARKS_FILE).read_text())
-    assert SM.asked_count(got) == 2
-    assert SM.write_marks(tmp_path, [{"text": "no change"}]) is None and not (tmp_path / SM.MARKS_FILE).exists()
+    assert SM.not_there(one) == ""
+    assert "could not be read" in SM.not_there(one, parent=False)
+    assert "a size or better shapes" in SM.not_there({"marks": [_mark("layers")], "other_notes": 0})
 
 
 def test_the_graded_size_is_the_edge_spacing_at_the_edge_and_the_target_inside():
@@ -127,29 +97,16 @@ def test_a_spot_asked_coarser_is_redone_on_the_finished_mesh_with_the_rest_froze
     mesh = RT._consistent(mesh)
     change = {"marks": [_mark("coarser", centre=(8.0, 8.0, 0.0), r_mm=3.0)], "other_notes": 0}
     new, info = SM.local(mesh, None, change, None)
-    if info["route"] != "local":
-        # (a change that would leave a clean grid with triangles or knots is not kept: the rebuild, said)
-        assert "triangles or knots" in info["detail"], info
+    if info["marks"][0].get("kept"):
+        # (a change that would leave a clean grid with triangles or knots is not kept, said)
+        assert "triangles or knots" in info["marks"][0]["why"], info
         return
     assert not SM.flaws_rise(mesh, info["region"], new, RT.changed_elements(mesh, new)[0], info["marks"][0]["laid"])
-    fx = SM.facts(mesh, new, change, route="local", region=info["region"])
+    fx = SM.facts(mesh, new, change, region=info["region"])
     before, after = fx["marks"][0]["size_mm"]
     assert after > 1.3 * before
     assert fx["changed_outside"] == 0 and fx["rest_kept"]
     assert fx["asked"] == 1
-
-
-def test_a_rebuild_is_never_said_to_keep_the_rest_and_rows_get_the_measured_sizes():
-    a = _plate(8, 8, tri_block=((0, 0), (0, 0)))
-    b = _plate(8, 8, tri_block=((2, 4), (2, 4)))
-    change = {"marks": [_mark("finer", centre=(3.0, 3.0, 0.0), r_mm=1.5)], "other_notes": 0}
-    fx = SM.facts(a, b, change, route="rebuild", why="a note speaks of the whole part")
-    assert fx["rest_kept"] is False and fx["route"] == "rebuild"
-    rows = SM.rows_with_facts([{"ordinal": 1, "kind": "finer", "status": "partly"},
-                               {"ordinal": 1, "kind": "finer", "status": "partly"}], fx)
-    assert len(rows) == 1
-    assert rows[0]["measured"][0]["what"] == "element size at the mark"
-    assert rows[0]["facts"]["rest_kept"] is False
 
 
 def test_a_hole_asked_finer_is_laid_in_rings_and_rows_with_no_more_triangles():
@@ -179,20 +136,44 @@ def test_better_quality_lays_a_triangle_patch_in_rows_and_says_how():
     mesh = RT._consistent(_plate(12, 10, tri_block=((4, 8), (3, 7))))
     change = {"marks": [_mark("quality", centre=(6.0, 5.0, 0.0), r_mm=1.5)], "other_notes": 0}
     new, info = SM.local(mesh, None, change, None)
-    assert info["route"] == "local", info
+    assert not info["marks"][0].get("kept"), info
     m = info["marks"][0]
     assert m["how"] == "rows" and m["laid"] in SM.LAID_IN_ROWS
     assert len(new.trias) < len(mesh.trias)
+    # what is told of it is what the two meshes measure there
+    from meshpipeline.engineer.routes.sheet_fea import told_there
+    s = m["shape"]
+    assert s["flaws"][1] < s["flaws"][0] and s["worst_deg"][0] == round(max(SM._off_ideal(mesh, range(mesh.n_elements))), 1)
+    done, said = told_there(m)
+    assert done and f"round them there {s['flaws'][0]} -> {s['flaws'][1]}; worst corner angle there {s['worst_deg'][0]:.1f} -> " in said
+
+
+@pytest.mark.parametrize(("off", "better"), [(0.0, False), (0.0005, False), (0.02, True), (0.3, True)])
+def test_shapes_are_told_as_better_only_where_they_measure_better(off, better):
+    # (22 Dec: clean rows evened out by a hair were told as "better shapes there", done: 1.9 degrees off before and after)
+    mesh = RT._consistent(_plate(12, 10, tri_block=((0, 0), (0, 0))))
+    at = int(np.argmin(np.linalg.norm(mesh.xyz - [6.0, 5.0, 0.0], axis=1)))
+    mesh.xyz[at] += [off, 0.0, 0.0]
+    new, info = SM.local(mesh, None, {"marks": [_mark("quality", centre=(6.0, 5.0, 0.0), r_mm=1.5)], "other_notes": 0}, None)
+    from meshpipeline.engineer.routes.sheet_fea import told_there
+    m = info["marks"][0]
+    done, said = told_there(m)
+    assert done is better, said
+    if better:
+        (w0, w1), (a0, a1) = m["shape"]["worst_deg"], m["shape"]["mean_deg"]
+        assert w1 < w0 and f"worst corner angle there {w0:.1f} -> {w1:.1f} degrees" in said and f"{a0:.1f} -> {a1:.1f} on average" in said
+    else:
+        assert np.array_equal(new.xyz, mesh.xyz) and "were as good already" in said and "worst corner angle" in said
 
 
 def test_a_spot_asked_finer_on_a_panel_is_a_grid_with_2_to_1_rows_and_no_triangles():
     mesh = RT._consistent(_plate(24, 24, tri_block=((0, 0), (0, 0))))
     change = {"marks": [_mark("finer", centre=(12.0, 12.0, 0.0), r_mm=1.0)], "other_notes": 0}
     new, info = SM.local(mesh, None, change, None)
-    assert info["route"] == "local", info
+    assert not info["marks"][0].get("kept"), info
     assert info["marks"][0]["laid"] == "grid", info["marks"][0]
     assert len(new.trias) == 0
-    fx = SM.facts(mesh, new, change, route="local", region=info["region"])
+    fx = SM.facts(mesh, new, change, region=info["region"])
     before, after = fx["marks"][0]["size_mm"]
     assert after < 0.8 * before and fx["changed_outside"] == 0
 
@@ -222,39 +203,6 @@ def test_a_spot_size_field_at_negative_coordinates_is_read_by_gmsh():
 
 # VER-shmark6: told as far as it got, never "done" for no change, rows never skewed or one way only
 
-def test_a_mark_that_got_less_far_than_asked_is_told_partly_with_how_far():
-    fx = {"route": "local", "changed_outside": 0, "elements": [10, 9], "rest_kept": True,
-          "marks": [{"ordinal": 1, "kind": "coarser", "size_mm": [1.0, 1.5]}],
-          "marks_done": [{"ordinal": 1, "kind": "coarser", "size_mm": 2.0, "asked_mm": 2.0, "measured_mm": 1.0}]}
-    row = SM.rows_with_facts([{"ordinal": 1, "kind": "coarser", "status": "done"}], fx)[0]
-    assert row["status"] == "partly"
-    assert "about 1.5 times coarser" in row["said"] and "too small" in row["said"]
-    # (got there: done, nothing added)
-    fx["marks"][0]["size_mm"] = [1.0, 1.9]
-    assert SM.rows_with_facts([{"ordinal": 1, "kind": "coarser", "status": "done"}], fx)[0]["status"] == "done"
-    # (held back by the surface's curve: said so)
-    assert "curves" in SM.short_words("coarser", 1.0, 1.3, 2.0, curve=True)
-    # (a hole's ask read from its rim spacing, not the size measured round the mark)
-    assert SM.short_words("finer", 1.64, 0.78, 0.62, base=1.24) == ""
-
-
-def test_better_quality_that_changed_nothing_is_never_told_done():
-    words = SM.quality_kept_words(3, 1, True)
-    assert words.startswith("Nothing was changed") and "3 triangles" in words and "wider marked area" in words
-    # a plain fact on the kept route, never an ask to type (re-audit 8 fea D16)
-    assert "asking" not in words and "try " not in words
-    fx = {"route": "local", "changed_outside": 0, "elements": [10, 10], "rest_kept": True,
-          "marks": [{"ordinal": 1, "kind": "quality", "size_mm": [1.0, 1.0]}],
-          "marks_done": [{"ordinal": 1, "kind": "quality", "how": "kept", "unchanged": True, "note": words}]}
-    row = SM.rows_with_facts([{"ordinal": 1, "kind": "quality", "status": "done"}], fx)[0]
-    assert row["status"] == "not_done" and row["said"] == words
-    # (only smoothed: partly, said so)
-    fx["marks_done"] = [{"ordinal": 1, "kind": "quality", "how": "evened out", "badness": [21.4, 18.2]}]
-    row = SM.rows_with_facts([{"ordinal": 1, "kind": "quality", "status": "done"}], fx)[0]
-    assert row["status"] == "partly" and row["said"].startswith("Only smoothed") and "21 -> 18" in row["said"]
-    assert "asking" not in row["said"] and "is what could change more" in row["said"]
-
-
 def test_rows_more_skewed_than_the_mesh_allows_are_not_kept():
     import dataclasses
     mesh = RT._consistent(_plate(8, 8, tri_block=((0, 0), (0, 0))))
@@ -278,11 +226,126 @@ def test_a_spot_asked_finer_changes_both_ways_and_coarser_grows_its_block():
     mesh = RT._consistent(_plate(24, 24, tri_block=((0, 0), (0, 0))))
     change = {"marks": [_mark("finer", centre=(12.0, 12.0, 0.0), r_mm=1.0)], "other_notes": 0}
     new, info = SM.local(mesh, None, change, None)
-    assert info["route"] == "local", info
+    assert not info["marks"][0].get("kept"), info
     assert "a 12 x 12 grid" in info["marks"][0]["note"], info["marks"][0]["note"]
     change = {"marks": [_mark("coarser", centre=(12.0, 12.0, 0.0), r_mm=3.0)], "other_notes": 0}
     new, info = SM.local(mesh, None, change, None)
-    assert info["route"] == "local", info
-    fx = SM.facts(mesh, new, change, route="local", region=info["region"])
+    assert not info["marks"][0].get("kept"), info
+    fx = SM.facts(mesh, new, change, region=info["region"])
     before, after = fx["marks"][0]["size_mm"]
     assert after > 1.6 * before
+
+
+def test_the_size_said_is_the_places_own_not_the_rows_round_it():
+    mesh = _plate(12, 12)
+    here = SM._edge_mean(mesh.xyz, SM._conn(mesh), range(mesh.n_elements))
+    C = SM.centres(mesh)
+    place = SM._ball(mesh, C, C[mesh.n_elements // 2 + 6], 1.6 * here)
+    for by in (2, 3):
+        got, info = SM._cut_there(mesh, None, {}, here / by, "typed", here, "", area=place)
+        assert info["ok"], info
+        assert abs(info["there_mm"][1] - here / by) < 0.02 * here
+        new = RT.changed_elements(mesh, got)[0]
+        assert SM._edge_mean(got.xyz, SM._conn(got), new) > 1.05 * here / by      # (with the rows round it: not what stands there)
+
+
+@pytest.mark.parametrize("cut", ["fits", "refused"])
+def test_a_size_that_the_new_elements_do_not_have_is_cut_in_place_or_told_as_not_as_asked(monkeypatch, cut):
+    """With its neighbours fixed Gmsh laid 5.09 mm where 2.5 mm was asked, on one processor and not on another, and it read "done"
+    (22 Dec). Here every new laying comes out as coarse as the old elements, whatever the processor."""
+    from meshpipeline.engineer.routes import sheet_fea as SF
+    mesh, real = _plate(), SM._apply
+    was = SM.size_at(mesh, (6.0, 6.0, 0.0), 3.0)
+    ran = []
+
+    def coarse(m, cad, name, args):
+        ran.append(name)
+        if name == "remesh_sized":
+            args = {**args, "size_mm": 0.95 * was}
+        elif name == "split_in_place" and cut == "refused":
+            return RT.ToolResult(False, m, note="no")
+        return real(m, cad, name, args)
+    monkeypatch.setattr(SM, "_apply", coarse)
+    monkeypatch.setattr(SM, "worse_why", lambda *_a, **_k: "")
+    mark = {**_mark("size", size_mm=0.45 * was, typed=True), "box_mm": [2.0, 2.0, -1.0, 10.0, 10.0, 1.0]}
+    new, info = SM.local(mesh, None, {"marks": [mark], "other_notes": 0}, None)
+    (m,) = info["marks"]
+    held = np.flatnonzero(SM._held(SM.centres(new), mark["box_mm"])).tolist()
+    now = SM._edge_mean(new.xyz, SM._conn(new), held)
+    assert ran[0] == "remesh_sized" and "split_in_place" in ran and m["there_mm"][1] == pytest.approx(now)
+    done, said = SF.told_there(m)
+    if cut == "fits":
+        assert m["laid"] == "split" and done is m["as_asked"] and now < 0.7 * was, (m["there_mm"], said)
+    else:
+        assert m["laid"] != "split" and not done and SF.off_the_size(m) and said.startswith("not as asked: about "), said
+        assert f"{was:.3g} mm -> {now:.3g} mm there ({0.45 * was:.3g} mm asked)" in said, said
+
+
+def _two_places() -> dict:
+    return {"marks": [{**_mark("size", 1, (1.5, 3.0, 0.0), size_mm=0.6, typed=True), "box_mm": [0.0, 0.0, -1.0, 3.0, 6.0, 1.0]},
+                      {**_mark("size", 2, (8.5, 3.0, 0.0), size_mm=0.6, typed=True), "box_mm": [7.0, 0.0, -1.0, 10.0, 6.0, 1.0]}], "other_notes": 0}
+
+
+def _first_place_only(monkeypatch, does) -> list[str]:
+    """`does()` before every tool that works at x < 5 mm, in the tool's own process; the names of the tools started."""
+    real, start, ran = RT.apply_tool, RT.apply_apart, []
+
+    def tool(mesh, cad, name, args):
+        C = SM.centres(mesh)
+        at = args.get("centre_mm") or C[[int(e) for e in args.get("region") or args.get("area")]].mean(axis=0)
+        if at[0] < 5.0:
+            does()
+        return real(mesh, cad, name, args)
+    monkeypatch.setattr(RT, "apply_tool", tool)
+    monkeypatch.setattr(RT, "apply_apart", lambda m, cad, name, args: (ran.append(name), start(m, cad, name, args))[1])
+    return ran
+
+
+def _dies() -> None:
+    os.kill(os.getpid(), signal.SIGSEGV)
+
+
+def _sleeps() -> None:
+    time.sleep(600.0)
+
+
+@pytest.mark.parametrize("does, says", [(_dies, "ended by signal 11 (SIGSEGV)"), (_sleeps, "stood still for 2 s")])
+def test_a_tool_that_crashes_or_stands_still_ends_its_place_and_says_how(monkeypatch, does, says):
+    """One place is left as it was with how its tool ended, nothing else tried there in its stead; the other place is made."""
+    monkeypatch.setattr(liveness, "STILL_S", 2.0)
+    mesh = _plate()
+    ran = _first_place_only(monkeypatch, does)
+    new, info = SM.local(mesh, None, _two_places(), None)
+    one, two = info["marks"]
+    assert one["kept"] and says in one["why"] and "remesh_sized" in one["why"] and "ToolStopped" not in one["why"]
+    assert not two.get("kept") and two["there_mm"][1] < two["there_mm"][0]
+    first = np.flatnonzero(SM._held(SM.centres(mesh), [0.0, 0.0, -1.0, 3.0, 6.0, 1.0])).tolist()
+    assert not set(first) & set(RT.changed_elements(mesh, new)[1]) and ran[:2] == ["remesh_sized", "remesh_sized"]
+
+
+def test_a_tool_that_works_past_the_silence_is_not_stopped(monkeypatch):
+    """It has no clock: busy for three times as long as a silent one is given, in a process it started itself."""
+    monkeypatch.setattr(liveness, "STILL_S", 1.0)
+
+    def works() -> None:
+        subprocess.run([sys.executable, "-c", "import time\nt = time.time()\nwhile time.time() - t < 3.0: pass"], check=True)
+    _first_place_only(monkeypatch, works)
+    _new, info = SM.local(_plate(), None, _two_places(), None)
+    assert not any(m.get("kept") for m in info["marks"])
+
+
+def test_a_crash_while_the_nearer_way_is_tried_leaves_what_was_laid(monkeypatch):
+    mesh = _plate()
+    was = SM.size_at(mesh, (6.0, 6.0, 0.0), 3.0)
+    real = SM._apply
+
+    def coarse(m, cad, name, args):
+        if name == "split_in_place":
+            raise RT.ToolStopped("the tool split_in_place ended by signal 11 (SIGSEGV)")
+        return real(m, cad, name, {**args, "size_mm": 0.8 * was})
+    monkeypatch.setattr(SM, "_apply", coarse)
+    monkeypatch.setattr(SM, "worse_why", lambda *_a, **_k: "")
+    mark = {**_mark("size", size_mm=0.45 * was, typed=True), "box_mm": [2.0, 2.0, -1.0, 10.0, 10.0, 1.0]}
+    new, info = SM.local(mesh, None, {"marks": [mark], "other_notes": 0}, None)
+    (m,) = info["marks"]
+    assert not m.get("kept") and m["as_asked"] is False and "SIGSEGV" in m["note"] and RT.changed_elements(mesh, new)[0]

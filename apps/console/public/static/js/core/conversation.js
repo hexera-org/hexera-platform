@@ -19,7 +19,8 @@ export function readable(m) {
 export function carried(m) {
   if (!m || m.role !== "user") return null;
   const attachments = Array.isArray(m.attachments) ? m.attachments : [];
-  const faces = Array.isArray(m.faces) ? m.faces : [];
+  // (`places`: what they clicked that is on no face, kept beside the faces)
+  const faces = [m.faces, m.places].flatMap((x) => (Array.isArray(x) ? x : []));
   return attachments.length || faces.length ? { attachments, faces } : null;
 }
 

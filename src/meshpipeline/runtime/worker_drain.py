@@ -59,10 +59,15 @@ def clear_drain(pid: int | None = None) -> None:
         logger.warning("could not clear a stale drain marker (%s)", exc)
 
 
+def drain_marks() -> tuple[str, ...]:
+    """The markers a pool process looks for: its main process's, and its own, when the job runs in the main
+    process (the solo pool)."""
+    return str(marker_path(os.getppid())), str(marker_path(os.getpid()))
+
+
 def drain_requested() -> bool:
-    """The probe a pool process installs: has its main process - or this process itself, when the
-    job runs in the main process (the solo pool) - begun shutting down?"""
-    return marker_path(os.getppid()).exists() or marker_path(os.getpid()).exists()
+    """The probe a pool process installs: has its worker begun shutting down?"""
+    return any(Path(mark).exists() for mark in drain_marks())
 
 
-__all__ = ["clear_drain", "drain_requested", "marker_path", "request_drain"]
+__all__ = ["clear_drain", "drain_marks", "drain_requested", "marker_path", "request_drain"]

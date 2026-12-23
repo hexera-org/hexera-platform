@@ -351,14 +351,41 @@ _REST = re.compile(r"\b(?:the rest|everything else|all else|anything else|otherw
                    r"other (?:parts|bodies|plates))\b", re.I)
 
 
+def _any(*patterns: str) -> re.Pattern:
+    return re.compile("|".join(patterns), re.I)
+
+
+#: NOTE-spec7: the clauses of an ask, and what keeps part of a model solid in one
+_CLAUSES = re.compile(r"[.;,:\n()]|\s-\s|\b(?:and|but|while|with|whereas|then)\b", re.I)
+_KEEP_SOLID = _any(
+    r"\b(keep|keeps|kept|keeping|leave|leaves|left|leaving|stay|stays|stayed|staying|remain|remains|remaining|"
+    r"retain|retains|retained|retaining)\b",
+    r"\b(thick|thicker|thickest|chunky|bulky|massive|stocky)\b",
+    r"\b(the rest|everything else|all (the )?others?|all other|otherwise|elsewhere|anything else)\b",
+    r"\b(except|apart from|other than|excluding|save for)\b",
+    r"\b(can'?t|cannot|can not|could ?n[o']t|unable|impossible|not possible|too)\b")
+#: bodies or regions a solid word may be bound to (never the whole part: "solid mesh of the part" is the part)
+_BODY_NOUNS = _any(
+    r"\b(plates?|base|baseplate|bottom|top|lid|blocks?|brackets?|bolts?|screws?|fasteners?|nuts?|washers?|inserts?|"
+    r"bosses|boss|lugs?|hubs?|shafts?|pins?|frames?|fittings?|flanges?|ribs?|cores?|castings?|mounts?|housings?|"
+    r"regions?|areas?|sections?|features?|corners?|joints?|welds?|beams?|struts?|posts?|columns?|rails?|spacers?|"
+    r"standoffs?|brackets?|interfaces?|clamps?)\b")
+
+
+def _kept_solid_clause(clause: str) -> bool:
+    """Whether a clause's solid words keep something solid inside a shell ask (NOTE-spec7), never the whole part."""
+    if _KEEP_SOLID.search(clause):
+        return True
+    return bool(_BODY_NOUNS.search(clause)) and not _SHELL.search(clause)
+
+
 def _shell_with_kept_solid(head: str, faces, B: Bodies) -> tuple[list[str], list[str]] | None:
     """NOTE-spec7: a clause set that asks for a shell and keeps part of the model solid: (the bodies to shell, the
-    bodies named to keep solid) - every solid clause keeps something (application/purpose_map._kept_solid_clause) or
+    bodies named to keep solid) - every solid clause keeps something (_kept_solid_clause) or
     names a body with no shell word, and some clause asks for a shell alone. None otherwise (the words are read as
     before)."""
-    from meshpipeline.application import purpose_map as pm
 
-    clauses = [c for c in pm._CLAUSES.split(head) if c and c.strip()]
+    clauses = [c for c in _CLAUSES.split(head) if c and c.strip()]
     solid = [c for c in clauses if _SOLID.search(c)]
     shell = [c for c in clauses if _SHELL.search(c) and not _SOLID.search(c)]
     if not solid or not shell:
@@ -366,7 +393,7 @@ def _shell_with_kept_solid(head: str, faces, B: Bodies) -> tuple[list[str], list
     kept: list[str] = []
     for c in solid:
         named = B.named(c, faces)
-        if not (pm._kept_solid_clause(c) or (named and not _SHELL.search(c))):
+        if not (_kept_solid_clause(c) or (named and not _SHELL.search(c))):
             return None
         kept += [pid for pid in named if pid not in kept]
     asked = [pid for c in shell for pid in B.named(c, faces)]
@@ -413,14 +440,13 @@ def rules_read(words: Sequence[Mapping], facts: Mapping) -> dict:
     """The draft by fixed word rules (always made; the spec when no model answers). Each ask it finds is applied to
     the bodies its words name, later asks over earlier ones; each is told in `said`; an ask about a body it cannot find
     becomes the one question."""
-    from meshpipeline.application import purpose_map as pm
 
     spec = MS.empty()
     all_text = " ".join(str(w.get("text") or "") for w in words)
     B = Bodies(facts, all_text)
     # NOTE-spec7: whether some of the words ask for a shell - then "keep thick regions solid" said on its own names no
-    # body and turns none solid (the shell run keeps what is too thick); before, it made every body solid
-    shell_asked = any(pm.mesh_as_of(str(w.get("text") or "")).value == pm.MESH_SHELL for w in words)
+    # body and turns none solid (the shell run keeps what is too thick)
+    shell_asked = any(_SHELL.search(str(w.get("text") or "")) for w in words)
     neighbours = [list(p) for p in facts.get("neighbours") or [] if len(p) == 2]
     question = ""
     welds: dict[str, list[str]] = {}            # a weld's label ("W3") -> the parts its words name
@@ -517,7 +543,7 @@ def rules_read(words: Sequence[Mapping], facts: Mapping) -> dict:
                 ids = target or B.ids
                 _treat(spec, named_now,ids, "shell")
                 done.append(f"{_list(ids, spec, B)} as shells")
-            elif solid_w and not shell_w and not named_any and shell_asked and pm._kept_solid_clause(head):
+            elif solid_w and not shell_w and not named_any and shell_asked and _kept_solid_clause(head):
                 # NOTE-spec7: a keep-solid sentence beside a shell ask, naming no body: "the rest" / "everything
                 # else" is every body no ask set yet; "thick regions" is the shell run's to find (it keeps them solid)
                 rest = [pid for pid in B.ids if pid not in MS.treatments(spec)] if _REST.search(head) else []

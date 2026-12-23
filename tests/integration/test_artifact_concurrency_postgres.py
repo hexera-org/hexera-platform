@@ -270,7 +270,7 @@ async def test_api_lists_one_download_per_logical_artifact_and_hides_reconciliat
         assert exc.status_code == 404
 
 
-# A FILE BIGGER THAN 2 GiB IS STILL RECORDED (job 986ea907, 2026-11-02). The sizes are the ones
+# A FILE BIGGER THAN 2 GiB IS STILL RECORDED (2026-11-02). The sizes are the ones
 # that FEA assembly produced: a 4.5 GB bundle, a 6.2 GB Ansys deck. Against the old 32-bit columns
 # each row write was refused (value out of int32 range), the uploader deleted every multi-GB object
 # as an orphan, and the delivery failed with the mesh already built and reviewed.

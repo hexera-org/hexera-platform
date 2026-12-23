@@ -1,7 +1,7 @@
 # Responsibility: Sign one object-store request with an HMAC key in Google Cloud Storage's own V4 scheme
 # (GOOG4-HMAC-SHA256: x-goog-date, x-goog-content-sha256), so a request that carries an x-goog-* precondition never
-# also carries the x-amz-* headers an S3 signer adds - GCS refuses that mix with 400 ExcessHeaderValues (live run 3,
-# 15 Dec: every message sent during a run was "not kept"). The same code signs AWS4 (the S3 scheme) for its tests.
+# also carries the x-amz-* headers an S3 signer adds - GCS refuses that mix with 400 ExcessHeaderValues
+# (15 Dec: every message sent during a run was "not kept"). The same code signs AWS4 (the S3 scheme) for its tests.
 # Boundaries: pure signing over the given method, URL parts, headers and time; sending is the adapter's.
 from __future__ import annotations
 

@@ -88,7 +88,7 @@ def test_no_notes_rows_on_opus_run_even_with_a_notes_file_carried(tmp_path):
 
 
 def test_notes_the_reading_already_said_are_never_said_as_unchanged(tmp_path):
-    # dev-areen job 735f7acb (4 Dec): "Your notes were read as guidance; no step reported a change for them." sat right
+    # dev-areen job (4 Dec): "Your notes were read as guidance; no step reported a change for them." sat right
     # above "From your notes: global element size 4 mm." - the reading had said them, and the steps applied them
     from meshpipeline.engines import mesh_requirements as MR
     assert MD.NOTES_READING_FILE == MR.FILE

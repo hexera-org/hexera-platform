@@ -6,10 +6,9 @@ import json
 import subprocess
 import sys
 import time
-import types
 
 import pytest
-from tests.unit.engines.test_bodyfit_internal import _field, _internal_case, _ok
+from tests.unit.engines.test_bodyfit_internal import _field, _internal_case
 
 from meshpipeline.engines import progress_watch as PW
 from meshpipeline.engines import watched_step as WS
@@ -125,7 +124,7 @@ def test_a_wrap_stage_whose_program_keeps_writing_is_not_cut_past_the_wrap_windo
     assert done.returncode == 0 and t[0] - t0 > 2 * PW.STAGE_KINDS["wrap"].window_s
 
 
-# ---------------------------------------------------------------- the internal ladder
+# ---------------------------------------------------------------- a route inside a part
 
 
 def _stalled(route: str) -> WS.StepStopped:
@@ -136,37 +135,13 @@ def _stalled(route: str) -> WS.StepStopped:
     return WS.StepStopped([route], w.record(stopped="process group"))
 
 
-def test_a_stalled_route_gives_way_and_the_next_planned_route_runs(tmp_path, monkeypatch):
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": _stalled("iP"), "iP1": _ok(), "iA": _ok(),
-                                                               "iB": _ok()})
+def test_a_stalled_route_stops_the_build_with_the_watchs_words(tmp_path, monkeypatch):
+    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": _stalled("iP")})
     out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP", "iP1"] and out["rc"] == 0 and out["bodyfit"]["pick"]["route"] == "iP1"
-    ip = {r["route"]: r for r in out["bodyfit"]["routes"]}["iP"]
-    assert ip["stopped"] == "stall" and ip["watch"]["rule"] and "next planned route" in ip["words"]
-
-
-def test_every_route_stalled_steps_aside_with_each_said(tmp_path, monkeypatch):
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {k: _stalled(k) for k in ("iP", "iP1", "iA", "iB")})
-    out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP", "iP1", "iB", "iA"] and out["rc"] != 0
-    assert out["bodyfit"]["ladder"]["stepped_aside"]
-    assert all(r.get("stopped") == "stall" for r in out["bodyfit"]["routes"] if r["route"] in started)
-
-
-@pytest.mark.parametrize("offset", [0.0, 7.5e5])
-def test_the_ladder_is_the_same_whatever_time_has_passed(tmp_path, monkeypatch, offset):
-    import meshpipeline.engines.bodyfit.internal_run as IRm
-    real = time.monotonic
-    monkeypatch.setattr(IRm, "time", types.SimpleNamespace(monotonic=lambda: real() + offset, time=time.time,
-                                                           sleep=time.sleep))
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": {"why": "stack stopped"},
-                                                               "iP1": {"why": "stack stopped"}, "iA": _ok(),
-                                                               "iB": _ok(failed=2)}, estimated_cells=2_000_000)
-    out = IR.run(tmp_path, spec, bashrc="")
-    assert started == ["iP", "iP1", "iB", "iA"] and out["bodyfit"]["pick"]["route"] == "iA"
-    ladder = out["bodyfit"]["ladder"]
-    assert ladder["order"] == ["iP", "iP1", "iB", "iA"] and "stepped_aside" not in ladder
-    assert not {"budget_s", "marks", "iP_by_s"} & set(ladder)
+    rec = out["bodyfit"]
+    assert started == ["iP"] and out["rc"] != 0 and rec["spot"]["why"] == rec["no_mesh_why"]
+    (ip,) = rec["routes"]
+    assert ip["stopped"] == "stall" and ip["watch"]["rule"] and "next planned route" not in ip["words"]
 
 
 # ---------------------------------------------------------------- the plan's cells
@@ -196,16 +171,13 @@ def test_the_plans_cells_are_the_same_whatever_time_passed_before(tmp_path, monk
 
 def test_the_plan_holds_no_clock():
     from meshpipeline.engines.bodyfit import internal_plan as IP
-    from meshpipeline.engines.bodyfit import ladder_clock as LC
-    assert not hasattr(IP, "cells_for_time") and not hasattr(LC, "job_clock_s") and not hasattr(LC, "marks")
-    assert LC.internal_order(5) == ("iP", "iP1", "iB", "iA") and LC.internal_order(0) == ("iB",)
-    assert LC.RULE_WATCH == WS.RULE == "INT-tmp48"
+    assert not hasattr(IP, "cells_for_time") and WS.RULE == "INT-tmp48"
 
 
-# ---------------------------------------------------------------- a killed mesh check keeps the mesh
+# ------------------------------------------------ a mesh check that did not finish keeps the mesh, and never calls it sound
 
 
-def test_a_built_mesh_survives_a_killed_mesh_check(tmp_path, monkeypatch):
+def test_a_built_mesh_is_kept_and_not_sound_when_its_check_was_stopped(tmp_path, monkeypatch):
     from meshpipeline.engines.bodyfit import foam_exec as FE
 
     def stopped(*a, **kw):
@@ -214,6 +186,7 @@ def test_a_built_mesh_survives_a_killed_mesh_check(tmp_path, monkeypatch):
     (tmp_path / "constant" / "polyMesh").mkdir(parents=True)
     (tmp_path / "constant" / "polyMesh" / "owner").write_text("cells")
     got = FE.check_mesh(tmp_path, bashrc="")
-    assert got["check_unmeasured"] and got["mesh_ok"] is False and not got["fatal"]
+    assert got["check_unmeasured"] and got["mesh_ok"] is False
+    assert got["fatal"] == [got["check_words"]] and got["check_words"].startswith("checkMesh did not finish: it gave no sign of life")
     assert (tmp_path / "constant" / "polyMesh" / "owner").read_text() == "cells"
     assert "the mesh check did not finish" in got["failed_check_names"]

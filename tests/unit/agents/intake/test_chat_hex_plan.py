@@ -1,4 +1,4 @@
-# Responsibility: Verify CHAT-llm13's plan facts on a model of bricks (dev, 11 Dec, ae02afd5: "FEA, static stress, hex
+# Responsibility: Verify CHAT-llm13's plan facts on a model of bricks (dev, 11 Dec: "FEA, static stress, hex
 # mesh, 4 mm on the whole part" answered "Say go ... the quadratic tetrahedral mesh ... 10-node (quadratic) tetrahedra"
 # beside a card saying "Engine: hex mesh (bricks where the part sweeps)"): through the real plan-step writer, the plan
 # the model reads names the card's engine and elements and the size typed for the whole mesh, and the tetrahedral
@@ -53,7 +53,6 @@ def stores(monkeypatch):
         "coarsest_mm": 6.1, "elements": 9100, "element_order": 2})
     monkeypatch.setattr(PR, "cost_state", lambda _s, _v: PR.COST_CURRENT)
     monkeypatch.setattr(RW, "reader_question", lambda _sid: "")
-    KP.settle_a_shell(monkeypatch, "mixed")
     monkeypatch.setattr(RW, "parts_as_set", lambda _sid: {"each_part": list(EACH)})
     monkeypatch.setattr(RW, "part_names", lambda _sid: {})
     monkeypatch.setattr(RW, "_has_pictures", lambda _sid: False)

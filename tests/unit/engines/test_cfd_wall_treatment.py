@@ -285,7 +285,7 @@ def test_a_first_cell_thinner_than_asked_is_told_with_the_built_number(tmp_path)
 
 
 def test_a_first_cell_far_thinner_than_a_wall_function_ask_is_not_met(tmp_path):
-    # the aircraft of job b9e4082f: y+ about 30 asked, first layer 2.117 mm, built 0.384 mm (0.18 times) on 99.8% of
+    # the aircraft of a job: y+ about 30 asked, first layer 2.117 mm, built 0.384 mm (0.18 times) on 99.8% of
     # the wall - it read "met ... thinner than asked"
     (tmp_path / "system").mkdir()
     (tmp_path / "system" / "meshDict").write_text(

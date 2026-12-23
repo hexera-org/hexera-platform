@@ -30,12 +30,13 @@ def _gate(key: str, ok: bool, **facts) -> GateSpec:
 
 
 def test_a_later_deliverable_refusal_keeps_the_mesh_with_its_concern(tmp_path):
-    q = {"layer_coverage_basis": "height"}
+    q = {"layers_requested": 4, "layer_coverage_pct": 41.0, "layer_area_full_pct": 30.0, "layer_area_any_pct": 60.0}
     gates = (_gate("layer_stack", False, coverage_pct=41.0, layers=4), _gate("cad_fidelity", True))
     ok, key, _why, also = rest_deliverable(gates, GateCtx(workspace=tmp_path), q)
     assert ok and not key
     assert [c["gate"] for c in also] == ["layer_stack"]
-    assert "41% of the wall" in also[0]["words"]
+    assert "41% of the 4 wall layers asked were built; the check needs 80%" in also[0]["words"]
+    assert also[0]["more"] == "All 4 wall layers on 30% of the walls, fewer on 30%, none on 40%"
 
 
 def test_a_later_refusal_that_is_not_deliverable_still_drops_it(tmp_path):

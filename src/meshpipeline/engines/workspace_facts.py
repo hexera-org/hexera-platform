@@ -114,6 +114,22 @@ def read_leak_closing(workspace) -> float:
         return 0.0
 
 
+#: HOW THE FLUID INSIDE THE PART IS FOUND, beside the run's surface, when Opus chose another way than the CAD's own faces
+FLUID_WAY_FILE = "fluid_way.json"
+#: the ways besides the CAD's own faces: the part's inside wrapped, the closed wall of triangles staged from the CAD's
+#: faces, the part's own triangles closed at the openings, the CAD kernel's solid whatever volume the staged wall has
+FLUID_WAYS = ("wrap", "staged_wall", "part_triangles", "kernel_solid")
+
+
+def read_fluid_way(workspace) -> dict:
+    """{"how": one of FLUID_WAYS, "size_mm"?} as Opus chose it for this fluid; {} when it is found from the CAD's faces."""
+    try:
+        got = json.loads((Path(workspace) / FLUID_WAY_FILE).read_text(encoding="utf-8"))
+    except (OSError, TypeError, ValueError):
+        return {}
+    return got if isinstance(got, dict) and got.get("how") in FLUID_WAYS else {}
+
+
 #: INS-54: the holes the user marked not an opening on the stage, beside the run's surface
 #: (agents/builder/workspace.write_closed_holes)
 CLOSED_HOLES_FILE = "closed_holes.json"

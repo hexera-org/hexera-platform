@@ -157,7 +157,7 @@ def test_each_plumbing_failure_is_told_as_ours_with_its_reason(error, kind, says
 
 
 def test_a_run_that_ran_and_stopped_part_way_is_never_said_as_not_started():
-    # dev-areen job 4ee9e54f (10 Dec): the hex core worked an hour on its VM, which then stopped it; the stop read
+    # dev-areen job (10 Dec): the hex core worked an hour on its VM, which then stopped it; the stop read
     # "the service that runs the mesher failed to take the job or to return its result"
     what, _ = describe("run_infrastructure", {"not_run": {"where": "gce", "error": (
         "[CLOUD_RUN_FAILED] bodyfit: gone: the mesher on a c2d-standard-32 VM ended part way through the mesh "

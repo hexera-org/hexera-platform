@@ -59,7 +59,7 @@ def test_reconstructParMesh_failure_is_isolated(tmp_path):
 def test_all_stages_zero_but_checkmesh_fails_is_rejected(tmp_path):
     _complete_polymesh(tmp_path)
     v = classify(tmp_path, _parallel_ok(), checkmesh_ok=lambda: False)
-    assert v["rc"] == -3 and v["failing_stage"] == "checkMesh"
+    assert v["rc"] == ps.NOT_WHOLE and v["failing_stage"] == "checkMesh"
 
 
 # 6
@@ -111,7 +111,7 @@ def test_all_zero_but_processor_residue_is_not_success(tmp_path):
     _complete_polymesh(tmp_path)
     (tmp_path / "processor0").mkdir()
     v = classify(tmp_path, _parallel_ok())
-    assert v["rc"] == -3 and v["failing_stage"] == "cleanup"
+    assert v["rc"] == ps.NOT_WHOLE and v["failing_stage"] == "cleanup"
 
 
 def test_a_stale_mesh_from_a_prior_attempt_is_not_counted(tmp_path):
@@ -121,7 +121,7 @@ def test_a_stale_mesh_from_a_prior_attempt_is_not_counted(tmp_path):
     for f in REQUIRED_POLYMESH:
         os.utime(tmp_path / "constant" / "polyMesh" / f, (old, old))
     v = classify(tmp_path, _parallel_ok(), attempt_started=1_000_000.0)
-    assert v["rc"] == -3 and "stale" in v["note"]
+    assert v["rc"] == ps.NOT_WHOLE and "stale" in v["note"]
 
 
 def test_the_production_benign_registry_is_empty_strict_by_default():

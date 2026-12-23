@@ -127,6 +127,7 @@ def test_each_build_is_its_own_pass_on_the_mesh_machine_and_a_no_mesh_is_said_pl
         return {"rc": 1, "bodyfit": {"not_closed": {"open_edges": 12, "loose_faces": 0}}}
 
     monkeypatch.setattr(HC, "run_child", child)
+    monkeypatch.setattr("meshpipeline.engineer.routes.base.run_child", child)
     monkeypatch.setattr(HC, "run_case", ran)
     r1 = route.build(tmp_path / "run", "b1", [])
     r2 = route.build(tmp_path / "run", "b2", [])
@@ -154,10 +155,30 @@ def test_a_build_runs_on_the_mesh_machine_when_the_run_has_one(tmp_path, monkeyp
 
 
 def test_the_cfd_final_check_gates_only_a_fatal_checkmesh_fault():
-    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": True, "max_non_ortho": 78.0}}) == []
+    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": True, "max_non_ortho": 66.0}}) == []
     assert CE.final_check({}, {"quality": {"inverted": 2, "mesh_ok": False}})[0]["measured"] == 2
     # a failed check nothing measured explains stays gated
     assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False}})[0]["what"] == "checkMesh faults"
+
+
+def test_faces_past_checkmeshs_limits_are_a_catch_with_their_count_and_place():
+    """Steep faces stood on a delivered mesh whose review said "passed every line"."""
+    from meshpipeline.engineer import ready_mesh as RM
+    bad = {"cfd": True, "bad_cells": 64, "over_70_deg": 61, "skew_over_4": 3, "worst": [{"at_mm": [1, 2, 3], "touches": ["F4"]}],
+           "worst_skewness": [{"at_mm": [9, 8, 7], "touches": ["F6"]}]}
+    q = {"inverted": 0, "mesh_ok": True, "max_non_ortho": 78.04, "max_skewness": 5.2}
+    steep, skew = CE.final_check({}, {"quality": {**q, "past_limit_faces": 49}, "bad_elements": bad})
+    assert (steep["under_floor"], steep["of"], steep["measured"], steep["floor"]) == (49, "faces", 78.0, 70.0)
+    assert (skew["under_floor"], skew["of"], skew["where"]["touches"]) == (3, "cells", ["F6"])
+    assert steep[RM.SAID_ONLY] and skew[RM.SAID_ONLY]                       # (worked on and said; the mesh is not kept back)
+    steep, _skew = CE.final_check({}, {"quality": q, "bad_elements": bad})     # (a mesher that counts no faces: its cells)
+    assert (steep["under_floor"], steep["of"]) == (61, "cells")
+    row = {"ok": True, "mesh_path": "m", "measured": {"A1": 1}, "verdicts": {"A1": True}, "final_check": [steep]}
+    line = [{"id": "A1", "says": "one", "kind": "asked"}]
+    assert RM.ready(row) and RM.row_of("b1", row, line)["meets_everything_asked"] is False
+    assert RM.row_of("b1", {**row, "final_check": []}, line)["meets_everything_asked"] is True
+    beside = {"what": "holds", "words": "it is said", "measured": None, "holds": True, RM.SAID_ONLY: True}
+    assert RM.row_of("b1", {**row, "final_check": [beside]}, line)["meets_everything_asked"] is True
 
 
 def test_skewness_and_non_orthogonality_are_said_not_gated():
@@ -166,18 +187,25 @@ def test_skewness_and_non_orthogonality_are_said_not_gated():
     no_layers = {"inverted": 0, "max_non_ortho": 65.2568, "max_skewness": 6.99415, "mesh_ok": False}
     strict = {"inverted": 0, "max_non_ortho": 68.4886, "max_skewness": 7.14367, "mesh_ok": False}
     balanced = {"inverted": 1, "max_non_ortho": 76.7332, "max_skewness": 7.15173, "mesh_ok": False}
-    assert CE.final_check({}, {"quality": no_layers}) == [] and CE.final_check({}, {"quality": strict}) == []
-    assert CE.final_check({}, {"quality": balanced}) == [
-        {"what": "checkMesh faults", "measured": 1, "floor": 0, "op": "=="}]
-    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 72.0}}) == []
+    from meshpipeline.engineer import ready_mesh as RM
+
+    def held_back(q):
+        return [m for m in CE.final_check({}, {"quality": q}) if not m.get(RM.SAID_ONLY)]
+    assert held_back(no_layers) == [] and held_back(strict) == []
+    assert held_back(balanced) == [{"what": "checkMesh faults", "measured": 1, "floor": 0, "op": "=="}]
+    assert held_back({"inverted": 0, "mesh_ok": False, "max_non_ortho": 72.0}) == []
+    assert [(m["measured"], m["floor"]) for m in CE.final_check({}, {"quality": balanced})[1:]] == [(76.7, 70.0), (7.15, 4.0)]
     # checkMesh's own failed lines decide when the record has them: one that is not said is gated
     said = ["Max skewness = 6.99, 3 highly skew faces detected which may impair the quality of the results"]
     assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "checkmesh_failed": said}}) == []
     other = said + ["Number of regions: 2 The mesh has multiple regions which are not connected by any face."]
     assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_skewness": 7.0,
                                            "checkmesh_failed": other}})[0]["measured"] == 1
-    # the platform verdict's solver-safe non-orthogonality (85 degrees) is gated here as there
-    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 87.0}})[0]["floor"] == 85.0
+    # past the 85 degrees a solver's correction holds to: worked on and said first, never a reason to keep the mesh
+    (row,) = CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 86.4213}})
+    assert row["floor"] == 85.0 and row["measured"] == 86.4 and row[RM.SAID_ONLY] is True
+    assert RM.ready({"ok": True, "mesh_path": "m", "final_check": [row]})
+    assert not RM.ready({"ok": True, "mesh_path": "m", "final_check": CE.final_check({}, {"quality": balanced})})
 
 
 def test_the_delivered_case_is_laid_in_the_run_as_the_hex_cores_and_read_as_the_engineers(tmp_path):
@@ -257,9 +285,7 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     written only off Opus's parts, and whose part it is is engineer_chat.owns - the one check - read on the turn's
     state, before the plan step and at it."""
     from meshpipeline.agents.intake.agent import _opus_part
-    from meshpipeline.application import shell_check
 
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
 
     def st(purpose, *, plan=False):
         return {"session_id": "s1", "purpose": purpose, "dimensionality": "3D", "messages": [],
@@ -294,9 +320,6 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
             "geometry": {"ref": kept_part.upload_ref("car.step")}}
     assert _opus_part(turn, geometry_ref(turn)) and not flow.owned(words)
 
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
-    assert not _opus_part(st("structural"), ref("panel.step"))                   # nor a shell
-
 
 def test_the_staged_cad_keeps_its_own_unit_and_the_run_reads_it(tmp_path):
     from meshpipeline.engines.bodyfit.staging import CAD_RECORD
@@ -307,7 +330,7 @@ def test_the_staged_cad_keeps_its_own_unit_and_the_run_reads_it(tmp_path):
     assert CE.CfdJob().to_metres(tmp_path) == 0.001
 
 
-def test_an_engineer_that_cannot_be_reached_still_hands_over_a_plain_mesh_and_says_so(tmp_path):
+def test_an_engineer_that_cannot_be_reached_builds_nothing_in_its_place_and_says_so(tmp_path):
     from tests.unit.engineer.recorded import Recorded, checker_passes
 
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
@@ -317,9 +340,8 @@ def test_an_engineer_that_cannot_be_reached_still_hands_over_a_plain_mesh_and_sa
     s = EngineerSession(tmp_path / "run", purpose="fea", routes={"gmsh": GmshFea(cad)}, engineer=Recorded([]),
                         checker=checker_passes())
     out = asyncio.run(s.turn("mesh it"))
-    assert out.delivered and s.s["builds"][out.delivered]["safety"]
-    said = " ".join(out.messages)
-    assert "Nothing was delivered" not in said and "plain mesh of the whole part" in said
+    assert not out.delivered and not s.s["builds"]
+    assert "nothing was delivered" in " ".join(out.messages)
 
 
 # ------------------------------------------------------------------------------- layers on chosen faces (CFDREQ-64)
@@ -388,16 +410,16 @@ def test_each_wall_node_holds_its_groups_count_and_first_layer_and_the_rest_is_b
     rec: dict = {}
     got = BM.group_layers(tmp_path, spec, V, T, first=0.2, growth=1.2, n=5, rec=rec)
     assert got is not None
-    scale, own, bare, tri_group = got
+    count, own, bare, tri_group = got
     assert tri_group[2:4].tolist() == [0, 0] and (tri_group[:2] == -1).all()
     H = PL.stack_heights(0.2, 1.2, 5)
     on_top = V[:, 2] > 5.0
-    assert np.allclose(scale[on_top], H[3] / H[-1]) and np.allclose(scale[~on_top], 0.0)
+    assert count.tolist() == np.where(on_top, 3, 0).tolist()
     assert bare.tolist() == (~on_top).tolist()
     # 3 layers from 0.1 mm at 1.2 (the wall's growth, the group gives none), under the stack planned from 0.2 mm
     assert np.allclose(own[on_top], [1e-1, 1.2]) and np.allclose(own[~on_top, 0], 0.0)
-    st = PL.LayerStack(V=V, T=T, D=np.zeros_like(V), s=scale, H=H, layered=np.ones(len(T), bool), record={},
-                       stepped=True, own=own)
+    st = PL.LayerStack(V=V, T=T, D=np.zeros_like(V), s=(count > 0).astype(float), H=H, layered=np.ones(len(T), bool), record={},
+                       cut=count, own=own)
     col = st.heights(np.flatnonzero(on_top))
     assert np.allclose(col[:, :4], PL.stack_heights(0.1, 1.2, 3)) and np.allclose(col[:, 4:], col[:, 3:4])
     assert rec["layer_groups"]["groups"][0]["wall_triangles"] == 2 and rec["layer_groups"]["bare_nodes"] == 4
@@ -409,9 +431,9 @@ def test_the_stack_is_weighed_where_it_was_asked_each_group_against_its_own_coun
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     for name in ("g1.stl", "g2.stl", "rest.stl"):
         (tmp_path / name).write_text("solid g\nendsolid g\n")
-    got = {"g1": {"faces": 100, "median": 5, "full_share": 0.8, "any_share": 1.0, "area_m2": 3.0},
-           "g2": {"faces": 100, "median": 3, "full_share": 0.9, "any_share": 1.0, "area_m2": 1.0},
-           "rest": {"faces": 40, "median": 0, "full_share": 0.3, "any_share": 0.3, "area_m2": 4.0}}
+    got = {"g1": {"faces": 100, "median": 5, "mean": 4.5, "full_share": 0.8, "any_share": 1.0, "area_m2": 3.0},
+           "g2": {"faces": 100, "median": 3, "mean": 2.7, "full_share": 0.9, "any_share": 1.0, "area_m2": 1.0},
+           "rest": {"faces": 40, "median": 0, "mean": 0.3, "full_share": 0.3, "any_share": 0.3, "area_m2": 4.0}}
     asked: list = []
     monkeypatch.setattr(LH, "measure", lambda case, stem, n: asked.append((stem, n)) or got[stem])
     spec = {"layer_groups": [{"id": "C2", "faces": ["F1"], "count": 5, "file": "g1.stl"},
@@ -420,7 +442,7 @@ def test_the_stack_is_weighed_where_it_was_asked_each_group_against_its_own_coun
     out = BM.group_cover(tmp_path, spec)
     assert asked == [("g1", 5), ("g2", 3), ("rest", 1)]
     # the rest asked for none is never counted short of a stack; the groups weigh by their own area
-    assert out["layer_area_full_pct"] == 82.5 and out["layer_area_any_pct"] == 100.0
+    assert out["layer_area_full_pct"] == 82.5 and out["layer_area_any_pct"] == 100.0 and out["layer_coverage_pct"] == 90.0
     rows = {r["group"]: r for r in out["layer_group_cover"]}
     assert rows["C2"]["median"] == 5 and rows["C2"]["full_pct"] == 80.0
     assert rows["rest"]["asked"] == 0 and rows["rest"]["full_pct"] is None and rows["rest"]["any_pct"] == 30.0
@@ -473,6 +495,26 @@ def test_a_graded_size_from_the_wall_is_the_fills_own_grading_and_curved_refinem
     assert plan["curvature_points"] == 0
     assert "sharp edges, thin edges" in off[0]["note"]
     assert off[1]["done"] and "sampled" in off[1]["note"], off[1]     # a formula is sampled, and said (16 Dec)
+
+
+@pytest.mark.parametrize(("what", "on"), [
+    (None, {"curvature", "sharp_edges", "thin"}), (["sharp_edges", "thin"], {"sharp_edges", "thin"}),
+    (["curvature"], {"curvature"}), (["thin"], {"thin"}), (["sharp_edges"], {"sharp_edges"})])
+@pytest.mark.parametrize("before", [[], [{"id": "R0", "op": "auto_refinement", "on": False}]])
+@pytest.mark.parametrize("sized", [True, False])
+def test_the_list_of_a_refinement_that_is_on_is_what_is_on(what, on, before, sized):
+    # (22 Dec, the card run over the hex core: "Curved faces" unticked on the card, and the curves were refined all the same)
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
+    size = [{"id": "S", "op": "size", "where": ["all"], "size_mm": 8.0}] if sized else []
+    rows: list = []
+    plan = HC.plan_overrides({"wall_m": 0.006, "min_m": 0.003, "far_m": 0.2, "growth_rate": 0.15, "curvature_points": 48},
+                             [*size, *before, {"id": "R", "op": "auto_refinement", "on": True, **({"what": what} if what else {})}],
+                             _WING_SCENE, rows)
+    edges = plan.get("sharp_edges") is not False and plan.get("edge_scale") != ES.AS_THE_WALL
+    assert plan["curvature_points"] == (48 if "curvature" in on else 0)
+    assert (plan.get("thin_edges") is not False) is ("thin" in on) and edges is ("sharp_edges" in on)
+    note = next(r["note"] for r in rows if r["id"] == "R")
+    assert ("no finer cells on" in note) is bool({"curvature", "thin"} - on), note
 
 
 def test_an_ecxml_thermal_model_and_a_session_with_no_upload_stay_off_the_engineers_cfd():

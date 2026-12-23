@@ -50,12 +50,15 @@ MESH_VIEWS = ("surface_mesh", "section", "quality_colours")
 #: order a node prefers them (the Pipeline draws a node by its first view: a round's quality colours say most about it,
 #: then its cut, its layers, its far field, its bare surface). Each is a build's own: offered to the nodes of the build
 #: that made it (refs key "<kind>@<build id>"), only on a finished step - while the build's later steps still run too.
+#: the place a build stopped at, on the step it stopped in: that step has no other picture (views)
+STOPPED = "stopped_at"
 LIGHT_KINDS = {
     "round_quality": ("surface", ("quality", "review", "fix")),
     "volume_cut": ("volume_cut", ("volume", "fix")),
     "layer_cover": ("layers", ("layers",)),
     "far_field_box": ("far_field", ("far_field",)),
     "round_surface": ("surface", ("surface", "fix")),
+    STOPPED: ("stop", ()),
 }
 
 
@@ -116,11 +119,13 @@ def _cad(trace: Mapping[str, Any], check: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _check(check: Mapping[str, Any]) -> dict[str, Any]:
+    from meshpipeline.application.fea_check import check_said
     v = _m(_m(check.get("facts")).get("validity"))
+    own, clean, _said = check_said(dict(_m(check.get("facts"))))
     findings = []
     for sev, word in (("reasons", "error"), ("warnings", "warning"), ("notes", "info")):
         for f in v.get(sev) or []:
-            if not isinstance(f, Mapping) or not f.get("code"):
+            if not isinstance(f, Mapping) or not f.get("code") or f["code"] in own:
                 continue
             # where it is: the check's own places (a point, how many there, the spot's size; a gap's length or a
             # tolerance), in the part's own units - it records no face or edge ids
@@ -129,7 +134,7 @@ def _check(check: Mapping[str, Any]) -> dict[str, Any]:
                                       "count": f.get("count"), "places": places}))
     # the unit those places are in: the CAD check's own record of the part's unit, not a mesh's (contracts/mesh_units)
     return _present({"findings": findings, "units": v["units"] if "units" in v else None,
-                     "clean": v.get("clean") if isinstance(v.get("clean"), bool) else None,
+                     "clean": clean,
                      "complete": v.get("complete") if isinstance(v.get("complete"), bool) else None,
                      "measured": v.get("measured"), "version": v.get("version"), "seconds": v.get("seconds")})
 
@@ -295,6 +300,7 @@ def attach(nodes: list[dict[str, Any]], *, trace: Mapping[str, Any], check: Mapp
                                                stage="layers"),
                                "found": _m(row.get("numbers")).get("layer_groups"),
                                "cover_pct": _m(row.get("cfd")).get("layer_coverage_pct"),
+                               "shares": _m(row.get("cfd")).get("layer_shares"),
                                "built": row.get("layers_built"), "top_jump": _m(row.get("cfd")).get("layer_top_jump"),
                                "steps": n.get("steps")})
         elif kind == "quality":
@@ -319,22 +325,29 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
     view kind -> its url, only for artifacts that are stored. The stored mesh is the delivered build's, so its views go
     to that build's nodes only (`delivered`: its id; None when the run kept no trace - its one build's). The light
     views (LIGHT_KINDS, refs "<kind>@<build id>") go to the finished steps of their own build, every round, as each
-    step ends: never a partial mesh."""
-    if not refs:
-        return
+    step ends: never a partial mesh. A step that did not finish shows the place its build stopped at, and nothing else."""
+    broke = {k.partition("@")[2] for k in refs or {} if k.startswith(f"{STOPPED}@")}
     for n in nodes:
+        # (a step no build is noted for is its own build's, and a build that stopped has no more than the notes say)
+        of, stopped = n.pop("seen_in", [b for b in [n.get("build")] if b not in broke]), n.pop("stopped_in", None)
+        if not refs:
+            continue
         got = []
         for kind, owners in VIEW_KINDS.items():
             if kind not in refs or n.get("kind") not in owners:
                 continue
-            if kind in MESH_VIEWS and (live or n.get("status") != "done" or n.get("build") != delivered):
+            if kind in MESH_VIEWS and (live or n.get("status") != "done" or delivered not in (n.get("build"), n.get("went_through"))):
                 continue
             got.append({"kind": kind, "url": refs[kind]})
         if n.get("status") == "done" and n.get("build"):
             for kind, (_file, owners) in LIGHT_KINDS.items():
-                url = refs.get(f"{kind}@{n['build']}")
+                url = next((u for b in of if (u := refs.get(f"{kind}@{b}"))), None)
                 if url and n.get("kind") in owners:
                     got.append({"kind": kind, "url": url})
+        elif n.get("status") != "running":
+            by = stopped or (n.get("build") if n.get("kind") == "fix" else None)
+            if url := refs.get(f"{STOPPED}@{by}"):
+                got.append({"kind": STOPPED, "url": url})
         if got:
             n["views"] = got
 

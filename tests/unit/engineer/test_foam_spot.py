@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import struct
 
 import numpy as np
@@ -50,6 +51,8 @@ def _build(run, name, controls, stages=()):
     (case.parent / "plan.json").write_text(json.dumps({"controls": controls}))
     if stages:
         (case / "processor0" / "constant" / "polyMesh").mkdir(parents=True)
+        for n in REQUIRED_POLYMESH:
+            (case / "processor0" / "constant" / "polyMesh" / n).write_text("x")
         for s in stages:
             ST.hold_current(case, s)
         assert ST.pack(case, ranks=1) == list(stages)
@@ -73,7 +76,7 @@ def test_the_last_whole_stage_is_the_mesh_and_the_ones_before_are_held(tmp_path)
     for r in ("processor0", "processor1"):
         for k, w in enumerate(ST.STAGES, start=1):
             _stage(tmp_path / r, k, w)
-    assert ST.collect(tmp_path, list(ST.STAGES), 3, done=True) == list(ST.STAGES)
+    assert ST.collect(tmp_path, list(ST.STAGES), 3, done=True) == (list(ST.STAGES), "")
     assert (tmp_path / "processor1/constant/polyMesh/owner").read_text() == "layered"
     assert ST.pack(tmp_path, ranks=2) == ["castellated", "snapped"]
     assert ST.put_back(tmp_path, "snapped") == 2
@@ -84,10 +87,24 @@ def test_the_last_whole_stage_is_the_mesh_and_the_ones_before_are_held(tmp_path)
 def test_a_mesh_cut_off_while_it_was_written_is_never_kept(tmp_path):
     for k, w in enumerate(("castellated", "snapped"), start=1):
         _stage(tmp_path / "processor0", k, w)
-    assert ST.collect(tmp_path, list(ST.STAGES), 1, done=False) == ["castellated"]
+    assert ST.collect(tmp_path, list(ST.STAGES), 1, done=False) == (["castellated"], "")
     assert not (tmp_path / "processor0" / "2").exists()
     assert ST.pack(tmp_path, ranks=1, fault="snapped") == ["castellated"]
     assert ST.record_of(tmp_path)["fault"] == "snapped"
+
+
+def test_the_file_that_makes_a_stage_no_whole_one_is_named_from_the_same_reading(tmp_path, monkeypatch):
+    """A file that goes while the stages are read: the words once ended with nothing after "no whole mesh of this step:"."""
+    for k in (1, 2, 3):
+        _stage(tmp_path / "processor0", k, "x")
+    whole = ST.broken
+
+    def goes(ws, folder):
+        if folder == "2":                                                # (the last stage's file is emptied after it was first asked)
+            (tmp_path / "processor0" / "3" / "polyMesh" / "points").write_text("")
+        return whole(ws, folder)
+    monkeypatch.setattr(ST, "broken", goes)
+    assert ST.collect(tmp_path, list(ST.STAGES), 3, done=True) == (["castellated", "snapped"], "processor0/3/polyMesh/points is empty")
 
 
 def test_wall_faces_are_read_from_a_binary_mesh_and_told_by_area(tmp_path):
@@ -100,8 +117,10 @@ def test_wall_faces_are_read_from_a_binary_mesh_and_told_by_area(tmp_path):
     assert np.allclose(C, [[0.5, 0.5, 0], [2, 0.5, 0]])
     assert np.allclose(ST.wall_centres(tmp_path, 1, 1), [[2, 0.5, 0]])
     assert ST.inside(C, {"spheres": [[2, 0.5, 0, 0.1]]}, None).tolist() == [False, True]
-    assert ST.inside(C, {"faces": [7]}, {"C": np.array([[0, 0, 0], [2, 0, 0.0]]), "F": np.array([7, 8])}).tolist() \
-        == [True, False]
+    # (face 7's one triangle is a long one: the first place lies on it, and nearer the middle of the small one beside it)
+    tri = {"X": np.array([[[0, 0, 0], [30, 0, 0], [0, 1, 0]], [[0.9, 0.99, 0], [1.4, 0.99, 0], [0.9, 1.2, 0]], [[2, 0, -0.1], [2, 1, -0.1], [2, 0, 5.0]]]),
+           "F": np.array([7, 8, 9])}
+    assert ST.inside(C, {"faces": [7]}, tri).tolist() == [True, True] and ST.inside(C, {"faces": [8]}, tri).tolist() == [False, False]
 
 
 # ------------------------------------------------------------------------------------------------- the spot
@@ -109,16 +128,21 @@ def test_the_spot_names_the_faces_the_parts_and_the_place(tmp_path):
     run = _run(tmp_path)
     _build(run, "b1", SIZE)
     got = _spot(run, "b1", [[99, 50, 1], [101, 50, 1], [20, 20, 0]])
-    assert got["at_mm"][0] == [100, 50, 1] and [p["how_many"] for p in got["places"]] == [2, 1]
+    # (a place is one of its own bad cells, never a middle that may lie on nothing)
+    assert got["at_mm"][0] in ([99, 50, 1], [101, 50, 1]) and [p["how_many"] for p in got["places"]] == [2, 1]
     assert set(got["faces"]) == {"F1", "F2"} and got["parts"] == ["P1", "P2"] and got["surface_kept"]
     assert FS.read(run / "builds" / "b1") == got
 
 
-def test_how_far_a_place_is_from_a_triangle():
-    A, B, C = np.array([[0., 0, 0]]), np.array([[1., 0, 0]]), np.array([[0., 1, 0]])
-    for p, d in (([.2, .2, 2], 2), ([2, 0, 0], 1), ([-1, 0, 0], 1), ([.5, -1, 0], 1), ([0, 3, 0], 2),
+def test_the_triangles_near_a_place_and_across_from_it():
+    from meshpipeline.cad.nearest_triangle import ahead, nearest, within
+    t = np.array([[[0., 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 0, 3], [1, 0, 3], [0, 1, 3]]])
+    for p, d in (([.2, .2, -2], 2), ([2, 0, 0], 1), ([-1, 0, 0], 1), ([.5, -1, 0], 1), ([0, 3, 0], 2),
                  ([1, 1, 0], 0.5 ** .5), ([-1, .5, 0], 1)):
-        assert FS._to_triangles(np.array(p, float), A, B, C)[0] == pytest.approx(d), p
+        assert nearest(np.array([p], float), t)[0][0] == pytest.approx(d), p
+    assert [x.tolist() for x in within(np.array([[.2, .2, 1.], [.2, .2, 1.], [9, 9, 9]]), t, 2.5)] == [[0, 1], [0, 1], []]
+    far = ahead(np.array([[.2, .2, 1.], [.2, .2, 1.], [5, 5, 1.]]), np.array([[0, 0, 1.], [0, 0, -1], [0, 0, 1]]), t, 10.0)
+    assert far[:2].tolist() == pytest.approx([2.0, 1.0]) and np.isinf(far[2])
 
 
 # ------------------------------------------------------------------------------------------------- the fixes
@@ -130,8 +154,23 @@ def test_layers_at_a_spot_go_on_from_the_snapped_mesh(tmp_path):
     text, plan, rows = _fix(run, _build(run, "b2", ctl), ctl)
     assert text == DICT and plan["from"] == "snapped"
     assert plan["areas"][0]["layers"] == 1 and plan["areas"][0]["spheres"] == [[0.1, 0.05, 0, 0.01]]
-    assert "1 layers within 10 mm" in rows[0]["note"]
+    assert "1 layers round 1 place(s), 10 mm" in rows[0]["note"]
     assert (run / "builds/b2/case/snappy_stages/snapped.tgz").is_file()
+
+
+def test_the_mesh_kept_as_it_is_is_the_one_of_the_stop_not_one_whose_faces_were_closed_since(tmp_path):
+    """A can's stop, 22 Dec: "the mesh kept as it is, its flagged faces with it" handed over the mesh of a try to close them."""
+    run, close, keep = _run(tmp_path), {"id": "C2", "op": "fix_spot", "how": "close"}, {"id": "C3", "op": "fix_spot", "how": "as_is"}
+    done = {"b1": SIZE, "b2": [*SIZE, {**close, "base": "b1"}]}
+    for k, (name, ctl) in enumerate(done.items()):
+        case = _build(run, name, ctl)
+        (case / "constant" / "polyMesh").mkdir()
+        (case / "constant" / "polyMesh" / "owner").write_text(name)
+        np.savez(case.parent / "mesh_facts.npz", C=np.zeros((1, 3)))
+        os.utime(case.parent / "plan.json", (k, k))
+    for asked, base in (([{**keep, "base": "b1"}], "b1"), ([{**close, "base": "b1"}, {**keep, "base": "b2"}], "b2"),
+                        ([{**close, "base": "b1"}, {**close, "base": "b2"}], "b2")):
+        assert FS.start_of(run, [*SIZE, *asked]) == ("finished", run / "builds" / base / "case")
 
 
 def test_finer_cells_at_a_spot_change_only_that_region(tmp_path):
@@ -172,13 +211,14 @@ def test_a_stage_that_crashed_says_no_place_it_does_not_know_and_goes_on_from_th
 
     monkeypatch.setattr(FC.FoamCfd, "build", build)
     route = FC.SnappyCfd("x.step")
-    route.spots = True
     assert not route.build(run, "b1", SIZE).ok
     spot = FS.read(run / "builds" / "b1")
     assert spot["why"] == "snappyHexMesh stopped while adding the wall layers: killed"
     assert spot["at_mm"] == [] and spot["faces"] == [] and spot["stages_kept"] == ["castellated", "snapped"]
     assert spot["faults_of_that_surface"] == [{"at_mm": [1, 1, 0], "how_many": 1}]
-    assert {"go_on", "layers", "layer_check", "script"} <= set(FS.ways(spot)) and "close" not in FS.ways(spot)
+    ways = FS.ways(spot)
+    assert not any(ways[h].cannot for h in ("go_on", "layers", "layer_check", "snap", "script"))
+    assert "no finished mesh" in ways["as_is"].cannot and "no finished mesh" in ways["close"].cannot
     ctl = [*SIZE, {"id": "C2", **FS.own({"how": "go_on", "why": "x"}, spot), "base": "b1"}]
     text, plan, _rows = _fix(run, _build(run, "b2", ctl), ctl)
     assert text == DICT and plan == {"from": "snapped", "areas": [], "close": False}
@@ -198,6 +238,16 @@ def test_the_wall_cell_is_measured_at_the_spot_and_the_fix_is_sized_by_it(tmp_pa
     ctl = [*SIZE, {**fix, "size_mm": 0.25}]
     text, _plan, rows = _fix(run, _build(run, "b3", ctl), ctl)
     assert "levels ((1e15 6))" in text and "radius 0.0025" in text and "were 0.5 mm as built" in rows[0]["note"]
+
+
+def test_the_cells_there_are_the_ones_at_the_place_asked_not_at_the_stop(tmp_path):
+    """b001_015 (22 Dec): told 5.98 mm, the stop's own place, for a box whose wall cells were 1.4 mm."""
+    C = np.array([[10.0 + k, 10, 0] for k in range(5)] + [[90.0 + k, 10, 0] for k in range(5)])
+    np.savez(tmp_path / "mesh_facts.npz", C=C, H=np.array([0.5] * 5 + [2.0] * 5), O=np.array([1] * 5 + [2] * 5))
+    def there(**a):
+        return FS.wall_there(tmp_path, {"spheres": [], "boxes": [], "faces": [], **a})
+    assert there(spheres=[[0.012, 0.01, 0, 0.005]]) == [0.5] and there(boxes=[[0.095, 0.02, 0.001, 0.089, 0, -0.001]]) == [2.0]
+    assert there(faces=[2]) == [2.0] and there(spheres=[[0.5, 0.5, 0, 0.001]]) == []
 
 
 def test_cells_no_finer_than_the_ones_a_pulled_wall_was_cut_from_are_refused(tmp_path):
@@ -259,10 +309,10 @@ def test_a_fix_with_no_place_or_nothing_to_change_is_refused(tmp_path):
     run = _run(tmp_path)
     _build(run, "b1", SIZE)
     ctl = [*SIZE, {"id": "C2", "op": "fix_spot", "base": "b1", "how": "layers", "count": 0}]
-    with pytest.raises(RuntimeError, match="say where"):
+    with pytest.raises(ValueError, match="say where"):
         _fix(run, _build(run, "b2", ctl), ctl)
-    assert FS.wrong({"how": "cells"}) and FS.wrong({"how": "x"}) and FS.wrong({"how": "snap"})
-    assert not FS.wrong({"how": "layers", "count": 0}) and not FS.wrong({"how": "layer_check"})
+    assert FS.problems({"how": "cells"}) and FS.problems({"how": "x"}) and FS.problems({"how": "snap"})
+    assert not FS.problems({"how": "layers", "count": 0}) and not FS.problems({"how": "layer_check"})
 
 
 def test_a_build_with_invalid_cells_stops_for_opus_instead_of_being_built_again(tmp_path, monkeypatch):
@@ -272,7 +322,7 @@ def test_a_build_with_invalid_cells_stops_for_opus_instead_of_being_built_again(
     (run / "scene" / "scene.json").write_text(json.dumps({"faces": [{"id": "F1", "parts": ["P1"]}]}))
 
     def build(self, run_dir, build_id, controls, *, stall_s=0):
-        calls.append(self.strict_again)
+        calls.append(self.layer_check)
         case = run_dir / "builds" / build_id / "case"
         case.mkdir(parents=True, exist_ok=True)
         (case.parent / "plan.json").write_text(json.dumps({"controls": controls, "configured": GOT, "strategy": {}}))
@@ -284,12 +334,11 @@ def test_a_build_with_invalid_cells_stops_for_opus_instead_of_being_built_again(
 
     monkeypatch.setattr(FC.FoamCfd, "build", build)
     route = FC.SnappyCfd("x.step")
-    route.spots = True
     looked = []
     monkeypatch.setattr("meshpipeline.engineer.surface_fix.at_places", lambda _f, at, cell: looked.append((at, cell)) or "")
     r = route.build(run, "b1", SIZE)
     spot = FS.read(run / "builds" / "b1")
-    assert calls == [False] and not r.ok and "stopped at one spot" in r.error
+    assert calls == [False] and not r.ok and "stopped at one spot" in r.error        # (one build: never a second one by itself)
     assert looked == [([[20, 20, 0]], 0.25)]         # (what is wrong on the surface: as near as the cells built there, not 2 mm)
     assert spot["faces"] == ["F1"] and spot["kind"] == "layered" and spot["at_mm"] == [[20, 20, 0]]
     route.build(run, "b2", [*SIZE, {"op": "fix_spot", "base": "b1", "how": "layer_check"}])
@@ -316,7 +365,6 @@ def test_faces_openfoam_calls_too_skewed_stop_the_build_unless_opus_keeps_them(t
 
     monkeypatch.setattr(FC.FoamCfd, "build", build)
     route = FC.SnappyCfd("x.step")
-    route.spots = True
     r = route.build(run, "b1", [*SIZE, *([{"op": "fix_spot", "base": "b0", "how": how}] if how else [])])
     assert r.ok is ok
     if ok:
@@ -324,21 +372,60 @@ def test_faces_openfoam_calls_too_skewed_stop_the_build_unless_opus_keeps_them(t
         return
     spot = FS.read(run / "builds" / "b1")
     assert "2 faces more skewed than it allows (the worst 17.5)" in spot["why"] and "1 of the skewed ones" in spot["why"]
-    assert spot["at_mm"] == [[20.5, 20, 0]] and spot["count"] == 2
-    assert {"close", "as_is", "layers", "script"} <= set(FS.ways(spot))
-    route.spots = False
-    assert route.build(run, "b2", SIZE).ok                     # (with no Opus left to ask, the mesh can still be handed over)
+    assert spot["at_mm"] == [[20, 20, 0]] and spot["count"] == 2
+    assert not any(FS.ways(spot)[h].cannot for h in ("as_is", "close", "layers", "layer_check", "snap", "size", "script"))
 
 
-def test_what_was_measured_is_told_beside_the_way_it_is_about_and_only_where_it_applies():
-    layered = {"kind": "layered", "at_mm": [[0, 0, 0]], "finished_mesh_kept": True}
-    got = FS.ways(layered)
-    assert set(FS.SEEN) <= set(got) and all(FS.SEEN[h] in got[h].words(h) for h in FS.SEEN)
-    crashed = FS.ways({"kind": "layered", "crashed": True})
-    assert "close" not in crashed and not any(FS.SEEN[h] in w.words(h) for h, w in crashed.items() if h in FS.SEEN)
-    snapped = FS.ways({**layered, "kind": "snapped"})
-    assert FS.SEEN["close"] in snapped["close"].words("close") and FS.SEEN["snap"] not in snapped["snap"].words("snap")
-    assert "script" in crashed and "script" in snapped
+@pytest.mark.parametrize(("native", "error", "kind", "says", "kept"), [
+    ({"rc": -1, "stalled": True, "fault_stage": "layered", "said": "no sign of life for 15 minutes, so it was stopped; the last it did: x",
+      "stages_kept": ["castellated", "snapped"]}, "", "layered",
+     "snappyHexMesh stopped while adding the wall layers: no sign of life for 15 minutes", ["castellated", "snapped"]),
+    ({"rc": -1, "out_of_memory": True, "fault_stage": "castellated", "said": "the machine's memory was used up (120 of 128 GiB), so it was stopped"},
+     "", "castellated", "memory was used up (120 of 128 GiB)", []),
+    ({"rc": 139, "fault_stage": "surfaceFeatureExtract", "said": "it was killed by signal 11 (SIGSEGV)"}, "", "surfaceFeatureExtract",
+     "surfaceFeatureExtract stopped while reading the part's sharp edges: it was killed", []),
+    ({"rc": 1, "fault_stage": "reconstructParMesh", "said": "cannot open file", "stages_kept": ["castellated", "snapped", "layered"]}, "",
+     "reconstructParMesh", "reconstructParMesh stopped while putting the cores' parts", ["castellated", "snapped", "layered"]),
+    ({"rc": 0, "not_checked": "checkMesh did not finish: it was killed", "stages_kept": ["castellated", "snapped"]},
+     "the mesh was made and is not judged: checkMesh did not finish: it was killed", "checkMesh", "is not judged: checkMesh did not finish",
+     ["castellated", "snapped"])])
+def test_every_way_a_run_can_end_is_a_stop_that_names_its_step_and_why(tmp_path, monkeypatch, native, error, kind, says, kept):
+    from meshpipeline.engineer import surface_fix
+    from meshpipeline.engineer.routes import foam_cfd as FC
+    from meshpipeline.engineer.routes.base import BuildResult
+    run = _run(tmp_path)
+    (run / "scene" / "scene.json").write_text(json.dumps({"faces": [{"id": "F1", "parts": ["P1"]}]}))
+    monkeypatch.setattr(surface_fix, "on_surface", lambda s, n, **k: ([[1.0, 1, 0]], 7, ". The surface has crossings"))
+
+    def build(self, run_dir, build_id, controls, *, stall_s=0):
+        case = _build(run, build_id, controls, kept)
+        if native["rc"] == 0:
+            (case / "constant" / "polyMesh").mkdir(parents=True)
+            (case / "constant" / "polyMesh" / "owner").write_text("the mesh")
+        (case.parent / "plan.json").write_text(json.dumps({"controls": controls, "configured": GOT, "strategy": {}}))
+        (case.parent / "native.json").write_text(json.dumps(native))
+        return BuildResult(build_id=build_id, ok=False, seconds=1.0, error=error or "mpirun noticed")
+
+    monkeypatch.setattr(FC.FoamCfd, "build", build)
+    r = FC.SnappyCfd("x.step").build(run, "b1", SIZE)
+    spot = FS.read(run / "builds" / "b1")
+    assert not r.ok and spot["kind"] == kind and says in spot["why"] and spot["stages_kept"] == kept
+    assert spot["at_mm"] == []                               # (a program that stopped names no place)
+    assert ("the_surface_it_was_given" in spot) == (kind not in FS.AFTER)
+    ways = FS.ways(spot)
+    assert set(ways) == {"as_is", "go_on", "close", "layers", "layer_check", "snap", "size", "script", "repair"}
+    assert not ways["go_on"].cannot and not ways["script"].cannot
+    # made again as it is, it goes on from the last good step, and a mesh that was made is not made again
+    ctl = [*SIZE, {"id": "C2", **FS.own({"how": "go_on", "why": "x"}, spot), "base": "b1"}]
+    _text, plan, _rows = _fix(run, _build(run, "b2", ctl), ctl)
+    assert plan["from"] == ("finished" if native["rc"] == 0 else kept[-1] if kept else "")
+
+
+def test_no_text_beside_a_tool_says_when_to_pick_it():
+    spot = {"kind": "layered", "crashed": True, "at_mm": [[0, 0, 0]], "finished_mesh_kept": True}
+    for how, way in FS.ways(spot).items():
+        words = way.words(how).lower()
+        assert not any(w in words for w in ("for a run", "try ", "best", "should", "prefer", "same way again", "when the", "use this")), how
 
 
 def test_one_tool_serves_both_meshers_and_each_is_held_to_its_own_fixes():
@@ -367,3 +454,31 @@ def test_fixes_that_get_nowhere_are_counted():
     a = {"kind": "layered", "faces": ["F1"], "count": 5}
     assert FX.same_stop(a, a)
     assert not FX.same_stop(a, {**a, "count": 3}) and not FX.same_stop(a, {**a, "kind": "snapped"})
+
+
+@pytest.mark.parametrize("cell", [2.0, 1.9916, 0.4043, 7.77])
+def test_the_size_told_as_finer_works_when_it_is_typed_back(cell):
+    got = {**GOT, "domain_max": [0.08 * cell] * 3}
+    assert FS.wall_cell_mm(got) == pytest.approx(cell)
+    for built in (cell, 0.8 * cell, 1.3 * cell, 0.52 * cell):
+        why = FS.halved({"size_mm": 3 * cell}, [built], got)[2]
+        told = float(why.split("finer means ")[1].split(" mm")[0])
+        _level, size, no = FS.halved({"size_mm": told}, [built], got)
+        assert not no and size == pytest.approx(told, rel=1e-3)
+
+
+def test_a_surface_that_only_sizes_cells_is_never_taken_for_a_patch(tmp_path):
+    from meshpipeline.engines.snappy.snappy_runner import review_geometry_stls
+    run = _run(tmp_path)
+    _build(run, "b1", SIZE)
+    fix = {"id": "C2", "op": "fix_spot", "base": "b1", "how": "cells", "size_mm": 1.0, "faces": ["F1"]}
+    case = _build(run, "b2", [*SIZE, fix])
+    tri = case / "constant" / "triSurface"
+    (tri / "wall.stl").write_text("solid wall\nendsolid wall\n")
+    d = case / "system" / "snappyHexMeshDict"
+    d.write_text(DICT.replace("  refinementRegions", "  refinementSurfaces { wall { level (3 3); } }\n  refinementRegions"))
+    text, _plan, _rows = _fix(run, case, [*SIZE, fix])
+    assert 'file "refine/fix0.stl"' in text and (tri / "refine" / "fix0.stl").is_file()
+    assert [f.name for f in tri.glob("*.stl")] == ["wall.stl"]
+    (tri / "another.stl").write_text("x")                        # (whatever else lies there: the case names its patches)
+    assert [f.name for f in review_geometry_stls(case, True)] == ["wall.stl"] == [f.name for f in review_geometry_stls(case)]

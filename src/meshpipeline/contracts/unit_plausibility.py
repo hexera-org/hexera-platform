@@ -6,7 +6,7 @@
 # Boundaries: pure. It measures nothing and records nothing. A suggestion is never applied on its
 # own: the user sees both lengths in plain words and picks, and what they pick is recorded.
 # Collaborates with: contracts/geometry_units.py (the unit vocabulary), api/v1/geometry.py (the
-# stage), agents/intake/unit_clarification.py (the chat's unit question).
+# stage).
 from __future__ import annotations
 
 import math

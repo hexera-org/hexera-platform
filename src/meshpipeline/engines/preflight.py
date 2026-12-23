@@ -4,7 +4,7 @@
 # Collaborates with: pipeline/executor.py (which reports the record).
 """Fail fast: checks whose answer is known before the mesher runs, and one way to report them.
 
-Job ac1daa3e meshed a car for 26 minutes, twice, then failed on something that was readable from
+A job meshed a car for 26 minutes, twice, then failed on something that was readable from
 the case before snappyHexMesh ever started. The refusal record lives here so that cannot recur quietly:
 
 * THE REFUSAL RECORD. A pre-flight that refuses a run writes one `PreflightRefusal` into the
@@ -77,7 +77,7 @@ def zero_face_feedback(text: str, empty: list, workspace) -> GateFeedback:
     boundary - the cause that ends the retries is claimed only when it is proven.
 
     * A declared patch missing from the mesh while its OpenFOAM spelling IS there was written
-      under another name ('car wall' approved, 'car_wall' written, job ac1daa3e): a contract
+      under another name ('car wall' approved, 'car_wall' written): a contract
       mismatch, which no retry changes.
     * Any other zero-face patch - present with no faces, or absent with no other spelling in the
       mesh (cfMesh and createPatch can drop an empty patch altogether) - was lost by the mesher, a

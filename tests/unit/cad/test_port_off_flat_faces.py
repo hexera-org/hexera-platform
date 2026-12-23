@@ -66,7 +66,7 @@ def test_the_surface_way_then_binds_the_declaration_where_the_user_put_it(tmp_pa
     step = _write(_tube(domed_top=True), tmp_path / "dome.step")
     tessellate_to_stl(step, tmp_path / "input.stl", prepared=_prepared(step))
     t = stage_internal(step, tmp_path, prepared=_prepared(step), intake_patches=DOMED, input_kind="body")
-    assert "FlatFacesMissPort" in t["facts"]["cad_path_failed"]
+    assert "INS-19" in t["facts"]["read_from_triangles"]
     out, _wall, _note = bind_intake(t, DOMED, bore=True)
     got = {p["name"]: p for p in out["binding"]["ports"]}
     assert abs(got["outlet"]["centroid"][2] * 1000.0 - 68.0) < 3.0, got

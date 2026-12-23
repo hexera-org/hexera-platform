@@ -171,23 +171,24 @@ def test_a_flow_case_has_its_far_field_box_and_a_cut_round_the_part(tmp_path):
 def test_the_layers_each_wall_face_got_are_counted_by_the_census(tmp_path):
     d = flow_case(tmp_path, layers=True)
     v = SV.from_polymesh(d)
-    counts = SV.layer_counts(d, v, 5)
-    assert counts is not None and len(counts) == 25 and set(counts.tolist()) == {5.0}
+    counts, cover = SV.layer_counts(d, v, 5)
+    assert counts is not None and len(counts) == 25 and set(counts.tolist()) == {5.0} and cover == 100.0
     got = SV.payloads(v, polymesh=d, asked=5)
     lay = got["layers"]
     assert lay["measure"]["asked"] == 5 and lay["cover_pct"] == 100.0 and values(lay["surfaces"][0]).min() == 5
     # asked for more than were built: the cover says so
-    more = SV.layers(v, SV.layer_counts(d, v, 8), 8)
+    counts, cover = SV.layer_counts(d, v, 8)
+    more = SV.layers(v, counts, 8, cover)
     assert more["cover_pct"] == pytest.approx(62.5)
 
 
 def test_layers_are_not_counted_without_an_ask_or_on_a_binary_mesh(tmp_path):
     d = flow_case(tmp_path, layers=True)
     v = SV.from_polymesh(d)
-    assert SV.layer_counts(d, v, 0) is None
+    assert SV.layer_counts(d, v, 0) == (None, None)
     assert "layers" not in SV.payloads(v, polymesh=d, asked=None)
     (d / "owner").write_text((d / "owner").read_text().replace("format      ascii", "format      binary"))
-    assert SV.layer_counts(d, v, 5) is None
+    assert SV.layer_counts(d, v, 5) == (None, None)
     assert SV.layers(v, None, 5)["surfaces"][0]["n"] == 25 and "measure" not in SV.layers(v, None, 5)
 
 
@@ -306,3 +307,98 @@ def test_an_assembly_whose_bodies_share_a_face_three_ways_still_has_its_pictures
     H = np.array([[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 0, 1, 2, 3], [0, 1, 2, 3, 12, 13, 14, 15]])
     w = SV.from_cells(Q, [H])
     assert w.n_internal == 1 and 1 in {int(w.owner[0]), int(w.neighbour[0])}
+
+
+# ------------------------------------------------------------------------------------------- the place a build stopped at
+def _strip(length=200.0, wide=20.0):
+    """A plate of two triangles as long as itself."""
+    X = np.array([[0, 0, 0], [length, 0, 0], [length, wide, 0], [0, wide, 0]], float)
+    return X, np.array([[0, 1, 2], [0, 2, 3]])
+
+
+def _area(X, T):
+    return np.linalg.norm(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]), axis=1) / 2
+
+
+def test_only_the_place_is_red_on_triangles_as_long_as_the_part():
+    X, T = _strip()
+    at = np.array([[150.0, 10.0, 0.0]])
+    P, tri, red, cut = SV.place_red(X, T, at, 4.0)
+    a = _area(P, tri)
+    assert cut and np.isclose(a.sum(), 4000.0)                       # (cut up, nothing lost and nothing twice)
+    assert 0.6 * np.pi * 16 < a[red > 0].sum() < 1.6 * np.pi * 16
+    assert np.linalg.norm(P[tri[red > 0]].reshape(-1, 3) - at, axis=1).max() < 8.0
+    # a place far smaller than any triangle there, and one a little off the surface: still one red spot
+    assert SV.place_red(X, T, at + [0, 0, 30.0], 4.0)[2].sum() >= 1
+
+
+def test_the_stop_is_the_whole_part_with_every_place_red_from_the_given_side():
+    X, T = _strip()
+    look = {"dir": [0.0, 0.0, 1.0], "up": [0.0, 1.0, 0.0]}
+    p = SV.stopped(X, T, [{"at_mm": [20, 10, 0], "across_mm": 0.7}, {"at_mm": [150, 10, 0]}], look)
+    (s,) = p["surfaces"]
+    vals = np.frombuffer(__import__("base64").b64decode(s["values_b64"]), "<f4")
+    assert p["kind"] == "stop" and p["places"] == 2 and p["look"] == look and s["n"] == len(vals)
+    assert 0 < vals.sum() < len(vals) and s["decimated"]              # (its pieces' edges are none of the mesh's: none is drawn)
+    assert np.allclose(s["box"], [0, 200, 0, 20, 0, 0])
+    assert SV.stopped(X, T, [{"faces": ["F1"]}], look) is None        # no place known: no picture
+
+
+class _Stopped:
+    def __init__(self, folder, stop):
+        self.dir, self.job_id, self.stop, self.t = folder, "j7", stop, {}
+
+    def _stopped_at(self, bid):
+        return self.stop
+
+
+def _stop_kept(tmp_path, monkeypatch, spot, build=None):
+    import asyncio
+
+    from meshpipeline.contracts import object_storage as OS
+    from meshpipeline.engineer.ws_tools import stage_views_hook as H
+    store = Store()
+    monkeypatch.setattr(OS, "get_object_store", lambda: store)
+    X, T = _strip()
+    (tmp_path / "scene").mkdir(exist_ok=True)
+    np.savez(tmp_path / "scene" / "scene.npz", X=X, T=T, F=np.ones(len(T), int))
+    s = _Stopped(tmp_path, None if spot is None else ("b1", spot, None))
+    asyncio.run(H.keep_stage_views(s, {"id": "b1", "ok": False, "job_id": "j7", **(build or {})}))
+    H.wait("j7", timeout=30)
+    return store
+
+
+def _payload(store, name, bid="b1"):
+    return json.loads(gzip.decompress(store.objects[f"jobs/j7/stage_views/{bid}/{name}.json.gz"]))
+
+
+def test_a_stopped_build_keeps_its_place_and_the_steps_it_finished(tmp_path, monkeypatch):
+    place = {"places": [{"at_mm": [150.0, 10.0, 0.0], "how_many": 3, "across_mm": 0.7}]}
+    # nothing left behind: the place on the part itself
+    store = _stop_kept(tmp_path, monkeypatch, place)
+    assert SV.read_index("j7", store=store)["b1"].keys() == {"stop"}
+    look = _payload(store, "stop")["look"]
+    assert np.isclose(np.linalg.norm(look["dir"]), 1, atol=1e-3) and abs(np.dot(look["dir"], look["up"])) < 1e-3
+    assert look["dir"][0] > 0.5                                        # (from the side the place lies on)
+    # its whole mesh kept, which misses a check: the steps that made it are pictured as any build's are
+    d = flow_case(tmp_path / "builds" / "b1" / "case" / "constant")
+    if d != tmp_path / "builds" / "b1" / "case" / "constant" / "polyMesh":
+        d.rename(tmp_path / "builds" / "b1" / "case" / "constant" / "polyMesh")
+    store = _stop_kept(tmp_path, monkeypatch, {**place, "mesh_stands": True})
+    assert SV.read_index("j7", store=store)["b1"].keys() == {"stop", "surface", "volume_cut", "far_field"}
+    # stopped by the user, or no stop told: nothing
+    assert not _stop_kept(tmp_path, monkeypatch, place, {"stopped": True}).objects
+    assert not _stop_kept(tmp_path, monkeypatch, None).objects
+
+
+def test_the_wall_a_build_had_meshed_is_its_surface_steps_picture(tmp_path, monkeypatch):
+    from meshpipeline.engineer import spot_pictures as SP
+    X, T = _strip()
+    monkeypatch.setattr(SP, "surface_in", lambda out: (X, T, SP.MESHED[0]))
+    spot = {"places": [{"at_mm": [150.0, 10.0, 0.0]}]}
+    store = _stop_kept(tmp_path, monkeypatch, spot)
+    p = _payload(store, "surface")
+    assert p["kind"] == "surface" and p["faces"] == len(T) and "measure" not in p
+    # what the mesher was given is no mesh: it is not shown as one
+    monkeypatch.setattr(SP, "surface_in", lambda out: (X, T, "the triangles the mesher was given"))
+    assert SV.read_index("j7", store=_stop_kept(tmp_path, monkeypatch, spot))["b1"].keys() == {"stop"}

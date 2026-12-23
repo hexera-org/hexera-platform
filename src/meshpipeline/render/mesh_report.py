@@ -24,9 +24,9 @@ _OP = {"<=": "at most", ">=": "at least", "==": "exactly", "<": "under", ">": "o
 NOT_REVIEWED_FILE = "not_reviewed.txt"
 #: The report's verdict words, in the result screen's own words (viewer/result_panel.verdictOf,
 #: final_result.review_outcome_of): an unreviewed mesh is never "Passed", a missed floor or a missed ask never "Passed
-#: with notes", and a mesh nothing was measured on is never "Checked" (lead decisions 1 and 2). "Passed with notes"
+#: with notes", and a mesh nothing was measured on is never "Checked" (lead decisions 1 and 2). "Delivered with notes"
 #: stays only for a reviewed mesh whose own non-deciding limits went past their mark (WORD-tmp1), and says which.
-_PASSED, _NOTES, _CONCERNS, _FAILED = "Passed", "Passed with notes", "Delivered with concerns", "Failed"
+_PASSED, _NOTES, _CONCERNS, _FAILED = "Passed", "Delivered with notes", "Delivered with concerns", "Failed"
 _NOT_REVIEWED, _NOT_FULLY, _NOT_CHECKED = "Delivered, not reviewed", "Not fully checked", "Not checked"
 _SOLVER_OUT = {"pass": "Pass", "warnings": "Warnings", "fail": "Fail", "unmeasured": "Not fully checked"}
 
@@ -66,7 +66,7 @@ def _limit(op: Any, limit: Any) -> str:
 
 def _ok(v: Any) -> str:
     return {True: '<span class="ok">Met</span>', False: '<span class="no">Not met</span>'}.get(
-        v, '<span class="na">Not measured</span>')
+        v, "Not measured")
 
 
 def _internal(text: Any) -> bool:
@@ -100,7 +100,8 @@ def _open_rows(rows: Sequence[Mapping], key: str) -> str:
 
 
 def _verdict(payload: Mapping) -> tuple[str, str, str]:
-    """(class, words, what is open) for the report's verdict, from the payload's own checks and its review mark.
+    """(class, words, what is open) for the report's verdict, from the payload's own checks and its review mark. A mesh
+    that failed is "fail" (red), every other "pass" (green), never yellow (Areen, 22 Dec): what is off is in the words.
 
     A mesh nobody reviewed (the payload's "not_reviewed" line, or an FEA block that says reviewed False) says so with
     the plain line why; a mesh that missed a floor or an ask says so and which; a mesh nothing was measured on says it
@@ -116,16 +117,16 @@ def _verdict(payload: Mapping) -> tuple[str, str, str]:
         if outcome == "fail":
             return "fail", _FAILED, detail
         if fea.get("reviewed") is False or unreviewed:
-            return "unmeasured", _NOT_REVIEWED, words or unreviewed
+            return "pass", _NOT_REVIEWED, words or unreviewed
         if outcome == "pass":
             return "pass", _PASSED, ""
         if outcome == "concerns":           # the kept FEA block's own limits past their mark (engines/fea_results)
-            return "concerns", _NOTES, detail
+            return "pass", _NOTES, detail
         if outcome == "note":               # Opus reviewed it and it missed its floor (engines/fea_engineer)
-            return "concerns", _CONCERNS, detail
+            return "pass", _CONCERNS, detail
         if outcome:
-            return "unmeasured", _NOT_FULLY, detail
-        return "unmeasured", _NOT_CHECKED, detail
+            return "pass", _NOT_FULLY, detail
+        return "pass", _NOT_CHECKED, detail
     q = _m(payload.get("quality"))
     rows = [_m(r) for r in _l(q.get("criteria"))]
     detail = _open_rows(rows, "passed")
@@ -140,20 +141,21 @@ def _verdict(payload: Mapping) -> tuple[str, str, str]:
     if q.get("production_grade") is False or any(r.get("gating") and r.get("passed") is False for r in rows):
         return "fail", _FAILED, opened
     if unreviewed:
-        return "unmeasured", _NOT_REVIEWED, " ".join(w for w in (unreviewed, opened) if w)
+        return "pass", _NOT_REVIEWED, " ".join(w for w in (unreviewed, opened) if w)
     if missed:
         from meshpipeline.contracts.narration import asks_missed_words
-        return "concerns", f"Delivered, but {asks_missed_words(len(missed), len(asks))}", opened
+        return "pass", f"Delivered, but {asks_missed_words(len(missed), len(asks))}", opened
     # reviewer_render R1 (wave 11 F): Opus's own checker left lines open and Opus delivered anyway - concerns, with those
     # lines, as the result screen says (final_result.review_outcome_of: OPUS_UNMET), never "Passed"
     unmet = [str(x).strip() for x in _l(payload.get("opus_unmet")) if str(x or "").strip()]
     if unmet:
-        return "concerns", _CONCERNS, " ".join(w for w in (" ".join(unmet), detail) if w)
+        # (a number of the plan that came out otherwise is no concern: named, and nothing asked was missed - VER-32)
+        return "pass", _NOTES if all(x.startswith(("Not as planned: ", "Not everywhere: ")) for x in unmet) else _CONCERNS, " ".join(w for w in (" ".join(unmet), detail) if w)
     if detail:
-        return "concerns", _NOTES, detail
+        return "pass", _NOTES, detail
     if rows:
         return "pass", _PASSED, ""
-    return "unmeasured", _NOT_CHECKED, "No limit was measured on this mesh."
+    return "pass", _NOT_CHECKED, "No limit was measured on this mesh."
 
 
 def _key_numbers(payload: Mapping) -> list[tuple[str, str]]:
@@ -214,12 +216,18 @@ def _fea_limits(fea: Mapping) -> str:
             # an ask told, not judged (mesh_requirements.told_status): its own figure and status in plain words
             status = str(r.get("status") or ("Nearest there is" if r.get("told") == "nearest" else ""))
             rows.append([_e(r.get("label") or r.get("key")), _e(str(r.get("shown") or "")), "as asked",
-                         _ok(True) if status == "Met" else f'<span class="na">{_e(status)}</span>'])
+                         _ok(True) if status == "Met" else _e(status)])
             continue
         rows.append([_e(r.get("label") or r.get("key")), _e(_num(r.get("measured"))),
                      _e(_limit(r.get("op"), r.get("limit"))), _ok(r.get("ok"))])
     note = _m(fea.get("check")).get("solvers")
     return _table(("Check", "Measured", "Limit", "Result"), rows, "limits") + (f"<p class=\"hint\">{_e(note)}</p>" if note else "")
+
+
+def _not_measured(payload: Mapping) -> str:
+    """The measures the view should have and has not, one line each (render/surface_extras.NOT_MEASURED)."""
+    said = _m(_m(_m(payload.get("surface")).get("quality_fields")).get("not_measured"))
+    return "".join(f'<p class="hint">{_e(str(line))}</p>' for line in said.values())
 
 
 _CELL_TYPES = ("hexahedra", "polyhedra", "prisms", "pyramids", "tetrahedra")
@@ -239,15 +247,15 @@ def _asked_rows(payload: Mapping) -> list[list[str]]:
             result = _ok(met)
         elif r.get("applied") is not False and r.get("layer_cells"):
             # a layer count told as prism layers - told
-            result = '<span class="na">Told: prism layers</span>'
+            result = "Told: prism layers"
         else:
             # told, not judged, in the same words as the FEA tables (mesh_requirements.told_status) - a flexible
             # limit and a size built finer than asked (NOTE-14) too
             from meshpipeline.engines.mesh_requirements import told_status
             status = told_status(r)[1]
             result = _ok(True) if status == "Met" else (
-                '<span class="na">Set as asked</span>' if status.startswith("Applied")
-                else f'<span class="na">{_e(status)}</span>')
+                "Set as asked" if status.startswith("Applied")
+                else _e(status))
         if proposed:
             # a row nobody typed (engines/cfd_requirements.with_conditions): the default, as the result says it
             # (mesh_requirements._asked_label), never "You asked"
@@ -354,10 +362,22 @@ def _solvers(fea: Mapping) -> str:
     return "".join(out)
 
 
+def _joined(got: Mapping) -> str:
+    """How the parts of Opus's assembly are joined in the mesh (engines/fea_joined): the user's list, then every pair."""
+    pairs = []
+    for r in (_m(x) for x in _l(got.get("pairs"))):
+        ids, names = [str(p) for p in _l(r.get("parts"))], _l(r.get("names"))
+        who = [f"{names[k]} (part {p[1:]})" if k < len(names) and names[k] else f"part {p[1:]}" for k, p in enumerate(ids)]
+        pairs.append([_e(" and ".join(who)), _e(" and ".join([str(r.get("joined") or ""), *map(str, _l(r.get("also")))])),
+                      _e(_num(r["shared_nodes"]) if r.get("shared_nodes") else "-"),
+                      _e(", ".join(_num(v) for v in _l(r.get("at_mm"))) or "-"), _e(str(r.get("set_by") or ""))])
+    return _list(_l(got.get("lines"))) + _table(("Parts", "Joined as", "Shared nodes", "Where (mm)", "Set by"), pairs, "pairs")
+
+
 def _joints(fea: Mapping) -> str:
     a = _m(fea.get("assembly"))
     if not a:
-        return ""
+        return _joined(_m(fea.get("joined")))
     out = [f"<p>{_e(a.get('words') or '')}</p>"]
     opened = [_m(o) for o in _l(a.get("open_bonded"))]
     if opened:
@@ -412,7 +432,7 @@ def _download(fea: Mapping) -> str:
 
 
 _CSS = """
-:root{--ink:#1d1b18;--muted:#5d5a54;--faint:#8a867e;--line:#e3e0d8;--soft:#f6f5f1;--ok:#24804f;--warn:#9a6a12;--no:#b3261e;--accent:#e8611a}
+:root{--ink:#1d1b18;--muted:#5d5a54;--faint:#8a867e;--line:#e3e0d8;--soft:#f6f5f1;--ok:#24804f;--no:#b3261e;--accent:#e8611a}
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:var(--ink);font:13px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 main{max-width:900px;margin:0 auto;padding:32px 28px 48px}
@@ -421,7 +441,7 @@ header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:8
 h1{font-size:22px;margin:8px 0 4px;font-weight:600}
 .verdict{font-size:15px;font-weight:600;margin:6px 0 0}
 .open{margin:2px 0 0;color:var(--muted)}
-.verdict.pass{color:var(--ok)}.verdict.concerns,.verdict.unmeasured{color:var(--warn)}.verdict.fail{color:var(--no)}
+.verdict.pass{color:var(--ok)}.verdict.fail{color:var(--no)}
 dl.keys{display:flex;flex-wrap:wrap;gap:0;margin:14px 0 0}
 dl.keys div{padding:0 18px 0 0;margin:0 18px 6px 0;border-right:1px solid var(--line)}
 dl.keys div:last-child{border:0}
@@ -436,10 +456,10 @@ td{border-bottom:1px solid var(--line);padding:5px 8px 5px 0;vertical-align:top;
 tr{break-inside:avoid;page-break-inside:avoid}
 ul,ol{margin:4px 0 10px;padding-left:20px}li{margin:2px 0}
 ol.coords{columns:2;column-gap:28px;font-variant-numeric:tabular-nums}
-.ok{color:var(--ok)}.no{color:var(--no);font-weight:600}.na{color:var(--warn)}
+.ok{color:var(--ok)}.no{color:var(--no);font-weight:600}
 .hint{color:var(--faint);font-size:12px}
-.tag{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:1px 7px;margin-left:6px;color:var(--muted)}
-.tag.pass{color:var(--ok)}.tag.warnings,.tag.unmeasured{color:var(--warn)}.tag.fail{color:var(--no)}
+.tag{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:1px 7px;margin-left:6px}
+.tag.pass{color:var(--ok)}.tag.fail{color:var(--no)}
 .alert{border:1px solid var(--no);background:#fdf3f2;border-radius:6px;padding:8px 12px;margin:8px 0;color:var(--no)}
 .alert ul{color:var(--ink)}
 .units{background:var(--soft);border-radius:6px;padding:8px 12px}
@@ -463,7 +483,7 @@ def mesh_report_html(payload: Mapping[str, Any] | None) -> str:
     lead = re.sub(r"\s*\((?:[A-Z]+-[\w.-]+)(?:,\s*[A-Z]+-[\w.-]+)*\)", "", str(fea.get("lead") or "")).strip()
     sections = [
         ("units", "Units", f'<p class="units">{_e(_units(p))}</p>'),
-        ("limits", "Every limit", _fea_limits(fea) if fea else _cfd_limits(p)),
+        ("limits", "Every limit", (_fea_limits(fea) if fea else _cfd_limits(p)) + _not_measured(p)),
         ("places", "Places set aside, with coordinates", _places(fea) if fea else ""),
         ("walls", "Through the walls", _through_wall(fea) if fea else ""),
         ("joints", "Parts and joints", _joints(fea) if fea else ""),
@@ -481,7 +501,7 @@ def mesh_report_html(payload: Mapping[str, Any] | None) -> str:
             f"<title>Mesh report · {_e(title)}</title><style>{_CSS}</style></head><body><main>"
             f"<header><div class=\"brand\">Hexera · Mesh report</div><h1>{_e(title)}</h1>"
             # SHSTAGE-7b: a shell asked for and a solid delivered - why, first
-            + (f"<p class=\"verdict concerns lead\">{_e(lead)}</p>" if lead else "")
+            + (f"<p class=\"verdict\">{_e(lead)}</p>" if lead else "")
             + f"<p class=\"verdict {_e(cls)}\">{_e(said)}</p>"
             + (f"<p class=\"open\">{_e(open_words)}</p>" if open_words else "")
             + (f"<p>{_e(summary)}</p>" if summary else "")

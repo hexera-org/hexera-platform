@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.engines import plate_fallback as pf
 from meshpipeline.engines import plate_prism as pp
 from meshpipeline.engines import plate_ring_grid as _rg
 
@@ -267,6 +268,7 @@ def _whole_circles(gmsh) -> tuple[list[tuple[np.ndarray, float, list[int]]], lis
     return whole, rest
 
 
+@pf.closes_gmsh
 def _flat_rows(pr: pp.Prism, work: Path, size_mm: float, level: float, *, meet: dict | None = None) -> Flat:
     """PLAN-hex6 / PLAN-hex7: the cells (work/cells.brep) as rows and rings when their straight edges all run along
     two directions at right angles (a rectangle, a stepped rectangle, an L, a T ...) with round holes / round inner
@@ -289,7 +291,6 @@ def _flat_rows(pr: pp.Prism, work: Path, size_mm: float, level: float, *, meet: 
                 return k, 1.0 if c > 0 else -1.0
         raise rg.NoLayout("the block beside this one does not run along the section's rows")
 
-    from meshpipeline.engines import plate_fallback as pf
     from meshpipeline.engines import plate_ring_grid as rg
 
     gmsh = pf._gmsh_start("section")
@@ -386,8 +387,7 @@ def _flat_rows(pr: pp.Prism, work: Path, size_mm: float, level: float, *, meet: 
                 panels[i, j] = any(gmsh.model.isInside(2, s, [float(x) for x in p]) for p in probes for s in tags)
         area = float(sum(gmsh.model.occ.getMass(2, s) for s in tags))
     finally:
-        if gmsh.isInitialized():
-            gmsh.clear()
+        pf._gmsh_end()
     holes = sum(math.pi * float(r) ** 2 for (_m, r, _cs), dk in zip(whole, discs, strict=True) if not dk)
     laid = float(sum((us[i + 1] - us[i]) * (vs[j + 1] - vs[j]) for i in range(len(us) - 1)
                      for j in range(len(vs) - 1) if panels[i, j])) - holes
@@ -444,8 +444,6 @@ RULE_PLAIN = "PLAN-hex5"
 def _section_rings(gmsh, pr: pp.Prism, size_mm: float) -> int:
     """PLAN-hex3 on the section: a ring of quads round every full circle of the cells that has room (a bore's rim,
     or the edge of a blind bore's floor). Returns the rings made."""
-    from meshpipeline.engines import plate_fallback as pf
-
     occ = gmsh.model.occ
     e1, e2, origin = pr.e1, pr.e2, pr.origin
     faces = [s for _d, s in gmsh.model.getEntities(2)]
@@ -503,11 +501,10 @@ def _section_rings(gmsh, pr: pp.Prism, size_mm: float) -> int:
     return made
 
 
+@pf.closes_gmsh
 def _flat_plain(pr: pp.Prism, work: Path, size_mm: float, level: float, quads: bool = True) -> Flat:
     """The cells (work/cells.brep) meshed with free quads by gmsh, a ring of quads round each round hole with room
     (PLAN-hex3); each element's cell is found by its middle."""
-    from meshpipeline.engines import plate_fallback as pf
-
     gmsh = pf._gmsh_start("section")
     rings = 0
     try:
@@ -543,8 +540,7 @@ def _flat_plain(pr: pp.Prism, work: Path, size_mm: float, level: float, quads: b
         pf._gmsh_reset()
         raise
     finally:
-        if gmsh.isInitialized():
-            gmsh.clear()
+        pf._gmsh_end()
     q = np.vstack(got[3]) if got[3] else np.zeros((0, 4), int)
     tr = np.vstack(got[2]) if got[2] else np.zeros((0, 3), int)
     if not len(q) + len(tr):

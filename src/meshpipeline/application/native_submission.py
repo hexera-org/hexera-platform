@@ -22,10 +22,9 @@ from meshpipeline.contracts.mesh_execution import (
 
 logger = logging.getLogger(__name__)
 
-#: How often a run waiting on its remote mesh asks the database whether the job is still its own.
-#: A cancel is noticed within this plus one 10-second poll; one primary-key read per half minute
-#: per running mesh is nothing beside the execution it can stop.
-OWNERSHIP_RECHECK_SECONDS = 30.0
+#: How often a run asks the database whether the job is still its own: at every look at its mesh (cloud_run_client.POLL_S,
+#: routes/base.run_watched), one primary-key read each. At 30 s a mesh ran on for up to half a minute after its Stop.
+OWNERSHIP_RECHECK_SECONDS = 1.5
 
 
 
@@ -154,6 +153,10 @@ def _infrastructure_failure(engine: str, detail: str) -> dict:
             "log_tail": f"[CLOUD_RUN_FAILED] {engine}: {detail}"}
 
 
+#: the longest name the claims table holds (persistence.models: native_submissions.semantic_operation)
+OPERATION_LENGTH = 64
+
+
 def attempt_scoped_operation(workspace: Any) -> str:
     """The semantic operation for THIS planned attempt - and THIS meshing pass of it, when the
     workspace records one.
@@ -201,7 +204,10 @@ def attempt_scoped_operation(workspace: Any) -> str:
         NATIVE_MESH_SUBMISSION,
     )
 
-    m = re.fullmatch(r"attempt_(\d+)", Path(workspace).name)
+    # the attempt this workspace is, or lies in (a build of Opus's: attempt_2/engineer/builds/b1/case): each attempt
+    # numbers its builds from 1
+    ws = Path(workspace)
+    m = next((m for p in (ws, *ws.parents) if (m := re.fullmatch(r"attempt_(\d+)", p.name))), None)
     operation = (NATIVE_MESH_SUBMISSION if m is None
                  else f"{NATIVE_MESH_SUBMISSION}:attempt_{int(m.group(1))}")
     pass_index = read_native_pass(workspace)
@@ -219,6 +225,8 @@ def attempt_scoped_operation(workspace: Any) -> str:
     machine = mesh_machine.read(workspace) or {}
     if machine.get("where") == "gce" and machine.get("machine"):
         operation = f"{operation}:on_{machine['machine']}"
+    if len(operation) > OPERATION_LENGTH:
+        operation = f"{operation[:OPERATION_LENGTH - 13]}:{hashlib.sha256(operation.encode()).hexdigest()[:12]}"
     return operation
 
 
@@ -274,6 +282,40 @@ class ClaimingMeshExecutor:
         renew = getattr(self._inner, "renew_job", None)
         if renew is not None:
             renew(job_id)
+
+    def warm_session(self, session_id: str) -> str:
+        """A machine ready before Proceed (RUN-20): no run is submitted by it, so it needs no claim. None is made ready
+        while a run of the conversation goes on: that run has its machine, or goes without one."""
+        from meshpipeline.persistence.repositories.native_submission_repository import session_running
+        if session_running(session_id):
+            return "running"
+        fn = getattr(self._inner, "warm_session", None)
+        return str(fn(session_id)) if fn is not None else "none"
+
+    def adopt_session(self, job_id: str, session_id: str) -> str:
+        fn = getattr(self._inner, "adopt_session", None)
+        return str(fn(job_id, session_id)) if fn is not None else ""
+
+    def ready_machine(self, job_id: str) -> str:
+        fn = getattr(self._inner, "ready_machine", None)
+        return str(fn(job_id)) if fn is not None else ""
+
+    def machine_up_now(self) -> str:
+        """The machine this run's own job holds, when it is up now."""
+        from meshpipeline.application import execution_fence as fence
+        own, fn = fence.current_ownership(), getattr(self._inner, "machine_up_now", None)
+        return str(fn(own.job_id)) if fn is not None and own is not None else ""
+
+    def has_machines(self) -> bool:
+        fn = getattr(self._inner, "has_machines", None)
+        return fn is not None and bool(fn())
+
+    def run_aside(self, workspace: Any, *, engine: str, timeout: int, session_id: str = "",
+                  only_there: bool = False) -> dict:
+        """A run of no job (contracts/mesh_execution): no claim, for it is nobody's submission, and one made twice only
+        writes its one file twice."""
+        return self._inner.run_aside(workspace, engine=engine, timeout=timeout,  # type: ignore[attr-defined]
+                                     session_id=session_id, only_there=only_there)
 
     def release_job(self, job_id: str) -> None:
         """The job has ended: the machines held for it (RUN-4) are released (contracts/mesh_execution)."""

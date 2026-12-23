@@ -26,17 +26,17 @@ import { displayText } from "./geometry_form.js";
 // the run box's live line: what the running row is doing now, in plain words
 import { createRunProgress } from "./run_progress.js";
 // THE ONE FORMAT: the five build steps, the one caption under the one bar, each section's fixed facts
-import { BUILD_KEYS, RUNNING, attemptHeading, caption, designFacts, elapsedWords, engineFacts, engineLabel, stepOf,
-  stepTitle, verdictWords, cadWords, notReviewed } from "../core/run_format.js";
+import { BUILD_KEYS, RUNNING, caption, designFacts, elapsedWords, engineFacts, engineLabel, stepOf,
+  stepTitle, tryHeading, verdictWords, cadWords, notReviewed } from "../core/run_format.js";
 // the repair lane's words: every line it shows is built there, from the typed event
 import { foundWords, headlineOf, meshersLine, progressLine, statusOf } from "../core/repair_words.js";
 // the lane's last line for a repair parked for a person: the API's own words (pipeline/repair_attempt._WAITING_LINE)
 const WAITING_LINE="Some fixes change your part more than is applied without your approval: they are waiting for your review";
 import { barWidth } from "./check_progress.js";
 // the closing message of a finished run, as a summary rather than a wall of lines
-import { asksWords, outcomeHtml } from "./outcome.js";
+import { asksWords, offWords, outcomeHtml } from "./outcome.js";
 // the "Reviewing the mesh" row's words in view, as one story with the run's verdict
-import { NUMBERS_ONLY, pictureSrc, reviewEnd, reviewHtml, reviewMark } from "./review_row.js";
+import { NUMBERS_ONLY, pictureSrc, reviewEnd, reviewHtml } from "./review_row.js";
 // the empty stage seats the upload button in its drop zone, and hands it back when it fills
 // the plan card's mesh rows in plain words, and the checks a user can act on
 import { cardChecks, planRows } from "./plan_card.js";
@@ -84,8 +84,7 @@ const MARKS = {
 /* THE RUN HEADER'S MARK ONCE IT ENDED, by how it ended (the header's `r-` class): drawn in the ring's place */
 const TICK = '<path class="end-glyph" d="M7.5 12.4l3 3 6-6.6"/>';
 const END_GLYPH = {
-  pass: TICK, notes: TICK,
-  concerns: '<path class="end-glyph" d="M12 7.2v6"/><path class="end-glyph" d="M12 16.6v.2"/>',
+  pass: TICK,
   "repair-warn": '<path class="end-glyph" d="M12 7.2v6"/><path class="end-glyph" d="M12 16.6v.2"/>',
   fail: '<path class="end-glyph" d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/>',
   cancelled: '<path class="end-glyph" d="M8 12h8"/>', "repair-info": TICK,
@@ -145,25 +144,25 @@ export const Stage = {
     this._reset();},
   // what belongs to one run, cleared for the next
   _reset(){
-    this.nodes={};this.rows=null;this._activeKey=null;this._building=false;this._ev=null;this._unit='';this.proc=null;this.tl=null;
+    this.nodes={};this.rows=null;this.proc=null;this.tl=null;
     // the run started (or a new conversation): the card's model gives its GL context back
     clearTimeout(this._pmTimer);if(this._pmDrop)this._pmDrop();this._pm=null;
     if(this._pmWaiting&&this._pmWaiting.remove)this._pmWaiting.remove();this._pmWaiting=null;this._pmHoverPart=null;this._pm3dFailed=false;
-    // A NEW RUN STARTS CLEAN. The attempt the last run ended on, the attempts that built and a
-    // mesh bar a run left open when it ended mid-mesh all belonged to that run: kept, the next
-    // run's "Attempt 1" header went missing and its mesh bar never appeared (the old, detached
-    // one still counted as open).
-    this._engineAsked=false;this._builderOn=false;this._att=null;this._attSep=null;this._built=new Set();this._seq=0;this.meshBar=null;this._ended=false;
-    // the build's attempts (each with its steps), the machine sentence and a switch of engine waiting for its attempt
-    this._tries=[];this._triesOf=0;this._machine='';this._switchWhy='';this._noun='';
-    // ...and so did the stopped clock and the last event's time
-    this.finished=false;this._evt=0;this._t1=0;this._shownMax=0;this._lastEvt=0;this.t0=0;Run.reset();
-    // the repair lane and a repair-only run's shape are the run's own
-    this._rr=null;this._repairOnly=false;
+    this._resetSteps();Run.reset();
+    // the run's end, its stopped clock, the last event's time and a repair-only run's shape are the run's own
+    this._ended=false;this.finished=false;this._evt=0;this._t1=0;this._shownMax=0;this._lastEvt=0;this.t0=0;this._repairOnly=false;
     // a change to a delivered mesh names its box so (changeRun)
     this._changeRun=false;
     // the run's step log could not be read back (stepsMissing): said in its box's header, never as a chat bubble
     this._stepsMissing=false;},
+  // A RUN'S STEPS START CLEAN. The attempt the last run ended on, the attempts that built and a mesh bar a run left open
+  // when it ended mid-mesh all belonged to that run: kept, the next run's "Attempt 1" header went missing and its mesh
+  // bar never appeared (the old, detached one still counted as open). The build's attempts (each with its steps), a switch
+  // of engine waiting for its attempt and the repair lane go the same way.
+  _resetSteps(){
+    this._activeKey=null;this._building=false;this._ev=null;this._unit='';this._engineAsked=false;this._builderOn=false;
+    this._att=null;this._attSep=null;this._built=new Set();this._seq=0;this.meshBar=null;
+    this._tries=[];this._triesOf=0;this._switchWhy='';this._noun='';this._rr=null;this._movedAt=0;this._movedWhy='';},
   col(){return document.getElementById('cc');},
   /* THE CONVERSATION FOLLOWS THE NEWEST LINE ONLY WHILE THE READER IS AT IT. Scrolled up to read, it stays where
      they put it however the run updates; back at the bottom, it follows again. `force` is for what the user just
@@ -521,7 +520,7 @@ export const Stage = {
       <button class="proc-cancel" id="proc-cancel" type="button" hidden>Cancel run</button></div>
       <div class="tl rr-box" id="tl"></div>`;
     this.col().appendChild(p);this.proc=p;this.tl=p.querySelector('#tl');
-    this.rows={};ROWS.forEach(d=>{this.rows[d.key]=this._row(d);});this.nodes=this.rows;
+    this._drawRows();
     p.querySelector('#proc-cancel').onclick=()=>onCancel();
     // A FINISHED, DELIVERED RUN FOLDS TO ITS HEADER (final): the header opens and closes its steps, by click or key
     const head=p.querySelector('.proc-head'),flip=()=>{if(!p.classList.contains('proc-fold'))return;
@@ -544,6 +543,16 @@ export const Stage = {
     this.drawLive();
     // the box appears where the run started: in view, whatever the reader was looking at
     this.scrollBottom(true);},
+  _drawRows(){this.tl.innerHTML='';this.rows={};ROWS.forEach(d=>{this.rows[d.key]=this._row(d);});this.nodes=this.rows;},
+  /* THE RUN MOVED TO ANOTHER MACHINE (core/run_rows.moves): nothing of it runs until that one is up, and it starts over
+     there. So do its steps, in the same box under the same clock: the box said "Reviewing the mesh" through the wait and
+     the whole second run. What is said of the move is the live line while nothing runs, and stays on the step the run
+     begins again with. A job no machine had begun yet only waits. */
+  moved(text){this.ensureProc();if(this._ended)return;
+    const begun=ROW_KEYS.some(k=>this.rows[k].state!=='todo'),only=this._repairOnly,why=begun?String(text||'').trim():this._movedWhy;
+    this._resetSteps();this._movedAt=this.now();this._movedWhy=why;this._drawRows();
+    if(only){this._repairOnly=false;this.repairOnly();}
+    Run.moved(text,this.now());this.drawLive();},
   _row(d){
     const n=document.createElement('div');n.className='tl-node rr';n.dataset.row=d.key;
     n.innerHTML=`<div class="tl-dot"></div>
@@ -564,14 +573,14 @@ export const Stage = {
     return row;},
 
   // WAITING FOR A WORKER. The poller hands every status here; a non-empty `text` is the wait (with the
-  // backend's estimate), an empty one means a worker has it. It is said ONCE, on the run's live line, and only until
-  // the first step starts (S03-10 / S05-10: the header still said it beside a finished "Choosing the engine").
+  // backend's estimate), an empty one means a worker has it. It is said ONCE, on the run's live line, for as long as it
+  // is true: the steps said before a worker has the job (the check of the part) do not end it (dev-areen 22 Dec: three
+  // minutes of nothing under "The geometry is clean").
   // `sub` is the header's own line (the live steps not reaching the page). A finished run is left alone.
   waiting(text,sub){if(!this.proc||this.proc.classList.contains('done'))return;
     const s=this.proc.querySelector('#proc-sub');if(!s)return;
     s.textContent=sub||'';
-    const started=Object.values(this.rows||{}).some(r=>r.state&&r.state!=='todo');
-    Run.waiting(started?'':text);this.drawLive();},
+    Run.waiting(text);this.drawLive();},
   // The Cancel control is shown ONLY for a run this page is attached to live. A replayed run
   // renders the same card, and a control that could stop nothing must not be on it.
   /* THE RUN'S STEP LOG COULD NOT BE READ BACK (main.js replay): the steps in this box are incomplete. Said in the box's
@@ -656,7 +665,9 @@ export const Stage = {
       Object.assign(row,{state:'active',t0:this.now(),tEnd:null,skipped:false,seq:++this._seq,lane:agent||row.lane});
       if(row.mark==='back')row.mark=null;
       row.dot.className='tl-dot active';this._activeKey=key;
-      if(key!=='build')Run.lane(agent||key,this.now());this.drawLive();}
+      if(key!=='build')Run.lane(agent||key,this.now());
+      if(this._movedWhy){const why=this._movedWhy;this._movedWhy='';this._line(row,'moved',why);}
+      this.drawLive();}
     else if(agent&&agent!==row.lane&&key!=='build'){row.lane=agent;Run.lane(agent,this.now());this.drawLive();}
     row.lane=agent||row.lane;
     return row;},
@@ -776,6 +787,12 @@ export const Stage = {
   /* WHAT A ROW SAYS, always in view: a few plain lines, each kept under a key so a newer word on the
      same thing replaces the older one instead of piling up. */
   _line(row,key,text){const t=String(text||'').trim();if(!t)return;row.lines.set(key,t);this._drawSaid(row);},
+  /* THE RUN WAITS FOR OPUS: its line under `row`, and under no other; none for a run that goes on. The live line counts
+     the wait meanwhile (drawLive), and is the step's own again after it */
+  _awaits(row,text=''){
+    for(const k of ROW_KEYS){const r=this.rows&&this.rows[k];if(!r)continue;
+      const was=r.waits||'';r.waits=r===row?text:'';if(r.waits!==was){r.waitsFrom=this.now();this._drawSaid(r);}}
+    this.drawLive();},
   _drawSaid(row){
     // THE REVIEW ROW is its own story (render/review_row): the checks and what fell short, the pictures, what the
     // reviewer noted and the verdict - the grid of pictures is moved into its slot, never redrawn
@@ -786,20 +803,21 @@ export const Stage = {
     let html='';
     if(row.key==='design'){
       // THE DESIGN'S FOUR FACTS (core/run_format.designFacts): element type, base size, finest size and where, the
-      // planned count and machine - from the design receipt's rows and the design's own lines; the rest (the notes,
+      // planned count - from the design receipt's rows and the design's own lines; the rest (the notes,
       // other decisions) open with "and N more". Nothing is said while the design is still being made.
       const rec=(row.receipt&&row.receipt.rows)||[];
       const says=[...row.lines.entries()].filter(([k])=>k!=='plan').map(([,t])=>t);
       if(!rec.length&&!says.length&&row.lines.has('plan'))says.push(row.lines.get('plan'));
-      if(row.state!=='active'||rec.length){const f=designFacts(rec,says,this._machine);html+=this._factsHtml(row,f.facts,f.more);}}
+      if(row.state!=='active'||rec.length){const f=designFacts(rec,says);html+=this._factsHtml(row,f.facts,f.more);}}
     else if(row.key==='engine'){
       // THE ENGINE'S TWO FACTS: the engine in plain words and why; a warning opens below
       const f=engineFacts(row.lines.get('engine'));
       const rest=[...row.lines.entries()].filter(([k])=>k!=='engine').map(([,t])=>t);
       html+=this._factsHtml(row,f,rest);}
     else{
-      if(row.key==='build')html+=this._buildHtml(row);
+      if(row.key==='build')html+=this._buildHtml(row)+(row.ready&&!this._ended?`<p class="rr-line rr-ready" role="status">${esc(row.ready)}</p>`:'');
       html+=lines.map(t=>`<p class="rr-line">${esc(t)}</p>`).join('');}
+    if(row.waits&&!this._ended)html+=`<p class="rr-line rr-wait" role="status">${esc(row.waits)}</p>`;
     if(!html&&row.state==='done'&&(this._ended||row.skipped||row.key==='design')){
       // a row with steps folded under it did its work there: never "Nothing to design here" over the AI mesh
       // engineer's own plan and builds (live run 3, 15 Dec)
@@ -844,17 +862,15 @@ export const Stage = {
   noun(){return this._noun||(/^(cells)$/.test(this._unit||'')?'cells':'elements');},
   _learnNoun(text){const m=String(text||'').match(/\b(cells|elements)\b/);if(m&&!this._noun)this._noun=m[1];},
   /* THE BUILD'S ATTEMPTS. Every attempt has the same five steps (core/run_format BUILD_STEPS); a new one says in one line
-     why the last did not do and what happens next, and its steps start again under "Attempt N" - a count never resets
+     why the last did not do and what happens next, and its steps start again under "Try N" - a count never resets
      silently. */
-  _try(){if(!this._tries.length)this._tries.push({k:1,of:null,why:'',steps:[],t0:this.now()});return this._tries[this._tries.length-1];},
-  _newTry(row,why,of){
+  _try(){if(!this._tries.length)this._tries.push({k:1,why:'',steps:[],t0:this.now()});return this._tries[this._tries.length-1];},
+  _newTry(row,why){
     const was=this._try(),last=was.steps[was.steps.length-1],now=this.now();
     if(last&&last.t1==null){last.t1=now;last.failed=true;}
     was.t1=now;
-    // THE MOST ATTEMPTS THIS BUILD MAY MAKE, once known, heads every attempt ("Attempt 2 of 3")
-    if(Number(of)>0)this._triesOf=Math.max(Number(of),was.k+1);
-    this._tries.push({k:was.k+1,of:this._triesOf||null,why:String(why||'').trim(),steps:[],t0:now});
-    this._fold(row,attemptHeading(was.k+1,this._triesOf));
+    this._tries.push({k:was.k+1,why:String(why||'').trim(),steps:[],t0:now});
+    this._fold(row,tryHeading(was.k+1));
     this._drawSaid(row);},
   _buildStep(row,ev){
     const t=String(ev.text||'').trim(),tr=this._try(),now=this.now(),key=stepOf(ev);
@@ -877,10 +893,9 @@ export const Stage = {
     const tries=this._tries;if(!tries.length&&row.state!=='active')return '';
     const noun=this.noun(),cfd=noun==='cells',out=[],live=row.state==='active'&&!this._ended;
     const cur=tries.length?tries[tries.length-1]:{k:1,steps:[],why:''};
-    const of=this._triesOf||cur.of;
-    tries.slice(0,-1).forEach(tr=>out.push(`<p class="rr-try-old">${esc(attemptHeading(tr.k,of))} · ${esc(elapsedWords(((tr.t1||this.now())-tr.t0)/1000))}</p>`));
+    tries.slice(0,-1).forEach(tr=>out.push(`<p class="rr-try-old">${esc(tryHeading(tr.k))} · ${esc(elapsedWords(((tr.t1||this.now())-tr.t0)/1000))}</p>`));
     if(cur.why)out.push(`<p class="rr-try-why">${esc(cur.why)}</p>`);
-    if(tries.length>1)out.push(`<p class="rr-try-h">${esc(attemptHeading(cur.k,of))}</p>`);
+    if(tries.length>1)out.push(`<p class="rr-try-h">${esc(tryHeading(cur.k))}</p>`);
     const steps=cur.steps.length||!live?cur.steps:[{key:'ready',t0:row.t0||this.now(),t1:null}];
     const li=steps.map(s=>s.t1==null&&live
       ?`<li class="now" data-step="${s.key}"><span class="rs-t">${esc(stepTitle(s.key,noun))}</span><span class="rs-live"></span></li>`
@@ -909,7 +924,8 @@ export const Stage = {
       return;}
     let key=null;
     // a review whose verdict is in is not "Reviewing the mesh…" any more (verdict below)
-    if(!ended&&v.live)key=this._activeKey&&this.rows[this._activeKey].state==='active'
+    if(!ended&&v.live&&v.waiting)key=ROW_KEYS.find(k=>this.rows[k].state==='todo')||null;
+    else if(!ended&&v.live)key=this._activeKey&&this.rows[this._activeKey].state==='active'
       &&!this.rows[this._activeKey].reviewed?this._activeKey
       :(v.state==='queued'?(ROW_KEYS.find(k=>this.rows[k].state==='todo')||null):null);
     // THE ONE BAR: while a section runs it carries exactly one bar and one caption, the same on every route
@@ -927,10 +943,11 @@ export const Stage = {
         cap=caption({doing:st.doing||stepTitle(st.key,noun),n:st.n,of:st.of,unit:st.unit,noun,elapsed:(t-st.t0)/1000});}
       else{
         const s=r.now&&r.state==='active'&&r.now.t0>=(r.t0||0)?r.now:null;
-        const doing=v.state==='queued'?(String(v.current||'').replace(/…$/,'')||'Waiting for a mesh machine')
+        const doing=v.state==='queued'?(String(v.current||'').replace(/…$/,'')||'Waiting for a free machine')
           :s?s.doing:k==='review'&&r.lane==='reviewer'?'Reviewing the mesh against your brief'
           :k==='repair'&&r.prep?'Getting your part ready':RUNNING[k];
-        cap=caption({doing,n:s&&s.n,of:s&&s.of,unit:s&&s.unit,noun,elapsed:(t-((s&&s.t0)||r.t0||this.t0||t))/1000});}
+        cap=caption({doing,n:s&&s.n,of:s&&s.of,unit:s&&s.unit,noun,elapsed:(t-((s&&s.t0)||r.t0||this._movedAt||this.t0||t))/1000});}
+      if(r.waits)cap=caption({doing:'Waiting for Opus',elapsed:(t-r.waitsFrom)/1000});
       const sig=JSON.stringify([cap.text,cap.frac==null]);
       host.hidden=false;
       if(host.dataset.sig!==sig){host.dataset.sig=sig;
@@ -958,10 +975,14 @@ export const Stage = {
     // a step of the repair said here as well (a run recorded before 18 Dec): its lane has said it, typed
     if(agent==='repair'&&this._rr)return;
     const row=this.node(agent),t=String(ev.text).trim();
+    // A MESH IS READY WHILE THE RUN GOES ON (engineer/ready_mesh.LINES): one line on "Creating the mesh", kept under its
+    // steps until the run ends, whatever the run does next; it is no step and no work of its own
+    if(ev.kind==='ready'){const b=this.rows&&this.rows.build;if(b&&!this._ended){b.ready=t;this._drawSaid(b);}return;}
+    // OPUS IS OUT OF REACH AND THE RUN WAITS (engineer/reach): in view under the step at work until it answers again
+    if(ev.kind==='wait'||ev.kind==='goes_on'){this._awaits(ev.kind==='wait'&&!this._ended?row:null,t);
+      if(ev.kind==='goes_on')this._fold(row,t);return;}
     if(/^(cells|elements|shell elements)$/.test(String(ev.unit||'')))this._unit=String(ev.unit);
     if(/^(cells|elements)$/.test(String(ev.unit||''))&&!this._noun)this._noun=String(ev.unit);
-    // the machine the mesh runs on joins the design's planned count
-    if(ev.kind==='machine'&&/^Meshing on /.test(t)&&this._machine!==t){this._machine=t;this._drawSaid(this.rows.design);}
     // WHAT A SECTION OTHER THAN THE BUILD IS DOING NOW, for its caption ("Measuring your part · 120 of 925 faces")
     if(row.key!=='build'&&ev.kind!=='say'&&!/^Still /.test(t)){
       const was=row.now&&row.now.doing===t;
@@ -1056,8 +1077,8 @@ export const Stage = {
 
   // A REBUILD runs the design, the build and the review again. The rows stay the same four: their times
   // add up, the build row says in one line why it is building again, and the steps of each attempt are
-  // set apart under a small "Attempt N" in the fold.
-  attempt(n,of){
+  // set apart under a small "Try N" in the fold.
+  attempt(n){
     if(this._att===n)return;
     this.ensureProc();
     // a run that said no first attempt still had one once anything was built
@@ -1066,7 +1087,7 @@ export const Stage = {
       const rv=this.rows.review,b=this.rows.build;
       const why=rv.verdict==='FAIL'?'the review asked for changes'
         :rv.checks.bad.length?'the mesh did not pass its checks'
-          :!this._built.has(prev)?'nothing was built':'the last attempt did not finish';
+          :!this._built.has(prev)?'nothing was built':'it did not finish';
       // THE SAME LINE AS EVERY OTHER NEW ATTEMPT: why, and what happens next; a switch of engine says its own reason
       const said=this._switchWhy||`The last try stopped: ${why} · building it again`;this._switchWhy='';
       // THE ROW THAT SENT THE RUN BACK - the review, or the build when the run never got that far
@@ -1077,14 +1098,15 @@ export const Stage = {
         if(k==='review'){r.checks={n:0,bad:[]};r.lines.clear();r.reviewSaid=false;r.rsay=null;r.rebuild=false;
           r.numbersOnly='';
           if(r.gallery){r.gallery.el.remove();r.gallery=null;r.shots=null;}}
-        if(k==='build'){r.lines.delete('built');r.lines.delete('say');r.built=false;r.steps=[];}
+        r.waits='';
+        if(k==='build'){r.lines.delete('built');r.lines.delete('say');r.built=false;r.steps=[];r.ready='';}
         if(k==='design'){r.receipt=null;r.lines.clear();}
-        const sep=document.createElement('div');sep.className='tl-att';sep.textContent=`Attempt ${n}`;
+        const sep=document.createElement('div');sep.className='tl-att';sep.textContent=tryHeading(n);
         r.body.appendChild(sep);});
       last.mark='back';
       // the build's attempts go on counting: the one that ended is one line, the new one starts its steps again
-      if(this._tries.length||this._built.has(prev))this._newTry(b,said,Number(of)>=n?of:null);
-      else this._tries=[{k:1,of:null,why:said,steps:[],t0:this.now()}];
+      if(this._tries.length||this._built.has(prev))this._newTry(b,said);
+      else this._tries=[{k:1,why:said,steps:[],t0:this.now()}];
       ['design','build','review'].forEach(k=>{this.paint(this.rows[k]);this._drawSaid(this.rows[k]);});}
     this._att=n;this._building=false;
     // the builder starts: the CAD check is over, and where no engine was settled before, the choice of one begins
@@ -1092,7 +1114,7 @@ export const Stage = {
     if(this._choosing())this._activate('engine',DESIGNS_IN);
     Run.attempt(n,this.now());this.drawLive();},
   // THE REVIEW'S VERDICT, kept on its row: it decides the row's mark while the run is open (a FAIL is never a
-  // tick); once a delivered run ends, the run's verdict does (render/review_row.reviewMark). Its words are the
+  // tick); once a run ends with its mesh delivered, the box is green (final). Its words are the
   // review's own line when the run said one, else the verdict's - said once, in view, never again in the fold.
   // `rebuild`: the review asked for one more pass; the row says so at the end only if none was run.
   verdict(agent,ok,text,rebuild){const n=this.node(agent);
@@ -1296,26 +1318,28 @@ export const Stage = {
   final(data){
     // ONE ENDING PER RUN: two status polls in flight can both see the job end, and a second
     // ending drew a second closing message under the first.
-    if(this._ended)return;this._ended=true;
+    if(this._ended)return;this._awaits(null);this._ended=true;
     // THE END IS THE RUN'S OWN: the job's end time, else its last event's - never this page's "now", which on a run
     // read back hours later made every open row and the run's total that many hours long
     if(!(Date.parse(data.endedAt||'')>0)&&this._lastEvt)data={...data,endedAt:new Date(this._lastEvt).toISOString()};
     const cancelled=!!data.cancelled;
-    // a delivered mesh whose review left points open is never stamped PASS
+    // WHAT IS OFF IN A DELIVERED MESH IS SAID IN WORDS: concerns the review left open, never "Passed"
     const concerns=data.pass&&data.reviewOutcome==='delivered_with_concerns';
-    // a valid mesh the measured limits passed with some figures past a limit: "Passed, with notes",
+    // a valid mesh the measured limits passed with some figures past a limit: "Delivered, with notes",
     // the same words its result screen uses
     const notes=data.pass&&data.reviewOutcome==='passed_with_notes';
-    // WORD-tmp1: a typed ask the mesh did not meet - never a pass with notes: the warning mark and the count in words
+    // a number of the plan that came out otherwise is named in the headline itself (render/outcome.offWords)
+    const off=notes?offWords(data.concerns):'';
+    // WORD-tmp1: a typed ask the mesh did not meet - never a pass with notes: the count in words
     const asks=data.pass&&data.reviewOutcome==='asks_not_met'?(data.asks||{missed:1,total:0}):null;
     const missed=asks?(asksWords(asks)||'something you asked for was not met'):'';
-    // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: a mesh delivered that no review passed wears the warning mark
+    // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: a mesh delivered that no review passed says so
     const unreviewed=data.pass&&notReviewed(data.reviewOutcome);
     const failed=!data.pass&&!cancelled;
-    const outcome=concerns||asks||unreviewed?'concerns':notes?'notes':data.pass?'pass':cancelled?'cancelled':'fail';
+    const outcome=data.pass?'pass':cancelled?'cancelled':'fail';
     // THE MARKS FOLLOW HOW THE RUN ENDED (see markOf). A cancelled run's open row stopped; a failed
-    // run shows its failure where it stopped, unless a row already shows it; a delivered mesh whose
-    // review left points open is a warning on that review, not a failure.
+    // run shows its failure where it stopped, unless a row already shows it; a delivered mesh's rows are
+    // green (below, once they are closed).
     const rows=this.rows?ROW_KEYS.map(k=>this.rows[k]):[];
     const open=rows.filter(n=>n.state==='active');
     if(data.repair&&data.repair.choice==='standalone')this.repairOnly();
@@ -1324,14 +1348,10 @@ export const Stage = {
     const repairSaid=data.repair?this._repairEnded(data.repair,!!data.pass&&data.repair.choice!=='standalone'):null;
     if(cancelled)open.forEach(n=>{n.mark='ended';});
     else if(failed&&!rows.some(n=>n.state!=='todo'&&this.markOf(n)==='bad'))open.forEach(n=>{n.mark='bad';});
-    // A DELIVERED MESH'S REVIEW NEVER WEARS A CROSS when every check on it passed: a request for one more pass that was
-    // not acted on is a quiet note under a tick (owner, 2026-12-01: an X over "All 11 checks passed"); with concerns,
-    // the warning it always was
     // ONE STORY ON A DELIVERED MESH'S REVIEW ROW (owner, 3 Dec: a red cross, "asked for one more pass" and "left points
-    // open" over a run that passed with notes): its words and its mark are the run's verdict (render/review_row) - an
-    // amber mark when anything fell short or the result carries notes, else a tick; never a cross on a delivered mesh
+    // open" over a run that passed with notes): its words are the run's verdict (render/review_row)
     const rv=this.rows&&this.rows.review;
-    if(rv&&rv.state!=='todo'&&(rv.end=reviewEnd(data,rv)))rv.mark=reviewMark(rv.end,rv);
+    if(rv&&rv.state!=='todo')rv.end=reviewEnd(data,rv);
     // THE REVIEW'S VERDICT AND ITS TIME, said the same way on every route (core/run_format.verdictWords)
     if(rv&&rv.state!=='todo'&&!cancelled){rv.verdictWord=verdictWords(data);
       const t0=Date.parse(data.createdAt||''),t1=Date.parse(data.endedAt||'');
@@ -1342,7 +1362,7 @@ export const Stage = {
     this.at(data.endedAt);
     if(this.rows)this._endBuildSteps(this.rows.build);
     {const t0=Date.parse(data.createdAt||''),t1=Date.parse(data.endedAt||'');
-     Run.final({...data,concerns,notes,asks,unreviewed,totalMs:t0>0&&t1>0?t1-t0:(this.t0?this.now()-this.t0:null)},this.now());}
+     Run.final({...data,concerns,notes,off,asks,unreviewed,totalMs:t0>0&&t1>0?t1-t0:(this.t0?this.now()-this.t0:null)},this.now());}
     open.forEach(n=>this._close(n));
     this._repairClose();
     this.clock(data.createdAt,data.endedAt);
@@ -1358,6 +1378,10 @@ export const Stage = {
     // an engine that reports no final count still says it built one - never a live count passed off as it
     if(b&&b.built&&!b.lines.has('built')&&!failed&&!cancelled)this._line(b,'built','Mesh built.');
     if(b&&this._built.size>1)this._line(b,'attempts',`Took ${att}.`);
+    // A DELIVERED MESH IS GREEN IN EVERY ROW, as in the header (Areen, 22 Dec: "I only want it to be green or red"): what
+    // fell short in a step is in that row's words, never a yellow mark beside them, and its review never wears a cross
+    if(data.pass&&!this._repairOnly)rows.forEach(n=>{if(n.state==='todo')return;const m=this.markOf(n);
+      if(m==='warn'||m==='back'||(m==='bad'&&n===rv))n.mark='done';});
     // a row the run never reached says so; every other row says its own words (ROWS[].none when silent)
     rows.forEach(n=>{if(n.state==='todo'&&!n.lines.size&&(failed||cancelled)){n.saidEl.innerHTML='<p class="rr-line none">Not reached.</p>';}
       else this._drawSaid(n);this.paint(n);});
@@ -1373,7 +1397,7 @@ export const Stage = {
       if(orb)orb.innerHTML='<circle class="end-ring" cx="12" cy="12" r="10"/>'+(END_GLYPH[end]||END_GLYPH.pass);
       // ONE STATEMENT OF THE ENDING: the title says it; the clock beside it is the run's one total time
       this.proc.querySelector('.proc-title').textContent=this._repairOnly?(data.pass?repairTitle:cancelled?'Run cancelled':'Repair failed')
-        :concerns?'Mesh ready, with concerns':asks?`Mesh ready, but ${missed}`:unreviewed?'Mesh ready, not reviewed':notes?'Mesh ready, with notes':data.pass?'Mesh ready'
+        :concerns?'Mesh ready, with concerns':asks?`Mesh ready, but ${missed}`:unreviewed?'Mesh ready, not reviewed':off?`Mesh ready, ${off}`:notes?'Mesh ready, with notes':data.pass?'Mesh ready'
         // a change to a delivered mesh that did not come through: that mesh is still there, as it was
         :this._changeRun?(cancelled?'Change cancelled':'Change not made'):cancelled?'Run cancelled':'Run failed';
       this.proc.querySelector('#proc-sub').textContent=cancelled&&data.cancelReason?`reason: ${data.cancelReason}`
@@ -1396,7 +1420,7 @@ export const Stage = {
     // it, and no second persona announces it.
     // A message of several lines is the backend's structured account (final_result.render_message):
     // drawn as a summary with its detail folded away. A one-line ending stays a plain chat line.
-    if(data.text&&String(data.text).includes('\n'))this.outcome(data.text,{concerns,notes,asks,unreviewed,change:this._changeRun,
+    if(data.text&&String(data.text).includes('\n'))this.outcome(data.text,{concerns,notes,off,asks,unreviewed,change:this._changeRun,
       engineer:data.leadBy==='mesh_engineer'});
     else if(data.text)this.chat('assistant',data.text);
 

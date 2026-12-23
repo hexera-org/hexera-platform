@@ -23,13 +23,19 @@ STAGES = ("castellated", "snapped", "layered")
 #: the mesh a build finished, as a stage to go on from: nothing is made again, only its flagged faces closed
 FINISHED = "finished"
 #: what a build says beside its case: the wall faces with fewer layers than asked, and what closing faces did
-SHORT, CLOSED = "layers_short.npz", "faces_closed.json"
+CLOSED = "faces_closed.json"
 #: the faces checkMesh flags that closing them can mend: its own sets of faces
 FLAGGED = ("skewFaces", "wrongOrientedFaces")
 #: the kept stages beside the case: <stage>.tgz of every rank's mesh, and RECORD saying what they are
 KEPT, RECORD = "snappy_stages", "stages.json"
 #: the case's plan: {"from": stage or "", "close": true to close the flagged faces of the finished mesh, "areas": [{"name", "layers", "spheres", "boxes", "faces"}]} (metres)
 PLAN = "snappy_spot.json"
+#: the programs round snappyHexMesh and what each does, as a stop says it; OWN: a step of this run's own code, CHECK: the check
+OWN, CHECK = "run", "checkMesh"
+HELPERS = {"surfaceFeatureExtract": "reading the part's sharp edges", "blockMesh": "laying the background cells",
+           "decomposePar": "sharing the background cells out over the cores", "split": "giving areas of the wall their own layers",
+           "createPatch": "putting the areas of the wall together", "reconstructParMesh": "putting the cores' parts of the mesh together",
+           OWN: "preparing or reading a step", CHECK: "checking the finished mesh"}
 #: the part's triangles by CAD face, when an area names faces: X (metres), T, F
 FACES = "snappy_spot_faces.npz"
 
@@ -73,6 +79,13 @@ def flags(ws: Path, *, castellate: bool, snap: bool, layers: bool) -> None:
     f.write_text(text)
 
 
+def edge_files(ws: Path) -> tuple[str, ...]:
+    """The sharp-edge files the case makes snappyHexMesh read: what surfaceFeatureExtract has to leave."""
+    f = Path(ws) / "system" / "snappyHexMeshDict"
+    return tuple(f"constant/triSurface/{n}" for n in dict.fromkeys(
+        re.findall(r'file\s+"([^"]+\.eMesh)"', f.read_text() if f.exists() else "")))
+
+
 def wants_layers(ws: Path) -> bool:
     f = Path(ws) / "system" / "snappyHexMeshDict"
     return not f.exists() or bool(re.search(r"addLayers\s+true;", f.read_text()))
@@ -95,19 +108,41 @@ def roots(ws: Path) -> list[Path]:
 
 
 # ------------------------------------------------------------------------------------------------- keep and put back
-def collect(ws: Path, ran: list[str], wrote: int, *, done: bool) -> list[str]:
+def broken_file(mesh: Path) -> str:
+    """The first file of a polyMesh folder that is not there, is empty, or was cut off before its end, and which of these;
+    "" when it is whole. OpenFOAM writes its banner first and closes the file with a line of stars."""
+    from meshpipeline.engines.snappy.parallel_stages import REQUIRED_POLYMESH
+    for name in REQUIRED_POLYMESH:
+        f = Path(mesh) / name
+        if not f.is_file():
+            return f"{name} is not there"
+        if not f.stat().st_size:
+            return f"{name} is empty"
+        with f.open("rb") as fh:
+            banner = fh.read(8).startswith(b"/*---")
+            fh.seek(-min(200, f.stat().st_size), 2)
+            if banner and not fh.read().rstrip().endswith(b"*** //"):
+                return f"{name} stops before its end ({f.stat().st_size:,} bytes)"
+    return ""
+
+
+def broken(ws: Path, folder: str) -> str:
+    """The first broken file of a mesh in the case's parts (`folder`: constant, or a stage's time), named as it lies there."""
+    said = ((r.relative_to(ws) / folder / "polyMesh", broken_file(r / folder / "polyMesh")) for r in roots(ws))
+    return next((f"{at.as_posix()}/{why}" for at, why in said if why), "")
+
+
+def collect(ws: Path, ran: list[str], wrote: int, *, done: bool) -> tuple[list[str], str]:
     """After one snappyHexMesh (not -overwrite: each stage it ran wrote its mesh to a time of its own, 1, 2, 3): the
     last whole stage becomes the case's mesh, the ones before it are held beside it - that one too when the run was
-    not `done`. `wrote`: the meshes its log says it finished writing. The whole stages."""
-    from meshpipeline.engines.snappy.parallel_stages import REQUIRED_POLYMESH
-    where, whole = roots(ws), []
-    if "layered" in ran[:wrote]:
-        layers_short(ws, where, str(ran.index("layered") + 1))
+    not `done`, or ended as if done with a stage missing. `wrote`: the meshes its log says it finished writing. (The whole
+    stages, the first file of those it finished that is not whole): one reading for both, or a file that goes between two is unnamed."""
+    where, whole, lost = roots(ws), [], ""
     for k, stage in enumerate(ran[:wrote], start=1):
-        if all((r / str(k) / "polyMesh" / n).is_file() for r in where for n in REQUIRED_POLYMESH):
-            whole.append(stage)
-        else:
+        lost = broken(ws, str(k))
+        if lost:
             break
+        whole.append(stage)
     for r in where:
         for k, stage in enumerate(ran, start=1):
             src = r / str(k) / "polyMesh"
@@ -121,9 +156,9 @@ def collect(ws: Path, ran: list[str], wrote: int, *, done: bool) -> list[str]:
             else:
                 _hold(ws, stage, r, src)
             shutil.rmtree(r / str(k), ignore_errors=True)
-    if whole and not done and whole[-1] in STAGES[:2]:
+    if whole and (not done or whole != ran) and whole[-1] in STAGES[:2]:
         hold_current(ws, whole[-1])
-    return whole
+    return whole, lost
 
 
 def _held(ws: Path, stage: str) -> Path:
@@ -138,15 +173,18 @@ def _hold(ws: Path, stage: str, root: Path, src: Path, *, copy: bool = False) ->
 
 
 def hold_current(ws: Path, stage: str) -> None:
-    """The case's mesh as it stands, held as `stage` before a step works on it."""
+    """The case's mesh as it stands, held as `stage` before a step works on it. One with a broken file is no good stage."""
+    if broken(ws, "constant"):
+        return
     for r in roots(ws):
         _hold(ws, stage, r, r / "constant" / "polyMesh", copy=True)
 
 
 def pack(ws: Path, *, ranks: int, **more: Any) -> list[str]:
-    """The held stages packed for the way home (one file each) and recorded; the stages kept."""
+    """The held stages packed for the way home (one file each) and recorded; the stages kept (TIME-tmp1: a run that was
+    stopped keeps its good steps)."""
     kept = []
-    for stage in STAGES[:2]:
+    for stage in STAGES:
         d = _held(ws, stage)
         if d.is_dir():
             with tarfile.open(d.with_suffix(".tgz"), "w:gz", compresslevel=1) as tf:
@@ -245,8 +283,10 @@ def inside(centres, area: dict[str, Any], tri: dict[str, Any] | None):
         lo, hi = np.minimum(b[:3], b[3:6]), np.maximum(b[:3], b[3:6])
         hit |= ((C >= lo) & (C <= hi)).all(axis=1)
     if area.get("faces") and tri is not None and len(C):
-        from scipy.spatial import cKDTree
-        hit |= np.isin(tri["F"][cKDTree(tri["C"]).query(C)[1]], [int(f) for f in area["faces"]])
+        # (the triangle itself: a CAD kernel's are long strips beside tiny ones, and by their middles 19,685 wall faces
+        # were on a face that has 14,715 nodes, b003_003, 22 Dec)
+        from meshpipeline.cad.nearest_triangle import nearest
+        hit |= np.isin(np.asarray(tri["F"])[nearest(C, np.asarray(tri["X"], dtype=float))[1]], [int(f) for f in area["faces"]])
     return hit
 
 
@@ -259,7 +299,7 @@ def split(ws: Path, areas: list[dict[str, Any]], sh: Callable[[str, str], bool])
     tri = None
     if any(a.get("faces") for a in areas):
         with np.load(ws / FACES) as z:
-            tri = {"C": z["X"][z["T"]].mean(axis=1), "F": z["F"]}
+            tri = {"X": z["X"][z["T"]], "F": z["F"]}
     where = roots(ws)
     walls = [p["name"] for p in patches(where[0] / "constant" / "polyMesh") if p["type"] == "wall"]
     names = {(i, w): f"{w}_{a['name']}" for i, a in enumerate(areas) for w in walls}
@@ -308,9 +348,10 @@ def split(ws: Path, areas: list[dict[str, Any]], sh: Callable[[str, str], bool])
 
 
 # ------------------------------------------------------------------------------------------------- which stage failed
-def at_fault(ws: Path, sh: Callable[[str, str], bool], *, fatal: bool, skewed: int) -> tuple[str, int]:
+def at_fault(ws: Path, sh: Callable[[str, str], bool], *, fatal: bool, skewed: int, last: str) -> tuple[str, int]:
     """The stage that left the faults, and how many too skewed faces were there before the layers: "snapped" when the held
-    snapped mesh has invalid cells already - or, where skewed faces are the only fault, all of them - else "layered"."""
+    snapped mesh has invalid cells already - or, where skewed faces are the only fault, all of them - else "layered".
+    `last`: the last stage this mesh has (a mesh with no layers was left so by the one before). "": it is not known."""
     from meshpipeline.engines.checkmesh_validity import fatal_defects
     ws = Path(ws)
     d, tar = _held(ws, "snapped"), _held(ws, "snapped").with_suffix(".tgz")
@@ -320,8 +361,10 @@ def at_fault(ws: Path, sh: Callable[[str, str], bool], *, fatal: bool, skewed: i
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
         safe_extract_tar(path=tar, dest=d)
+    if last != "layered":
+        return last, skewed
     if not d.is_dir():
-        return "layered", 0
+        return "", 0
     case = ws / KEPT / "_check"
     shutil.rmtree(case, ignore_errors=True)
     case.mkdir(parents=True)
@@ -332,8 +375,8 @@ def at_fault(ws: Path, sh: Callable[[str, str], bool], *, fatal: bool, skewed: i
         (root / "constant").mkdir(parents=True, exist_ok=True)
         (root / "constant" / "polyMesh").symlink_to(d / n)
     rel = f"{KEPT}/_check"
-    sh(f"mpirun --allow-run-as-root --oversubscribe -np {len(names)} checkMesh -constant -parallel -case {rel}"
-       if names != ["serial"] else f"checkMesh -constant -case {rel}", "checkMesh.snapped.log")
+    told = sh(f"mpirun --allow-run-as-root --oversubscribe -np {len(names)} checkMesh -constant -parallel -case {rel}"
+              if names != ["serial"] else f"checkMesh -constant -case {rel}", "checkMesh.snapped.log")
     try:
         said = (ws / "checkMesh.snapped.log").read_text(errors="replace")
     except OSError:
@@ -346,13 +389,33 @@ def at_fault(ws: Path, sh: Callable[[str, str], bool], *, fatal: bool, skewed: i
         shutil.rmtree(d / n / "sets", ignore_errors=True)
     if d != _held(ws, "snapped"):
         shutil.rmtree(d, ignore_errors=True)
+    if not told:
+        return "", 0
     return ("snapped" if first else "layered"), before
+
+
+def said(log: Path, how: str = "", *, rc: int = 0, missing: Any = ()) -> str:
+    """Why a program of the run stopped, facts first: how it was ended or ended itself, what it did not leave, its own words."""
+    import signal
+    try:
+        own = last_words(Path(log).read_text(errors="replace"))
+    except OSError:
+        own = ""
+    n = -rc if rc < 0 else rc - 128
+    if not how and rc != -1 and 0 < n < 65 and "it ended on signal" not in own:
+        how = f"it was killed by signal {n}" + (f" ({signal.Signals(n).name})" if n in {s.value for s in signal.Signals} else "")
+    if not how and missing:
+        first, *more = missing                      # (the rest of the same folder by their names alone)
+        rest = [m.rsplit("/", 1)[1] if m.rsplit("/", 1)[0] == first.rsplit("/", 1)[0] else m for m in more]
+        how = "it ended " + ("as if done" if not rc else f"with code {rc}") + f" and left no {', '.join([first, *rest])}"
+    return "; ".join(x for x in (how, own) if x) or f"it ended with code {rc} and said nothing"
 
 
 def last_words(log: str) -> str:
     """What a snappyHexMesh that stopped said itself: OpenFOAM's own error, else what it was doing last and how it ended
     - without the launcher's lines round them, which say nothing of the mesh."""
-    lines = [re.sub(r"^\[\d+\]\s?", "", x).strip() for x in log.splitlines()]
+    from meshpipeline.contracts.own_words import own_words
+    lines = [re.sub(r"^\[\d+\]\s?", "", x).strip() for x in own_words(log).splitlines()]
     at = next((i for i, x in enumerate(lines) if "FOAM FATAL" in x), None)
     if at is not None:
         end = next((i for i in range(at, len(lines)) if lines[i].startswith(("FOAM exiting", "FOAM aborting", "FOAM parallel run"))),
@@ -362,61 +425,8 @@ def last_words(log: str) -> str:
     launcher = next((i for i, x in enumerate(said) if set(x) == {"-"} and len(x) > 40 and i + 1 < len(said)
                      and ("job" in said[i + 1] or "mpirun" in said[i + 1])), len(said))
     how = next((x.split("exited on ", 1)[1].rstrip(".") for x in said[launcher:] if "exited on " in x), "")
-    return "; ".join([*([f"the last it did: {said[launcher - 1]}"] if launcher else []), *([f"it ended on {how}"] if how else [])])
-
-
-# ------------------------------------------------------------------------------------------- where the layers fell short
-def _face_values(raw: bytes, name: str, n: int):
-    """One patch's values in a field snappyHexMesh wrote (binary), a value a face."""
-    import numpy as np
-    m = re.compile(rb"\n\s*\"?" + re.escape(name.encode()) + rb"\"?\s*\{[^{}]*?\bvalue\s+(?:uniform\s+([-+0-9.eE]+)|"
-                   rb"nonuniform\s+List<scalar>\s*(\d+)\s*\()").search(raw, raw.index(b"boundaryField"))
-    if m is None:
-        raise RuntimeError(f"no values on {name}")
-    if m.group(1) is not None:
-        return np.full(n, float(m.group(1)))
-    return np.frombuffer(raw, dtype="<f8", count=int(m.group(2)), offset=m.end())
-
-
-def layers_short(ws: Path, where: list[Path], time: str) -> None:
-    """The wall faces the layer stage left with fewer layers than it was asked for, from its own count on each face:
-    their places and counts beside the case (SHORT). Evidence: nothing is stopped by it."""
-    import numpy as np
-
-    from meshpipeline.engines.snappy_hexmesh import parse_layer_coverage
-    (ws / SHORT).unlink(missing_ok=True)
-    try:
-        per = parse_layer_coverage((ws / "snappyHexMesh.log").read_text(errors="replace"))["per_patch"]
-        X, N, W, total = [], [], [], 0
-        for r in where:
-            raw = (r / time / "nSurfaceLayers").read_bytes()
-            for p in patches(r / time / "polyMesh"):
-                want = int((per.get(p["name"]) or {}).get("layers_target") or 0)
-                if p["type"] != "wall" or not want or not p["n"]:
-                    continue
-                n = np.rint(_face_values(raw, p["name"], p["n"]))
-                low = n < want
-                total += p["n"]
-                X.append(wall_centres(r / time / "polyMesh", p["start"], p["n"])[low])
-                N.append(n[low])
-                W.append(np.full(int(low.sum()), want))
-        if total:
-            np.savez_compressed(ws / SHORT, X=np.concatenate(X), N=np.concatenate(N).astype(int),
-                                W=np.concatenate(W).astype(int), total=total)
-    except (OSError, ValueError, RuntimeError, KeyError):
-        import logging
-        logging.getLogger(__name__).warning("snappy: where the layers fell short was not read", exc_info=True)
-
-
-def write_fields(ws: Path, on: bool) -> None:
-    """snappyHexMesh asked for its own count of layers on every wall face, or the case as it was written again."""
-    f, line = Path(ws) / "system" / "snappyHexMeshDict", "\nwriteFlags ( layerFields );\n"
-    if f.exists():
-        text = f.read_text()
-        if on and "writeFlags" not in text:
-            f.write_text(text + line)
-        elif not on and line in text:
-            f.write_text(text.replace(line, ""))
+    last = next((x for x in reversed(said[:launcher]) if any(c.isalnum() for c in x)), "")        # (not a heading's underline)
+    return "; ".join([*([f"the last it did: {last}"] if last else []), *([f"it ended on {how}"] if how else [])])
 
 
 # ----------------------------------------------------------------------------------------- the flagged faces, closed
@@ -425,7 +435,7 @@ def keep_finished(case: Path, ws: Path) -> None:
     dst = Path(ws) / KEPT / FINISHED
     shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(Path(case) / "constant" / "polyMesh", dst)
-    for name in ("snappyHexMesh.log", "mesh_quality.json", SHORT):
+    for name in ("snappyHexMesh.log", "mesh_quality.json"):
         if (Path(case) / name).is_file():
             shutil.copy2(Path(case) / name, Path(ws) / name)
 
@@ -480,9 +490,10 @@ def _worst_square(log: Path) -> float:
     return float(m.group(1)) if m else 0.0
 
 
-def close_faces(ws: Path, sh: Callable[[str, str], bool]) -> dict[str, Any]:
+def close_faces(ws: Path, sh: Callable[[str, str], str]) -> dict[str, Any]:
     """The faces checkMesh flags in the finished mesh closed onto their neighbours, wider while that leaves fewer; what
-    it did, measured (CLOSED). The mesh is left as it was when nothing got better."""
+    it did, measured (CLOSED). The mesh is left as it was when nothing got better. `sh` runs one program and says why it
+    stopped, "" when it did its work: one that did not ends the closing there, told as that (`stopped`)."""
     import numpy as np
 
     from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT
@@ -503,9 +514,10 @@ def close_faces(ws: Path, sh: Callable[[str, str], bool]) -> dict[str, Any]:
         square = None
     # (a measurement of the mesh put back is of that mesh, not of what this run hands over)
     (ws / "mesh_quality.json").unlink(missing_ok=True)
+    stopped = ""
     if square is None or not any((sets / n).is_file() for n in FLAGGED):
         shutil.rmtree(sets, ignore_errors=True)
-        sh("checkMesh -constant", "checkMesh.close.log")
+        stopped = sh("checkMesh -constant", "checkMesh.close.log")
         square = _worst_square(ws / "checkMesh.close.log")
     before = left = flagged()
     done: dict[str, Any] = {"flagged": before, "left": before, "points_moved": 0, "farthest_mm": 0.0,
@@ -521,11 +533,12 @@ def close_faces(ws: Path, sh: Callable[[str, str], bool]) -> dict[str, Any]:
         shutil.rmtree(was, ignore_errors=True)
         was.parent.mkdir(exist_ok=True)
         shutil.copytree(poly, was)
-        ok = sh("topoSet -constant", "topoSet.log") and sh("collapseEdges -constant -overwrite -collapseFaceSet toClose",
-                                                           "collapseEdges.log")
-        if ok:
+        stopped = sh("topoSet -constant", "topoSet.log") or sh("collapseEdges -constant -overwrite -collapseFaceSet toClose",
+                                                               "collapseEdges.log")
+        if not stopped:
             shutil.rmtree(sets, ignore_errors=True)
-            ok = sh("checkMesh -constant", "checkMesh.close.log")
+            stopped = sh("checkMesh -constant", "checkMesh.close.log")
+        ok = not stopped
         worst = _worst_square(ws / "checkMesh.close.log")
         now = flagged() if ok else left
         if now >= left:
@@ -550,6 +563,8 @@ def close_faces(ws: Path, sh: Callable[[str, str], bool]) -> dict[str, Any]:
             d = cKDTree(new).query(gone)[0]
             done.update(points_moved=len(gone), farthest_mm=float(f"{1e3 * d.max():.3g}"))
     done["left"] = left
+    if stopped:
+        done["stopped"] = stopped
     (ws / CLOSED).write_text(json.dumps(done), encoding="utf-8")
     return done
 

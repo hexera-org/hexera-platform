@@ -348,8 +348,8 @@ def test_write_staged_round_trips_float32_points_so_the_patches_stay_joined(tmp_
 
 def test_one_entry_point_routes_a_cad_solid_to_the_brep_and_anything_else_to_the_surface(tmp_path, monkeypatch):
     """stage_internal is the one call an engine makes: a STEP goes through the B-rep path as
-    before; any other upload is the staged input.stl; and a B-rep that cannot be separated falls
-    back to its own staged surface instead of refusing."""
+    before; any other upload is the staged input.stl, and so is a B-rep whose openings lie on no flat
+    faces (INS-19, said); any other failure of the B-rep path is the stop."""
     from meshpipeline.cad import cad_tessellate
     from meshpipeline.cad.internal_surface import stage_internal
     from meshpipeline.cad.stl_io import write_stl_binary
@@ -360,14 +360,18 @@ def test_one_entry_point_routes_a_cad_solid_to_the_brep_and_anything_else_to_the
         calls.append(src)
         if "flat" in str(src):
             return {"stls": {}, "openings": {}, "facts": {}}
-        raise RuntimeError("internal-flow geometry needs >=2 flat openings")
+        if "broken" in str(src):
+            raise RuntimeError("the kernel died")
+        raise cad_tessellate.FlatFacesMissPort("internal-flow geometry needs >=2 flat openings")
     monkeypatch.setattr(cad_tessellate, "tessellate_internal", fake_brep)
     assert stage_internal(tmp_path / "flat.step", tmp_path, prepared=None,
                           intake_patches=_ports())["stls"] == {}
     t = stage_internal(tmp_path / "curved.step", tmp_path, prepared=None, intake_patches=_ports())
-    assert set(t["stls"]) == {"wall", "feed", "exit"} and "flat openings" in t["facts"]["cad_path_failed"]
+    assert set(t["stls"]) == {"wall", "feed", "exit"} and "flat openings" in t["facts"]["read_from_triangles"]
+    with pytest.raises(InternalSurfaceError, match="the kernel died"):
+        stage_internal(tmp_path / "broken.step", tmp_path, prepared=None, intake_patches=_ports())
     t = stage_internal(tmp_path / "upload.obj", tmp_path, prepared=None, intake_patches=_ports())
-    assert t["source"] == "surface" and len(calls) == 2
+    assert t["source"] == "surface" and len(calls) == 3
 
 
 # -------------------------------------------------------------------------------- the lids ----
@@ -441,3 +445,26 @@ def test_a_flood_test_that_did_not_run_is_never_recorded_as_held():
     st = stage_triangles(_tube(0.05, 0.04), intake_patches=_ports(d_mm=80.0), leak_check=False)
     [sealed] = [d for d in st.facts["decisions"] if d["rule"] == "INS-5" and d["decided"] == "sealed"]
     assert sealed["value"] is False and "did not run" in sealed["words"]
+
+
+def test_an_opening_no_wall_meets_is_told_in_plain_words_not_sent_to_a_mesher(tmp_path, monkeypatch):
+    from meshpipeline.cad import internal_surface as isf
+    good = stage_triangles(_tube(0.05), intake_patches=None)
+    names = list(good.ports)
+    assert isf.floating_lids(good) == []
+    n = len(good.verts)
+    a = np.linspace(0.0, 2 * math.pi, 9)[:-1]
+    disc = np.c_[np.full(8, 1.0), 0.02 * np.cos(a), 0.02 * np.sin(a)]
+    good.verts = np.concatenate([good.verts, [[1.0, 0.0, 0.0]], disc])
+    good.faces = np.concatenate([good.faces, [[n, n + 1 + k, n + 1 + (k + 1) % 8] for k in range(8)]])
+    good.labels = [*good.labels, *(["bolt_hole"] * 8)]
+    good.ports["bolt_hole"] = good.ports[names[0]]
+    assert isf.floating_lids(good) == ["bolt_hole"]
+    monkeypatch.setattr(isf, "stage_triangles", lambda *a, **k: good)
+    # which openings go together is Opus's: no wrap, which would leave this one out by itself, is started
+    from meshpipeline.cad.alpha_wrap import inside_stage
+    monkeypatch.setattr(inside_stage, "stage_by_inside_wrap", lambda *a, **k: pytest.fail("wrapped by itself"))
+    from meshpipeline.cad.stl_io import write_stl_binary
+    write_stl_binary(tmp_path / "input.stl", _tube(0.05))
+    with pytest.raises(InternalSurfaceError, match="bolt_hole does not open into the same space as"):
+        stage_internal_surface(tmp_path / "input.stl", tmp_path / "out")

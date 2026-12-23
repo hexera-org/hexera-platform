@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from meshpipeline.cad.stl_io import _box_triangles, read_stl_solids, write_stl_binary
+from meshpipeline.cad.stl_io import _box_triangles, write_stl_binary
 
 
 # ---------------------------------------------------------------------------------- INT-tmp14: the plane tie ----
@@ -97,44 +97,22 @@ def _wrap_ws(tmp_path):
     return ws, patches
 
 
-def test_openings_the_wrap_cannot_reach_are_left_as_wall_and_the_rest_wrapped_once_more(tmp_path, monkeypatch):
-    from meshpipeline.cad.alpha_wrap import inside as IW
-    from meshpipeline.cad.alpha_wrap import inside_stage as IS
-    from meshpipeline.cad.fluid_passages import openings_not_meshed
-    from meshpipeline.cad.internal_surface import bound_patches
-    ws, patches = _wrap_ws(tmp_path)
-    calls = []
-
-    def wrap(T, ops, workdir, *, log, seal_mm, closed, **kw):
-        assert "timeout_s" not in kw                                   # INT-tmp48: the wrap holds no clock
-        calls.append(([o.name for o in ops], [c.name for c in closed]))
-        if len(calls) == 1:
-            raise IW.InsideRefused("not_reached", "The wrap could not get into outlet_2 ...",
-                                   {"refusal": {"names": ["outlet_2"]}}, users=True)
-        return _fake_wall(["inlet", "outlet_1"])
-    monkeypatch.setattr(IW, "wrap_inside", wrap)
-    rec = IS.stage_by_inside_wrap(ws, ws / "_stls", intake_patches=patches, why="test")
-    assert rec is not None and sorted(rec["openings"]) == ["inlet", "outlet_1"]
-    assert calls[1][0] == ["inlet", "outlet_1"] and calls[1][1] == ["outlet_2"]      # closed like a marked hole
-    told = openings_not_meshed(ws)
-    assert list(told) == ["outlet_2"] and "left as wall" in told["outlet_2"]
-    assert [p["name"] for p in bound_patches(ws, patches)] == ["inlet", "outlet_1", "wall"]
-    rep = IS.read_report(ws)
-    assert rep["built"] and "outlet_2" in rep["left_out"] and "left as wall" in rep["words"]
-
-
-def test_a_wrap_that_cannot_keep_an_inlet_and_an_outlet_still_refuses(tmp_path, monkeypatch):
+def test_openings_the_wrap_cannot_reach_stop_it_named_and_placed(tmp_path, monkeypatch):
     from meshpipeline.cad.alpha_wrap import inside as IW
     from meshpipeline.cad.alpha_wrap import inside_stage as IS
     from meshpipeline.cad.internal_surface import InternalSurfaceError
     ws, patches = _wrap_ws(tmp_path)
+    calls = []
 
     def wrap(T, ops, workdir, **kw):
-        raise IW.InsideRefused("not_reached", "could not get into outlet_1 and outlet_2",
-                               {"refusal": {"names": ["outlet_1", "outlet_2"]}}, users=True)
+        calls.append([o.name for o in ops])
+        assert "timeout_s" not in kw                                   # INT-tmp48: the wrap holds no clock
+        raise IW.InsideRefused("not_reached", "The wrap could not get into outlet_2 ...", {"refusal": {
+            "names": ["outlet_2"], "at": [5.0, 0.0, 20.0]}}, users=True)
     monkeypatch.setattr(IW, "wrap_inside", wrap)
-    with pytest.raises(InternalSurfaceError):
+    with pytest.raises(InternalSurfaceError, match="outlet_2") as got:
         IS.stage_by_inside_wrap(ws, ws / "_stls", intake_patches=patches, why="test")
+    assert calls == [["inlet", "outlet_1", "outlet_2"]] and got.value.at_mm == [[5.0, 0.0, 20.0]]
 
 
 def test_the_staging_holds_no_clock():
@@ -145,10 +123,10 @@ def test_the_staging_holds_no_clock():
     for gone in ("plan_staging_clock", "fluid_guard_s", "plan_clock_s", "FLUID_GUARD_S", "FLUID_GUARD_FOLLOWED_S",
                  "FLUID_BUDGET_SHARE", "STAGING_BUDGET_SHARE"):
         assert not hasattr(I, gone), gone
-    assert not hasattr(S, "clocked") and I.FLUID_KIND == "cad_surface"
+    assert not hasattr(S, "clocked") and I.FLUID_KIND == "fluid"
 
 
-def test_a_stalled_cad_kernel_build_gives_way_in_the_watchs_words(tmp_path, monkeypatch):
+def test_a_stalled_cad_kernel_build_says_what_it_was_at_and_where(tmp_path, monkeypatch):
     from meshpipeline.engines import progress_watch as PW
     from meshpipeline.engines import watched_step as WS
     from meshpipeline.engines.bodyfit import fluid_solid as FS
@@ -160,12 +138,39 @@ def test_a_stalled_cad_kernel_build_gives_way_in_the_watchs_words(tmp_path, monk
 
     def stopped(args, kind, **kw):
         assert kind == I.FLUID_KIND and "timeout" not in kw
+        (tmp_path / FS.DOING_FILE).write_text(json.dumps({"step": "lids", "words": FS.DOING["lids"], "done": 17, "of": 729,
+                                                          "opening": "outlet_18", "at_mm": [1.0, 2.0, 3.0]}))
         raise WS.StepStopped(args, w.record(stopped="process group"))
     monkeypatch.setattr(WS, "run_step", stopped)
     rec = I.build_fluid(tmp_path, {"cad": "x"})
     assert rec["ok"] is False and rec["code"] == "stalled" and rec["stopped"] == "stall"
-    assert "built another way" in rec["words"] and rec["watch"]["words"] == rec["words"]
+    assert rec["words"].endswith("so it was stopped while putting a lid on each opening (17 of 729 done).")
+    assert rec["words"].startswith(rec["watch"]["words"].rstrip(".")) and "another way" not in rec["words"]
+    assert rec["problem"]["at_mm"] == [1.0, 2.0, 3.0] and rec["problem"]["openings"] == ["outlet_18"]
+    assert rec["problem"]["kind"] == "ours"
     assert json.loads((tmp_path / FS.RECORD_FILE).read_text())["code"] == "stalled"
+
+
+def test_a_stall_tells_what_the_try_before_it_had_found(tmp_path, monkeypatch):
+    # the bodies could not be cut and the kernel named the places; the slower cut face by face then got stuck: both are told
+    from meshpipeline.engines import progress_watch as PW
+    from meshpipeline.engines import watched_step as WS
+    from meshpipeline.engines.bodyfit import fluid_solid as FS
+    from meshpipeline.engines.bodyfit import internal as I
+    t = [0.0]
+    w = PW.Watch(I.FLUID_KIND, clock=lambda: t[0], plain=I.FLUID_PLAIN)
+    t[0] = 2 * PW.STAGE_KINDS[I.FLUID_KIND].window_s
+    assert w.stuck() is not None
+
+    def stopped(args, kind, **kw):
+        doing = FS._Doing(tmp_path)
+        doing.know(FS._Stop("occ_failed", {"places_mm": [[4.0, 5.0, 6.0]]}, seen=": it found 1 place where faces cross"))
+        doing("cut", parts="1940 faces", lids=729)
+        raise WS.StepStopped(args, w.record(stopped="process group"))
+    monkeypatch.setattr(WS, "run_step", stopped)
+    rec = I.build_fluid(tmp_path, {"cad": "x"})
+    assert "while cutting the part's 1940 faces and its 729 lids with each other. A try before it failed: " in rec["words"]
+    assert rec["words"].endswith("it found 1 place where faces cross.") and rec["problem"]["places_mm"] == [[4.0, 5.0, 6.0]]
 
 
 def _big_plate_part(side_mm: float):
@@ -229,21 +234,7 @@ def test_the_worst_spot_of_a_far_wall_is_where_it_lies_farthest_off_the_part():
     assert at is not None and at[2] == pytest.approx(13.0, abs=0.01)
 
 
-# ------------------------------------------------------------- INT-tmp16: spaces fed by nothing, left as wall ----
-def _fed():
-    from meshpipeline.engines.bodyfit.fluid_solid import fed_spaces, space_left_words
-    return fed_spaces, space_left_words
-
-
-def test_only_spaces_with_an_inlet_and_an_outlet_are_kept():
-    fed_spaces, words = _fed()
-    roles = {"inlet": "inlet", "outlet": "outlet", "outlet_2": "outlet"}
-    assert fed_spaces([{"inlet", "outlet"}, {"outlet_2"}], roles) == ([0], [1])
-    assert fed_spaces([{"inlet"}, {"outlet", "outlet_2"}], roles) == ([], [0, 1])
-    w = words(["outlet_2"], [1.0, 2.0, 3.0])
-    assert "at about (1.0, 2.0, 3.0) mm holds only outlet_2" in w and "not meshed" in w
-
-
+# ------------------------------------------------------------- finding the fluid: one way, and what fails is a stop ----
 def _staged_ws(tmp_path):
     ws = tmp_path / "ws"
     (ws / "_internal_stls").mkdir(parents=True)
@@ -267,49 +258,6 @@ def _staged_ws(tmp_path):
     return ws, rec
 
 
-def test_openings_of_a_space_left_out_are_folded_into_the_wall_and_told_the_int_tmp9_way(tmp_path):
-    from meshpipeline.cad.fluid_passages import openings_not_meshed
-    from meshpipeline.engines.bodyfit.internal import STAGING_FACT, leave_out_openings
-    from meshpipeline.engines.region_check import recorded_port_openings
-    ws, rec = _staged_ws(tmp_path)
-    state = {"intake_patches": [{"name": n, "type": r} for n, r in rec["roles"].items()]}
-    out = leave_out_openings(ws, state, rec, {"outlet_2": "the space at about (5, 5, 40) mm holds only outlet_2"})
-    assert sorted(out["openings"]) == ["inlet", "outlet"] and "outlet_2" not in out["stls"]
-    solids = read_stl_solids(ws / "fluid_boundary.stl")
-    assert "outlet_2" not in solids and len(solids["wall"]) == 8 + 1          # its lid joined the wall
-    assert list(openings_not_meshed(ws)) == ["outlet_2"]
-    assert "outlet_2" not in recorded_port_openings(ws)
-    assert sorted(json.loads((ws / STAGING_FACT).read_text())["openings"]) == ["inlet", "outlet"]
-
-
-# ---------------------------------------------------- INT-tmp15: the triangle wall before the wrap or the aside ----
-def test_a_staged_wall_that_bounds_the_fluid_is_meshed_as_triangles(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import internal as I
-    ws, rec = _staged_ws(tmp_path)
-    monkeypatch.setattr(I, "stage", lambda *a, **kw: pytest.fail("restaged a wall that bounds the fluid"))
-    got = I.triangle_wall_staging(ws, {}, rec)
-    assert got is not None and got[0] is rec
-    assert got[1]["ok"] and got[1]["triangle_wall"] and got[1]["fallback"] == "INT-tmp15"
-    assert got[1]["volume_m3"] == pytest.approx(0.01 * 0.01 * 0.04, rel=1e-6)
-
-
-def test_a_metal_skin_is_restaged_the_surface_way_and_nothing_staged_means_the_next_way(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import internal as I
-    ws, rec = _staged_ws(tmp_path)
-    _box_stl(ws / "input.stl", (0, 0, 0), (0.01, 0.01, 0.04))
-    seen = []
-    monkeypatch.setattr(I, "stage", lambda ws_, state, path: (seen.append(Path(path).name), rec)[1])
-    got = I.triangle_wall_staging(ws, {}, {**rec, "wall_bounds_fluid": False})
-    assert seen == ["input.stl"] and got is not None and got[1]["triangle_wall"]
-
-    def refuse(*a, **kw):
-        raise RuntimeError("the surface does not close")
-    monkeypatch.setattr(I, "stage", refuse)
-    assert I.triangle_wall_staging(ws, {}, None) is None
-    monkeypatch.setattr(I, "stage", lambda *a, **kw: {**rec, "roles": {"inlet": "inlet"}})
-    assert I.triangle_wall_staging(ws, {}, None) is None                       # no inlet and outlet left on it
-
-
 def _stage_ws(tmp_path, monkeypatch, said):
     """A staged run for engines/bodyfit/internal.stage_fluid, the fluid found once a run for Opus: everything after
     the fluid is built (passages, the metal check, the region check) passes through, and what it keeps is caught."""
@@ -324,7 +272,7 @@ def _stage_ws(tmp_path, monkeypatch, said):
     async def tell(publish, text, op):
         said.append(op)
     monkeypatch.setattr(D, "_tell", tell)
-    monkeypatch.setattr(I, "passages", lambda ws_, state, r, fluid: (r, fluid, "", []))
+    monkeypatch.setattr(I, "passages", lambda ws_, state, r, fluid: (r, fluid, {}, []))
     monkeypatch.setattr(I, "seed_in_metal", lambda *a, **kw: None)
     monkeypatch.setattr(RS, "check", lambda *a, **kw: {"ok": True})
     monkeypatch.setattr(I, "keep_staged", lambda ws_, r, fluid, region, made: kept.append((r, fluid)))
@@ -335,55 +283,93 @@ def _find(I, ws):
     return asyncio.run(I.stage_fluid(ws, {"intake_patches": []}, job_id="t", publish=None))
 
 
-def test_a_staging_that_failed_stages_the_triangle_wall_before_stopping(tmp_path, monkeypatch):
-    said = []
-    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, said)
+def _way(ws, how, **more):
+    from meshpipeline.engines.workspace_facts import FLUID_WAY_FILE
+    (ws / FLUID_WAY_FILE).write_text(json.dumps({"how": how, **more}))
 
-    def boom(*a, **kw):
-        raise RuntimeError("the B-rep could not be read")
-    monkeypatch.setattr(I, "stage", boom)
-    monkeypatch.setattr(I, "triangle_wall_staging", lambda ws_, state, r: None)
-    got = _find(I, ws)
-    assert not got["ok"] and got["why"] == "staging_failed" and got["words"].endswith("Nothing was meshed.")
-    assert "standard mesher" not in got["words"]
-    assert json.loads((ws / I.OUTCOME_FILE).read_text())["stepped_aside"] == "staging_failed"
-    monkeypatch.setattr(I, "triangle_wall_staging", lambda ws_, state, r: (rec, {"ok": True, "triangle_wall": True}))
+
+def _no_wrap(monkeypatch):
+    from meshpipeline.cad.alpha_wrap import inside_stage as IST
+    monkeypatch.setattr(IST, "stage_by_inside_wrap", lambda *a, **kw: pytest.fail("wrapped by code"))
+
+
+def test_a_staging_that_failed_is_the_stop_with_its_places(tmp_path, monkeypatch):
+    from meshpipeline.engines.port_binding import BindError
+    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, [])
+    _no_wrap(monkeypatch)
+    stops = [RuntimeError("the B-rep could not be read"), BindError("'vent' matches no opening", at_mm=[[1.0, 2.0, 3.0]])]
     monkeypatch.setattr(I, "build_fluid", lambda *a, **kw: pytest.fail("built a CAD fluid after the staging failed"))
+    monkeypatch.setattr(I, "stage", lambda *a, **kw: (_ for _ in ()).throw(stops[0]))
     got = _find(I, ws)
-    assert got["ok"] and got["fluid"]["triangle_wall"] and "bodyfit:triangle-wall" in said and kept
+    assert not got["ok"] and got["why"] == "staging" and "B-rep could not be read" in got["words"] and not kept
+    monkeypatch.setattr(I, "stage", lambda *a, **kw: (_ for _ in ()).throw(stops[1]))
+    got = _find(I, ws)
+    assert got["problem"]["at_mm"] == [[1.0, 2.0, 3.0]] and json.loads((ws / I.STAGING_STOP).read_text())["words"] == got["words"]
 
 
-def test_a_fluid_the_cad_kernel_could_not_build_is_the_staged_wall_before_the_wrap(tmp_path, monkeypatch):
-    said, guards, wrapped = [], [], []
-    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, said)
+def test_a_leak_is_the_stop_with_its_place_and_width_and_nothing_is_closed(tmp_path, monkeypatch):
+    from meshpipeline.cad.internal_surface import InternalSurfaceError
+    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, [])
+    stop, calls = InternalSurfaceError("the closed fluid boundary leaks"), []
+    stop.leak = {"at_mm": [50.0, 0.0, 200.0], "width_mm": 0.4, "passage_mm": 5.0}
+
+    def stage(*a, **kw):
+        calls.append(1)
+        raise stop
+    monkeypatch.setattr(I, "stage", stage)
+    before = {p.name for p in ws.iterdir()}
+    got = _find(I, ws)
+    assert got["why"] == "leak" and got["problem"]["at_mm"] == [[50.0, 0.0, 200.0]] and got["problem"]["width_mm"] == 0.4
+    assert calls == [1] and not kept
+    assert not {"closed_holes.json", "leak_closing.json"} & ({p.name for p in ws.iterdir()} - before)
+
+
+def test_a_fluid_the_cad_kernel_could_not_build_is_the_stop(tmp_path, monkeypatch):
+    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, [])
+    _no_wrap(monkeypatch)
     monkeypatch.setattr(I, "stage", lambda *a, **kw: rec)
     monkeypatch.setattr(I, "fluid_job", lambda ws_, r: {"cad": "x"})
-    monkeypatch.setattr(I, "build_fluid", lambda ws_, job, **kw: (guards.append(kw), {
-        "ok": False, "code": "cap_failed", "problem": {"words": "the rim of outlet is not a closed loop"}})[1])
-    monkeypatch.setattr(I, "_inside_wrap_staging", lambda *a, **kw: (wrapped.append(1), None)[1])
-    monkeypatch.setattr(I, "triangle_wall_staging", lambda ws_, state, r: (r, {"ok": True, "triangle_wall": True}))
+    built = []
+    monkeypatch.setattr(I, "build_fluid", lambda ws_, job, **kw: (built.append((job, kw)), {
+        "ok": False, "code": "cap_failed", "problem": {"words": "the rim of outlet is not a closed loop", "at_mm": [[5, 5, 40]]}})[1])
     got = _find(I, ws)
-    assert guards == [{}] and not wrapped and "bodyfit:triangle-wall" in said      # INT-tmp48: no guard clock passed
-    assert got["ok"] and got["fluid"]["cad_kernel"]["code"] == "cap_failed"
-    # no triangle wall either: the wrap, then the stop with the kernel's own code
-    monkeypatch.setattr(I, "triangle_wall_staging", lambda ws_, state, r: None)
-    got = _find(I, ws)
-    assert wrapped == [1] and not got["ok"] and got["why"] == "cap_failed"
+    assert built == [({"cad": "x"}, {})]                                # once, and no guard clock passed (INT-tmp48)
+    assert not got["ok"] and got["why"] == "cap_failed" and got["problem"]["at_mm"] == [[5, 5, 40]] and not kept
     assert json.loads((ws / I.OUTCOME_FILE).read_text())["stepped_aside"] == "cap_failed"
 
 
-def test_a_cad_fluid_with_a_space_left_out_tells_it_and_stages_the_rest(tmp_path, monkeypatch):
-    from meshpipeline.cad.fluid_passages import openings_not_meshed
-    said = []
-    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, said)
-    monkeypatch.setattr(I, "stage", lambda *a, **kw: rec)
+def test_each_way_opus_can_choose_is_taken_and_no_other(tmp_path, monkeypatch):
+    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, [])
+    monkeypatch.setattr(I, "stage", lambda *a, **kw: dict(rec))
     monkeypatch.setattr(I, "fluid_job", lambda ws_, r: {"cad": "x"})
-    monkeypatch.setattr(I, "build_fluid", lambda ws_, job: {
-        "ok": True, "interior_point": [0.005, 0.005, 0.01],
-        "spaces_left_out": [{"openings": ["outlet_2"], "words": "the space at about (5, 5, 40) mm holds only outlet_2"}]})
+    jobs = []
+    monkeypatch.setattr(I, "build_fluid", lambda ws_, job, **kw: (jobs.append(job), {"ok": True})[1])
+    monkeypatch.setattr(I, "write_solid_boundary", lambda *a: None)
+    for how in ("staged_wall", "part_triangles"):
+        _way(ws, how)
+        got = _find(I, ws)
+        assert got["ok"] and got["fluid"]["triangle_wall"] and not jobs, how
+        assert got["fluid"]["volume_m3"] == pytest.approx(0.01 * 0.01 * 0.04, rel=1e-6)
+    _way(ws, "kernel_solid")
+    assert _find(I, ws)["ok"] and jobs == [{"cad": "x", "any_volume": True}]
+    # the staged wall is asked for where it is the part's whole skin: said, never meshed
+    _way(ws, "staged_wall")
+    monkeypatch.setattr(I, "stage", lambda *a, **kw: {**rec, "wall_bounds_fluid": False})
     got = _find(I, ws)
-    assert got["ok"] and "bodyfit:space-left-out" in said and list(openings_not_meshed(ws)) == ["outlet_2"]
-    assert sorted(got["rec"]["openings"]) == ["inlet", "outlet"] and got["rec"]["interior_point"] == [0.005, 0.005, 0.01]
+    assert not got["ok"] and "whole skin" in got["words"]
+
+
+def test_an_opening_that_leads_to_no_flow_is_a_stop_with_its_place(tmp_path, monkeypatch):
+    from meshpipeline.engines.bodyfit import triangle_wall as TW
+    ws, rec, I, kept = _stage_ws(tmp_path, monkeypatch, [])
+    monkeypatch.undo()
+    monkeypatch.setattr(I, "stage", lambda *a, **kw: dict(rec))
+    monkeypatch.setattr(TW, "split_passages", lambda ws_, rec_, patches: {
+        "rec": rec_, "refusal": "'outlet_2': it opens into a thin closed pocket", "openings": ["outlet_2"]})
+    _way(ws, "staged_wall")
+    got = _find(I, ws)
+    assert not got["ok"] and got["why"] == "into_nothing" and "pocket" in got["words"]
+    assert got["problem"]["openings"] == ["outlet_2"] and got["problem"]["at_mm"] == [[5.0, 5.0, 40.0]]
 
 
 # ------------------------------------------------------------------ INT-tmp17: local fixes on the mesh side ----
@@ -397,87 +383,56 @@ def _closed_boxes(*boxes):
     return np.vstack(V), np.vstack(F)
 
 
-def test_small_closed_pieces_with_no_opening_are_dropped_and_told():
-    from meshpipeline.engines.bodyfit.internal_mesh import drop_small_pieces
+def test_an_inside_wall_that_did_not_come_clean_stops_with_its_places():
+    # a piece cut off by the remesh, a hole and an edge used three times: each named where it is, nothing dropped or patched
+    from meshpipeline.cad.alpha_wrap.gate import checks
+    from meshpipeline.engines.bodyfit.internal_mesh import FAILED, _not_clean
     V, F = _closed_boxes(((0, 0, 0), (100, 10, 10)), ((200, 0, 0), (201, 1, 1)))
-    L = np.zeros(len(F), np.int64)
-    C = V[F].mean(axis=1)
-    L[np.isclose(C[:, 0], 0.0)] = 1
-    L[np.isclose(C[:, 0], 100.0)] = 2
-    got = drop_small_pieces(V, F, L)
-    assert got is not None
-    V2, F2, L2, said = got
-    assert len(F2) == 12 and sorted(set(L2.tolist())) == [0, 1, 2] and said["pieces"] == 1
-    assert "left out of the mesh" in said["words"] and said["rule"] == "INT-tmp17"
-    # a small piece holding an opening, or a big one, stays (the gate then says what is wrong)
-    L3 = L.copy()
-    L3[C[:, 0] > 150] = 2
-    assert drop_small_pieces(V, F, L3) is None
-    V4, F4 = _closed_boxes(((0, 0, 0), (100, 10, 10)), ((200, 0, 0), (250, 10, 10)))
-    assert drop_small_pieces(V4, F4, np.zeros(len(F4), np.int64)) is None
+    rec: dict = {}
+    assert _not_clean(rec, checks(V, F), V, F) == FAILED
+    assert rec["spot"]["kind"] == "not_closed" and "in 2 separate pieces" in rec["why"]
+    assert [p["at_mm"] for p in rec["spot"]["places"]] == [[200.5, 0.5, 0.5]] and rec["spot"]["why"] == rec["why"]
+    V, F = _closed_boxes(((0, 0, 0), (100, 10, 10)))
+    rec = {}
+    _not_clean(rec, checks(V, F[1:]), V, F[1:])
+    assert rec["spot"]["kind"] == "open_edges" and len(rec["spot"]["places"]) == 1
+    fin = np.vstack([F, [[F[0][0], F[0][1], F[-1][2] if F[-1][2] not in F[0] else F[-1][0]]]])
+    rec = {}
+    _not_clean(rec, checks(V, fin), V, fin)
+    assert "shared by more than two triangles" in rec["why"] and rec["spot"]["places"]
 
 
-def test_route_ib_keeps_its_fill_when_the_layers_cannot_be_added(tmp_path):
+def test_a_space_that_gives_no_mesh_stops_the_build_there_with_its_place(tmp_path, monkeypatch):
     from meshpipeline.engines.bodyfit import internal_run as IR
     from meshpipeline.engines.bodyfit import runner as R
-    ws = tmp_path
-    fill = ws / R.KEEP_DIR / "polyMesh.iB_fill"
-    fill.mkdir(parents=True)
-    for f in R._POLYMESH:
-        (fill / f).write_text("x")
-    (ws / "constant" / "polyMesh").mkdir(parents=True)
-    (ws / "constant" / "polyMesh" / "points").write_text("half-written")
-    entry = {"route": "iB", "why": "snappyHexMesh (layers) rc 1"}
-    assert IR.keep_fill(ws, fill, entry)
-    assert (ws / "constant" / "polyMesh" / "points").read_text() == "x" and not fill.exists()
-    assert entry["layers_failed"] and "kept without its layers" in entry["why"]
-    assert not IR.keep_fill(ws, ws / "nothing", {"why": "x"})
-
-
-def test_a_space_that_gives_no_mesh_is_told_and_the_others_delivered(tmp_path, monkeypatch):
-    from meshpipeline.engines import passage as PA
-    from meshpipeline.engines.bodyfit import internal_run as IR
-    from meshpipeline.engines.bodyfit import runner as R
-    spaces = [{"stl": "a.stl", "openings": ["inlet", "outlet"], "volume_m3": 1e-6},
-              {"stl": "b.stl", "openings": ["inlet_1", "outlet_1"], "volume_m3": 1e-6}]
+    spaces = [{"stl": f"{n}.stl", "openings": [f"inlet_{n}", f"outlet_{n}"], "volume_m3": 1e-6} for n in "abc"]
     for s in spaces:
         (tmp_path / s["stl"]).write_text("solid x\nendsolid x\n")
     spec = {"wall_name": "wall", "ports": [], "spaces": spaces, "layers": 0}
+    ran = []
 
     def one(sub, sub_spec, **kw):
-        if "inlet_1" in [p.get("name") for p in sub_spec.get("ports") or []] or sub.name == "s2":
-            return {"rc": 1, "bodyfit": {"surface": {"ok": False, "why": "the wall could not be meshed"}}}
+        ran.append(sub.name)
         (sub / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
-        (sub / "constant" / "polyMesh" / "owner").write_text("x")
+        (sub / "constant" / "polyMesh" / "owner").write_text("x")          # an older mesh in the folder counts for nothing
+        if sub.name == "s2":
+            spot = {"kind": "face", "why": "face 7 could not be meshed", "places": [{"at_mm": [1.0, 2.0, 3.0]}]}
+            return {"rc": 1, "out_of_memory": True, "used_gib": 61.0,
+                    "bodyfit": {"surface": {"ok": False, "why": "the wall could not be meshed", "spot": spot}}}
         return {"rc": 0, "bodyfit": {"pick": {"route": "iP"}, "built": {"cells": 10}}}
     monkeypatch.setattr(IR, "_run_one", one)
     monkeypatch.setattr(R, "_write_system", lambda ws: None)
-    monkeypatch.setattr(R, "_check", lambda ws, **kw: {"mesh_ok": True, "cells": 10})
-    monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
-    monkeypatch.setattr(PA, "passage_of_polymesh", lambda *a, **kw: {})
     out = IR.run_spaces(tmp_path, spec, spaces, bashrc="/dev/null")
-    assert out["rc"] == 0
-    (gone,) = out["bodyfit"]["spaces_not_meshed"]
-    assert gone["openings"] == ["inlet_1", "outlet_1"] and "could not be meshed" in gone["words"]
-    assert "1 more gave no mesh" in out["bodyfit"]["pick"]["why"]
-    # nothing meshed: the run ends on it, as before
-    import shutil
-    shutil.rmtree(tmp_path / IR.SPACES_DIR, ignore_errors=True)
-    monkeypatch.setattr(IR, "_run_one", lambda sub, sub_spec, **kw: {"rc": 1, "bodyfit": {}})
-    assert IR.run_spaces(tmp_path, spec, spaces, bashrc="/dev/null")["rc"] != 0
+    assert ran == ["s1", "s2"] and out["rc"] != 0 and out["out_of_memory"] and out["used_gib"] == 61.0
+    surf = out["bodyfit"]["surface"]
+    assert surf["space"] == 2 and surf["openings"] == ["inlet_b", "outlet_b"] and "could not be meshed" in surf["why"]
+    assert surf["spot"]["places"] == [{"at_mm": [1.0, 2.0, 3.0]}] and surf["spot"]["space"] == 2
+    assert "spaces_not_meshed" not in out["bodyfit"]
 
 
-def test_a_builds_local_fixes_are_told_to_opus_and_the_spaces_left_out_recorded(tmp_path):
-    from meshpipeline.cad.fluid_passages import openings_not_meshed
+def test_a_builds_local_fixes_are_told_to_opus(tmp_path):
     from meshpipeline.engineer.routes.hexcore_internal import local_fixes
-    (tmp_path / "case").mkdir()
-    rep = {"surface": {"pieces_dropped": {"words": "1 small closed piece ... left out of the mesh"}},
-           "spaces_not_meshed": [{"openings": ["inlet_1", "outlet_1"],
-                                  "words": "the separate space with inlet_1, outlet_1 could not be meshed"}]}
+    rep = {"surface": {"pieces_dropped": {"words": "1 small closed piece ... left out of the mesh"}}}
     (tmp_path / "native.json").write_text(json.dumps({"rc": 0, "bodyfit": rep}))
-    lines = local_fixes(tmp_path)
-    assert lines == ["1 small closed piece ... left out of the mesh",
-                     "the separate space with inlet_1, outlet_1 could not be meshed"]
-    assert sorted(openings_not_meshed(tmp_path / "case")) == ["inlet_1", "outlet_1"]
+    assert local_fixes(tmp_path) == ["1 small closed piece ... left out of the mesh"]
     assert local_fixes(tmp_path / "nothing") == []

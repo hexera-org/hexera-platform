@@ -178,10 +178,6 @@ class PipelineState(TypedDict):
     fea_pairs:          dict           # an FEA assembly: the single pairs set on the stage, by pair key (PLAN-fea-19/20); {} = the rule
     fea_plans_object:   str            # NOTE-26: the object key of the plans the stage kept; the AI answer for the shell count is read beside it ("" when none)
     part_matches:       dict | None    # NOTE-4: the notes tied to parts before approval, as the user left it; None = read at run time
-    fea_mesh_as:        str            # an FEA part: "shell" only when the user's words asked for one, else "solid" (SHSTAGE-5); "mixed" from older confirmations
-    fea_mesh_as_why:    str            # a shell asked for that is meshed as a solid: the one sentence the result says ("" = none)
-    fea_shell_elements: str            # a shell's elements clicked on the stage: "quads" | "triangles" | "" (no click: notes and settings decide, STD-4)
-    fea_shell_thickness_mm: float | None   # a surface file's wall thickness (mm) as settled on the stage from the user's words (SURF-4); None = none given
     model_spec:         dict | None    # NOTE-spec1: the model spec from the user's words, clicks and panel edits (contracts/model_spec); None = nothing said
     change_spec:        dict | None    # VER-any2: a change sent back - its words as read into the model spec at the run's start (application/change_spec); None = no change
     mesh_manifest:      dict
@@ -277,10 +273,6 @@ class PipelineState(TypedDict):
     engineer_refusal:       dict
     # whose run this is, recorded once at its start (pipeline/opus_run.RUN_OWNER): "opus" | "kept" ("" = not recorded)
     run_owner:              str
-    # a mid-run hand-off between the shell route and Opus's solid (pipeline/opus_run.HANDOFF_KEY); {} = none
-    route_handoff:          dict
-    # a shell run already handed to Opus as a solid (engines/fea_driver.SOLID_INSTEAD): why; "" = not handed
-    fea_solid_instead:      str
     # a delivered mesh no reviewer looked at (agents/reviewer/visual): the plain line said; "" = reviewed or none
     review_not_done:        str
     # This run's CONCLUDED reviews, one per reviewed mesh (reviewer-owned, append-only): the

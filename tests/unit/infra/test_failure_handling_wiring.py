@@ -162,7 +162,7 @@ async def test_reviewer_without_a_renderable_mesh_is_a_system_failure_not_a_verd
     # pipeline/engine_select): on Opus's run the older reviewer never runs here (reviewer_render R1; re-audit 6
     # tests R13)
     run = {"job_id": "job-novis", "openfoam_workspace": str(tmp_path),
-           "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+           "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "dimensionality": "3D",
            "mesh_manifest": {}, "retry_count": 0}
     assert opus_run.owner_of(run) == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
     out = await node_reviewer({**run, opus_run.RUN_OWNER: opus_run.owner_of(run)})

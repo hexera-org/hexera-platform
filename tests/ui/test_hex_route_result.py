@@ -277,19 +277,16 @@ def test_a_mixed_models_rows_count_the_kinds_they_apply_to_and_go_to_them(live, 
     assert_clean(live, "a mixed model's rows")
 
 
-# ------------------------------------------------------------------ batch 2: typed limits, Check against ----
-LIMIT = ("aspect ratio under 4", "aspect_ratio", "<=", 4.0)
+# ------------------------------------------------------------------ batch 2: Check against ----
 FOOT_ABAQUS_MM = 18.0       # the foot's elements 12 times longer than tall: past Abaqus's edge ratio of 10 by construction
 
 
 @pytest.fixture(scope="module")
 def typed(tmp_path_factory):
-    """The foot part (where "aspect ratio under 4" is missed by construction) and the mixed model, both with the
-    limit in the notes; the foot asked at 18 mm (past Abaqus's edge ratio by construction)."""
-    from tests.hex_route_case import FOOT_SIZE_MM, hex_result
+    """The mixed model, and the foot part asked at 18 mm (past Abaqus's edge ratio by construction)."""
+    from tests.hex_route_case import hex_result
     out = {}
-    for name, kw in (("foot", {"size_mm": FOOT_SIZE_MM, "part": "foot", "limits": (LIMIT,)}),
-                     ("mixed", {"size_mm": 6.0, "mm_per_unit": 0.02, "limits": (LIMIT,)}),
+    for name, kw in (("mixed", {"size_mm": 6.0, "mm_per_unit": 0.02}),
                      ("foot18", {"size_mm": FOOT_ABAQUS_MM, "part": "foot"})):
         ws = tmp_path_factory.mktemp(f"typed_{name}")
         rec, surf = hex_result(ws, **kw)
@@ -317,50 +314,6 @@ def _typed_state(live, job: str) -> dict:
                words: (v.querySelector('.rp-card .v-hist .hw') || {{}}).textContent || '',
                over: (v.querySelector('.rp-card .rc-over') || {{}}).textContent || '',
                rings: v.querySelectorAll('.v-selpts circle').length}}; }})()""")
-
-
-@pytest.mark.parametrize("case", ["foot", "mixed"])
-def test_a_typed_limit_on_a_hex_result_goes_to_every_element_past_it(live, typed, case):
-    from tests.hex_route_case import deck_kinds
-    ws, rec, surf = typed[case]
-    ask = next(r for r in json.loads((ws / "quality.json").read_text())["requirements"]["rows"]
-               if r["field"] == "limit:aspect_ratio")
-    n, key = ask["outside"], f"asked_{ask['id']}"
-    kinds = deck_kinds(ws)
-    total = sum(kinds.values())
-    if case == "foot":
-        assert 0 < n < total, "the foot part must miss 'aspect ratio under 4' (tests/hex_route_case.py)"
-    elif not n:
-        return                                          # (the mixed model as the mesher leaves it meets it)
-    job = f"hx-typed-{case}"
-    _open(live, job, surf, {"metrics": {"pass": True}, "files": [], "notes": [], "outcome": "asks_not_met",
-                            "asks": {"missed": 1, "total": 1}})
-    rows = {r["key"]: r for r in _rows(live, job)}
-    cnt = f"{n:,} element{'' if n == 1 else 's'} past your limit"
-    assert rows.get(key, {}).get("tag") == "BUTTON" and rows[key]["cnt"] == cnt, rows
-    heat = f"window._vdbg['{job}:heat']"
-    live.evaluate(f"document.querySelector('#viewer-{job} .rp-past[data-row=\"{key}\"]').click()")
-    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the glide to the typed limit")
-    on = _typed_state(live, job)
-    metric = "solid_aspect" if set(kinds) <= {"CHEXA", "CPENTA"} else f"solid_asked_{ask['id']}"
-    # every element past the user's 4 framed and counted - the record's count, of every element; ringed by the rule
-    assert on["active"] == metric and on["sel"]["key"] == key and on["sel"]["points"] == n, on
-    assert on["rings"] == _rings(n, on["sel"]["outlined"]), on
-    _hint_says_the_rings(on, cnt)
-    assert on["over"].replace(" under ", " past ").replace(" over ", " past ") == cnt, on
-    # the scale and the histogram's line are the user's 4 while the row is chosen (the result's own line is 5)
-    assert on["line"] and on["lim"].startswith("4"), on
-    assert on["words"] == "", on
-    assert live.evaluate(f"{heat}.spread('{metric}').past") == n
-    _chosen_in_place(live, job)
-    _shot(live, f"batch2_typed_limit_{case}.png")
-    live.press("Escape", vk=27)
-    live.wait_for(f"!{heat}.selection() && !{heat}.flying()", timeout=10, what="back")
-    if metric == "solid_aspect":
-        # back: the result's own edge ratio, its own line and count again
-        own = surf["quality_fields"]["metrics"]["solid_aspect"]["spread"]["past"]
-        assert live.evaluate(f"{heat}.spread('solid_aspect').past") == own
-    assert_clean(live, f"a typed limit on a hex-route result ({case})")
 
 
 def _panel(live, job: str) -> dict:

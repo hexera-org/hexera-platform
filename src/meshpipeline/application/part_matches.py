@@ -312,7 +312,7 @@ def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None 
         # CHAT-new1: every ask the notes' reader holds (the run's own reader, kept with this reading), each tied to the
         # note it was read from - so the reply to a message says EVERY ask in it, at once, with how it will be met
         asks = with_note_ids(reader_asks(reader_section(stored, str(seen.get("route") or "")),
-                                         route=str(seen.get("route") or ""), here=_mesh_kind(check)), own)
+                                         route=str(seen.get("route") or "")), own)
         if asks:
             got = {**got, "asks": asks}
             if seen.get("route") != ROUTE_CFD and not lines:
@@ -382,15 +382,6 @@ def reader_section(stored: Mapping | None, route: str) -> Mapping | None:
     else:
         sec = (stored.get("fea_inputs") or {}).get("asked") if isinstance(stored.get("fea_inputs"), Mapping) else None
     return sec if isinstance(sec, Mapping) else None
-
-
-def _mesh_kind(check: Mapping | None) -> str:
-    """"shell" when the part check settled a shell mesh, else "" (the reading's own kind). Never raises."""
-    try:
-        from meshpipeline.application.shell_check import wants_shell
-        return "shell" if wants_shell((check or {}).get("facts")) else ""
-    except Exception:  # noqa: BLE001 - not known: the reading's own kind
-        return ""
 
 
 def reader_asks(sec: Mapping | None, *, route: str, here: str = "") -> list[dict]:
@@ -1102,7 +1093,7 @@ def cost_when_sized(session_id: str) -> bool:
         return False
 
 
-#: CHAT-N13 (dev, 12 Dec, session b5719080, exercise_jion): "FEA please, static stress, 2 mm on the whole part" typed
+#: CHAT-N13 (dev, 12 Dec, exercise_jion): "FEA please, static stress, 2 mm on the whole part" typed
 #: before the check was confirmed. The confirm's turn kept it as a note while the check was still measuring the part -
 #: no parts to tie the words to yet ("waiting") - so no reading started, and none started when the measurement landed
 #: seconds later: the card's poll then saw the notes unread ("ready") and stopped, and the check's own poll had stopped

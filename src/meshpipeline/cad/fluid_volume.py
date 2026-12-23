@@ -44,6 +44,8 @@ MAX_FACES = 12000
 #: opening: a lid that does not quite reach the rim of the body it closes (a cyclone's roof 0.3 mm
 #: short of its 150 mm barrel). Sealed into the wall, never proposed.
 SLIT_SHARE = 0.02
+#: A body written twice in the file is one: volume and box the same to this share of the part.
+TWICE = 1e-6
 #: A port's seed is stepped in from its cap by these shares of the cap's radius.
 SEED_DEPTHS = (0.5, 0.3, 1.0, 0.15, 2.0)
 #: A seed this share of its port's radius clear of every face is clear enough to stop looking.
@@ -444,6 +446,22 @@ def candidate_caps(solids: list, loose: list, diag: float) -> list[_Cap]:
     return caps
 
 
+def once(solids: list, diag: float) -> list:
+    """The solids, a body written twice in the file kept once (the same volume in the same box): each hole of the two has
+    two parts at its rim, and read as a joint between them its mouth was no opening at all."""
+    kept: list = []
+    for s in solids:
+        row = (_volume(s), *(v for p in _box(s) for v in p), float(len(_faces(s))))
+        if any(r[-1] == row[-1] and abs(r[0] - row[0]) <= TWICE * abs(row[0])
+               and max(abs(a - b) for a, b in zip(r[1:-1], row[1:-1])) <= TWICE * diag for r, _s in kept):
+            continue
+        kept.append((row, s))
+    if len(kept) < len(solids):
+        logger.info("fluid volume: %d of %d bodies are written twice: each is read once", len(solids) - len(kept),
+                    len(solids))
+    return [s for _r, s in kept]
+
+
 # --------------------------------------------------------------------------- the split ----
 def extract(shape, *, max_faces: int = MAX_FACES, extra_caps: list | None = None,
             fuzzy: float = FUZZY) -> Extraction:
@@ -455,6 +473,7 @@ def extract(shape, *, max_faces: int = MAX_FACES, extra_caps: list | None = None
     if not (diag > 0 and math.isfinite(diag)):
         return Extraction([], 0, 0, 0, time.time() - t0, reason="the parts have no size")
     solids, loose = parts_of(shape, diag)
+    solids = once(solids, diag)
     n_faces = sum(len(_faces(s)) for s in solids) + len(loose)
     if n_faces > max_faces:
         return Extraction([], len(solids), 0, 0, time.time() - t0, diag=diag,
@@ -1197,7 +1216,7 @@ def run_bounded(task: dict, work, timeout_s: float | None) -> dict:
             run_step(cmd, SPLIT_KIND, log_path=work / "fluid_volume.log", log_mode="w", outputs=[out],
                      plain=SPLIT_PLAIN)
         except subprocess.TimeoutExpired as exc:
-            return {"error": stop_words(exc, then="so the parts are staged as before")}
+            return {"error": stop_words(exc, then="so it was not found")}
     else:
         try:
             subprocess.run(cmd, timeout=timeout_s, capture_output=True, check=False)  # noqa: S603
@@ -1214,9 +1233,9 @@ def run_bounded(task: dict, work, timeout_s: float | None) -> dict:
 def stage_bounded(source, out_dir, *, declared: list, scale: float = 1.0, kind: str = "cad",
                   angular_deflection: float = 0.2, linear_deflection: float | None = None,
                   budget_s: float | None = None) -> dict | None:
-    """The internal-flow staging of the fluid the parts of `source` hold (stage), made in a
-    time-boxed child process; None - with the reason logged - when the declared openings are not
-    this fluid's, the split fails or runs out of time: the caller stages the parts as before."""
+    """The internal-flow staging of the fluid the parts of `source` hold (stage), made in a child process; None when
+    the declared openings are not this fluid's, so the part is no body of fluid split off by its parts. A split that
+    died or stopped moving raises: nothing is staged another way for it."""
     from pathlib import Path
 
     if not [d for d in (declared or []) if isinstance(d, dict) and d.get("near_m")]:
@@ -1229,10 +1248,13 @@ def stage_bounded(source, out_dir, *, declared: list, scale: float = 1.0, kind: 
                           "out_dir": str(out_dir), "angular_deflection": angular_deflection,
                           "linear_deflection": linear_deflection},
                          out_dir.parent / f"{out_dir.name}_fluid_volume", budget_s)
+    if answer.get("error"):
+        from meshpipeline.cad.internal_surface import InternalSurfaceError
+        raise InternalSurfaceError(f"the fluid could not be cut from the part's solids: {str(answer['error']).rstrip('.')}")
     rec = answer.get("staged")
     if not rec:
-        why = answer.get("error") or (answer.get("extraction") or {}).get("reason")             or "the declared openings are not the openings of the fluid the parts hold"
-        logger.info("fluid volume: not staged (%s) - the parts are staged as before", why)
+        why = (answer.get("extraction") or {}).get("reason") or "the declared openings are not the openings of the fluid the parts hold"
+        logger.info("fluid volume: the parts hold no fluid of their own (%s)", why)
         return None
     logger.info("fluid volume: staged the fluid the parts hold - %s",
                 "; ".join(f"{n} {v['area'] * 1e6:.0f} mm2" for n, v in rec["openings"].items()))
@@ -1245,7 +1267,6 @@ def _load(task: dict):
 
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
     from OCP.gp import gp_Trsf
-    from OCP.IFSelect import IFSelect_RetDone
 
     src = Path(task["source"])
     if task.get("kind") == "triangles":
@@ -1254,15 +1275,11 @@ def _load(task: dict):
         if shape is None:
             raise ExtractionError(why)
         return shape
-    from OCP.STEPControl import STEPControl_Reader
-
-    from meshpipeline.cad.cad_tessellate import is_iges
-    from meshpipeline.cad.iges_read import iges_reader
-    reader = iges_reader() if is_iges(src) else STEPControl_Reader()
-    if reader.ReadFile(str(src)) != IFSelect_RetDone:
-        raise ExtractionError(f"the file could not be read as CAD ({src.name})")
-    reader.TransferRoots()
-    shape = reader.OneShape()
+    from meshpipeline.cad.cad_tessellate import read_cad_shape
+    try:
+        shape = read_cad_shape(src)
+    except RuntimeError as exc:
+        raise ExtractionError(f"the file could not be read as CAD ({src.name})") from exc
     scale = float(task.get("scale") or 1.0)
     if scale != 1.0:
         tr = gp_Trsf()

@@ -11,16 +11,12 @@ import types
 from pathlib import Path
 
 import numpy as np
-import pytest
 from tests.unit.render.test_stage_views import grid, tets_of
 from tests.unit.workspace import build_graph_records as R
 
 from meshpipeline.application import build_graph as BG
 from meshpipeline.render import stage_looks as SL
 from meshpipeline.render import stage_views as SV
-
-#: Skipped whole to unblock hexera/ci-gate for the release; every test here is listed on #663.
-pytestmark = pytest.mark.skip(reason="another test leaks job j1 threads into stage_views_hook._PENDING - skipped whole, see #663")
 
 BOX = [0.0, 100.0, 0.0, 20.0, 0.0, 10.0]
 
@@ -151,7 +147,8 @@ def test_the_hooks_follow_a_build_from_its_start(tmp_path, monkeypatch):
     asyncio.run(run())
     assert set(got) == {SL.PART, "b1"} and set(got["b1"]) == {"surface"} and set(got[SL.PART]) == {"cad"}
     assert sorted(a[0][0] for a in asked) == ["cad", "surface"] and {a[1:] for a in asked} == {("fine on the hole", "j7")}
-    assert not H._RUNNING and not H._PENDING and not H._PARTS
+    # (this job's own: another test's job in the same process is not this one's to finish)
+    assert "j7" not in {job for job, _ in H._RUNNING} | set(H._PENDING) | H._PARTS
 
 
 def test_a_view_opus_left_out_is_asked_for_again_and_a_miss_is_written_with_the_run(tmp_path, monkeypatch):

@@ -1,5 +1,5 @@
 # Responsibility: Verify the hex core's wall stage and wrap keep to their time and never stop on a defective file
-# (WALL-tmp1..3): the CAD wall's share and second way (WALL-tmp1), the wrapped wall fitted to the attempt's minutes
+# (WALL-tmp1..3): the CAD wall made once and its stops handed back (WALL-tmp1), the wrapped wall fitted to the attempt's minutes
 # (WALL-tmp2), the wrap's first size and clock (WALL-tmp3).
 # Boundaries: pure parts with mmgs and the stages handed in as fakes; no mesher, no native program.
 from __future__ import annotations
@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 
 from meshpipeline.cad.alpha_wrap import remesh as RM
-from meshpipeline.engines.bodyfit import wrapped_run as WRP
 
 
 @pytest.fixture(autouse=True)
@@ -57,100 +56,34 @@ def _fake_stage(results: list, calls: list):
     return stage
 
 
-def test_the_run_plans_by_the_jobs_time_never_past_its_own_cap():
-    from meshpipeline.engines.bodyfit import runner as R
-    # the lab sweep: a 6-hour job, a 45-minute run - the wrapped attempt planned 60 minutes
-    assert R.run_budget({"time_budget_s": 21590.0}, 2700) == 2700.0
-    assert R.run_budget({"time_budget_s": 1800.0}, 2700) == 1800.0
-    assert R.run_budget({}, 2700) == 2700.0
-
-
-def test_a_wall_stage_that_stops_on_the_file_is_run_again_the_second_way(tmp_path, monkeypatch):
-    import time
-
+def test_a_wall_stage_that_stops_on_the_file_is_made_once_and_hands_its_stop_back(tmp_path, monkeypatch):
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     from meshpipeline.engines.bodyfit import runner as R
     calls: list = []
     first = (BM.FAILED, {"why": "gmsh stopped: Exception: Impossible to mesh periodic surface 12", "seconds": 4.0})
-    monkeypatch.setattr(R, "_stage", _fake_stage([first, (0, {"triangles": 900, "seconds": 6.0})], calls))
-    rc, rec = R._surface_or_heal(tmp_path, wall_by=time.monotonic() + 600, threads=2)
-    assert rc == 0 and [c["extra"] for c in calls] == [(), ("heal",)]
-    assert rec["first_way"]["exit"] == BM.FAILED and "periodic surface" in rec["first_way"]["why"]
-    assert rec["first_way"]["rule"] == "WALL-tmp1"
+    monkeypatch.setattr(R, "_stage", _fake_stage([first], calls))
+    rc, rec = R._surface_step(tmp_path, threads=2)
+    assert rc == BM.FAILED and [c["extra"] for c in calls] == [()] and "periodic surface 12" in rec["why"]
 
 
-def test_a_wall_stage_that_dies_on_a_signal_is_caught_and_the_file_wrapped(tmp_path, monkeypatch):
-    import time
-
+def test_a_wall_stage_that_dies_on_a_signal_is_caught(tmp_path, monkeypatch):
     from meshpipeline.engines.bodyfit import runner as R
     calls: list = []
     died = (-11, {"ok": False, "why": "the surface step stopped (exit -11)"})
-    monkeypatch.setattr(R, "_stage", _fake_stage([died, died], calls))
-    rc, rec = R._surface_or_heal(tmp_path, wall_by=time.monotonic() + 600, threads=2)
-    assert rc == -11 and len(calls) == 2 and rec["signal"] == 11 and rec["first_way"]["signal"] == 11
-    assert "signal 11" in rec["why"]
-    go, _why = WRP.wanted({"wrap": {"allowed": True}}, rc)
-    assert go and WRP.reason_of({}, rc, rec) == WRP.REASON_WALL_DIED
-    from meshpipeline.cad.alpha_wrap.words import why_wrapped
-    assert "stopped on its faces" in why_wrapped(WRP.reason_of({}, rc, rec))
+    monkeypatch.setattr(R, "_stage", _fake_stage([died], calls))
+    rc, rec = R._surface_step(tmp_path, threads=2)
+    assert rc == -11 and len(calls) == 1 and rec["signal"] == 11 and "signal 11" in rec["why"]
 
 
-def test_a_wall_stage_stopped_by_its_watch_is_not_run_again_and_the_file_wrapped(tmp_path, monkeypatch):
+def test_a_wall_stage_stopped_by_its_watch_is_not_run_again(tmp_path, monkeypatch):
     from meshpipeline.engines.bodyfit import runner as R
     from meshpipeline.sandbox.safe_exec import StalledExpired
     calls: list = []
     monkeypatch.setattr(R, "_stage", _fake_stage([StalledExpired(["x"], None, silence_s=900.0, ran_s=1000.0)], calls))
-    rc, rec = R._surface_or_heal(tmp_path, threads=2)
-    # INT-tmp48: no share of the time is given to the stage (no limit passed); stopped by its watch, the wrap takes it
+    rc, rec = R._surface_step(tmp_path, threads=2)
+    # INT-tmp48: no share of the time is given to the stage (no limit passed)
     assert rc == R.WALL_STOPPED_RC and len(calls) == 1 and rec["stopped"] == "stall"
     assert calls[0]["timeout"] is None and "time limit" not in rec["why"] and "no progress" in rec["why"]
-    go, _why = WRP.wanted({"wrap": {"allowed": True}}, rc)
-    assert go and WRP.reason_of({}, rc, rec) == WRP.REASON_WALL_SLOW
-    from meshpipeline.cad.alpha_wrap.words import why_wrapped
-    assert "stopped making progress" in why_wrapped(WRP.REASON_WALL_SLOW)
-
-
-def test_a_file_that_is_not_closed_is_not_run_the_second_way(tmp_path, monkeypatch):
-    import time
-
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    from meshpipeline.engines.bodyfit import runner as R
-    calls: list = []
-    loose = (BM.NOT_CLOSED, {"why": "loose faces", "loose_faces": 12})
-    monkeypatch.setattr(R, "_stage", _fake_stage([loose], calls))
-    rc, _rec = R._surface_or_heal(tmp_path, wall_by=time.monotonic() + 600, threads=2)
-    assert rc == BM.NOT_CLOSED and len(calls) == 1
-
-
-def test_the_second_way_meshes_a_body_with_periodic_faces_and_says_so(tmp_path):
-    # a cylinder and a sphere: a seam (periodic) face each and a pole edge of no length; the second way meshes every
-    # face with MeshAdapt and keeps the file as drawn (the kernel's own shape fixes took the pole edge away and left two
-    # faces whose edges no longer closed)
-    gmsh = pytest.importorskip("gmsh")
-    import json
-
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    gmsh.initialize(interruptible=False)
-    try:
-        gmsh.option.setNumber("General.Terminal", 0)
-        c = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 0.1, 0.02)
-        s = gmsh.model.occ.addSphere(0, 0, 0.1, 0.03)
-        gmsh.model.occ.fuse([(3, c)], [(3, s)])
-        gmsh.model.occ.synchronize()
-        gmsh.write(str(tmp_path / "body.brep"))
-    finally:
-        gmsh.finalize()
-    (tmp_path / "bodyfit_cad.json").write_text(json.dumps({"file": "body.brep", "to_metres": 1.0}))
-    (tmp_path / "bodyfit_spec.json").write_text(json.dumps({
-        "wall_m": 0.01, "min_m": 0.0005, "curvature_points": 24, "layers": 5, "estimated_cells": 100_000,
-        "budget": 4_000_000, "wall_area_m2": 0.02, "flow_axis": 0}))
-    try:
-        assert BM.main([str(tmp_path), "surface", "2", "heal"]) == 0
-    finally:
-        BM.HEAL[0] = False
-    rec = json.loads((tmp_path / "bodyfit_surface.json").read_text())
-    assert rec["healed"]["rule"] == "WALL-tmp1" and rec["healed"]["algorithm"] == 1
-    assert rec["closed"] and rec["open_edges"] == 0 and rec["triangles"] > 100
 
 
 # ------------------------------------------------------------------ WALL-tmp2: the wrapped wall fits the attempt ----
@@ -377,7 +310,7 @@ def test_the_finer_gap_wrap_is_planned_from_counts_not_the_clock(tmp_path, monke
     assert out.record["gap"]["stopped"] == "failed"
 
 
-# ------------------------------------------------- WALL-tmp4: route P fits the machine by its fill, then fewer layers ----
+# ------------------------------------------------- the machine's memory: a stop with its numbers, no layer taken away ----
 def _p_case(monkeypatch, tmp_path, *, tris: int, room_gb: float, hexcore: bool):
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     monkeypatch.setattr(BM, "_wall_triangles", lambda ws: tris)
@@ -391,30 +324,23 @@ def test_route_p_with_the_cube_fill_is_priced_by_its_band_not_the_plan(tmp_path,
     BM = _p_case(monkeypatch, tmp_path, tris=955_968, room_gb=18.38, hexcore=True)
     spec = {"layers": 1, "estimated_cells": 15_916_867}
     rec: dict = {}
-    assert BM._p_fits(tmp_path, spec, rec) and "memory_fit" not in rec and spec["layers"] == 1
+    assert BM._p_fits(tmp_path, spec, rec) and spec["layers"] == 1
     assert rec["p_fill_cells_estimate"] == int(3.0 * 955_968) and rec["p_memory_estimate_gb"] < 6.0
     # the same wall filled with tetrahedra everywhere keeps the plan's count: refused, in plain words, as before
     BM = _p_case(monkeypatch, tmp_path, tris=955_968, room_gb=18.38, hexcore=False)
     rec = {}
     assert not BM._p_fits(tmp_path, {"layers": 1, "estimated_cells": 15_916_867}, rec)
-    assert "20.8 GB" in rec["why"] and "18.4 GB to spare" in rec["why"]
+    assert "20.8 GB" in rec["why"] and "the largest machine has 18.4 GB" in rec["why"] and rec["spot_layers_fit"] == 0
 
 
-def test_route_p_builds_the_most_layers_that_fit_and_says_so(tmp_path, monkeypatch):
+def test_layers_past_the_machine_stop_the_build_with_how_many_fit(tmp_path, monkeypatch):
     # 1 M wall triangles, 10 layers asked, 8 GB to spare: 0.6 GB + 1.2 KB x (1 M x n + 3 M) fits n = 3
     BM = _p_case(monkeypatch, tmp_path, tris=1_000_000, room_gb=8.0, hexcore=True)
     spec = {"layers": 10, "estimated_cells": 30_000_000}
     rec: dict = {}
-    assert BM._p_fits(tmp_path, spec, rec)
-    fit = rec["memory_fit"]
-    assert fit["rule"] == "WALL-tmp4" and fit["layers_asked"] == 10 and fit["layers_used"] == 3 and spec["layers"] == 3
-    assert fit["need_gb_used"] <= fit["room_gb"] < fit["need_gb"]
-    w = BM.memory_words(fit)        # (LAD-cfd-tmp77: told with the numbers, the largest machine's)
-    assert w.startswith("10 wall layers were planned; they need about ") and w.endswith("so 3 were built.")
-    # not even one layer fits: the route is given up, said (the run goes on to the next route)
-    BM = _p_case(monkeypatch, tmp_path, tris=10_000_000, room_gb=8.0, hexcore=True)
-    rec = {}
-    assert not BM._p_fits(tmp_path, {"layers": 3, "estimated_cells": 0}, rec) and "skipped here" in rec["why"]
+    assert not BM._p_fits(tmp_path, spec, rec) and spec["layers"] == 10
+    assert rec["spot_layers_fit"] == 3 and rec["why"].startswith("the 10 wall layers on this wall (1,000,000 triangles")
+    assert rec["why"].endswith("the largest machine has 8.0 GB: 3 would fit")
 
 
 # ------------------------------------------------- WALL-tmp5: a wall that crosses itself is mended where it crosses ----
@@ -713,68 +639,16 @@ def test_a_remesh_failing_at_the_looser_panel_bound_is_made_again_at_the_plain_o
     assert rec["gate"]["checks"]["passes"] and "raw_skin" not in rec["remesh"]
 
 
-# ------------------------------------------------- WALL-tmp9: one retry a wrap size coarser ----
-def test_a_wrapped_wall_not_meshed_is_made_once_more_one_size_coarser(tmp_path, monkeypatch):
-    import time as _t
-    calls: list[dict] = []
-
-    def once(ws, spec, record, **kw):
-        calls.append(dict(spec.get("wrap") or {}))
-        if len(calls) == 1:
-            record["wrap"] = {"alpha_mm": 0.5, "wall_triangles": 400_000, "refused": "no round came out sound"}
-            spec["layers"] = 3
-            return None
-        record["wrap"] = {"alpha_mm": 1.0, "wall_triangles": 100_000}
-        return {"route": "P", "mesh_ok": True}
-    monkeypatch.setattr(WRP, "_run_once", once)
-    spec = {"wrap": {"allowed": True}, "layers": 8}
-    record: dict = {}
-    kw: dict = {"stage": None, "route": None, "keep": None, "restore": None, "prepare": None, "bashrc": "",
-                "share_by": 0.0, "threads": 1, "log_lines": []}
-    got = WRP.run(tmp_path, spec, record, deadline=_t.monotonic() + 3600.0, **kw)
-    assert got and len(calls) == 2 and calls[1]["alpha_min_mm"] == 1.0 and spec["layers"] == 8
-    rc = record["wrap"]["retry_coarser"]
-    assert rc["rule"] == "WALL-tmp9" and rc["delivered"] and rc["first"]["refused"] == "no round came out sound"
-    assert "the wrap was made one size coarser (gaps up to about 2 mm closed)" in WRP.delivered(record)["words"]
-    # WATCH-1: a minute left on the clock does not refuse it - the retry runs (the job's runner owns the job's end)
-    calls.clear()
-    record = {}
-    assert WRP.run(tmp_path, {"wrap": {"allowed": True}}, record, deadline=_t.monotonic() + 60.0, **kw)
-    assert len(calls) == 2 and record["wrap"]["retry_coarser"]["tried"] is True
-
-
-# ------------------------------------------------- WALL-tmp10: the stitch past the machine, fewer layers ----
-def test_a_stitch_past_the_machine_is_built_again_with_the_layers_that_fit(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import plan as PL
-    from meshpipeline.engines.bodyfit import runner as R
-    from meshpipeline.engines.bodyfit.bodyfit_mesh import P_STITCH_FLOOR, P_STITCH_PER_CELL, memory_words
+def test_a_join_past_the_machine_stops_with_how_many_layers_fit(tmp_path, monkeypatch):
     # 2 M tetrahedra, 1 M wall triangles a layer, 10 layers: 4.7 GB to join; 3.0 GB spare holds 0.9 x 3.0 GB
-    room = 3.0e9
-    cells = {"tets": 2_000_000, "per_layer": 1_000_000, "layers": 10, "room_bytes": room}
-    n = R.stitch_layers(cells)
-    assert n == int((0.9 * room - P_STITCH_FLOOR - P_STITCH_PER_CELL * 2e6) / (P_STITCH_PER_CELL * 1e6)) == 4
-    assert R.stitch_layers({**cells, "room_bytes": 1.0e9}) == 0
-    spec = {"layers": 10, "wall_name": "body"}
-    PL.write_spec(tmp_path, spec)
-    seen: list[int] = []
-
-    def once(ws, route, spec_, **kw):
-        seen.append(int(PL.read_spec(ws)["layers"]))
-        if len(seen) == 1:
-            return {"route": route, "why": "joining them would need about 4.7 GB", "p_stitch_estimate_gb": 4.7,
-                    "p_stitch_room_gb": 3.0, "p_stitch_cells": cells}
-        return {"route": route, "mesh_ok": True, "cells": 6_000_000}
-    monkeypatch.setattr(R, "_route_once", once)
-    got = R._route(tmp_path, "P", spec, bashrc="", deadline=__import__("time").monotonic() + 3600, threads=1)
-    assert seen == [10, 4] and got["mesh_ok"] and PL.read_spec(tmp_path)["layers"] == 10
-    assert got["memory_fit"]["rule"] == "WALL-tmp10" and got["memory_fit"]["layers_used"] == 4
-    w = memory_words(got["memory_fit"])
-    assert w.startswith("10 wall layers were planned; they need about ") and w.endswith("so 4 were built.")
-    # not even one layer fits: the route's own reason stands, recorded
-    seen.clear()
-    cells["room_bytes"] = 1.0e9
-    got = R._route(tmp_path, "P", spec, bashrc="", deadline=__import__("time").monotonic() + 3600, threads=1)
-    assert seen == [10] and "mesh_ok" not in got and got["stitch_fit"]["tried"] is False
+    BM = _p_case(monkeypatch, tmp_path, tris=1_000_000, room_gb=3.0, hexcore=True)
+    held = BM.P_MEM_FLOOR + BM.P_HELD_PER_CELL * 12e6
+    monkeypatch.setattr(BM, "tier_room", lambda spec, need=None: (3.0e9 + held, {}))
+    n = int((BM.P_STITCH_SAFETY * 3.0e9 - BM.P_STITCH_FLOOR - BM.P_STITCH_PER_CELL * 2e6) / (BM.P_STITCH_PER_CELL * 1e6))
+    rec: dict = {}
+    spec = {"layers": 10}
+    assert not BM._stitch_fits(12_000_000, rec, tets=2_000_000, layer_cells=1_000_000, layers=10, spec=spec)
+    assert rec["spot_layers_fit"] == n == 4 and spec["layers"] == 10 and "4 of the 10 layers would fit" in rec["why"]
 
 
 # ------------------------------------------------- WALL-tmp11: overlaps in one plane are crossings ----
@@ -904,23 +778,18 @@ def test_the_stitched_wall_keeps_each_triangle_s_patch_and_says_where_the_spots_
     assert GR.words(rec, edges=False).startswith("At 1 small spot")
 
 
-def test_a_wrapped_fluid_wall_the_gate_cannot_clean_takes_the_staged_triangles_at_the_spot_only():
-    # WALL-tmp19 on the inside wrap's wall (internal flow): never refused for a few spots; patches carried
+def test_an_inside_wall_that_crosses_itself_stops_at_the_crossing():
     from meshpipeline.cad.alpha_wrap.gate import checks
     from meshpipeline.engines.bodyfit import internal_mesh as IM
-    W2, WF2 = _box(n=8, size=10.0)
-    W2[:, 2] *= 0.3
-    i = np.flatnonzero((np.abs(W2[:, 2] - 3.0) < 1e-9) & (np.abs(W2[:, 0] - 7.5) < 1e-9) & (np.abs(W2[:, 1] - 7.5) < 1e-9))
-    W2[i[0]] = [7.81, 7.33, -0.4]
-    V, F = _box(n=6, size=10.0)
-    V[:, 2] *= 0.3
-    L = (V[F].mean(axis=1)[:, 0] < 1e-9).astype(np.int64)            # the x = 0 side is the opening
-    ck = checks(W2, WF2)
-    assert not ck["passes"]
-    rec: dict = {"gate": {"checks": ck}}
-    W3, WF3, ck3, ref = IM._graft_spots(rec, W2, WF2, np.zeros(len(WF2), np.int64), W2, WF2, ck, V, F, L, tol=0.01)
-    assert ck3["passes"] and rec["graft"]["passes"] and rec["graft"]["places"] == 1
-    assert len(ref[2]) == len(ref[1]) and "At 1 small spot" in rec["graft"]["words"]
+    W, WF = _box(n=8, size=10.0)
+    W[:, 2] *= 0.3
+    i = np.flatnonzero((np.abs(W[:, 2] - 3.0) < 1e-9) & (np.abs(W[:, 0] - 7.5) < 1e-9) & (np.abs(W[:, 1] - 7.5) < 1e-9))
+    W[i[0]] = [7.81, 7.33, -0.4]
+    rec: dict = {}
+    assert IM._not_clean(rec, checks(W, WF), W, WF) == IM.FAILED
+    spot = rec["spot"]
+    assert spot["kind"] == "crossing" and "cross or lie over each other" in spot["why"] and spot["places"]
+    assert all(np.linalg.norm(np.asarray(p["at_mm"])[:2] - [7.5, 7.5]) < 3.0 for p in spot["places"])
 
 
 def _strip(xz, ny=6, width=10.0):
@@ -1045,6 +914,8 @@ def test_a_laid_skin_that_still_crosses_itself_gives_way_to_the_wrapped_surface_
                                                                   {"rule": FE.RULE, "edge_points": 0}))
     monkeypatch.setattr(MD, "hold_crossings", lambda W, WF, *_a, **_k: (W, {"rule": MD.RULE, "crossing_after": 1}))
     monkeypatch.setattr(GR, "graft", lambda W, WF, *_a, **_k: (W, WF, {"rule": GR.RULE, "passes": False}))
+    # (where the re-mesher is installed, as in the product image, it mends this one crossing: it fails here too)
+    monkeypatch.setattr(RM, "run_mmgs", lambda *_a, **_k: 1)
     out = ST.run_wrap_wall(tmp_path / "input.stl", tmp_path / "wrap", hmax_mm=8.0, hmin_mm=0.5, timeout_s=600,
                            reason="stl", log=lambda _s: None)
     assert not out.get("refused") and out["wrapped_wall"]["rule"] == "WALL-tmp23"

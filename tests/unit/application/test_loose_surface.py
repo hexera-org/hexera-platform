@@ -1,5 +1,5 @@
 # Responsibility: Verify LOOSE-1 - a CAD file of solids with surfaces beside them that belong to no solid (the yacht
-# of 11 Dec: 28 fittings meshed, 20,437 loose faces - 98.8% of its surface - left out, "Passed with notes"): the check
+# of 11 Dec: 28 fittings meshed, 20,437 loose faces - 98.8% of its surface - left out, "Delivered with notes"): the check
 # counts the faces in no solid and their share of the surface area, takes its thinnest wall and hot spots from the
 # solids it meshes, the stage and the chat say it, and the result is never a pass above LEFT_OUT_SHARE - with the
 # share by area and the way out - while a stray loose face beside a clean solid stays a note; the size line says
@@ -14,7 +14,7 @@ from meshpipeline.application import final_result as FR
 from meshpipeline.cad.fea_measure import FACT_KEY
 from meshpipeline.pipeline.engine_fallback import GATE_CONCERN
 
-#: THE YACHT'S NUMBERS (job 6608e3fe, read from its own files): the original skin's 20,641 faces, the staged solids'
+#: THE YACHT'S NUMBERS (read from its own files): the original skin's 20,641 faces, the staged solids'
 #: 204 faces in 28 solids, 21.5 m2 of 1,732 m2
 YACHT = {"rule": "LOOSE-1", "solids": 28, "faces": 20641, "loose_faces": 20437, "area_share": 0.9876}
 #: solids with a few stray sheets beside them: the corpus's one such case (ABC 00000184, 7 faces beside 36 solids)

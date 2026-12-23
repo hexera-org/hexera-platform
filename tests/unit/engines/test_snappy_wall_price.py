@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from meshpipeline.engines import size_brake as sb
@@ -115,6 +116,20 @@ def test_the_brake_stops_a_pass_at_castellations_end_on_its_castellated_wall(tmp
     t = brake.tripped
     assert t["stage"] == "with layers" and t["source"] == sb.CASTELLATED_WALL
     assert t["wall_faces"] == 501_357 and t["cells"] == 3_124_294 + 17 * 501_357
+
+
+def test_the_layers_stand_on_the_cells_at_the_wall_not_on_their_stair_faces(tmp_path):
+    # four cells at the wall, one with three cut faces and one with two: snapping makes one face of each cell's
+    pm = tmp_path / "constant" / "polyMesh"
+    _boundary(pm / "boundary", [("body", "wall", 7)])
+    head = 'FoamFile\n{\n    format %s;\n    arch "LSB;label=32;scalar=64";\n    class labelList;\n}\n\n'
+    own = np.array([0, 0, 0, 1, 1, 2, 3], dtype="<i4")
+    for text in ((head % "ascii").encode() + b"7\n(\n" + b"\n".join(b"%d" % c for c in own) + b"\n)\n",
+                 (head % "binary").encode() + b"7\n(" + own.tobytes() + b")\n"):
+        (pm / "owner").write_bytes(text)
+        assert sb.castellated_layer_cells(tmp_path, {"body": 5}) == (4, 20)
+    (pm / "owner").unlink()
+    assert sb.castellated_layer_cells(tmp_path, {"body": 5}) == (7, 35)
 
 
 def test_a_pass_whose_castellated_wall_fits_runs_on(tmp_path):

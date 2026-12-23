@@ -14,7 +14,7 @@ from meshpipeline.contracts import user_notes as UN
 from meshpipeline.engines import mark_rework as MRW
 from meshpipeline.engines import mesh_requirements as MR
 
-#: the console's real POST /dispute body for c07 (base job 6c5db789, change job cca55539)
+#: the console's real POST /dispute body for c07 (base a job, change a job)
 C07_BODY = {"flags": [{"x": 0.2423395812511444, "y": 0.009350017334024149, "z": 0.2328060418367386,
                        "span": 0.06430780618346943, "patch": "wall",
                        "normal": [0, 0.06020749807273363, 0.9981858830778073],
@@ -28,7 +28,7 @@ def _c07_note(words: str | None = None) -> dict:
         flag["note"] = words
     ask = MA.for_flags([flag], C07_BODY["comment"])[0]
     assert ask is not None
-    return UN.make(flag["note"], source=UN.SOURCE_CONSOLE, change_of="6c5db789",
+    return UN.make(flag["note"], source=UN.SOURCE_CONSOLE, change_of="00000001",
                    mark={"ordinal": 1, "center_m": [flag["x"], flag["y"], flag["z"]], "radius_m": RADIUS_M,
                          "normal": flag["normal"], "ask": ask.as_dict() if hasattr(ask, "as_dict") else dict(ask)})
 

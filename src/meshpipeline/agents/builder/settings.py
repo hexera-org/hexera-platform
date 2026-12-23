@@ -44,7 +44,8 @@ BUILDER_AUTO_SUBMIT_AFTER: int = int(optional_env("BUILDER_AUTO_SUBMIT_AFTER", "
 # 1 => 2 regular build attempts (1 initial + 1 mesh retry), 3 at most with the rung after an engine switch
 # (BUILDER_MAX_TOTAL_ATTEMPTS below; the review buys no attempt since VER-5). Cut from 3: a deterministically-repeating
 # failure cannot be fixed by more attempts. Fewer attempts = fewer paid Cloud Run meshes on a doomed run.
-MAX_BUILDER_RETRIES: int = int(optional_env("MAX_BUILDER_RETRIES", "1"))
+# THE KEPT THERMAL ROUTE ONLY, and no setting: Opus's runs have no number of tries (pipeline/opus_run.goes_back).
+MAX_BUILDER_RETRIES: int = 1
 
 # INFRA replays: a builder attempt killed by a TRANSIENT system failure (provider brownout,
 # dependency blip) is replayed after a long backoff instead of ending the job. Distinct from
@@ -54,7 +55,7 @@ MAX_BUILDER_RETRIES: int = int(optional_env("MAX_BUILDER_RETRIES", "1"))
 # that outlasted those but not a minute-scale wait. Kill switch: BUILDER_INFRA_RETRY_MAX=0.
 BUILDER_INFRA_RETRY_MAX: int = int(optional_env("BUILDER_INFRA_RETRY_MAX", "2"))
 BUILDER_INFRA_RETRY_BACKOFF_S: int = int(optional_env("BUILDER_INFRA_RETRY_BACKOFF_S", "90"))
-# The TRUE ceiling on build attempts shown to the user: 1 initial + MAX_BUILDER_RETRIES normal
+# The TRUE ceiling on build attempts: 1 initial + MAX_BUILDER_RETRIES normal
 # + 1 more, reached only by the one rung an engine the run switched to still gets (LAD-cfd-2,
 # pipeline/graph.route_after_executor: rung_after_switch). The reviewer buys no attempt.
 BUILDER_MAX_TOTAL_ATTEMPTS: int = MAX_BUILDER_RETRIES + 2

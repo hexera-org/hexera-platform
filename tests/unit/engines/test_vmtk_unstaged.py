@@ -1,5 +1,5 @@
 # Responsibility: Verify VMTK says what stopped it when no lumen was prepared, and never starts the pype on nothing.
-# Job a76e3ca1 (aortic arch, an STL): no lumen.vtp was staged, the builder spent ~30 turns on it, run_mesh still
+# A job (aortic arch, an STL): no lumen.vtp was staged, the builder spent ~30 turns on it, run_mesh still
 # launched vmtk ("Error opening file lumen.vtp") and the run ended as a mesher crash. The faceted CAD aorta's
 # staging failed ("not a watertight SOLID") and the run was refused as "this surface is closed" (2026-10-04).
 from __future__ import annotations

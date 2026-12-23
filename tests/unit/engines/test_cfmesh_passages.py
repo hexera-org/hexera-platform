@@ -17,14 +17,6 @@ from meshpipeline.engines.case_contract import _passage_solids, stl_solid_names
 from meshpipeline.engines.cfmesh.cfmesh_runner import _stage_passages
 from meshpipeline.engines.cfmesh.solvability import _passage_pins
 
-_RESCUE_PASSAGE = N.rescue_passage
-
-
-@pytest.fixture(autouse=True)
-def _no_passage_check(monkeypatch):
-    """No checkMesh here: a further passage's own check (INS-31) is its own test."""
-    monkeypatch.setattr(N, "rescue_passage", lambda sub, **kw: None)
-
 
 def _tube(ws: Path, lo, hi, port: str) -> tuple[list, list]:
     tris = _box_triangles(lo, hi)
@@ -75,12 +67,22 @@ def test_a_port_into_nothing_meshable_is_refused_before_the_run_as_a_fact(tmp_pa
         write_stl_binary(tmp_path / f"{name}.stl", tris)
         srcs[name] = str(tmp_path / f"{name}.stl")
     st = _stage_passages(tmp_path, srcs, "wall", [{"name": "inlet", "type": "inlet"}])
-    assert "outlet_2" in st["error"] and "not an opening" in st["error"] and "next" not in st
+    assert "outlet_2" in st["error"] and "joined to no wall" in st["error"] and "next" not in st
 
 
 class _Proc:
     def __init__(self, rc=0):
         self.returncode = rc
+
+
+def _done(cmd: str, cwd: Path) -> _Proc:
+    """A program that did its work: the file it has to leave is there."""
+    if "surfaceFeatureEdges" in cmd:
+        (cwd / "geom.fms").write_text("x")
+    if "mergeMeshes" in cmd:
+        (cwd / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
+        (cwd / "constant" / "polyMesh" / "owner").write_text("x")
+    return _Proc(0)
 
 
 def test_each_further_passage_is_meshed_in_its_own_case_and_merged_in(tmp_path, monkeypatch):
@@ -100,7 +102,7 @@ def test_each_further_passage_is_meshed_in_its_own_case_and_merged_in(tmp_path, 
         if "cartesianMesh" in cmd:
             (cwd / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
             (cwd / "constant" / "polyMesh" / "owner").write_text("x")
-        return _Proc(1 if "surfaceFeatureEdges" in cmd else 0)    # no fms: the raw STL is meshed
+        return _done(cmd, cwd)
 
     monkeypatch.setattr(N, "run_guarded", _fake)
     rc, timed_out, why = N.mesh_passages(ws)
@@ -108,7 +110,7 @@ def test_each_further_passage_is_meshed_in_its_own_case_and_merged_in(tmp_path, 
     steps = [c for c, _ in calls]
     assert steps[1] == "cartesianMesh" and calls[1][1] == sub.resolve()
     assert steps[2] == "mergeMeshes -overwrite . _passages/p1" and calls[2][1] == ws
-    assert 'surfaceFile "geom.stl";' in (sub / "system" / "meshDict").read_text()
+    assert 'surfaceFile "geom.fms";' in (sub / "system" / "meshDict").read_text()
     assert not (sub / "constant" / "polyMesh").exists()          # the merged mesh is the case's
 
 
@@ -119,9 +121,16 @@ def test_a_passage_that_does_not_mesh_fails_the_run_naming_its_openings(tmp_path
     (ws / "_passages" / "p1").mkdir(parents=True)
     (ws / "_passages" / "p1" / "geom.stl").write_text("solid wall\nendsolid wall\n")
     (ws / PASSAGES_FILE).write_text(json.dumps({"runs": ["_passages/p1"], "ports": [["inlet"], ["outlet_1"]]}))
-    monkeypatch.setattr(N, "run_guarded", lambda argv, **kw: _Proc(1 if "cartesianMesh" in argv[-1] else 0))
-    rc, _t, why = N.mesh_passages(ws)
-    assert rc == 1 and "passage 2 (outlet_1) did not mesh" in why
+    for tool in ("surfaceFeatureEdges", "cartesianMesh"):
+        # (the edge step too: a passage is never meshed off its plain surface by itself)
+        ran: list[str] = []
+
+        def _fake(argv, tool=tool, ran=ran, **kw):
+            ran.append(argv[-1])
+            return _Proc(1) if tool in argv[-1] else _done(argv[-1], Path(kw["cwd"]))
+        monkeypatch.setattr(N, "run_guarded", _fake)
+        rc, _t, why = N.mesh_passages(ws)
+        assert rc == 1 and f"passage 2 (outlet_1): {tool} did not finish: it ended with exit code 1" in why and tool in ran[-1]
 
 
 def test_a_mesh_of_two_passages_pins_a_pressure_in_each_and_an_orphan_region_stays_unpinned():
@@ -171,31 +180,29 @@ def _fake_mesher(found: list[int], sizes: list[str]):
             (pm / "owner").write_text('FoamFile { note "nPoints:9  nCells:4350  nFaces:9"; }\n')
             n3 = found[min(len(sizes), len(found)) - 1]
             (pm / "boundary").write_text(_boundary_text({"wall": 900, "outlet_2": 40, "outlet_3": n3}))
-        return _Proc(1 if "surfaceFeatureEdges" in cmd else 0)
+        return _done(cmd, cwd)
     return _fake
 
 
-def test_a_further_passage_whose_opening_was_dropped_is_meshed_again_finer(tmp_path, monkeypatch):
-    """abc 63401 / 99768: the passage's outlet_3 came back with no faces (cartesianMesh kept another region);
-    the passage is meshed again at half every cell size, and that mesh - outlet_3 with faces - is merged."""
-    sub = _two_passage_case(tmp_path)
+def test_an_opening_dropped_in_a_further_passage_stops_the_build_at_it(tmp_path, monkeypatch):
+    """abc 63401 / 99768: the passage's outlet_3 came back with no faces (cartesianMesh kept another region). It is meshed
+    once: the build stops, with the opening named for the stop that shows where it is."""
+    _two_passage_case(tmp_path)
     sizes: list[str] = []
     monkeypatch.setattr(N, "run_guarded", _fake_mesher([0, 12], sizes))
     rc, timed_out, why = N.mesh_passages(tmp_path)
-    assert (rc, timed_out, why) == (0, False, "")
-    assert len(sizes) == 2 and "maxCellSize 0.1;" in sizes[0]
-    assert "maxCellSize 0.05;" in sizes[1] and "cellSize 0.01;" in sizes[1]
-    assert not (sub / "constant" / "polyMesh").exists()            # merged into the case
+    assert rc == 1 and not timed_out and N.PORT_REGION_DROPPED in why and "outlet_3 has no faces" in why and len(sizes) == 1
+    assert json.loads((tmp_path / N.OPENINGS_LOST_FILE).read_text()) == ["outlet_3"]
 
 
-def test_an_opening_still_dropped_fails_the_attempt_saying_the_same_plan_drops_it(tmp_path, monkeypatch):
-    _two_passage_case(tmp_path)
-    sizes: list[str] = []
-    monkeypatch.setattr(N, "run_guarded", _fake_mesher([0], sizes))
-    rc, _t, why = N.mesh_passages(tmp_path)
-    assert rc == 1 and N.PORT_REGION_DROPPED in why and "outlet_3" in why
-    # 4,350 cells (the fake's every run) -> 3 finer runs at most: PASSAGE_REFINES
-    assert len(sizes) == N.PASSAGE_REFINES + 1
+def test_the_stop_shows_where_the_lost_opening_is(tmp_path):
+    from meshpipeline.engineer.routes.foam_cfd import _openings_lost
+    from meshpipeline.engines.bodyfit.internal import STAGING_FACT
+    assert _openings_lost(tmp_path) == []
+    (tmp_path / N.OPENINGS_LOST_FILE).write_text(json.dumps(["outlet_3"]))
+    (tmp_path / STAGING_FACT).write_text(json.dumps({"openings": {
+        "inlet": {"centroid": [0, 0, 0]}, "outlet_3": {"centroid": [0.01, 0, 0], "opening": {"centroid": [0.012, 0, 0.02]}}}}))
+    assert _openings_lost(tmp_path) == [[12.0, 0.0, 20.0]]
 
 
 def test_the_first_passages_dropped_opening_fails_before_the_further_passages_run(tmp_path, monkeypatch):
@@ -217,10 +224,10 @@ def test_finer_mesh_dict_halves_every_cell_size_and_nothing_else():
 
 def test_a_cfmesh_owner_file_without_a_cell_note_is_counted_from_its_faces(tmp_path):
     (tmp_path / "owner").write_bytes(b"FoamFile\n{\n    format ascii;\n    class labelList;\n}\n\n13050\n(\n0\n1\n")
-    assert N.cells_of(tmp_path) == 4350          # abc 63401's passage: no note, so it was never refined
+    assert N.cells_of(tmp_path) == 4350          # abc 63401's passage has no note
 
 
-def test_a_passage_whose_opening_is_not_in_the_merged_mesh_fails_before_the_rescue(tmp_path, monkeypatch):
+def test_a_passage_whose_opening_is_not_in_the_merged_mesh_fails(tmp_path, monkeypatch):
     """abc 99768: the passage was "meshed and merged", yet outlet_3 was no patch of the case's mesh."""
     _two_passage_case(tmp_path)
     case = tmp_path / "constant" / "polyMesh"
@@ -231,7 +238,7 @@ def test_a_passage_whose_opening_is_not_in_the_merged_mesh_fails_before_the_resc
         if "mergeMeshes" in argv[-1]:
             case.mkdir(parents=True, exist_ok=True)
             (case / "boundary").write_text(_boundary_text({"wall": 900, "inlet": 9, "outlet_2": 40}))
-            return _Proc(0)
+            return _done(argv[-1], tmp_path)
         return inner(argv, **kw)
 
     monkeypatch.setattr(N, "run_guarded", _fake)
@@ -249,7 +256,7 @@ def test_a_dropped_opening_is_no_reason_to_run_the_same_plan_again(tmp_path, mon
     from meshpipeline.engines.preflight import read_refusal
     from meshpipeline.pipeline.engine_fallback import NEVER, classify
 
-    why = f"[CFMESH] passage 2: {N.PORT_REGION_DROPPED} (outlet_3 has no faces after 2 finer re-mesh(es))"
+    why = f"[CFMESH] passage 2: {N.PORT_REGION_DROPPED} (outlet_3 has no faces, 4,350 cells in the passage)"
 
     class _Engine:
         name = "cfmesh"
@@ -268,53 +275,11 @@ def test_a_dropped_opening_is_no_reason_to_run_the_same_plan_again(tmp_path, mon
     # a 3D internal flow through the passages, with its upload, is Opus's run (re-audit 8 tests ROUTE 23): the
     # reading is its ladder record's (engine_fallback.final_record), never a reason to rebuild the same plan
     state = {"engine": "cfmesh", "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
-             "geometry": {"ref": KP.upload_ref("manifold.step")}, "job_id": "j",
+             "geometry": {"ref": KP.upload_ref("manifold.ecxml")}, "job_id": "j",
              "executor_success": False, "executor_failed_gate": "finalize",
              "executor_failure_cause": ref.cause, "executor_failure_facts": dict(ref.facts)}
     assert opus_run.owner_of(state) == opus_run.OWNER_OPUS
     assert classify({**state, opus_run.RUN_OWNER: opus_run.OWNER_OPUS}).kind == NEVER
-
-
-def test_a_further_passage_at_its_edge_is_rescued_before_it_is_merged(tmp_path, monkeypatch):
-    # INS-31: abc 99768's passage 2 carried 171-degree, negative-volume cells into the merged mesh
-    import meshpipeline.engines.cfmesh.foam_exec as FE
-    import meshpipeline.engines.cfmesh.rescue as RS
-    seen: list = []
-    monkeypatch.setattr(FE, "check_mesh", lambda ws, **kw: {"cells": 26_000, "max_non_ortho": 171.0,
-                                                           "fatal": ["negative-volume cells"]})
-    monkeypatch.setattr(RS, "rescue", lambda ws, q, **kw: seen.append((Path(ws), q["max_non_ortho"])) or
-                        {**q, "max_non_ortho": 70.0, "fatal": []})
-    out = _RESCUE_PASSAGE(tmp_path, bashrc="/dev/null", deadline=0.0)
-    assert seen == [(tmp_path, 171.0)] and out["max_non_ortho"] == 70.0
-    # a passage mesh inside the edge is merged as built
-    monkeypatch.setattr(FE, "check_mesh", lambda ws, **kw: {"cells": 26_000, "max_non_ortho": 60.0, "fatal": []})
-    assert _RESCUE_PASSAGE(tmp_path, bashrc="/dev/null", deadline=0.0)["max_non_ortho"] == 60.0 and len(seen) == 1
-
-
-def test_the_passage_check_runs_between_its_mesh_and_the_merge(tmp_path, monkeypatch):
-    ws = tmp_path
-    (ws / "system").mkdir()
-    (ws / "system" / "meshDict").write_text('surfaceFile "geom.fms";\nmaxCellSize 0.1;\n')
-    sub = ws / "_passages" / "p1"
-    sub.mkdir(parents=True)
-    (sub / "geom.stl").write_text("solid wall\nendsolid wall\n")
-    (ws / PASSAGES_FILE).write_text(json.dumps({"runs": ["_passages/p1"], "ports": [["inlet"], ["outlet_1"]]}))
-    order: list = []
-
-    def _fake(argv, **kw):
-        cmd, cwd = argv[-1], Path(kw["cwd"])
-        order.append(cmd.split("&& ")[-1].split()[0])
-        if "cartesianMesh" in cmd:
-            (cwd / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
-            (cwd / "constant" / "polyMesh" / "owner").write_text("x")
-        return _Proc(0)
-
-    monkeypatch.setattr(N, "run_guarded", _fake)
-    monkeypatch.setattr(N, "ports_without_faces", lambda pm, ports: [])
-    monkeypatch.setattr(N, "rescue_passage", lambda s, **kw: order.append(("check", Path(s))))
-    assert N.mesh_passages(ws)[0] == 0
-    i = order.index(("check", sub.resolve()))
-    assert order[i - 1] == "cartesianMesh" and order[i + 1] == "mergeMeshes"
 
 
 # INS-35: a passage that lost an opening still brings the openings it kept into the mesh the gate judges
@@ -358,16 +323,3 @@ def test_the_first_passage_s_lost_opening_names_the_passages_the_run_never_meshe
     monkeypatch.setattr(N, "run_guarded", lambda argv, **kw: _Proc(0))
     rc, _t, why = N.mesh_passages(tmp_path)
     assert rc == 1 and "Not meshed, as the run stopped here: passage 2 (outlet_2, outlet_3)." in why
-
-
-def test_a_passage_whose_rescue_its_guard_stopped_is_told_in_the_finished_mesh_s_note(tmp_path):
-    """TIME-14: the passage goes on as built; the run's rescue note (what the user hears) says so in words."""
-    stopped = {"rescue": {"guard_step_only": True, "note": "The 'optimised' step ran past its guard clock."}}
-    N._note_passage_trip(tmp_path, 2, stopped)
-    N._note_passage_trip(tmp_path, 3, {"rescue": {"note": "Kept the optimised mesh."}})   # not stopped: not told
-    N._note_passage_trip(tmp_path, 4, None)
-    words = N.passage_trip_words(tmp_path)
-    assert words.startswith("Passage 2, before it was merged:") and "Passage 3" not in words
-    q = N._with_passage_trips(tmp_path, {"cells": 10, "rescue": {"note": "Kept the optimised mesh."}})
-    assert q["rescue"]["note"] == "Kept the optimised mesh. " + words
-    assert N._with_passage_trips(tmp_path / "none", {"cells": 10}) == {"cells": 10}

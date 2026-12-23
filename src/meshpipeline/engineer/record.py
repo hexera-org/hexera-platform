@@ -1,14 +1,18 @@
 # Responsibility: The job record kept for a whole conversation: the engineer's folder (session.json with every message, build, checklist, decision and verdict; the part's scene; every mesh's measured numbers; the pictures) packed into the object store under the chat session, and brought back on any worker - before Proceed, in the run, and for every change after it.
 # Owns: the record's object key (artifact_keys.engineer_record_key) and what goes into it (small files only: the meshes themselves stay with their jobs); the messages sent during a run, one slot each beside it (engineer_midrun_key), until the run, a save or a restore takes them in; the claim that gives one message its own build once.
-# Boundaries: storage and paths only; it reads nothing for meaning. A record that cannot be saved or brought back never ends a turn (the caller carries on, and says so in its log).
+# Boundaries: storage and paths only; it reads nothing for meaning. A record that cannot be saved never ends a turn (the caller carries on, and says so in its log). One that cannot be READ is never taken for "there is none" (RecordUnread): a build waits for it (restored).
 # Collaborates with: engineer/session.py (the folder it writes), engines/fea_engineer.py (the run), application/engineer_chat.py (the talk before Proceed).
 from __future__ import annotations
 
+import asyncio
+import functools
 import json
 import logging
+import os
 import shutil
 import tarfile
 import tempfile
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +22,13 @@ logger = logging.getLogger(__name__)
 BUILD_FILES = ("mesh_facts.json", "mesh_facts.npz", "result.json", "job.json")
 #: the most a record may hold, so a run with very many builds never stores a huge object
 MAX_BYTES = 400 * 1024 ** 2
+#: what a record that grows past it leaves out: pictures and arrays, never a number or a word
+DROPPED = (".png", ".npz")
 
 
 def _members(folder: Path) -> list[Path]:
+    """What the record keeps, what is needed most first: the conversation and every number, the part's own reading (no message is
+    answered without it), the arrays of the mesh they have, those of the other builds from the newest, then the pictures."""
     keep: list[Path] = []
     for p in sorted(folder.rglob("*")):
         if not p.is_file():
@@ -37,22 +45,43 @@ def _members(folder: Path) -> list[Path]:
             keep.append(p)
         elif top == "said_pictures" and p.suffix == ".url":
             keep.append(p)        # the pictures of the kept conversation (session.SAID_PICTURES)
-    return keep
+    try:
+        s = json.loads((folder / "session.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        s = {}
+    built = list(s.get("builds") or {})
+
+    def order(p: Path) -> tuple[int, float]:
+        top, *under = p.relative_to(folder).parts
+        if p.suffix not in DROPPED:
+            return 0, 0
+        if top == "scene":
+            return 1, 0
+        if top == "builds":
+            bid = under[0]
+            return (2, 0) if bid == s.get("delivered") else (3, -(built.index(bid) if bid in built else -1))
+        return 4, -p.stat().st_mtime
+    return sorted(keep, key=order)
 
 
 def pack(folder: Path, dest: Path) -> Path:
-    total = 0
+    left = MAX_BYTES
     with tarfile.open(dest, "w:gz") as tar:
         for p in _members(folder):
-            total += p.stat().st_size
-            if total > MAX_BYTES and p.suffix in (".png", ".npz"):
-                continue              # pictures and arrays go first when a record grows too big; the numbers stay
+            size = p.stat().st_size
+            if size > left and p.suffix in DROPPED:
+                continue              # (what does not fit is left out, the least needed first; the numbers stay)
+            left -= size
             tar.add(p, arcname=p.relative_to(folder).as_posix())
     return dest
 
 
 def repoint(folder: Path) -> None:
-    """Every path in the record's builds pointed at this folder (the record was written on another worker)."""
+    """Every path in the record's builds pointed at this folder (the record was written on another worker). A part's reading
+    that came without its arrays is no reading: it is taken away, so the part is read again."""
+    scene = folder / "scene" / "scene.json"
+    if scene.exists() and not scene.with_suffix(".npz").exists():
+        shutil.rmtree(scene.parent)
     path = folder / "session.json"
     if not path.exists():
         return
@@ -66,6 +95,14 @@ def repoint(folder: Path) -> None:
             moved = folder / v[at + 1:]
             b[k] = str(moved) if moved.exists() else ""       # a file the record left out: not measured again
     path.write_text(json.dumps(s, indent=1, default=str), encoding="utf-8")
+
+
+class RecordUnread(OSError):
+    """The conversation's record could not be read just now: there may be one, so it is never taken for none."""
+
+
+class RecordDamaged(RecordUnread):
+    """What the store holds of it was fetched and does not open."""
 
 
 def _store(store: Any) -> Any:
@@ -88,10 +125,54 @@ def _fetch(store: Any, key: str, dest: Path) -> bool:
         limits = replace(default_limits(), max_archive_bytes=max(tgz.stat().st_size + 1, 1),
                          max_total_uncompressed_bytes=2 * MAX_BYTES, max_file_bytes=MAX_BYTES)
         out = Path(tmp) / "out"
-        safe_extract_tar(path=tgz, dest=out, limits=limits)
+        try:
+            safe_extract_tar(path=tgz, dest=out, limits=limits)
+        except Exception as exc:
+            raise RecordDamaged(f"{type(exc).__name__}: {exc}") from exc
         Path(dest).mkdir(parents=True, exist_ok=True)
         shutil.copytree(out, dest, dirs_exist_ok=True)
     return True
+
+
+def _link_new(src: str, dst: str) -> str:
+    """One file of an earlier attempt beside this one's, without a second copy of its bytes where the disk can."""
+    if not os.path.exists(dst):
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+    return dst
+
+
+def meshes_of_before(here: Path) -> list[str]:
+    """THE MESHES OF THIS RUN'S LAST ATTEMPT, brought beside the record that names them (it keeps a build's numbers, never
+    its mesh): the mesh a check refused, and every one before it, can be looked at, mended at one place and delivered
+    again, not only built anew. The builds that got their mesh back; [] on a run's first attempt."""
+    name, _, mine = here.parent.name.rpartition("_")
+    path = here / "session.json"
+    if name != "attempt" or not mine.isdigit() or not path.exists():
+        return []
+    before = [here.parent.parent / f"attempt_{k}" / here.name for k in range(int(mine) - 1, 0, -1)]
+    last = next((p for p in before if (p / "session.json").exists()), None)
+    if last is None:
+        return []
+    s, was = (json.loads((p / "session.json").read_text(encoding="utf-8")) for p in (here, last))
+    back = []
+    for bid, b in (s.get("builds") or {}).items():
+        old, src = (was.get("builds") or {}).get(bid) or {}, last / "builds" / bid
+        if b.get("mesh_path") or not old.get("mesh_path") or not src.is_dir():
+            continue
+        shutil.copytree(src, here / "builds" / bid, dirs_exist_ok=True, copy_function=_link_new)
+        for k in ("mesh_path", "facts_path", "arrays_path"):
+            v = str(old.get(k) or "").replace("\\", "/")
+            moved = here / v[v.rfind("/builds/") + 1:] if "/builds/" in v else None
+            if moved is not None and moved.exists():
+                b[k] = str(moved)
+        if b.get("mesh_path"):
+            back.append(bid)
+    if back:
+        path.write_text(json.dumps(s, indent=1, default=str), encoding="utf-8")
+    return back
 
 
 # ------------------------------------------------------------------------------- messages sent during a run
@@ -199,7 +280,7 @@ def _slots(store: Any, session_id: str, start: int):
 
 def add_answer(folder: Path, session_id: str, note_id: str, answer: str, chat: list[dict[str, Any]],
                pictures: list[str] | None = None, *, about: str = "", store: Any = None) -> bool:
-    """The engineer's answer to a message kept the moment it was sent (live run 4, 16 Dec: a message kept only after
+    """The engineer's answer to a message kept the moment it was sent (a message kept only after
     the 13-20 s answer missed a first build that started 6 s after Proceed): beside its slot, read with it - with
     the pictures the answer's turn drew (the picked faces), copied from folder/pictures - and `about`, what the engineer
     read the message as: "fits_plan", "changes_plan" or "question" (engineer/tools.ABOUT_RUN)."""
@@ -419,7 +500,11 @@ def leftovers(session_id: str, *, store: Any = None) -> list[dict[str, Any]]:
     store = _store(store)
     with tempfile.TemporaryDirectory() as tmp:
         here = Path(tmp) / "rec"
-        if restore(str(session_id), here, store=store):
+        try:
+            there = restore(str(session_id), here, store=store)
+        except RecordUnread:            # (what the slots hold is still theirs)
+            there = False
+        if there:
             s = json.loads((here / "session.json").read_text(encoding="utf-8"))
             return [n for n in s.get("midrun") or [] if not n.get("taken")]
         return [n for _n, n in _slots(store, str(session_id), 0) if not n.get("taken")]
@@ -462,18 +547,11 @@ def save(folder: Path, session_id: str, *, store: Any = None) -> bool:
         return False
 
 
-def read_session(session_id: str, into: Path, *, store: Any = None) -> dict[str, Any]:
-    """The conversation's record as stored (session.json), unpacked under `into`; {} when it has none. A store that
-    cannot be read raises: "no record" is never answered for "not read" (engines/cfd_engineer.card_engine)."""
-    from meshpipeline.artifact_keys import engineer_record_key
-    if not session_id or not _fetch(_store(store), engineer_record_key(str(session_id)), Path(into)):
-        return {}
-    path = Path(into) / "session.json"
-    return dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else {}
-
-
 def restore(session_id: str, dest: Path, *, store: Any = None) -> bool:
-    """The conversation's record brought into dest (an empty or missing folder). False when there is none."""
+    """The conversation's record brought into dest (an empty or missing folder), the messages sent during a run that has
+    not saved it since taken in (emptied at the next save). False ONLY when there is none. RecordUnread when that cannot
+    be known or read just now, with nothing left in dest: whoever goes on as if there were none has Opus work without a
+    word the user said, and stores an empty record over the real one."""
     if not session_id:
         return False
     try:
@@ -482,26 +560,72 @@ def restore(session_id: str, dest: Path, *, store: Any = None) -> bool:
         if not _fetch(store, engineer_record_key(str(session_id)), Path(dest)):
             return False
         repoint(Path(dest))
-        try:
-            # messages sent during a run that has not saved the record since: taken in now (emptied at the next save)
-            _take_midrun(Path(dest), str(session_id), store)
-        except Exception:  # noqa: BLE001
-            logger.warning("engineer record: the messages sent during the run were not taken in", exc_info=True)
+        _take_midrun(Path(dest), str(session_id), store)
         return (Path(dest) / "session.json").exists()
-    except Exception:  # noqa: BLE001 - no record: a fresh one, said in the log
-        logger.warning("engineer record: not restored for session %s", session_id, exc_info=True)
-        return False
+    except Exception as exc:
+        (Path(dest) / "session.json").unlink(missing_ok=True)
+        if isinstance(exc, RecordUnread):
+            raise
+        raise RecordUnread(f"{type(exc).__name__}: {exc}") from exc
+
+
+#: the pauses (s) between two tries at a record that cannot be read; then the last one, again and again
+AGAIN_S = (2.0, 5.0, 15.0, 30.0, 60.0)
+#: what the user is told while a run waits for it, and once it is there
+UNREAD = ("The conversation about this part can't be read right now. Nothing is lost: the run waits and starts by itself as "
+          "soon as it can be read, so that Opus builds with everything you said.")
+READ_AGAIN = "The conversation is read. The run goes on."
+#: ... and when what is stored does not open, however often it is fetched
+DAMAGED = ("The conversation about this part can't be opened any more: what we stored of it is damaged, a fault on our side. "
+           "Nothing was built, because Opus would not know what you asked for. To mesh the part now, upload the file again and "
+           "say what you need.")
+
+
+async def restored(session_id: str, dest: Path, *, tell: Callable[[str], Awaitable[None]] | None = None, store: Any = None,
+                   sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep) -> bool:
+    """`restore` for a run: A BUILD NEVER STARTS WITHOUT THE CONVERSATION. False when there is none; while it cannot be
+    read, it is asked for again and again (`tell`: the user is told so once, and once when it is there), for as long as it
+    takes - a stopped job ends the wait as it ends any other step. RecordDamaged when what is stored fails to open each
+    time of the first tries: no waiting mends that."""
+    from meshpipeline.contracts import progress_clock
+    read = restore if store is None else functools.partial(restore, store=store)
+    told, damaged, n = False, 0, 0
+    while True:
+        try:
+            got = await asyncio.to_thread(read, session_id, dest)
+            break
+        except RecordUnread as exc:
+            damaged = damaged + 1 if isinstance(exc, RecordDamaged) else 0
+            logger.warning("engineer record: not read for session %s, asked for again (%s)", session_id, exc)
+            if damaged > len(AGAIN_S):
+                raise
+        if tell is not None and n and not told:       # (a gap of a few seconds is not worth a word)
+            told = True
+            await tell(UNREAD)
+        pause = AGAIN_S[min(n, len(AGAIN_S) - 1)]
+        n += 1
+        with progress_clock.waiting(2 * pause):
+            await sleep(pause)
+    if tell is not None and told:
+        await tell(READ_AGAIN)
+    return got
 
 
 # --------------------------------------------------------------------------------------- the part read again
-def _signature(row: dict[str, Any]) -> tuple:
-    size = row.get("area_mm2") if row.get("area_mm2") is not None else row.get("length_mm")
-    return str(row.get("kind")), round(float(size or 0.0), 2)
+#: two readings of one face, edge or part give its size this alike (a share of the larger); a bore and the wall round it stand
+#: on the same middle and differ in it
+SAME_SIZE = 0.05
+
+
+def _off(a: dict[str, Any], b: dict[str, Any]) -> float:
+    """How far two rows' sizes (area, length or volume) are apart, as a share of the larger; 0 when one has none."""
+    x, y = (next((float(r[k]) for k in ("area_mm2", "length_mm", "volume_mm3") if r.get(k) is not None), None) for r in (a, b))
+    return abs(x - y) / max(abs(x), abs(y)) if x is not None and y is not None and max(abs(x), abs(y)) > 0 else 0.0
 
 
 def match_ids(old: dict[str, Any], new: dict[str, Any]) -> dict[str, str]:
     """Old part / face / edge id -> the same entity's id in a scene read again from another copy of the part
-    (matched by kind, size and position; an id with no match is left out)."""
+    (matched by kind, size and position; an id with no match is left out: `placed` says what becomes of its commands)."""
     out: dict[str, str] = {}
     tol = 1e-3 * float(new.get("diag_mm") or old.get("diag_mm") or 1.0)
     for key, where in (("parts", "centre_mm"), ("faces", "centre_mm"), ("edges", "middle_mm")):
@@ -510,15 +634,55 @@ def match_ids(old: dict[str, Any], new: dict[str, Any]) -> dict[str, str]:
             at = row.get(where) or [0, 0, 0]
             best, gap = None, None
             for cand in pool:
-                if key != "parts" and _signature(cand)[0] != _signature(row)[0]:
+                if key != "parts" and str(cand.get("kind")) != str(row.get("kind")):
                     continue
                 c = cand.get(where) or [0, 0, 0]
                 d = sum((float(x) - float(y)) ** 2 for x, y in zip(c, at, strict=True)) ** 0.5
-                if gap is None or d < gap:
-                    best, gap = cand, d
-            if best is not None and gap is not None and gap <= max(tol, 1e-6):
+                off = _off(row, cand)
+                if d <= max(tol, 1e-6) and off <= SAME_SIZE and (gap is None or (off, d) < gap):
+                    best, gap = cand, (off, d)
+            if best is not None:
                 out[str(row["id"])] = str(best["id"])
     return out
+
+
+#: a command's words and numbers, never places
+_NOT_PLACES = frozenset({"id", "op", "sources", "note", "warnings", "code"})
+
+
+def _named_in(obj: Any) -> set[str]:
+    """Every string a command holds where a place can stand."""
+    if isinstance(obj, str):
+        return {obj}
+    if isinstance(obj, list | tuple):
+        return {w for v in obj for w in _named_in(v)}
+    if isinstance(obj, dict):
+        return {w for k, v in obj.items() if k not in _NOT_PLACES for w in _named_in(v)}
+    return set()
+
+
+def placed(controls: list[dict[str, Any]], old: dict[str, Any],
+           ids: dict[str, str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """THE COMMANDS ON THE PART READ AGAIN (`ids`: match_ids of the old reading and the new one): (those in force, renamed;
+    those taken out of force, as they were; the old reading's rows of the places that are not found). A number that
+    has no match may be another face now, so nothing is built on it: a command that names one, or a group such a command
+    made, waits until Opus sets it again."""
+    rows = {str(r.get("id")): r for k in ("parts", "faces", "edges") for r in old.get(k) or []}
+    gone = {i for i in rows if i not in ids}
+    out: list[dict[str, Any]] = []
+    waits: list[dict[str, Any]] = []
+    lost_names: set[str] = set()
+    left = [dict(c) for c in controls or []]
+    while True:
+        hit = [c for c in left if _named_in({k: v for k, v in c.items() if k != "name"}) & (gone | lost_names)]
+        if not hit:
+            break
+        waits += hit
+        left = [c for c in left if c not in hit]
+        lost_names |= {str(c["name"]) for c in hit if c.get("op") == "group" and c.get("name")}
+    out = [rename(c, ids) for c in left]
+    used = set().union(*(_named_in(c) for c in waits)) if waits else set()
+    return out, [c for c in controls or [] if c in waits], [rows[i] for i in rows if i in gone & used]
 
 
 def rename(obj: Any, ids: dict[str, str]) -> Any:
