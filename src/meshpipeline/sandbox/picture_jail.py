@@ -29,6 +29,7 @@ from typing import Any
 
 from meshpipeline.contracts.mesh_execution import abandonment_reason
 from meshpipeline.sandbox.picture_child import JAIL_FAILED, NOT_JUDGED, RAN_THROUGH, WHERE_S
+from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
 
 
 class Refused(RuntimeError):
@@ -217,7 +218,9 @@ def _env(work: Path) -> dict[str, str]:
     """The child's whole environment: nothing inherited."""
     return {"PATH": "/usr/bin:/bin", "HOME": str(work), "TMPDIR": str(work), "MPLCONFIGDIR": str(work / "mpl"),
             "MPLBACKEND": "Agg", "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
-            "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
+            "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1",
+            # (the arithmetic every program of ours uses: meshpipeline/__init__)
+            **{k: v for k, v in scrubbed_subprocess_env().items() if k == "OPENBLAS_CORETYPE"}}
 
 
 def _mesh_limits(cores: int = 1) -> Limits:

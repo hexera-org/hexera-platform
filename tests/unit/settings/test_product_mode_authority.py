@@ -31,6 +31,9 @@ LIBRARY_CONTRACTS = {
     "runtime/metrics_server.py",    # PROMETHEUS_MULTIPROC_DIR - prometheus_client's own contract
     "runtime/migrate.py",           # ALEMBIC_CONFIG - alembic's own contract
     "sandbox/backend.py",           # sets VTK/Mesa vars; reads nothing
+    # OPENBLAS_CORETYPE - OpenBLAS's own contract: set for this program and its children before numpy is loaded, a value
+    # already there is left alone. It obeys no setting of ours from it.
+    "__init__.py",
     # pins the native tools' own variables (OMP_*, BLAS, VTK_SMP, PYTHONHASHSEED) for a mesh run;
     # it writes them and reads none
     "engines/determinism.py",
