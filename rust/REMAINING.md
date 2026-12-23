@@ -9,12 +9,14 @@ each unit's row says). The 5 left are the settings-dependent pages; two wired ro
   Python keeps a run whose conversation is kept (the send-back appends the turn and asks Opus via
   `chat._engineer_reply`) and the kept routes (face map, card put up, `change_reply.written`'s model call, the 409s
   after `_to_opus`). The child job, operation key and enqueue are reached only from the card's Proceed;
-- `POST /api/v1/chat/message`: the outcomes that change nothing, and a typed message on Opus's part at the plan step
-  with no run, are in Rust (units/chat_message.rs, units/opus_turn.rs; check_opus_message.sh). Python keeps faces,
-  attachments and context; Opus's part before the plan step (`_opus_early`'s bookkeeping); runs going or dispatched;
-  ended unasked turns; a card or plan record that must be written first; an internal flow on the record (`flow_set`);
-  every kept route's word rules, reply writers and intake loop (model calls). Next slice: the Opus turn before the plan
-  step, or a message with context.
+- `POST /api/v1/chat/message`: the outcomes that change nothing, and a typed message (with or without a context) on Opus's
+  part at the plan step with no run, are in Rust (units/chat_message.rs, units/opus_turn.rs; check_opus_message.sh). Python
+  keeps faces and attachments; Opus's part before the plan step (`_opus_early`'s bookkeeping: the pure decision is written
+  and matches 2554/2554, kept at /tmp/claude-1000/s/037225821109/scratchpad/ch/early; its gate's size check needs
+  geometry_check's time_boxed/retry_step/rerun_due/limits_of/kept_preview/jsonable and geometry_hold's hold_decision moved
+  into the new module, after which build-graph-detail, build-graph, fea-check, flow, message-words, plan-submission, run-of
+  and step-ack are recorded again); runs going or dispatched; ended unasked turns; a card or plan record that must be
+  written first; an internal flow on the record; every model call.
 - (left) settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`, which
   move at the lift.
 - the card's Proceed: the plan card's run on a part Opus owns is in Rust; the other starts are Python's (see "Multi-unit chains").

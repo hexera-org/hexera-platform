@@ -7,9 +7,11 @@
 #     the faces named with a role; its upload: CAD, a triangle file, a thermal model, none; now and then a run);
 #   - the store: the plan's record (each analysis, none), the stage's confirmation, the card in front, the latest
 #     pointer with its slot in each state, the plan kept, the question the last turn ended on and its answer, turns
-#     nobody typed (ended or not), with now and then a record cut off or one only Python's json.loads reads;
+#     nobody typed (ended or not), the contexts kept for earlier messages, with now and then a record cut off or one
+#     only Python's json.loads reads;
 # and the message is words (blank-free, non-ASCII, quotes, past celery's 1024-character kwargsrepr), now and then
-# with an empty context or attachment list, a context, or a NUL. The same message is then asked of the Python API
+# with an empty context or attachment list, a NUL, or a context (the workspace chip's fields, blank, long, spaced or
+# non-ASCII; a build that is no positive int; none of its own fields; a dict that reads like a marker). The same message is then asked of the Python API
 # alone and of the Rust front door, the session and the store written again between the two. Compared, the turn's key
 # (uuid4) and the times written blanked: status and body; the session's messages, run, gate and whether it was
 # updated; every object under the session's store prefix (names and bytes); the Celery messages queued (the envelope
@@ -179,6 +181,10 @@ def store_seed(sid, plan_step):
         put(f"engineer/extras/turn-{last}.json", {"asked": {"q": "Which face is fixed?"} if r.random() < 0.7 else None,
                                                   "steps": ["Read the part"]}, 0.6)
         put(f"engineer/extras/answer-{last}.json", {"answer": "the base"}, 0.2)
+    put("engineer/extras/contexts.json", r.choice([{"1": {"build": 1}, "3": {"step": "mesh"}}, {"2": {"build": 4}},
+                                                   [1], {"$int": "9"}, {}, {"1": {"build": 10 ** 22}, "2": float("nan")},
+                                                   {"$object": {"1": {"step": "W\u00e4rme \U0001f600"}}},
+                                                   {"2": {"x": {"$utf16": [1]}}, "1": "\u00e9"}]), 0.35)
     if r.random() < 0.15:
         un = f"{r.getrandbits(128):032x}"
         put("engineer/extras/unasked.json", [un])
@@ -191,6 +197,15 @@ def store_seed(sid, plan_step):
     return objs
 
 
+CONTEXTS = [{"build": 3, "step": "mesh"}, {"build": 3, "step": "mesh"},
+            {"build": 2, "step": "  mesh   quality ", "input": "Bracket.step", "version": "v3", "study": "s1"},
+            {"foo": 1}, {"build": True, "step": "boundary layers"}, {"build": 0}, {"build": 10 ** 20, "input": "Rohr ✓"},
+            {"step": "x" * 300}, {"$int": "5"}, {"build": -2, "version": ""}, {"study": " étude\t 2 ", "build": 7.0},
+            {"step": ["a"], "input": "  "}, {"version": "v1", "build": 12}, {"build": "3", "step": "a\u3000b\u00a0c\x1cd"},
+            {"input": "\U0001f600 " * 70, "build": {"$int": "4"}}, {"step": "\u00e9" * 119 + "\U0001f600xyz"},
+            {"study": "\u2028line\u0085next ", "version": "v\u00a02"}]
+
+
 def body_of(sid):
     words = r.choice(WORDS + ["x" * 1500, ("long words " * 120).strip(), "a\u0000b", "quote ' and \\ backslash"])
     b = {"session_id": sid, "content": words}
@@ -201,11 +216,14 @@ def body_of(sid):
         b["attachments"] = []
     elif pick < 0.2:
         b["faces"] = []
-    elif pick < 0.24:
-        b["context"] = {"build": 3, "step": "mesh"}
-    elif pick < 0.27:
+    elif pick < 0.42:
+        b["context"] = r.choice(CONTEXTS)
+    elif pick < 0.45:
         b["context"] = None
-    return json.dumps(b, ensure_ascii=r.random() < 0.5).encode()
+    raw = json.dumps(b, ensure_ascii=r.random() < 0.5)
+    if b.get("context") and r.random() < 0.1:  # the key twice: json.loads keeps the last value
+        raw = '{"context": {"step": "first"}, ' + raw[1:]
+    return raw.encode()
 
 
 KEY = re.compile(r"[0-9a-f]{32}")
@@ -328,6 +346,8 @@ async def main():
         statuses[pa[0]] = statuses.get(pa[0], 0) + 1
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         by[k] = by.get(k, 0) + 1
+        if json.loads(body).get("context"):
+            by[k + " with a context"] = by.get(k + " with a context", 0) + 1
         if not by_rust:
             if pa[0] != ra[0]:
                 bad += 1

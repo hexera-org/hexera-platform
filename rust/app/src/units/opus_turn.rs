@@ -1,10 +1,12 @@
-//! `POST /api/v1/chat/message` on a part Opus owns at the plan step, with no run, typed words only (no faces, no
-//! attachments, no context): `_chat_turn` -> `msg.accept` (the message appended under the row lock; Opus reads it:
-//! `opus_reads`, `_settle` -> `_to_engineer`) -> `_opus_turn` -> `_engineer_reply` -> `engineer_chat.ask` (the turn's
-//! slot, the latest pointer, the early marker, the answer to the last turn's question, its place in the conversation's
-//! line and the Celery talk task), then the reply with Opus's brief and the part's live card (`chat_message`).
+//! `POST /api/v1/chat/message` on a part Opus owns at the plan step, with no run, typed words (no faces, no
+//! attachments), with or without a context: `_chat_turn` -> `msg.accept` (the message appended under the row lock; Opus
+//! reads it: `opus_reads`, `_settle` -> `_to_engineer`) -> `_opus_turn` -> `_engineer_reply` -> `engineer_chat.ask` (the
+//! turn's slot and the latest pointer, with the context the message was sent with, the early marker, the answer to the
+//! last turn's question, its place in the conversation's line and the Celery talk task) -> `chat_extras.keep_context`
+//! (the context kept for the conversation's latest user message), then the reply with Opus's brief and the part's live
+//! card (`chat_message`).
 //! The decisions are ports: engineer-ask-rs (the words, the plan's approval, the turn's fields, the line asked, the
-//! named faces, an older flow, the task's arguments), engineer-owner-rs (who owns the part, the plan step, the early
+//! named faces, an older flow, the task's arguments), chat-extras-view-rs (the context as kept), engineer-owner-rs (who owns the part, the plan step, the early
 //! route, the engineer's job, a flow through the part), engineer-state-rs (the latest view, where the first plan
 //! stands, a turn still going), chat-extras-view-rs (the unasked turns that ended), chat-history-rs (the run, the brief,
 //! a waiting plan), user-notes-rs and engine-text-rs (the reply's words), card-view-rs through units/card_view.rs (the
@@ -236,10 +238,19 @@ fn with_message(mut session: Session, content: &str) -> Option<Session> {
 /// Reads only. The caller's own session in its tenant's scope, no unasked turn ended, no run, Opus's part at the plan
 /// step, a card read without writing, every record the turn reads readable as Python reads it, and no flow through the
 /// part on the plan's record (`flow_set` reads the stage, which may be drawn again).
-async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R<Option<Session>> {
+async fn fit(
+    p: &Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    content: &str,
+    context: Option<&Value>,
+) -> R<Option<Session>> {
     if content.contains('\0') {
         return Ok(None); // (the database refuses the text: Python's 500)
     }
+    let Ok(ctx) = kept_context(context) else {
+        return Ok(None);
+    };
     if !card_view::owned(p, sid).await? {
         return Ok(None);
     }
@@ -276,9 +287,12 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
     {
         return Ok(None);
     }
-    // what `ask` reads: the latest view and the question the last turn asked
+    // what `ask` reads: the latest view and the question the last turn asked; and the contexts kept, with a context
     for name in ["owed.json", "plan.json"] {
         stored(&key(sid_text, name)).await?;
+    }
+    if ctx.is_some() {
+        stored(&key(sid_text, CONTEXTS)).await?;
     }
     let before = owed(sid_text).await?;
     if let Some(k) = before.get("key").filter(|k| vocabulary_rs::port::truthy(k))
@@ -326,16 +340,27 @@ async fn owner_is(sid: uuid::Uuid, owner: &str) -> R<bool> {
 }
 
 /// Before counting: whether the message is this slice's (reads only).
-pub(super) async fn foresee(p: &Principal, sid: uuid::Uuid, content: &str) -> R<bool> {
+pub(super) async fn foresee(
+    p: &Principal,
+    sid: uuid::Uuid,
+    content: &str,
+    context: Option<&Value>,
+) -> R<bool> {
     let sid_text = sid.hyphenated().to_string();
-    Ok(fit(p, sid, &sid_text, content).await?.is_some())
+    Ok(fit(p, sid, &sid_text, content, context).await?.is_some())
 }
 
 /// The turn after counting. None, with nothing written, when the reads under the row lock found the message is
 /// Python's after all; else the answer's body.
-pub(super) async fn turn(p: &Principal, sid: uuid::Uuid, content: &str) -> R<Option<Value>> {
+pub(super) async fn turn(
+    p: &Principal,
+    sid: uuid::Uuid,
+    content: &str,
+    context: Option<&Value>,
+) -> R<Option<Value>> {
     let sid_text = sid.hyphenated().to_string();
-    if !accept(p, sid, &sid_text, content).await? {
+    let ctx = kept_context(context)?;
+    if !accept(p, sid, &sid_text, content, context).await? {
         return Ok(None);
     }
     // `_opus_turn`: the session in the caller's scope, read again, still Opus's (only a write made between the commit
@@ -346,8 +371,67 @@ pub(super) async fn turn(p: &Principal, sid: uuid::Uuid, content: &str) -> R<Opt
     if owner.opus != Some(true) {
         return Err("the part changed hands while the message was taken".into());
     }
-    let reply = engineer_reply(p, sid, &sid_text, &session, &owner, content).await?;
+    let reply = engineer_reply(p, sid, &sid_text, &session, &owner, content, ctx.as_ref()).await?;
+    if let Some(ctx) = &ctx {
+        keep_context(p, sid, &sid_text, ctx).await?;
+    }
     Ok(Some(answered(p, sid, &sid_text, reply).await))
+}
+
+/// `chat_extras.FOLDER`'s contexts: what each user message was sent with, by its place among the user messages.
+const CONTEXTS: &str = "extras/contexts.json";
+
+/// `chat_extras_view.clean_context(context)` of a message's context: what a turn keeps of it, None when it carries
+/// nothing kept (no context, or none of its own fields).
+fn kept_context(context: Option<&Value>) -> R<Option<Value>> {
+    let Some(raw) = context else {
+        return Ok(None);
+    };
+    let ctx = chat_extras_view_rs::port::clean_context(raw.clone())?;
+    Ok(vocabulary_rs::port::truthy(&ctx).then_some(ctx))
+}
+
+/// `_engineer_reply`'s `CX.keep_context(sid, users, context)` on the session read again (`held`, none when the caller's
+/// scope no longer holds it): the context kept under the place of the conversation's latest user message (the count of
+/// its user messages), beside the ones kept before. A write that fails is logged (`keep_context`'s own `try`).
+async fn keep_context(p: &Principal, sid: uuid::Uuid, sid_text: &str, ctx: &Value) -> R<()> {
+    if !card_view::owned(p, sid).await? {
+        return Ok(());
+    }
+    let Some(held) = card_view::session_of(sid).await? else {
+        return Ok(());
+    };
+    let users = held.fields["messages"].as_array().map_or(0, |all| {
+        all.iter()
+            .filter(|m| stored_json::dict(m).and_then(|m| m.get("role")) == Some(&json!("user")))
+            .count()
+    });
+    if users < 1 {
+        return Ok(());
+    }
+    // `_read`: None for any failure, then `got if isinstance(got, dict) else {}`
+    let mut got = match stored(&key(sid_text, CONTEXTS)).await {
+        Ok(Stored::Got(v)) => match v {
+            Value::Object(mut m) if m.len() == 1 && m.contains_key("$object") => {
+                match m.remove("$object") {
+                    Some(Value::Object(inner)) => inner,
+                    _ => Map::new(),
+                }
+            }
+            v => stored_json::dict(&v).cloned().unwrap_or_default(),
+        },
+        Ok(Stored::Missing | Stored::Failed) => Map::new(),
+        Err(e) => {
+            // (read before counting; only a write made since leads here)
+            eprintln!("chat extras: the contexts kept were not read - session={sid_text}: {e}");
+            return Ok(());
+        }
+    };
+    got.insert(users.to_string(), ctx.clone());
+    if let Err(e) = write(sid_text, CONTEXTS, &Value::Object(got)).await {
+        eprintln!("chat extras: a context was not kept - session={sid_text}: {e}");
+    }
+    Ok(())
 }
 
 /// The session's columns every condition reads, as one digest: the same digest under the row lock means the row the
@@ -361,7 +445,13 @@ const ROW_DIGEST: &str = "SELECT md5(ROW(owner_id, organization_id, job_id, purp
 /// `updated_at`, the ORM's onupdate) and committed. False, with nothing written, when the message is Python's. (The
 /// conditions are read before the lock so that one connection holds it, as Python's one session does; the store
 /// reads they make are not guarded by the row lock in Python either.)
-async fn accept(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R<bool> {
+async fn accept(
+    p: &Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    content: &str,
+    context: Option<&Value>,
+) -> R<bool> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let col = |e: sqlx::Error| e.to_string();
     let read: Option<String> = sqlx::query_scalar(ROW_DIGEST)
@@ -369,7 +459,8 @@ async fn accept(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -
         .fetch_optional(pool)
         .await
         .map_err(col)?;
-    let Some(session) = fit(p, sid, sid_text, content).await? else {
+    // (nothing is written yet: a record that became one only Python reads since the foresight is Python's too)
+    let Ok(Some(session)) = fit(p, sid, sid_text, content, context).await else {
         return Ok(false);
     };
     let mut tx = pool.begin().await.map_err(col)?;
@@ -422,6 +513,7 @@ async fn engineer_reply(
     session: &Session,
     owner: &Owner,
     content: &str,
+    ctx: Option<&Value>,
 ) -> R<Reply> {
     let mut text = content.to_owned();
     if no_card_yet(session, sid_text, true).await {
@@ -436,7 +528,7 @@ async fn engineer_reply(
     }
     let mut key = String::new();
     for _ in 0..2 {
-        key = ask(p, sid_text, session, owner, &text).await?;
+        key = ask(p, sid_text, session, owner, &text, ctx).await?;
         if !key.is_empty() {
             break;
         }
@@ -491,9 +583,17 @@ async fn append_assistant(sid: uuid::Uuid, text: &str) -> R<()> {
     tx.commit().await.map_err(col)
 }
 
-/// `engineer_chat.ask` for a typed message (no faces, pictures, context, press, `told` or run): the key the console
-/// polls, "" when the turn could not be queued (its slot then says failed: `_not_queued`).
-async fn ask(p: &Principal, sid: &str, session: &Session, owner: &Owner, text: &str) -> R<String> {
+/// `engineer_chat.ask` for a typed message (no faces, pictures, press, `told` or run; `ctx`: the context as kept,
+/// `clean_context`'s): the key the console polls, "" when the turn could not be queued (its slot then says failed:
+/// `_not_queued`).
+async fn ask(
+    p: &Principal,
+    sid: &str,
+    session: &Session,
+    owner: &Owner,
+    text: &str,
+    ctx: Option<&Value>,
+) -> R<String> {
     let source = source_payload(session.source_id).await?;
     if !source_ok(&source) {
         return Err("GeometrySourceError: the session's upload is no valid geometry source".into());
@@ -525,8 +625,14 @@ async fn ask(p: &Principal, sid: &str, session: &Session, owner: &Owner, text: &
     }
     let queued: R<()> = async {
         let now = now();
-        let mine =
-            engineer_ask_rs::port::turn_mine(json!(now), None, false, json!(""), false, json!(""))?;
+        let mine = engineer_ask_rs::port::turn_mine(
+            json!(now),
+            ctx.cloned(),
+            false,
+            json!(""),
+            false,
+            json!(""),
+        )?;
         let mut slot = mine.as_object().cloned().ok_or("turn_mine: no dict")?;
         slot.insert("status".into(), json!(engineer_state_rs::port::QUEUED));
         if engineer_state_rs::port::going_at(Some(before.clone()), self::now())? {

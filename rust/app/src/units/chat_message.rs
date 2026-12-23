@@ -8,9 +8,10 @@
 //!   session in the caller's tenant scope (`get_for_owner`); with none, `accept` finds no row of the caller's own
 //!   (`get_for_update`, owner only) and `_keep_unasked_before` had no session in scope to keep replies in.
 //!
-//! A typed message (no faces, attachments or context) on the caller's own session, on a part Opus owns at the plan step
-//! with no run, is answered here as Python answers it (`opus_turn.rs`: the message appended under the row lock, Opus's
-//! turn queued, the reply with Opus's brief and the card), foreseen before counting.
+//! A typed message (no faces or attachments; with or without a context) on the caller's own session, on a part Opus
+//! owns at the plan step with no run, is answered here as Python answers it (`opus_turn.rs`: the message appended under
+//! the row lock, Opus's turn queued with the context the message was sent with, the context kept beside it, the reply
+//! with Opus's brief and the card), foreseen before counting.
 //!
 //! Everything else goes to Python, decided before anything is counted: a body whose `attachments`, `faces` or
 //! `context` pydantic would refuse or convert (their items come first in its list), a face pick on a session in scope
@@ -119,14 +120,33 @@ fn carried_ok(doc: &Py) -> Option<(bool, bool)> {
     Some((faces > 0, attachments > 0 || faces > 0))
 }
 
-/// Whether the message carries no context: none, null or `{}` (`context and not first` is false for all three: no
-/// context is kept, and Opus's turn is asked without one).
-fn plain_context(doc: &Py) -> bool {
-    let Py::Dict(pairs) = doc else { return true };
+/// The context a message carries, as `_engineer_reply` reads it.
+enum Context {
+    /// none, null or `{}` (`context and not first` is false for all three: no context is kept, and Opus's turn is
+    /// asked without one)
+    None,
+    /// a dict with items, as the ported units take it (`stored_json::loads_for_ports` of the body: `json.loads`, as
+    /// Starlette reads it)
+    Given(Value),
+    /// anything else (pydantic refuses it, or it is not read here): Python's
+    Python,
+}
+
+fn context_of(doc: &Py, body: &[u8]) -> Context {
+    let Py::Dict(pairs) = doc else {
+        return Context::None;
+    };
     match pairs.iter().find(|(n, _)| n == "context").map(|(_, v)| v) {
-        None | Some(Py::None) => true,
-        Some(Py::Dict(items)) => items.is_empty(),
-        Some(_) => false,
+        None | Some(Py::None) => Context::None,
+        Some(Py::Dict(items)) if items.is_empty() => Context::None,
+        Some(Py::Dict(_)) => match crate::stored_json::loads_for_ports(body) {
+            Some(Value::Object(mut doc)) => match doc.remove("context") {
+                Some(ctx @ Value::Object(_)) => Context::Given(ctx),
+                _ => Context::Python,
+            },
+            _ => Context::Python,
+        },
+        Some(_) => Context::Python,
     }
 }
 
@@ -190,12 +210,13 @@ enum Peek {
 
 /// `_keep_unasked_before`, `_picked_faces` and `accept` up to their first write: the row (`get_for_update` compares
 /// the owner alone) and whether it is in the caller's tenant scope (`get_for_owner`).
-/// `plain`: the words of a message that carries nothing else (no faces, attachments or context).
+/// `plain`: the words of a message that carries no faces or attachments; `context`: the context it carries.
 async fn peek(
     p: &Principal,
     session_id: uuid::Uuid,
     faces: bool,
     plain: Option<&str>,
+    context: Option<&Value>,
 ) -> Result<Peek, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let (where_, arg) = scope("chat_sessions", p);
@@ -226,7 +247,7 @@ async fn peek(
     if let Some(content) = plain
         && scoped
         && owner == p.owner_id
-        && super::opus_turn::foresee(p, session_id, content).await?
+        && super::opus_turn::foresee(p, session_id, content, context).await?
     {
         return Ok(Peek::Opus);
     }
@@ -284,10 +305,10 @@ pub async fn handle(req: Request) -> Response {
         &bytes,
     );
     // what the body carries beside its words; a value pydantic would refuse there comes first in its list: Python's
-    let (carried, no_context) = match py_json::loads(&bytes) {
-        Loaded::Value(doc) if held_whole(&doc) => (carried_ok(&doc), plain_context(&doc)),
-        Loaded::Value(_) => (None, false),
-        _ => (Some((false, false)), true),
+    let (carried, context) = match py_json::loads(&bytes) {
+        Loaded::Value(doc) if held_whole(&doc) => (carried_ok(&doc), context_of(&doc, &bytes)),
+        Loaded::Value(_) => (None, Context::Python),
+        _ => (Some((false, false)), Context::None),
     };
     let (values, faces, carries) = match (checked, carried) {
         (Checked::Python, _) | (_, None) => return to_python(back(parts, bytes)).await,
@@ -315,10 +336,15 @@ pub async fn handle(req: Request) -> Response {
         return to_python(back(parts, bytes)).await;
     };
     let words = values.str("content").unwrap_or_default().to_owned();
-    let plain = (!carries && no_context).then_some(words.as_str());
+    let plain = (!carries && !matches!(context, Context::Python)).then_some(words.as_str());
+    let context = match context {
+        Context::Given(ctx) => Some(ctx),
+        Context::None | Context::Python => None,
+    };
     // decided before counting: a session Python goes on with is Python's, and so is a read that failed
     let peeked = match auth::resolve(&parts.headers).await {
-        Credential::Resolved(p) => match peek(&p, session_id, faces, plain).await {
+        Credential::Resolved(p) => match peek(&p, session_id, faces, plain, context.as_ref()).await
+        {
             Ok(Peek::Python) | Err(_) => return to_python(back(parts, bytes)).await,
             Ok(found) => Some(found),
         },
@@ -347,7 +373,7 @@ pub async fn handle(req: Request) -> Response {
             StatusCode::NOT_FOUND,
             &json!({ "detail": "Session not found" }),
         ),
-        Some(Peek::Opus) => opus(p, session_id, words, again).await,
+        Some(Peek::Opus) => opus(p, session_id, words, context, again).await,
         Some(Peek::Python) | None => {
             python_api::server_error(UNIT, "the credential resolved only after counting")
         }
@@ -361,6 +387,7 @@ async fn opus(
     p: Principal,
     session_id: uuid::Uuid,
     words: String,
+    context: Option<Value>,
     again: (
         axum::http::Method,
         axum::http::Uri,
@@ -368,7 +395,9 @@ async fn opus(
         Bytes,
     ),
 ) -> Response {
-    let served = tokio::spawn(async move { super::opus_turn::turn(&p, session_id, &words).await });
+    let served = tokio::spawn(async move {
+        super::opus_turn::turn(&p, session_id, &words, context.as_ref()).await
+    });
     match served.await {
         Ok(Ok(Some(body))) => python_api::json(StatusCode::OK, &body),
         Ok(Ok(None)) => {
