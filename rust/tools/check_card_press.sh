@@ -17,18 +17,29 @@
 #   - presses that start the plan's run (about half the Proceeds): a plan card that lacks nothing, holding the part
 #     as `card_part.part_of` reads it and a form that fits it, on an upload of the owner's with a unit (now and then
 #     one of another file, or purged), Opus idle, the organisation on a plan or on credits, with a meshing standard or
-#     none, the owner's runs going or over (quotas), notes and intake events on the session.
+#     none, the owner's runs going or over (quotas), notes and intake events on the session;
+#   - presses of a version card (VERSION of those, 0.3): a proposal as `version_service.propose` writes it on a
+#     finished run of the part (its build in the ledger with facts and pictures, its files in the store: every class a
+#     version carries, a solver export, one it never carries, now and then one whose object is gone or two of one
+#     name), naming some of the items the build delivered (and now and then none of them, or the settings and the
+#     pictures), its name and number new or taken, its build there or not; now and then a proposal made already (its
+#     version there or not), one no longer waiting, one of another kind or part, or a payload of another shape.
 # The same ask goes to the Python API alone and to the Rust front door, the store, the session's row and the run put
 # back between the two: status and body (byte for byte, new ids aside, and the reading's `seconds` at most
 # a second apart), the card each one keeps (its times and new
 # ids aside), the part check's confirmation file, the session's row (its run, gate, messages, columns and request; whether
 # `updated_at` moved), the jobs each creates (every column but times and ids; times as set or not), what each pushes
 # on the part's channel, how many messages each puts on the Celery queues and, on `simulation_jobs`, each message
-# byte for byte (its body decoded; the process's own `origin`, `reply_to` and `delivery_tag` aside) must be the same.
-# A press that starts a study, a family, a version, a change or Opus's turn is Python's (on both sides); the tally
+# byte for byte (its body decoded; the process's own `origin`, `reply_to` and `delivery_tag` aside) must be the same;
+# and for a version: the versions each makes (every column, the new id aside; the archive's size as its own object's),
+# the proposal (status, version, whether it was updated), the builds' labels, and every object under `versions/` (names,
+# content types and bytes; each archive rebuilt with Python's own `zipfile` from its members must be its bytes exactly,
+# its members alike, their DOS times aside, and every deflated member zlib's own stream of its content).
+# A press that starts a study, a family, a change or Opus's turn is Python's (on both sides); the tally
 # says how many asks Rust answered itself. Needs the recording stack up and
 # rust/app built with `CARD_READ_HERE` on (target/debug/run_api). Exit 0 when they agree. ROUNDS (80), SEED (23),
-# READY (the share of Proceeds on a plan card that would start its run, 0.5) and WHAT ("approve,change") shape the run.
+# READY (the share of Proceeds on a card that would start, 0.5), VERSION (the share of those on a version card, 0.3)
+# and WHAT ("approve,change") shape the run.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -71,6 +82,8 @@ UNITS = [f"0a61e000-0000-4000-8000-00000000000{i}" for i in range(1, 4)] + ["0a6
 THEN = 1766300060.75  # the inputs' own "now"
 r = random.Random(int(os.environ.get("SEED", "23")))
 QUEUES = ["simulation_jobs", "geometry_checks", "engineer_talk", "celery", "studies", "study_builds"]
+VJOBS = [f"0a10b000-0000-4000-8000-0000000009{i:02d}" for i in range(1, 5)]  # each own part's finished run
+VERSION = float(os.environ.get("VERSION", "0.3"))
 
 
 def drawn(path, fn, at):
@@ -321,6 +334,32 @@ async def seed_rows(db):
         await db.execute("INSERT INTO geometry_interpretations (id, owner_id, geometry_source_id, unit, scale_to_metres, "
                          "basis, evidence, created_at, organization_id) VALUES ($1, 'recorder-user', $2, $3, 0.001, $4, "
                          "'', now(), $5)", uuid.UUID(iid), uuid.UUID(SOURCES[0]), unit, basis, uuid.UUID(ORG))
+    # each own part's finished run, with the files a version carries (and one it never carries, one whose object is
+    # gone, two of one name), numbered into the part's ledger
+    for sid, jid, engine in zip(OWN, VJOBS, ["gmsh", "cfmesh", "netgen", "gmsh"]):
+        await db.execute("INSERT INTO simulation_jobs SELECT (jsonb_populate_record(NULL::simulation_jobs, to_jsonb(j) || "
+                         "jsonb_build_object('id', $1::text, 'dispatch_payload', jsonb_build_object('session_id', $2::text), "
+                         "'final_result', j.final_result || jsonb_build_object('engine', $3::text, 'job_id', $1::text)))).* "
+                         "FROM simulation_jobs j WHERE j.id = '0a10b000-0000-4000-8000-000000000001'", jid, sid, engine)
+        files = [("mesh", "mesh", "mesh.msh"), ("bundle", "mesh_bundle", "Case mesh.tar.gz"),
+                 ("repair", "repair_report", "repair_report-ab12.json"), ("hints", "mesh_hints", "hints.json"),
+                 ("signoff_report", "signoff_report", "signoff.html"), ("export_shell_calculix", "mesh", "out/shell.inp"),
+                 ("viewer_data", "viewer_data", "viewer.json"), ("gone", "repair_report", "gone.json"),
+                 ("twin", "mesh_hints", "sub/hints.json"), ("picture", "signoff_report", "view.png")]
+        for i, (logical, kind, name) in enumerate(files):
+            k = f"jobs/{jid}/{name}"
+            await db.execute("INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, "
+                             "execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES "
+                             "($1, $2, $3::artifacttype, $4, 1, 0, $5, $6, NULL, now(), now())",
+                             uuid.uuid4(), uuid.UUID(jid), kind, logical, k, 1000 + i)
+            if logical != "gone":
+                pick = r.random()
+                body = (b"" if pick < 0.1 else os.urandom(r.randint(1, 40000)) if pick < 0.5
+                        else ("$MeshFormat 4.1 0 8 é\n" * r.randint(1, 3000)).encode())
+                put(k, body)
+    from meshpipeline.application import build_ledger as LEDGER
+    for sid in OWN:
+        await asyncio.to_thread(LEDGER.list_builds, sid)
 
 
 async def seed(db, sid):
@@ -473,6 +512,168 @@ async def ready_plan(db, sid, now):
     return card
 
 
+NAMES = ["Wing", "wing", " Wing ", "Bracket mesh", "Wärmetauscher ✓", "a/b\\c: d", "..", "Case 7", "x" * 120]
+
+
+async def ready_version(db, sid, card):
+    """A version card on the part of `ready_plan`, its proposal as `version_service.propose` writes it on the part's
+    finished run (now and then another proposal, or a payload of another shape)."""
+    from meshpipeline.application import build_ledger as LEDGER
+    from meshpipeline.application import version_service as VS
+    jid = VJOBS[OWN.index(sid)]
+    pics = r.choice([[], [{"url": f"sessions/{sid}/pics/p1.png", "caption": ""}],
+                     [{"url": f"sessions/{sid}/pics/p1.png", "caption": "a"}, {"url": f"sessions/{sid}/pics/p2.jpg", "caption": ""},
+                      {"url": "https://example.com/p.png", "caption": ""}, {"url": f"sessions/{sid}/pics/noext", "caption": ""},
+                      {"url": f"sessions/{sid}/pics/gone.webp", "caption": ""}, {"url": "/abs.png", "caption": ""}]])
+    for p in pics:
+        if p["url"].startswith("sessions/") and "gone" not in p["url"]:
+            put(p["url"], os.urandom(r.randint(1, 3000)))
+    facts = r.choice([{}, {"base_size_mm": 4, "growth": 1.2, "cells": 5000},
+                      {"cells": 812000, "worst_shape": 0.23, "layers": 3, "first_layer_mm": 0.05, "volume_mesher": "hxt é"},
+                      {"growth": 1.25e-05, "base_size_mm": 2.5, "cells_across_min": 1e16}])
+    await db.execute("UPDATE part_builds SET facts = $2::jsonb, pictures = $3::jsonb WHERE job_id = $1", uuid.UUID(jid),
+                     json.dumps(facts), json.dumps(pics))
+    builds = await asyncio.to_thread(LEDGER.list_builds, sid)
+    b = next((x for x in builds if x.job_id == jid), None)
+    items = await VS.available_items(b) if b is not None else []
+    refs = [i.ref for i in items]
+    chosen = r.sample(refs, r.randint(1, len(refs))) if refs and r.random() < 0.9 else []
+    if "twin" in chosen and "hints" in chosen and r.random() < 0.8:
+        chosen.remove("twin")  # (two of one name: now and then)
+    if "gone" in chosen and r.random() < 0.7:
+        chosen.remove("gone")  # (a file no longer kept: now and then)
+    if r.random() < 0.1:
+        chosen.append("nothing-like-it")
+    name = r.choice(NAMES)
+    major, minor = r.choice([(1, 0), (1, 1), (2, 0), (1, 2), (3, 7), (r.randint(0, 9), r.randint(0, 9))])
+    number = b.number if b is not None and r.random() < 0.9 else 99
+    payload = {"name": name, "major": major, "minor": minor, "build": number, "build_id": b.id if b else None,
+               "note": r.choice(["", "for the review", "  é  "]), "items": chosen,
+               "labels": [i.label for i in items if i.ref in chosen], "key_numbers": r.choice([{}, {"cells": 5000}]),
+               "follows": None}
+    if r.random() < 0.04:
+        payload = r.choice([{**payload, "major": "1"}, {**payload, "items": "mesh"}, {k: v for k, v in payload.items()
+                            if k != "items"}, {**payload, "note": 5}, [1]])
+    status, kind, owner, version_id = "proposed", "version", sid, None
+    pick = r.random()
+    if pick < 0.06:
+        status, version_id = "made", r.choice(["v-wing-1-0", "v-gone"])
+    elif pick < 0.09:
+        status = r.choice(["started", "skipped", "done"])
+    elif pick < 0.11:
+        kind = "family"
+    elif pick < 0.13:
+        owner = r.choice([o for o in OWN if o != sid])
+    pid = f"vp_{uuid.uuid4().hex}"
+    await db.execute("INSERT INTO version_proposals (id, session_id, kind, status, study_id, build_number, payload, "
+                     "version_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, now(), now())",
+                     pid, uuid.UUID(owner), kind, status, r.choice([None, None, "st-9"]), number, json.dumps(payload),
+                     version_id)
+    card = {**card, "kind": "version", "ref": pid if r.random() < 0.95 else r.choice(["vp_none", 5]),
+            "title": f"Version {name}", "rows": [["Name", name]], "buttons": ["proceed"]}
+    for gone in ("form", "part", "repair"):
+        card.pop(gone, None)
+    put(key(sid, "front_card.json"), card)
+    return card, pid
+
+
+VERSION_COLUMNS = ("SELECT id, session_id::text AS sid, name, major, minor, build_id, build_number, follows_id, note, "
+                   "bundle_key, bundle::text AS bundle, key_numbers::text AS key_numbers, settings::text AS settings, "
+                   "facts::text AS facts, family::text AS family, study_id, proposal_id, created_by, "
+                   "deleted_at IS NULL AS live FROM mesh_versions")
+
+
+def zip_seen(raw):
+    """An archive as compared: Python's `zipfile` rebuilds it from its members to the same bytes (else it is shown
+    as differing), each deflated member is zlib's own stream of its content, and its members are listed with their
+    contents, the DOS times aside."""
+    import zipfile, zlib
+    try:
+        z = zipfile.ZipFile(io.BytesIO(raw))
+        infos = z.infolist()
+    except Exception:  # noqa: BLE001 - not an archive: its bytes
+        return ("not a zip", raw)
+    again = io.BytesIO()
+    with zipfile.ZipFile(again, "w", allowZip64=True) as w:
+        for i in infos:
+            zi = zipfile.ZipInfo(i.filename, date_time=i.date_time)
+            zi.external_attr, zi.create_system, zi.compress_type = i.external_attr, i.create_system, i.compress_type
+            w.writestr(zi, z.read(i.filename))
+    members = []
+    for i in infos:
+        data = z.read(i.filename)
+        start = i.header_offset + 30 + len(i.filename.encode()) + len(i.extra)
+        stream = raw[start:start + i.compress_size]
+        if i.compress_type == zipfile.ZIP_DEFLATED:
+            c = zlib.compressobj(zlib.Z_DEFAULT_COMPRESSION, zlib.DEFLATED, -15)
+            ok = stream == c.compress(data) + c.flush()
+        else:
+            ok = stream == data
+        members.append((i.filename, i.compress_type, i.flag_bits, i.create_version, i.create_system, i.extract_version,
+                        i.external_attr, i.internal_attr, i.extra, i.comment, data, ok))
+    return ("zip", again.getvalue() == raw, members)
+
+
+def versions_now(db_rows, prop, labels):
+    """Every object under versions/ (content type, bytes or the archive as `zip_seen` reads it), with the rows."""
+    objects = {}
+    for o in store.list_objects(BUCKET, prefix="versions/", recursive=True):
+        raw = get(o.object_name)
+        ctype = store.stat_object(BUCKET, o.object_name).content_type
+        objects[o.object_name] = (ctype, len(raw or b""), zip_seen(raw) if o.object_name.endswith(".zip") else raw)
+    return db_rows, prop, labels, objects
+
+
+async def version_rows(db, sid, pid, known_versions):
+    made = [dict(x) for x in await db.fetch(VERSION_COLUMNS + " WHERE id <> ALL($1::text[]) ORDER BY name, id",
+                                            list(known_versions))]
+    prop = await db.fetchrow("SELECT status, version_id, updated_at FROM version_proposals WHERE id = $1", pid) \
+        if pid else None
+    labels = [tuple(x) for x in await db.fetch("SELECT number, version FROM part_builds WHERE session_id = $1 ORDER BY "
+                                               "number", uuid.UUID(sid))]
+    return await asyncio.to_thread(versions_now, made, dict(prop) if prop else None, labels)
+
+
+def versions_seen(now, before_prop, known):
+    """The version state as compared: ids made by the ask named alike, an archive's size as its own object's."""
+    if now is None:
+        return None
+    made, prop, labels, objects = now
+    out = []
+    for m in made:
+        m = dict(m)
+        try:
+            bundle = json.loads(m["bundle"])
+            got = objects.get(m["bundle_key"] or "")
+            if isinstance(bundle, dict) and got is not None and bundle.get("bytes") == got[1]:
+                bundle["bytes"] = "its archive's size"
+            m["bundle"] = json.dumps(bundle)
+        except (TypeError, ValueError):
+            pass
+        out.append(plain(json.dumps(m, sort_keys=True, default=str).encode(), known))
+    if prop is not None and before_prop is not None:
+        prop = (prop["status"], plain(prop["version_id"].encode(), known) if prop["version_id"] else None,
+                prop["updated_at"] != before_prop["updated_at"])
+    seen_objects = sorted((plain(k.encode(), known), v[0], plain(repr(v[2]).encode(), known))
+                          for k, v in objects.items())
+    return out, prop, labels, seen_objects
+
+
+async def versions_back(db, sid, pid, known_versions, before):
+    """The versions, the proposal, the labels and the store's versions/ as they were before the ask."""
+    _, before_prop, before_labels, before_objects = before
+    await db.execute("DELETE FROM mesh_versions WHERE id <> ALL($1::text[])", list(known_versions))
+    if pid and before_prop is not None:
+        await db.execute("UPDATE version_proposals SET status = $2, version_id = $3, updated_at = $4 WHERE id = $1", pid,
+                         before_prop["status"], before_prop["version_id"], before_prop["updated_at"])
+    for number, label in before_labels:
+        await db.execute("UPDATE part_builds SET version = $3 WHERE session_id = $1 AND number = $2", uuid.UUID(sid),
+                         number, label)
+    for o in await asyncio.to_thread(lambda: list(store.list_objects(BUCKET, prefix="versions/", recursive=True))):
+        if o.object_name not in before_objects:
+            drop(o.object_name)
+
+
 def body_of(sid, what):
     """The card the page saw (now and then an older revision or another card), and now and then a body pydantic
     refuses or converts (Python's to answer)."""
@@ -520,7 +721,7 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
     finals = {str(rw["id"]): rw["fr"] for rw in await db.fetch("SELECT id, final_result::text AS fr FROM simulation_jobs")}
-    bad, tally, seen, timed, started = 0, {}, {}, 0, {}
+    bad, tally, seen, timed, started, versions = 0, {}, {}, 0, {}, {}
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
     for rnd in range(int(os.environ.get("ROUNDS", "80"))):
@@ -534,6 +735,9 @@ async def main():
                     await seed(db, sid)
                     ready = await ready_plan(db, sid, time.time()) \
                         if what == "approve" and r.random() < float(os.environ.get("READY", "0.5")) else None
+                pid = None
+                if sid in OWN and ready is not None and r.random() < VERSION:
+                    ready, pid = await ready_version(db, sid, ready)
                 try:
                     canon = str(uuid.UUID(sid))
                 except ValueError:
@@ -544,6 +748,9 @@ async def main():
                 srow = await row_of(db, canon) if sid in OWN else None
                 known = set(UUID_RE.findall(json.dumps([OWN, JOBS, SOURCES, UNITS, ORG]).encode()))
                 known |= set(UUID_RE.findall(before[0] or b"")) | set(CARD_ID_RE.findall(before[0] or b""))
+                known |= set(HEX32_RE.findall(before[0] or b""))
+                known_versions = {x["id"] for x in await db.fetch("SELECT id FROM mesh_versions")}
+                vbefore = await version_rows(db, canon, pid, known_versions) if sid in OWN else None
                 if srow is not None:
                     known |= set(UUID_RE.findall(json.dumps([srow["gate"], srow["messages"]]).encode().lower()))
                     known |= set(UUID_RE.findall(json.dumps([srow["gate"], srow["messages"]]).encode()))
@@ -561,6 +768,10 @@ async def main():
                 pyjobs = plain(json.dumps(pyraw).encode(), known)
                 pymsgs = [message_seen(m, known) for m in pyrawmsgs]
                 pyfiles = [plain(get(k), known) for k in kept[3:]]
+                pyvers = versions_seen(await version_rows(db, canon, pid, known_versions), vbefore[1], known) \
+                    if vbefore is not None else None
+                if vbefore is not None:
+                    await versions_back(db, canon, pid, known_versions, vbefore)
                 for k, raw in zip(kept, before):
                     restore(k, raw)
                 if srow is not None:
@@ -574,10 +785,17 @@ async def main():
                 rsheld = ids_hold(rs[0], rsraw, await row_of(db, canon) if srow is not None else None, rsrawmsgs)
                 rsjobs = plain(json.dumps(rsraw).encode(), known)
                 rsmsgs = [message_seen(m, known) for m in rsrawmsgs]
+                by = "Rust" if lines() == had else "Python"
                 if rsraw:
                     started[by] = started.get(by, 0) + 1
                 rsfiles = [plain(get(k), known) for k in kept[3:]]
-                by = "Rust" if lines() == had else "Python"
+                rsvers = versions_seen(await version_rows(db, canon, pid, known_versions), vbefore[1], known) \
+                    if vbefore is not None else None
+                if rsvers is not None and rsvers[0]:
+                    versions[by] = versions.get(by, 0) + 1
+                if pid is not None:
+                    k = f"  version press {by} {rs[0][0]}"
+                    seen[k] = seen.get(k, 0) + 1
                 status = py[0][0]
                 k = f"{what} {by} {status}"
                 tally[k] = tally.get(k, 0) + 1
@@ -591,22 +809,24 @@ async def main():
                     except (ValueError, AttributeError):
                         pass
                 a = (py[0][0], py[0][1], plain(py[0][2], known), plain(py[1], known), [plain(p, known) for p in py[2]],
-                     py[3], pyrow, pyjobs, pymsgs, pyfiles, pyheld)
+                     py[3], pyrow, pyjobs, pymsgs, pyfiles, pyheld, pyvers)
                 b = (rs[0][0], rs[0][1], plain(rs[0][2], known), plain(rs[1], known), [plain(p, known) for p in rs[2]],
-                     rs[3], rsrow, rsjobs, rsmsgs, rsfiles, rsheld)
+                     rs[3], rsrow, rsjobs, rsmsgs, rsfiles, rsheld, rsvers)
                 if a != b and a[:2] == b[:2] and a[3:] == b[3:] and near(a[2], b[2]):
                     timed += 1
                 elif a != b or not rsheld:
                     bad += 1
                     if bad < 12:
                         names = ["status", "type", "body", "kept card", "pushes", "queues", "session row", "jobs",
-                                 "run messages", "confirmation", "one id"]
+                                 "run messages", "confirmation", "one id", "versions"]
                         print("DIFF", rnd, what, sid, body, [n for n, x, y in zip(names, a, b) if x != y])
                         for n, x, y in zip(names, a, b):
                             if x != y:
                                 print("  ", n, "\n  python", x, "\n  rust  ", y)
                 if srow is not None:
                     await put_row(db, canon, srow)
+                if vbefore is not None:
+                    await versions_back(db, canon, pid, known_versions, vbefore)
                 for k, raw in zip(kept, before):
                     restore(k, raw)
                 await db.execute("DELETE FROM simulation_jobs WHERE id::text <> ALL($1::text[])", list(jobs0))
@@ -615,7 +835,8 @@ async def main():
     rust = sum(v for k, v in tally.items() if " Rust " in k)
     print(f"asked {asked}, differ {bad}, reading seconds a second apart {timed}, answered by Rust {rust}, "
           f"left to Python {asked - rust}; asks that made a job: by Rust {started.get('Rust', 0)}, "
-          f"by Python {started.get('Python', 0)}")
+          f"by Python {started.get('Python', 0)}; asks that made a version: by Rust {versions.get('Rust', 0)}, "
+          f"by Python {versions.get('Python', 0)}")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
     for k in sorted(seen):

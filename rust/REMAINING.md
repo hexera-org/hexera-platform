@@ -19,7 +19,7 @@ each unit's row says). The 5 left are the settings-dependent pages; two wired ro
   written first; an internal flow on the record; every model call.
 - (left) settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`, which
   move at the lift.
-- the card's Proceed: the plan card's run on a part Opus owns is in Rust; the other starts are Python's (see "Multi-unit chains").
+- the card's Proceed: the plan card's run and the version card's save on a part Opus owns are in Rust; the study, family and change starts are Python's (see "Multi-unit chains").
 
 (`POST /api/v1/geometry/{session_id}/check/stop` is in Rust since 2026-12-23: the Celery remote-control broadcast is
 rust/app/src/control.rs, reusable for other `control.broadcast` callers such as the cancel's revoke.)
@@ -124,10 +124,11 @@ cad 143k) stays Python by ADR-001.
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;
   - after the commit: the Celery revoke, the outbox delivery, `engineer_followup.after_run` and the
     workspace's `job_end` hooks.
-- The card's Proceed: the plan card's run on a part Opus owns is in Rust (units/press_start.rs). Python keeps the other starts
-  (study_lead.start_first_round, version_service.start_family/make, simulation.send_change, engineer_followup.start_change,
-  Opus's turn through engineer_chat.ask), a plan whose part is not Opus's once armed (`_read_notes_first` reads the words with a
-  model), and a launcher other than Celery.
+- The card's Proceed: the plan card's run and the version card's save on a part Opus owns are in Rust (units/press_start.rs,
+  units/press_version.rs). Python keeps the study and family starts (study_lead.start_first_round, version_service.start_family /
+  _start_extension: the study engine's start_round, pool claim, fair-share pick, pump, worker pushes, round card and card_emitted
+  hook are not in Rust), the change start (on Opus's part it is Opus's turn through engineer_chat.ask; on a kept route the whole
+  press is Python's), a plan whose part is not Opus's once armed, and a launcher other than Celery.
 - `POST /api/v1/simulation/{job_id}/dispute` (its outcomes that change nothing are in Rust; the send-back and the kept
   routes' card and reply wait on the engineer chat and the model layer), `POST /api/v1/simulation/{job_id}/review/decision` (its redirect
   asks the model interpreter; with review off, its 409 is in Rust, as is `/review/run`'s).

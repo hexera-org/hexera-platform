@@ -11,8 +11,6 @@
 //! (the press then reads the notes first: `_read_notes_first`), and a launcher other than Celery. Under the lock, before anything but the claim is written, a row that
 //! reads otherwise than foreseen hands the press back (`Outcome::Handover`: the claim is given back and Python answers).
 
-use std::time::Duration;
-
 use serde_json::{Map, Value, json};
 use sqlx::Row;
 
@@ -518,25 +516,7 @@ pub(super) async fn start(
     let what =
         card_view_rs::port::plan_started(row.clone(), json!(message), json!(job_id), json!(of))?;
     let what = plain(what);
-    // `CR.started`: the card approved with what it started (kept and pushed), else the claimed card as it was
-    // (`CR.front` never raises: a card it cannot read is none)
-    let front = super::super::front(sid_text).await.unwrap_or_default();
-    let (got_row, kept) = pair(card_rules_rs::port::started_row(
-        (!front.is_null()).then_some(front),
-        json!(asked.id),
-        Some(what.clone()),
-        json!(now()),
-    )?)
-    .map(|(r, k)| (plain(r), vocabulary_rs::port::truthy(&k)))?;
-    if kept {
-        keep(sid_text, &got_row).await;
-        push_changed(sid_text).await;
-    }
-    let row = if vocabulary_rs::port::truthy(&got_row) {
-        got_row
-    } else {
-        row.clone()
-    };
+    let row = started(sid_text, asked, row, &what).await?;
     // (`PressOut.job_id` is a UUID: a run id stored in another spelling is the model's to convert or refuse)
     if !super::plain_uuid(&job_id) {
         return Ok(Outcome::Failed(format!(
@@ -549,8 +529,35 @@ pub(super) async fn start(
     })
 }
 
+/// `CR.started`: the card approved with what it started (kept and pushed), else the claimed card as it was
+/// (`CR.front` never raises: a card it cannot read is none). The row the answer is made of (`CR.started(...) or row`).
+pub(super) async fn started(
+    sid_text: &str,
+    asked: &Pressing,
+    row: &Value,
+    what: &Value,
+) -> R<Value> {
+    let front = super::super::front(sid_text).await.unwrap_or_default();
+    let (got_row, kept) = pair(card_rules_rs::port::started_row(
+        (!front.is_null()).then_some(front),
+        json!(asked.id),
+        Some(what.clone()),
+        json!(now()),
+    )?)
+    .map(|(r, k)| (plain(r), vocabulary_rs::port::truthy(&k)))?;
+    if kept {
+        keep(sid_text, &got_row).await;
+        push_changed(sid_text).await;
+    }
+    Ok(if vocabulary_rs::port::truthy(&got_row) {
+        got_row
+    } else {
+        row.clone()
+    })
+}
+
 /// `PressOut` of `_answer(row, what)`.
-fn what_answered(row: Value, what: Value) -> R<Value> {
+pub(super) fn what_answered(row: Value, what: Value) -> R<Value> {
     let got = plain(card_view_rs::port::answer_of(row, what)?);
     let card = match got.get("card") {
         None | Some(Value::Null) => Value::Null,
@@ -1571,481 +1578,32 @@ async fn offer_again(sid: uuid::Uuid, p: &auth::Principal) -> R<String> {
 // ------------------------------------------------------------------------------------------------------- the launch
 
 /// `celery.launch`: `run_simulation.apply_async(kwargs=..., task_id=job_id, headers=platform_contract.headers())`,
-/// the message written to the Redis transport as kombu writes it (`json.dumps` with its defaults, the headers in
-/// Celery's order with the contract's last), and the queue's binding kept. The process's own marks differ from
-/// Python's: `origin` (pid and host), `reply_to` (Celery's per-thread id) and `delivery_tag`.
+/// written and published as kombu writes it (queue.rs: the envelope, the headers in Celery's order with the
+/// contract's last, the publish tried again as Celery's retry policy tries it).
 async fn launch(job_id: &str, kwargs: &Value) -> R<()> {
-    let task = "worker.tasks.run_simulation";
-    let queue = "simulation_jobs";
-    let body =
-        json!([[], kwargs, {"callbacks": null, "errbacks": null, "chain": null, "chord": null}]);
-    let body = stored_json::dumps(&body);
-    let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-    let mut headers = json!({
-        "lang": "py", "task": task, "id": job_id, "shadow": null, "eta": null, "expires": null, "group": null,
-        "group_index": null, "retries": 0, "timelimit": [TIME_LIMITS.0, TIME_LIMITS.1], "root_id": job_id,
-        "parent_id": null, "argsrepr": "()", "kwargsrepr": saferepr(kwargs, 1024),
-        "origin": format!("gen{}@{}", std::process::id(), host.trim()), "ignore_result": false,
-        "replaced_task_nesting": 0, "stamped_headers": null, "stamps": {},
-    });
-    headers[run_contract::HEADER] = json!(run_contract::RUN_CONTRACT);
-    let envelope = json!({
-        "body": base64_of(body.as_bytes()),
-        "content-encoding": "utf-8",
-        "content-type": "application/json",
-        "headers": headers,
-        "properties": {
-            "correlation_id": job_id, "reply_to": uuid::Uuid::new_v4().to_string(), "delivery_mode": 2,
-            "delivery_info": {"exchange": "", "routing_key": queue}, "priority": 0, "body_encoding": "base64",
-            "delivery_tag": uuid::Uuid::new_v4().to_string(),
+    let Value::Object(kwargs) = kwargs else {
+        return Err("the run's kwargs are no dict".into());
+    };
+    crate::queue::apply_async_with(
+        crate::queue::Send {
+            task: "worker.tasks.run_simulation",
+            args: vec![],
+            kwargs: kwargs.clone(),
+            task_id: Some(job_id.to_owned()),
+            soft_time_limit: Some(TIME_LIMITS.1),
+            time_limit: Some(TIME_LIMITS.0),
+            countdown: None,
         },
-    });
-    // kombu's publish, retried as Celery's `task_publish_retry_policy` retries it (three more tries, 0 s, 0.2 s and
-    // 0.4 s apart), each bounded by the broker's connect and socket timeouts
-    let message = stored_json::dumps(&envelope);
-    let mut tries = 0u32;
-    loop {
-        match publish(queue, &message).await {
-            Ok(()) => break,
-            Err((e, retried)) if tries >= 3 || !retried => return Err(e),
-            Err((e, _)) => {
-                eprintln!("celery: the publish failed ({e}) - retrying");
-                tokio::time::sleep(Duration::from_millis(u64::from(tries) * 200)).await;
-                tries += 1;
-            }
-        }
-    }
+        &[(run_contract::HEADER, json!(run_contract::RUN_CONTRACT))],
+    )
+    .await?;
     eprintln!("pipeline dispatched via celery - job_id={job_id}");
     Ok(())
-}
-
-/// One publish to the Redis transport: the queue's binding kept, the message pushed onto it. Err with whether kombu
-/// retries it (a connection that failed, dropped or timed out; not an error the server replied with).
-async fn publish(queue: &str, message: &str) -> Result<(), (String, bool)> {
-    let retried = |e: redis::RedisError| {
-        let again = e.is_io_error()
-            || e.is_timeout()
-            || e.is_connection_dropped()
-            || e.is_connection_refusal();
-        (e.to_string(), again)
-    };
-    let prefix = python_api::optional_env("REDIS_KEY_PREFIX", "");
-    let client = redis::Client::open(python_api::optional_env(
-        "REDIS_URL",
-        "redis://localhost:6379/0",
-    ))
-    .map_err(|e| (e.to_string(), false))?;
-    let mut conn = tokio::time::timeout(
-        Duration::from_secs(10),
-        client.get_multiplexed_async_connection(),
-    )
-    .await
-    .map_err(|_| ("Timeout connecting to server".to_owned(), true))?
-    .map_err(retried)?;
-    let pushed = async {
-        let _: () = redis::cmd("SADD")
-            .arg(format!("{prefix}_kombu.binding.{queue}"))
-            .arg(format!("{queue}\x06\x16\x06\x16{queue}"))
-            .query_async(&mut conn)
-            .await?;
-        redis::cmd("LPUSH")
-            .arg(format!("{prefix}{queue}"))
-            .arg(message)
-            .query_async::<()>(&mut conn)
-            .await
-    };
-    tokio::time::timeout(Duration::from_secs(30), pushed)
-        .await
-        .map_err(|_| ("Timeout reading from socket".to_owned(), true))?
-        .map_err(retried)
-}
-
-fn base64_of(bytes: &[u8]) -> String {
-    use base64::Engine as _;
-    base64::engine::general_purpose::STANDARD.encode(bytes)
-}
-
-/// One token of `celery.utils.saferepr`'s stream.
-enum Token<'a> {
-    /// A separator (`, ` or `: `): left out of the tail after a cut.
-    Sep(&'static str),
-    Key(&'a str),
-    Quoted(&'a str),
-    Plain(String),
-    /// A container opened, with its end.
-    Open(&'static str, &'static str),
-    Close(&'static str),
-}
-
-/// `celery.utils.saferepr.saferepr(o, maxlen)` with its default three levels, over a JSON value as Python holds it:
-/// texts quoted with `'` (a `'` in them as `\'`, nothing else escaped), numbers as `str()`, `None`, containers past
-/// the third level as `{...}` / `[...]`; each piece cut by `celery.utils.text.truncate` to what is left of `maxlen`,
-/// and once nothing is left `, ...` and the containers still open closed.
-fn saferepr(v: &Value, maxlen: i64) -> String {
-    fn walk<'a>(v: &'a Value, level: usize, out: &mut Vec<Token<'a>>) {
-        let (open, close) = match v {
-            Value::Object(_) => ("{", "}"),
-            Value::Array(_) => ("[", "]"),
-            Value::String(s) => return out.push(Token::Quoted(s)),
-            Value::Null => return out.push(Token::Plain("None".into())),
-            Value::Bool(b) => {
-                return out.push(Token::Plain(if *b { "True" } else { "False" }.into()));
-            }
-            Value::Number(_) => return out.push(Token::Plain(py_compat::repr(v))),
-        };
-        if level >= 3 {
-            return out.push(Token::Plain(format!("{open}...{close}")));
-        }
-        out.push(Token::Open(open, close));
-        match v {
-            Value::Object(m) => {
-                for (i, (k, x)) in m.iter().enumerate() {
-                    out.push(Token::Key(k));
-                    out.push(Token::Sep(": "));
-                    walk(x, level + 1, out);
-                    if i + 1 < m.len() {
-                        out.push(Token::Sep(", "));
-                    }
-                }
-            }
-            Value::Array(a) => {
-                for (i, x) in a.iter().enumerate() {
-                    walk(x, level + 1, out);
-                    if i + 1 < a.len() {
-                        out.push(Token::Sep(", "));
-                    }
-                }
-            }
-            _ => {}
-        }
-        out.push(Token::Close(close));
-    }
-    /// `truncate(s, maxlen)`.
-    fn truncate(s: &str, maxlen: i64) -> String {
-        if maxlen != 0 && s.chars().count() as i64 >= maxlen {
-            let head: String = s.chars().take(maxlen.max(0) as usize).collect();
-            let kept = head.rsplit_once(' ').map_or(head.as_str(), |(a, _)| a);
-            return format!("{kept}...");
-        }
-        s.to_owned()
-    }
-    let quoted = |s: &str, maxlen: i64| format!("'{}'", truncate(s, maxlen).replace('\'', "\\'"));
-    let mut tokens = Vec::new();
-    walk(v, 0, &mut tokens);
-    let mut out = String::new();
-    let mut left = maxlen;
-    let mut open: Vec<&'static str> = Vec::new();
-    for t in &tokens {
-        if left <= 0 {
-            // the token met here is dropped: a container it opens is open, one it ends is not
-            out.push_str(", ...");
-            match t {
-                Token::Open(_, close) => out.push_str(close),
-                Token::Close(_) => {
-                    open.pop();
-                }
-                _ => {}
-            }
-            while let Some(c) = open.pop() {
-                out.push_str(c);
-            }
-            return out;
-        }
-        let piece = match t {
-            Token::Sep(s) => (*s).to_owned(),
-            Token::Open(s, close) => {
-                open.push(close);
-                (*s).to_owned()
-            }
-            Token::Close(s) => {
-                open.pop();
-                (*s).to_owned()
-            }
-            Token::Key(k) => quoted(k, left),
-            Token::Quoted(s) => quoted(s, left),
-            Token::Plain(s) => truncate(s, left),
-        };
-        left -= piece.chars().count() as i64;
-        out.push_str(&piece);
-    }
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// `celery.utils.saferepr.saferepr(value, maxlen)` (celery 5 in the repo venv), on random JSON values and limits.
-    const CASES: &[(&str, i64, &str)] = &[
-        (
-            "{\"k0\": [{}, [], {}], \"k1\": [438480], \"k2\": \"back\\\\slash\"}",
-            1024,
-            "{'k0': [{}, [], {}], 'k1': [438480], 'k2': 'back\\slash'}",
-        ),
-        (
-            "{\"k0\": {}, \"k1\": {\"a0\": [], \"W\\u00e4rmetauscher \\u27131\": [{\"it's0\": {\"\\u00e9 \\u00fc0\": false, \"it's1\": true, \"line\\nbreak2\": 379141, \"\\u00e9 \\u00fc3\": -0.0}, \"W\\u00e4rmetauscher \\u27131\": {\"0\": true, \"\\u00e9 \\u00fc1\": true}, \"a2\": [], \"W\\u00e4rmetauscher \\u27133\": {\"line\\nbreak0\": \"\", \"it's1\": \"\"}}, [{\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": 1e+16, \"\\u00e9 \\u00fc1\": 1e-05, \"\\u00e9 \\u00fc2\": \"back\\\\slash\"}, 576124]], \"back\\\\slash2\": [[{\"two words here0\": null, \"two words here1\": \"\\u00e9 \\u00fc\", \"\\u00e9 \\u00fc2\": -0.0}, [true, null, true, \"line\\nbreak\"]], 0.001]}, \"k2\": {}, \"k3\": [{\"line\\nbreak0\": {\"it's0\": true, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": null, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": {\"W\\u00e4rmetauscher \\u27130\": null}}, \"W\\u00e4rmetauscher \\u27131\": [false, {\"line\\nbreak0\": -0.0}, {\"two words here0\": 775808, \"W\\u00e4rmetauscher \\u27131\": true, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": 2.5, \"it's3\": 1e-05}, null]}, null, [[[null, \"\\u00e9 \\u00fc\"], false, [false, false, 454877]], 307192, [\"back\\\\slash\", [441055, true]]], [true, {}, {\"W\\u00e4rmetauscher \\u27130\": {\"it's0\": 1e-05, \"a1\": \"W\\u00e4rmetauscher \\u2713\", \"it's2\": 635576}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": {\"0\": -0.0, \"W\\u00e4rmetauscher \\u27131\": 880798, \"back\\\\slash2\": null, \"two words here3\": \"two words here\"}}, [[null, 927914]]]], \"k4\": [1e+16], \"k5\": {\"line\\nbreak0\": false, \"1\": {}}}",
-            30,
-            "{'k0': {}, 'k1': {'a0': [], 'Wä...', ...}}",
-        ),
-        (
-            "{\"k0\": {\"W\\u00e4rmetauscher \\u27130\": [], \"two words here1\": []}, \"k1\": 1e-05, \"k2\": [[{\"W\\u00e4rmetauscher \\u27130\": {\"it's0\": 0.001, \"a1\": 87805}, \"it's1\": 0.001, \"W\\u00e4rmetauscher \\u27132\": {\"\\u00e9 \\u00fc0\": 983691, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": null}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": \"\\u00e9 \\u00fc\"}}, []], false, {\"it's0\": {\"0\": {\"W\\u00e4rmetauscher \\u27130\": 240712, \"\\u00e9 \\u00fc1\": \"line\\nbreak\", \"it's2\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}, \"it's1\": {\"W\\u00e4rmetauscher \\u27130\": null, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": true, \"a2\": 573643}, \"a2\": [true, 527181]}, \"W\\u00e4rmetauscher \\u27131\": [], \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": [{}]}]}",
-            30,
-            "{'k0': {'Wärmetauscher ✓0': [], ...}}",
-        ),
-        ("{\"k0\": false}", 200, "{'k0': False}"),
-        (
-            "{\"k0\": {\"back\\\\slash0\": [null, {\"\\u00e9 \\u00fc0\": [null, \"two words here\", true, null], \"two words here1\": {}, \"2\": [\"it's\", 0.001, true, \"it's\"], \"two words here3\": null}, [{\"a0\": null}, -0.0]], \"1\": {}, \"W\\u00e4rmetauscher \\u27132\": \"it's\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\": {\"0\": [\"two words here\", 274521, {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": true, \"back\\\\slash1\": null, \"2\": true, \"line\\nbreak3\": 2.5}], \"back\\\\slash1\": null, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": false, \"it's3\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": [665802, 535778], \"line\\nbreak1\": [false, true, true], \"a2\": [2.5, 1e-05, null, false]}}}, \"k1\": true}",
-            1024,
-            "{'k0': {'back\\slash0': [None, {...}, [...]], '1': {}, 'Wärmetauscher ✓2': 'it\\'s', 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3': {'0': [...], 'back\\slash1': None, 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2': False, 'it\\'s3': {...}}}, 'k1': True}",
-        ),
-        (
-            "{\"k0\": false, \"k1\": false, \"k2\": true, \"k3\": {\"two words here0\": {\"a0\": {\"line\\nbreak0\": \"W\\u00e4rmetauscher \\u2713\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": [\"\", false, true], \"2\": 234666, \"W\\u00e4rmetauscher \\u27133\": []}, \"1\": 1427}, \"a1\": {\"\\u00e9 \\u00fc0\": {\"back\\\\slash0\": {}, \"it's1\": 989368, \"back\\\\slash2\": -0.0, \"3\": true}, \"W\\u00e4rmetauscher \\u27131\": null}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": \"two words here\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\": 970096}, \"k4\": {\"back\\\\slash0\": {\"two words here0\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"two words here1\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": [\"two words here\"]}, \"2\": {\"0\": {}}}, \"\\u00e9 \\u00fc1\": []}}",
-            1024,
-            "{'k0': False, 'k1': False, 'k2': True, 'k3': {'two words here0': {'a0': {...}, '1': 1427}, 'a1': {'é ü0': {...}, 'Wärmetauscher ✓1': None}, 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2': 'two words here', 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3': 970096}, 'k4': {'back\\slash0': {'two words here0': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'two words here1': {...}, '2': {...}}, 'é ü1': []}}",
-        ),
-        ("{\"k0\": [{}]}", 1024, "{'k0': [{}]}"),
-        (
-            "{\"k0\": {\"it's0\": [null], \"1\": 2.5}, \"k1\": {}, \"k2\": true, \"k3\": []}",
-            12,
-            "{'k0': {'it\\'s...', ...}}",
-        ),
-        (
-            "{\"k0\": {\"back\\\\slash0\": false, \"1\": \"line\\nbreak\"}, \"k1\": {\"back\\\\slash0\": \"a\"}}",
-            60,
-            "{'k0': {'back\\slash0': False, '1': 'line\nbreak'}, 'k1': {'bac...', ...}}",
-        ),
-        (
-            "{\"k0\": [\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", 2.5, \"it's\", {\"back\\\\slash0\": [[null], [false, 410706, false, \"back\\\\slash\"], true], \"1\": [false, [2.5], null], \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": 194753}], \"k1\": true}",
-            60,
-            "{'k0': ['xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 2.5, 'it\\'...', ...]}",
-        ),
-        (
-            "{\"k0\": {\"it's0\": {}}, \"k1\": true}",
-            60,
-            "{'k0': {'it\\'s0': {}}, 'k1': True}",
-        ),
-        ("{\"k0\": [629657]}", 1024, "{'k0': [629657]}"),
-        (
-            "{\"k0\": {\"0\": {}}, \"k1\": 0.001, \"k2\": \"a\"}",
-            12,
-            "{'k0': {'0': , ...}}}",
-        ),
-        (
-            "{\"k0\": {\"a0\": [{\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": false}, {\"it's0\": [true, true, -0.0, null], \"two words here1\": {\"two words here0\": true, \"it's1\": true, \"\\u00e9 \\u00fc2\": null}, \"back\\\\slash2\": 773056}, 169670]}, \"k1\": [], \"k2\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": 1e+16}, \"k3\": null, \"k4\": [{\"back\\\\slash0\": {\"0\": false}}], \"k5\": 129029}",
-            5,
-            "{'k0', ...}",
-        ),
-        ("{\"k0\": null, \"k1\": []}", 30, "{'k0': None, 'k1': []}"),
-        (
-            "{\"k0\": {\"back\\\\slash0\": null, \"line\\nbreak1\": {\"\\u00e9 \\u00fc0\": true, \"1\": [{}, true, {}], \"a2\": {}}}, \"k1\": [[null, [643950], null, [640092]], 949021], \"k2\": -0.0, \"k3\": {\"line\\nbreak0\": {\"\\u00e9 \\u00fc0\": {\"line\\nbreak0\": [\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"], \"line\\nbreak1\": [null, 1e+16, true]}}}, \"k4\": -0.0}",
-            60,
-            "{'k0': {'back\\slash0': None, 'line\nbreak1': {'é ü0': True, '1...', ...}}}",
-        ),
-        (
-            "{\"k0\": [[[], true], {}, \"two words here\", false], \"k1\": {\"back\\\\slash0\": {\"\\u00e9 \\u00fc0\": \"\", \"two words here1\": [true, [], false], \"2\": {\"0\": false, \"a1\": {\"\\u00e9 \\u00fc0\": false}, \"two words here2\": null, \"W\\u00e4rmetauscher \\u27133\": {\"\\u00e9 \\u00fc0\": null, \"1\": null, \"2\": \"\"}}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\": null}}, \"k2\": [[{\"W\\u00e4rmetauscher \\u27130\": [\"two words here\", 882605], \"line\\nbreak1\": 344508, \"back\\\\slash2\": [\"W\\u00e4rmetauscher \\u2713\", 598040, 592654, 111855]}, \"\\u00e9 \\u00fc\"], null], \"k3\": null, \"k4\": 112314, \"k5\": null}",
-            5,
-            "{'k0', ...}",
-        ),
-        (
-            "{\"k0\": {\"it's0\": [\"line\\nbreak\"]}, \"k1\": {\"a0\": [[{\"a0\": \"a\", \"line\\nbreak1\": 564003}, [], {\"\\u00e9 \\u00fc0\": \"W\\u00e4rmetauscher \\u2713\", \"a1\": true}, {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": null, \"two words here1\": true, \"W\\u00e4rmetauscher \\u27132\": true, \"back\\\\slash3\": 0.001}], false], \"\\u00e9 \\u00fc1\": {\"0\": -0.0}}, \"k2\": {\"W\\u00e4rmetauscher \\u27130\": [{\"two words here0\": false, \"two words here1\": 758467}], \"line\\nbreak1\": {\"\\u00e9 \\u00fc0\": 271249, \"it's1\": null}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": {\"it's0\": {}}}}",
-            60,
-            "{'k0': {'it\\'s0': ['line\nbreak']}, 'k1': {'a0': [[...], Fals..., ...}}",
-        ),
-        (
-            "{\"k0\": [null, 485778, true], \"k1\": [[[[2.5], {}, [true], {\"back\\\\slash0\": \"\\u00e9 \\u00fc\", \"back\\\\slash1\": false, \"two words here2\": \"two words here\", \"3\": null}], [{\"0\": \"\\u00e9 \\u00fc\", \"line\\nbreak1\": true, \"a2\": null}, {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": false, \"two words here1\": 484559}], true], {\"\\u00e9 \\u00fc0\": {\"0\": [1e-05, true, null, false], \"it's1\": {\"\\u00e9 \\u00fc0\": false, \"line\\nbreak1\": null}, \"a2\": {\"it's0\": false}}}, 1e+16, [[null, [null], [], {\"back\\\\slash0\": false, \"a1\": 734440}]]]}",
-            30,
-            "{'k0': [None, 485778, True], 'k...', ...}",
-        ),
-        ("{\"k0\": {}, \"k1\": true}", 5, "{'k0', ...}"),
-        (
-            "{\"k0\": [{}, \"line\\nbreak\"], \"k1\": {\"it's0\": {\"\\u00e9 \\u00fc0\": 1e-05, \"it's1\": [1e-05, {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": true, \"back\\\\slash1\": -0.0, \"two words here2\": 1e-05}], \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": true}, \"W\\u00e4rmetauscher \\u27131\": [{\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": false, \"a1\": [null, null, \"it's\", 0.001], \"\\u00e9 \\u00fc2\": [\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"back\\\\slash\", true, \"back\\\\slash\"]}, {\"\\u00e9 \\u00fc0\": {\"W\\u00e4rmetauscher \\u27130\": null, \"a1\": \"a\", \"two words here2\": 0.001}, \"two words here1\": {\"a0\": 0.001}, \"W\\u00e4rmetauscher \\u27132\": [null, \"a\", 764870], \"3\": {\"line\\nbreak0\": 492618, \"it's1\": true}}, {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": [null, null, false, null], \"back\\\\slash1\": {\"0\": 2.5}, \"back\\\\slash2\": false}, 1e+16]}, \"k2\": {\"W\\u00e4rmetauscher \\u27130\": {\"two words here0\": [true], \"two words here1\": [[\"it's\", false, 617950], 2.5, {\"back\\\\slash0\": true, \"line\\nbreak1\": \"line\\nbreak\"}, false], \"a2\": true}, \"two words here1\": true, \"\\u00e9 \\u00fc2\": 355297, \"back\\\\slash3\": -0.0}}",
-            200,
-            "{'k0': [{}, 'line\nbreak'], 'k1': {'it\\'s0': {'é ü0': 1e-05, 'it\\'s1': [...], 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2': True}, 'Wärmetauscher ✓1': [{...}, {...}, {...}, 1e+16]}, 'k2': {'Wärmetauscher...', ...}}",
-        ),
-        (
-            "{\"k0\": {}, \"k1\": [[], null, {\"0\": [[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"], []]}], \"k2\": [], \"k3\": \"W\\u00e4rmetauscher \\u2713\", \"k4\": 791618, \"k5\": {\"0\": [], \"1\": 0.001}}",
-            30,
-            "{'k0': {}, 'k1': [[], None, {'0...', ...}]}",
-        ),
-        (
-            "{\"k0\": null, \"k1\": [[[[true]]], [[], {\"line\\nbreak0\": [149697, false, 1e-05], \"back\\\\slash1\": {\"a0\": 1e-05}}, {\"0\": [], \"\\u00e9 \\u00fc1\": []}], {\"W\\u00e4rmetauscher \\u27130\": {\"it's0\": 1e+16, \"two words here1\": []}}], \"k2\": {\"\\u00e9 \\u00fc0\": true, \"W\\u00e4rmetauscher \\u27131\": false, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": 42512}, \"k3\": false}",
-            200,
-            "{'k0': None, 'k1': [[[...]], [[...], {...}, {...}], {'Wärmetauscher ✓0': {...}}], 'k2': {'é ü0': True, 'Wärmetauscher ✓1': False, 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2': 42512}, 'k3': False}",
-        ),
-        (
-            "{\"k0\": [{}], \"k1\": [[611244], false, [true, [false, [\"line\\nbreak\", \"\"], {\"line\\nbreak0\": 0.001}]]]}",
-            200,
-            "{'k0': [{}], 'k1': [[611244], False, [True, [...]]]}",
-        ),
-        (
-            "{\"k0\": [{}, {\"\\u00e9 \\u00fc0\": 234560, \"\\u00e9 \\u00fc1\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"it's2\": [null], \"3\": \"it's\"}, false]}",
-            200,
-            "{'k0': [{}, {'é ü0': 234560, 'é ü1': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'it\\'s2': [...], '3': 'it\\'s'}, False]}",
-        ),
-        (
-            "{\"k0\": false, \"k1\": {\"\\u00e9 \\u00fc0\": {\"back\\\\slash0\": null, \"back\\\\slash1\": {\"W\\u00e4rmetauscher \\u27130\": 2.5, \"back\\\\slash1\": false, \"line\\nbreak2\": [153746, false, false, true], \"3\": {}}, \"a2\": [\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", {\"it's0\": 0.001, \"it's1\": false}, [false, 129934, 2.5, -0.0], [681944, -0.0, \"\", false]]}}, \"k2\": {\"back\\\\slash0\": 1e-05, \"W\\u00e4rmetauscher \\u27131\": 1e-05, \"a2\": [{\"line\\nbreak0\": {}, \"W\\u00e4rmetauscher \\u27131\": {\"line\\nbreak0\": null, \"\\u00e9 \\u00fc1\": false, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": 1e+16}, \"\\u00e9 \\u00fc2\": {}, \"a3\": {\"it's0\": false, \"it's1\": 1e+16, \"line\\nbreak2\": false, \"back\\\\slash3\": true}}], \"3\": true}}",
-            12,
-            "{'k0': False..., ...}",
-        ),
-        (
-            "{\"k0\": {}, \"k1\": [true, []], \"k2\": 1e+16, \"k3\": [{\"W\\u00e4rmetauscher \\u27130\": [{\"a0\": null, \"it's1\": false}, {\"\\u00e9 \\u00fc0\": true, \"line\\nbreak1\": 2.5, \"line\\nbreak2\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\": null}, 855803], \"W\\u00e4rmetauscher \\u27131\": [null, {}, {}], \"a2\": true}, [true, [false, false, [], true], [{}, {\"line\\nbreak0\": 371028, \"a1\": \"it's\", \"line\\nbreak2\": 20492, \"back\\\\slash3\": false}, false, [false, 995839]], {\"two words here0\": {\"0\": 91709, \"line\\nbreak1\": true, \"W\\u00e4rmetauscher \\u27132\": 1e+16}, \"back\\\\slash1\": {}, \"back\\\\slash2\": [1e+16, null], \"a3\": \"\\u00e9 \\u00fc\"}]]}",
-            1024,
-            "{'k0': {}, 'k1': [True, []], 'k2': 1e+16, 'k3': [{'Wärmetauscher ✓0': [...], 'Wärmetauscher ✓1': [...], 'a2': True}, [True, [...], [...], {...}]]}",
-        ),
-        (
-            "{\"k0\": {\"W\\u00e4rmetauscher \\u27130\": {\"\\u00e9 \\u00fc0\": {\"back\\\\slash0\": {\"two words here0\": 529347, \"1\": false, \"line\\nbreak2\": 637742, \"\\u00e9 \\u00fc3\": \"it's\"}}}}, \"k1\": {\"back\\\\slash0\": true, \"it's1\": {\"line\\nbreak0\": -0.0}}, \"k2\": [1e-05, true]}",
-            200,
-            "{'k0': {'Wärmetauscher ✓0': {'é ü0': {...}}}, 'k1': {'back\\slash0': True, 'it\\'s1': {'line\nbreak0': -0.0}}, 'k2': [1e-05, True]}",
-        ),
-        (
-            "{\"k0\": [[\"line\\nbreak\"]], \"k1\": {\"two words here0\": [{}, null, false], \"\\u00e9 \\u00fc1\": {\"\\u00e9 \\u00fc0\": {}, \"W\\u00e4rmetauscher \\u27131\": false}, \"2\": [[\"a\", [\"a\", null, null, \"two words here\"], null, {\"W\\u00e4rmetauscher \\u27130\": 449152, \"1\": -0.0, \"\\u00e9 \\u00fc2\": 570348}], [{\"it's0\": null, \"1\": \"two words here\", \"W\\u00e4rmetauscher \\u27132\": null}]]}, \"k2\": 616089, \"k3\": 574887}",
-            5,
-            "{'k0', ...}",
-        ),
-        (
-            "{\"k0\": 880259, \"k1\": true, \"k2\": 2.5, \"k3\": 469776, \"k4\": 2.5, \"k5\": true}",
-            200,
-            "{'k0': 880259, 'k1': True, 'k2': 2.5, 'k3': 469776, 'k4': 2.5, 'k5': True}",
-        ),
-        (
-            "{\"k0\": -0.0, \"k1\": 455329, \"k2\": [null, {\"two words here0\": 26516, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": {\"\\u00e9 \\u00fc0\": -0.0, \"back\\\\slash1\": 1e-05, \"\\u00e9 \\u00fc2\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": null, \"back\\\\slash1\": true}, \"\\u00e9 \\u00fc3\": [148775, true, \"two words here\", 1e-05]}}], \"k3\": 1e+16}",
-            1024,
-            "{'k0': -0.0, 'k1': 455329, 'k2': [None, {'two words here0': 26516, 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1': {...}}], 'k3': 1e+16}",
-        ),
-        (
-            "{\"k0\": true, \"k1\": null, \"k2\": false, \"k3\": null}",
-            200,
-            "{'k0': True, 'k1': None, 'k2': False, 'k3': None}",
-        ),
-        (
-            "{\"k0\": [{}, [{\"back\\\\slash0\": [false, 889302, 724937], \"line\\nbreak1\": {\"line\\nbreak0\": \"\", \"two words here1\": 574734, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": null}}, {\"0\": false, \"it's1\": [], \"2\": null, \"it's3\": {\"it's0\": 570734, \"1\": \"\\u00e9 \\u00fc\", \"back\\\\slash2\": null, \"two words here3\": true}}], [], {\"it's0\": [0.001, -0.0]}], \"k1\": []}",
-            200,
-            "{'k0': [{}, [{...}, {...}], [], {'it\\'s0': [...]}], 'k1': []}",
-        ),
-        (
-            "{\"k0\": {\"W\\u00e4rmetauscher \\u27130\": 1e-05, \"line\\nbreak1\": true}, \"k1\": \"a\", \"k2\": [916182], \"k3\": {\"W\\u00e4rmetauscher \\u27130\": [[], true], \"a1\": []}, \"k4\": 883901}",
-            5,
-            "{'k0', ...}",
-        ),
-        (
-            "{\"k0\": {\"W\\u00e4rmetauscher \\u27130\": 1e-05, \"\\u00e9 \\u00fc1\": {}, \"two words here2\": 1e+16, \"3\": {\"line\\nbreak0\": \"\", \"two words here1\": {\"a0\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": 2.5}, \"W\\u00e4rmetauscher \\u27131\": {\"a0\": true}, \"it's2\": {\"two words here0\": 0.001, \"line\\nbreak1\": 1e-05}, \"W\\u00e4rmetauscher \\u27133\": [true, 1e-05]}}}, \"k1\": true, \"k2\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": [2.5, [{\"it's0\": 1e-05, \"line\\nbreak1\": null}, [], [false, 656874], [-0.0]], [], \"a\"], \"it's1\": \"line\\nbreak\", \"two words here2\": \"a\", \"two words here3\": true}, \"k3\": {\"\\u00e9 \\u00fc0\": \"back\\\\slash\", \"line\\nbreak1\": [{\"a0\": \"line\\nbreak\", \"back\\\\slash1\": {\"\\u00e9 \\u00fc0\": false, \"it's1\": false}, \"W\\u00e4rmetauscher \\u27132\": -0.0}, [[false, 555356], null, [\"two words here\", false]], -0.0, [[true]]]}}",
-            200,
-            "{'k0': {'Wärmetauscher ✓0': 1e-05, 'é ü1': {}, 'two words here2': 1e+16, '3': {'line\nbreak0': '', 'two words here1': {...}}}, 'k1': True, 'k2': {'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0': [2.5, [......, ...]}}",
-        ),
-        (
-            "{\"k0\": true, \"k1\": \"a\", \"k2\": [{\"a0\": null, \"two words here1\": 275058}, null, 227126], \"k3\": {\"\\u00e9 \\u00fc0\": [509132, \"\"], \"two words here1\": [191147, [{}, 139858]]}}",
-            12,
-            "{'k0': True, , ...}",
-        ),
-        (
-            "{\"k0\": {\"0\": {}}, \"k1\": {\"line\\nbreak0\": [], \"two words here1\": false, \"two words here2\": {}}, \"k2\": [], \"k3\": [126310, {}], \"k4\": false, \"k5\": [{\"it's0\": null, \"it's1\": 2.5, \"it's2\": [{\"W\\u00e4rmetauscher \\u27130\": null, \"a1\": -0.0, \"back\\\\slash2\": 1e+16}]}, {\"\\u00e9 \\u00fc0\": {\"back\\\\slash0\": [], \"two words here1\": {\"back\\\\slash0\": \"two words here\", \"a1\": -0.0}, \"2\": {\"0\": false, \"line\\nbreak1\": 1e+16}}, \"it's1\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": {\"it's0\": false, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": false}, \"1\": {\"it's0\": 381776}, \"W\\u00e4rmetauscher \\u27132\": 250229, \"3\": 1e+16}, \"back\\\\slash2\": true}, false, 1e+16]}",
-            30,
-            "{'k0': {'0': {}}, 'k1': {'line\n...', ...}}",
-        ),
-        (
-            "{\"k0\": false, \"k1\": false, \"k2\": {\"line\\nbreak0\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": -0.0, \"a1\": {\"W\\u00e4rmetauscher \\u27130\": 1e-05, \"1\": 900607}, \"\\u00e9 \\u00fc2\": {\"line\\nbreak0\": [true, true, 969735], \"line\\nbreak1\": \"two words here\"}}, \"1\": {\"back\\\\slash0\": {}, \"it's1\": {\"0\": [true, null, \"two words here\"], \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": {\"0\": false, \"a1\": false, \"2\": true}, \"a2\": {\"\\u00e9 \\u00fc0\": 1e-05, \"line\\nbreak1\": -0.0, \"W\\u00e4rmetauscher \\u27132\": null}}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": {\"back\\\\slash0\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": false, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": false}, \"line\\nbreak1\": [383488, null, false], \"line\\nbreak2\": 1e+16, \"two words here3\": [980265, null, false, null]}, \"\\u00e9 \\u00fc3\": {\"two words here0\": {\"\\u00e9 \\u00fc0\": true}, \"it's1\": true}}, \"two words here2\": {\"0\": {\"a0\": [false]}, \"line\\nbreak1\": [340145]}, \"\\u00e9 \\u00fc3\": [{}]}, \"k3\": 671904, \"k4\": {}, \"k5\": true}",
-            60,
-            "{'k0': False, 'k1': False, 'k2': {'line\nbreak0': {'xxxxxxxxxx...', ...}}}",
-        ),
-        (
-            "{\"k0\": {}, \"k1\": [], \"k2\": {\"W\\u00e4rmetauscher \\u27130\": {\"0\": 932591, \"1\": false}}, \"k3\": [false], \"k4\": [], \"k5\": {}}",
-            1024,
-            "{'k0': {}, 'k1': [], 'k2': {'Wärmetauscher ✓0': {'0': 932591, '1': False}}, 'k3': [False], 'k4': [], 'k5': {}}",
-        ),
-        (
-            "{\"k0\": \"\\u00e9 \\u00fc\", \"k1\": 471459, \"k2\": 0.001}",
-            200,
-            "{'k0': 'é ü', 'k1': 471459, 'k2': 0.001}",
-        ),
-        ("{\"k0\": [false, {}, true]}", 5, "{'k0', ...}"),
-        (
-            "{\"k0\": null, \"k1\": {\"line\\nbreak0\": null}, \"k2\": [98574, false, false], \"k3\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": {\"\\u00e9 \\u00fc0\": [\"it's\", \"two words here\", \"\\u00e9 \\u00fc\", false]}}, \"it's1\": false, \"W\\u00e4rmetauscher \\u27132\": [], \"two words here3\": 102834}, \"k4\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": \"\"}, \"k5\": \"back\\\\slash\"}",
-            1024,
-            "{'k0': None, 'k1': {'line\nbreak0': None}, 'k2': [98574, False, False], 'k3': {'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0': {'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0': {...}}, 'it\\'s1': False, 'Wärmetauscher ✓2': [], 'two words here3': 102834}, 'k4': {'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0': ''}, 'k5': 'back\\slash'}",
-        ),
-        (
-            "{\"k0\": 711774, \"k1\": [null]}",
-            1024,
-            "{'k0': 711774, 'k1': [None]}",
-        ),
-        (
-            "{\"k0\": [\"W\\u00e4rmetauscher \\u2713\", [], true]}",
-            1024,
-            "{'k0': ['Wärmetauscher ✓', [], True]}",
-        ),
-        (
-            "{\"k0\": [{\"0\": null, \"1\": [-0.0, [71331, true, null, true], [true], []], \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": {}}, [{\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": {\"W\\u00e4rmetauscher \\u27130\": false, \"a1\": null}, \"1\": {\"two words here0\": true, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": 379971, \"line\\nbreak2\": 1e+16, \"W\\u00e4rmetauscher \\u27133\": true}, \"W\\u00e4rmetauscher \\u27132\": true, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\": []}, [{\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": -0.0}, {\"line\\nbreak0\": null, \"a1\": null}, [], []], {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": [true], \"\\u00e9 \\u00fc1\": false, \"W\\u00e4rmetauscher \\u27132\": null}]], \"k1\": [false], \"k2\": [], \"k3\": [{\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": false, \"line\\nbreak1\": [{}]}, \"W\\u00e4rmetauscher \\u2713\", {\"line\\nbreak0\": [-0.0], \"1\": {\"line\\nbreak0\": {\"0\": true, \"W\\u00e4rmetauscher \\u27131\": \"\\u00e9 \\u00fc\", \"\\u00e9 \\u00fc2\": null}, \"back\\\\slash1\": [null, \"\"]}, \"W\\u00e4rmetauscher \\u27132\": [\"line\\nbreak\", [], [975206, true, true], [true, 1e-05]]}], \"k4\": {\"it's0\": {\"two words here0\": {\"two words here0\": {\"\\u00e9 \\u00fc0\": 0.001, \"a1\": 921344}, \"back\\\\slash1\": {\"it's0\": 286285, \"two words here1\": \"line\\nbreak\"}, \"line\\nbreak2\": 0.001}, \"two words here1\": false, \"a2\": [{}, 115910, false, 1e-05], \"W\\u00e4rmetauscher \\u27133\": [[]]}, \"W\\u00e4rmetauscher \\u27131\": null, \"it's2\": {\"back\\\\slash0\": {\"back\\\\slash0\": false, \"line\\nbreak1\": {\"it's0\": null, \"1\": 117311}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": [], \"W\\u00e4rmetauscher \\u27133\": 1e-05}, \"two words here1\": {\"a0\": [true, -0.0, \"line\\nbreak\", true], \"a1\": [1e-05, 0.001, \"\"]}, \"W\\u00e4rmetauscher \\u27132\": {\"back\\\\slash0\": 688207, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": [168768, false, true, false], \"it's2\": [\"\", \"line\\nbreak\"], \"\\u00e9 \\u00fc3\": [false, 903552, null]}}}, \"k5\": [\"\", {\"a0\": {\"a0\": \"two words here\"}}, {\"two words here0\": [[]], \"W\\u00e4rmetauscher \\u27131\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": \"\", \"it's1\": false, \"line\\nbreak2\": \"back\\\\slash\"}, \"a2\": {}}, {\"W\\u00e4rmetauscher \\u27130\": false, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": {}, \"W\\u00e4rmetauscher \\u27132\": [], \"\\u00e9 \\u00fc3\": [\"two words here\", {}, {\"it's0\": \"two words here\", \"line\\nbreak1\": 799450}]}]}",
-            30,
-            "{'k0': [{'0': None, '1': [...]..., ...}]}",
-        ),
-        (
-            "{\"k0\": {\"two words here0\": null, \"two words here1\": {\"back\\\\slash0\": [{}, [], [], {\"back\\\\slash0\": -0.0}], \"1\": 2.5, \"a2\": 170005}}, \"k1\": [[false, 2.5], \"two words here\", {}], \"k2\": 2.5, \"k3\": 480277, \"k4\": {\"two words here0\": [[{}, {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": true}, [true], null], [{\"\\u00e9 \\u00fc0\": 1e+16, \"it's1\": \"it's\", \"line\\nbreak2\": null, \"W\\u00e4rmetauscher \\u27133\": 965429}, [true, 1e+16]], 32183], \"it's1\": [{\"a0\": [], \"it's1\": 693334}, true], \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": {\"two words here0\": 15532, \"line\\nbreak1\": {\"\\u00e9 \\u00fc0\": {\"line\\nbreak0\": 695393, \"\\u00e9 \\u00fc1\": 977535}}, \"two words here2\": [[\"\"], 877050, \"\"], \"it's3\": {\"it's0\": {\"0\": \"two words here\", \"it's1\": true, \"two words here2\": false}, \"two words here1\": {\"back\\\\slash0\": 550329}, \"W\\u00e4rmetauscher \\u27132\": \"line\\nbreak\"}}, \"3\": \"\"}}",
-            200,
-            "{'k0': {'two words here0': None, 'two words here1': {'back\\slash0': [...], '1': 2.5, 'a2': 170005}}, 'k1': [[False, 2.5], 'two words here', {}], 'k2': 2.5, 'k3': 480277, 'k4': {'two words here0': [[....., ...]}}",
-        ),
-        (
-            "{\"k0\": {}, \"k1\": null, \"k2\": [\"W\\u00e4rmetauscher \\u2713\", {}, {\"0\": {\"line\\nbreak0\": 0.001}}], \"k3\": {\"two words here0\": true}}",
-            1024,
-            "{'k0': {}, 'k1': None, 'k2': ['Wärmetauscher ✓', {}, {'0': {...}}], 'k3': {'two words here0': True}}",
-        ),
-        ("{\"k0\": 1e-05}", 5, "{'k0', ...}"),
-        (
-            "{\"k0\": {}, \"k1\": {\"a0\": {\"two words here0\": null, \"two words here1\": {\"two words here0\": [1e-05]}, \"a2\": {\"back\\\\slash0\": {}, \"line\\nbreak1\": [-0.0]}}}, \"k2\": {\"W\\u00e4rmetauscher \\u27130\": {\"\\u00e9 \\u00fc0\": true, \"\\u00e9 \\u00fc1\": [929585, true, [null, true], []], \"a2\": []}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": [[null, {\"it's0\": false, \"line\\nbreak1\": \"W\\u00e4rmetauscher \\u2713\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": null, \"two words here3\": null}, [\"two words here\", true, 451553, 1e-05]]], \"line\\nbreak2\": {\"line\\nbreak0\": 1e-05, \"it's1\": false, \"back\\\\slash2\": {\"0\": [1e+16, null, \"\\u00e9 \\u00fc\", null], \"two words here1\": {\"two words here0\": 680230, \"it's1\": false, \"W\\u00e4rmetauscher \\u27132\": \"W\\u00e4rmetauscher \\u2713\", \"a3\": \"it's\"}, \"\\u00e9 \\u00fc2\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}}}",
-            1024,
-            "{'k0': {}, 'k1': {'a0': {'two words here0': None, 'two words here1': {...}, 'a2': {...}}}, 'k2': {'Wärmetauscher ✓0': {'é ü0': True, 'é ü1': [...], 'a2': [...]}, 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1': [[...]], 'line\nbreak2': {'line\nbreak0': 1e-05, 'it\\'s1': False, 'back\\slash2': {...}}}}",
-        ),
-        ("{\"k0\": true}", 60, "{'k0': True}"),
-        (
-            "{\"k0\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": 1e-05, \"it's1\": 730461, \"line\\nbreak2\": false}, \"W\\u00e4rmetauscher \\u27131\": [[{}, \"it's\", true]]}}",
-            200,
-            "{'k0': {'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0': {'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0': 1e-05, 'it\\'s1': 730461, 'line\nbreak2': False}, 'Wärmetauscher ✓1': [[...]]}}",
-        ),
-        (
-            "{\"k0\": {\"back\\\\slash0\": 978935, \"it's1\": [false, {}, -0.0], \"two words here2\": {\"two words here0\": [[1e+16, false]], \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1\": \"line\\nbreak\", \"line\\nbreak2\": {\"\\u00e9 \\u00fc0\": [false]}}}, \"k1\": [{\"W\\u00e4rmetauscher \\u27130\": false, \"back\\\\slash1\": {}, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": [null, {\"W\\u00e4rmetauscher \\u27130\": \"line\\nbreak\", \"1\": false}, \"\", true]}, {\"back\\\\slash0\": {}}]}",
-            1024,
-            "{'k0': {'back\\slash0': 978935, 'it\\'s1': [False, {...}, -0.0], 'two words here2': {'two words here0': [...], 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1': 'line\nbreak', 'line\nbreak2': {...}}}, 'k1': [{'Wärmetauscher ✓0': False, 'back\\slash1': {...}, 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2': [...]}, {'back\\slash0': {...}}]}",
-        ),
-        (
-            "{\"k0\": [{}], \"k1\": 632984, \"k2\": null}",
-            60,
-            "{'k0': [{}], 'k1': 632984, 'k2': None}",
-        ),
-        (
-            "{\"k0\": \"two words here\", \"k1\": 495729, \"k2\": {\"0\": {\"\\u00e9 \\u00fc0\": [\"W\\u00e4rmetauscher \\u2713\", false, null]}, \"two words here1\": {}}}",
-            200,
-            "{'k0': 'two words here', 'k1': 495729, 'k2': {'0': {'é ü0': [...]}, 'two words here1': {}}}",
-        ),
-        (
-            "{\"k0\": [\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", [2.5, 1e+16], null, [[[]], [[1e+16, null]], [[null], [null, 2.5, \"it's\", \"a\"]], {\"a0\": 1e+16, \"1\": [null, false], \"W\\u00e4rmetauscher \\u27132\": null}]]}",
-            1024,
-            "{'k0': ['xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', [2.5, 1e+16], None, [[...], [...], [...], {...}]]}",
-        ),
-        ("{\"k0\": null, \"k1\": []}", 30, "{'k0': None, 'k1': []}"),
-        (
-            "{\"k0\": {}, \"k1\": [[{\"line\\nbreak0\": null, \"back\\\\slash1\": 974927, \"line\\nbreak2\": true, \"W\\u00e4rmetauscher \\u27133\": []}], {\"back\\\\slash0\": [[false], {}, null, [587160]]}, true], \"k2\": 633496, \"k3\": {\"0\": null, \"\\u00e9 \\u00fc1\": [{\"W\\u00e4rmetauscher \\u27130\": [null]}], \"2\": [\"back\\\\slash\"], \"3\": [[], [{\"line\\nbreak0\": true}, [1e+16], {\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0\": 467175, \"two words here1\": 529065}, {\"0\": 494322, \"1\": 524465, \"it's2\": \"back\\\\slash\"}], {\"line\\nbreak0\": {\"\\u00e9 \\u00fc0\": null, \"1\": false, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": null}, \"line\\nbreak1\": {\"line\\nbreak0\": false, \"W\\u00e4rmetauscher \\u27131\": 299527, \"a2\": 1e+16}, \"line\\nbreak2\": {}}]}, \"k4\": null}",
-            30,
-            "{'k0': {}, 'k1': [[{...}], {'ba...', ...}]}",
-        ),
-        ("{\"k0\": false}", 200, "{'k0': False}"),
-        (
-            "{\"k0\": null, \"k1\": {\"line\\nbreak0\": \"\", \"it's1\": 772503}, \"k2\": 1e+16}",
-            1024,
-            "{'k0': None, 'k1': {'line\nbreak0': '', 'it\\'s1': 772503}, 'k2': 1e+16}",
-        ),
-        (
-            "{\"k0\": [], \"k1\": [{}, [{\"a0\": [1e-05, \"a\", 117787]}], null, [{\"line\\nbreak0\": {\"0\": 705991, \"\\u00e9 \\u00fc1\": true}, \"W\\u00e4rmetauscher \\u27131\": {}, \"2\": {\"a0\": null, \"back\\\\slash1\": false, \"W\\u00e4rmetauscher \\u27132\": 721788, \"a3\": 0.001}}]], \"k2\": {\"back\\\\slash0\": [608239, 200129, [[-0.0, false, true, \"a\"], {\"W\\u00e4rmetauscher \\u27130\": 91500, \"it's1\": true}, [\"\", null], false]]}, \"k3\": [[{\"back\\\\slash0\": {\"it's0\": \"\\u00e9 \\u00fc\", \"W\\u00e4rmetauscher \\u27131\": 368698, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx2\": \"a\"}, \"it's1\": false}, {}], [[null, 272915, 1e-05, false], false], {\"two words here0\": null, \"a1\": [{\"W\\u00e4rmetauscher \\u27130\": null, \"it's1\": 932639, \"2\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}], \"W\\u00e4rmetauscher \\u27132\": {\"line\\nbreak0\": \"it's\", \"\\u00e9 \\u00fc1\": {\"line\\nbreak0\": \"W\\u00e4rmetauscher \\u2713\", \"line\\nbreak1\": null}, \"line\\nbreak2\": {\"0\": 1e-05, \"two words here1\": null}, \"it's3\": {\"W\\u00e4rmetauscher \\u27130\": 532109}}}], \"k4\": {\"it's0\": [[], 2.5, [], {\"W\\u00e4rmetauscher \\u27130\": [], \"two words here1\": [null]}], \"W\\u00e4rmetauscher \\u27131\": [{}, false, \"line\\nbreak\"]}, \"k5\": [{\"\\u00e9 \\u00fc0\": {\"W\\u00e4rmetauscher \\u27130\": 267454, \"\\u00e9 \\u00fc1\": \"\\u00e9 \\u00fc\"}, \"\\u00e9 \\u00fc1\": true, \"2\": {}}, [{\"a0\": true}], {\"line\\nbreak0\": {}, \"two words here1\": [], \"2\": [[\"two words here\", true, 537039, 1e+16]]}]}",
-            1024,
-            "{'k0': [], 'k1': [{}, [{...}], None, [{...}]], 'k2': {'back\\slash0': [608239, 200129, [...]]}, 'k3': [[{...}, {...}], [[...], False], {'two words here0': None, 'a1': [...], 'Wärmetauscher ✓2': {...}}], 'k4': {'it\\'s0': [[...], 2.5, [...], {...}], 'Wärmetauscher ✓1': [{...}, False, 'line\nbreak']}, 'k5': [{'é ü0': {...}, 'é ü1': True, '2': {...}}, [{...}], {'line\nbreak0': {...}, 'two words here1': [...], '2': [...]}]}",
-        ),
-    ];
-
-    #[test]
-    fn saferepr_as_celery_writes_it() {
-        for (doc, maxlen, want) in CASES {
-            let v: Value = serde_json::from_str(doc).expect("a case");
-            assert_eq!(saferepr(&v, *maxlen), *want, "{doc} at {maxlen}");
-        }
-    }
 
     #[test]
     fn errors_as_python_names_them() {

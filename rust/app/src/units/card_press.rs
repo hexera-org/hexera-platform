@@ -27,6 +27,8 @@ use sqlx::Row;
 
 #[path = "press_start.rs"]
 mod press_start;
+#[path = "press_version.rs"]
+mod press_version;
 
 use super::{
     Card, LIVE_CARD, Owner, Session, answered, busy, card_now, card_out, front, json_body, key,
@@ -288,15 +290,44 @@ async fn foresee(
         if !matches!(unread(sid, &row).await, Ok("")) {
             return Ok(true);
         }
-        // (a plan card's run is started here; every other start is Python's)
+        // (a plan card's run and a version are started here; every other start is Python's)
         let pool = crate::db::pool().ok_or("database settings unreadable")?;
         let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
-        return press_start::foreseen(sid, &row, session, &mut conn).await;
+        return start_foreseen(sid, &row, session, &mut conn).await;
     }
     if got == card_rules_rs::port::AGAIN {
         return Ok(again_answer(row)?.is_some());
     }
     Ok(true)
+}
+
+/// Whether the start of the claimed card (`_STARTS[kind]`) is made here, read only: a plan's run (press_start.rs) and
+/// a version (press_version.rs); every other kind is Python's.
+async fn start_foreseen(
+    sid: &str,
+    row: &Value,
+    session: &Session,
+    conn: &mut sqlx::PgConnection,
+) -> Result<bool, String> {
+    match row.get("kind").and_then(Value::as_str) {
+        Some("version") => press_version::foreseen(sid, row, session, conn).await,
+        _ => press_start::foreseen(sid, row, session, conn).await,
+    }
+}
+
+/// `_STARTS[kind]` inside the press's grant, for a kind `start_foreseen` makes here.
+async fn start_here(
+    sid: uuid::Uuid,
+    sid_text: &str,
+    asked: &Pressing,
+    p: &auth::Principal,
+    session: &Session,
+    row: &Value,
+) -> Result<press_start::Outcome, String> {
+    match row.get("kind").and_then(Value::as_str) {
+        Some("version") => press_version::start(sid, sid_text, asked, p, session, row).await,
+        _ => press_start::start(sid, sid_text, asked, p, session, row).await,
+    }
 }
 
 /// The card `card_press._row` leaves in front, read only (`row_of` without its write): a waiting plan card whose part
@@ -477,7 +508,7 @@ async fn pressed(
         if matches!(held_back, Ok("")) {
             // a start: the plan card's run is started here (as foreseen), every other one is Python's
             // (read in this transaction; anything it cannot read is Python's, nothing written)
-            starts = press_start::foreseen(sid_text, &row, session, &mut tx)
+            starts = start_foreseen(sid_text, &row, session, &mut tx)
                 .await
                 .unwrap_or(false);
             if !starts {
@@ -512,7 +543,7 @@ async fn pressed(
     let why = if starts {
         // `_STARTS["plan"]` inside the press's grant: started, refused, or (the locked row read otherwise than
         // foreseen, nothing but the claim written) given back to Python
-        match press_start::start(sid, sid_text, asked, p, session, &row).await {
+        match start_here(sid, sid_text, asked, p, session, &row).await {
             Ok(press_start::Outcome::Started(answer)) => return Ok(Some((StatusCode::OK, answer))),
             // (it started: the answer only Python's response model refuses)
             Ok(press_start::Outcome::Failed(e)) => return Err(e),

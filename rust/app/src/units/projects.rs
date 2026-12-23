@@ -17,7 +17,7 @@ use crate::auth::{self, Credential};
 #[path = "cancel_read.rs"]
 mod cancel_read;
 #[path = "engine_tables.rs"]
-mod engine_tables;
+pub(super) mod engine_tables;
 #[path = "finished_face.rs"]
 mod finished_face;
 #[path = "geometry_files.rs"]
