@@ -2,10 +2,12 @@
 //! `_to_opus` -> `_finished_parent`), the outcomes that change nothing: a request with no mark and no words, or too
 //! many marks (422); no such run for this tenant (404); a run cancelled (409) or not finished (409); and a finished
 //! run whose conversation is no longer kept on a run that is Opus's (`_run_is_opus`, run-owner-rs): its plain 202,
-//! nothing sent and nothing written. Everything else goes to Python, decided before anything is counted: a body
-//! pydantic would refuse or convert, a run whose conversation is still kept (the send-back to Opus, or the kept
-//! route's card and reply), a run of a kept route (its change or second look), and every read this glue does not
-//! reproduce exactly.
+//! nothing sent and nothing written; and on a run whose conversation is kept, the send-back to Opus with words and no
+//! mark on a part Opus owns (message_runs/send_back.rs). Everything else goes to Python, decided before anything is
+//! counted: a body pydantic would refuse or convert, the send-back's cases send_back.rs leaves to Python (marks: the
+//! face map; a part Opus does not own: the kept route's card and reply, `change_reply.written`'s model call, the 409s
+//! after `_to_opus`), a run of a kept route (its change or second look), and every read this glue does not reproduce
+//! exactly.
 
 use axum::body::Bytes;
 use axum::extract::Request;
@@ -17,6 +19,7 @@ use sqlx::Row;
 
 use crate::auth::{self, Credential, Principal};
 use crate::python_api;
+use crate::units::message_runs::send_back::{self, RunTimes as SendBackTimes};
 use crate::units::projects::{scope, to_python};
 
 /// `contracts/failure_cause.GO_AGAIN`.
@@ -34,6 +37,8 @@ const ASKS: [&str; 6] = ["finer", "coarser", "size", "quality", "layers", "look"
 struct Dispute {
     flags: usize,
     comment: String,
+    /// `body.mode if body.mode in ("rebuild", "accept") else "rebuild"`
+    mode: &'static str,
 }
 
 fn number(v: &Value) -> Option<f64> {
@@ -130,7 +135,15 @@ fn dispute_of(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<Dispute> {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
-    Some(Dispute { flags, comment })
+    let mode = match m.get("mode").and_then(Value::as_str) {
+        Some("accept") => "accept",
+        _ => "rebuild",
+    };
+    Some(Dispute {
+        flags,
+        comment,
+        mode,
+    })
 }
 
 /// `bool(v)` of a value read from jsonb.
@@ -153,17 +166,22 @@ enum Peek {
     Unfinished(String),
     /// A finished run with no conversation kept, whose run is Opus's: `_to_opus`' CHAT_GONE.
     ChatGone,
+    /// A finished run whose conversation (this session) is kept, on a part Opus owns: the send-back with words and no
+    /// mark (send_back.rs), with the run's times.
+    SendBack(uuid::Uuid, SendBackTimes),
     /// Python answers (a kept conversation, a kept route's run, a read not reproduced here).
     Python,
 }
 
 /// `_to_opus` up to its first write: `_finished_parent(needs_the_mesh=False, failed_ok=True)`, the session by the run
-/// (`get_by_job_id`) or by the payload's `session_id` (`get_for_owner`), and `_run_is_opus` when neither is kept.
-async fn peek(p: &Principal, job_id: uuid::Uuid) -> Result<Peek, String> {
+/// (`get_by_job_id`) or by the payload's `session_id` (`get_for_owner`), and `_run_is_opus` when neither is kept; on a
+/// kept session, whether the send-back is send_back.rs's (`foresee`).
+async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Peek, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let (where_, arg) = scope("simulation_jobs", p);
     let row = sqlx::query(&format!(
-        "SELECT simulation_jobs.status::text AS status, simulation_jobs.dispatch_payload FROM simulation_jobs \
+        "SELECT simulation_jobs.status::text AS status, simulation_jobs.dispatch_payload, \
+         simulation_jobs.created_at, simulation_jobs.started_at, simulation_jobs.ended_at FROM simulation_jobs \
          WHERE simulation_jobs.id = $2::uuid AND {where_}"
     ))
     .bind(&arg)
@@ -179,6 +197,16 @@ async fn peek(p: &Principal, job_id: uuid::Uuid) -> Result<Peek, String> {
         return Ok(Peek::Unfinished(status));
     }
     let raw: Option<Value> = row.try_get("dispatch_payload").map_err(|e| e.to_string())?;
+    let at = |name: &str| -> Result<Option<i64>, String> {
+        let t: Option<chrono::DateTime<chrono::Utc>> =
+            row.try_get(name).map_err(|e| e.to_string())?;
+        Ok(t.map(|t| t.timestamp_micros()))
+    };
+    let times = SendBackTimes {
+        created: at("created_at")?,
+        started: at("started_at")?,
+        ended: at("ended_at")?,
+    };
     // `parent.dispatch_payload if isinstance(parent.dispatch_payload, dict) else {}`
     let payload = match raw {
         Some(Value::Object(m)) => m,
@@ -192,8 +220,19 @@ async fn peek(p: &Principal, job_id: uuid::Uuid) -> Result<Peek, String> {
     .fetch_all(pool)
     .await
     .map_err(|e| e.to_string())?;
-    if !by_job.is_empty() {
-        return Ok(Peek::Python);
+    let kept = |sid: uuid::Uuid, times: SendBackTimes| async move {
+        Ok(
+            if dispute.flags == 0 && send_back::foresee(p, sid, &dispute.comment).await? {
+                Peek::SendBack(sid, times)
+            } else {
+                Peek::Python
+            },
+        )
+    };
+    match by_job.as_slice() {
+        [] => {}
+        [one] => return kept(one.try_get("id").map_err(|e| e.to_string())?, times).await,
+        _ => return Ok(Peek::Python),
     }
     if let Some(sid) = payload.get("session_id").filter(|v| truthy(v)) {
         // `uuid.UUID(str(...))`: only the hyphenated spelling both read alike is judged here
@@ -205,7 +244,7 @@ async fn peek(p: &Principal, job_id: uuid::Uuid) -> Result<Peek, String> {
             return Ok(Peek::Python);
         };
         let (where_, arg) = scope("chat_sessions", p);
-        let kept = sqlx::query(&format!(
+        let found = sqlx::query(&format!(
             "SELECT chat_sessions.id FROM chat_sessions WHERE chat_sessions.id = $2::uuid AND {where_}"
         ))
         .bind(&arg)
@@ -213,8 +252,8 @@ async fn peek(p: &Principal, job_id: uuid::Uuid) -> Result<Peek, String> {
         .fetch_optional(pool)
         .await
         .map_err(|e| e.to_string())?;
-        if kept.is_some() {
-            return Ok(Peek::Python);
+        if found.is_some() {
+            return kept(sid, times).await;
         }
     }
     // `_run_is_opus`: an empty payload is Opus's, else `opus_run.owns`. The port reads a one-key `{"$...": ...}`
@@ -298,13 +337,19 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
         None
     } else {
         match auth::resolve(&parts.headers).await {
-            Credential::Resolved(p) => match peek(&p, job_id).await {
+            Credential::Resolved(p) => match peek(&p, job_id, &dispute).await {
                 Ok(Peek::Python) | Err(_) => return to_python(req_back(parts, bytes)).await,
                 Ok(found) => Some(found),
             },
             _ => None,
         }
     };
+    let again = (
+        parts.method.clone(),
+        parts.uri.clone(),
+        parts.headers.clone(),
+        bytes,
+    );
     let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
@@ -312,13 +357,13 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    match auth::resolve(&headers).await {
-        Credential::Resolved(_) => {}
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => {
             return python_api::server_error("dispute_read", "unexpected credential");
         }
-    }
+    };
     if empty {
         return detail(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -360,6 +405,48 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
                 "engineer_reply": null,
             }),
         ),
+        Peek::SendBack(sid, _) => sent_back(p, job_id, sid, dispute, again).await,
         Peek::Python => python_api::server_error("dispute_read", "a Python outcome after counting"),
+    }
+}
+
+/// The send-back on a kept conversation (send_back.rs), run to its end even when the client goes away (Python's
+/// handler is not cancelled by a disconnect). The run and its conversation are read again first (`peek`); when they or
+/// the reads under the row lock find the send-back is Python's after all, nothing was written: the count made here is
+/// given back and Python answers.
+async fn sent_back(
+    p: Principal,
+    job_id: uuid::Uuid,
+    sid: uuid::Uuid,
+    dispute: Dispute,
+    again: (
+        axum::http::Method,
+        axum::http::Uri,
+        axum::http::HeaderMap,
+        Bytes,
+    ),
+) -> Response {
+    let served = tokio::spawn(async move {
+        // (nothing is written yet: a read that fails now is Python's to answer, the count given back)
+        match peek(&p, job_id, &dispute).await.unwrap_or(Peek::Python) {
+            Peek::SendBack(now, times) if now == sid => {
+                send_back::send_back(&p, job_id, sid, &dispute.comment, dispute.mode, times).await
+            }
+            _ => Ok(None),
+        }
+    });
+    match served.await {
+        Ok(Ok(Some(body))) => python_api::json(StatusCode::ACCEPTED, &body),
+        Ok(Ok(None)) => {
+            let (method, uri, headers, bytes) = again;
+            let mut req = Request::new(axum::body::Body::from(bytes));
+            *req.method_mut() = method;
+            *req.uri_mut() = uri;
+            *req.headers_mut() = headers;
+            crate::rate_limit::refund(crate::rate_limit::plan(&req)).await;
+            to_python(req).await
+        }
+        Ok(Err(e)) => python_api::server_error("dispute_read", e),
+        Err(e) => python_api::server_error("dispute_read", e),
     }
 }

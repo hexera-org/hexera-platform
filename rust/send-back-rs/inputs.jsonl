@@ -1,0 +1,228 @@
+{"fn": "send_back_told", "args": ["make it finer at the fillet", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["make it finer at the fillet", "accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["make it finer at the fillet", "other", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["make it finer at the fillet", "", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["make it finer at the fillet", "Accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["make it finer at the fillet", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["make it finer at the fillet", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["  spaced   words  ", "rebuild", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["  spaced   words  ", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["  spaced   words  ", "other", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["  spaced   words  ", "", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["  spaced   words  ", "Accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["  spaced   words  ", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["  spaced   words  ", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["", "rebuild", ""]}
+{"fn": "send_back_told", "args": ["", "accept", ""]}
+{"fn": "send_back_told", "args": ["", "other", ""]}
+{"fn": "send_back_told", "args": ["", "", ""]}
+{"fn": "send_back_told", "args": ["", "Accept", ""]}
+{"fn": "send_back_told", "args": ["", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": [" ", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": [" ", "accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": [" ", "other", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": [" ", "", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": [" ", "Accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": [" ", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": [" ", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["　\t\n", "rebuild", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["　\t\n", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["　\t\n", "other", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["　\t\n", "", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["　\t\n", "Accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["　\t\n", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["　\t\n", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["\u001c\u001f", "rebuild", ""]}
+{"fn": "send_back_told", "args": ["\u001c\u001f", "accept", ""]}
+{"fn": "send_back_told", "args": ["\u001c\u001f", "other", ""]}
+{"fn": "send_back_told", "args": ["\u001c\u001f", "", ""]}
+{"fn": "send_back_told", "args": ["\u001c\u001f", "Accept", ""]}
+{"fn": "send_back_told", "args": ["\u001c\u001f", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["\u001c\u001f", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["\u001cfiner\u001f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001cfiner\u001f", "accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001cfiner\u001f", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["\u001cfiner\u001f", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["é ✓ Wärmetauscher", "rebuild", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["é ✓ Wärmetauscher", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["é ✓ Wärmetauscher", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["é ✓ Wärmetauscher", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "rebuild", ""]}
+{"fn": "send_back_told", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "accept", ""]}
+{"fn": "send_back_told", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["line one\nline two\n", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["line one\nline two\n", "accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["line one\nline two\n", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["line one\nline two\n", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["next", "rebuild", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["next", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["next", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["next", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": [" finer ", "rebuild", ""]}
+{"fn": "send_back_told", "args": [" finer ", "accept", ""]}
+{"fn": "send_back_told", "args": [" finer ", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": [" finer ", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["​ finer ​", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["​ finer ​", "accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["​ finer ​", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["​ finer ​", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["😀 a smile", "rebuild", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["😀 a smile", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["😀 a smile", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["😀 a smile", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["good enough for a modal check", "rebuild", ""]}
+{"fn": "send_back_told", "args": ["good enough for a modal check", "accept", ""]}
+{"fn": "send_back_told", "args": ["good enough for a modal check", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["good enough for a modal check", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["  sep  ", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["  sep  ", "accept", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["  sep  ", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["  sep  ", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["it's \"quoted\" \\ back", "rebuild", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["it's \"quoted\" \\ back", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"]}
+{"fn": "send_back_told", "args": ["it's \"quoted\" \\ back", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["it's \"quoted\" \\ back", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "send_back_told", "args": ["\u000b\f tabs \r", "rebuild", ""]}
+{"fn": "send_back_told", "args": ["\u000b\f tabs \r", "accept", ""]}
+{"fn": "send_back_told", "args": ["\u000b\f tabs \r", "rebuild", "0d15e000-0000-4000-8000-000000000001", true]}
+{"fn": "send_back_told", "args": ["\u000b\f tabs \r", "accept", "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b"], "kwargs": {"pressed": true}}
+{"fn": "last_run_minutes", "args": [1772704800000000, 1772704860000000, 1772706000000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772706000000000]}
+{"fn": "last_run_minutes", "args": [null, 1772704800000000, 1772705624000000]}
+{"fn": "last_run_minutes", "args": [null, null, 1772704800000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, 1772704800000000, null]}
+{"fn": "last_run_minutes", "args": [null, null, null]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772704800000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772704799999999]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772704800000001]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772704830000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772704829999999]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772704890000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772704950000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772706570000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772706630000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1772712000000000]}
+{"fn": "last_run_minutes", "args": [0, null, 0]}
+{"fn": "last_run_minutes", "args": [0, 0, 1]}
+{"fn": "last_run_minutes", "args": [-1, null, 0]}
+{"fn": "last_run_minutes", "args": [-62135596800000000, null, 253402300799999999]}
+{"fn": "last_run_minutes", "args": [-62135596800000000, null, -62135596799999999]}
+{"fn": "last_run_minutes", "args": [253402300799999998, null, 253402300799999999]}
+{"fn": "last_run_minutes", "args": [-62135596800000001, null, 1772704800000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 253402300800000000]}
+{"fn": "last_run_minutes", "args": [null, -62135596800000001, 1772704800000000]}
+{"fn": "last_run_minutes", "args": [null, 1772704800000000, 253402300800000000]}
+{"fn": "last_run_minutes", "args": [253402300800000000, -62135596800000001, null]}
+{"fn": "last_run_minutes", "args": [0, null, 9007199254740993]}
+{"fn": "last_run_minutes", "args": [0, null, 9007199254740995]}
+{"fn": "last_run_minutes", "args": [0, null, 36028797018963975]}
+{"fn": "last_run_minutes", "args": [-36028797018963968, null, 36028797018976313]}
+{"fn": "last_run_minutes", "args": [-62135596800000000, null, -44121198289518017]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1773309600000001]}
+{"fn": "last_run_minutes", "args": [1772704800000000, null, 1804240800000000]}
+{"fn": "last_run_minutes", "args": [1772704800000000, 1772704800000005, 1772704889999998]}
+{"fn": "last_run_minutes", "args": [4611686018427387904, null, 4611686018427387905]}
+{"fn": "last_run_minutes", "args": [-9223372036854775808, null, 0]}
+{"fn": "last_run_minutes", "args": [0, null, 9223372036854775807]}
+{"fn": "send_back_told", "args": ["\u00a0x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u00a0", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u00a0\u00a0finer here\u00a0", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u00a0", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\ufeffx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\ufeff", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\ufeff\ufefffiner here\ufeff", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\ufeff", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2028x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u2028", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2028\u2028finer here\u2028", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2028", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2029x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u2029", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2029\u2029finer here\u2029", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2029", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\r\n\tx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\r\n\t", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\r\n\t\r\n\tfiner here\r\n\t", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\r\n\t", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u000bx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u000b", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u000b\u000bfiner here\u000b", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u000b", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\fx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\f\ffiner here\f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001cx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u001c", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001c\u001cfiner here\u001c", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001c", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001dx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u001d", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001d\u001dfiner here\u001d", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001d", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001ex", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u001e", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001e\u001efiner here\u001e", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001e", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001fx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u001f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001f\u001ffiner here\u001f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u001f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u0085x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u0085", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u0085\u0085finer here\u0085", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u0085", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u1680x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u1680", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u1680\u1680finer here\u1680", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u1680", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u180ex", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u180e", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u180e\u180efiner here\u180e", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u180e", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2000x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u2000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2000\u2000finer here\u2000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2007x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u2007", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2007\u2007finer here\u2007", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2007", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u200ax", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u200a", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u200a\u200afiner here\u200a", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u200a", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u200bx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u200b", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u200b\u200bfiner here\u200b", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u200b", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u202fx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u202f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u202f\u202ffiner here\u202f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u202f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u205fx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u205f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u205f\u205ffiner here\u205f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u205f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u3000x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u3000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u3000\u3000finer here\u3000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u3000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u0000x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u0000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u0000\u0000finer here\u0000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u0000", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u007fx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u007f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u007f\u007ffiner here\u007f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u007f", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u00adx", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u00ad", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u00ad\u00adfiner here\u00ad", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u00ad", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2060x", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["x\u2060", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2060\u2060finer here\u2060", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}
+{"fn": "send_back_told", "args": ["\u2060", "rebuild", "0d15e000-0000-4000-8000-000000000001"]}

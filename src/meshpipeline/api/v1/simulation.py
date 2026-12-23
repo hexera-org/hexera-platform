@@ -25,6 +25,7 @@ from meshpipeline.api.schemas.job import (
     JobStatus_,
 )
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
+from meshpipeline.api.v1.send_back import _run_start, _send_back_words  # (moved there, text unchanged)
 from meshpipeline.application import spend_gate
 from meshpipeline.application.job_service import JobService
 from meshpipeline.contracts import engineering_text
@@ -823,12 +824,6 @@ async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id
     return parent
 
 
-def _run_start(parent):
-    """VER-mark14: when the delivered run began as the person saw it - sent (created), not when a worker picked it up -
-    so "the last one took N min" is the time they waited (a run of 13 min 44 s was said as 10 min)."""
-    return getattr(parent, "created_at", None) or getattr(parent, "started_at", None)
-
-
 def _change_facts(flags: list[dict], comment: str, *, session_id: str, payload: dict, started, ended,
                   review: bool = False, engine: str = ""):
     """VER-10: the marks tied to the upload's own faces, and what will be said about it (application/change_request):
@@ -1156,47 +1151,6 @@ def _tied_marks(session_id: str, flags: list[dict]):
         return [], False
     fm, scale = face_pick.current(session_id) if session_id else (None, 1.0)
     return CR.resolve_marks(fm, flags, scale=scale, span_factor=polcfg.VIEWER_FLAG_SPAN_FACTOR), fm is None
-
-
-def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_job: str, marks_lost: bool,
-                     pressed: bool = False) -> tuple[str, str]:
-    """What Opus reads for a send-back, as (the person's words as typed, the facts told with them). THE WORDS ARE ONLY
-    WHAT THEY TYPED (lead decision 1, wave 13): the comment alone - "" when nothing was typed, or when a card's press
-    sent it (the card's held text is not words of theirs). Everything code writes - where it was sent from, "(no words,
-    only the marks)", a line per mark (the faces it ties and what they put on it: its own words, its button, a size
-    typed beside it, as sent) - is the turn's fact slot (engineer_chat.ask `told`), never the user's words. Facts only:
-    nothing here reads what they mean - that is Opus's to read."""
-    from meshpipeline.cad.face_map import plain_label
-
-    n = len(flags)
-    if mode == "accept":
-        head = (f"[Sent on the delivered mesh (run {of_job}) from its box \"Is this mesh good enough for your study?\" "
-                "(shown when the mesh was held back): they say why it is good enough for them. Their words:]")
-    else:
-        head = (f"[Sent back on the delivered mesh (run {of_job})"
-                + (f", with {n} mark{'' if n == 1 else 's'} on it" if n else "") + ". Their words:]")
-    if pressed:
-        head = ("[They pressed Proceed on a change card put up for this part before you had it; it starts nothing "
-                "by itself. What the card held follows.]\n" + head)
-    typed = "" if pressed else str(comment or "").strip()
-    if not typed:
-        # (a press's held text, or no words: told as what was sent, never as typed)
-        lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
-    else:
-        lines = [head.replace(" Their words:]", " Their words are this turn's message; the marks follow.]")]
-    for i, f in enumerate(flags, 1):
-        m = marks[i - 1] if i - 1 < len(marks) else None
-        if m is not None and m.tied:
-            where = "on " + ", ".join(plain_label(str(x.get("label") or x.get("id"))) for x in m.faces[:4])
-        elif marks_lost:
-            where = "not tied to a face (the upload's face list is no longer kept)"
-        else:
-            where = "on no face of the part (off it, or on a cut through it)"
-        put = [f'their words there: "{" ".join(str(f.get("note")).split())}"'] if f.get("note") else []
-        put += [f"button: {f['ask']}"] if f.get("ask") else []
-        put += [f"size typed: {f['size_mm']:g} mm"] if f.get("size_mm") else []
-        lines.append(f"Mark {i} {where}" + (f"; {'; '.join(put)}" if put else ""))
-    return typed, "\n".join(lines)
 
 
 def _run_is_opus(payload) -> bool:

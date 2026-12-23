@@ -4,11 +4,12 @@ The Python app serves 125 routes (enumerated through FastAPI's effective routers
 does). On 2026-12-23, 120 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
 each unit's row says). The 5 left are the settings-dependent pages; two wired routes still hand most of their work to Python:
 
-- `POST /api/v1/simulation/{job_id}/dispute`: the outcomes that change nothing are in Rust (units/dispute_read.rs: the
-  422s, 404, the 409s for a cancelled or unfinished run, CHAT_GONE's 202 on an Opus run whose conversation is gone).
-  Python keeps a run whose conversation is kept (the send-back appends the turn and asks Opus via
-  `chat._engineer_reply`) and the kept routes (face map, card put up, `change_reply.written`'s model call, the 409s
-  after `_to_opus`). The child job, operation key and enqueue are reached only from the card's Proceed;
+- `POST /api/v1/simulation/{job_id}/dispute`: in Rust are the outcomes that change nothing (units/dispute_read.rs) and the
+  send-back with words and no marks on a kept conversation whose part Opus owns (units/send_back.rs; check_dispute.sh).
+  Python keeps marks (the face map), parts Opus does not own (the kept routes: face map, card put up,
+  `change_reply.written`'s model call, the 409s after `_to_opus`), a colleague's session, and a card whose reading writes
+  first (plan record settled, part check drawn again). The child job, operation key and enqueue are reached only from the
+  card's Proceed;
 - `POST /api/v1/chat/message`: the outcomes that change nothing, and a typed message (with or without a context) on Opus's
   part at the plan step with no run, are in Rust (units/chat_message.rs, units/opus_turn.rs; check_opus_message.sh). Python
   keeps faces and attachments; Opus's part before the plan step is in Rust when its bookkeeping writes nothing (units/opus_early.rs, check-hold-rs);
@@ -128,8 +129,8 @@ cad 143k) stays Python by ADR-001.
   LEAD.reopened; the engine chain it calls is ported in press_study.rs: start_round, pump, add_round), a region swarm's first
   round, a study whose read reaps it, the change start (on Opus's part it is Opus's turn through engineer_chat.ask; on a kept
   route the whole press is Python's), a plan whose part is not Opus's once armed, and a launcher other than Celery.
-- `POST /api/v1/simulation/{job_id}/dispute` (its outcomes that change nothing are in Rust; the send-back and the kept
-  routes' card and reply wait on the engineer chat and the model layer), `POST /api/v1/simulation/{job_id}/review/decision` (its redirect
+- `POST /api/v1/simulation/{job_id}/dispute` (the outcomes that change nothing and the send-back with words on Opus's part
+  are in Rust; marks, the kept routes' card and reply wait on the face map and the model layer), `POST /api/v1/simulation/{job_id}/review/decision` (its redirect
   asks the model interpreter; with review off, its 409 is in Rust, as is `/review/run`'s).
 
 ## Left for the lift itself

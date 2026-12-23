@@ -11,20 +11,43 @@
 #   str.isspace, said), both modes, bodies past the 1 MiB the front door reads, and bodies pydantic refuses or converts, other content types, credentials. The
 #   same request is asked of the Python API alone and of the Rust front door, the run put back between the two:
 #   status and body must be the same bytes, and so must what each side leaves (the run's row, the conversations'
-#   columns, the count of runs, the Celery queues). A run whose conversation is kept goes to Python on both sides,
-#   where the send-back asks Opus or the kept route's reply writes the card; for those only the status is compared
-#   (counted apart). The tally says how many Rust answered itself.
+#   columns, the count of runs, the Celery queues). A run whose conversation is kept and that Rust leaves to Python goes
+#   to Python on both sides, where the send-back asks Opus or the kept route's reply writes the card; for those only
+#   the status is compared (counted apart). The tally says how many Rust answered itself.
+# A share of the rounds (SENDBACK, default 0.5) is the send-back on a kept conversation (send_change -> _to_opus ->
+# chat._engineer_reply -> engineer_chat.ask): the run finished (or not), its conversation found by the run or by the
+# payload's session id, written as an Opus part after its run or as a kept route's (purpose, dimensionality, messages,
+# the plan's approval dispatched or moved on, named faces, the upload; now and then held by a colleague of the same
+# organisation), its store as Opus left it (the plan's record, the stage's confirmation, the card in front, the latest
+# pointer with its slot in each state, the plan kept, the question the last turn ended on and its answer, now and then a
+# record cut off or one only Python's json.loads reads) and the run's times; the body words (and now and then marks, a
+# NUL, blank words) in either mode. Compared, Opus's key (uuid4) and the times written blanked: status and body; the
+# conversation's messages and whether its row was written; every object under the session's store prefix; the Celery
+# talk messages queued (the envelope as kombu writes it, random ids blanked, the body decoded); the conversation's
+# line of turns (talk_order); and what was pushed on the part's channel. Every model provider is
+# rust/tools/fake_models.py (a 500 for anything), so no request leaves the machine.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
-set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
-PY_PORT="${PY_PORT:-18300}" RS_PORT="${RS_PORT:-18400}"
-export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/dispute-fallbacks.log" ROOT CHECK_TMP="$LOGS" PY_PORT RS_PORT
+PY_PORT="${PY_PORT:-18300}" RS_PORT="${RS_PORT:-18400}" FAKE="${MODELS_FAKE_PORT:-18354}"
+DP_ENV="$(mktemp -p "$LOGS" dispute-env.XXXX)"
+# a made-up key, every provider and the web search at the fake one; one short attempt, so a turn left to Python ends soon
+{ grep -v '^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|WEB_SEARCH\)_BASE_URL=\|^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|TAVILY\)_API_KEY=\|^MESH_API_KEY=\|^INTAKE_\|^CHAT_\|^CIRCUIT_\|^LANGFUSE_' "$ENV_FILE"
+  for p in OPENAI ANTHROPIC DEEPINFRA; do
+    case $p in ANTHROPIC) echo "ANTHROPIC_BASE_URL=http://127.0.0.1:$FAKE/anthropic";;
+      *) echo "${p}_BASE_URL=http://127.0.0.1:$FAKE/$(echo $p | tr A-Z a-z)/v1";; esac
+    echo "${p}_API_KEY=test-key"
+  done
+  echo "WEB_SEARCH_BASE_URL=http://127.0.0.1:$FAKE/search"; echo 'TAVILY_API_KEY='
+  echo 'INTAKE_MAX_ATTEMPTS=1'; echo 'INTAKE_TIMEOUT=1.0'; echo 'CIRCUIT_FAILURE_THRESHOLD=100000'; } > "$DP_ENV"
+trap 'rm -f "$DP_ENV"' EXIT
+set -a; . "$DP_ENV"; . "$ROOT/rust/tools/record.env"; set +a
+export HEXERA_RECORD_ENV="$DP_ENV" FALLBACKS="$LOGS/dispute-fallbacks.log" ROOT CHECK_TMP="$LOGS" PY_PORT RS_PORT
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in $PY_PORT $RS_PORT; do
+for port in $PY_PORT $RS_PORT $FAKE; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -32,17 +55,22 @@ done
 "$ROOT/rust/tools/db_reset.sh"
 rm -f "$FALLBACKS"
 cd "$ROOT"
+FK= PY= RS=
+# every server started here is stopped on the way out, and the database and the store go back to the seed: what this
+# check wrote must not reach the next check
+trap 'kill $FK $PY $RS 2>/dev/null || true; rm -f "$DP_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+"$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/dp-fake.log" 2>&1 & FK=$!
 "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/dp-python.log" 2>&1 & PY=$!
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" "$ROOT/rust/app/target/debug/run_api" >"$LOGS/dp-rust.log" 2>&1 & RS=$!
-# the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
+for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE") 2>/dev/null && break; sleep 0.1; done
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
-import asyncio, json, os, random, re, sys, urllib.error, urllib.request, uuid
+import asyncio, base64, datetime, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import asyncpg
 import redis
+from minio import Minio
 
 ROOT = os.environ["ROOT"]
 ORG_A, ORG_B = "0a000000-0000-4000-8000-000000000001", "0b000000-0000-4000-8000-000000000001"
@@ -151,6 +179,219 @@ def a_body():
     ])
 
 
+# ------------------------------------------------------------------------------------------------ the send-back
+E = os.environ
+store = Minio(E.get("MINIO_ENDPOINT", "localhost:9000"), access_key=E.get("MINIO_ACCESS_KEY", "minioadmin"),
+              secret_key=E.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=E.get("MINIO_REGION", "us-east-1"))
+BUCKET = E.get("MINIO_BUCKET", "mesh-artifacts")
+PREFIX = E.get("REDIS_KEY_PREFIX", "")
+SOURCES = ["0a90e000-0000-4000-8000-000000000001", "0a90e000-0000-4000-8000-000000000002",
+           "0a90e000-0000-4000-8000-000000000003"]
+SAID = ["Mesh this bracket for a static load, 2 mm near the holes", "make it finer near the fillet", "yes", "go ahead",
+        "Wärmetauscher bitte feiner vernetzen ✓", "  spaced   words  ", "line one\nline two", "\U0001f600 a smile",
+        "GEOMETRY CHECK (confirmed by the user): the part is a solid", "the flow goes through the elbow"]
+REPLIES = ["Here is the plan: 2 mm tets on the whole part.", "The mesh is ready.", "The plan is on the card above the chat."]
+WORDS = ["make it finer at the fillet", "the holes look too coarse", "good enough for a modal check", "  spaced   out  ",
+         "Wärme ✓ bitte feiner", "it's \"quoted\" \\ back", "line one\nline two", "\U0001f600 smile", "x" * 1500,
+         ("long words " * 120).strip(), "\u3000finer\u3000", "\x1cfiner\x1f", "a\u0000b", " ", "", "use cfMesh there",
+         "Which face is fixed? the base"]
+RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under load"},
+           {"analysis": "external_cfd", "flow": "external", "said": "air over it"},
+           {"analysis": "internal_cfd", "flow": "internal", "said": "water through it"}, {"flow": "external"}]
+
+
+def sb_messages():
+    out = []
+    for _ in range(r.choice([0, 1, 2, 3, 5])):
+        if r.random() < 0.55:
+            out.append({"role": "user", "content": r.choice(SAID)})
+        else:
+            m = {"role": "assistant", "content": r.choice(REPLIES)}
+            if r.random() < 0.5:
+                m.update({"reply_key": f"{r.getrandbits(128):032x}", "by": "mesh_engineer"})
+            out.append(m)
+    return r.choice([out] * 30 + [None, {"role": "user"}, "words", {}, "", 0, False])
+
+
+def sb_row(job):
+    """The conversation's columns: mostly Opus's part after its run, now and then a kept route's."""
+    approval = r.choice([{"status": "dispatched", "payload": {"mesh_engine": "gmsh"}, "job_id": job}] * 5 + [
+        {"status": "awaiting_confirmation", "payload": {"mesh_engine": "gmsh", "purpose": "structural"}, "expires_at": 4e9},
+        {"status": "awaiting_confirmation", "payload": {"mesh_engine": "gmsh"}, "part_reopened": True},
+        {"status": "approved", "payload": {"mesh_engine": "gmsh"}}, {"status": "invalidated", "payload": {"x": 1}}, None])
+    return {"purpose": r.choice(["structural"] * 5 + ["external_cfd", "internal_cfd", None, "shell"]),
+            "dimensionality": r.choice(["3D"] * 8 + ["2D", None]), "input_kind": r.choice([None, "solid", "body-surface"]),
+            "messages": sb_messages(), "intake_gate": {"approval": approval} if approval else r.choice([None, {}]),
+            "intake_patches": r.choice([None, [], [{"name": "Bolt holes", "type": "fixed"}, {"name": "Top", "role": "load"}],
+                                        [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]),
+            "geometry_source_id": r.choice(SOURCES * 6 + [None]),
+            "owner_id": r.choice(["recorder-user"] * 12 + ["colleague@example.com"]),
+            "job_id": job}
+
+
+def sb_store():
+    """{name under sessions/{sid}/: bytes}: what Opus left for the part."""
+    now = time.time()
+    objs = {}
+
+    def put(name, value, sometimes=1.0):
+        if r.random() > sometimes:
+            return
+        pick = r.random()
+        if pick < 0.03:
+            objs[name] = json.dumps(value).encode()[:-2]
+        elif pick < 0.05 and isinstance(value, dict):  # a record only Python's json.loads reads
+            objs[name] = json.dumps({**value, "\ud800k": 1}).encode()
+        else:
+            objs[name] = json.dumps(value).encode()
+
+    rec = r.choice(RECORDS[2:4] * 6 + RECORDS)
+    if rec is not None:
+        put("geometry_check/opus_stage.json", rec)
+        flow = rec.get("flow") or ""
+        if flow and r.random() < 0.7:  # the part check drawn for the record kept (else drawn again)
+            put("geometry_check/scout.json", {"status": "done", "facts": {}, "opus_stage": rec,
+                                              "proposal": {"flow": flow, "part": "the pipe", "size_mm": [120, 40, 40],
+                                                           "scale_to_m": 0.001}})
+    put("geometry_check/confirmed.json", {"fea_mesh_as": r.choice(["solid"] * 4 + ["shell", None])}, 0.4)
+    last = f"{r.getrandbits(128):032x}"
+    status = r.choice(["done", "done", "failed", "stopped", "queued", "thinking"])
+    if r.random() < 0.7:
+        put("engineer/owed.json", {"key": last, "since": now - r.choice([2, 40, 900, 9000]),
+                                   "asked": [f"{r.getrandbits(128):032x}" for _ in range(r.choice([0, 2, 70]))] + [last]})
+        put(f"engineer/reply/{last}.json", {"key": last, "status": status, "since": now - 50,
+                                            **({"reply": "Here is the plan.", "plan": "2 mm tets", "card": True,
+                                                "ended": now - 10} if status == "done" else {})}, 0.85)
+        put("engineer/plan.json", {"key": last, "plan": "2 mm tets", "card": True, "proceed": True, "at": now - 9}, 0.6)
+        put(f"engineer/extras/turn-{last}.json", {"asked": {"q": "Which face is fixed?"} if r.random() < 0.7 else None,
+                                                  "steps": ["Read the part"]}, 0.6)
+        put(f"engineer/extras/answer-{last}.json", {"answer": "the base"}, 0.2)
+    if r.random() < 0.6:
+        put("engineer/front_card.json", {"id": "c_3f9a1b2c4d5e", "kind": r.choice(["plan", "plan", "change"]),
+                                         "revision": 2, "state": r.choice(["waiting", "approved", "withdrawn", "done"]),
+                                         "title": "Plan: 2 mm tets", "rows": [["Size", "2 mm"]], "at": now - 30})
+    return objs
+
+
+def sb_times():
+    t = datetime.datetime(2026, 3, 5, 10, 0, tzinfo=datetime.timezone.utc)
+    created = t + datetime.timedelta(microseconds=r.choice([0, 1, 999_999]))
+    started = r.choice([None, t + datetime.timedelta(seconds=55)])
+    ended = r.choice([None] + [t + datetime.timedelta(seconds=s, microseconds=u) for s in (0, 29, 30, 90, 150, 824, 1200, 7200,
+                                                                                         -60) for u in (0, 1)])
+    return created, started, ended
+
+
+def sb_body():
+    b = {}
+    if r.random() < 0.12:
+        b["flags"] = [{"x": 1.5, "y": 0, "z": 2, **({"note": "finer here"} if r.random() < 0.5 else {})}
+                      for _ in range(r.choice([1, 2]))]
+    elif r.random() < 0.3:
+        b["flags"] = []
+    b["comment"] = r.choice(WORDS)
+    if r.random() < 0.7:
+        b["mode"] = r.choice(["rebuild", "accept", "accept", "other"])
+    if b.get("mode") == "accept" and b.get("flags"):
+        b["mode"] = "rebuild"
+    return json.dumps(b, ensure_ascii=r.random() < 0.5).encode()
+
+
+def sb_case(job):
+    link = r.choice(["job"] * 4 + ["payload"])
+    payload = dict(r.choice(KINDS)) if r.random() < 0.6 else {}
+    payload.pop("session_id", None)
+    if link == "payload":
+        payload["session_id"] = SID
+    sid = LINKED[0] if link == "job" else SID
+    return {"job": job, "status": r.choice(["succeeded"] * 7 + ["failed"] * 2 + ["cancelled"]), "org": ORG_A,
+            "payload": payload if payload or r.random() < 0.5 else None, "linked": 1 if link == "job" else 0,
+            "named": ORG_A if link == "payload" else None, "sb": {"sid": sid, "row": sb_row(job), "objs": sb_store(),
+                                                                   "times": sb_times()}}
+
+
+KEY = re.compile(r"[0-9a-f]{32}")
+
+
+def blank(text, keys):
+    """The turn's keys (the ones each side made) as <key>, its times as <t>."""
+    for k in keys:
+        text = text.replace(k, "<key>")
+    return re.sub(r'("(?:since|at|ended|began)": ?)[0-9.e+-]+', r"\1<t>", text)
+
+
+def objects(sid):
+    out = {}
+    for o in store.list_objects(BUCKET, prefix=f"sessions/{sid}/", recursive=True):
+        out[o.object_name] = store.get_object(BUCKET, o.object_name).read()
+    return out
+
+
+def talks():
+    out = []
+    for raw in Q.lrange(f"{PREFIX}engineer_talk", 0, -1):
+        text = raw.decode()
+        m = json.loads(text)
+        body = base64.b64decode(m["body"]).decode()
+        text = text.replace(m["body"], "<body>")
+        for f in (m["headers"].get("origin"), m["properties"].get("reply_to"), m["properties"].get("delivery_tag")):
+            if f:
+                text = text.replace(f, "<random>")
+        out.append((text, body))
+    return out
+
+
+async def sb_apply(db, case):
+    """The conversation's columns, its store and the run's times as the case has them; the stamp its row now carries."""
+    sb = case["sb"]
+    sid, row = sb["sid"], sb["row"]
+    j = lambda v: None if v is None else json.dumps(v)
+    created, started, ended = sb["times"]
+    await db.execute("UPDATE simulation_jobs SET created_at = $2, started_at = $3, ended_at = $4 WHERE id = $1",
+                     uuid.UUID(case["job"]), created, started, ended)
+    await db.execute(
+        "UPDATE chat_sessions SET owner_id = $2, purpose = $3, dimensionality = $4, input_kind = $5, messages = $6::jsonb, "
+        "intake_gate = $7::jsonb, intake_patches = $8::jsonb, geometry_source_id = $9 WHERE id = $1", uuid.UUID(sid),
+        row["owner_id"], row["purpose"], row["dimensionality"], row["input_kind"],
+        json.dumps(row["messages"] if row["messages"] is not None else []), j(row["intake_gate"]), j(row["intake_patches"]),
+        uuid.UUID(row["geometry_source_id"]) if row["geometry_source_id"] else None)
+    for name in objects(sid):
+        store.remove_object(BUCKET, name)
+    for name, raw in sb["objs"].items():
+        store.put_object(BUCKET, f"sessions/{sid}/{name}", io.BytesIO(raw), len(raw))
+    Q.delete(f"{PREFIX}engineer_talk", f"{PREFIX}chat:turns:{sid}")
+    return await db.fetchval("SELECT updated_at FROM chat_sessions WHERE id = $1", uuid.UUID(sid))
+
+
+async def sb_left(db, sid, keys, stamped):
+    row = await db.fetchrow("SELECT messages::text AS m, updated_at <> $2 AS touched FROM chat_sessions WHERE id = $1",
+                            uuid.UUID(sid), stamped)
+    objs = {blank(k, keys): blank(v.decode("utf-8", "replace"), keys) for k, v in objects(sid).items()}
+    line = [blank(x.decode(), keys) for x in Q.lrange(f"{PREFIX}chat:turns:{sid}", 0, -1)]
+    return (blank(row["m"], keys), row["touched"]), objs, line, [(blank(t, keys), blank(b, keys)) for t, b in talks()]
+
+
+def keys_made(sid, before):
+    """The turn keys this ask made: those in the store now that were not seeded."""
+    names = " ".join(objects(sid)) + " " + " ".join(x.decode() for x in Q.lrange(f"{PREFIX}chat:turns:{sid}", 0, -1))
+    return sorted(set(KEY.findall(names)) - before, key=lambda k: names.index(k))
+
+
+def ask_live(port, job, body, sid):
+    """The send-back asked, with what was pushed on the part's channel meanwhile."""
+    sub = Q.pubsub()
+    sub.subscribe(f"chat:{sid}:live")
+    sub.get_message(timeout=1.0)
+    answer = ask(port, job, body, "application/json", "recorder-user")
+    pushed, deadline = [], time.time() + 0.4
+    while time.time() < deadline:
+        m = sub.get_message(timeout=0.1)
+        if m and m.get("type") == "message":
+            pushed.append(m["data"].decode())
+    sub.close()
+    return answer, pushed
+
+
 def ask(port, job, body, ctype, user):
     headers = {"Content-Type": ctype} if ctype else {}
     if user:
@@ -217,6 +458,61 @@ async def left(db):
     return jobs, sessions
 
 
+async def sendback_round(db, rnd, e, lines, tally, rust):
+    """One send-back round: (asked, differ, Python twice)."""
+    job = r.choice(JOBS)
+    case = sb_case(job)
+    sid = case["sb"]["sid"]
+    body = sb_body()
+    seeded = set(KEY.findall(" ".join(case["sb"]["objs"]) + " " + " ".join(
+        v.decode("utf-8", "replace") for v in case["sb"]["objs"].values())))
+    got = []
+    for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
+        await apply(db, case)
+        stamped = await sb_apply(db, case)
+        had = len(lines())
+        (status, ctype, raw), pushed = await asyncio.to_thread(ask_live, port, job, body, sid)
+        keys = keys_made(sid, seeded)
+        got.append(((status, ctype, blank(raw.decode("utf-8", "replace"), keys)), pushed,
+                    await sb_left(db, sid, keys, stamped), await left(db), len(lines()) == had))
+    (pa, pp, pl, pj, _), (ra, rp, rl, rj, by_rust) = got
+    k = f"send-back: Rust answered {ra[0]}" if by_rust else f"send-back: Python answered {pa[0]}"
+    rust[k] = rust.get(k, 0) + 1
+    if not by_rust:
+        if pa[0] == 202:
+            # why Python answered: the kept route's kind, marks, a colleague's conversation, messages no list, or else
+            row, sent = case["sb"]["row"], json.loads(body)
+            why = (f"kind {json.loads(pa[2]).get('kind')}" + (", marks" if sent.get("flags") else "")
+                   + (", a colleague's" if row["owner_id"] != "recorder-user" else "")
+                   + (", messages no list" if not isinstance(row["messages"], (list, type(None))) else ""))
+            tally["send-back left to Python: " + why] = tally.get("send-back left to Python: " + why, 0) + 1
+        if pa[0] != ra[0]:
+            print("DIFF status (send-back)", rnd, job, case["status"], body[:200], "\n  python", pa[:2], pa[2][:300],
+                  "\n  rust  ", ra[:2], ra[2][:300])
+            return 1, 1
+        return 0, 1
+    if pa[0] == 202:
+        out = json.loads(pa[2])
+        for name, on in (("queued", out.get("engineer_reply")), ("not queued", out.get("kind") == "engineer" and
+                         not out.get("engineer_reply")), ("card", out.get("card")), ("minutes", out.get("last_run_minutes")),
+                         ("pushed", pp), ("answer kept", any("answer-" in n for n in pl[1]) and pl[3]),
+                         ("behind", any('"behind": true' in v for v in pl[1].values())), ("accept",
+                         b'"mode": "accept"' in body), ("first words", any(b.count("\\n") and '"text"' in b for _, b in pl[3])),
+                         ("by payload", case["named"])):
+            if on:
+                tally["send-back " + name] = tally.get("send-back " + name, 0) + 1
+    # (the sessions' columns in `left` carry each side's own times: the send-back's row is compared by sb_left)
+    pj, rj = pj[0], rj[0]
+    if (pa, pp, pl, pj) != (ra, rp, rl, rj):
+        print("DIFF (send-back)", rnd, job, case["status"], case["sb"]["row"], body[:200])
+        for what, x, y in (("answer", pa, ra), ("pushed", pp, rp), ("row", pl[0], rl[0]), ("store", pl[1], rl[1]),
+                           ("line", pl[2], rl[2]), ("talks", pl[3], rl[3]), ("jobs", pj, rj)):
+            if x != y:
+                print(f"  {what}:\n    python {x}\n    rust   {y}")
+        return 1, 0
+    return 0, 0
+
+
 async def main():
     e = os.environ
     db = await asyncpg.connect(host=e.get("POSTGRES_HOST", "localhost"), port=int(e.get("POSTGRES_PORT", "5432")),
@@ -226,6 +522,10 @@ async def main():
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/dispute" in l]
     bad, asked, wrote, statuses, rust, tally = 0, 0, 0, {}, {}, {}
     for rnd in range(int(e.get("ROUNDS", "400"))):
+        if r.random() < float(e.get("SENDBACK", "0.5")):
+            differs, twice = await sendback_round(db, rnd, e, lines, tally, rust)
+            asked, bad, wrote = asked + 1, bad + differs, wrote + twice
+            continue
         job = r.choice(JOBS * 5 + [MISSING, "0b10b000-0000-4000-8000-000000000001", JOBS[0].upper(), "not-a-uuid"])
         case = a_case(job.lower() if job != "not-a-uuid" else job)
         body, ctype, what = a_body()
@@ -261,6 +561,7 @@ async def main():
             continue
         if by_rust and (case["linked"] and case["job"] in JOBS and case["status"] in ("succeeded", "failed")
                         and pa[0] == 202):
+            # (these rounds' conversations hold no part Opus owns: the send-back on one is Python's)
             bad += 1
             print("RUST ANSWERED A KEPT CONVERSATION", rnd, case)
         # (Opus's answer key is a fresh uuid4 on each side: Python asked Opus twice)

@@ -16,6 +16,8 @@ mod chat_message;
 mod opus_early;
 #[path = "opus_turn.rs"]
 mod opus_turn;
+#[path = "send_back.rs"]
+pub(super) mod send_back;
 
 pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
     if route != "POST /api/v1/chat/message" || auth::needs_python(req.headers()) {

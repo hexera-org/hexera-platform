@@ -28,7 +28,7 @@ use crate::validation::py_json;
 type R<T> = Result<T, String>;
 
 /// `artifact_keys.engineer_chat_key`.
-fn key(sid: &str, name: &str) -> String {
+pub(super) fn key(sid: &str, name: &str) -> String {
     format!("sessions/{sid}/engineer/{name}")
 }
 
@@ -79,7 +79,7 @@ async fn write(sid: &str, name: &str, row: &Value) -> R<()> {
 
 /// `str(v)` of a stored key; None for one holding half of a surrogate pair (no object key can hold it: its read is
 /// None in Python).
-fn key_text(k: &Value) -> R<Option<String>> {
+pub(super) fn key_text(k: &Value) -> R<Option<String>> {
     let half = k.as_object().is_some_and(|m| {
         m.len() == 1 && (m.contains_key("$utf16") || m.contains_key("$codepoints"))
     });
@@ -130,7 +130,7 @@ async fn latest(sid: &str, pointer: Value) -> R<Value> {
 
 /// `engineer_chat.owed`: the conversation's latest view, None before any message to Opus or when the pointer cannot
 /// be read; Err where `_latest` raises (outside owed's `try`).
-async fn owed(sid: &str) -> R<Value> {
+pub(super) async fn owed(sid: &str) -> R<Value> {
     let Some(pointer) = read(sid, "owed.json", true).await? else {
         return Ok(Value::Null);
     };
@@ -138,7 +138,7 @@ async fn owed(sid: &str) -> R<Value> {
 }
 
 /// `engineer_chat.card_state`: where Opus's first plan stands. Err where `card_state_of` raises (outside its `try`).
-async fn card_state(sid: &str) -> R<String> {
+pub(super) async fn card_state(sid: &str) -> R<String> {
     let row = match stored(&key(sid, "owed.json")).await? {
         Stored::Missing => return Ok("not_asked".into()),
         Stored::Failed => return Ok("unknown".into()),
@@ -152,7 +152,7 @@ async fn card_state(sid: &str) -> R<String> {
 }
 
 /// `api/v1/chat._no_card_yet` on a part whose owner was read (`opus`): Opus has not put its first plan up. Never fails.
-async fn no_card_yet(session: &Session, sid: &str, opus: bool) -> bool {
+pub(super) async fn no_card_yet(session: &Session, sid: &str, opus: bool) -> bool {
     let waits = engineer_ask_rs::port::plan_waits(session.fields["intake_gate"].clone());
     if !waits.unwrap_or(false) || !opus {
         return false;
@@ -163,7 +163,7 @@ async fn no_card_yet(session: &Session, sid: &str, opus: bool) -> bool {
 }
 
 /// The geometry source row as `GeometrySourceRef.from_row(row).to_payload()` gives it, None for no upload.
-async fn source_payload(source_id: Option<uuid::Uuid>) -> R<Value> {
+pub(super) async fn source_payload(source_id: Option<uuid::Uuid>) -> R<Value> {
     let Some(id) = source_id else {
         return Ok(Value::Null);
     };
@@ -195,7 +195,7 @@ async fn source_payload(source_id: Option<uuid::Uuid>) -> R<Value> {
 
 /// `GeometrySourceRef.__post_init__`: a payload `from_row` builds without raising (`_HEX64` is `^[0-9a-f]{64}$`, whose
 /// `$` also takes one trailing newline; the ids and the key not blank by `str.strip`; a positive size).
-fn source_ok(payload: &Value) -> bool {
+pub(super) fn source_ok(payload: &Value) -> bool {
     if payload.is_null() {
         return true;
     }
@@ -211,7 +211,7 @@ fn source_ok(payload: &Value) -> bool {
 }
 
 /// engineer-owner-rs's four facts: the session's columns, the upload, the stage's choice and its settled pair.
-fn facts(session: &Session, owner: &Owner) -> (Value, Option<Value>, Value, Value) {
+pub(super) fn facts(session: &Session, owner: &Owner) -> (Value, Option<Value>, Value, Value) {
     (
         session.fields.clone(),
         owner.source.clone(),
@@ -556,7 +556,7 @@ async fn engineer_reply(
 }
 
 /// `SessionRepository.append_message(db, sid, "assistant", text)` and the commit: the words with no tool's name.
-async fn append_assistant(sid: uuid::Uuid, text: &str) -> R<()> {
+pub(super) async fn append_assistant(sid: uuid::Uuid, text: &str) -> R<()> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let col = |e: sqlx::Error| e.to_string();
     let mut tx = pool.begin().await.map_err(col)?;
@@ -597,6 +597,20 @@ async fn ask(
     text: &str,
     ctx: Option<&Value>,
 ) -> R<String> {
+    ask_told(p, sid, session, owner, text, ctx, "").await
+}
+
+/// `engineer_chat.ask` as `ask`, with `told`: what the app did for this message, kept in the turn's slot and the latest
+/// pointer (`turn_mine`), never in the user's words ("" for none; the send-back's facts: units/send_back.rs).
+pub(super) async fn ask_told(
+    p: &Principal,
+    sid: &str,
+    session: &Session,
+    owner: &Owner,
+    text: &str,
+    ctx: Option<&Value>,
+    told: &str,
+) -> R<String> {
     let source = source_payload(session.source_id).await?;
     if !source_ok(&source) {
         return Err("GeometrySourceError: the session's upload is no valid geometry source".into());
@@ -632,7 +646,7 @@ async fn ask(
             json!(now),
             ctx.cloned(),
             false,
-            json!(""),
+            json!(told),
             false,
             json!(""),
         )?;
