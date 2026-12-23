@@ -217,7 +217,9 @@ async def seed(db, sid):
         card = {**card, "form": form, **({"part": part} if r.random() < 0.8 else {}),
                 **({"at": ago()} if r.random() < 0.6 else {})}
     keep(key(sid, "front_card.json"), card)
-    record = r.choice(RECORDS)
+    # (mostly a record that says the analysis: one that does not is settled first from the route or the purpose, a write
+    # that is Python's, card_part.settle_record; those stay in the draw)
+    record = r.choice(RECORDS[2:6] if r.random() < 0.5 else RECORDS)
     keep(f"sessions/{sid}/geometry_check/opus_stage.json", record)
     flow = (record or {}).get("flow") or {"external_cfd": "external", "internal_cfd": "internal"}.get(
         (record or {}).get("analysis"), "")

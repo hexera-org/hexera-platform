@@ -322,7 +322,7 @@ async fn keep_owed(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<Optio
     }
     let mut collected = Vec::new();
     for key in keys.as_array().into_iter().flatten() {
-        let Some(got) = collect(sid, sid_text, key, false).await? else {
+        let Some(got) = collect(sid, sid_text, key, false, true).await? else {
             return Ok(None);
         };
         let status = status_of(&got)?;
@@ -345,9 +345,48 @@ async fn keep_owed(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<Optio
 /// `engineer_chat.collect` as the history reads it: the reply's status, its reply kept in the conversation once it
 /// ended. None, before anything is written, when the ended turn has a reopen or a route set waiting: the worker writes
 /// those during the turn, before its slot says it ended, so reading them after the slot sees what Python's
-/// `_after_reply` would.
-async fn collect(sid: uuid::Uuid, sid_text: &str, key: &Value, doing: bool) -> R<Option<Value>> {
+/// `_after_reply` would; None too for an ended turn on a part that is not `ready` (not Opus's, or its card is Python's
+/// to read: the poll looked only at a turn still going).
+async fn collect(
+    sid: uuid::Uuid,
+    sid_text: &str,
+    key: &Value,
+    doing: bool,
+    ready: bool,
+) -> R<Option<Value>> {
     let k = key_text(key)?.unwrap_or_default();
+    let step = step_of(sid_text, key, &k).await?;
+    if let Some(answer) = step.get("answer") {
+        // with what Opus is doing now, in the tool's own plain words (the page's status line; the history reads only
+        // the status, so it does not ask)
+        let words = if doing && vocabulary_rs::port::truthy(&step["doing"]) {
+            doing_now(sid_text, key).await?
+        } else {
+            json!("")
+        };
+        return chat_history_rs::port::with_doing(answer.clone(), words).map(Some);
+    }
+    // (an error here, which the look before counting read as Python's, hands over too: nothing is written yet)
+    if !ready || sets_going(sid_text, key).await.unwrap_or(true) {
+        return Ok(None);
+    }
+    let (status, row) = (step["status"].clone(), step["row"].clone());
+    let said = chat_history_rs::port::ended_reply(status.clone(), row.clone())?;
+    let mut reply = said["reply"].clone();
+    if vocabulary_rs::port::truthy(&said["plan"]) {
+        let plan = read_dict(sid_text, "plan.json")
+            .await
+            .unwrap_or_else(|| json!({}));
+        reply = chat_history_rs::port::planless_reply(reply, plan)?;
+    }
+    let extra = vocabulary_rs::port::truthy(&said["stopped"]).then(|| json!({ "stopped": true }));
+    keep_reply_once(sid, &reply, key, extra).await?;
+    let extras = for_reply(sid_text, &k).await?;
+    chat_history_rs::port::collect_answer(status, reply, row, extras).map(Some)
+}
+
+/// `chat_history.collect_step` over message `key`'s slot as `collect` reads it (`k`: `str(key)`).
+async fn step_of(sid_text: &str, key: &Value, k: &str) -> R<Value> {
     // `slot`: the key's own slot, else the old pointer's (a conversation from before the per-key slots)
     let got = if k.is_empty() {
         None
@@ -369,34 +408,46 @@ async fn collect(sid: uuid::Uuid, sid_text: &str, key: &Value, doing: bool) -> R
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
         .as_secs_f64();
-    let step = chat_history_rs::port::collect_step(key.clone(), got, un, now)?;
-    if let Some(answer) = step.get("answer") {
-        // with what Opus is doing now, in the tool's own plain words (the page's status line; the history reads only
-        // the status, so it does not ask)
-        let words = if doing && vocabulary_rs::port::truthy(&step["doing"]) {
-            doing_now(sid_text, key).await?
-        } else {
-            json!("")
-        };
-        return chat_history_rs::port::with_doing(answer.clone(), words).map(Some);
+    chat_history_rs::port::collect_step(key.clone(), got, un, now)
+}
+
+/// Whether the poll's turn is still going as `collect` would read it now (queued, thinking, or a key the conversation
+/// never had): its answer reads no owner, card or `_after_reply`.
+/// Err (Python's) when a record that answer reads is one only Python's `json.loads` reads (another encoding, a lone
+/// surrogate, nesting past this reader's depth): on Opus's part `card_view::card_of` refuses those for the newest turn.
+async fn going(sid_text: &str, key: &Value) -> R<bool> {
+    let k = key_text(key)?.unwrap_or_default();
+    let mut names = vec!["owed.json".to_owned(), "doing.json".to_owned()];
+    if !k.is_empty() {
+        names.extend([
+            format!("reply/{k}.json"),
+            format!("extras/unasked-{k}.json"),
+        ]);
     }
-    // (an error here, which the look before counting read as Python's, hands over too: nothing is written yet)
-    if sets_going(sid_text, key).await.unwrap_or(true) {
-        return Ok(None);
+    for name in names {
+        if let Ok(raw) =
+            crate::storage::read_object(&format!("sessions/{sid_text}/engineer/{name}")).await
+            && stored_json::loads_for_ports(&raw).is_none()
+            && !matches!(
+                crate::validation::py_json::loads(&raw),
+                crate::validation::py_json::Loaded::Invalid { .. }
+            )
+        {
+            return Err(format!("{name}: a record only Python reads"));
+        }
     }
-    let (status, row) = (step["status"].clone(), step["row"].clone());
-    let said = chat_history_rs::port::ended_reply(status.clone(), row.clone())?;
-    let mut reply = said["reply"].clone();
-    if vocabulary_rs::port::truthy(&said["plan"]) {
-        let plan = read_dict(sid_text, "plan.json")
-            .await
-            .unwrap_or_else(|| json!({}));
-        reply = chat_history_rs::port::planless_reply(reply, plan)?;
-    }
-    let extra = vocabulary_rs::port::truthy(&said["stopped"]).then(|| json!({ "stopped": true }));
-    keep_reply_once(sid, &reply, key, extra).await?;
-    let extras = for_reply(sid_text, &k).await?;
-    chat_history_rs::port::collect_answer(status, reply, row, extras).map(Some)
+    Ok(step_of(sid_text, key, &k).await?.get("answer").is_some())
+}
+
+/// Whether an ended turn of this part is answered here: the part is Opus's, its card reads here before counting
+/// (`card_view::card_of`), and no reopen of the part check or route set waits for turn `key`.
+async fn ready_for(session: &Session, sid_text: &str, key: &Value) -> bool {
+    let Ok(owner) = card_view::owner_of(session, sid_text).await else {
+        return false;
+    };
+    owner.opus == Some(true)
+        && card_view::card_of(session, sid_text).await.is_ok()
+        && !sets_going(sid_text, key).await.unwrap_or(true)
 }
 
 /// A collected answer's status, `str(res.get("status") or "")`.
@@ -592,19 +643,18 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
         return to_python(req).await; // (the poll draws the card)
     }
     let peeked = match card_view::session_of(sid).await {
-        Ok(Some(session)) => match card_view::owner_of(&session, &sid_text).await {
-            Ok(owner)
-                if owner.opus == Some(true)
-                    && card_view::card_of(&session, &sid_text).await.is_ok() =>
-            {
-                Some(session)
-            }
-            _ => return to_python(req).await,
-        },
-        Ok(None) => None,
+        Ok(got) => got,
         Err(_) => return to_python(req).await,
     };
-    if peeked.is_some() && sets_going(&sid_text, &key).await.unwrap_or(true) {
+    // An ended turn is answered here only on Opus's part whose card reads here, with no reopen or route set waiting
+    // for it (`ready`). A turn still queued or thinking, or one the conversation never had, reads no owner, card or
+    // `_after_reply` in Python either (`collect` answers before them): answered here on any part. (One that ends between
+    // this look and the collect is handed over before anything is written: `collect`.)
+    let ready = match &peeked {
+        Some(session) => ready_for(session, &sid_text, &key).await,
+        None => true,
+    };
+    if !ready && !going(&sid_text, &key).await.unwrap_or(false) {
         return to_python(req).await;
     }
     let (method, uri, headers) = (
@@ -630,7 +680,7 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
         Ok(false) => return card_view::not_found(),
         Err(e) => return python_api::server_error("chat_history", e),
     }
-    match reply_of(&p, sid, &sid_text, &key).await {
+    match reply_of(&p, sid, &sid_text, &key, ready).await {
         Ok(Some(body)) if !stored_json::unsendable(&body, true) => {
             python_api::json(StatusCode::OK, &body)
         }
@@ -656,8 +706,9 @@ async fn reply_of(
     sid: uuid::Uuid,
     sid_text: &str,
     key: &Value,
+    ready: bool,
 ) -> R<Option<Value>> {
-    let Some(mut got) = collect(sid, sid_text, key, true).await? else {
+    let Some(mut got) = collect(sid, sid_text, key, true, ready).await? else {
         return Ok(None);
     };
     if got.get("status") == Some(&json!("done")) {
