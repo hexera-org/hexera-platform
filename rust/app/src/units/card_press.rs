@@ -278,6 +278,14 @@ async fn foresee(
     owner: &Owner,
     card: &Card,
 ) -> Result<bool, String> {
+    // a plan card holding no commands (`"commands": null`) in any state: once the press leaves it waiting (a start
+    // refused, a claim undone), `current()` takes the plan's commands onto it through `card_press._row`
+    // (`EC.plan_record`, `CF.with_commands`, `CR.hold_form`), which is Python's; the whole press is
+    if card.front.get("kind") == Some(&json!("plan"))
+        && card.front.get("form").and_then(|f| f.get("commands")) == Some(&Value::Null)
+    {
+        return Ok(false);
+    }
     let row = held_row(sid, card)?;
     if before_claim(sid, &row, asked, session, owner, card)
         .await?
