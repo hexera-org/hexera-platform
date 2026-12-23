@@ -14,10 +14,7 @@ import logging
 import os
 import signal
 
-from celery.worker import state as worker_state
-from celery.worker.control import control_command
-
-from meshpipeline.adapters.pipeline_execution.celery_app import celery_app
+from meshpipeline.adapters.pipeline_execution.celery_app import celery_app, control_command, worker_state
 
 logger = logging.getLogger(__name__)
 

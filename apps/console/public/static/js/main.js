@@ -101,7 +101,7 @@ configureStream({
     if (!session || session !== own) {
       if (!session) {
         disableInput();
-        setPlaceholder(lockedPrompt());
+        setPlaceholder(NO_CONVERSATION_PROMPT);
       }
       return;
     }

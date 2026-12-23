@@ -29,6 +29,12 @@ def optional_env(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
 
+def child_environment(**extra: str) -> dict[str, str]:
+    """The environment a child process this one starts is given: the parent's own, as it was given it, plus the
+    run's own `extra` arguments (a log path, a search path). A forwarding, not a setting: nothing is read from it here."""
+    return {**os.environ, **extra}
+
+
 _BOOL_TRUE = frozenset({"true", "1", "yes", "on"})
 _BOOL_FALSE = frozenset({"false", "0", "no", "off"})
 

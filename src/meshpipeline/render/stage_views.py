@@ -203,9 +203,10 @@ def _read_msh_apart(folder: Path) -> dict | None:
     import tempfile
 
     from meshpipeline.render.face_quality import UnreadableMesh
+    from meshpipeline.settings.env import child_environment
     with tempfile.TemporaryDirectory(prefix="stage_views_") as tmp:
         out = Path(tmp) / "mesh.pickle"
-        env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+        env = child_environment(PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
         try:
             run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out)], env=env,
                                  capture_output=True, text=True, timeout=READ_MSH_S)

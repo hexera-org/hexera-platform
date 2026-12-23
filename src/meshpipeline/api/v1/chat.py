@@ -731,9 +731,8 @@ async def _while_running_reply(session_repo, owner_id: str, session_id, organiza
         async with get_db() as db:
             held = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
             if job_id is not None:
-                from meshpipeline.persistence.repositories.job_repository import JobRepository
-                run = RW.run_facts(await JobRepository().get_for_owner(db, job_id, owner_id,
-                                                                            organization_id=organization_id or ""))
+                from meshpipeline.application.run_facts import owned_run
+                run = RW.run_facts(await owned_run(db, job_id, owner_id, organization_id=organization_id))
     except Exception:  # noqa: BLE001 - answered without the conversation or the run's state
         pass
     return await RW.while_running(list(getattr(held, "messages", None) or []), text, fallback=fallback,
