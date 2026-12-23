@@ -60,9 +60,9 @@ def test_only_the_conversation_a_run_came_from_is_offered_to_run_it_again():
     # later upload opened a session for OTHER geometry (a "run again" would go to that part).
     main = (UI / "js" / "main.js").read_text()
     on_terminal = main.split("onTerminal(job, how) {", 1)[1].split("\n  },", 1)[0]
-    guard, _, rest = on_terminal.partition(
-        "if (!session || session !== getState.runSessionId()) {")
+    guard, _, rest = on_terminal.partition("if (!session || session !== own) {")
     assert rest, "the end of a run offers another run without asking whose run it was"
+    assert "const own = getState.runSessionId();" in guard
     assert "const session = getState.sessionId();" in guard
     assert "enableInput()" not in guard and "offerNewRun()" not in guard, (
         "the composer opens before the run's conversation is checked")
@@ -71,18 +71,20 @@ def test_only_the_conversation_a_run_came_from_is_offered_to_run_it_again():
     assert "enableInput()" not in not_ours and "offerNewRun()" not in not_ours
     # no session at all: closed, and pointing at the upload that opens one
     no_session = not_ours.split("if (!session) {", 1)[1].split("\n      }", 1)[0]
-    assert "disableInput()" in no_session and "Upload a geometry file" in no_session
+    assert "disableInput()" in no_session and "NO_CONVERSATION_PROMPT" in no_session
     # the run records the conversation it came from; a run opened by link records none
     attach = main.split("function attachJob(", 1)[1].split("\n}", 1)[0]
-    assert 'origin = getState.sessionId() } = {})' in attach, (
+    assert 'origin = getState.sessionId()' in attach, (
         "a run the chat started no longer defaults to the page's own conversation")
     assert "openBox(id, { sessionId: origin })" in attach
     # one place opens a run's box and begins the run (main.js openBox), with the conversation it is given
     box = main.split("function openBox(", 1)[1].split("\n}", 1)[0]
     assert "beginRun(id, { sessionId });" in box
-    # ... and a run opened by link (a reload, the sidebar) gives none
+    # ... and a run opened by link (a reload, the sidebar) gives none: showRun takes the conversation
+    # as an argument that defaults to null, and hands exactly that on
     shown = main.split("async function showRun(", 1)[1].split("\n}", 1)[0]
-    assert "openBox(runId);" in shown
+    assert shown.startswith("runId, job, sessionId = null)")
+    assert "openBox(runId, { sessionId });" in shown
     state = (UI / "js" / "core" / "state.js").read_text()
     begin = state.split("export function beginRun(", 1)[1].split("\n}", 1)[0]
     assert "state.runSessionId = sessionId || null;" in begin
