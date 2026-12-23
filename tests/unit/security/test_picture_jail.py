@@ -62,7 +62,8 @@ def test_no_environment_secrets(monkeypatch):
     env = json.loads(r.printed)
     assert r.ok and "HX_TEST_SECRET" not in env and "DATABASE_URL" not in env and "LEAKED" not in r.printed
     assert set(env) <= {"PATH", "HOME", "TMPDIR", "MPLCONFIGDIR", "MPLBACKEND", "OPENBLAS_NUM_THREADS",
-                        "OMP_NUM_THREADS", "MKL_NUM_THREADS", "LANG", "PYTHONDONTWRITEBYTECODE", "LC_CTYPE"}, env
+                        "OMP_NUM_THREADS", "MKL_NUM_THREADS", "LANG", "PYTHONDONTWRITEBYTECODE", "LC_CTYPE",
+                        "OPENBLAS_CORETYPE"}, env       # (which processor's arithmetic: the same for every program)
 
 
 @jailed
