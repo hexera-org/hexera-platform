@@ -115,10 +115,11 @@ cad 143k) stays Python by ADR-001.
 
 - `POST /api/v1/simulation/{job_id}/cancel`: in Rust are the outcomes that change nothing (units/cancel_read.rs), the
   cancel of a job of no part, and the cancel of a job of a part whose follow-up and job_end hooks Rust does exactly
-  (units/job_end.rs, decided before counting and under the row lock). Python keeps a job of a part whose follow-up claims a
-  leftover message (engineer_chat.ask / _ask_unasked for Opus, or card_rule.put_up plus message.keep_change_request), one
-  with a viewer payload (grid_payload.stored_grid, plot_spreads.of_job, surface_extras.summary_facts), one with a workspace
-  folder (build_ledger_db.workspace_record), a check list whose items are not dicts, or a part id in another spelling.
+  (units/job_end.rs, cancel_measures.rs, cancel_workspace.rs: viewer payloads, workspace records and check lists Python cannot
+  read included). Python keeps a job of a part whose follow-up claims a leftover message (engineer_chat.ask / _ask_unasked for
+  Opus, or card_rule.put_up plus message.keep_change_request), a viewer payload past the grid cap with no grid kept (grid_of's
+  thinning), a workspace with a step log but no step times (engines/fea_times.read/summary, to port), the odd stored files and
+  values listed in MAP.md, and a part id in another spelling.
   The whole cancel, for reference:
   - under the lock: lease eviction, the terminal transition, the review park, the final-result builders
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;

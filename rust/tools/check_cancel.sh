@@ -5,8 +5,12 @@
 #     attempt counter and execution generation, a worker's token held or not, and its dispatch payload (none, empty, not
 #     a dict, the approved intent's fields in every type, a session id or none);
 #   - for a run of a part: the part's row or none, its ledger rows (this run's, final or not, another's), its check list
-#     (none, empty, specs good and bad, items that are no dict), a viewer payload kept for the run or not, a workspace
-#     folder for the run or not, its card (an approved direct card this run started with Opus's repair ask or without,
+#     (none, empty, specs good and bad, items that are no dict: pairs, texts, numbers, a text or a dict for the list), a
+#     viewer payload kept for the run or not (a surface with its summary measures in every type, none, a cut-off file,
+#     two rows, a view past the light grid's 300,000 faces) with its light grid and spreads kept already or not (or
+#     kept spoiled), a workspace folder for the run or not (the engineer's build file, the step times, the mesh quality,
+#     in attempt folders of their own times, cut off, with a BOM, holding null, two of one name at one time, a step log
+#     with no times, a symbolic link), its card (an approved direct card this run started with Opus's repair ask or without,
 #     one waiting, another run's, cut off, none), its engineer record (notes taken or not, with words or blank, asked
 #     about or not; cut off; none) and mid-run slots, the claims already made on its messages (by this run or another);
 #   - the execution fence's mirror in Redis (the holder's fingerprint, another value, none), the stream's operation keys
@@ -20,7 +24,8 @@
 # job's row (times as set or not, changed or not), the parks, the outbox rows (the record's `finalized_at` aside), the
 # job's event log and keys in Redis (the closing's `ts` aside), the part's ledger rows (ids, `ended_at` and the build's
 # seconds aside: each side cancels at its own moment) and every object kept under the part in the store (the card,
-# the record, the slots, the claims and the run's over and settled marks; times and fresh keys aside), and the
+# the record, the slots, the claims and the run's over and settled marks; times and fresh keys aside) and under the
+# run's jobs/ folder (the light grid and the spreads, byte for byte, and their content types), and the
 # commands that reached Redis for the run: the fence revoke, the closing's emit, the card's push on the part's chat
 # channel and the Celery revoke broadcast on the pidbox fanout channel (its message decoded;
 # fresh ids, times and the Lamport clock aside), and how many times the request was counted (rate-limit INCRs less
@@ -50,7 +55,8 @@ trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/nul
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
 
 PYTHONPATH="$ROOT/src" "$ROOT/.venv/bin/python" -I - <<'EOF'
-import asyncio, base64, gzip, io, json, os, random, re, shutil, sys, tarfile, threading, time, urllib.error, urllib.request, uuid
+import asyncio, base64, gzip, hashlib, io, json, os, random, re, shutil, sys, tarfile, threading, time, urllib.error, urllib.request, uuid
+import numpy as np
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import asyncpg
 import redis
@@ -149,6 +155,149 @@ def a_note(i):
     return n if r.random() < 0.97 else r.choice([["not", "a", "note"], "note"])
 
 
+# check lists whose items are no dicts: dict(c) raises on one (Hexera's defaults then), or makes dicts of pairs (Python's)
+ODD_CHECKS = [[5], "text", [{"field": "cells", "op": "<=", "limit": 9}, ["pairs"]], [None], [True], [1.5], ["ab"],
+              [""], [{"field": "cells", "op": "<=", "limit": 9}, "x"], [[["field", "cells"], ["op", "<="], ["limit", 9]]],
+              [["fi", "op"]], [[[[1], 2]]], [[["a", 1, 2]]], [{"a": 1, "b": 2}, [{"a": 1, "b": 2}]], {"a": 1}, {"": 1}, 5,
+              True, 1.5, {}, "", 0, [[]], [{}], [[None]], [["ab", "cd"]]]
+
+g = np.random.default_rng(int(os.environ.get("SEED", "41")))
+SUMMARY = ["size_min_mm", "size_median_mm", "size_max_mm", "first_layer_mm", "y_plus_est_max", "layer_cover_pct",
+           "cad_gap_max_mm", "cells_across_min", "cells", "note"]
+METRICS = ["scaled_jacobian", "non_ortho", "skewness", "size", "min_angle", "layers", "y_plus_est", "first_layer_mm"]
+
+
+def packed(v):
+    return base64.b64encode(np.asarray(v, dtype="<f4").tobytes()).decode()
+
+
+def view():
+    """A stored view as the worker writes it (render/surface_extras, face_quality), now and then odd."""
+    few = r.choice
+    s = {"kind": few(["polymesh", "stl", "fea"]), "mesh_units": few(["m", "mm", None]), "place_index": {"a": 1}}
+    names = r.sample(["inlet", "outlet", "wall_1", "wall_2", "body", "ground", "é ü"], r.randint(0, 5))
+    s["patches"] = [{"name": n, "type": few(["wall", "inlet", "patch", None]),
+                     few(["face_count", "tri_count"]): r.randint(0, 900)} for n in names]
+    if r.random() < 0.9:
+        s["quality_fields"] = {
+            "metrics": {k: {"limit": few([None, 4, 65.0]), "low": few([True, False])}
+                        for k in r.sample(METRICS, r.randint(0, 5))},
+            "patches": {n: {"count": 4, **{k + "_b64": packed(np.abs(g.normal(few([1, 1e-4, 40]), .5, r.randint(1, 60))))
+                                          for k in r.sample(METRICS, r.randint(0, 4))}} for n in names}}
+        if r.random() < 0.85:
+            s["quality_fields"]["summary"] = {k: few([round(r.uniform(0.01, 90), 3), r.randint(1, 900), 0, float("nan"),
+                                                      float("inf"), None, "2.5", True, 10 ** 25, 10 ** 400, 1e25])
+                                              for k in r.sample(SUMMARY, r.randint(0, 8))}
+        elif r.random() < 0.3:
+            s["quality_fields"]["summary"] = few([[], "s", 5, None])
+    if r.random() < 0.05:
+        s[few(["patches", "quality_fields"])] = few([None, 5, "ab", [], {}, [1, None]])
+    return s
+
+
+BIG = None
+
+
+def big():
+    """A wavy sheet of 304,200 triangles in two patches: past the light grid's cap (thinned)."""
+    global BIG
+    if BIG is None:
+        n = 390
+        x, y = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(0, 1, n + 1))
+        pts = np.stack([x, y, .1 * np.sin(9 * x) * np.cos(7 * y)], axis=-1).reshape(-1, 3)
+        i = (np.arange(n)[:, None] * (n + 1) + np.arange(n)).reshape(-1)
+        tris = np.concatenate([np.stack([i, i + 1, i + n + 2], 1), np.stack([i, i + n + 2, i + n + 1], 1)])
+        patches, rows = [], {}
+        for k, part in enumerate(np.array_split(tris, 2)):
+            recs = np.concatenate([np.full((len(part), 1), 3), part], 1).astype("<u4")
+            patches.append({"name": f"wall_{k}", "type": "wall", "face_count": len(part), "points_b64": packed(pts),
+                            "polys_b64": base64.b64encode(recs.tobytes()).decode()})
+            rows[f"wall_{k}"] = {"count": len(part), "size_b64": packed(g.lognormal(-5, .4, len(part)))}
+        BIG = json.dumps({"engine": "gmsh", "surface": {
+            "kind": "polymesh", "mesh_units": "m", "patches": patches,
+            "quality_fields": {"metrics": {"size": {}}, "patches": rows, "summary": {"size_max_mm": 1.25}}}}).encode()
+    return BIG
+
+
+def a_viewer():
+    """The run's viewer payload (bytes), how many rows name it, and what is kept beside it already."""
+    roll = r.random()
+    if roll < 0.04:
+        raw = big()
+    elif roll < 0.75:
+        raw = json.dumps({"engine": "gmsh", "surface": view()}).encode()
+    else:
+        raw = json.dumps(r.choice([{"engine": "gmsh"}, {"surface": None}, [1, 2], {"surface": "text"}, {"surface": {}},
+                                   {"surface": [1]}])).encode()
+    if r.random() < 0.04:
+        raw = raw[:-3]
+    return {"raw": raw,
+            # (a long text Held leaves where it is but json.loads refuses: kept, then raising in stored_grid_at)
+            "grid": r.choice([None] * 6 + [b'{"patches": [], "grid": {"thinned": false, "faces": 0}}', b"{not json",
+                                           b'{"patches": null}', b"[1]",
+                                           b'{"patches": [], "x": "' + b"A" * 5000 + b'\\q"}']),
+            # (a BOM: json.loads of bytes reads it; Rust leaves such a cancel to Python)
+            "spreads": r.choice([None] * 6 + [b'{"v": 1, "default": null, "measures": [], "note": "kept"}',
+                                              b'{"v": 2, "default": null, "measures": [], "note": "old"}',
+                                              b'{"v": 1.0, "default": null, "measures": []}', b"{not json",
+                                              b'\xef\xbb\xbf{"v": 1, "default": null, "measures": [], "note": "bom"}'])}
+
+
+def an_engineer():
+    few = r.choice
+    if r.random() < 0.06:
+        return few([[1, 2], "engineer", None, 5])
+    e = {"engine": few(["gmsh", "snappy", "", None, 5, "netgen-" + "x" * 40, ["gmsh"], "\ud800gmsh", 10 ** 21]),
+         "flow": few([True, False, 0, "yes", None]), "delivered": few(["t2", "t1", "", None]),
+         "tries": few([[{"id": "t1", "why": "did not build"}, {"id": "t2"}, {"id": ""}, 5], [], None, "t1"]),
+         "numbers": {"elements": r.randint(1000, 900000), "nodes": r.randint(100, 90000),
+                     "quality": {"min": round(r.uniform(0, 1), 3), "inverted": few([0, 2])}},
+         "speed": {"mesher": few(["hxt", "delaunay", ""]), "threads": few([1, 4, None]), "mesh_seconds": 12.5}}
+    if r.random() < 0.3:
+        e["controls"] = [{"op": "size", "value": 2.5, "where": "all"}, {"op": "growth", "value": 1.2}]
+    return e
+
+
+def a_workspace():
+    """The run's workspace files: (relative path, bytes or 'link', mtime ns)."""
+    few = r.choice
+    files, t = [], 1766300000_000000000
+    dirs = few([[""], [""], ["attempt_1/", "attempt_2/"], ["", "attempt_1/"], ["a/b/"]])
+    for d in dirs:
+        t += r.randint(1, 10 ** 9)
+        if r.random() < 0.8:
+            files.append((d + "engineer_build.json", json.dumps(an_engineer()).encode(), t))
+        if r.random() < 0.6:
+            stages = [{"key": k, "name": k, "seconds": few([round(r.uniform(0, 60), 1), "3", None, -1])}
+                      for k in r.sample(["measuring", "planning", "surface", "volume", "optimising", "writing",
+                                         "delivering", "refill", "machine", "nope"], r.randint(0, 6))]
+            body = few([{"rule": "RUN-11", "total_s": 40.2, "passes": 1, "stages": stages + few([[], [5]])},
+                        {"rule": "RUN-11", "stages": stages}, None, [], {"stages": "x"}, {"stages": None}])
+            files.append((d + "fea_times.json", json.dumps(body).encode(), t + 1))
+        if r.random() < 0.1:
+            files.append((d + "fea_stage_log.jsonl", b'{"key": "measuring", "at": 1766300000.0}\n', t + 2))
+        if r.random() < 0.7:
+            q = few([{"cells": r.randint(100, 90000), "max_non_ortho": 65.2, "max_skewness": 3.1}, {"cells": "many"},
+                     "text", [1], None, {"max_non_ortho": float("nan")}])
+            files.append((d + "mesh_quality.json", json.dumps(q).encode(), t + 3))
+    odd = r.random()
+    if odd < 0.05 and files:
+        p, raw, at = files[0]
+        files[0] = (p, raw[:-2], at)
+    elif odd < 0.08 and files:
+        p, raw, at = files[-1]
+        files[-1] = (p, b"\xef\xbb\xbf" + raw, at)
+    elif odd < 0.11 and files:
+        p, raw, at = files[0]
+        files.append(("again/" + p.split("/")[-1], raw, at))   # two of one name at one time: Python's
+    elif odd < 0.13:
+        files.append(("mesh_quality.json", "link", t))
+    elif odd < 0.15 and files:
+        p, raw, at = files[0]
+        files[0] = (p, b"\xff\xfe" + raw, at)
+    return files
+
+
 def a_part(job):
     """What the part holds when the run is a run of a part (seeded only then)."""
     notes = [a_note(i) for i in range(r.choice([0, 0, 0, 1, 2, 3]))]
@@ -173,8 +322,8 @@ def a_part(job):
                     r.choice([[], [{"name": "Cells (study limit)", "field": "cells", "op": "<=", "limit": 500000,
                                     "value": 1, "result": "passed", "measure": None}]]))
                    for n in range(1, r.choice([1, 1, 2, 2, 3]))],
-        "checks": r.choice(SPECS * 2 + [None, None, [5], "text", [{"field": "cells", "op": "<=", "limit": 9}, ["pairs"]]]),
-        "viewer": r.random() < 0.08, "workspace": r.random() < 0.06,
+        "checks": r.choice(SPECS * 2 + [None, None] + ODD_CHECKS),
+        "viewer": a_viewer() if r.random() < 0.4 else None, "workspace": a_workspace() if r.random() < 0.3 else None,
         "card": card, "card_cut": r.random() < 0.04,
         "record": r.choice([None, None, "record", "record", "cut"]) if notes or r.random() < 0.3 else None,
         "notes": notes, "slots": slots,
@@ -280,16 +429,35 @@ async def apply_part(db, case):
                 "($1, 'recorder-user', $2, $3::jsonb, '2026-03-05 10:20:00+00')",
                 uuid.UUID(SID), uuid.UUID(ORG_A), json.dumps(part["checks"]))
     if part["viewer"]:
+        v = part["viewer"]
         await db.execute(
             "INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, "
             "storage_key, size_bytes, created_at, updated_at) VALUES ($1, $2, 'viewer_data', 'viewer_data', 1, 0, $3, 2, "
             "'2026-03-05 10:10:00+00', '2026-03-05 10:10:00+00')",
             uuid.UUID("0c4aa000-0000-4000-8000-000000000001"), uuid.UUID(job), f"jobs/{job}/viewer.json")
-        put(f"jobs/{job}/viewer.json", b"{}")
+        put(f"jobs/{job}/viewer.json", v["raw"])
+        if v["grid"] is not None:
+            put(f"jobs/{job}/viewer_grid.json", v["grid"])
+        if v["spreads"] is not None:
+            put(f"jobs/{job}/viewer_spreads.json", v["spreads"])
     if part["workspace"]:
-        os.makedirs(os.path.join(WORKSPACES, job), exist_ok=True)
-        with open(os.path.join(WORKSPACES, job, "mesh_quality.json"), "w") as f:
-            json.dump({"cells": 5000}, f)
+        root = os.path.join(WORKSPACES, job)
+        os.makedirs(root, exist_ok=True)
+        for rel, raw, at in part["workspace"]:
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            if raw == "link":
+                # a link to a file: Python follows it (is_file), Rust leaves such a folder to Python
+                target = os.path.join(root, "kept.json")
+                with open(target, "w") as f:
+                    f.write('{"cells": 12}')
+                if os.path.lexists(path):
+                    os.remove(path)
+                os.symlink(target, path)
+                continue
+            with open(path, "wb") as f:
+                f.write(raw)
+            os.utime(path, ns=(at, at))
     if part["card"] is not None:
         raw = json.dumps(part["card"]).encode()
         put(engineer("front_card.json"), raw[:-3] if part["card_cut"] else raw)
@@ -307,6 +475,8 @@ async def apply(db, case):
     await db.execute("DELETE FROM artifacts WHERE id::text LIKE '0c4aa000-%'")
     await db.execute("DELETE FROM part_builds WHERE session_id = $1", uuid.UUID(SID))
     await db.execute("DELETE FROM simulation_jobs WHERE id::text LIKE '0c4ce000-%'")
+    for o in STORE.list_objects(BUCKET, prefix="jobs/0c4ce000-", recursive=True):
+        STORE.remove_object(BUCKET, o.object_name)
     for j in JOBS:
         Q.delete(*job_keys(j))
     job = case["job"]
@@ -474,6 +644,10 @@ async def left(db, job):
             text = f"<{len(raw)} bytes {hash(raw)}>"
         kept[HEX.sub("<hex>", blank(o.object_name, job))] = (HEX.sub("<hex>", blank(text, job)), o.content_type
                                                              or STORE.stat_object(BUCKET, o.object_name).content_type)
+    for o in STORE.list_objects(BUCKET, prefix="jobs/0c4ce000-", recursive=True):
+        raw = STORE.get_object(BUCKET, o.object_name).read()
+        kept[o.object_name] = (hashlib.sha256(raw).hexdigest(), len(raw),
+                               STORE.stat_object(BUCKET, o.object_name).content_type)
     ws = os.path.isdir(os.path.join(WORKSPACES, job)) and sorted(os.listdir(os.path.join(WORKSPACES, job)))
     return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws
 
@@ -513,8 +687,15 @@ async def main():
             tally["raced"] = tally.get("raced", 0) + 1
         if pa[0] == 200 and isinstance(case["payload"], dict) and case["payload"].get("session_id") \
                 and b'"already_cancelled":false' in pa[2]:
-            what = "a job of a part cancelled by " + ("Rust" if by_rust else "Python")
+            who = "Rust" if by_rust else "Python"
+            what = "a job of a part cancelled by " + who
             tally[what] = tally.get(what, 0) + 1
+            part = case["part"]
+            for name, here in (("viewer", part.get("viewer")), ("viewer past the cap", (part.get("viewer") or {}).get("raw") is BIG and BIG is not None),
+                               ("workspace", part.get("workspace")),
+                               ("odd check list", part.get("row") and part.get("checks") in ODD_CHECKS)):
+                if here:
+                    tally[f"  with a {name}, by {who}"] = tally.get(f"  with a {name}, by {who}", 0) + 1
         if pa[0] == 200:
             what = "already cancelled" if b'"already_cancelled":true' in pa[2] else "cancelled"
             tally[what] = tally.get(what, 0) + 1

@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from meshpipeline.render.payload_facts import _drawn_count
+
 if TYPE_CHECKING:
     from meshpipeline.application.held_payload import Held
 
@@ -65,14 +67,6 @@ def _faces_of_patch(p: Mapping) -> tuple[np.ndarray, np.ndarray, np.ndarray] | N
         m = len(flat) // 3
         return flat, np.arange(3 * m, dtype=np.int64).reshape(m, 3), np.arange(m, dtype=np.int64)
     return None
-
-
-def _drawn_count(p: Mapping) -> int:
-    for k in ("face_count", "tri_count"):
-        v = p.get(k)
-        if isinstance(v, int) and not isinstance(v, bool):
-            return v
-    return 0
 
 
 def _cluster(P: np.ndarray, h: float, lo: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -41,11 +41,15 @@ import logging
 import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
 from meshpipeline.render import plot_spreads as PS
+from meshpipeline.render.payload_facts import (  # noqa: F401 - re-exported: its callers read them here
+    SUMMARY_KEYS,
+    _num,
+    summary_facts,
+)
 from meshpipeline.render.view_shape import (  # noqa: F401 - re-exported: its callers read them here
     MM_PER,
     NEW_FACE_METRICS,
@@ -64,9 +68,6 @@ logger = logging.getLogger(__name__)
 #: their metadata labels (the page writes its own words; these are the payload's plain names)
 LABELS = {"size": "cell size", "first_layer_mm": "first layer", "y_plus_est": "y+ estimate", "layers": "layers",
           "cad_gap_mm": "distance to CAD"}
-#: the summary keys (build facts) this module can measure - each absent when not measured
-SUMMARY_KEYS = ("size_min_mm", "size_median_mm", "size_max_mm", "first_layer_mm", "y_plus_est_max",
-                "layer_cover_pct", "cad_gap_max_mm", "cells_across_min")
 
 
 #: the CAD is drawn so its chords lie within this share of the mesh's own typical (90th percentile) gap: a drawing
@@ -296,10 +297,6 @@ def _domain_names(ws: Path) -> list[str]:
     return [str(x) for x in (spec.get("far_name"), ground.get("name")) if x]
 
 
-def _num(v: Any) -> float | None:
-    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
-
-
 def cells_across_min(quality: Mapping | None) -> float | None:
     """The fewest cells across the narrowest passage, as the run recorded it (passage_cells_across_local.min)."""
     local = (quality or {}).get("passage_cells_across_local") if isinstance(quality, Mapping) else None
@@ -515,13 +512,7 @@ def fea(fields: dict, mesh: Mapping, workspace, *, shell: bool, unit: str = "m",
         logger.warning("workspace measures not added to the FEA view", exc_info=True)
 
 
-# ------------------------------------------------------------------------------------------- reading a payload ----
-
-def summary_facts(surface: Mapping | None) -> dict:
-    """The build facts a stored viewer payload's measures give (SUMMARY_KEYS): only what was measured."""
-    s = (((surface or {}).get("quality_fields") or {}).get("summary")) or {}
-    return {k: s[k] for k in SUMMARY_KEYS if _num(s.get(k)) is not None}
-
+# (reading a payload: summary_facts, in render/payload_facts.py)
 
 __all__ = ["LABELS", "NEW_FACE_METRICS", "SUMMARY_KEYS", "WS_METRICS", "cad_gaps", "cells_across_min", "cfd",
            "face_gaps_mm", "fea", "first_cells", "for_workspace", "mean_edge", "mm_per", "regions_of", "size_summary",

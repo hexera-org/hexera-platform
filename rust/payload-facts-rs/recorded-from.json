@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/render/payload_facts.py",
+  "files": 3,
+  "fingerprint": "c58fa48ce36d5b7d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
+    "src/meshpipeline/render/payload_facts.py": "62e8f65752bea5942a5504cb7fac660483cfb3c05d05aff5aef5886b3884fa76"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2644,
+  "cases_hash": "0a23630369e3c2bf",
+  "coverage": {
+    "lines": 17,
+    "reached": 17,
+    "files": [
+      {
+        "file": "src/meshpipeline/render/payload_facts.py",
+        "lines": 17,
+        "reached": 17,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 2644,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/render/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/payload-facts-rs",
+      "--messages",
+      "--inputs",
+      "rust/payload-facts-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -2,9 +2,10 @@
 //! `application/job_cancel.py`), the outcomes that change nothing: no such job for this owner (404), a
 //! job already cancelled (the same answer as the cancel, `already_cancelled`), a job that finished
 //! first (409). A job still going is cancelled in `job_cancel.rs` (the eviction, the terminal record,
-//! the outbox, the revoke and the delivery) when it is a job of no part; a job of a part is cancelled
-//! by Python (its follow-up and the workspace hooks). That is decided before counting, on the row as
-//! the cancel's lock reads it (the owner's own, within their tenant).
+//! the outbox, the revoke and the delivery) when it is a job of no part, or of a part whose follow-up
+//! and workspace hooks Rust does exactly (job_end.rs); any other job of a part is cancelled by Python.
+//! That is decided before counting, on the row as the cancel's lock reads it (the owner's own, within
+//! their tenant).
 
 use axum::extract::Request;
 use axum::http::StatusCode;

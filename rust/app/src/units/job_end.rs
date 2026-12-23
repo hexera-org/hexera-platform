@@ -3,15 +3,18 @@
 //! - `engineer_followup.after_run`: the run's "over" mark, then the messages sent during the run that no build took up
 //!   (the engineer record's untaken notes and the mid-run slots) claimed for Opus or the card, then the "settled" mark;
 //! - `ws_registry.job_ended`: the `job_end` hooks in module order: `builds.write_build_at_job_end`
-//!   (`build_ledger_db.record_job_end`), `card_repair.repair_card_after_refused_cad` (`card_rule.front` and
-//!   `repair_again`), `checks_compare._on_job_end` (`measure_build`: the build's facts from its viewer payload, its
-//!   light grid and spreads, then `build_checks.check_build`) and `stage_views_hook.stage_views_done` (it joins the
-//!   view threads this process started; the API process starts none).
+//!   (`build_ledger_db.record_job_end`, with the job's workspace record: cancel_workspace.rs), `card_repair.
+//!   repair_card_after_refused_cad` (`card_rule.front` and `repair_again`), `checks_compare._on_job_end`
+//!   (`measure_build`: the build's facts from its viewer payload, its light grid and spreads (cancel_measures.rs), then
+//!   `build_checks.check_build`) and `stage_views_hook.stage_views_done` (it joins the view threads this process
+//!   started; the API process starts none).
 //!
 //! Rust takes such a cancel only when every step is one it does exactly, decided before anything is counted and again
-//! under the row lock (`decide`): the part's id is a canonical UUID; the job has no workspace folder here (the ledger
-//! row is written from the job alone); no viewer payload is kept for it (the measures, the grid and the spreads stay
-//! Python's); the part's check list is a list of dicts; and no message is left that the follow-up would claim (asking
+//! under the row lock (`decide`): the part's id is a canonical UUID; the job's workspace folder, when this process sees
+//! one, is one `cancel_workspace::read` reads (no links, no step log without step times, no two newest files at one
+//! time); its viewer payload, when it has one, is one `cancel_measures::decide` takes (JSON it reads or knows Python
+//! refuses; a grid past the cap only with the geometry service set); the part's check list is a list of dicts, or one
+//! that `dict(c)` raises on (then Hexera's defaults); and no message is left that the follow-up would claim (asking
 //! Opus or putting it on the card stays Python's). The follow-up then claims nothing: it writes the two marks.
 
 use std::io::Read;
@@ -27,8 +30,36 @@ use crate::units::version_service::py_eq;
 const SLOTS_READ: usize = 10_000;
 /// The most of a record's `session.json` read here (a larger one is Python's).
 const SESSION_BYTES: u64 = 64 * 1024 * 1024;
-/// `application/viewer_payload.VIEWER_LOGICAL_KEY`.
-const VIEWER: &str = "viewer_data";
+/// `measure_build`'s measures from the job's viewer payload.
+#[path = "cancel_measures.rs"]
+mod measures;
+/// `record_job_end`'s workspace record.
+#[path = "cancel_workspace.rs"]
+mod workspace_record;
+
+/// Anywhere in `v`: a text holding half of a surrogate pair, an int past 64 bits, or a float of 2**63 or more (jsonb
+/// writes it back as such an int).
+fn odd_value(v: &Value) -> bool {
+    match v {
+        Value::Array(items) => items.iter().any(odd_value),
+        Value::Object(m)
+            if m.len() == 1 && (m.contains_key("$utf16") || m.contains_key("$int")) =>
+        {
+            true
+        }
+        Value::Object(m) => m.keys().any(|k| k.starts_with("$utf16")) || m.values().any(odd_value),
+        Value::Number(n) => n.is_f64() && n.as_f64().is_some_and(|x| x.abs() >= 2f64.powi(63)),
+        _ => false,
+    }
+}
+
+/// `workspace_record.read` off the async workers (it lists the job's folder).
+async fn read_workspace(ws: std::path::PathBuf) -> Option<workspace_record::Record> {
+    tokio::task::spawn_blocking(move || workspace_record::read(&ws))
+        .await
+        .ok()
+        .flatten()
+}
 
 fn col(e: sqlx::Error) -> String {
     e.to_string()
@@ -70,20 +101,22 @@ pub(super) async fn decide(
     };
     let job = job_id.hyphenated().to_string();
     // `workspace_record`: a job folder this process can see gives the ledger row more facts (the engineer's build file,
-    // the step times, the mesh quality)
-    match workspace(&job) {
-        Some(ws) if !ws.is_dir() => {}
+    // the step times, the mesh quality), read here as Python reads it unless it is Python's (cancel_workspace.rs)
+    let Some(ws) = workspace(&job) else {
+        return Ok(false);
+    };
+    match read_workspace(ws).await {
+        // (a value the ledger would give back otherwise than written: a text with half a surrogate pair, which the
+        // database refuses, or a number read back rounded)
+        Some(rec)
+            if ![&rec.engineer, &rec.quality]
+                .into_iter()
+                .flatten()
+                .any(odd_value) => {}
         _ => return Ok(false),
     }
-    let viewer: Option<i32> = sqlx::query_scalar(
-        "SELECT 1 FROM artifacts WHERE artifacts.job_id = $1 AND artifacts.logical_key = $2 LIMIT 1",
-    )
-    .bind(job_id)
-    .bind(VIEWER)
-    .fetch_optional(pool)
-    .await
-    .map_err(col)?;
-    if viewer.is_some() {
+    // `measure_build`'s measures from a viewer payload (cancel_measures.rs)
+    if !measures::decide(pool, job_id).await? {
         return Ok(false);
     }
     // `apart_checks`: `[dict(c) for c in row.checks or []]`, taken here only when that is a list of dicts
@@ -95,13 +128,113 @@ pub(super) async fn decide(
     .await
     .map_err(col)?;
     if let Some(Some(text)) = checks {
-        match stored_json::loads(text.as_bytes()) {
-            Some(Value::Array(items)) if items.iter().all(|c| stored_json::dict(c).is_some()) => {}
-            Some(Value::Null) => {}
-            _ => return Ok(false),
+        match stored_json::loads_for_ports(text.as_bytes()).map(|v| own_checks(&v)) {
+            Some(Own::Dicts | Own::Raises) => {}
+            Some(Own::Python) | None => return Ok(false),
         }
     }
     claimable(sid).await.map(|any| !any)
+}
+
+/// What `[dict(c) for c in row.checks or []]` (`apart_checks`) makes of a part's stored check list.
+enum Own {
+    /// Every item is a dict (or there are none).
+    Dicts,
+    /// `dict(c)` raises on an item (or the list is no list to iterate): `specs_for` logs it and takes none.
+    Raises,
+    /// Every item converts, some from pairs (`dict([["field", "cells"], ...])`) or an empty text: Python's.
+    Python,
+}
+
+/// Python's own type of a value as the ports hand it over: (is a dict, is a str, its text when plain).
+fn kind_of(v: &Value) -> (&'static str, Option<&str>) {
+    match v {
+        Value::Null | Value::Bool(_) | Value::Number(_) => ("scalar", None),
+        Value::String(s) => ("str", Some(s.as_str())),
+        Value::Array(_) => ("list", None),
+        Value::Object(m) => match m.iter().next().filter(|_| m.len() == 1) {
+            Some((k, Value::Object(_))) if k == "$object" => ("dict", None),
+            Some((k, _)) if k == "$int" || k == "$num" => ("scalar", None),
+            Some((k, _)) if k == "$utf16" => ("other", None),
+            _ => ("dict", None),
+        },
+    }
+}
+
+/// `own_checks`: the module's `Own` for a stored check list (read as the ports read it).
+fn own_checks(checks: &Value) -> Own {
+    if !py_compat::truthy(checks) {
+        return Own::Dicts;
+    }
+    // `dict(c)` of one item: Ok(true) a dict, Ok(false) one made from pairs, Err(true) raises, Err(false) not modelled
+    let one = |c: &Value| -> Result<bool, bool> {
+        match kind_of(c) {
+            ("dict", _) => Ok(true),
+            ("scalar", _) => Err(true),
+            ("str", Some("")) => Ok(false),
+            ("str", _) => Err(true),
+            ("list", _) => {
+                for pair in c.as_array().into_iter().flatten() {
+                    // each element a sequence of two: a text of two characters, a list of two whose first is hashable,
+                    // a dict of two keys
+                    let fits = match kind_of(pair) {
+                        ("str", Some(t)) => t.chars().count() == 2,
+                        ("list", _) => pair.as_array().is_some_and(|p| {
+                            p.len() == 2 && matches!(kind_of(&p[0]).0, "scalar" | "str" | "other")
+                        }),
+                        ("dict", _) => {
+                            let inner = pair
+                                .get("$object")
+                                .filter(|_| pair.as_object().is_some_and(|m| m.len() == 1));
+                            inner
+                                .unwrap_or(pair)
+                                .as_object()
+                                .is_some_and(|m| m.len() == 2)
+                        }
+                        ("other", _) => return Err(false),
+                        _ => false,
+                    };
+                    if !fits {
+                        return Err(true);
+                    }
+                }
+                Ok(false)
+            }
+            _ => Err(false),
+        }
+    };
+    let items: Vec<Value> = match kind_of(checks) {
+        ("list", _) => checks.as_array().cloned().unwrap_or_default(),
+        // `for c in "text"`: its characters; `for c in {...}`: its keys
+        ("str", Some(t)) => t.chars().map(|c| Value::String(c.to_string())).collect(),
+        ("dict", _) => {
+            let m = checks
+                .get("$object")
+                .and_then(Value::as_object)
+                .filter(|_| checks.as_object().is_some_and(|m| m.len() == 1))
+                .or_else(|| checks.as_object());
+            m.into_iter()
+                .flatten()
+                .map(|(k, _)| Value::String(k.clone()))
+                .collect()
+        }
+        ("scalar", _) => return Own::Raises,
+        _ => return Own::Python,
+    };
+    let mut all_dicts = true;
+    let mut modelled = true;
+    for c in &items {
+        match one(c) {
+            Err(true) => return Own::Raises,
+            Err(false) => modelled = false,
+            Ok(d) => all_dicts &= d,
+        }
+    }
+    if modelled && all_dicts {
+        Own::Dicts
+    } else {
+        Own::Python
+    }
 }
 
 /// `str.isspace()` of one character, as `str.strip()` takes it.
@@ -378,7 +511,6 @@ pub(super) async fn job_ended(pool: &sqlx::PgPool, job_id: uuid::Uuid, sid: &str
     if sid.is_empty() {
         return;
     }
-    let job = job_id.hyphenated().to_string();
     let hooks = [
         (
             "builds",
@@ -393,7 +525,7 @@ pub(super) async fn job_ended(pool: &sqlx::PgPool, job_id: uuid::Uuid, sid: &str
         (
             "checks_compare",
             "_on_job_end",
-            measure_build(pool, sid, &job).await,
+            measure_build(pool, sid, job_id).await,
         ),
     ];
     for (module, name, got) in hooks {
@@ -405,6 +537,17 @@ pub(super) async fn job_ended(pool: &sqlx::PgPool, job_id: uuid::Uuid, sid: &str
     }
     // stage_views_hook.stage_views_done: `wait(job_id)` joins the view threads this process started for the job; the
     // API process starts none
+}
+
+/// A dict as the ports hand one over (one of the document's own that reads like a marker arrives wrapped).
+fn own_dict(v: &Value) -> Option<&Map<String, Value>> {
+    match v.as_object() {
+        Some(m) if m.len() == 1 => match m.get("$object") {
+            Some(Value::Object(inner)) => Some(inner),
+            _ => stored_json::dict(v),
+        },
+        _ => stored_json::dict(v),
+    }
 }
 
 /// A value a port hands back with its dict wrapped (`{"$object": ...}`), unwrapped.
@@ -433,10 +576,24 @@ fn same(old: &Value, new: &Value) -> bool {
     }
 }
 
-/// `build_ledger_db.record_job_end(job_id, session_id)` with an empty workspace record (`decide`): in one transaction
-/// the job read, the part synced, then the job's row given its final status, engine, times, facts, steps, tries and
-/// summary, and marked final.
+/// `build_ledger_db.record_job_end(job_id, session_id)`: the job's workspace record read first, then in one
+/// transaction the job read, the part synced, then the job's row given its final status, engine, times, facts, steps,
+/// tries and summary, and marked final.
 async fn record_job_end(pool: &sqlx::PgPool, job_id: uuid::Uuid, sid: &str) -> Result<(), String> {
+    // `rec = workspace_record(workspace or job_workspace(job_id))`, read before the job (decided readable before the
+    // cancel was counted; a folder that changed since into one Rust does not read is said loudly and read as empty)
+    let ws = workspace(&job_id.hyphenated().to_string());
+    let rec = match ws {
+        Some(ws) => read_workspace(ws).await,
+        None => None,
+    };
+    let rec = rec.unwrap_or_else(|| {
+        eprintln!(
+            "build ledger: the workspace record of job {job_id} changed since the cancel was decided and was not read here"
+        );
+        workspace_record::Record::default()
+    });
+    let eng = rec.engineer.clone();
     let mut tx = pool.begin().await.map_err(col)?;
     let job = sqlx::query(
         "SELECT simulation_jobs.id, simulation_jobs.status::text AS status, simulation_jobs.dispatch_payload, \
@@ -468,9 +625,9 @@ async fn record_job_end(pool: &sqlx::PgPool, job_id: uuid::Uuid, sid: &str) -> R
         json!({})
     } else {
         unwrapped(build_ledger_record_rs::port::facts_of(
-            None,
+            eng.clone(),
             fr.clone(),
-            None,
+            rec.quality.clone(),
             f.facts.get("seconds").cloned(),
         )?)
     };
@@ -492,21 +649,38 @@ async fn record_job_end(pool: &sqlx::PgPool, job_id: uuid::Uuid, sid: &str) -> R
         .filter(|v| py_compat::truthy(v))
         .map(py_compat::to_str)
         .unwrap_or_default();
-    let flow = purpose.ends_with("_cfd");
+    // `or bool((eng or {}).get("flow"))`
+    let flow = purpose.ends_with("_cfd")
+        || eng
+            .as_ref()
+            .and_then(own_dict)
+            .and_then(|e| e.get("flow"))
+            .is_some_and(py_compat::truthy);
     let steps = Value::Array(build_ledger_record_rs::port::steps_of(
-        None,
+        rec.stages.clone(),
         Some(json!(flow)),
         None,
     )?);
-    let tries = build_ledger_record_rs::port::tries_of(None)?;
+    let tries = build_ledger_record_rs::port::tries_of(eng.clone())?;
+    // `f["engine"] or str((eng or {}).get("engine") or "")[:32]`
+    let engine = if f.engine.is_empty() {
+        eng.as_ref()
+            .and_then(own_dict)
+            .and_then(|e| e.get("engine"))
+            .filter(|v| py_compat::truthy(v))
+            .map(|v| py_compat::to_str(v).chars().take(32).collect())
+            .unwrap_or_default()
+    } else {
+        f.engine.clone()
+    };
     let summary = build_ledger_record_rs::port::summary_of(f.status.clone(), merged.clone(), fr)?;
     // the columns that differ from the row as the sync flushed it, in the model's order
     let mut sets: Vec<(&str, Value)> = Vec::new();
     if row.status != f.status {
         sets.push(("status", json!(f.status)));
     }
-    if row.engine != f.engine {
-        sets.push(("engine", json!(f.engine)));
+    if row.engine != engine {
+        sets.push(("engine", json!(engine)));
     }
     let started_changed = row.started_at != f.started_at;
     let ended_changed = row.ended_at != f.ended_at;
@@ -702,9 +876,11 @@ async fn card_repair(pool: &sqlx::PgPool, job_id: uuid::Uuid, sid: &str) -> Resu
     Ok(())
 }
 
-/// `checks_compare.measure_build(session_id, job_id)` for a job with no viewer payload (`decide`): the build of the
-/// part that has this job, then its check list (`build_checks.check_build`).
-async fn measure_build(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<(), String> {
+/// `checks_compare.measure_build(session_id, job_id)`: the build of the part that has this job, the measures from its
+/// viewer payload (cancel_measures.rs), then its check list (`build_checks.check_build`).
+async fn measure_build(pool: &sqlx::PgPool, sid: &str, job_id: uuid::Uuid) -> Result<(), String> {
+    let job = job_id.hyphenated().to_string();
+    let job = job.as_str();
     let part = canonical(sid).ok_or("ValueError: badly formed hexadecimal UUID string")?;
     let mut number = None;
     for b in ledger::builds(part).await? {
@@ -719,7 +895,11 @@ async fn measure_build(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<(), 
     let Some(number) = number else {
         return Ok(());
     };
-    // `viewer_payload(job_id)`: none (decided before the cancel was counted), so no facts, grid or spreads
+    // the facts, the light grid and the spreads from the job's viewer payload: a step that raises is logged and the
+    // checks are still written
+    if let Err(e) = measures::measures(pool, part, number, job_id).await {
+        eprintln!("build measures not read - session={sid} job={job} ({e})");
+    }
     if let Err(e) = check_build(pool, part, number).await {
         eprintln!("checks not written - session={sid} build={number} ({e})");
     }
@@ -746,7 +926,7 @@ async fn check_build(pool: &sqlx::PgPool, part: uuid::Uuid, number: i64) -> Resu
     .await
     .map_err(col);
     let own = match own {
-        // (a list of dicts was decided on; `dict(c)` of anything else raises and `specs_for` takes no list)
+        // (a list of dicts, or one `dict(c)` raises on, was decided on: `specs_for` then logs it and takes no list)
         Ok(Some(Some(text))) => stored_json::loads_for_ports(text.as_bytes())
             .filter(|v| {
                 v.as_array()
@@ -789,4 +969,61 @@ async fn check_build(pool: &sqlx::PgPool, part: uuid::Uuid, number: i64) -> Resu
             .map_err(col)?;
     }
     tx.commit().await.map_err(col)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `[dict(c) for c in checks or []]` as CPython 3.12 answers each (printed by running it).
+    #[test]
+    fn a_check_list_reads_as_python_s_dict_calls() {
+        let cases = [
+            ("Raises", r#"[5]"#),
+            ("Raises", r#""text""#),
+            ("Raises", r#"[{"field": "cells"}, ["pairs"]]"#),
+            ("Raises", r#"[null]"#),
+            ("Raises", r#"[true]"#),
+            ("Raises", r#"[1.5]"#),
+            ("Raises", r#"["ab"]"#),
+            ("Python", r#"[""]"#),
+            ("Raises", r#"[{"f": 1}, "x"]"#),
+            ("Python", r#"[[["field", "cells"], ["op", "<="]]]"#),
+            ("Python", r#"[["fi", "op"]]"#),
+            ("Raises", r#"[[[[1], 2]]]"#),
+            ("Raises", r#"[[["a", 1, 2]]]"#),
+            ("Python", r#"[{"a": 1, "b": 2}, [{"a": 1, "b": 2}]]"#),
+            ("Raises", r#"{"a": 1}"#),
+            ("Python", r#"{"": 1}"#),
+            ("Raises", r#"5"#),
+            ("Raises", r#"true"#),
+            ("Raises", r#"1.5"#),
+            ("Dicts", r#"{}"#),
+            ("Dicts", r#""""#),
+            ("Dicts", r#"0"#),
+            ("Python", r#"[[]]"#),
+            ("Dicts", r#"[{}]"#),
+            ("Raises", r#"[[null]]"#),
+            ("Python", r#"[["ab", "cd"]]"#),
+            ("Dicts", r#"null"#),
+            ("Dicts", r#"[]"#),
+            ("Dicts", r#"[{"a": 1}, {"b": 2}]"#),
+            ("Raises", r#"[[{"a": 1}]]"#),
+            ("Python", r#"[[[null, 1]]]"#),
+            ("Python", r#"[[[1.5, 2]]]"#),
+            ("Raises", r#"[["ab"], 5]"#),
+            ("Raises", r#"[[], 5]"#),
+            ("Dicts", r#"[{"$int": "5"}]"#),
+            ("Raises", r#"[1000000000000000000000000000000]"#),
+        ];
+        for (want, text) in cases {
+            let v = stored_json::loads_for_ports(text.as_bytes()).unwrap_or_default();
+            let got = match own_checks(&v) {
+                Own::Dicts => "Dicts",
+                Own::Raises => "Raises",
+                Own::Python => "Python",
+            };
+            assert_eq!(got, want, "{text}");
+        }
+    }
 }

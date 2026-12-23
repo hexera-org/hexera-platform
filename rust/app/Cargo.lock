@@ -2286,6 +2286,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "payload-facts-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "pem-rfc7468"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3050,6 +3062,7 @@ dependencies = [
  "part-matches-rows-rs",
  "part-matches-view-rs",
  "parts-poll-rs",
+ "payload-facts-rs",
  "percent-encoding",
  "press-arm-rs",
  "projects-rs",

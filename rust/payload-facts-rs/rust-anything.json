@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/render/payload_facts.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "payload-facts-rs",
+  "exports": [
+    {
+      "name": "_num",
+      "file": "src/meshpipeline/render/payload_facts.py",
+      "line": 19,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "summary_facts",
+      "file": "src/meshpipeline/render/payload_facts.py",
+      "line": 23,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_drawn_count",
+      "file": "src/meshpipeline/render/payload_facts.py",
+      "line": 29,
+      "params": [
+        {
+          "name": "p",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
