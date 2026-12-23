@@ -1,13 +1,13 @@
 {
   "unit": "src/meshpipeline/agents/intake/approval.py",
   "files": 68,
-  "fingerprint": "be68eb2d33948d51",
+  "fingerprint": "13d5f5484f9d11e5",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
     "src/meshpipeline/agents/intake/admission_token.py": "51140afb5496946435fbf10e167b655da02f50a2b13b306a11801010b5fd6cf9",
-    "src/meshpipeline/agents/intake/approval.py": "c2f24fa62bf01f9f12544daa8c59181ebd00a1cd0662912d3b0275cb0e17791d",
+    "src/meshpipeline/agents/intake/approval.py": "d26a8690090a6a141c0a8dd9bbe01b41f5cea4c38b34db9c19d896405a35315d",
     "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
     "src/meshpipeline/agents/intake/engine_selection.py": "8c1c62f65dc82b0804efe96928adca1517d35352774b893a1e4b4a1745ad3da0",
     "src/meshpipeline/agents/intake/question.py": "33dc5d3680968aff46aab716022337f17b47ecf983d85fd57081959d5f3771b9",
@@ -92,14 +92,14 @@
   "cases": 11377,
   "cases_hash": "2233ebce0aa86551",
   "coverage": {
-    "lines": 550,
+    "lines": 508,
     "reached": 300,
     "files": [
       {
         "file": "src/meshpipeline/agents/intake/approval.py",
-        "lines": 550,
+        "lines": 508,
         "reached": 300,
-        "missed": "91-95, 171-188, 192, 202, 212, 215-222, 225, 237, 266, 295, 421-422, 435-436, 451-467, 486-491, 496-502, 504-508, 512-515, 517-518, 524-527, 533-535, 540-544, 548-553, 557-562, 568, 570-572, 575-578, 581-583, 601-603, 605-606, 612-613, 616-617, 621-633, 636-642, 646-647, 651-652, 654, 658-660, 662-663, 740-743, 745-746, 753-756, 758-763, 793, 795-811, 818, 822-824, 827-828, 830-834, 837-839, 842-857, 859-867, 870-876, 880-889, 894-896"
+        "missed": "91-95, 172-179, 183, 193, 203, 206-213, 216, 228, 257, 286, 412-413, 426-427, 442-458, 477-482, 487-493, 495-499, 503-506, 508-509, 515-518, 524-526, 531-535, 539-544, 548-553, 559, 561-563, 566-568, 571-573, 593-595, 597-601, 677-680, 682-683, 690-693, 695-700, 730, 732-748, 755, 759-761, 764-765, 767-771, 774-776, 779-794, 796-804, 807-813, 817-826, 831-833"
       }
     ]
   },

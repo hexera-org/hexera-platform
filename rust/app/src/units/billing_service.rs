@@ -40,7 +40,7 @@ async fn to_python(req: Request) -> Response {
 
 /// `plans.limits_for(plan)`: (max_jobs_per_owner, max_concurrent_jobs, rate_limit_per_minute,
 /// included_credits), each plan's override over the deployment's defaults.
-fn limits_for(plan: &str) -> Result<[i64; 4], String> {
+pub(super) fn limits_for(plan: &str) -> Result<[i64; 4], String> {
     let base = [
         int_env("MAX_JOBS_PER_OWNER", "5")?,
         int_env("MAX_CONCURRENT_JOBS", "20")?,

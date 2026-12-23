@@ -502,7 +502,9 @@ def test_provenance_reaches_the_run_with_data_collection_off():
     # the dispatched provenance is the approved one: it wins over an older buffered submission
     assert engine_provenance([_complete("cfmesh", "user_direct"), ev], "cfmesh") \
         == "suggested_confirmed"
-    src = inspect.getsource(ap._build_dispatch_payload)
+    # the payload's fields are built in application/dispatch_build (ported to Rust), called from it
+    from meshpipeline.application.dispatch_build import dispatch_payload_data
+    src = inspect.getsource(ap._build_dispatch_payload) + inspect.getsource(dispatch_payload_data)
     assert "engine_provenance_event(approved)" in src, "the dispatch no longer carries provenance"
     assert "data_collection" not in src, "provenance must not depend on the collection mode"
 

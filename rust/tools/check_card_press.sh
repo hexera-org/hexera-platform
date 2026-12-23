@@ -13,14 +13,23 @@
 #     (upper case, braces, `urn:uuid:`, no UUID, digits of another script), and now and then a run whose final result
 #     is no dict;
 #   - bodies: the card and revision in front mostly, an older one or another card now and then, `noted` on or off,
-#     and now and then a body pydantic refuses or converts.
+#     and now and then a body pydantic refuses or converts;
+#   - presses that start the plan's run (about half the Proceeds): a plan card that lacks nothing, holding the part
+#     as `card_part.part_of` reads it and a form that fits it, on an upload of the owner's with a unit (now and then
+#     one of another file, or purged), Opus idle, the organisation on a plan or on credits, with a meshing standard or
+#     none, the owner's runs going or over (quotas), notes and intake events on the session.
 # The same ask goes to the Python API alone and to the Rust front door, the store, the session's row and the run put
 # back between the two: status and body (byte for byte, new ids aside, and the reading's `seconds` at most
 # a second apart), the card each one keeps (its times and new
-# ids aside), the session's row (its run, gate and messages; whether `updated_at` moved), what each pushes on the
-# part's channel and how many messages each puts on the Celery queues must be the same. A press that starts work is
-# Python's (on both sides); the tally says how many asks Rust answered itself. Needs the recording stack up and
-# rust/app built with `CARD_READ_HERE` on (target/debug/run_api). Exit 0 when they agree.
+# ids aside), the part check's confirmation file, the session's row (its run, gate, messages, columns and request; whether
+# `updated_at` moved), the jobs each creates (every column but times and ids; times as set or not), what each pushes
+# on the part's channel, how many messages each puts on the Celery queues and, on `simulation_jobs`, each message
+# byte for byte (its body decoded; the process's own `origin`, `reply_to` and `delivery_tag` aside) must be the same.
+# A press that starts a study, a family, a version, a change or Opus's turn is Python's (on both sides); the tally
+# says how many asks Rust answered itself. Needs the recording stack up and
+# rust/app built with `CARD_READ_HERE` on (target/debug/run_api). Exit 0 when they agree. ROUNDS (80), SEED (23),
+# READY (the share of Proceeds on a plan card that would start its run, 0.5) and WHAT ("approve,change") shape the run.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
@@ -43,7 +52,7 @@ trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/nul
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
-import asyncio, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
+import asyncio, base64, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import asyncpg
 import redis
@@ -216,6 +225,55 @@ def post(port, sid, what, body, ctype):
 
 UUID_RE = re.compile(rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 CARD_ID_RE = re.compile(rb"c_[0-9a-f]{12}")
+HEX32_RE = re.compile(rb"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
+RUNS = f"{PREFIX}simulation_jobs"
+
+
+def launched(before):
+    """The messages put on `simulation_jobs` since it held `before` (newest first, as LPUSH leaves them), taken off."""
+    n = PUSH.llen(RUNS) - before
+    if n <= 0:
+        return []
+    got = PUSH.lrange(RUNS, 0, n - 1)
+    PUSH.ltrim(RUNS, n, -1)
+    return got[::-1]
+
+
+def message_seen(raw, known):
+    """A Celery message as compared: byte for byte, with the process's own marks aside and its body decoded."""
+    raw = re.sub(rb'"(origin|reply_to|delivery_tag)": "[^"]*"', rb'"\1": "*"', raw)
+    found = re.search(rb'"body": "([A-Za-z0-9+/=]*)"', raw)
+    body = base64.b64decode(found.group(1)) if found else b""
+    if found:
+        raw = raw.replace(found.group(1), b"BODY")
+    return plain(raw, known), plain(body, known)
+
+
+JOB_COLUMNS = ("SELECT id::text AS id, owner_id, organization_id::text AS org, status::text AS status, "
+               "geometry_source_id::text AS src, geometry_interpretation_id::text AS interp, "
+               "dispatch_payload::text AS payload, pipeline_backend, pipeline_dispatch_state, pipeline_launch_error, "
+               "pipeline_submitted_at IS NULL AS unsubmitted, ended_at IS NULL AS open, started_at IS NULL AS unstarted, "
+               "current_attempt, workspace_purged, cancel_reason, failed_reason::text AS failed_reason, "
+               "dispute_operation_key FROM simulation_jobs")
+
+
+def ids_hold(answer, jobs, row, msgs):
+    """One new run is one id everywhere: the job row, the session's run, the answer and the Celery message."""
+    if len(jobs) != 1:
+        return len(jobs) == 0 and not msgs
+    jid = jobs[0]["id"]
+    ok = row is None or str(row["job_id"]) in (jid, "None")
+    if answer[0] == 200:
+        ok = ok and json.loads(answer[2]).get("job_id") == jid
+    for m in msgs:
+        head = json.loads(m)["headers"]
+        ok = ok and head.get("id") == jid == head.get("root_id")
+    return ok
+
+
+async def new_jobs(db, known_jobs):
+    rows = await db.fetch(JOB_COLUMNS + " WHERE id::text <> ALL($1::text[]) ORDER BY created_at, id", list(known_jobs))
+    return [dict(rw) for rw in rows]
 
 
 def plain(raw, known):
@@ -223,29 +281,34 @@ def plain(raw, known):
     brought back, a run started) that were not there before named alike."""
     if raw is None:
         return None
-    raw = re.sub(rb'"(at|pressed_at|approved_at|confirmed_at|created_at|expires_at)": -?[0-9][0-9.e+-]*', rb'"\1": *', raw)
+    raw = re.sub(rb'"(at|pressed_at|approved_at|confirmed_at|created_at|expires_at|dispatched_at|invalidated_at)": '
+                 rb'-?[0-9][0-9.e+-]*', rb'"\1": *', raw)
     raw = CARD_ID_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"c_NEW", raw)
+    raw = HEX32_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"NEW-HEX", raw)
     return UUID_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"NEW-UUID", raw)
 
 
 async def row_of(db, sid):
     return await db.fetchrow("SELECT job_id, intake_gate::text AS gate, messages::text AS messages, purpose, "
-                             "dimensionality, input_kind, intake_patches::text AS patches, updated_at "
-                             "FROM chat_sessions WHERE id = $1", uuid.UUID(sid))
+                             "dimensionality, input_kind, intake_patches::text AS patches, updated_at, request_txt, "
+                             "intake_submitted FROM chat_sessions WHERE id = $1", uuid.UUID(sid))
 
 
 async def put_row(db, sid, row):
     await db.execute("UPDATE chat_sessions SET job_id = $2, intake_gate = $3::jsonb, messages = $4::jsonb, purpose = $5, "
-                     "dimensionality = $6, input_kind = $7, intake_patches = $8::jsonb, updated_at = $9 WHERE id = $1",
+                     "dimensionality = $6, input_kind = $7, intake_patches = $8::jsonb, updated_at = $9, request_txt = $10, "
+                     "intake_submitted = $11 WHERE id = $1",
                      uuid.UUID(sid), row["job_id"], row["gate"], row["messages"], row["purpose"], row["dimensionality"],
-                     row["input_kind"], row["patches"], row["updated_at"])
+                     row["input_kind"], row["patches"], row["updated_at"], row["request_txt"], row["intake_submitted"])
 
 
 def session_seen(row, before, known):
     if row is None:
         return None
-    return (plain(json.dumps([str(row["job_id"]), row["gate"], row["messages"], row["purpose"], row["dimensionality"],
-                              row["input_kind"], row["patches"]]).encode(), known),
+    # (each column as stored, so the times in the gate are blanked as written)
+    return (tuple(plain(v.encode() if isinstance(v, str) else json.dumps(v).encode(), known)
+                  for v in [str(row["job_id"]), row["gate"], row["messages"], row["purpose"], row["dimensionality"],
+                            row["input_kind"], row["patches"], row["request_txt"], row["intake_submitted"]]),
             row["updated_at"] != before["updated_at"])
 
 
@@ -340,6 +403,76 @@ async def seed(db, sid):
     keep(key(sid, f"extras/unasked-{newest}.json"), {"status": "failed", "reply": ""} if r.random() < 0.2 else None)
 
 
+def part_now(sid):
+    """`card_part.part_of(sid)` and the forms whose plan it lacks nothing for (as `card_part.lacks` reads them)."""
+    from meshpipeline.application import card_older as CO
+    from meshpipeline.application import card_part as CARD
+    part = CARD.part_of(sid)
+    fits_it = []
+    for form, _ in r.sample(LIVE, min(len(LIVE), 120)):
+        form = {**form, "commands": form.get("commands") or []}
+        try:
+            if CO.form(form, "plan") is not None and not CARD.lacks(form, part)[0]:
+                fits_it.append(form)
+        except Exception:  # noqa: BLE001 - a form it reads with an error
+            pass
+    return part, fits_it
+
+
+async def ready_plan(db, sid, now):
+    """A plan card whose Proceed starts its run: it lacks nothing, Opus is idle, the part is read as the card holds it,
+    the upload and its unit the owner's (now and then another file's unit, or the upload purged), the organisation on a
+    plan or on credits, with a meshing standard or none."""
+    record = r.choice([RECORDS[2]] * 3 + [RECORDS[3], RECORDS[4]])
+    put(f"sessions/{sid}/geometry_check/opus_stage.json", record)
+    flow = record.get("flow") or ""
+    if flow:  # (the check drawn for the flow and the record set now: nothing is drawn again)
+        put(f"sessions/{sid}/geometry_check/scout.json",
+            {"status": "done", "facts": r.choice(FACTS), "proposal": {**r.choice(STAGES), "flow": flow},
+             "opus_stage": record})
+    for name in ("owed.json", "preread.json", "preread-asked.json", "wake.json"):
+        drop(key(sid, name))
+    if r.random() < 0.5:
+        drop(f"sessions/{sid}/geometry_check/confirmed.json")
+    source = SOURCES[0] if r.random() < 0.85 else r.choice(SOURCES[1:-1])
+    unit = r.choice(UNITS[3:5]) if r.random() < 0.85 else r.choice(UNITS[:3])
+    job = uuid.UUID(r.choice(JOBS[:8])) if r.random() < 0.25 else None
+    gate = r.choice([None, {"revision": "r3"}, {"approval": {"job_id": r.choice(JOBS)}, "revision": 4},
+                     {"selection": {"id": "x", "state": "confirmed"}}, {"unit_question": {"proposed": "mm"}}])
+    events = r.choice([[], [{"type": "intake_agent_run", "payload": {"turn": 1}}],
+                       [{"type": "public_trace", "payload": {"text": "read the part"}}, {"type": "x", "payload": {}}]])
+    said = r.choice(["mesh it for FEA", "air flows over it", "water runs through it"])
+    messages = [{"role": "assistant", "content": "Part received."}, {"role": "user", "content": said},
+                {"role": "assistant", "content": "Here is the plan.", "reply_key": "k0", "by": "mesh_engineer"}]
+    await db.execute("UPDATE chat_sessions SET geometry_source_id = $2, geometry_interpretation_id = $3, job_id = $4, "
+                     "intake_gate = $5::jsonb, llm_metadata = $6::jsonb, request_txt = $7, purpose = NULL, "
+                     "dimensionality = NULL, input_kind = NULL, intake_patches = NULL, messages = $8::jsonb "
+                     "WHERE id = $1", uuid.UUID(sid),
+                     uuid.UUID(source), uuid.UUID(unit), job, None if gate is None else json.dumps(gate),
+                     json.dumps(events), r.choice([None, "", "mesh it"]), json.dumps(messages))
+    await db.execute("UPDATE geometry_sources SET purged_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1",
+                     uuid.UUID(SOURCES[0]), r.random() < 0.05)
+    await db.execute("UPDATE organizations SET plan = $2, subscription_status = $3 WHERE id = $1", uuid.UUID(ORG),
+                     r.choice(["team", "team", "", "", "starter"]), r.choice(["active", "", "canceled"]))
+    await db.execute("UPDATE organization_meshing_standards SET text = $2, shell_elements = $3, shell_elements_set = $4 "
+                     "WHERE organization_id = $1", uuid.UUID(ORG), r.choice(["", "Second-order tets near holes.",
+                                                                              "  Quads on thin walls  "]),
+                     r.choice(["quads", "triangles", "Quads"]), r.random() < 0.5)
+    part, forms = await asyncio.to_thread(part_now, sid)
+    form = r.choice(forms) if forms and r.random() < 0.9 else r.choice(LIVE)[0]
+    if form.get("commands") is None and r.random() < 0.95:  # (a card holding every command of its plan)
+        form = {**form, "commands": []}  # (now and then one from before: card_press._row takes them, Python's)
+    base = r.choice(CARDS)
+    card = {**base, "id": f"c_{uuid.uuid4().hex[:12]}", "revision": r.choice([1, 2, 5]), "kind": "plan", "state": "waiting",
+            "form": form, "part": part, "at": now - 1}
+    for gone in ("pressed_at", "started", "unread", "again_of", "approved_at"):
+        card.pop(gone, None)
+    if r.random() < 0.5:
+        card["repair"] = {"choice": r.choice(["direct", "repair"]), "why": "", "by": "user"}
+    put(key(sid, "front_card.json"), card)
+    return card
+
+
 def body_of(sid, what):
     """The card the page saw (now and then an older revision or another card), and now and then a body pydantic
     refuses or converts (Python's to answer)."""
@@ -387,24 +520,26 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
     finals = {str(rw["id"]): rw["fr"] for rw in await db.fetch("SELECT id, final_result::text AS fr FROM simulation_jobs")}
-    bad, tally, seen, timed = 0, {}, {}, 0
+    bad, tally, seen, timed, started = 0, {}, {}, 0, {}
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
     for rnd in range(int(os.environ.get("ROUNDS", "80"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 8 == 0 else [])
         for sid in sids:
-            for what in ("approve", "change"):
+            for what in os.environ.get("WHAT", "approve,change").split(","):
                 if sid in OWN:
                     for jid, fr in finals.items():
                         await db.execute("UPDATE simulation_jobs SET final_result = $2::jsonb WHERE id = $1",
                                          uuid.UUID(jid), fr)
                     await seed(db, sid)
+                    ready = await ready_plan(db, sid, time.time()) \
+                        if what == "approve" and r.random() < float(os.environ.get("READY", "0.5")) else None
                 try:
                     canon = str(uuid.UUID(sid))
                 except ValueError:
                     canon = sid
                 kept = [key(canon, "front_card.json"), f"sessions/{canon}/geometry_check/opus_stage.json",
-                        f"sessions/{canon}/geometry_check/scout.json"]
+                        f"sessions/{canon}/geometry_check/scout.json", f"sessions/{canon}/geometry_check/confirmed.json"]
                 before = [get(k) for k in kept]
                 srow = await row_of(db, canon) if sid in OWN else None
                 known = set(UUID_RE.findall(json.dumps([OWN, JOBS, SOURCES, UNITS, ORG]).encode()))
@@ -413,16 +548,35 @@ async def main():
                     known |= set(UUID_RE.findall(json.dumps([srow["gate"], srow["messages"]]).encode().lower()))
                     known |= set(UUID_RE.findall(json.dumps([srow["gate"], srow["messages"]]).encode()))
                 body, ctype = body_of(canon, what)
+                if sid in OWN and ready is not None and r.random() < 0.8:
+                    # (the card the page shows)
+                    body, ctype = json.dumps({"id": ready["id"], "revision": ready["revision"],
+                                              **({"noted": True} if r.random() < 0.5 else {})}).encode(), "application/json"
+                jobs0 = {rw["id"] for rw in await db.fetch("SELECT id::text AS id FROM simulation_jobs")}
+                runs0 = PUSH.llen(RUNS)
                 py = await asyncio.to_thread(post, 18100, sid, what, body, ctype)
                 pyrow = session_seen(await row_of(db, canon), srow, known) if srow is not None else None
+                pyraw, pyrawmsgs = await new_jobs(db, jobs0), launched(runs0)
+                pyheld = ids_hold(py[0], pyraw, await row_of(db, canon) if srow is not None else None, pyrawmsgs)
+                pyjobs = plain(json.dumps(pyraw).encode(), known)
+                pymsgs = [message_seen(m, known) for m in pyrawmsgs]
+                pyfiles = [plain(get(k), known) for k in kept[3:]]
                 for k, raw in zip(kept, before):
                     restore(k, raw)
                 if srow is not None:
                     await put_row(db, canon, srow)
+                await db.execute("DELETE FROM simulation_jobs WHERE id::text <> ALL($1::text[])", list(jobs0))
                 again = await row_of(db, canon) if srow is not None else None  # (its updated_at as put back)
                 had = lines()
                 rs = await asyncio.to_thread(post, 18200, sid, what, body, ctype)
                 rsrow = session_seen(await row_of(db, canon), again, known) if srow is not None else None
+                rsraw, rsrawmsgs = await new_jobs(db, jobs0), launched(runs0)
+                rsheld = ids_hold(rs[0], rsraw, await row_of(db, canon) if srow is not None else None, rsrawmsgs)
+                rsjobs = plain(json.dumps(rsraw).encode(), known)
+                rsmsgs = [message_seen(m, known) for m in rsrawmsgs]
+                if rsraw:
+                    started[by] = started.get(by, 0) + 1
+                rsfiles = [plain(get(k), known) for k in kept[3:]]
                 by = "Rust" if lines() == had else "Python"
                 status = py[0][0]
                 k = f"{what} {by} {status}"
@@ -437,24 +591,31 @@ async def main():
                     except (ValueError, AttributeError):
                         pass
                 a = (py[0][0], py[0][1], plain(py[0][2], known), plain(py[1], known), [plain(p, known) for p in py[2]],
-                     py[3], pyrow)
+                     py[3], pyrow, pyjobs, pymsgs, pyfiles, pyheld)
                 b = (rs[0][0], rs[0][1], plain(rs[0][2], known), plain(rs[1], known), [plain(p, known) for p in rs[2]],
-                     rs[3], rsrow)
+                     rs[3], rsrow, rsjobs, rsmsgs, rsfiles, rsheld)
                 if a != b and a[:2] == b[:2] and a[3:] == b[3:] and near(a[2], b[2]):
                     timed += 1
-                elif a != b:
+                elif a != b or not rsheld:
                     bad += 1
                     if bad < 12:
-                        names = ["status", "type", "body", "kept card", "pushes", "queues", "session row"]
-                        print("DIFF", rnd, what, sid, body, [n for n, x, y in zip(names, a, b) if x != y],
-                              "\n  python", a, "\n  rust  ", b)
+                        names = ["status", "type", "body", "kept card", "pushes", "queues", "session row", "jobs",
+                                 "run messages", "confirmation", "one id"]
+                        print("DIFF", rnd, what, sid, body, [n for n, x, y in zip(names, a, b) if x != y])
+                        for n, x, y in zip(names, a, b):
+                            if x != y:
+                                print("  ", n, "\n  python", x, "\n  rust  ", y)
                 if srow is not None:
                     await put_row(db, canon, srow)
+                for k, raw in zip(kept, before):
+                    restore(k, raw)
+                await db.execute("DELETE FROM simulation_jobs WHERE id::text <> ALL($1::text[])", list(jobs0))
     await db.close()
     asked = sum(v for k, v in tally.items())
     rust = sum(v for k, v in tally.items() if " Rust " in k)
     print(f"asked {asked}, differ {bad}, reading seconds a second apart {timed}, answered by Rust {rust}, "
-          f"left to Python {asked - rust}")
+          f"left to Python {asked - rust}; asks that made a job: by Rust {started.get('Rust', 0)}, "
+          f"by Python {started.get('Python', 0)}")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
     for k in sorted(seen):

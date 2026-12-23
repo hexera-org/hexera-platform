@@ -1,0 +1,40 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/dispatch_notes.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "dispatch-notes-rs",
+  "exports": [
+    {
+      "name": "dispatch_notes",
+      "file": "src/meshpipeline/application/dispatch_notes.py",
+      "line": 9,
+      "params": [
+        {
+          "name": "snapshot",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "session_notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

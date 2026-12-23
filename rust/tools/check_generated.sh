@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 : "${HEXERA_RECORD_ENV:?export HEXERA_RECORD_ENV (the recording stack env) first}"
 PY=".venv/bin/python -I"
 SPEC_CRATES=(registry-rs purposes-rs capability-rs quality-criteria-rs admission-rules-rs artifact-policy-rs)
-OUTPUTS=(rust/app/src/python_routes.rs rust/app/src/units/engine_tables.rs rust/app/src/units/export_columns.rs)
+OUTPUTS=(rust/app/src/python_routes.rs rust/app/src/units/engine_tables.rs rust/app/src/units/export_columns.rs rust/app/src/units/run_contract.rs)
 for c in "${SPEC_CRATES[@]}"; do OUTPUTS+=("rust/$c/src/port/tables.rs"); done
 
 sum() { for f in "${OUTPUTS[@]}"; do if [ -f "$f" ]; then sha256sum "$f"; else echo "absent  $f"; fi; done; }
@@ -18,6 +18,7 @@ before=$(sum)
 (set -a; . "$HEXERA_RECORD_ENV"; set +a; $PY rust/tools/gen_python_routes.py) >/dev/null
 $PY rust/tools/gen_engine_tables.py >/dev/null
 $PY rust/tools/gen_export_columns.py >/dev/null
+$PY rust/tools/gen_run_contract.py >/dev/null
 $PY rust/tools/gen_engine_specs.py "${SPEC_CRATES[@]}" >/dev/null
 # (the crates format what they hold: compare formatted text, as cargo fmt leaves it)
 for f in "${OUTPUTS[@]}"; do rustfmt --edition "$(sed -n 's/^edition *= *"\(.*\)"/\1/p' "$(dirname "$f" | sed 's|/src.*||')/Cargo.toml")" "$f"; done

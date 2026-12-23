@@ -190,7 +190,7 @@
     {
       "name": "is_live_at",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 195,
+      "line": 186,
       "params": [
         {
           "name": "approval",
@@ -215,7 +215,7 @@
     {
       "name": "verify_at",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 205,
+      "line": 196,
       "params": [
         {
           "name": "approval",
@@ -261,7 +261,7 @@
     {
       "name": "defer",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 228,
+      "line": 219,
       "params": [
         {
           "name": "approval",
@@ -279,7 +279,7 @@
     {
       "name": "invalidate_at",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 240,
+      "line": 231,
       "params": [
         {
           "name": "approval",
@@ -310,7 +310,7 @@
     {
       "name": "part_reopened",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 253,
+      "line": 244,
       "params": [
         {
           "name": "approval",
@@ -328,7 +328,7 @@
     {
       "name": "revivable_at",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 269,
+      "line": 260,
       "params": [
         {
           "name": "approval",
@@ -360,7 +360,7 @@
     {
       "name": "revive",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 279,
+      "line": 270,
       "params": [
         {
           "name": "approval",
@@ -385,7 +385,7 @@
     {
       "name": "rearm_at",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 298,
+      "line": 289,
       "params": [
         {
           "name": "approval",
@@ -424,7 +424,7 @@
     {
       "name": "changes_between",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 333,
+      "line": 324,
       "params": [
         {
           "name": "before",
@@ -456,7 +456,7 @@
     {
       "name": "changed_line",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 363,
+      "line": 354,
       "params": [
         {
           "name": "changes",
@@ -482,7 +482,7 @@
     {
       "name": "builder_payload",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 370,
+      "line": 361,
       "params": [
         {
           "name": "approval",
@@ -500,7 +500,7 @@
     {
       "name": "dispatched_card",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 470,
+      "line": 461,
       "params": [
         {
           "name": "gate",
@@ -518,7 +518,7 @@
     {
       "name": "engine_provenance_event",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 592,
+      "line": 582,
       "params": [
         {
           "name": "approved",
@@ -536,7 +536,7 @@
     {
       "name": "payload_mismatch_data",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 714,
+      "line": 651,
       "params": [
         {
           "name": "payload",
@@ -567,7 +567,7 @@
     {
       "name": "repair_goal_for",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 766,
+      "line": 703,
       "params": [
         {
           "name": "approved",
@@ -606,7 +606,7 @@
     {
       "name": "accepted_line",
       "file": "src/meshpipeline/agents/intake/approval.py",
-      "line": 904,
+      "line": 841,
       "params": [
         {
           "name": "filename",

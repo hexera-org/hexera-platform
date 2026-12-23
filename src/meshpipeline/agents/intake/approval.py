@@ -167,24 +167,15 @@ def engineer_payload(run: dict, *, domain: str = "") -> dict:
 def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source_ref, revision: str,
                         proposal_msg_count: int) -> tuple[dict, dict]:
     """The approval record and its confirmed engine selection for `payload` (engineer_payload), made exactly as the
-    intake's submit_requirements makes them, so the approval authority verifies and dispatches it unchanged."""
-    from meshpipeline.agents.intake import admission_token as at
-    from meshpipeline.agents.intake import engine_selection as es
-    sel = es.select_from_structured_input(payload["mesh_engine"], session_id=str(session_id), owner_id=str(owner_id),
-                                          revision=str(revision))
-    canon = at.canonical_payload(payload["mesh_engine"], payload["purpose"], payload["input_kind"],
-                                 payload["dimensionality"], payload["patches"], payload["engine_params"])
-    intent = at.approved_intent_canonical(
-        engine=payload["mesh_engine"], purpose=payload["purpose"], input_kind=payload["input_kind"],
-        dimensionality=payload["dimensionality"], patches=payload["patches"], engine_params=payload["engine_params"],
-        requested_mesh_fidelity=payload["mesh_fidelity"], requested_extents=payload.get("requested_extents"),
-        reference_length_m=payload.get("reference_length_m"), flow_axis=payload.get("flow_axis"),
-        requirements_strict=bool(payload.get("requirements_strict") or False),
-        request_txt=payload["request_txt"], source_ref=source_ref)
-    snap = create(owner_id=str(owner_id), session_id=str(session_id), selection_id=sel["id"], token_id=ENGINEER_TOKEN,
-                  canonical=canon, fingerprint=at.fingerprint(canon), intent_canonical=intent,
-                  intent_fingerprint=at.fingerprint(intent), payload=dict(payload), summary="",  # Opus's card shows the plan
-                  proposal_revision=str(revision), proposal_msg_count=int(proposal_msg_count))
+    intake's submit_requirements makes them, so the approval authority verifies and dispatches it unchanged. The clock
+    and ids read here, in the order they always were: the selection's, then the record's (press_arm, rust/press-arm-rs)."""
+    from meshpipeline.agents.intake import press_arm
+    sel, kw = press_arm.engineer_record_at(
+        owner_id=owner_id, session_id=session_id, payload=payload,
+        source_identity=None if source_ref is None else source_ref.identity(), revision=revision,
+        proposal_msg_count=proposal_msg_count, token_id=ENGINEER_TOKEN,
+        selection_now=time.time(), selection_id=uuid.uuid4().hex)
+    snap = create(**kw)
     return snap, sel
 
 
@@ -572,9 +563,8 @@ async def _open_transaction(db, *, session, session_repo, owner_id: str, session
     await session_repo.link_job(db, session_id, job.id)
     # awaiting_confirmation -> dispatched, in the SAME transaction as the job link, so the two can
     # never disagree and no second confirmation can re-enter this path.
-    gate["approval"] = {**snapshot, "status": DISPATCHED,
-                        "job_id": str(job.id), "dispatched_at": time.time(),
-                        **({APPROVED_CARD: card} if card else {})}
+    from meshpipeline.agents.intake.press_arm import dispatched_gate_at
+    gate = dispatched_gate_at(gate, snapshot, str(job.id), time.time(), card, status=DISPATCHED, card_key=APPROVED_CARD)
     await session_repo.set_intake_gate(db, session_id, gate)
     # Disarm consent: clear request_txt so a later affirmative message is not re-classified as
     # consent for an already-started job.
@@ -598,70 +588,17 @@ def engine_provenance_event(approved: dict) -> dict:
 def _build_dispatch_payload(*, job_id, owner_id: str, session_id, session, snapshot: dict,
                             source_ref, interp_ref, meshing_standard: dict | None = None,
                             repair_goal: dict | None = None) -> dict:
-    from meshpipeline.application.approved_patch_contract import ApprovedPatchContract
+    # the payload is built as data (application/dispatch_build, dispatch_notes; ported by rust/dispatch-build-rs and
+    # rust/dispatch-notes-rs) and validated by dispatch_contract.build
+    from meshpipeline.application.dispatch_build import dispatch_payload_data
     from meshpipeline.application.dispatch_contract import build as build_dispatch
-    from meshpipeline.contracts.user_notes import merge as _merge_notes
+    from meshpipeline.application.dispatch_notes import dispatch_notes
 
-    approved = builder_payload(snapshot)
-    intent = snapshot.get("intent_canonical", {}) or {}
-    # THE USER'S OWN NOTES, verbatim: the ones captured with the approved submission and every one
-    # on the session since (the console's notes box under the summary). Carried only when there
-    # are some, so a run without notes dispatches exactly the payload it always did. Opus's plan carries none
-    # (22 Dec): it read every message, what it took from them is on the card, and notes an older route or an earlier
-    # run left on the session are no part of this one.
-    notes = _merge_notes(approved.get("user_notes"),
-                         None if snapshot.get("token_id") == ENGINEER_TOKEN else getattr(session, "user_notes", None))
-    # THE TEAM'S MESHING STANDARD (engines/meshing_standard), as it stands at approval. Carried only when the
-    # organisation has one, so a run without it dispatches exactly the payload it always did (STD-3).
-    extra = {**({"user_notes": notes} if notes else {}),
-             **({"meshing_standard": dict(meshing_standard)} if meshing_standard else {}),
-             # THE CUSTOMER'S REPAIR CHOICE (CRS v5 beta, Decision 1): carried only when it is not
-             # the default "Repair + mesh" or carries the review bypass, so a run without one
-             # dispatches exactly the payload it always did
-             **({"repair_goal": dict(repair_goal)} if repair_goal else {})}
-    return build_dispatch(**extra, **{
-        "job_id": str(job_id),
-        "geometry_source": source_ref.to_payload(),
-        "geometry_interpretation": interp_ref.to_payload(),
-        "owner_id": owner_id,
-        "session_id": str(session_id),
-        "request_txt": approved.get("request_txt", ""),
-        "review_brief_txt": approved.get("review_brief_txt", ""),
-        "intake_patches": list(approved.get("patches") or []),
-        "dimensionality": approved.get("dimensionality", ""),
-        "purpose": approved.get("purpose", ""),
-        "input_kind": approved.get("input_kind", ""),
-        # The mesh-detail preference EXACTLY as approved - replayed from the approval record, never
-        # re-derived from prose and never read off a session column a later turn may have moved.
-        "requested_mesh_fidelity": intent.get("requested_mesh_fidelity"),
-        "effective_mesh_fidelity": intent.get("effective_mesh_fidelity", ""),
-        "mesh_fidelity_source": intent.get("mesh_fidelity_source", ""),
-        "fidelity_policy_version": intent.get("fidelity_policy_version", ""),
-        "mesh_engine": approved.get("mesh_engine", ""),
-        "domain": approved.get("domain", ""),
-        "engine_params": dict(approved.get("engine_params") or {}),
-        # the buffered intake records, then WHO CHOSE THE ENGINE, from the approval itself: the
-        # run's fallback ladder may move only an engine the user did not name, and the training
-        # records above are not buffered at all when data collection is off
-        "intake_events": list(session.llm_metadata or []) + [engine_provenance_event(approved)],
-        "approved_snapshot_id": str(snapshot.get("id")),
-        # THE typed, fingerprinted approved patch contract - built ONCE from the approved snapshot's
-        # own declared patches, so the EXACT boundary set is verifiable at reconstruction and at
-        # graph admission, before the builder.
-        "approved_patch_contract": ApprovedPatchContract.build(
-            approved.get("patches") or []).to_dict(),
-        # the COMPLETE approved-intent fingerprint from the DURABLE approval record.
-        "approved_intent_fingerprint": snapshot.get("intent_fingerprint") or "",
-        # THE TYPED DOMAIN REQUEST the gate measures against. A pre-v5 approval carries no
-        # strictness bit and predates near-miss delivery entirely - it executes as STRICT, so
-        # a later default can never relax an approval's blocking contract.
-        "requested_extents": approved.get("requested_extents"),
-        "reference_length_m": approved.get("reference_length_m"),
-        "flow_axis": approved.get("flow_axis"),
-        "requirements_strict": (
-            bool(approved.get("requirements_strict"))
-            if int((intent or {}).get("schema_version") or 0) >= 5 else True),
-    })
+    return build_dispatch(**dispatch_payload_data(
+        job_id=job_id, owner_id=owner_id, session_id=session_id,
+        notes=dispatch_notes(snapshot=snapshot, session_notes=getattr(session, "user_notes", None)),
+        intake_events=session.llm_metadata, snapshot=snapshot, source_payload=source_ref.to_payload(),
+        interp_payload=interp_ref.to_payload(), meshing_standard=meshing_standard, repair_goal=repair_goal))
 
 
 _INCONSISTENT = ("Internal consistency error: the approved configuration and the run payload do "

@@ -961,6 +961,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "dispatch-build-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-token-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "dispatch-notes-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+]
+
+[[package]]
 name = "display-names-rs"
 version = "0.1.0"
 dependencies = [
@@ -2357,6 +2385,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "press-arm-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-token-rs",
+ "engine-selection-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2893,6 +2935,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "run-of-rs"
+version = "0.1.0"
+dependencies = [
+ "card-form-base-rs",
+ "card-form-edit-rs",
+ "card-part-rows-rs",
+ "confirmation-openings-rs",
+ "controls-rs",
+ "display-names-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "run-outcome-rs"
 version = "0.1.0"
 dependencies = [
@@ -2958,6 +3021,8 @@ dependencies = [
  "confirmation-words-rs",
  "decision-record-rs",
  "delivery-manifest-rs",
+ "dispatch-build-rs",
+ "dispatch-notes-rs",
  "edge-health-rs",
  "engine-text-rs",
  "engineer-ask-rs",
@@ -2986,6 +3051,7 @@ dependencies = [
  "part-matches-view-rs",
  "parts-poll-rs",
  "percent-encoding",
+ "press-arm-rs",
  "projects-rs",
  "purpose-map-rs",
  "py-compat",
@@ -2998,6 +3064,7 @@ dependencies = [
  "repair-redirect-rs",
  "repair-report-rs",
  "reqwest",
+ "run-of-rs",
  "run-owner-rs",
  "serde_json",
  "sha2",

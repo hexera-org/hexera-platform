@@ -23,6 +23,7 @@ mod parts_poll;
 mod projects;
 mod reading_stop_rules;
 mod repair_job_state;
+mod run_contract;
 mod run_owner;
 mod tenant_scope;
 mod trace_policy;

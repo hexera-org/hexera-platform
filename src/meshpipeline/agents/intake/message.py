@@ -1437,7 +1437,8 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         owns = await asyncio.to_thread(EC.owns, locked)
         if owns:
             approval = await _engineer_approval(db, locked, str(owner_id), gate, plan or {}, session_repo=session_repo)
-        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED):
+        from meshpipeline.agents.intake import press_arm as _press_arm
+        if not _press_arm.plan_at_press(approval, ap.PART_REOPENED):
             return NO_PLAN_AT_PRESS, None
         if run is not None and getattr(locked, "job_id", None):
             await session_repo.release_job(db, session_id)
@@ -1454,16 +1455,10 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
                                       logger=log)
         # THE PRESS IS THE CONSENT (approval.verify counts no typed yes): it re-arms the plan for itself, and a summary
         # withdrawn later is answerable by the user's next typed message, as after any re-arm
-        users = sum(1 for m in messages if isinstance(m, dict) and m.get("role") == "user")
-        gate["approval"] = {**ap.rearm(approval, user_msg_count=users), "pressed_at": time.time()}
-        # THE PRESS IS THE USER'S CONFIRMATION (18 Dec, Areen on dev): the engine confirmed for this plan stays confirmed
-        # for its press however long the first mesh and the talk about it took - a confirmed selection lapses an hour
-        # after it was confirmed, and Proceed on a change to mesh #1 was refused "no longer confirmed"
-        from meshpipeline.agents.intake import engine_selection as es
-        sel = gate.get("selection")
-        if isinstance(sel, dict) and sel.get("id") and sel.get("id") == approval.get("selection_id") \
-                and sel.get("state") == es.CONFIRMED:
-            gate["selection"] = {**sel, "expires_at": time.time() + es.CONFIRMED_TTL_S}
+        users = _press_arm.user_count(messages)
+        rearmed = ap.rearm(approval, user_msg_count=users)
+        # (press_arm.pressed_gate_at: the press's time, then the confirmed selection kept for an hour)
+        gate = _press_arm.pressed_gate_at(gate, approval, rearmed, pressed_at=time.time(), selection_now=time.time())
         await session_repo.set_intake_gate(db, session_id, gate)
         await db.commit()
     async with db_factory() as db:

@@ -5,9 +5,10 @@
 //! carries a note the page did not show (refused before its claim), an older card or none (refused by the claim), a
 //! press already starting it (waited for, as Python waits), the same press again (what it started), and a press whose
 //! claim is taken but which a message Opus has not read holds back (the claim kept, then given back: `not_started`).
-//! A press that would start work - a run, a study, a family, a version, a change - is Python's whole, foreseen from
-//! reads only before counting; when the claim under the lock comes out otherwise than foreseen, nothing is written by
-//! it, the count is given back and Python answers the same request.
+//! A plan card's press starts its run here (press_start.rs: the plan armed, the job, the launch), unless what it
+//! would read is Python's (foreseen there). Every other start - a study, a family, a version, a change, Opus's turn -
+//! is Python's whole, foreseen from reads only before counting; when the claim under the lock comes out otherwise than
+//! foreseen, nothing is written by it, the count is given back and Python answers the same request.
 //!
 //! The change: the started card whose run is over waits again as a new card (`card_rule.again`), under the session's
 //! row lock with the ended run let go (`message.after_the_run`), or is refused while the run goes on. Python's, decided
@@ -23,6 +24,9 @@ use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::Response;
 use serde_json::{Value, json};
 use sqlx::Row;
+
+#[path = "press_start.rs"]
+mod press_start;
 
 use super::{
     Card, LIVE_CARD, Owner, Session, answered, busy, card_now, card_out, front, json_body, key,
@@ -243,11 +247,11 @@ async fn press(params: HashMap<String, String>, req: Request) -> Response {
             }
         }
     }
-    let (_, given_back, session, owner, card) = match counted(t.req, t.sid, t.part).await {
+    let (p, given_back, session, owner, card) = match counted(t.req, t.sid, t.part).await {
         Ok(got) => got,
         Err(res) => return res,
     };
-    match pressed(t.sid, &t.sid_text, &t.asked, &session, &owner, &card).await {
+    match pressed(t.sid, &t.sid_text, &t.asked, &p, &session, &owner, &card).await {
         Ok(Some(answer)) => answered(Ok(answer)),
         Ok(None) => {
             // Python answers the same request whole: its middleware counts it, so the count made here is given back
@@ -281,7 +285,13 @@ async fn foresee(
     }
     let (got, row, keep) = claim_of(row.unwrap_or(Value::Null), asked)?;
     if keep {
-        return Ok(!matches!(unread(sid, &row).await, Ok("")));
+        if !matches!(unread(sid, &row).await, Ok("")) {
+            return Ok(true);
+        }
+        // (a plan card's run is started here; every other start is Python's)
+        let pool = crate::db::pool().ok_or("database settings unreadable")?;
+        let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
+        return press_start::foreseen(sid, &row, session, &mut conn).await;
     }
     if got == card_rules_rs::port::AGAIN {
         return Ok(again_answer(row)?.is_some());
@@ -428,6 +438,7 @@ async fn pressed(
     sid: uuid::Uuid,
     sid_text: &str,
     asked: &Pressing,
+    p: &auth::Principal,
     session: &Session,
     owner: &Owner,
     card: &Card,
@@ -460,14 +471,23 @@ async fn pressed(
     let (mut got, mut row, keeps) = claim_of(front(sid_text).await?, asked)?;
     // (read before the claim is kept, so that a press that starts work writes nothing here)
     let mut held_back = Ok("");
+    let mut starts = false;
     if keeps {
         held_back = unread(sid_text, &row).await;
         if matches!(held_back, Ok("")) {
-            tx.rollback().await.map_err(|e| e.to_string())?;
-            return Ok(None);
+            // a start: the plan card's run is started here (as foreseen), every other one is Python's
+            // (read in this transaction; anything it cannot read is Python's, nothing written)
+            starts = press_start::foreseen(sid_text, &row, session, &mut tx)
+                .await
+                .unwrap_or(false);
+            if !starts {
+                tx.rollback().await.map_err(|e| e.to_string())?;
+                return Ok(None);
+            }
         }
         if !keep(sid_text, &row).await {
             got = card_rules_rs::port::BUSY.to_owned();
+            starts = false;
         }
     }
     tx.commit().await.map_err(|e| e.to_string())?;
@@ -489,11 +509,39 @@ async fn pressed(
     if got != card_rules_rs::port::OK || row.is_null() {
         return refused(card_view_rs::port::press_refusal(got)?).await;
     }
-    // the claim was taken, and a message Opus has not read holds it back (or reading that failed): nothing started,
-    // and the card waits again, as it was (`CR.not_started`, no push)
-    let why = match held_back {
-        Ok(words) => json!(words),
-        Err(_) => card_view_rs::port::failed_words(json!(""))?,
+    let why = if starts {
+        // `_STARTS["plan"]` inside the press's grant: started, refused, or (the locked row read otherwise than
+        // foreseen, nothing but the claim written) given back to Python
+        match press_start::start(sid, sid_text, asked, p, session, &row).await {
+            Ok(press_start::Outcome::Started(answer)) => return Ok(Some((StatusCode::OK, answer))),
+            // (it started: the answer only Python's response model refuses)
+            Ok(press_start::Outcome::Failed(e)) => return Err(e),
+            Ok(press_start::Outcome::Refused(why)) => why,
+            Ok(press_start::Outcome::Handover) => {
+                let back = card_rules_rs::port::unstarted(
+                    Some(front(sid_text).await?).filter(|r| !r.is_null()),
+                    json!(asked.id),
+                )?;
+                if !back.is_null() {
+                    keep(sid_text, &back).await;
+                }
+                return Ok(None);
+            }
+            Err(e) => {
+                eprintln!(
+                    "card press: card {} revision {} did not start - session={sid_text}: {e}",
+                    asked.id, asked.revision
+                );
+                card_view_rs::port::failed_words(json!(""))?
+            }
+        }
+    } else {
+        // the claim was taken, and a message Opus has not read holds it back (or reading that failed): nothing
+        // started, and the card waits again, as it was (`CR.not_started`, no push)
+        match held_back {
+            Ok(words) => json!(words),
+            Err(_) => card_view_rs::port::failed_words(json!(""))?,
+        }
     };
     let back = card_rules_rs::port::unstarted(
         Some(front(sid_text).await?).filter(|r| !r.is_null()),
