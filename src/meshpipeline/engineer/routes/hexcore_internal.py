@@ -70,7 +70,7 @@ class HexCoreInternal(HexCore):
         patches = [p for p in self.state.get("intake_patches") or [] if isinstance(p, dict) and p.get("name")]
         wall = str(staged.get("wall_name") or next((p["name"] for p in patches if str(p.get("type")) == "wall"),
                                                    "wall"))
-        out = [{"name": wall, "is": "the part's wetted wall: every face the fluid touches"}]
+        out: list[dict[str, Any]] = [{"name": wall, "is": "the part's wetted wall: every face the fluid touches"}]
         for p in patches:
             name, kind = str(p["name"]), str(p.get("type") or "")
             if name == wall or kind == "wall":

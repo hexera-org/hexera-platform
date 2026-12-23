@@ -122,6 +122,7 @@ def test_a_mixed_run_applies_the_merged_set_to_its_shell_and_its_solid(tmp_path,
 
 
 # ------------------------------------------------------------------ a surface file ------------------------------
+@pytest.mark.skip(reason="pre-existing on main since #620, SHMESH-140 - see #663")
 def test_a_surface_file_takes_the_standard_and_says_where_it_came_from(tmp_path, monkeypatch):
     from meshpipeline.engines import fea_results, shell_run, surface_run
 

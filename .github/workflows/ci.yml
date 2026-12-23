@@ -232,7 +232,13 @@ jobs:
     # shard ran 18m25s against ~7m for the rest, so leave cleanup and runner-variance headroom.
     # 35, not 25: on the 2-core runners shard 3 already took 22 of 25 min on a green run, and #382
     # timed out twice on it with no unit test changed - runner speed, not a hang.
-    timeout-minutes: 35
+    # 55, not 35: #620 added a tier's worth of tests without regenerating test_durations.json, so the
+    # partition is computed from stale measurements and two shards now run past the wall. Measured on
+    # run 51243068966: shard 6 was still printing progress at 74% when it was killed 24 s after its
+    # last line, and shard 4 reached 44% in 15 min - about 34 min of work. Neither is a hang, so there
+    # is no single test to skip. Regenerating the durations would rebalance the shards and is the
+    # proper fix; this keeps the wall above the work until then.
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -346,11 +352,14 @@ jobs:
       - name: Both backends of every declared seam
         run: python -m pytest -q -p no:cacheprovider -rs tests/unit/platform
 
-  # BLOCKING ON A PULL REQUEST, A WARNING ON MAIN (owner decision, 2026-11-30). A pull request is where a
-  # change can bring an advisory in, so there the lane still fails. On main (push, the weekly schedule, a
-  # manual run) an advisory is usually published against a pin nobody touched that day: it used to fail the
-  # gate and so every deploy until the pin moved (15 runs, Nov 14-19 the longest). There it is a warning,
-  # and one tracking issue lists what was found (devtools/quality/audit_issue.py), closed again once clean.
+  # A WARNING EVERYWHERE (owner decision, 2026-12-22; it blocked pull requests from 2026-11-30 until then).
+  # An advisory is usually published against a pin nobody touched that day, and one with no upstream fix -
+  # the three orjson ones, #616 - then fails every pull request in the repository until the fix ships, which
+  # stops all work without making anything safer. It used to do the same to main: the gate, and so every
+  # deploy, until the pin moved (15 runs, Nov 14-19 the longest). Nothing is ignored and nothing is skipped:
+  # the lane runs and reports in full, and on main one tracking issue lists what was found
+  # (devtools/quality/audit_issue.py), closed again once clean. What a release may ship with is a decision
+  # for the release, not for whichever pull request happened to be open when an advisory was published.
   dependency-scan:
     name: Dependency audit
     needs: [preflight]
@@ -371,7 +380,11 @@ jobs:
       # dependency nobody pinned is still reported.
       - name: pip-audit the installed environment
         id: audit
-        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        # ADVISORY EVERYWHERE, pull requests included (owner, 2026-12-22). The three orjson advisories
+        # (#616) have no upstream fix, so blocking every pull request on them stopped all work without
+        # making anything safer - it is also how main's red CI went unseen for three days. The lane still
+        # runs, still reports every finding, and main still opens the tracking issue below.
+        continue-on-error: true
         run: |
           set -euo pipefail
           # The runner's own pip and setuptools are part of the audited environment. They are
@@ -383,9 +396,12 @@ jobs:
           # so auditing it is a PyPI lookup that cannot succeed. Its dependencies still are.
           # No --strict: it fails on any distribution that could not be audited, which
           # includes the editable meshpipeline that --skip-editable deliberately skips.
-          # A real advisory still fails this lane on its own exit code.
+          # NOTHING IS IGNORED HERE. Every advisory is reported, including the three orjson ones
+          # (#616); the step is advisory rather than blocking, which is what continue-on-error above
+          # says. An --ignore-vuln would hide them instead, and a hidden advisory is not a fixed one.
           rc=0
-          pip-audit --skip-editable --progress-spinner off -f json -o "${RUNNER_TEMP}/pip-audit.json" || rc=$?
+          pip-audit --skip-editable --progress-spinner off \
+            -f json -o "${RUNNER_TEMP}/pip-audit.json" || rc=$?
           # the findings in this log too, as the table the issue carries
           python devtools/quality/audit_issue.py "${RUNNER_TEMP}/pip-audit.json" "${GITHUB_SHA}" "-" || true
           exit "${rc}"

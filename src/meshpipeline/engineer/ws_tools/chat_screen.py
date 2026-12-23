@@ -421,7 +421,7 @@ async def plot(session, args: dict[str, Any]) -> dict[str, Any]:
     for b in (have[n] for n in builds) if builds else all_builds:
         keys |= set((b.get("facts") or {}).keys())
     keys |= {"seconds"}
-    spec = {"kind": kind, "x": str(args.get("x") or "") or None, "y": str(args.get("y") or "") or None,
+    spec: dict[str, Any] = {"kind": kind, "x": str(args.get("x") or "") or None, "y": str(args.get("y") or "") or None,
             "colour_by": str(args.get("colour_by") or "") or None, "lines_by": str(args.get("lines_by") or "") or None,
             "builds": builds, "checks": bool(args.get("checks", True))}
     named = [f for f in ("y", "colour_by", "lines_by") if spec[f]] + (["x"] if spec["x"] else [])
@@ -472,7 +472,8 @@ def _view_emitted(session_id: str, show: dict[str, Any]) -> None:
 def _turn_end(session, outcome) -> None:
     t = getattr(session, "t", None) or {}
     if t.get("question"):
-        CX.set_asked(getattr(session, "session_id", None), str(t["question"]), t.get("readings") or [])
+        # (no session id reads as "" - like None, CX.current takes it as "the only turn running")
+        CX.set_asked(getattr(session, "session_id", None) or "", str(t["question"]), t.get("readings") or [])
 
 
 WR.prompt(

@@ -13,6 +13,7 @@ import logging
 import math
 import shutil
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -50,13 +51,15 @@ def _holes(ws: Path, patches: list[dict], close: list[dict]) -> list[dict]:
     def on(h: dict, p: dict) -> bool:
         a, b = h.get("near_mm"), p.get("near_mm")
         size = max(float(q.get(k) or 0) for q in (h, p) for k in ("diameter_mm", "width_mm", "height_mm"))
-        return bool(a and b) and math.dist(a, b) <= 0.5 * size
+        if not (a and b):
+            return False
+        return math.dist(a, b) <= 0.5 * size
     kept = [h for h in read_closed_holes(ws) if not any(on(h, p) for p in patches)]
     return [*kept, *({"name": f"closed_{len(kept) + i + 1}", "near_mm": [float(v) for v in c["at_mm"]],
                       "diameter_mm": float(c["diameter_mm"])} for i, c in enumerate(close))]
 
 
-async def move(ws, state, patches: list[dict[str, Any]], *, close: list[dict[str, Any]] = (), engine: str = "",
+async def move(ws, state, patches: list[dict[str, Any]], *, close: Sequence[dict[str, Any]] = (), engine: str = "",
                job_id: str = "", staged_record: str = "") -> dict[str, Any]:
     """Find the fluid at `patches` and put the run on it. {"ok": True} (the run's folder holds the new staging), or
     {"ok": False, "why", "at_mm", "gap_mm"} with the run untouched. `staged_record`: a passage mesher's own record (its

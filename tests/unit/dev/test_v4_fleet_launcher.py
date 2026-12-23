@@ -384,7 +384,7 @@ def _main(*argv: str) -> int:
     # store whose probe has passed, in a temp directory (nothing reaches a bucket)
     import tempfile
     ml = _load("model_ledger_under_test",
-               REPO / "src" / "meshpipeline" / "cad" / "repair_v4" / "model_ledger.py")
+               REPO / "src" / "meshpipeline" / "cad" / "repair" / "model_ledger.py")
     mp = _load("marker_probe_under_test_main", V4 / "marker_probe.py")
     backend = "gcs/dev-crsv3-transfer-224734058693"
     markers = ml.FileMarkerStore(tempfile.mkdtemp())

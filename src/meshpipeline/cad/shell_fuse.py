@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+from collections.abc import Set as AbstractSet
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,7 @@ def troubled_pairs(groups: list[list], fuzzy: float, pairs: list[tuple] | None =
             w[0].join()
 
 
-def mended_fuse(args: list, fuzzy: float, *, may_go: set[int] = frozenset(), instead: dict[int, object] | None = None,
+def mended_fuse(args: list, fuzzy: float, *, may_go: AbstractSet[int] = frozenset(), instead: dict[int, object] | None = None,
                 bad: list[tuple] | None = None):
     """(the fuse made, the arguments that went in, the indices left out, what was done in words or ""). `may_go`: the
     arguments that may be left out (grown patches); `instead`: what goes in for one left out (the mid-face itself);
@@ -198,7 +199,7 @@ def mended_fuse(args: list, fuzzy: float, *, may_go: set[int] = frozenset(), ins
     raise ValueError("the grown mid-faces could not be fused")
 
 
-def fewest(may_go: set[int], pairs: list[tuple]) -> set[int] | None:
+def fewest(may_go: AbstractSet[int], pairs: list[tuple]) -> set[int] | None:
     """The fewest arguments among `may_go` that take every one of `pairs` with them (the one in most pairs first); None
     when some pair has none of them."""
     out: set[int] = set()

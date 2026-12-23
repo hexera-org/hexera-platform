@@ -174,9 +174,11 @@ def _artifact_label(artifact_type, engine: str, logical_key: str = "") -> str:
     if _t == "mesh_bundle":
         try:
             from meshpipeline.engines.registry import get_spec
-            return f"{get_spec(engine).deliverable.label} (.tar.gz)"
+            deliverable = get_spec(engine).deliverable
         except Exception:  # noqa: BLE001 - an unknown engine still gets a true name
-            return "Mesh case (.tar.gz)"
+            deliverable = None
+        # (an engine with no deliverable gets the same true name)
+        return f"{deliverable.label} (.tar.gz)" if deliverable is not None else "Mesh case (.tar.gz)"
     return _t.replace("_", " ").capitalize()
 
 
@@ -505,7 +507,7 @@ def mesh_kind_of(job) -> str | None:
         return _FLOW_KIND[purpose]
     if purpose != "structural":
         return None
-    size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), dict) else {}
+    size = _size if isinstance((_size := fr.get("mesh_size")), dict) else {}
     noun = str(size.get("noun") or "")
     if noun == "shell elements":
         return "shell"
@@ -851,7 +853,8 @@ def _change_facts(flags: list[dict], comment: str, *, session_id: str, payload: 
             marks_lost=marks_lost), marks
     from meshpipeline.application import mark_asks as MA
 
-    asks = MA.for_flags(flags, comment) if flags else []
+    # (a list of Mappings for for_flags, which only reads it)
+    asks = MA.for_flags(list(flags), comment) if flags else []
     # marks on no face of the part start nothing: the reply asks for the spot (VER-10)
     kind = CR.KIND_ASK if flags and not faces and not marks_lost else CR.KIND_CHANGE
     flow = str(payload.get("purpose") or "") != FEA_PURPOSE
@@ -1095,7 +1098,7 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
     # BUILT BEFORE THE TRANSACTION, because it is what the operation is identified by. This is the
     # same dict that is dispatched below - identity and intent cannot drift apart if there is only
     # one of them.
-    user_dispute = {
+    user_dispute: dict[str, Any] = {
         "of_job_id": str(job_id),
         "mode": _mode,
         "comment": (body.comment or "")[:2000],
@@ -1252,8 +1255,8 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
         return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS, reply=CHAT_GONE)
     # the session reads kept AND the run reads kept: the older path answers. A run recorded as Opus's (its own owner,
     # hand-off or kind) is Opus's even if the session now reads kept - the send-back is about that run
-    if not await asyncio.to_thread(EC.owns, session) and not (payload and await asyncio.to_thread(_run_is_opus,
-                                                                                                    payload)):
+    if not await asyncio.to_thread(EC.owns, session) and not (bool(payload) and await asyncio.to_thread(
+            _run_is_opus, payload)):
         await asyncio.to_thread(OR.never_on_opus, "the kept send-back (api/v1/simulation._to_opus)", session)
         return None
     sid = str(session.id)

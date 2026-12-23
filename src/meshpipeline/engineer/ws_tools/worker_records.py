@@ -66,7 +66,7 @@ def look_worker(session: Any, args: dict[str, Any]) -> Any:
     except LEAD.Refused as exc:
         return {"refused": str(exc)}
     sid = str(study["id"])
-    ours = {int(b.get("number")) for b in LEAD.study_builds(study) if b.get("number") is not None}
+    ours = {int(number) for b in LEAD.study_builds(study) if (number := b.get("number")) is not None}
     want = _ints(args.get("builds"))
     if not want:
         return {"refused": "give builds: the build numbers to open (#n in the round table)"}

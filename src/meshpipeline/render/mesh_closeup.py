@@ -153,7 +153,7 @@ def _panel(ax, faces, at, n, u, v, half: float, segs: np.ndarray, *, ring_mm: fl
             depth_of = [(polys[i] - at) @ n for i in order]
             seen = _seen_pieces(np.stack([s @ u, s @ v, s @ n], axis=2), verts, depth_of, half)
             if len(seen):
-                ax.add_collection(LineCollection(seen, colors=CAD_EDGE, linewidths=1.3))
+                ax.add_collection(LineCollection(list(seen), colors=CAD_EDGE, linewidths=1.3))
     from matplotlib.patches import Circle
     ax.add_patch(Circle((0, 0), max(ring_mm, half * 0.04), fill=False, edgecolor=RING, linewidth=2.0))
     ax.set_xlim(-half, half)
@@ -212,7 +212,7 @@ def _seen_pieces(s: np.ndarray, verts: Sequence[np.ndarray], depths: Sequence[np
     tol = max(2.0 * px, 0.25 * float(np.median(np.concatenate(edges))) if edges else 0.0)
     out = []
     for a, b in s:
-        k = int(min(max(np.linalg.norm((b - a)[:2]) / (0.5 * px), 1), 400))
+        k = int(min(max(float(np.linalg.norm((b - a)[:2])) / (0.5 * px), 1.0), 400.0))
         p = a + (b - a) * np.linspace(0.0, 1.0, k + 1)[:, None]
         i = np.floor((p[:, :2] + half) / px).astype(int)
         inn = (i >= 0).all(axis=1) & (i < g).all(axis=1)

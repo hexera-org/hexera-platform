@@ -458,7 +458,7 @@ def run_openings(sid: str, before: list[dict[str, Any]], after: list[dict[str, A
             continue
         elsewhere = new is not None and bool(new.get("near_mm"))
         changes.append({"id": oid, "gone": True, "moved": elsewhere})
-        if elsewhere:
+        if elsewhere and new is not None:
             changes.append(placed(new, new["near_mm"], new["type"]))
     changes += [placed(q, q["near_mm"], q["type"]) for name, q in now.items() if name not in was and q.get("near_mm")]
     changes += [placed({k: v for k, v in c.items() if k != "name"}, c["at_mm"], CLOSED) for c in close]

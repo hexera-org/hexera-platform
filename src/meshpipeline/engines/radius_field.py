@@ -218,12 +218,12 @@ def local_radius(points: np.ndarray, faces: np.ndarray, interior_point, r_lo: fl
             r[i] = rv[loc.FindClosestPoint(pts[i])]
     r = np.clip(r, r_lo, r_hi)
     if own_passage:
-        mid, half = pts - n * r[:, None], r
+        mid_at, half_at = pts - n * r[:, None], r
         if across_faces is not None:
             # (a sharp edge's point has no one normal: its reading's middle is its face's)
             on = ~sharp
-            mid, half = np.vstack([mid[on], across_faces[0]]), np.concatenate([half[on], across_faces[1]])
-        r = _passage_min(pts, r, mid, np.clip(half, r_lo, r_hi))
+            mid_at, half_at = np.vstack([mid_at[on], across_faces[0]]), np.concatenate([half_at[on], across_faces[1]])
+        r = _passage_min(pts, r, mid_at, np.clip(half_at, r_lo, r_hi))
     else:
         r = _ball_min(pts, r, RADIUS_MIN_REACH)
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])

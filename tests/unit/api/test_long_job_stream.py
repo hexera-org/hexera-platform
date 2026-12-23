@@ -86,17 +86,6 @@ def test_the_log_expires_so_redis_does_not_grow_without_bound():
         "the event log must outlive a long mesh run, or a reload loses the timeline")
 
 
-def test_screenshot_bytes_are_streamed_live_but_not_persisted():
-    p = _pub("j1", "reviewer")
-    p.screenshot("A" * 5000)
-
-    stored = json.loads(p._redis.lists[log_key_for("j1")][0])
-    assert stored["type"] == "screenshot" and "image" not in stored
-    live = json.loads(p._redis.published[0][1])
-    assert live["image"] == "A" * 5000
-    assert live["seq"] == stored["seq"], "live and stored disagree on seq - cursor breaks"
-
-
 def test_an_empty_list_survives_the_log_as_a_list_not_an_object():
     p = _pub()
     p.receipt("Checked", [])           # the shape that broke

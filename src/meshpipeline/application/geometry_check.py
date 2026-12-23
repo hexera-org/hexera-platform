@@ -2201,7 +2201,7 @@ def _reach_openings(facts: dict, imap) -> None:
         if spaced and isinstance(o.get("space"), int):
             in_space[o["space"]] = in_space.get(o["space"], 0) + 1
     for o in ports:
-        what, pid = seen[id(o)]
+        what = seen[id(o)][0]
         if spaced and isinstance(o.get("space"), int):
             if what == "material" and not fluid_body:
                 why[id(o)] = "material"

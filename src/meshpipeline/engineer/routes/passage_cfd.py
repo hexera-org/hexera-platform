@@ -17,6 +17,8 @@ from meshpipeline.engineer.routes.foam_cfd import FIX, FoamCfd, _rows
 from meshpipeline.engines.cfd_engineer import CfdJob
 
 MODULE = "meshpipeline.engineer.routes.passage_cfd"
+#: the run result's keys kept in a build's native.json (the passage meshers' own result blocks among them)
+_NATIVE_KEYS = ("rc", "timed_out", "stalled", "log_tail", "repair_note", "openfoam_case", "netgen")
 #: what a command that needs a box round the body does inside a part
 NO_BOX = ("inside a part there is no far-field box: the fluid is the part's inside between its openings, so this has "
           "nothing to set")
@@ -37,6 +39,14 @@ class PassageCfd(FoamCfd):
     skin, rims = "", False
     #: the staged folders the plan reads besides the workspace's own files
     staged_dirs: tuple[str, ...] = ()
+    #: the run's own state, with its file (PassageCfdJob.route): what the engine stages again at corrected openings
+    run_state: Any = None
+
+    @staticmethod
+    def measure_in_child(job: dict[str, Any]) -> None:
+        """A build measured in the child program: the OpenFOAM case's own check (a mesher with its own check says so)."""
+        from meshpipeline.engineer.routes.foam_cfd import _measure as foam_measure
+        foam_measure(job)
 
     def job_words(self) -> str:
         return (f"This is INTERNAL flow on {self.makes.split(':')[0]}, the mesher the user asked for: the fluid fills "
@@ -108,7 +118,9 @@ class PassageCfd(FoamCfd):
         return None
 
     def _build_once(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
-                    stall_s: float = STALL_S) -> BuildResult:
+                    stall_s: float = STALL_S, **_solid_only: Any) -> BuildResult:
+        # (`_solid_only`: the FEA solid route's own build switches - each part, volume mesher, one thread, mend - which
+        # a passage mesher has none of)
         out = run_dir / "builds" / build_id
         case = out / "case"
         shutil.rmtree(case, ignore_errors=True)
@@ -168,8 +180,7 @@ class PassageCfd(FoamCfd):
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
         write_json(out / "native.json", {k: v for k, v in ran.items()
-                                         if k in ("rc", "timed_out", "stalled", "log_tail", "repair_note",
-                                                  "openfoam_case", "netgen")})
+                                         if k in _NATIVE_KEYS})
         if int(ran.get("rc", 1)) != 0 or not (self.polymesh(case) / "owner").exists():
             tail = FX.ends(ran.get("log_tail"))
             return failed("the mesher stopped making progress, so it was stopped" if ran.get("stalled") else
@@ -241,7 +252,7 @@ class PassageCfdJob(CfdJob):
         return ("[The fluid inside the part was staged for this run (plan every build from it): "
                 + json.dumps(keep, default=str)[:4000] + "]") if keep else ""
 
-    def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
+    def route(self, cad: Path, k: float, *, ws: Path | str, state: Any, job_id: str) -> Any:
         route = self._route_class()(cad, k, base=ws, state=state, job_id=job_id)
         # (the run's own state, with its file: what the engine stages again at corrected openings, engines/openings_set)
         route.run_state = state
@@ -254,13 +265,11 @@ class PassageCfdJob(CfdJob):
 
 # ---------------------------------------------------------------------------------------------------- child side
 def _measure(job: dict[str, Any]) -> None:
-    engine = str(job.get("engine") or "")
-    if engine == "vmtk":
-        from meshpipeline.engineer.routes.vmtk_cfd import measure
-        measure(job)
-        return
-    from meshpipeline.engineer.routes.foam_cfd import _measure as foam_measure
-    foam_measure(job)
+    """The build measured by its own mesher's route (PassageCfd.measure_in_child)."""
+    from meshpipeline.engineer.routes import PASSAGE_ROUTES
+    load = PASSAGE_ROUTES.get(str(job.get("engine") or ""))
+    route: type[PassageCfd] = load() if load is not None else PassageCfd
+    route.measure_in_child(job)
 
 
 def main(argv: list[str]) -> int:

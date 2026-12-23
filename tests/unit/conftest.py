@@ -297,10 +297,41 @@ def pytest_pyfunc_call(pyfuncitem):
 
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", pyfuncitem.nodeid],
                          cwd=str(pyfuncitem.config.rootpath), env={**os.environ, "SHMESH140_FRESH": "1"},
-                         capture_output=True, text=True, timeout=3600, check=False)
+                         capture_output=True, text=True, timeout=900, check=False)
+    # 900 s, not 3600: the job that contains this is capped at 55 minutes, so a child allowed an hour
+    # could never fail its own test - it could only consume the whole shard and report nothing. The
+    # longest healthy child in this family runs about 20 s, so fifteen minutes is a hang, not a slow run.
+    # The child's tail, not a sliver of it: at 3000 characters the pytest summary pushed the traceback out
+    # of the message, so a failure here said only THAT the child failed. That is what left the shell family
+    # unexplained from CI logs alone (SHMESH-140), and the evidence costs nothing but log lines.
     assert got.returncode == 0, ("run in a fresh process (this one cannot fork gmsh's quad mesher, SHMESH-140): "
-                                 + (got.stdout + got.stderr)[-3000:])
+                                 + (got.stdout + got.stderr)[-20000:])
     return True
+
+
+def _block_sigpipe() -> None:
+    """Block SIGPIPE for this process and everything it starts, so a write to a closed pipe fails with EPIPE -
+    a BrokenPipeError the code that wrote it can report - instead of killing the interpreter.
+
+    CPython installs SIG_IGN for SIGPIPE at start-up, which has the same effect, but a native library linked
+    into this tier can put the default disposition back with a plain signal() call: gmsh, OCC and VTK all
+    install handlers. In CI runs 51243068966 and 51250213419 shard 4/6 died at exactly the same point, 44%,
+    right after tests/unit/engines/test_snappy_flagged_faces.py, with "xargs: python3: terminated by signal
+    13" and no test summary at all - the shard was lost and no test was named. Re-asserting SIG_IGN before
+    each test did not help, because the reset happens inside the test that then dies.
+
+    A signal MASK cannot be undone by signal(): it lives in the thread, not in the disposition table, so this
+    holds whatever the native code does. The mask is inherited across fork and exec, so a child this tier
+    starts also gets EPIPE rather than death - which is what we want here (a test child that writes into a
+    closed pipe should fail its test), though it is why this belongs in the test harness and not in the
+    product."""
+    import signal
+
+    if hasattr(signal, "SIGPIPE") and hasattr(signal, "pthread_sigmask"):
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGPIPE})
+
+
+_block_sigpipe()
 
 
 @_pytest.fixture(autouse=True)

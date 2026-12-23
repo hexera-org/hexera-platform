@@ -10,6 +10,9 @@ gmsh = pytest.importorskip("gmsh")
 
 from meshpipeline.engines.gmsh import shell_quadqs as Q  # noqa: E402
 
+#: SHMESH-140: these tests fork gmsh's quad mesher themselves (tests/unit/conftest.py)
+pytestmark = pytest.mark.forks_quad_mesher
+
 
 @pytest.fixture()
 def model():

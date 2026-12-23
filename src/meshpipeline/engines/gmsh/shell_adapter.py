@@ -2803,7 +2803,7 @@ def mesh_shell(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log:
             kw_ = {"mm_per_unit": mm_per_unit, "log": log, "target": target, "correction": correction}
             t_j = time.monotonic()
             out = _finished(brep, record, requirements=requirements, allowed=allowed, **kw_)
-            if _JUDGING[0]:
+            if _JUDGING[0] and requirements is not None:          # (_JUDGING needs requirements: set just above)
                 # SHMESH-176: the finished candidates judged by what the eye sees
                 out = _judged(out, brep, record, took=time.monotonic() - t_j, requirements=requirements,
                               **{**kw_, "log": None})
@@ -4964,7 +4964,7 @@ def _feature_plan(gmsh, faces, size_of: dict, aside: set, sizing: dict | None, m
     """SHMESH-149: the feature strips' plan for the whole-part quad route (engines/gmsh/shell_features), or None when
     the shell is not sized by the user (no detail-at-features level) or the steps are off. Never raises."""
     fd = (sizing or {}).get("feature_detail")
-    if not fd or not (SF.STRIPS or SF.RINGS) or not (sizing or {}).get("global_mm") or _FEAT_OFF_NOW[0]:
+    if sizing is None or not fd or not (SF.STRIPS or SF.RINGS) or not (sizing or {}).get("global_mm") or _FEAT_OFF_NOW[0]:
         return None             # (off after a failure with them: the part is meshed exactly as before)
     try:
         fmin = float(fd["fraction"]) * float(sizing["global_mm"]) / mm
@@ -7435,8 +7435,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             except Exception as exc_c:  # noqa: BLE001 - a cut ring never costs the mesh
                 cut_rings, cut_why = [], {f"failed ({type(exc_c).__name__})": 1}
             kinds_c: dict[str, int] = {}
-            for x in cut_rings:
-                kinds_c[str(x["kind"])] = kinds_c.get(str(x["kind"]), 0) + 1
+            for ring_c in cut_rings:
+                kinds_c[str(ring_c["kind"])] = kinds_c.get(str(ring_c["kind"]), 0) + 1
             _CUT_WHY[0] = {"made": len(cut_rings), "kinds": kinds_c, "why": dict(cut_why),
                            "nodes": [int(sum(x["counts"][c] for c in x["hole"])) for x in cut_rings]}
         washer_holes = {c for w in rings for c in w.hole_after} | block_holes
@@ -7606,7 +7606,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 hi_e = (sizing or {}).get("high_mm")
                 lo_e = (sizing or {}).get("low_mm")
                 stop_f = {w.box for w in rings if w.box} | annuli
-                ring_c = {c for w in rings for c in (w.ring_parts or ([w.ring] if w.ring else []))}
+                # (ring_curves, not ring_c: that name holds a dict of counts further down this function)
+                ring_curves = {c for w in rings for c in (w.ring_parts or ([w.ring] if w.ring else []))}
 
                 def ok_len(ln: float, n_: int, x: int | None = None) -> bool:
                     """Inside the user's edges, and (SHMESH-51o48) no coarser than the size the rules gave the faces
@@ -7623,7 +7624,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
                 # (a planned count - map_faces' or a block's preset - is not set until its cell is a grid: only the grids'
                 # own curves, the rings', the curves 51c / 51o39 / 51o44 / 51o46 set, are held)
-                held_c = in_grid | ring_c | evened_curves | (set(box_wish_long) & set(known) - set(_grid_counts))
+                held_c = in_grid | ring_curves | evened_curves | (set(box_wish_long) & set(known) - set(_grid_counts))
 
                 def held(x: int) -> bool:
                     """SHMESH-51o47: whether a curve's count is set for the mesh - a grid's, a ring's, a box's, or one
@@ -7639,14 +7640,14 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
                 def mover(sd: list[int]):
                     """('free', pieces) / ('band', chain) / None: what on this side may take a new count."""
-                    free_s = [x for x in sd if not held(x) and x not in in_grid and x not in ring_c and alone(x)
+                    free_s = [x for x in sd if not held(x) and x not in in_grid and x not in ring_curves and alone(x)
                               and not any(int(f) in stop_f for f in gmsh.model.getAdjacencies(1, x)[0])]
                     if free_s and all(held(x) or x in free_s for x in sd):
                         return "free", free_s
-                    if len(sd) == 1 and sd[0] in known and sd[0] in in_grid and sd[0] not in ring_c \
+                    if len(sd) == 1 and sd[0] in known and sd[0] in in_grid and sd[0] not in ring_curves \
                             and sd[0] not in box_wish:
                         ch = _band_chain(gmsh, sd[0], grids, stop_f)
-                        if ch and not any(x in ring_c or x in box_wish or not alone(x) for x in ch):
+                        if ch and not any(x in ring_curves or x in box_wish or not alone(x) for x in ch):
                             return "band", ch
                     return None
 
@@ -7913,9 +7914,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             # SHMESH-173: a fanned ligament end's cut holds the strip's rows across it (the straight cut's count): the
             # strip takes it through (as a cut ring's count), the field meets it node to node
             fan_k = {c: k for c, k in SF.fan_counts(gmsh, lig_fans).items() if c not in cut_counts}
-            for c, k in fan_k.items():
-                cut_counts[int(c)] = int(k)
-                gmsh.model.mesh.setTransfiniteCurve(int(c), int(k) + 1)
+            for fc, fk in fan_k.items():
+                cut_counts[int(fc)] = int(fk)
+                gmsh.model.mesh.setTransfiniteCurve(int(fc), int(fk) + 1)
             washer_curves = set(washer_curves) | set(fan_k)
             if _LIG_WHY[0]:
                 _LIG_WHY[0]["fan_cuts_held"] = len(fan_k)
@@ -7993,7 +7994,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 # SHMESH-71: another 2D algorithm for a face that held gmsh past the watchdog
                 gmsh.model.mesh.setAlgorithm(2, t, LADDER_ALGO[rung])
         for t, k_ in tag_of.items():
-            if (by_ := _fate_spot(facts[k_]).get("mesher")) if _FACE_FATE.get("spot") else None:
+            by_ = _fate_spot(facts[k_]).get("mesher") if _FACE_FATE.get("spot") else None
+            if by_:
                 gmsh.model.mesh.setAlgorithm(2, t, SPOT.MESHERS[by_])
         if HOLE_COUNT_FREE and kind != "triangles" and structure not in ("free", "no_washers"):
             # SHMESH-119: a round hole the washer step left without a ring keeps the hole rule's count round it
@@ -9139,9 +9141,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                                               (T, t_face, shell_quality.tria_measures, shell_quality._tria_past)):
             if not len(els):
                 continue
-            fk = np.asarray(faces_, dtype=np.int64)
+            face_keys = np.asarray(faces_, dtype=np.int64)      # (fk is an int count elsewhere here)
             for kp in judged - hurt_p:
-                mine = els[fk == kp]
+                mine = els[face_keys == kp]
                 if not len(mine):
                     continue
                 longest = np.linalg.norm(xyz[mine] - xyz[np.roll(mine, -1, axis=1)], axis=2).max()

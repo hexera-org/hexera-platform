@@ -56,4 +56,11 @@ async def read_delivered_size(job_id: Any) -> int | None:
         return None
 
 
-__all__ = ["delivered_size", "of_final_result", "read_delivered_size"]
+async def owned_run(db: Any, job_id: Any, owner_id: str, *, organization_id: str | None) -> Any:
+    """The run `job_id` as its owner may see it (None when it is not theirs), read in the caller's session - so a
+    route asking about a run never reaches for the job repository itself."""
+    from meshpipeline.persistence.repositories.job_repository import JobRepository
+    return await JobRepository().get_for_owner(db, job_id, owner_id, organization_id=organization_id or "")
+
+
+__all__ = ["delivered_size", "of_final_result", "owned_run", "read_delivered_size"]

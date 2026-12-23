@@ -107,7 +107,7 @@ def compose_system() -> str:
 
 def messages_for(text: str, last_line: str, recent: list[dict] | None = None) -> list[dict]:
     """`recent`: the conversation's last few lines (CHAT-llm2: intent is read with the conversation in view)."""
-    body = {"assistant_last_line": str(last_line or "")[-600:], "user_message": str(text or "")}
+    body: dict[str, object] = {"assistant_last_line": str(last_line or "")[-600:], "user_message": str(text or "")}
     if recent:
         body = {"conversation_before": [{"role": str(m.get("role") or ""), "said": str(m.get("content") or "")[:300]}
                                         for m in recent[-6:] if isinstance(m, dict)], **body}

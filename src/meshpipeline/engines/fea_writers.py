@@ -374,7 +374,7 @@ def write_cdb(path: Path | str, prep: Prepared, *, cad_names: dict[str, str] | N
     lines.append("(19i9)")
     for e, conn in enumerate(prep.elements.tolist(), start=1):
         typ = 1
-        if en is not None:
+        if en is not None and et_of is not None:     # (set together above)
             n = int(en[e - 1])
             typ, conn = et_of[n], [conn[i] for i in ANSYS_ORDER[n]]
         k = len(conn) if en is not None else per

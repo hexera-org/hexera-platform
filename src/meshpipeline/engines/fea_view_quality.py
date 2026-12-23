@@ -708,7 +708,9 @@ def model_fields(mesh: Mapping, workspace, quality: Mapping | None, names: Seque
     order = np.argsort(fk, kind="stable")
     fk, fo = fk[order], fo[order]
     # which element is behind each drawn face (-1: a plate, or a face no solid element has)
-    solid_patches, plate_patches, behind_of = [], [], {}
+    solid_patches: list[tuple[str, Any]] = []
+    plate_patches: list[tuple[str, Any]] = []
+    behind_of: dict[str, np.ndarray] = {}
     for name, polys in drawn:
         el = np.full(len(polys), -1, dtype=np.int64)
         for k in (3, 4):
@@ -819,7 +821,7 @@ def _asks_of_model(quality: Mapping | None, ms: Mapping, vals: Mapping[str, np.n
         for a in typed_asks(quality):
             v = SS.asked_values(ms["x_mm"], ms["blocks"], a["measure"], a["op"])
             live = np.flatnonzero(np.isfinite(v)) if v is not None else np.zeros(0, dtype=np.int64)
-            if not len(live):
+            if v is None or not len(live):
                 continue
             same = np.isfinite(v)
             mk = next((k for key, k, *_r in _MODEL if k in metrics and np.array_equal(np.isfinite(vals[key]), same)

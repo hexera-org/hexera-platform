@@ -23,6 +23,7 @@ import resource
 import struct
 import sys
 import traceback
+from collections.abc import Sequence
 
 #: the exit code when the jail could not be applied: the code never ran
 JAIL_FAILED = 86
@@ -118,7 +119,7 @@ def _fs_rights(abi: int) -> int:
 
 
 def _landlock(libc, ro: list[str], ro_must: list[str], rw: list[str], files_rw: list[str],
-              ls: list[str] = ()) -> int:
+              ls: Sequence[str] = ()) -> int:
     """Restrict this process to read `ro` and `ro_must`, read and write `rw` (and the device files `files_rw`), and only
     list the folders `ls` (names, never contents: where the app sits inside a granted folder); returns the ABI. A path
     of `ro` or `ls` that is not there is passed over; one of `ro_must` or `rw` fails the jail."""

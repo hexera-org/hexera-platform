@@ -590,7 +590,8 @@ def fake_panel_module(run_panel: Any) -> SimpleNamespace:
 
     constants = {n: v for n, v in vars(real_panel).items()
                  if not n.startswith("_") and not callable(v) and not inspect.ismodule(v)}
-    return SimpleNamespace(**constants, run_panel=run_panel)
+    # the result RECORD type is data, not behaviour: assemble builds one for a skipped target (#626)
+    return SimpleNamespace(**constants, MemberResult=real_panel.MemberResult, run_panel=run_panel)
 
 
 def _panel_attributes_read_by_assemble() -> set[str]:

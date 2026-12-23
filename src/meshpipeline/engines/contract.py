@@ -66,7 +66,7 @@ def _normalise_patches(entries: list) -> dict[str, str]:
 
 def check_contract(
     intake_patches: list,
-    manifest_patches: list,
+    manifest_patches: list | dict,
     manifest_patch_types: dict,
 ) -> tuple[bool, str]:
     declared = _normalise_patches(intake_patches)

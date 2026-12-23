@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from meshpipeline.contracts.review_evidence import (
     InspectionTarget,
@@ -446,6 +446,10 @@ class EngineSpec:
     #: refuses a rework that breaks this before a rebuild is spent (registry.engines_reworking_a_kept_base). Empty =
     #: the session checks nothing first; the route itself says why a rework cannot run.
     reworks_kept_base_for: tuple[str, ...] = ()
+    #: THE ENGINEER'S FEA SOLID ROUTE: this engine's engineer route builds the tetrahedral structural solid with the FEA
+    #: sizer - its solver decks are fixed downloads, a mesh family count-tests and scales its automatic sizes on it, and
+    #: its last-resort tools and rework cell room apply (registry.builds_fea_solid). False = none of these.
+    fea_solid_route: bool = False
 
     def forms_for(self, flow: str) -> tuple[str, ...] | None:
         """The geometry forms this bundle consumes for `flow`, or None when it is not designed
@@ -1146,6 +1150,18 @@ class MeshEngine(Protocol):
     def export_volume_vtk(self, workspace) -> str | None: ...
     def build_review_msh(self, workspace, patches_tris: dict): ...
     def write_manifest(self, workspace, **kwargs): ...
-    def finalize(self, workspace_dir, intake_patches, engine, domain, internal_flow, engine_params): ...
+    def finalize(self, workspace_dir, intake_patches, engine, domain, internal_flow, engine_params,
+                 flow_topology: str = ""): ...
+
+    # checks an engine declares (pipeline/executor): None when it has none to make
+    def check_domain_extents(self, request_txt, manifest): ...
+    def check_solvability(self, workspace, metrics_out=None): ...
+
+    # the engineer's routes (engineer/routes/foam_cfd, vmtk_cfd): the runner's own numbers and case set-up.
+    # Bundles differ in the keywords they need beyond these (cfMesh: wall_patch, contract_patches, args, cell_budget,
+    # surface; VMTK and the multi-region snappy take and ignore the rest)
+    def external_defaults(self) -> dict: ...
+    def configure_mesh(self, workspace, *, strategy: dict, geometry_file: str = "input.stl",
+                       **kwargs: Any) -> dict: ...
 
 

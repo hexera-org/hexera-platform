@@ -134,6 +134,16 @@ def _plate_figures(P: np.ndarray, els: np.ndarray, element: str) -> dict[str, np
 
 # ------------------------------------------------------------------------------------ meshes ----
 
+def _mean_corner_of(P: np.ndarray, c: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
+    """The centres of elements `ix` of connectivity `c`: the mean of their corners."""
+    return lambda ix: P[c[ix]].mean(axis=1)
+
+
+def _rows_of(at: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
+    """The centres of items `ix`: their rows of `at`."""
+    return lambda ix: at[ix]
+
+
 def fea(points, *, solids: Sequence[tuple[str, np.ndarray]] = (), plates: Sequence[tuple[str, np.ndarray]] = ()
         ) -> dict | None:
     """An FEA mesh's checks: `solids` [(element, 0-based connectivity)] of "tet" (4 or 10 nodes, read at its
@@ -144,7 +154,7 @@ def fea(points, *, solids: Sequence[tuple[str, np.ndarray]] = (), plates: Sequen
     groups = [(e, c[:, :4] if e == "tet" else c) for e, c in groups]
     if not groups or sum(len(c) for _e, c in groups) > MAX_ELEMENTS:
         return None
-    figs = {}
+    figs: dict[str, tuple[np.ndarray, dict[str, np.ndarray]]] = {}
     for e, c in groups:
         f = _solid_figures(P, c, e) if e in _KINDS else _plate_figures(P, c, e)
         if e in figs:                                  # two blocks of one kind: one count
@@ -166,7 +176,7 @@ def fea(points, *, solids: Sequence[tuple[str, np.ndarray]] = (), plates: Sequen
             plate = solver == "nastran" and element in ("quad", "tria")
             past = _plate_nastran_past(v, row[2], row[3]) if plate else _past(v, row[2], row[3])
             hit[element] = hit.get(element, np.zeros(len(v), bool)) | past
-            rows.append(_check(row, v, lambda ix, c=c: P[c[ix]].mean(axis=1), past))
+            rows.append(_check(row, v, _mean_corner_of(P, c), past))
         by[solver] = rows
         each[solver] = int(sum(int(h.sum()) for h in hit.values()))
     out = _out(by)
@@ -187,7 +197,7 @@ def cfd(*, non_ortho: np.ndarray, skewness: np.ndarray, aspect_ratio: np.ndarray
         rows = []
         for row in checks_for(solver):
             v, at = values[row[1]]
-            got = _check(row, v, lambda ix, at=at: at[ix])
+            got = _check(row, v, _rows_of(at))
             got["metric"] = row[1]                    # the same figure the heatmap colours by
             rows.append(got)
         by[solver] = rows

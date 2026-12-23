@@ -340,8 +340,11 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
         path, rec, aim, share = job
         ST.THROUGH[:] = through
         _IN_BODY[0] = True
+        whole_s = SA.MESH_DEADLINE_S
         if share is not None:
-            SA.MESH_DEADLINE_S = share      # (this child's own: the body's share of the whole's limit)
+            # (the body's share of the whole's limit; put back after: with one worker, or a child that failed, the
+            # body is meshed in this process, and the whole's later steps read the whole's limit, not the last share)
+            SA.MESH_DEADLINE_S = share
         if n_w > 1:
             PROG.quiet()
         got_log: list = []
@@ -356,6 +359,7 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
             return ("error", f"{type(exc).__name__}: {exc}", None, got_log, SPOT.STATE["tries"][n0:])
         finally:
             _IN_BODY[0] = False
+            SA.MESH_DEADLINE_S = whole_s
             ST.THROUGH.clear()
 
     got = BP.fork_map(one, jobs, n_w)

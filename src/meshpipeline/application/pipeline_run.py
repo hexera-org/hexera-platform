@@ -10,7 +10,7 @@ import os
 import uuid
 from collections.abc import Mapping, MutableMapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.agents.intake.settings as icfg
@@ -891,7 +891,8 @@ async def _run_async(req: JobRequest) -> dict:
             make_pipeline_state,
             pin_selected_engine,
         )
-        initial_state: PipelineState = make_pipeline_state(
+        # (make_pipeline_state builds every field PipelineState declares, as a plain dict)
+        initial_state = cast(PipelineState, make_pipeline_state(
             job_id=job_id,
             domain=req.domain,
             user_id=owner_id,
@@ -927,7 +928,7 @@ async def _run_async(req: JobRequest) -> dict:
                                       "temperature": provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                                       "max_tokens": provcfg.SEARCH_SUMMARIZER_MAX_TOKENS},
             },
-        )
+        ))
 
         # THE USER'S ENGINE IS THE RUN'S ENGINE. Pinned into the state before the graph exists, so
         # node_engine_select honours it rather than deriving a candidate from the purpose. Placed
@@ -978,10 +979,12 @@ async def _run_async(req: JobRequest) -> dict:
         _dim = str(getattr(req, "dimensionality", "") or "")
         _card = "" if req.user_dispute else await asyncio.to_thread(
             _CE.card_engine, str(session_id or ""), {"purpose": str(purpose or ""), "dimensionality": _dim})
-        _start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
-                                  dimensionality=_dim, card=_card)
-        if _start is not None:
-            _asked_engine, _engine_why = _start
+        # Named _engine_start, not _start: the budget decision below owns that name (its reader greps this
+        # source for "if _start.exhausted:"), and one name for two types is what mypy flagged here.
+        _engine_start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
+                                        dimensionality=_dim, card=_card)
+        if _engine_start is not None:
+            _asked_engine, _engine_why = _engine_start
         _pinned_engine = await pin_selected_engine(initial_state, _asked_engine, jlog=jlog,
                                                    publish=_announce_engine)
 

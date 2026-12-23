@@ -5,8 +5,8 @@ The headline (review_outcome_of), the API's count (asks_of), the review line and
 from __future__ import annotations
 
 from meshpipeline.application import final_result as fr
-from meshpipeline.contracts.narration import review_line
-from meshpipeline.engines.mesh_requirements import asks_missed_words, asks_tally
+from meshpipeline.contracts.narration import asks_missed_words, review_line
+from meshpipeline.engines.mesh_requirements import asks_tally
 
 
 def _rows(*rows):

@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import math
 from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 
@@ -60,7 +61,7 @@ def build(record: Mapping | None, fm, scale: float = 1.0) -> dict | None:
     measurement). Lengths in mm as the record holds them; places in the skin's metres. Pure."""
     if not isinstance(record, Mapping) or fm is None or not len(fm.tris):
         return None
-    rows = record.get("faces") if isinstance(record.get("faces"), Mapping) else {}
+    rows = _rows if isinstance(_rows := record.get("faces"), Mapping) else {}
     walls = {name: face_wall(rows.get(name)) for name in fm.names}
     measured = [t for t in walls.values() if t is not None]
     if not measured:
@@ -70,9 +71,9 @@ def build(record: Mapping | None, fm, scale: float = 1.0) -> dict | None:
     label = np.asarray(fm.label, dtype=np.int64)
     pts, tris, lab = merged(np.asarray(fm.xyz, dtype=np.float64) * float(scale), np.asarray(fm.tris), label)
     used, local = np.unique(tris.ravel(), return_inverse=True)
-    faces = [{"id": name, **({"wall_mm": round(walls[name], 4)} if walls[name] is not None else {}),
+    faces = [{"id": name, **({"wall_mm": round(w, 4)} if (w := walls[name]) is not None else {}),
               "line": face_line(rows.get(name))} for name in fm.names]
-    marks = []
+    marks: list[dict[str, Any]] = []
     for row in rows.values():
         if not isinstance(row, Mapping) or row.get("relief"):
             continue
@@ -82,7 +83,7 @@ def build(record: Mapping | None, fm, scale: float = 1.0) -> dict | None:
                 continue
             marks.append({"at_m": [round(float(v) * 1e-3, 9) for v in at], "words": f"{length(t)} thin spot",
                           "mm": round(t, 4)})
-    thick = record.get("thickness") if isinstance(record.get("thickness"), Mapping) else {}
+    thick = _thick if isinstance(_thick := record.get("thickness"), Mapping) else {}
     at, t = thick.get("at_mm"), _f(thick.get("min_mm"))
     if t is not None and isinstance(at, (list, tuple)) and len(at) == 3 and not any(
             abs(m["mm"] - t) <= 1e-9 * max(t, 1.0) for m in marks):

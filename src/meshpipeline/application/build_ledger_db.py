@@ -94,7 +94,7 @@ def job_fields(job: Any) -> dict[str, Any]:
     payload = getattr(job, "dispatch_payload", None) or {}
     fr = getattr(job, "final_result", None) if isinstance(getattr(job, "final_result", None), dict) else None
     status = R.status_of(getattr(job, "status", None), fr)
-    ladder = (fr or {}).get("engine_ladder") if isinstance((fr or {}).get("engine_ladder"), Mapping) else {}
+    ladder = _ladder if isinstance(_ladder := (fr or {}).get("engine_ladder"), Mapping) else {}
     engine = str(ladder.get("delivered_engine") or (fr or {}).get("engine") or payload.get("mesh_engine") or "")[:32]
     # ONE CLOCK, FROM PROCEED (Areen, 20 Dec): a build's time counts from the press that made its job (created_at) - the
     # run box's own start - never from when a worker took it up (started_at, which a review rerun also moves on)
@@ -246,7 +246,7 @@ async def record_job_end(job_id: str, session_id: str = "", *, workspace: str | 
             return None
         fr = job.final_result if isinstance(job.final_result, dict) else None
         f = job_fields(job)
-        eng = rec.get("engineer") if isinstance(rec.get("engineer"), Mapping) else None
+        eng = _eng if isinstance(_eng := rec.get("engineer"), Mapping) else None
         facts = R.facts_of(engineer=eng, final_result=fr, quality=rec.get("quality"),
                            seconds=f["facts"].get("seconds")) if f["status"] != "building" else {}
         row.status = f["status"]

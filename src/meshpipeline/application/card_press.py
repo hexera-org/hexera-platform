@@ -101,8 +101,8 @@ def _plan_rows(session: Any) -> list[list[str]]:
     from meshpipeline.agents.intake import approval as ap
     from meshpipeline.contracts.engine_text import without_tool_names
     brief = ap.approved_card(session) or {}
-    rows = [["Mesh", brief.get("mesh_as") or brief.get("label")], ["For", brief.get("purpose")],
-            ["Mesher", brief.get("engine")], ["Detail", brief.get("mesh_fidelity")]]
+    rows: list[tuple[str, Any]] = [("Mesh", brief.get("mesh_as") or brief.get("label")), ("For", brief.get("purpose")),
+                                   ("Mesher", brief.get("engine")), ("Detail", brief.get("mesh_fidelity"))]
     return [[k, without_tool_names(str(v)).replace("_", " ")] for k, v in rows if v]
 
 
@@ -287,7 +287,7 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
         logger.info("card press: the part's reading was not looked up - session=%s", session_id, exc_info=True)
         return None
     state = _READING_STATE.get(str((m or {}).get("state") or ""))
-    if state is None:
+    if m is None or state is None:
         return None
     since = float(m.get("since") or 0.0)
     now = now if now is not None else time.time()
@@ -378,7 +378,7 @@ def _norm(text: Any) -> str:
     return " ".join(str(text or "").lower().split())
 
 
-def said_rows(session: Any, rows: list) -> list[list[str]]:
+def said_rows(session: Any, rows: list | None) -> list[list[str]]:
     """WHAT THE USER GAVE THAT A KEPT ROUTE'S PLAN CARD SHOWS AS WELL (18 Dec: the card is the only place the list shows): each note
     they typed, under the faces it was picked with, and the part's unit - the rows the card does not have already (a
     row of Opus's that quotes a note's words is that note). Never raises."""

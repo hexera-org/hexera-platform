@@ -253,6 +253,12 @@ def _emit(session_id: str, status: str, field: str, body: dict[str, Any], after:
 _loaded: set[str] = set()
 
 
+def _registers(module: str) -> bool:
+    """Whether anything this module registers (a tool, a prompt fragment, a hook) is in the registry now."""
+    return (any(t.module == module for t in _tools.values()) or any(p[0] == module for p in _prompts)
+            or any(h[0] == module for held in _hooks.values() for h in held))
+
+
 def load_all() -> None:
     """Import every module of engineer/ws_tools (each registers itself). A module that fails to import is logged and
     skipped: the others still load. Safe to call again; a module already imported is not imported twice."""
@@ -268,7 +274,12 @@ def load_all() -> None:
         if full in _loaded:
             continue
         try:
-            importlib.import_module(full)
+            if full in sys.modules and not _registers(full):
+                # imported once, its registrations since cleared (a registry put back to how it was): importing it
+                # again is a no-op, so it is re-run to register what it owns
+                importlib.reload(sys.modules[full])
+            else:
+                importlib.import_module(full)
             _loaded.add(full)
         except Exception:  # noqa: BLE001 - one bad package never takes the others' tools away
             logger.warning("ws_registry: %s did not load; its tools and hooks are left out", full, exc_info=True)

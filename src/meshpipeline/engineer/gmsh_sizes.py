@@ -715,7 +715,7 @@ def like_sizes(groups: dict[tuple[float, float], list[int]]) -> dict[tuple[float
             size = math.exp(sum(math.log(s) * len(f) for s, f in near) / sum(len(f) for _s, f in near))
         out[(size, under)] = [x for _s, f in near for x in f]
         near.clear()
-    last = None
+    last = 0.0         # (read only once a group is held, and holding one sets it)
     for size, under in sorted(groups, key=lambda k: (k[1], k[0])):
         if near and (under != last or size > LIKE_SIZES * near[0][0]):
             close(last)

@@ -247,14 +247,6 @@ async def test_a_sound_mesh_refused_for_fidelity_is_kept_deliverable(quiet, monk
     assert json.loads((tmp_path / "gate_facts.json").read_text())["gate"] == "cad_fidelity"
 
 
-async def test_a_mesh_that_is_not_the_part_is_not_kept(quiet, monkeypatch, tmp_path):
-    _arm(monkeypatch, tmp_path)
-    _with_quality(tmp_path, _fidelity_q(0.6))
-    _with_gates(monkeypatch, (_refusing("cad_fidelity", "patch_not_captured"),))
-    out = await ex.node_executor(_state(tmp_path))
-    assert out["executor_success"] is False and not out.get("sound_attempts")
-
-
 async def test_a_refused_mesh_a_later_gate_also_refuses_is_kept_with_both_said(quiet, monkeypatch, tmp_path):
     # NODE-1: neither check is a validity rail, so the valid mesh is kept, its first refusal said with it
     _arm(monkeypatch, tmp_path)

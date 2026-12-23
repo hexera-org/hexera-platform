@@ -148,7 +148,7 @@ def spots(scene, mesh, lines: list[dict[str, Any]], measured: dict[str, Any], *,
                                 ("skewness", "worst skewness", list(bad.get("worst_skewness") or []))):
             spots_ = cluster([{**r, "shape": r.get(key)} for r in rows])
             for s in spots_[:PER_KIND]:
-                first = next((r for r in rows if r.get("at_mm") == s["at_mm"]), {})
+                first: dict[str, Any] = next((r for r in rows if r.get("at_mm") == s["at_mm"]), {})
                 add({"kind": name, "why": f"{s['count']} cell(s) at {name.split(' ', 1)[1]} {_g(s['worst_shape'])}"
                      + (" degrees" if key == "non_ortho_deg" else "") + f", a {first.get('kind', 'cell')}",
                      "at_mm": s["at_mm"], "radius_mm": s["radius_mm"], "label": [], "mark": True,
@@ -162,11 +162,11 @@ def spots(scene, mesh, lines: list[dict[str, Any]], measured: dict[str, Any], *,
     for g in ((f.get("gap_to_cad") or {}).get("spots") or [])[:PER_KIND]:
         # THE BOUNDARY OFF THE CAD past its bar (a share of the element there): a close-up on a solid mesh, a cut
         # with the CAD's line on a flow mesh
-        face = [g["face"]] if str(g.get("face") or "")[:1] == "F" else []
+        gap_face = [g["face"]] if str(g.get("face") or "")[:1] == "F" else []
         add({"kind": GAP_KIND, "why": f"the mesh's boundary is {_g(g['gap_mm'])} mm off the CAD surface"
-             + (f" at {face[0]}" if face else "") + f" ({_g(g['element_mm'])} mm elements there; the bar is "
-             f"{_g(g['bar_mm'])} mm)", "at_mm": g["at_mm"], "radius_mm": g["radius_mm"], "label": face,
-             "highlight": face, "mark": False,
+             + (f" at {gap_face[0]}" if gap_face else "") + f" ({_g(g['element_mm'])} mm elements there; the bar is "
+             f"{_g(g['bar_mm'])} mm)", "at_mm": g["at_mm"], "radius_mm": g["radius_mm"], "label": gap_face,
+             "highlight": gap_face, "mark": False,
              **({} if fea else {"cut": _cut_through(scene, g["at_mm"], float(g["radius_mm"]))})})
     floor = (f.get("bad_elements") or {}).get("floor")
     for s in cluster([r for r in worst if r not in inverted])[:PER_KIND]:
@@ -176,7 +176,7 @@ def spots(scene, mesh, lines: list[dict[str, Any]], measured: dict[str, Any], *,
              "label": [t for t in s["touches"] if t[:1] in "FE"], "mark": True, "elements": s["elements"]})
     for ln in lines:
         m = ln.get("measure") or {}
-        if m.get("what") != "element_size" or ACC.within(ln, measured.get(ln.get("id"))) is not False:
+        if m.get("what") != "element_size" or ACC.within(ln, measured.get(ln.get("id") or "")) is not False:
             continue
         for ref in [r for r in m.get("where") or [] if isinstance(r, str) and r[:1] in "FE"][:PER_KIND]:
             add(_face_view(scene, mesh, "size missed the ask", ref,
@@ -316,8 +316,8 @@ def resolve(scene, mesh, show: list[Any], candidates: list[dict[str, Any]],
                 items.append(dict(by_id[s]))
             elif s in NAMED_VIEWS or s in ("user", "opposite", "overall"):
                 items.append(whole(scene, s, camera))
-            elif opening_view(mesh, s) is not None:
-                items.append(opening_view(mesh, s))
+            elif (view := opening_view(mesh, s)) is not None:
+                items.append(view)
             else:
                 got = _face_view(scene, mesh, "place", s, s)
                 (items.append(got) if got else unknown.append(s))

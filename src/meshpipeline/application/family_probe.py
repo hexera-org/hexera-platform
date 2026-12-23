@@ -190,7 +190,8 @@ def part_builder(session_id: str, engine: str | None) -> tuple[Builder, Callable
     if part.route is None:
         done()
         raise ProbeFailed("this part has no mesher to run the test meshes on")
-    if str(part.name) != "gmsh" or (engine and str(engine) != "gmsh"):
+    from meshpipeline.engines.registry import builds_fea_solid
+    if not builds_fea_solid(part.name) or (engine and not builds_fea_solid(engine)):
         done()
         raise ProbeFailed("the count test runs on the tetrahedral FEA mesher only")
     n = {"i": 0}

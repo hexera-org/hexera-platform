@@ -244,13 +244,13 @@ def measure(mesh, plan: Mapping, *, tags_by_name: Mapping[str, list[int]] | None
     for z in zones:
         if z["kind"] != "section" or len(z.get("faces") or []) < 2 or not z.get("thickness_m"):
             continue
-        h = sizes.get(z["faces"][1])
-        if not h:
+        h_neck = sizes.get(z["faces"][1])
+        if not h_neck:
             continue
         need = float(z.get("wall_elements") or P.SECTION_ELEMENTS)
-        n = float(z["thickness_m"]) / h
+        n = float(z["thickness_m"]) / h_neck
         necks.append({"zone": z["id"], "face": z["faces"][1], "wall_mm": round(z["thickness_m"] * 1e3, 4),
-                      "size_mm": round(h * 1e3, 4), "elements": round(n, 2), "needed": need,
+                      "size_mm": round(h_neck * 1e3, 4), "elements": round(n, 2), "needed": need,
                       "ok": n >= need * TOLERANCE})
     return {
         # PLAN-fea-40: elements through the section each junction runs into - REPORTED, as the junctions are

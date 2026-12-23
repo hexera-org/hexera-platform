@@ -36,6 +36,7 @@ A finding in one of these shapes is a reason to extend the guard, not a sign it 
 from __future__ import annotations
 
 import ast
+import functools
 from collections import Counter
 from pathlib import Path
 
@@ -97,7 +98,7 @@ DISPATCHER = "bounded_child.py"
 REGISTRY = "KERNELS"
 
 
-def _registered_kernels() -> dict[str, tuple[str, ...]]:
+def _dispatcher_kernels() -> dict[str, tuple[str, ...]]:
     """`{module.py: (function, ...)}` read out of the dispatcher's registry literal."""
     path = REPAIR / DISPATCHER
     if not path.exists():
@@ -123,6 +124,126 @@ def _registered_kernels() -> dict[str, tuple[str, ...]]:
     return {module: tuple(sorted(names)) for module, names in found.items()}
 
 
+#: CRS's own bounded child (the v4/v5 kernels #628 moved into this package): `kernel_calls.register`
+#: puts a function in `kernel_calls.REGISTRY`, and the only thing that runs one is
+#: `worker_pool.WorkerPool.call(fn_name, payload, *, timeout_s)` - in a SPAWNED worker that is
+#: SIGKILLed and replaced when the call overruns its (required) timeout. A function so registered is
+#: child-side exactly like a `KERNELS` entry. Read from the source, like the dispatcher's registry.
+POOL_REGISTRY_MODULE = "kernel_calls"
+POOL_REGISTER = "register"
+
+
+def _module_of(path: Path) -> str:
+    """`meshpipeline.cad.repair[.sub].name` for a file under REPAIR."""
+    rel = path.relative_to(REPAIR).with_suffix("")
+    return ".".join((PACKAGE, *rel.parts))
+
+
+def _full_imports(tree: ast.AST, module: str) -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
+    """`(modules, functions)` like `_imports`, but by FULL module path (`ops/crossing.py` and
+    `crossing.py` are different modules), with relative imports resolved against `module`."""
+    package = module.rsplit(".", 1)[0]
+    modules: dict[str, str] = {}
+    functions: dict[str, tuple[str, str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname:
+                    modules[alias.asname] = alias.name
+        elif isinstance(node, ast.ImportFrom):
+            source = node.module or ""
+            if node.level:
+                base = package.split(".")
+                base = base[:len(base) - (node.level - 1)]
+                source = ".".join([*base, source]) if source else ".".join(base)
+            for alias in node.names:
+                local = alias.asname or alias.name
+                modules[local] = f"{source}.{alias.name}"
+                functions[local] = (source, alias.name)
+    return modules, functions
+
+
+def _pool_registered(tree: ast.AST, module: str) -> set[str]:
+    """The functions in one module decorated with `kernel_calls.register(...)`, under any alias."""
+    modules, functions = _full_imports(tree, module)
+    registry = f"{PACKAGE}.{POOL_REGISTRY_MODULE}"
+    by_name = {local for local, target in functions.items() if target == (registry, POOL_REGISTER)}
+    by_module = {local for local, target in modules.items() if target == registry}
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            func = decorator.func if isinstance(decorator, ast.Call) else decorator
+            if ((isinstance(func, ast.Name) and func.id in by_name)
+                    or (isinstance(func, ast.Attribute) and func.attr == POOL_REGISTER
+                        and isinstance(func.value, ast.Name) and func.value.id in by_module)):
+                found.add(node.name)
+    return found
+
+
+@functools.cache
+def _pool_trees() -> dict[str, ast.AST]:
+    """Every module of the package, subpackages (`ops/`, `verdict/`) included, by full name."""
+    return {_module_of(path): ast.parse(path.read_text(), filename=str(path))
+            for path in sorted(REPAIR.rglob("*.py"))}
+
+
+def _top_level(found: dict[str, set[str]]) -> dict[str, tuple[str, ...]]:
+    """`{module.py: (function, ...)}` for the package's top-level modules (the ones this guard reads)."""
+    top = {f"{PACKAGE}.{path.stem}": path.name for path in REPAIR.glob("*.py")}
+    return {top[module]: tuple(sorted(names)) for module, names in found.items()
+            if names and module in top}
+
+
+@functools.cache
+def _pool_kernels() -> dict[str, tuple[str, ...]]:
+    """The functions registered with `kernel_calls.register`, by top-level module."""
+    return _top_level({module: _pool_registered(tree, module) for module, tree in _pool_trees().items()})
+
+
+@functools.cache
+def _pool_reach() -> dict[str, tuple[str, ...]]:
+    """The functions of top-level modules that a pool kernel ANYWHERE in the package (the `ops/` op
+    kernels included) reaches across a module boundary - the child-side reach the per-module call
+    graph cannot see. Followed to a fixed point. These are child-side ROOTS, not registered kernels:
+    the registry test, which matches call names package-wide, judges only what is registered."""
+    trees = _pool_trees()
+    roots = {module: _pool_registered(tree, module) for module, tree in trees.items()}
+    changed = True
+    while changed:
+        changed = False
+        for module, tree in trees.items():
+            if not roots[module]:
+                continue
+            where = _enclosing(tree)
+            reached = _reachable(roots[module], _calls_in(tree, where))
+            modules, functions = _full_imports(tree, module)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or where.get(node, "<module>") not in reached:
+                    continue
+                func = node.func
+                target = (functions.get(func.id) if isinstance(func, ast.Name)
+                          else (modules[func.value.id], func.attr)
+                          if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name)
+                          and func.value.id in modules else None)
+                if (target and target[0] in trees and target[0] != module
+                        and target[1] not in roots[target[0]]):
+                    roots[target[0]].add(target[1])
+                    changed = True
+    return _top_level(roots)
+
+
+def _registered_kernels() -> dict[str, tuple[str, ...]]:
+    """Every function registered to run only inside a bounded child, by module: the dispatcher's
+    `KERNELS` and the CRS worker pool's `kernel_calls.REGISTRY`."""
+    merged: dict[str, set[str]] = {}
+    for found in (_dispatcher_kernels(), _pool_kernels()):
+        for module, names in found.items():
+            merged.setdefault(module, set()).update(names)
+    return {module: tuple(sorted(names)) for module, names in merged.items()}
+
+
 def _calls_in(tree: ast.AST, where: dict[ast.AST, str]) -> dict[str, set[str]]:
     """Which module-local names each function calls. The call graph, one module wide."""
     local = {node.name for node in ast.walk(tree)
@@ -136,6 +257,11 @@ def _calls_in(tree: ast.AST, where: dict[ast.AST, str]) -> dict[str, set[str]]:
                 else func.attr if isinstance(func, ast.Attribute) else "")
         if name in local:
             out.setdefault(where.get(node, "<module>"), set()).add(name)
+        # A LOCAL FUNCTION HANDED TO A CALL is reached by it: `_with_retries(_once, payload, ...)`
+        # runs `_once` wherever `_with_retries` runs.
+        for arg in (*node.args, *(kw.value for kw in node.keywords)):
+            if isinstance(arg, ast.Name) and arg.id in local:
+                out.setdefault(where.get(node, "<module>"), set()).add(arg.id)
     return out
 
 
@@ -159,7 +285,8 @@ def _child_side(module: str, tree: ast.AST, where: dict[ast.AST, str]) -> set[st
     which is where the distance call actually is. A guard that allowed only the named entry point
     would flag all three as new in-parent calls - which is exactly what wave 8 saw.
     """
-    roots = _entry_points(tree, where) | set(_registered_kernels().get(module, ()))
+    roots = (_entry_points(tree, where) | set(_registered_kernels().get(module, ()))
+             | set(_pool_reach().get(module, ())))
     return _reachable(roots, _calls_in(tree, where))
 
 
@@ -168,15 +295,11 @@ def _child_side(module: str, tree: ast.AST, where: dict[ast.AST, str]) -> set[st
 #: it survives reformatting and line moves. Each entry tolerates exactly ONE call, so a SECOND
 #: call in the same function is caught (`_over_allowance`).
 KNOWN_UNBOUNDED = {
-    # --- found by THIS GUARD, not by the manual audit -----------------------------------------
-    # A whole call family nobody had audited: GeomAPI projection, reached from the spotlight.
-    ("spotlight.py", "_normal_of_face", "GeomAPI_ProjectPointOnSurf"),
     # --- BRepCheck_Analyzer: the validity check, uninterruptible and everywhere ----------------
     # Its own follow-up. Every repair path runs it, so bounding it is a larger change than any
     # single distance call.
     ("localize.py", "_status_defects", "BRepCheck_Analyzer"),
     ("localize.py", "localize_scan", "BRepCheck_Analyzer"),
-    ("operations.py", "_is_valid", "BRepCheck_Analyzer"),
     ("brep.py", "_is_valid", "BRepCheck_Analyzer"),
 }
 
@@ -479,21 +602,6 @@ def test_what_a_child_entry_reaches_is_child_side_too():
     assert {"_child_main", "_work", "partners"} <= reached
     assert "in_the_parent" not in reached, (
         "only what an entry point REACHES is child-side; everything else is judged in-parent")
-
-
-def test_a_kernel_registered_by_the_dispatcher_is_child_side_where_it_lives():
-    """#515 holds no kernel call of its own: `bounded_child.KERNELS` registers functions in OTHER
-    modules - `investigator_tools._thickness_kernel` among them - and runs them in its child. The
-    registry is READ, so registering a new kernel needs no edit here."""
-    registered = _registered_kernels()
-    if not (REPAIR / DISPATCHER).exists():
-        pytest.skip(f"{DISPATCHER} is not on this branch, so nothing is child-side by that route")
-
-    assert registered, f"{DISPATCHER} exists but its {REGISTRY} registry was not read"
-    assert ("investigator_tools.py", "_thickness_kernel") in {
-        (module, name) for module, names in registered.items() for name in names}, (
-        "the thickness kernel is the audit's own example of a call bounded only by a fork; if it "
-        "is no longer registered, check what bounds it now")
 
 
 _CHAIN = (

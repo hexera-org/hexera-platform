@@ -58,7 +58,7 @@ def _face_keys(rows: np.ndarray, n: int) -> np.ndarray:
     return first * n + s[:, 2]
 
 
-def neighbours(tets: np.ndarray, n_points: int, patches: Sequence[tuple[str, Sequence]] = ()) -> np.ndarray:
+def neighbours(tets: np.ndarray, n_points: int, patches: Sequence[tuple[str, Sequence | np.ndarray]] = ()) -> np.ndarray:
     """(T, 4) int32: the tetrahedron across each face, or -2 - k for a skin face on drawn patch k, -1 for one on none."""
     T = len(tets)
     drawn = [np.asarray([p for p in polys if len(p) == 3], dtype=np.int64).reshape(-1, 3) for _name, polys in patches]
@@ -101,13 +101,14 @@ def pack(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Sequence[tupl
     remap[used] = np.arange(len(used))
     tet = remap[T0]
     pts = P0[used]
-    drawn = []
+    drawn: list[tuple[str, np.ndarray]] = []
     for name, polys in patches:
         tri = np.asarray([p for p in polys if len(p) == 3], dtype=np.int64).reshape(-1, 3)
         tri = remap[tri] if len(tri) else tri
         drawn.append((str(name), tri[(tri >= 0).all(axis=1)] if len(tri) else tri))
     nbr = neighbours(tet, len(pts), drawn)
-    keys = [k for k, v in (values or {}).items() if v is not None and len(v) == len(tet)]
+    vals = values or {}
+    keys = [k for k, v in vals.items() if v is not None and len(v) == len(tet)]
     header = json.dumps({"version": VERSION, "n_points": int(len(pts)), "n_tets": int(len(tet)),
                          "metrics": keys, "patches": [n for n, _t in drawn]}, sort_keys=True).encode("utf-8")
     header += b" " * (-len(header) % 4)
@@ -115,7 +116,7 @@ def pack(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Sequence[tupl
              np.ascontiguousarray(pts, dtype="<f4").tobytes(),
              np.ascontiguousarray(tet, dtype="<u4").tobytes(),
              np.ascontiguousarray(nbr, dtype="<i4").tobytes()]
-    parts += [np.ascontiguousarray(np.asarray(values[k], dtype=np.float64), dtype="<f4").tobytes() for k in keys]
+    parts += [np.ascontiguousarray(np.asarray(vals[k], dtype=np.float64), dtype="<f4").tobytes() for k in keys]
     # (the quickest level: the numbers pack no smaller at a slower one - 4.1 M elements, 140.9 MB in 4.6 s, 140.4 in 11.3)
     return gzip.compress(b"".join(parts), compresslevel=1, mtime=0)
 

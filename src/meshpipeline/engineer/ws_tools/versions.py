@@ -218,7 +218,7 @@ async def propose_family(session: Any, args: dict) -> dict:
 async def extend_family(session: Any, args: dict) -> dict:
     from meshpipeline.application import study_lead as LEAD
     sid = str(session.session_id)
-    study = str(args.get("study") or "") or await asyncio.to_thread(LEAD.latest_family, sid)
+    study: str | None = str(args.get("study") or "") or await asyncio.to_thread(LEAD.latest_family, sid)
     if not study:
         return _refused("this part has no mesh family to add to: propose_family makes one")
     try:

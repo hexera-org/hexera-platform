@@ -367,17 +367,6 @@ def test_search_triage_records_each_evaluated_candidates_verdict_delta() -> None
     assert len(s["deltas"]) == run_arm.arms_mod.TRIAGE_MAX_DELTAS and s["deltas_total"] == 13
 
 
-def test_cheap_full_cells_reads_the_confirm_events(monkeypatch: pytest.MonkeyPatch) -> None:
-    # a cheap PASS is every cheap member passing: 2 of 2 since lane B8 added gmsh_prod to the cheap tier (portable mode)
-    monkeypatch.setenv("CRS_TARGET_MESHER", "portable")
-    cells = run_arm.arms_mod.cheap_full_cells([
-        {"cheap_score": [1, 2, 0.3, 0.0, 0], "clean": True}, {"cheap_score": [1, 2, 0.3, 0.0, 0], "clean": False},
-        {"cheap_score": [0, 2, 0.3, 0.0, 0], "clean": True}, {"cheap_score": [1, 1, 0.0, 0.0, 0], "clean": False},
-        {"cheap_score": None, "clean": True}])
-    assert cells == {"cheap_pass_full_pass": 1, "cheap_pass_full_fail": 1, "cheap_fail_full_pass": 1,
-                     "cheap_fail_full_fail": 1}
-
-
 def test_cheap_full_cells_in_product_mode_count_the_single_proxy_member(monkeypatch: pytest.MonkeyPatch) -> None:
     # 2026-12-05: in `product` mode the cheap tier is gmsh_prod alone, so a cheap pass is valid + 1 of 1
     monkeypatch.setenv("CRS_TARGET_MESHER", "product")

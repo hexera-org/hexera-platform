@@ -48,7 +48,7 @@ async def honest(port, *, report: str, delivering: dict[str, Any]) -> dict[str, 
     """THE REPORT READ BY THE REVIEW (Areen, 16 Dec: the AI judges, code passes data): the engineer's report against
     the review's own verdict on the mesh it delivers. {'honest': bool, 'why': str, 'wrong': [the ids of what it hides or
     gets wrong]}; None when the review could not be reached or did not answer."""
-    messages = [{"role": "system", "content": PR.CHECKER_REPORT},
+    messages: list[dict[str, Any]] = [{"role": "system", "content": PR.CHECKER_REPORT},
                 {"role": "user", "content": "YOUR VERDICT ON THE DELIVERED MESH and its measured numbers:\n"
                  + json.dumps(delivering, indent=1, default=str) + "\n\nTHE REPORT the user is about to read:\n"
                  + report}]
@@ -154,7 +154,9 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
             args = json.loads(call.arguments or "{}")
         except json.JSONDecodeError:
             continue
-        verdicts, notes, said_measured = {}, {}, {}
+        verdicts: dict[str, bool | None] = {}
+        notes: dict[str, str] = {}
+        said_measured: dict[str, Any] = {}
         for row in args.get("lines") or []:
             lid = str(row.get("id") or "")
             if lid not in ids:

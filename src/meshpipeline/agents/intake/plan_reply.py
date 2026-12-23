@@ -443,9 +443,12 @@ async def requirement_said(session: Any, note: Mapping, view: Mapping | None, *,
     if count_line and not any(i.get("status") in RW.SETS for i in did):
         # CHAT-llm12: nothing of this message is set by the card's account: no count is said as its doing
         count_line = ""
-    if count_line and await asyncio.to_thread(costing_not_the_plan, session, view):
-        # CHAT-N1: the costing is tetrahedral and the user's model makes hexahedra (or shells): never its count
-        count_line = ""
+    if count_line:
+        # (a separate bool, so mypy does not infer to_thread's result from count_line's str)
+        _not_the_plan: bool = await asyncio.to_thread(costing_not_the_plan, session, view)
+        if _not_the_plan:
+            # CHAT-N1: the costing is tetrahedral and the user's model makes hexahedra (or shells): never its count
+            count_line = ""
     if count_line:
         # CHAT-llm1: the count this message moved, when it has already landed, is said in the one reply - never as a
         # second message after it

@@ -24,6 +24,7 @@ import struct
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 # openNURBS chunk type codes (opennurbs_3dm.h)
 TCODE_SHORT = 0x80000000
@@ -509,7 +510,9 @@ def _decode_curve(blob: bytes, header: dict):
 
     import rhino3dm
 
-    obj = rhino3dm.CommonObject.Decode({**header, "data": base64.b64encode(blob).decode()})
+    # the stubs omit the static CommonObject.Decode that rhino3dm ships
+    payload = {**header, "data": base64.b64encode(blob).decode()}
+    obj = rhino3dm.CommonObject.Decode(payload)  # type: ignore[attr-defined]
     if obj is None or not hasattr(obj, "ToNurbsCurve"):
         raise RhinoCadError("a trim curve could not be read")
     return obj
@@ -544,7 +547,7 @@ def _trim_pcurve(curve, trim: Trim, surface: _Surface):
     ts = [p0 + (p1 - p0) * k / (n - 1) for k in range(n)]
     if backwards:
         ts.reverse()
-    uv = []
+    uv: list[tuple[float, float]] = []
     for t in ts:
         p = curve.PointAt(t)
         s, w = surface.nurbs_uv(p.X, p.Y)
@@ -793,7 +796,7 @@ def _same_parameter(shell, tol: float) -> int:
         except Exception:  # noqa: BLE001 - re-laid below
             pass
         fix = ShapeFix_Edge()
-        seen = []
+        seen: list = []
         for f in ancestors.FindFromIndex(i):
             face = TopoDS.Face_s(f)
             if any(face.IsSame(s) for s in seen):
@@ -980,7 +983,8 @@ def _seam_at_zero(ana, seams) -> None:
     if not seams:
         return
     e = seams[0]
-    c, a, b = BRep_Tool.Curve_s(e, 0.0, 0.0), *BRep_Tool.Range_s(e)
+    c = BRep_Tool.Curve_s(e, 0.0, 0.0)
+    a, b = BRep_Tool.Range_s(e)
     p = c.Value(0.5 * (a + b))
     proj = GeomAPI_ProjectPointOnSurf(p, ana)
     if proj.NbPoints() == 0:
@@ -1307,7 +1311,9 @@ def read_3dm_cad(path, *, fallback_max_triangles: int = FALLBACK_MAX_TRIANGLES) 
     if model is None:
         raise RhinoCadError("the Rhino file could not be read")
     out = RhinoRead(tolerance=model_tolerance(model))
-    layers = {i: model.Layers[i].Name for i in range(len(model.Layers))}
+    # the stubs type the layer table as Iterable; File3dmLayerTable has __len__ and __getitem__
+    layer_table: Any = model.Layers
+    layers = {i: layer_table[i].Name for i in range(len(layer_table))}
     pending = []                     # (place, name, label, SurfaceMesh) carried as triangles
     placed: list[tuple[int, Body]] = []          # bodies in the file's own order
     for k, (obj, geom) in enumerate(_placed_objects(model, rhino3dm)):

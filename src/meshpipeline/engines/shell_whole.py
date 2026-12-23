@@ -132,15 +132,17 @@ def from_part(part: Path, spot: dict[str, Any], a: dict[str, Any], record: dict)
         k = 3 if int(kind) == 2 else 4
         by.setdefault(int(i), {3: [], 4: []})[k].append(
             np.array([at[int(n)] for n in z["conn"][int(p):int(q)]], dtype=np.int64).reshape(-1, k))
-    for got in by.values():
-        walls.append(tuple(np.vstack(got[k]) if got[k] else np.zeros((0, k), np.int64) for k in (3, 4)))
+    for per in by.values():
+        tq = [np.vstack(per[k]) if per[k] else np.zeros((0, k), np.int64) for k in (3, 4)]
+        walls.append((tq[0], tq[1]))
     xyz = z["xyz"].reshape(-1, 3)
     why = _torn(np.vstack([t for t, _q in walls] or [np.zeros((0, 3), np.int64)]),
                 np.vstack([q for _t, q in walls] or [np.zeros((0, 4), np.int64)]))
     if why:
         return why
     metal = [_Metal(s) for s in solids]
-    mids, metal_mm3 = [], 0.0
+    mids: list[dict[str, Any]] = []
+    metal_mm3 = 0.0
     for n, (t, q) in enumerate(walls, start=1):
         got = _wall_of(xyz, t, q, metal)
         if isinstance(got, str):

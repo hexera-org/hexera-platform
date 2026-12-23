@@ -659,7 +659,7 @@ def solids_extent(gmsh, vols: list[int]) -> dict:
             "faces": len(gmsh.model.getEntities(2))}
 
 
-def _out_of(P: np.ndarray, lo: list[float], hi: list[float]) -> float:
+def _out_of(P: np.ndarray, lo: np.ndarray | list[float], hi: np.ndarray | list[float]) -> float:
     """How far the points reach outside the box (lo, hi); 0 when none does."""
     P = np.asarray(P, float)
     if not len(P):
@@ -846,7 +846,7 @@ def _join_close(gmsh, ws: Path, cad: dict, ref: dict, out: dict, close_mm: float
         got, lost = {}, f"the join stopped ({str(exc)[:120]})"
     finally:
         gmsh.option.setNumber("Geometry.ToleranceBoolean", 0.0)
-    if not lost and tol_before is not None:
+    if not lost and tol_before is not None and floor_mm is not None:      # (tol_before is read only given floor_mm)
         # WALL-tmp41: the join's edges as loose as the gaps it bridged - kept only while the wall can still mesh them
         tol_after = max_edge_tolerance(gmsh)
         if tol_after is not None:
@@ -1550,8 +1550,8 @@ def _plane_mesh(gmsh, loops_xy: list[np.ndarray], sizes: tuple[np.ndarray, np.nd
             gmsh.view.remove(view)
         g.remove()
         g.setCurrent(here)
-        for k, v in said.items():
-            gmsh.option.setNumber(k, v)
+        for opt, val in said.items():
+            gmsh.option.setNumber(opt, val)
 
 
 def _edge_keys(T: np.ndarray, base: int) -> np.ndarray:
@@ -1620,11 +1620,11 @@ def _patch_face(gmsh, s: int, spec: dict, seeded: list[int]) -> dict:
         loops[i] = [(n, uv) for (n, _o), uv in zip(loops[i], L, strict=True)]
     # a pole's stretch of the plane cut into pieces about a cell long (all on its node): the triangles on them fall
     # flat and are left out, the ones beside them fan round the pole
-    for i, L in enumerate(loops):
+    for i, lp in enumerate(loops):
         cut: list[tuple[int, np.ndarray]] = []
-        for j, (n, uv) in enumerate(L):
+        for j, (n, uv) in enumerate(lp):
             cut.append((n, uv))
-            n2, uv2 = L[(j + 1) % len(L)]
+            n2, uv2 = lp[(j + 1) % len(lp)]
             if n2 == n and n in info["poles"]:
                 mid = 0.5 * (uv + uv2)
                 here = float(gs[int(np.argmin(np.abs(gu - mid[0]))), int(np.argmin(np.abs(gv - mid[1])))])
@@ -1641,8 +1641,8 @@ def _patch_face(gmsh, s: int, spec: dict, seeded: list[int]) -> dict:
     if (a2 < 0).all():
         T = T[:, [0, 2, 1]]
     node = np.full(len(Pxy), -1, np.int64)
-    for L, idx in zip(loops, at, strict=True):
-        for (n, _uv), i in zip(L, idx, strict=True):
+    for lp, idx in zip(loops, at, strict=True):
+        for (n, _uv), i in zip(lp, idx, strict=True):
             if node[i] >= 0 and node[i] != n:
                 raise _NoPatch("two of its loop points fell on one place of the plane")
             node[i] = n
@@ -3030,7 +3030,8 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
     room = room_capped(spec)
     plan = None
     # LAY-tmp1: the count asked before any fit lowered this route's count (a memory fit, a wrapped wall's count)
-    fit_rec = rec.get("memory_fit") if isinstance(rec.get("memory_fit"), dict) else {}
+    mf = rec.get("memory_fit")
+    fit_rec = mf if isinstance(mf, dict) else {}
     asked = int(fit_rec.get("layers_asked") or spec.get("layers_asked") or n)
     before = set(rec)
     grouped = group_layers(ws, spec, V, T, first=first, growth=growth, n=n, rec=rec)
@@ -3214,7 +3215,7 @@ def group_taper(spec: dict, stack, bare: np.ndarray, tri_group: np.ndarray, rec:
         lg = rec.get("layer_groups")
         rows = lg.get("groups") if isinstance(lg, dict) else None
         groups = [g for g in spec.get("layer_groups") or [] if g.get("file")]
-        if not rows or len(rows) != len(groups):
+        if not isinstance(lg, dict) or not rows or len(rows) != len(groups):
             return
         V, T = stack.V, np.asarray(stack.T, dtype=np.int64)
         tri_group = np.asarray(tri_group, dtype=np.int64)
@@ -4039,8 +4040,12 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
             from meshpipeline.engines.bodyfit.hexcore_band import FILL_AGAIN, close_on_join
             # route P: the band's fill stops at a point gmsh names like the plain fill does, and is refilled the same
             # way (LAD-cfd-19: the columns there lowered, at most HXT_RETRIES times)
+            def fill_named() -> bool:
+                _generate_named(gmsh, rec)
+                return True
+
             fill = (lambda: _generate_or_lower(gmsh, stack, rec, tries)) if stack is not None else (
-                (lambda: (_generate_named(gmsh, rec), True)[1]) if SF.driven(spec) else None)
+                fill_named if SF.driven(spec) else None)
 
             def lower(pts) -> bool:
                 # LAD-cfd-tmp75: a flat band cell the optimisers left lowers the columns under it (the same budget of

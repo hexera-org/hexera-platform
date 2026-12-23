@@ -177,17 +177,17 @@ def _plan(gmsh, skip_faces: set[int], skip_curves: set[int]) -> list[dict[str, A
                         break
     # one split line zipped from one end only: a line with a cusp at both ends keeps the first (the second is said)
     used: set[int] = set()
-    kept = []
-    for c in out:
-        if c["split"] in used:
-            c["left"] = "its split line already follows another edge from its other end"
+    kept: list[dict[str, Any]] = []
+    for cu in out:
+        if cu["split"] in used:
+            cu["left"] = "its split line already follows another edge from its other end"
             continue
-        used.add(c["split"])
-        kept.append(c)
+        used.add(cu["split"])
+        kept.append(cu)
     if out:
         _log(f"{len(kept)} cusp(s) at a split line: " + "; ".join(
-            f"face {c['face']} at point {c['point']} ({c['angle_deg']:g} deg, split line {c['split']} onto curve "
-            f"{c['keep']})" for c in kept))
+            f"face {k['face']} at point {k['point']} ({k['angle_deg']:g} deg, split line {k['split']} onto curve "
+            f"{k['keep']})" for k in kept))
     return kept
 
 
@@ -232,7 +232,7 @@ def _align(gmsh, c: dict[str, Any]) -> bool:
         return False
     a_len = float(np.linalg.norm(A[-1][1] - A[0][1]))
     rising = A[-1][2] > A[0][2]
-    picks = []           # (other-edge node tag, point on the split line, its parameter there, width, length)
+    picks: list[tuple] = []           # (other-edge node tag, point on the split line, its parameter there, width, length)
     for i in range(1, len(B) - 1):
         q = B[i][1]
         h = 0.5 * (float(np.linalg.norm(B[i][1] - B[i - 1][1])) + float(np.linalg.norm(B[i + 1][1] - B[i][1])))
@@ -352,7 +352,7 @@ def _drop_fans(gmsh, c: dict[str, Any]) -> int:
     for n, ids in around.items():
         if len(ids) != 3 or not keep[ids].all() or np.linalg.norm(X[n] - at) > reach:
             continue
-        nxt = {}
+        nxt: dict[int, int] = {}
         for i in ids:
             a, b, d = (int(v) for v in T[i])
             k = (a, b, d).index(n)
@@ -362,9 +362,10 @@ def _drop_fans(gmsh, c: dict[str, Any]) -> int:
             continue
         a = next(iter(nxt))
         b = nxt[a]
-        d = nxt.get(b)
-        if d is None or nxt.get(d) != a:
+        d_ = nxt.get(b)
+        if d_ is None or nxt.get(d_) != a:
             continue
+        d = d_
         one = _normals(X, np.asarray([[a, b, d]]))[0]
         old = _normals(X, T[ids])
         # the one triangle agrees with the fan as a whole and with each of its triangles that has real area (one

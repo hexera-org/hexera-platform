@@ -146,7 +146,7 @@ class ExecutionProviderRound(ProviderRound):
 
 
 def assistant_turn(result: ModelRoundResult) -> dict:
-    turn = {
+    turn: dict[str, Any] = {
         "role": "assistant", "content": result.assistant_text,
         "tool_calls": [{"id": c.id, "type": "function",
                         "function": {"name": c.name, "arguments": c.arguments}}

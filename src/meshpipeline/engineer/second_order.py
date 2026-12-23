@@ -42,7 +42,7 @@ def make(gmsh) -> None:
     """The mesh made quadratic, on the CAD (or with straight sides, as Mesh.SecondOrderLinear says)."""
     mesh = gmsh.model.mesh
     vols = [v for _d, v in gmsh.model.getEntities(3)]
-    held = {}
+    held: dict[int, tuple[np.ndarray, np.ndarray]] = {}
     for v in vols:
         kinds, tags, nodes = mesh.getElements(3, v)
         if any(int(k) != TET4 for k in kinds):

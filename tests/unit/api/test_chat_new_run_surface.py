@@ -30,15 +30,20 @@ def test_the_composer_offers_to_run_again_and_the_one_chat_box_takes_changes():
 
 def test_the_offer_is_made_when_the_run_ends_and_withdrawn_when_one_starts():
     main = (UI / "js" / "main.js").read_text()
-    on_terminal = main.split("onTerminal(job, how) {", 1)[1].split("},", 1)[0]
-    assert "offerNewRun()" in on_terminal and "enableInput()" in on_terminal
+    on_terminal = main.split("onTerminal(job, how) {", 1)[1].split("\n  },", 1)[0]
+    # The run's end opens the box and makes the offer through main.js openForNext (c1e1e9e80, "a finished run
+    # opened by its link takes the next word, as one watched live"; landed on main in #620 af42cd7d1)
+    assert "openForNext();" in on_terminal
+    open_next = main.split("function openForNext() {", 1)[1].split("\n}", 1)[0]
+    assert "offerNewRun()" in open_next and "enableInput()" in open_next
     assert "Start a new simulation" not in main, (
         "the composer still tells the user to start over instead of continuing")
     attach = main.split("function attachJob(", 1)[1].split("\n}", 1)[0]
-    # a run starting closes the composer, and that withdraws the offer (shell/composer.js holdForRun)
-    assert "holdForRun()" in attach
+    # a run starting closes the composer, and that withdraws the offer (shell/composer.js holdForRun); a change
+    # keeps the box's own words (8cf61ebd6, "fewer words while a change applies"; landed in #620 af42cd7d1)
+    assert "holdForRun({ keepPrompt: change });" in attach
     composer = (UI / "js" / "shell" / "composer.js").read_text()
-    hold = composer.split("export function holdForRun()", 1)[1].split("\n}", 1)[0]
+    hold = composer.split("export function holdForRun({ keepPrompt = false } = {})", 1)[1].split("\n}", 1)[0]
     assert "clearNewRunOffer()" in hold
 
 
@@ -55,9 +60,9 @@ def test_only_the_conversation_a_run_came_from_is_offered_to_run_it_again():
     # later upload opened a session for OTHER geometry (a "run again" would go to that part).
     main = (UI / "js" / "main.js").read_text()
     on_terminal = main.split("onTerminal(job, how) {", 1)[1].split("\n  },", 1)[0]
-    guard, _, rest = on_terminal.partition(
-        "if (!session || session !== getState.runSessionId()) {")
+    guard, _, rest = on_terminal.partition("if (!session || session !== own) {")
     assert rest, "the end of a run offers another run without asking whose run it was"
+    assert "const own = getState.runSessionId();" in guard
     assert "const session = getState.sessionId();" in guard
     assert "enableInput()" not in guard and "offerNewRun()" not in guard, (
         "the composer opens before the run's conversation is checked")
@@ -66,18 +71,20 @@ def test_only_the_conversation_a_run_came_from_is_offered_to_run_it_again():
     assert "enableInput()" not in not_ours and "offerNewRun()" not in not_ours
     # no session at all: closed, and pointing at the upload that opens one
     no_session = not_ours.split("if (!session) {", 1)[1].split("\n      }", 1)[0]
-    assert "disableInput()" in no_session and "Upload a geometry file" in no_session
+    assert "disableInput()" in no_session and "NO_CONVERSATION_PROMPT" in no_session
     # the run records the conversation it came from; a run opened by link records none
     attach = main.split("function attachJob(", 1)[1].split("\n}", 1)[0]
-    assert 'origin = getState.sessionId() } = {})' in attach, (
+    assert 'origin = getState.sessionId()' in attach, (
         "a run the chat started no longer defaults to the page's own conversation")
     assert "openBox(id, { sessionId: origin })" in attach
     # one place opens a run's box and begins the run (main.js openBox), with the conversation it is given
     box = main.split("function openBox(", 1)[1].split("\n}", 1)[0]
     assert "beginRun(id, { sessionId });" in box
-    # ... and a run opened by link (a reload, the sidebar) gives none
+    # ... and a run opened by link (a reload, the sidebar) gives none: showRun takes the conversation
+    # as an argument that defaults to null, and hands exactly that on
     shown = main.split("async function showRun(", 1)[1].split("\n}", 1)[0]
-    assert "openBox(runId);" in shown
+    assert shown.startswith("runId, job, sessionId = null)")
+    assert "openBox(runId, { sessionId });" in shown
     state = (UI / "js" / "core" / "state.js").read_text()
     begin = state.split("export function beginRun(", 1)[1].split("\n}", 1)[0]
     assert "state.runSessionId = sessionId || null;" in begin
@@ -89,8 +96,16 @@ def test_a_re_review_belongs_to_the_disputed_runs_conversation():
     # the re-review must not adopt the upload's session, or its "run again" proposes a run on the
     # wrong part. The dispute names the disputed run, and the re-review takes that run's origin.
     dispute = (UI / "js" / "viewer" / "dispute.js").read_text()
-    assert dispute.count("onRerun(d.job_id,") == 2
-    for call in dispute.split("onRerun(d.job_id,")[1:]:
+    # Two re-review calls: the accept-against-a-bar answer (d.job_id), and a change asked in the chat
+    # (adoptChange's newJob). The results-panel sendChange was removed on purpose - picks are chat chips and a
+    # change is asked in the chat (1c590307e addendum 2, 774528d22 CHAT-llm13; landed on main in #620 af42cd7d1)
+    assert dispute.count("onRerun(d.job_id,") == 1
+    assert dispute.count("onRerun(newJob,") == 1
+    adopt = dispute.split("export function adoptChange(", 1)[1].split("\n}", 1)[0]
+    assert "onRerun(newJob," in adopt
+    calls = dispute.split("onRerun(d.job_id,")[1:] + dispute.split("onRerun(newJob,")[1:]
+    assert len(calls) == 2
+    for call in calls:
         # the disputed run is always named (third argument); a change may also name the conversation its new
         # run belongs to, which is the disputed run's own session
         args = [a.strip() for a in call.split(");", 1)[0].split(",")]

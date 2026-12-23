@@ -298,7 +298,7 @@ def symmetry(skin: Skin) -> Symmetry:
         nk = np.abs(skin.tri_normal[:, k])
         share = float((skin.tri_area * ((nk < 0.04) | (nk > 0.995))).sum() / skin.tri_area.sum())
         extruded.append(share >= EXTRUDED)
-    turned = turned_mirrors(skin, mirror) if not any(revolution) else [None, None, None]
+    turned: list[float | None] = turned_mirrors(skin, mirror) if not any(revolution) else [None, None, None]
     return Symmetry(mirror, order, revolution, extruded, turned)
 
 

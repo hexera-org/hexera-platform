@@ -336,7 +336,7 @@ def validate(raw: dict, menu: dict, region, hole_labels: set[str]) -> tuple[dict
     reason = " ".join(str(raw.get("reason", "")).split())[:400]
     sure = raw.get("sure")
     sure = bool(sure) if isinstance(sure, bool) else True
-    out = {"verdict": verdict, "tool": "", "args": {}, "box": None, "reason": reason, "sure": sure,
+    out: dict[str, Any] = {"verdict": verdict, "tool": "", "args": {}, "box": None, "reason": reason, "sure": sure,
            "defect": "", "wanted": ""}
     if verdict == "model_defect":
         out["defect"] = " ".join(str(raw.get("defect") or reason).split())[:300]
@@ -352,7 +352,8 @@ def validate(raw: dict, menu: dict, region, hole_labels: set[str]) -> tuple[dict
         return out, problems
     out["tool"] = tool
     spec = menu[tool].get("args") or {}
-    args_in = raw.get("args") if isinstance(raw.get("args"), dict) else {}
+    raw_args = raw.get("args")
+    args_in: dict = raw_args if isinstance(raw_args, dict) else {}
     args: dict = {}
     for name, a in spec.items():
         if name == "region":
@@ -413,7 +414,8 @@ def validate(raw: dict, menu: dict, region, hole_labels: set[str]) -> tuple[dict
         box = None                            # an all-zero box is no box
     if isinstance(box, dict) and box:
         c, u = _vec3(box.get("centre_xyz")), _vec3(box.get("u_dir"))
-        hu, hv = box.get("half_u_mm"), box.get("half_v_mm")
+        hu: Any = box.get("half_u_mm")      # (JSON: checked to be numbers below)
+        hv: Any = box.get("half_v_mm")
         big = BOX_MAX_SCALE * max(region.half_u_mm, region.half_v_mm, 5.0)
         if c is None or u is None or not all(isinstance(x, (int, float)) and not isinstance(x, bool)
                                              for x in (hu, hv)):

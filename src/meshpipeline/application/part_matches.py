@@ -1124,7 +1124,7 @@ def kept_notes_due(session: Any) -> bool:
 
 
 def read_kept(session: Any, *, owner_id: str = "", standard: Mapping | None = None,
-              shown: Mapping | None = None) -> dict | None:
+              shown: dict | None = None) -> dict | None:
     """NOTE-50, CHAT-N13: THE PLAN'S KEPT NOTES ARE READ BY THEMSELVES. Kept notes not read yet ("ready") are read
     now; kept while the check still measures the part ("waiting"), they are kept beside it with what reads them, and
     read the moment it is measured (read_owed - at once, when it landed meanwhile). `shown`: the card's view already

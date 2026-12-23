@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -28,6 +29,8 @@ _log = logging.getLogger(__name__)
 
 #: PLAN-hex14 (Areen, 12 Dec, "yes, start" on real-style parts): A COUNTERSUNK HOLE IS BRICKS. See the module's text.
 RULE_TAPER = "PLAN-hex14"
+#: _state's answers: a point inside the solid, outside it (the checks below name the side each point must be on)
+INSIDE, OUTSIDE = "in", "out"
 #: PLAN-hex15 (12 Dec, the next piece): A CHAMFERED EDGE IS BRICKS, the same way. A flat chamfer between two of the
 #: body's flat faces at right angles is that corner with a slice cut off: SQUARE it (cut the box the chamfer spans)
 #: and the body is a stepped prism; then the step's floor and wall nodes are moved onto the chamfer.
@@ -171,7 +174,7 @@ def _state(solid, p: np.ndarray, tol: float) -> str:
     from OCP.TopAbs import TopAbs_IN, TopAbs_OUT
 
     s = BRepClass3d_SolidClassifier(solid, gp_Pnt(*[float(x) for x in p]), tol).State()
-    return "in" if s == TopAbs_IN else "out" if s == TopAbs_OUT else "on"
+    return INSIDE if s == TopAbs_IN else OUTSIDE if s == TopAbs_OUT else "on"
 
 
 def _across(axis: np.ndarray) -> np.ndarray:
@@ -342,13 +345,13 @@ def _ramp(solid, m: np.ndarray, up: np.ndarray, side: np.ndarray, pts: np.ndarra
     mid = 0.5 * (r.run[0] + r.run[1])
     um, om = 0.5 * (r.up_lo + r.up_hi), 0.5 * (r.out_lo + r.out_hi)
     checks = [
-        (r.point(r.up_lo + r.wall / 3.0, r.out_lo + r.floor / 3.0, mid), "in"),       # under the chamfer
-        (r.point(um, om, mid) + m * eps, "out"),                                      # over it
-        (r.point(um, r.out_hi + eps, mid), "out"),                                    # past the `out` face
-        (r.point(r.up_hi + eps, om, mid), "out"),                                     # past the `up` face
-        (r.point(r.up_lo - eps, r.out_lo - eps, mid), "in"),                          # material in the corner
-        (r.point(r.up_lo - eps, r.out_lo - eps, r.run[1] + eps), "out"),              # it runs to the body's end
-        (r.point(r.up_lo - eps, r.out_lo - eps, r.run[0] - eps), "out"),              # both ways (a rib is none)
+        (r.point(r.up_lo + r.wall / 3.0, r.out_lo + r.floor / 3.0, mid), INSIDE),       # under the chamfer
+        (r.point(um, om, mid) + m * eps, OUTSIDE),                                      # over it
+        (r.point(um, r.out_hi + eps, mid), OUTSIDE),                                    # past the `out` face
+        (r.point(r.up_hi + eps, om, mid), OUTSIDE),                                     # past the `up` face
+        (r.point(r.up_lo - eps, r.out_lo - eps, mid), INSIDE),                          # material in the corner
+        (r.point(r.up_lo - eps, r.out_lo - eps, r.run[1] + eps), OUTSIDE),              # it runs to the body's end
+        (r.point(r.up_lo - eps, r.out_lo - eps, r.run[0] - eps), OUTSIDE),              # both ways (a rib is none)
     ]
     return r if all(_state(solid, p, tol) == want for p, want in checks) else None
 
@@ -388,15 +391,15 @@ def fillets_of(solid) -> list[Ramp]:
                 continue
             eps, mid = 0.05 * rad, 0.5 * (r.run[0] + r.run[1])
             checks = [
-                (r.point(r.up_hi - 0.15 * rad, r.out_hi - 0.15 * rad, mid), "out"),      # open on the axis side
-                (r.point(r.up_lo + 0.1 * rad, r.out_lo + 0.1 * rad, mid), "in"),         # the fillet's own material
-                (r.point(r.up_lo - eps, r.out_hi + eps, mid), "in"),                     # the floor goes on past it
-                (r.point(r.up_lo + eps, r.out_hi + eps, mid), "out"),
-                (r.point(r.up_hi + eps, r.out_lo - eps, mid), "in"),                     # and so does the wall
-                (r.point(r.up_hi + eps, r.out_lo + eps, mid), "out"),
-                (r.point(r.up_lo - eps, r.out_lo - eps, mid), "in"),                     # material in the corner
-                (r.point(r.up_lo - eps, r.out_lo - eps, r.run[1] + eps), "out"),         # it runs to the body's end
-                (r.point(r.up_lo - eps, r.out_lo - eps, r.run[0] - eps), "out"),         # both ways
+                (r.point(r.up_hi - 0.15 * rad, r.out_hi - 0.15 * rad, mid), OUTSIDE),      # open on the axis side
+                (r.point(r.up_lo + 0.1 * rad, r.out_lo + 0.1 * rad, mid), INSIDE),         # the fillet's own material
+                (r.point(r.up_lo - eps, r.out_hi + eps, mid), INSIDE),                     # the floor goes on past it
+                (r.point(r.up_lo + eps, r.out_hi + eps, mid), OUTSIDE),
+                (r.point(r.up_hi + eps, r.out_lo - eps, mid), INSIDE),                     # and so does the wall
+                (r.point(r.up_hi + eps, r.out_lo + eps, mid), OUTSIDE),
+                (r.point(r.up_lo - eps, r.out_lo - eps, mid), INSIDE),                     # material in the corner
+                (r.point(r.up_lo - eps, r.out_lo - eps, r.run[1] + eps), OUTSIDE),         # it runs to the body's end
+                (r.point(r.up_lo - eps, r.out_lo - eps, r.run[0] - eps), OUTSIDE),         # both ways
             ]
             if all(_state(solid, p, tol) == want for p, want in checks):
                 out.append(r)
@@ -841,7 +844,7 @@ _PENTA_EDGES = ((0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3), (0, 3), (1, 4), 
 
 
 def _smooth(start: np.ndarray, moved: np.ndarray, pinned: np.ndarray, hexa, penta, reach: float,
-            lines: list[tuple] = ()) -> np.ndarray:
+            lines: Sequence[tuple] = ()) -> np.ndarray:
     """PLAN-hex20: `moved` (the steps' own nodes on their slanted faces, every other node where it was) with the
     nodes within `reach` of a step moved smoothly after them. `pinned`: the steps' nodes. `lines`: _mitre_lines."""
     from scipy.sparse import coo_matrix
@@ -1156,8 +1159,8 @@ def split_creased(xyz: np.ndarray, hexa, penta, gap, warp_deg: float = CREASE_WA
             if h in cut or any(h == c[0] for c in column):
                 whole = False
                 break
-            at = {int(n): i for i, n in enumerate(hexa[h])}
-            far = [int(hexa[h][_ACROSS[f][at[n]]]) for n in q]
+            corner_at = {int(n): i for i, n in enumerate(hexa[h])}
+            far = [int(hexa[h][_ACROSS[f][corner_at[n]]]) for n in q]
             column.append((h, q, far))
             beyond = [o for o in owner[tuple(sorted(far))] if o[0] != h]
             if not beyond:

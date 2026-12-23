@@ -8,7 +8,7 @@ import json
 import logging
 import math
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -79,7 +79,7 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
         # surface mesher, and skins over its boss holes made the fragment misread it): edges shorter than their own
         # tolerance dropped, zero-thickness skins left out of the mesh (engineer/gmsh_prep.prepare_solids)
         # in millimetres first, so every later step sees the same part whatever unit it was staged in
-        if how["scaling"] == "gmsh":
+        if how["scaling"] == PREP.GMSH_SCALING:
             PREP.dilate(gmsh, k)
         else:
             PREP.to_mm(gmsh, k)
@@ -1000,7 +1000,8 @@ def mesh_volume(X: np.ndarray, blocks: list[dict[str, Any]]) -> dict[str, Any] |
     has elements of another kind, whose volume this does not add up."""
     if not blocks or any(b["kind"] != "tetrahedra" for b in blocks):
         return None
-    total, by_part = 0.0, {}
+    total = 0.0
+    by_part: dict[str, float] = {}
     for b in blocks:
         p = X[b["conn"]]
         v = np.abs(np.einsum("ij,ij->i", p[:, 1] - p[:, 0], np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 0]))) / 6.0
@@ -1071,14 +1072,14 @@ def each_of(folder: Path, msh) -> dict[str, np.ndarray]:
     return tet_measures(xyz.reshape(-1, 3)[c])
 
 
-def shape_measures(blocks: list[np.ndarray], measured: list[dict[str, np.ndarray]] | None = None) -> dict[str, Any]:
+def shape_measures(blocks: list[np.ndarray], measured: Sequence[dict[str, np.ndarray] | None] | None = None) -> dict[str, Any]:
     """The tetrahedra's shape as the solvers judge it (engines/fea_quality.element_measures): the worst and the 99th
     percentile of aspect ratio (1 ideal) and Jacobian ratio (1 straight), the smallest and largest dihedral angle.
     `measured`: tet_measures already taken on the same blocks (not measured twice)."""
     parts: dict[str, list[np.ndarray]] = {"aspect": [], "jac_ratio": [], "min_dihedral": [], "max_dihedral": []}
     for k, X in enumerate(blocks):
-        m = measured[k] if measured is not None and k < len(measured) and measured[k] is not None \
-            else tet_measures(X)
+        got = measured[k] if measured is not None and k < len(measured) else None
+        m = got if got is not None else tet_measures(X)
         for key in parts:
             parts[key].append(np.asarray(m[key], dtype=float))
     a, j = np.concatenate(parts["aspect"]), np.concatenate(parts["jac_ratio"])
@@ -1173,8 +1174,9 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
                 # THE FEA SHAPE FIGURE (#1130): the corner scaled Jacobian, the one the limit, the list and the
                 # panel read. LOCAL FIX, NEVER FATAL: a block it cannot be measured on reads gmsh minSICN, said
                 try:
-                    tet_m[-1] = tet_m[-1] or tet_measures(tet_x[-1])
-                    q = tet_m[-1]["scaled_jacobian"]
+                    got = tet_m[-1] or tet_measures(tet_x[-1])
+                    tet_m[-1] = got
+                    q = got["scaled_jacobian"]
                 except Exception as exc:      # noqa: BLE001
                     sj_missing.append(f"{kind} in P{v}: {type(exc).__name__}: {exc}"[:200])
             elif kind in _SOLID_CARD:
@@ -1202,8 +1204,9 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
             out["shape"] = shape_measures(tet_x, tet_m)
         except Exception as exc:      # noqa: BLE001 - the solver measures are a LOOK; the mesh stands without them
             out["shape"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
-    if each is not None and known is None and tet_m and all(tet_m) and set(out["kinds"]) == {"tetrahedra"}:
-        each.update({key: np.concatenate([m[key] for m in tet_m]) for key in EACH}, tags=np.concatenate(tet_tags))
+    all_m = [m for m in tet_m if m]
+    if each is not None and known is None and tet_m and len(all_m) == len(tet_m) and set(out["kinds"]) == {"tetrahedra"}:
+        each.update({key: np.concatenate([m[key] for m in all_m]) for key in EACH}, tags=np.concatenate(tet_tags))
     # THE NODES OF THE SOLID MESH (16 Dec): the model's node list also holds nodes no volume element uses - the
     # mid-side nodes of a second-order surface on linear tets (the demo shaft: 48,653 listed, 21,383 in its tets) -
     # so the count is of the nodes the volume elements hold, the figure a solver deck carries

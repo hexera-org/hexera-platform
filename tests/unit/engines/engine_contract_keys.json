@@ -79,12 +79,7 @@
   "required_run_files": [
    "bodyfit_spec.json"
   ],
-  "tools": [
-   "list_directory",
-   "read_file",
-   "run_mesh",
-   "submit_mesh"
-  ]
+  "tools": []
  },
  "cfmesh": {
   "axes": [
@@ -214,6 +209,13 @@
    "mixed.inp",
    "mixed_abaqus.inp",
    "mixed_run.json",
+   "model_abaqus_modal.inp",
+   "model_abaqus_static.inp",
+   "model_modal.inp",
+   "model_sol101_static.bdf",
+   "model_sol103_modal.bdf",
+   "model_spec_outcome.json",
+   "model_static.inp",
    "shell.bdf",
    "shell.cdb",
    "shell.inp",
@@ -528,15 +530,10 @@
    "system/snappyHexMeshDict"
   ],
   "tools": [
-   "configure_mesh",
-   "geometry_report",
    "list_directory",
-   "measure_scales",
    "read_file",
    "run_mesh",
-   "run_python",
-   "submit_mesh",
-   "web_search"
+   "submit_mesh"
   ]
  },
  "snappy_multiregion": {
@@ -699,15 +696,10 @@
    "vmtk_spec.json"
   ],
   "tools": [
-   "configure_mesh",
-   "geometry_report",
    "list_directory",
-   "measure_scales",
    "read_file",
    "run_mesh",
-   "run_python",
-   "submit_mesh",
-   "web_search"
+   "submit_mesh"
   ]
  }
 }

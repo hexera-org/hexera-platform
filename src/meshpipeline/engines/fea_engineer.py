@@ -10,7 +10,7 @@ import logging
 import math
 import shutil
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -319,7 +319,7 @@ def panel_numbers(build: Mapping) -> dict:
 
 
 def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str, floor_check: Mapping | None = None,
-                   panel: Mapping | None = None, named: list[Mapping] | None = None) -> dict:
+                   panel: Mapping | None = None, named: Sequence[Mapping] | None = None) -> dict:
     """The delivered engineer mesh (millimetres) as the gmsh route's files in the workspace, in metres: mesh.msh on
     the CAD's face tags, the decks (mesh.inp, .bdf, .cdb), quality.json with the figures the gates and the result read,
     and gmsh_spec.json. `named`: the faces the user named with a role (named_roles) - each group of that name carries
@@ -552,7 +552,7 @@ def _unv_names(groups: dict[str, dict]) -> dict:
     return {"code_aster_names": cut, "note": note}
 
 
-def _group_roles(groups: Mapping[str, Any], named: list[Mapping] | None) -> dict[str, str]:
+def _group_roles(groups: Mapping[str, Any], named: Sequence[Mapping] | None) -> dict[str, str]:
     """{group: role} of the delivered face groups: the role the user gave that name, else "free" (a group of Opus's own)."""
     roles = {deck_name(n.get("name")): str(n.get("role") or "free") for n in named or [] if isinstance(n, Mapping)}
     return {name: roles.get(name, "free") for name, g in groups.items() if g.get("faces")}
@@ -588,7 +588,7 @@ def named_roles(state: Mapping | None) -> list[dict[str, str]]:
     return out
 
 
-def named_said(named: list[Mapping]) -> str:
+def named_said(named: Sequence[Mapping]) -> str:
     """The line that tells Opus the user's named faces ("" for none): it places them and keeps each as a group."""
     if not named:
         return ""
@@ -609,7 +609,7 @@ def named_said(named: list[Mapping]) -> str:
 GROUP_PLACES = ("faces", "parts", "edges", "holes")
 
 
-def with_named_check(check: Any, named: list[Mapping]) -> Any:
+def with_named_check(check: Any, named: Sequence[Mapping]) -> Any:
     """The build's final check with the named groups' rows added (named_misses on its commands and what it made): the
     check itself when nothing was named. One wrapper for every run that names faces - a single run, a study or family
     worker (application/study_workers)."""
@@ -622,7 +622,7 @@ def with_named_check(check: Any, named: list[Mapping]) -> Any:
     return checked
 
 
-def named_misses(named: list[Mapping], controls: list[Mapping], applied: list[Mapping] | None = None) -> list[dict]:
+def named_misses(named: Sequence[Mapping], controls: list[Mapping], applied: list[Mapping] | None = None) -> list[dict]:
     """The final check's rows for a build that lacks a group the user named: one per name with no set_group on a place
     (faces, parts, edges, holes) under it - and, when the build says which groups it made (its applied rows), none of
     them made. [] when every one is there."""
@@ -666,7 +666,7 @@ def build_growth(controls: list[dict]) -> float:
     (engineer/gmsh_sizes.DEFAULT_GROWTH) - as engineer/gmsh_sizes reads it."""
     from meshpipeline.engineer.gmsh_sizes import DEFAULT_GROWTH
 
-    rates = [c.get("rate") for c in controls if c.get("op") == "growth"]
+    rates: list[Any] = [c.get("rate") for c in controls if c.get("op") == "growth"]   # (JSON: float() checked below)
     try:
         return float(rates[-1]) if rates else DEFAULT_GROWTH
     except (TypeError, ValueError):
@@ -1325,9 +1325,10 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         logger.warning("%s engineer: the turn failed", kind.purpose, exc_info=True)
         # NODE-2 (no dead end): a valid build this turn already made is delivered, with what happened said; only a
         # turn that built nothing stops, and then its plan and commands are kept for the next message to build from
-        out = salvage_turn(session)
-        if out is None:
+        salvaged = salvage_turn(session)
+        if salvaged is None:
             return await _stop(FAULT_BEFORE_BUILD, f"the engineer stopped: {type(exc).__name__}")
+        out = salvaged
     keep_for_ledger(workspace, session, out, flow=kind.purpose == "cfd")
     # THE RUN'S TRACE, complete (the last build's review, the delivery): the pipeline canvas's record of this run
     from meshpipeline.engineer.build_trace import keep as keep_trace

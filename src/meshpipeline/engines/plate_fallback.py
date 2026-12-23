@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -156,7 +157,7 @@ def mesh_tets(solid, work: Path | str, *, size_mm: float, order: int = 1) -> Sol
         raise ValueError("the body could not be meshed with tetrahedra: no element was made (PLAN-hex4)")
     xyz, blocks = _squeeze(xyz, blocks)
     turned = _orient(xyz, blocks)
-    rec = {"tetra": int(len(blocks.get("CTETRA", ()))), "hex_share": 0.0, "turned": turned}
+    rec: dict[str, Any] = {"tetra": int(len(blocks.get("CTETRA", ()))), "hex_share": 0.0, "turned": turned}
     if order != 1:
         rec["order_note"] = "second-order tetrahedra are not built by this route: linear CTETRA delivered"
     return Solid(xyz=xyz, blocks=blocks, record=rec)
@@ -343,7 +344,9 @@ def _mesh_mixed(solid, work: Path, *, size_mm: float) -> Solid:
             tools.append((2, _plane_face(gmsh, origin, e1, e2, d, lo_xy, hi_xy, z)))
         occ.synchronize()
         # curtains: the outline of every cap, and a box round every face that is neither cap nor side
-        caps, others, bands = [], [], []
+        caps: list[int] = []
+        others: list[int] = []
+        bands: list[int] = []
         rings: list[tuple[np.ndarray, float, float]] = []      # (centre in the plane, hole radius, ring radius)
         for _dd, f in gmsh.model.getBoundary([(3, vols[0])], oriented=False):
             k = _face_kind(gmsh, f, d)
@@ -476,8 +479,8 @@ def _mesh_mixed(solid, work: Path, *, size_mm: float) -> Solid:
                 vc = _vertical_curves(gmsh, f, d, tol)
                 for c in vc:
                     gmsh.model.mesh.setTransfiniteCurve(c, n + 1)
-                corners = sorted({abs(v) for c in vc for _d0, v in gmsh.model.getBoundary([(1, c)], oriented=False)})
-                gmsh.model.mesh.setTransfiniteSurface(f, cornerTags=corners if len(corners) == 4 else [])
+                tags = sorted({abs(v) for c in vc for _d0, v in gmsh.model.getBoundary([(1, c)], oriented=False)})
+                gmsh.model.mesh.setTransfiniteSurface(f, cornerTags=tags if len(tags) == 4 else [])
                 gmsh.model.mesh.setRecombine(2, f)
                 quad_faces.add(int(f))
         # every cap of a column a copy of its lowest cap
@@ -532,20 +535,21 @@ def _mesh_mixed(solid, work: Path, *, size_mm: float) -> Solid:
                 pass
         xyz_g, tet_blocks, index = _collect(gmsh, tet_pieces)
         # the bricks, layer by layer from each prism piece's lower face
-        hexa, penta = [], []
+        hexa: list[list[int]] = []
+        penta: list[list[int]] = []
         extra: list[np.ndarray] = []
         base = len(xyz_g)
         for b, _t, zl, zh in prism_pieces.values():
             n = slab_n[(round(zl, 6), round(zh, 6))]
             types, _et, en = gmsh.model.mesh.getElements(2, b)
             for ty, nodes in zip(types, en, strict=True):
-                k = {3: 4, 2: 3}.get(int(ty))
-                if k is None:
+                per = {3: 4, 2: 3}.get(int(ty))
+                if per is None:
                     continue
-                conn = np.array([index[int(x)] for x in nodes], int).reshape(-1, k)
+                conn = np.array([index[int(x)] for x in nodes], int).reshape(-1, per)
                 for c in conn:
                     pts = xyz_g[c]
-                    nrm = (np.cross(pts[2] - pts[0], pts[3] - pts[1]) if k == 4 else
+                    nrm = (np.cross(pts[2] - pts[0], pts[3] - pts[1]) if per == 4 else
                            np.cross(pts[1] - pts[0], pts[2] - pts[0]))
                     if nrm @ d < 0:
                         c = c[::-1]
@@ -557,7 +561,7 @@ def _mesh_mixed(solid, work: Path, *, size_mm: float) -> Solid:
                             row.append(base + len(extra) - 1)
                         rows.append(row)
                     for layer in range(n):
-                        (hexa if k == 4 else penta).append(rows[layer] + rows[layer + 1])
+                        (hexa if per == 4 else penta).append(rows[layer] + rows[layer + 1])
         xyz = np.vstack([xyz_g, np.array(extra).reshape(-1, 3)]) if extra else xyz_g
         blocks = dict(tet_blocks)
         if hexa:
