@@ -35,10 +35,21 @@
 # the proposal (status, version, whether it was updated), the builds' labels, and every object under `versions/` (names,
 # content types and bytes; each archive rebuilt with Python's own `zipfile` from its members must be its bytes exactly,
 # its members alike, their DOS times aside, and every deflated member zlib's own stream of its content).
-# A press that starts a study, a family, a change or Opus's turn is Python's (on both sides); the tally
+#   - presses of a study card (STUDY of those, 0.3): a study put up as `study_lead.propose` puts it (the study row, the
+#     lead's state with its first round of 1-4 points, the card; its kind now and then a region swarm or a family),
+#     beside studies of the other parts building now (workers out holding the pool's places, workers waiting that the
+#     press's pump may start); now and then a study no longer waiting or running, a lead state of another shape or of
+#     another part, a budget used, a study of another part, a round already run (a worker working in it), a brief the
+#     round cannot read, times off the second, a card naming no study; loose cards and the turn owed or not.
+#     Compared besides: every studies, study_rounds and part_builds row (times as kept, or whether they moved; a JSON
+#     null told from NULL), every lead.json and loose.json, each message on `study_workers` byte for byte, and every
+#     push on every part's channel. The workspace hooks are loaded in both Python processes first (`warm_hooks`): a
+#     fresh Python process keeps no round card loose, Rust always does.
+# A press that starts a family, a change or Opus's turn is Python's (on both sides); the tally
 # says how many asks Rust answered itself. Needs the recording stack up and
 # rust/app built with `CARD_READ_HERE` on (target/debug/run_api). Exit 0 when they agree. ROUNDS (80), SEED (23),
-# READY (the share of Proceeds on a card that would start, 0.5), VERSION (the share of those on a version card, 0.3)
+# READY (the share of Proceeds on a card that would start, 0.5), VERSION (the share of those on a version card, 0.3),
+# STUDY (the share on a study card, 0.3)
 # and WHAT ("approve,change") shape the run.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -63,7 +74,7 @@ trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/nul
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
-import asyncio, base64, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
+import asyncio, base64, datetime, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import asyncpg
 import redis
@@ -81,9 +92,10 @@ UNITS = [f"0a61e000-0000-4000-8000-00000000000{i}" for i in range(1, 4)] + ["0a6
                                                                          "0a61e000-0000-4000-8000-0000000000ab"]
 THEN = 1766300060.75  # the inputs' own "now"
 r = random.Random(int(os.environ.get("SEED", "23")))
-QUEUES = ["simulation_jobs", "geometry_checks", "engineer_talk", "celery", "studies", "study_builds"]
+QUEUES = ["simulation_jobs", "geometry_checks", "engineer_talk", "celery", "studies", "study_builds", "study_workers"]
 VJOBS = [f"0a10b000-0000-4000-8000-0000000009{i:02d}" for i in range(1, 5)]  # each own part's finished run
 VERSION = float(os.environ.get("VERSION", "0.3"))
+STUDY = float(os.environ.get("STUDY", "0.3"))
 
 
 def drawn(path, fn, at):
@@ -215,7 +227,7 @@ def post(port, sid, what, body, ctype):
     except ValueError:
         canon = sid
     sub = PUSH.pubsub()
-    sub.subscribe(f"chat:{canon}:live")
+    sub.psubscribe("chat:*:live")
     sub.get_message(timeout=1.0)
     before = queued()
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/card/{sid}/{what}", data=body, method="POST",
@@ -228,14 +240,15 @@ def post(port, sid, what, body, ctype):
     pushed, deadline = [], time.time() + 0.4
     while time.time() < deadline:
         m = sub.get_message(timeout=0.1)
-        if m and m.get("type") == "message":
-            pushed.append(m["data"])
+        if m and m.get("type") == "pmessage":
+            pushed.append(STAMP_RE.sub(b'"STAMP"', m["channel"] + b" " + m["data"]))
     sub.close()
     after = queued()
     grown = {q: after.get(q, 0) - before.get(q, 0) for q in set(after) | set(before) if after.get(q, 0) != before.get(q, 0)}
     return answer, get(key(canon, "front_card.json")), pushed, grown
 
 
+STAMP_RE = re.compile(rb'"20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"')
 UUID_RE = re.compile(rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 CARD_ID_RE = re.compile(rb"c_[0-9a-f]{12}")
 HEX32_RE = re.compile(rb"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
@@ -674,6 +687,188 @@ async def versions_back(db, sid, pid, known_versions, before):
             drop(o.object_name)
 
 
+# ------------------------------------------------------------------------------------------------------- studies
+STUDY_WORKERS = f"{PREFIX}study_workers"
+STUDY_CMDS = [{"op": "engine", "engine": "gmsh"}, {"op": "engine", "engine": "netgen"}, {"op": "count_target", "elements": 500000},
+              {"op": "count_target", "elements": 50000000}, {"op": "count_target", "elements": 2.5e7}, {"op": "size", "base_size_mm": 2.5},
+              {"op": "layers", "n": 3}, {"op": "growth", "ratio": 1.2}]
+
+
+def points():
+    """A first round's points as the lead writes them (study_lead.brief reads them)."""
+    out = []
+    for _ in range(r.choice([1, 1, 2, 3, 4])):
+        p = {"commands": r.sample(STUDY_CMDS, r.randint(1, 4))}
+        if r.random() < 0.3:
+            p["mode"] = r.choice(["fix", "free"])
+        if r.random() < 0.4:
+            p["parent"] = r.choice([1, 2, 99, "#1"])
+        if r.random() < 0.4:
+            p["note"] = r.choice(["base size 2 mm", "the fine end", "Wärme ✓"])
+        if r.random() < 0.3:
+            p["report"] = ["cells", "worst_shape"]
+        out.append(p)
+    if r.random() < 0.08:  # (a level's band, or what round_worker cannot read: the round fails after its reservations)
+        out[0] = {**out[0], **r.choice([{"family_cells": 812000, "family_band": 0.0577}, {"family_cells": "812000"},
+                                        {"family_cells": "x"}, {"report": 5}, {"family_cells": 3, "family_band": "x"}])}
+    return out
+
+
+async def pool_seed(db, sid, now):
+    """Studies of the other parts building now: workers out (the pool's places they hold) and workers waiting for a
+    place, which a press's pump may start."""
+    for other in r.sample([o for o in OWN if o != sid], r.choice([0, 1, 1, 2])):
+        stid = f"st_pool{uuid.uuid4().hex[:12]}"
+        out = r.choice([0, 2, 8, 15, 16, 17])
+        workers = [{"build": 10 + i, "state": r.choice(["working", "waiting"]), "doing": "Building", "step": None,
+                    "of": None, "status": None, "numbers": {}, "since": "2026-12-23T08:00:00Z", "dispatched": True,
+                    "dispatched_at": "2026-12-23T08:00:00Z", **({"attempt": 2} if r.random() < 0.2 else {})}
+                   for i in range(out)]
+        workers += [{"build": 40 + i, "state": "waiting", "doing": "Waiting for a place", "step": None, "of": None,
+                     "status": None, "numbers": {}, "since": "2026-12-23T08:00:00Z", "dispatched": False,
+                     "brief": {"commands": [], "mode": "fix"}, **({"attempt": 2, "lost": 1,
+                     "doing": "The machine running this build was taken back; restarting it."} if r.random() < 0.2 else {})}
+                    for i in range(r.choice([0, 1, 3]))]
+        await db.execute("INSERT INTO studies (id, session_id, owner_id, organization_id, kind, name, status, aim, limits, vary, "
+                         "worker_mode, plan, budget_builds, used_builds, estimate, card_numbers, best, user_cells, ended_hook, "
+                         "started_at, ended_at, created_at, updated_at) VALUES ($1, $2, 'recorder-user', $3, 'study', 'Other sweep', "
+                         "$4, 'null', '[]', '[]', 'fix', '', 40, $5, 'null', '[]', 'null', NULL, false, $6, NULL, $6, now())",
+                         stid, uuid.UUID(other), uuid.UUID(ORG), r.choice(["running", "running", "stopped"]), len(workers),
+                         datetime.datetime.fromtimestamp(now - r.choice([60, 3600, 7200]), datetime.UTC))
+        await db.execute("INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) VALUES "
+                         "($1, $2, 1, '', $3::jsonb, false, now(), now())", uuid.uuid4(), stid, json.dumps(workers))
+
+
+async def ready_study(db, sid, card):
+    """A study card on the part of `ready_plan`, put up as the lead puts it (study_lead.propose: the study row, the lead's
+    state with its first round, the card), and now and then a study no longer waiting, one of another part, a lead state
+    of another shape, a budget used, a round already run, a worker working, a card naming no study."""
+    from meshpipeline.application import study_lead as LEAD
+    from meshpipeline.contracts import object_storage
+    from meshpipeline.adapters.object_storage.factory import build_object_store
+    object_storage.set_object_store(build_object_store())
+    now = time.time()
+    await pool_seed(db, sid, now)
+    pts = points()
+    kind = r.choice(["study"] * 10 + ["region_swarm", "family"])
+    try:
+        got = await asyncio.to_thread(lambda: LEAD.propose(
+            sid, name=r.choice(["Base size sweep", "Wärmetauscher ✓", "x" * 90, ""]) or "Sweep",
+            aim=r.choice([None, {"field": "cells", "better": "low"}]), limits=[],
+            vary=r.choice([[], [{"field": "base_size_mm", "from": 2, "to": 6}]]), worker_mode=r.choice(["fix", "free", ""]),
+            plan=r.choice(["Three sizes first", ""]), budget=max(len(pts), r.choice([1, 2, 4, 12])),
+            card_numbers=r.choice([[], ["cells"]]), kind=kind, user_cells=r.choice([None, None, 600000]), points=pts))
+    except Exception as e:  # noqa: BLE001 - not put up: the card of ready_plan stays
+        print("study not proposed:", type(e).__name__, str(e)[:120])
+        return card, None
+    stid = got["study"]
+    lead = f"studies/{stid}/lead.json"
+    pick = r.random()
+    if pick < 0.06:
+        await db.execute("UPDATE studies SET status = $2 WHERE id = $1", stid, r.choice(["ended", "stopped"]))
+    elif pick < 0.1:
+        await db.execute("UPDATE studies SET status = 'running', started_at = now() WHERE id = $1", stid)
+    elif pick < 0.16:
+        meta = json.loads(get(lead) or b"{}")
+        meta = r.choice([None, {**meta, "session_id": r.choice([o for o in OWN if o != sid])},
+                         {k: v for k, v in meta.items() if k != "session_id"}, {**meta, "first_round": []},
+                         {**meta, "first_round": r.choice(["x", [5], {"a": 1}])}, {**meta, "rounds": r.choice(["x", [1]])},
+                         {**meta, "first_round": [{"commands": [{"op": "engine", "engine": "gmsh"}], "parent": "x"}]}])
+        keep(lead, meta)
+    elif pick < 0.22:
+        await db.execute("UPDATE studies SET used_builds = budget_builds - $2 WHERE id = $1", stid, r.choice([0, 1]))
+    elif pick < 0.26:
+        await db.execute("UPDATE studies SET session_id = $2 WHERE id = $1", stid,
+                         uuid.UUID(r.choice([o for o in OWN if o != sid])))
+        if r.random() < 0.5:
+            meta = json.loads(get(lead) or b"{}")
+            keep(lead, {k: v for k, v in meta.items() if k != "session_id"})
+    elif pick < 0.32:
+        state = r.choice(["done", "failed", "working"])
+        await db.execute("INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) VALUES "
+                         "($1, $2, 1, 'First', $3::jsonb, $4, now(), now())", uuid.uuid4(), stid,
+                         json.dumps([{"build": 7, "state": state, "doing": "", "since": "2026-12-23T08:00:00Z",
+                                      "dispatched": True}]), state != "working")
+    if r.random() < 0.15:
+        await db.execute("UPDATE studies SET created_at = created_at + interval '0.25 seconds', "
+                         "started_at = CASE WHEN started_at IS NULL THEN NULL ELSE started_at + interval '0.5 seconds' END "
+                         "WHERE id = $1", stid)
+    keep(key(sid, "extras/loose.json"), r.choice([[{"card": {"kind": "plot", "title": "A plot", "ref": None, "rows": [],
+                                                              "more": 0, "buttons": []}, "anchor": {"key": "k1", "running": False},
+                                                     "at": now - 50}], [], "x"]) if r.random() < 0.5 else None)
+    keep(key(sid, "owed.json"), {"key": "k2", "since": now - 30, "asked": ["k2"]} if r.random() < 0.6 else None)
+    keep(key(sid, "reply/k2.json"), {"key": "k2", "status": r.choice(["queued", "thinking", "done"]), "at": now - 20}
+         if r.random() < 0.6 else None)
+    row = json.loads(get(key(sid, "front_card.json")) or b"{}")
+    if r.random() < 0.05:
+        row = {**row, "ref": r.choice(["st_none", "st x'y", 5])}
+        put(key(sid, "front_card.json"), row)
+    return row, stid
+
+
+SNAP = ("studies", "study_rounds", "part_builds")
+
+
+async def hold(db):
+    """The three tables kept aside as they are (a JSON null stays one), for `unsnap`."""
+    for t in SNAP:
+        await db.execute(f"DROP TABLE IF EXISTS held_{t}")
+        await db.execute(f"CREATE TEMP TABLE held_{t} AS SELECT * FROM {t}")
+
+
+async def snap(db):
+    return {t: await db.fetchval(f"SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)::text FROM {t} x") for t in SNAP}
+
+
+async def unsnap(db, held):
+    await db.execute("DELETE FROM study_rounds")
+    await db.execute("DELETE FROM studies")
+    await db.execute("DELETE FROM part_builds")
+    for t in SNAP:
+        await db.execute(f"INSERT INTO {t} SELECT * FROM held_{t}")
+
+
+def study_objects():
+    """The lead's state of every study and the loose cards of every part, as stored now."""
+    names = [o.object_name for o in store.list_objects(BUCKET, prefix="studies/", recursive=True)]
+    names += [key(o, "extras/loose.json") for o in OWN]
+    return {k: get(k) for k in names}
+
+
+async def study_seen(db, held, known):
+    """The studies, their rounds and the ledger after an ask, against `held` (before it): every column (times as kept
+    when unchanged, else whether they moved), the new build rows, the lead's states, the loose cards and the study queue's
+    messages (taken off)."""
+    before = {t: {json.dumps(x.get("id") or [x.get("study_id"), x.get("n")]): x for x in json.loads(held[t])} for t in SNAP}
+    now = (await snap(db))
+    out = []
+    for t in SNAP:
+        for x in json.loads(now[t]):
+            ident = json.dumps(x.get("id") or [x.get("study_id"), x.get("n")])
+            was = before[t].get(ident)
+            if t == "part_builds" and was == x:
+                continue
+            x = dict(x)
+            if t == "study_rounds":
+                x["id"] = "kept" if was else "new"
+            if t == "part_builds" and was is None:
+                x["id"] = "new"
+            for k in ("updated_at", "created_at", "started_at", "ended_at"):
+                if k in x and (was is None or was.get(k) != x[k]):
+                    x[k] = ("set" if x[k] else None) if (k != "created_at" or t != "studies" or was is None) else x[k]
+            out.append(plain(STAMP_RE.sub(b'"STAMP"', json.dumps([t, x], sort_keys=True).encode()), known))
+    # (a JSON null and a NULL read alike above)
+    out += [repr(tuple(x)).encode() for x in await db.fetch(
+        "SELECT id, aim IS NULL, estimate IS NULL, best IS NULL, limits IS NULL FROM studies ORDER BY id")]
+    objects = await asyncio.to_thread(study_objects)
+    msgs, n = [], PUSH.llen(STUDY_WORKERS)
+    if n > 0:
+        msgs = PUSH.lrange(STUDY_WORKERS, 0, n - 1)[::-1]
+        PUSH.delete(STUDY_WORKERS)
+    return (sorted(out), sorted((k, plain(STAMP_RE.sub(b'"STAMP"', v), known) if v else v) for k, v in objects.items()),
+            [message_seen(m, known) for m in msgs])
+
+
 def body_of(sid, what):
     """The card the page saw (now and then an older revision or another card), and now and then a body pydantic
     refuses or converts (Python's to answer)."""
@@ -714,6 +909,35 @@ def near(x, y):
     return a == b
 
 
+async def warm_hooks(db):
+    """The workspace's hooks loaded in each Python process (`ws_registry.load_all`, as the first job end, cancel or study
+    settle a process handles loads them): a stopped study whose worker went silent is read through each server, so its
+    round settles and runs its hook. Without them Python keeps no round card loose (`card_emitted`); Rust always does."""
+    await db.execute("DELETE FROM study_rounds")  # (the seed's studies: the warm-up's pump reads only its own)
+    await db.execute("DELETE FROM studies")
+    for port in (18100, 18200):
+        stid = f"st_warm{uuid.uuid4().hex[:12]}"
+        await db.execute("INSERT INTO studies (id, session_id, owner_id, organization_id, kind, name, status, aim, limits, vary, "
+                         "worker_mode, plan, budget_builds, used_builds, estimate, card_numbers, best, user_cells, ended_hook, "
+                         "started_at, ended_at, created_at, updated_at) VALUES ($1, $2, 'recorder-user', $3, 'study', 'Warm', "
+                         "'stopped', 'null', '[]', '[]', 'fix', '', 2, 1, 'null', '[]', 'null', NULL, true, now(), now(), now(), now())",
+                         stid, uuid.UUID(OWN[3]), uuid.UUID(ORG))
+        await db.execute("INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) VALUES "
+                         "($1, $2, 1, '', $3::jsonb, false, now(), now())", uuid.uuid4(), stid,
+                         json.dumps([{"build": 999, "state": "working", "since": "2020-01-01T00:00:00Z", "dispatched": True}]))
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/parts/{OWN[3]}/studies/{stid}",
+                                     headers={"X-User-Id": "recorder-user"})
+        try:
+            res = urllib.request.urlopen(req, timeout=120)
+            print("hooks warmed through", port, res.status)
+        except urllib.error.HTTPError as e:
+            print("hooks warm-up through", port, "answered", e.code, e.read()[:200])
+        await db.execute("DELETE FROM study_rounds WHERE study_id = $1", stid)
+        await db.execute("DELETE FROM studies WHERE id = $1", stid)
+    for name in ("owed.json", "wake.json"):
+        drop(key(OWN[3], name))
+
+
 async def main():
     e = os.environ
     db = await asyncpg.connect(host=e.get("POSTGRES_HOST", "localhost"), port=int(e.get("POSTGRES_PORT", "5432")),
@@ -721,7 +945,8 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
     finals = {str(rw["id"]): rw["fr"] for rw in await db.fetch("SELECT id, final_result::text AS fr FROM simulation_jobs")}
-    bad, tally, seen, timed, started, versions = 0, {}, {}, 0, {}, {}
+    bad, tally, seen, timed, started, versions, rounds_made = 0, {}, {}, 0, {}, {}, {}
+    await warm_hooks(db)
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
     for rnd in range(int(os.environ.get("ROUNDS", "80"))):
@@ -736,8 +961,22 @@ async def main():
                     ready = await ready_plan(db, sid, time.time()) \
                         if what == "approve" and r.random() < float(os.environ.get("READY", "0.5")) else None
                 pid = None
-                if sid in OWN and ready is not None and r.random() < VERSION:
+                stid = None
+                if sid in OWN:
+                    await db.execute("DELETE FROM study_rounds")
+                    await db.execute("DELETE FROM studies")
+                    await db.execute("DELETE FROM part_builds WHERE study_id IS NOT NULL")
+                    PUSH.delete(STUDY_WORKERS)
+                    for o in await asyncio.to_thread(lambda: list(store.list_objects(BUCKET, prefix="studies/", recursive=True))):
+                        drop(o.object_name)
+                pick = r.random()
+                if sid in OWN and ready is not None and pick < VERSION:
                     ready, pid = await ready_version(db, sid, ready)
+                elif sid in OWN and ready is not None and pick < VERSION + STUDY:
+                    ready, stid = await ready_study(db, sid, ready)
+                held = await snap(db)
+                await hold(db)
+                sobjects = await asyncio.to_thread(study_objects)
                 try:
                     canon = str(uuid.UUID(sid))
                 except ValueError:
@@ -750,6 +989,7 @@ async def main():
                 known |= set(UUID_RE.findall(before[0] or b"")) | set(CARD_ID_RE.findall(before[0] or b""))
                 known |= set(HEX32_RE.findall(before[0] or b""))
                 known_versions = {x["id"] for x in await db.fetch("SELECT id FROM mesh_versions")}
+                known |= {x["id"].encode() for x in await db.fetch("SELECT id::text AS id FROM part_builds")}
                 vbefore = await version_rows(db, canon, pid, known_versions) if sid in OWN else None
                 if srow is not None:
                     known |= set(UUID_RE.findall(json.dumps([srow["gate"], srow["messages"]]).encode().lower()))
@@ -768,10 +1008,14 @@ async def main():
                 pyjobs = plain(json.dumps(pyraw).encode(), known)
                 pymsgs = [message_seen(m, known) for m in pyrawmsgs]
                 pyfiles = [plain(get(k), known) for k in kept[3:]]
+                pystudy = await study_seen(db, held, known)
                 pyvers = versions_seen(await version_rows(db, canon, pid, known_versions), vbefore[1], known) \
                     if vbefore is not None else None
                 if vbefore is not None:
                     await versions_back(db, canon, pid, known_versions, vbefore)
+                await unsnap(db, held)
+                for k in set(await asyncio.to_thread(study_objects)) | set(sobjects):
+                    restore(k, sobjects.get(k))
                 for k, raw in zip(kept, before):
                     restore(k, raw)
                 if srow is not None:
@@ -789,6 +1033,13 @@ async def main():
                 if rsraw:
                     started[by] = started.get(by, 0) + 1
                 rsfiles = [plain(get(k), known) for k in kept[3:]]
+                rsstudy = await study_seen(db, held, known)
+                if stid is not None:
+                    k = f"  study press {by} {rs[0][0]}" + (" round" if any('"new"' in x.decode() and b"study_rounds" in x
+                                                                         for x in rsstudy[0]) else "")
+                    seen[k] = seen.get(k, 0) + 1
+                    if any(b"study_rounds" in x and b'"new"' in x for x in rsstudy[0]):
+                        rounds_made[by] = rounds_made.get(by, 0) + 1
                 rsvers = versions_seen(await version_rows(db, canon, pid, known_versions), vbefore[1], known) \
                     if vbefore is not None else None
                 if rsvers is not None and rsvers[0]:
@@ -809,16 +1060,16 @@ async def main():
                     except (ValueError, AttributeError):
                         pass
                 a = (py[0][0], py[0][1], plain(py[0][2], known), plain(py[1], known), [plain(p, known) for p in py[2]],
-                     py[3], pyrow, pyjobs, pymsgs, pyfiles, pyheld, pyvers)
+                     py[3], pyrow, pyjobs, pymsgs, pyfiles, pyheld, pyvers, pystudy)
                 b = (rs[0][0], rs[0][1], plain(rs[0][2], known), plain(rs[1], known), [plain(p, known) for p in rs[2]],
-                     rs[3], rsrow, rsjobs, rsmsgs, rsfiles, rsheld, rsvers)
+                     rs[3], rsrow, rsjobs, rsmsgs, rsfiles, rsheld, rsvers, rsstudy)
                 if a != b and a[:2] == b[:2] and a[3:] == b[3:] and near(a[2], b[2]):
                     timed += 1
                 elif a != b or not rsheld:
                     bad += 1
                     if bad < 12:
                         names = ["status", "type", "body", "kept card", "pushes", "queues", "session row", "jobs",
-                                 "run messages", "confirmation", "one id", "versions"]
+                                 "run messages", "confirmation", "one id", "versions", "studies"]
                         print("DIFF", rnd, what, sid, body, [n for n, x, y in zip(names, a, b) if x != y])
                         for n, x, y in zip(names, a, b):
                             if x != y:
@@ -829,6 +1080,9 @@ async def main():
                     await versions_back(db, canon, pid, known_versions, vbefore)
                 for k, raw in zip(kept, before):
                     restore(k, raw)
+                await unsnap(db, held)
+                for k in set(await asyncio.to_thread(study_objects)) | set(sobjects):
+                    restore(k, sobjects.get(k))
                 await db.execute("DELETE FROM simulation_jobs WHERE id::text <> ALL($1::text[])", list(jobs0))
     await db.close()
     asked = sum(v for k, v in tally.items())
@@ -836,7 +1090,8 @@ async def main():
     print(f"asked {asked}, differ {bad}, reading seconds a second apart {timed}, answered by Rust {rust}, "
           f"left to Python {asked - rust}; asks that made a job: by Rust {started.get('Rust', 0)}, "
           f"by Python {started.get('Python', 0)}; asks that made a version: by Rust {versions.get('Rust', 0)}, "
-          f"by Python {versions.get('Python', 0)}")
+          f"by Python {versions.get('Python', 0)}; asks that started a study round: by Rust {rounds_made.get('Rust', 0)}, "
+          f"by Python {rounds_made.get('Python', 0)}")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
     for k in sorted(seen):

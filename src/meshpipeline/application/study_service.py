@@ -23,6 +23,18 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from meshpipeline.application.study_pool import (  # noqa: F401 - the engine's pure parts, moved there
+    _engine_of,
+    _find,
+    _held,
+    _study_dict,
+    attempt_of,
+    mark_worker,
+    pick,
+    public_worker,
+    round_brief,
+    round_worker,
+)
 from meshpipeline.application.study_store import MemoryStudyStore, StudyStore, now_iso
 from meshpipeline.contracts.failure_cause import GO_AGAIN
 from meshpipeline.engineer.routes.base import STALL_S
@@ -187,29 +199,6 @@ def _model(name: str) -> Any:
     return getattr(workspace, name)
 
 
-def public_worker(w: Mapping[str, Any]) -> dict[str, Any]:
-    """The contract's Worker (8.4) from the round's row: no brief, no internal marks."""
-    out: dict[str, Any] = {"build": w.get("build"), "state": w.get("state") or "waiting", "doing": w.get("doing") or "",
-                           "step": w.get("step"), "of": w.get("of"), "status": w.get("status"),
-                           "numbers": dict(w.get("numbers") or {}), "since": w.get("since")}
-    return out
-
-
-def _study_dict(st: Mapping[str, Any], rounds: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
-    est = st.get("estimate")
-    out = {"id": st["id"], "kind": st["kind"], "name": st.get("name") or "", "status": st["status"],
-           "aim": st.get("aim"), "limits": list(st.get("limits") or []), "vary": list(st.get("vary") or []),
-           "worker_mode": st["worker_mode"], "plan": st.get("plan") or "",
-           "budget": {"builds": int(st["budget_builds"]), "used": int(st.get("used_builds") or 0)},
-           "estimate": ({"seconds": est["seconds"], "at_once": est["at_once"]}
-                        if isinstance(est, Mapping) and est.get("seconds") is not None else None),
-           "card_numbers": list(st.get("card_numbers") or []), "best": st.get("best"),
-           "rounds": [{"n": r["n"], "why": r.get("why") or "", "workers": [public_worker(w) for w in r["workers"]]}
-                      for r in rounds],
-           "started_at": st.get("started_at"), "ended_at": st.get("ended_at")}
-    return out
-
-
 def _as_study(st: Mapping[str, Any], rounds: Iterable[Mapping[str, Any]]) -> Any:
     return _model("Study").model_validate(_study_dict(st, rounds))
 
@@ -360,27 +349,6 @@ def raise_cell_ceiling(study_id: str, cells: int) -> dict[str, Any] | None:
     return _store().update(str(study_id), edit)
 
 
-def _held(commands: list[Any], ceiling: int) -> tuple[list[dict[str, Any]], list[str]]:
-    """The brief's commands with every element count held to the ceiling, and a line for each one held."""
-    out, said = [], []
-    for c in commands or []:
-        if not isinstance(c, Mapping):
-            continue
-        c = dict(c)
-        if c.get("op") == "count_target" and isinstance(c.get("elements"), int | float) and c["elements"] > ceiling:
-            said.append(f"count target {int(c['elements']):,} held to {ceiling:,} cells (no count was typed past it)")
-            c["elements"] = int(ceiling)
-        out.append(c)
-    return out, said
-
-
-def _engine_of(commands: list[dict[str, Any]]) -> str | None:
-    for c in commands:
-        if c.get("op") == "engine" and c.get("engine"):
-            return str(c["engine"])
-    return None
-
-
 def start_round(study_id: str, *, why: str, briefs: list[dict]) -> Any:
     """Reserve one build number per brief and start one worker Opus per brief on queue study_workers, as places in the
     pool free up - never past the study's budget: briefs past it are not started (the round's workers say how many
@@ -404,10 +372,7 @@ def start_round(study_id: str, *, why: str, briefs: list[dict]) -> Any:
     ceiling = cell_ceiling(st)
     workers: list[dict[str, Any]] = []
     for b in take:
-        b = dict(b or {})
-        mode = b.get("mode") if b.get("mode") in cfg.WORKER_MODES else st["worker_mode"]
-        commands, held = _held(list(b.get("commands") or []), ceiling)
-        engine = _engine_of(commands)
+        b, mode, commands, held, engine = round_brief(b, st["worker_mode"], ceiling)
         try:
             number = int(_ledger().reserve_build(
                 st["session_id"], parent=b.get("parent"), study_id=st["id"], round=n, started_by="opus",
@@ -416,18 +381,7 @@ def start_round(study_id: str, *, why: str, briefs: list[dict]) -> Any:
             logger.warning("study %s: a build number was not reserved - this brief is skipped", study_id,
                            exc_info=True)
             continue
-        brief = {"commands": commands, "mode": mode, "report": [str(k) for k in b.get("report") or []],
-                 "parent": b.get("parent"), "rework_of": b.get("rework_of"), "note": str(b.get("note") or ""),
-                 "held": held, "cell_ceiling": ceiling}
-        if b.get("family_cells"):
-            # (a mesh family's level: its planned count, the band its worker keeps to - engineer/session)
-            brief["family_cells"] = int(b["family_cells"])
-            if b.get("family_band"):
-                brief["family_band"] = float(b["family_band"])
-        if engine:
-            brief["engine"] = engine
-        workers.append({"build": number, "state": "waiting", "doing": "Waiting for a place", "step": None, "of": None,
-                        "status": None, "numbers": {}, "since": _now(), "brief": brief, "dispatched": False})
+        workers.append(round_worker(b, mode, commands, held, engine, ceiling, number, _now()))
     if not workers:
         raise StudyError("No build of this round could be started, so nothing is building. Try the round again.")
 
@@ -476,49 +430,13 @@ def round_results(study_id: str, round_n: int) -> list[Any]:
     return out
 
 
-# ================================================================================================== the pool
-def pick(active: list[dict[str, Any]], rounds: list[dict[str, Any]], pool: int) -> list[tuple[str, int, int]]:
-    """THE FAIR SHARE (spec 6.5): each free place in the pool goes to the running study with the fewest workers out
-    (ties: the study started first), so several studies share the pool evenly and no study waits behind another for
-    ever. Workers already out (sent, waiting on a Celery slot, or working) hold their places whatever their study's
-    status now. Pure."""
-    def out(w: Mapping[str, Any]) -> bool:
-        return bool(w.get("dispatched")) and w.get("state") in ("waiting", "working")
-    busy = sum(1 for r in rounds for w in r["workers"] if out(w))
-    free = max(0, int(pool) - busy)
-    order = sorted((s for s in active if s.get("status") == "running"),
-                   key=lambda s: (s.get("started_at") or "", s.get("created_at") or "", s["id"]))
-    queues: dict[str, list[tuple[str, int, int]]] = {}
-    held: dict[str, int] = {}
-    for s in order:
-        mine = sorted((r for r in rounds if r["study_id"] == s["id"]), key=lambda r: r["n"])
-        held[s["id"]] = sum(1 for r in mine for w in r["workers"] if out(w))
-        queues[s["id"]] = [(s["id"], r["n"], int(w["build"])) for r in mine
-                           for w in sorted(r["workers"], key=lambda w: int(w["build"]))
-                           if w.get("state") == "waiting" and not w.get("dispatched")]
-    rank = {s["id"]: i for i, s in enumerate(order)}
-    chosen: list[tuple[str, int, int]] = []
-    while free > 0:
-        waiting = [sid for sid, q in queues.items() if q]
-        if not waiting:
-            break
-        sid = min(waiting, key=lambda x: (held[x], rank[x]))
-        chosen.append(queues[sid].pop(0))
-        held[sid] += 1
-        free -= 1
-    return chosen
-
-
 def pump() -> list[tuple[str, int, int]]:
     """Give the free places to waiting workers and start them. Called whenever a round starts, a worker ends or a
     study stops. A worker that cannot be started is recorded as Not delivered with the reason; the round goes on."""
     stamp = _now()
 
     def mark(w: dict[str, Any]) -> None:
-        w["dispatched"] = True
-        w["dispatched_at"] = stamp
-        # (a build restarted after its machine was lost keeps saying so until its new worker begins)
-        w["doing"] = w.get("doing") if w.get("lost") and w.get("doing") else "Starting"
+        mark_worker(w, stamp)
     chosen = _store().claim(lambda a, r: pick(a, r, _pool()), mark)
     for sid, n, build in chosen:
         st = _store().get(sid)
@@ -535,11 +453,6 @@ def pump() -> list[tuple[str, int, int]]:
                 _finish_ledger(st, build, status="not_delivered", summary=f"Not delivered: {words}")
             worker_finished(sid, build, ok=False, status="not_delivered", reason=words)
     return chosen
-
-
-def attempt_of(w: Mapping[str, Any]) -> int:
-    """Which start of its build the worker row is on: 1, or 1 + the restarts after a machine loss."""
-    return int(w.get("attempt") or 1)
 
 
 def _stamp_s(stamp: Any) -> float | None:
@@ -683,11 +596,6 @@ def worker_beat(study_id: str, build: int, attempt: int = 1) -> bool:
             alive["ok"] = True
     _store().update_round(str(study_id), rnd["n"], edit)
     return alive["ok"]
-
-
-# ================================================================================================== one worker
-def _find(rnd: Mapping[str, Any], build: int) -> dict[str, Any] | None:
-    return next((w for w in rnd["workers"] if int(w.get("build") or 0) == int(build)), None)
 
 
 def _round_of(study_id: str, build: int) -> dict[str, Any] | None:

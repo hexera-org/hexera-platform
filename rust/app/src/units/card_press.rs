@@ -5,10 +5,11 @@
 //! carries a note the page did not show (refused before its claim), an older card or none (refused by the claim), a
 //! press already starting it (waited for, as Python waits), the same press again (what it started), and a press whose
 //! claim is taken but which a message Opus has not read holds back (the claim kept, then given back: `not_started`).
-//! A plan card's press starts its run here (press_start.rs: the plan armed, the job, the launch), unless what it
-//! would read is Python's (foreseen there). Every other start - a study, a family, a version, a change, Opus's turn -
-//! is Python's whole, foreseen from reads only before counting; when the claim under the lock comes out otherwise than
-//! foreseen, nothing is written by it, the count is given back and Python answers the same request.
+//! A plan card's press starts its run here (press_start.rs: the plan armed, the job, the launch), a version card's
+//! press makes the version (press_version.rs) and a study card's press starts the study's first round
+//! (press_study.rs), unless what they would read is Python's (foreseen there). Every other start - a family, a change,
+//! Opus's turn - is Python's whole, foreseen from reads only before counting; when the claim under the lock comes out
+//! otherwise than foreseen, nothing is written by it, the count is given back and Python answers the same request.
 //!
 //! The change: the started card whose run is over waits again as a new card (`card_rule.again`), under the session's
 //! row lock with the ended run let go (`message.after_the_run`), or is refused while the run goes on. Python's, decided
@@ -27,6 +28,8 @@ use sqlx::Row;
 
 #[path = "press_start.rs"]
 mod press_start;
+#[path = "press_study.rs"]
+mod press_study;
 #[path = "press_version.rs"]
 mod press_version;
 
@@ -298,7 +301,7 @@ async fn foresee(
         if !matches!(unread(sid, &row).await, Ok("")) {
             return Ok(true);
         }
-        // (a plan card's run and a version are started here; every other start is Python's)
+        // (a plan card's run, a version and a study's first round are started here; every other start is Python's)
         let pool = crate::db::pool().ok_or("database settings unreadable")?;
         let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
         return start_foreseen(sid, &row, session, &mut conn).await;
@@ -309,8 +312,8 @@ async fn foresee(
     Ok(true)
 }
 
-/// Whether the start of the claimed card (`_STARTS[kind]`) is made here, read only: a plan's run (press_start.rs) and
-/// a version (press_version.rs); every other kind is Python's.
+/// Whether the start of the claimed card (`_STARTS[kind]`) is made here, read only: a plan's run (press_start.rs), a
+/// version (press_version.rs) and a study's first round (press_study.rs); every other kind is Python's.
 async fn start_foreseen(
     sid: &str,
     row: &Value,
@@ -319,6 +322,7 @@ async fn start_foreseen(
 ) -> Result<bool, String> {
     match row.get("kind").and_then(Value::as_str) {
         Some("version") => press_version::foreseen(sid, row, session, conn).await,
+        Some("study") => press_study::foreseen(sid, row, session, conn).await,
         _ => press_start::foreseen(sid, row, session, conn).await,
     }
 }
@@ -334,6 +338,7 @@ async fn start_here(
 ) -> Result<press_start::Outcome, String> {
     match row.get("kind").and_then(Value::as_str) {
         Some("version") => press_version::start(sid, sid_text, asked, p, session, row).await,
+        Some("study") => press_study::start(sid, sid_text, asked, p, session, row).await,
         _ => press_start::start(sid, sid_text, asked, p, session, row).await,
     }
 }

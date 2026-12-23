@@ -1140,7 +1140,7 @@ fn zipped<'a>(entries: impl Iterator<Item = &'a Packed>, mode: u32) -> R<Vec<u8>
 
 /// `card_press._say` -> `message.keep_change_request(said="", reply=line)`: under the session's row lock, the line
 /// appended as the assistant's turn (no tool's name), when the session is still the owner's. Never fails (logged).
-async fn say(sid: uuid::Uuid, owner: &str, line: &str) {
+pub(super) async fn say(sid: uuid::Uuid, owner: &str, line: &str) {
     let kept = async {
         let pool = crate::db::pool().ok_or("database settings unreadable")?;
         let mut tx = pool.begin().await.map_err(col)?;
