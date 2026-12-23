@@ -58,28 +58,31 @@ def named_camera(name: str, box: list[float]) -> dict[str, Any]:
     return {"eye": list(centre + _unit(np.asarray(d, float)) * diag * 2), "target": list(centre), "up": up}
 
 
-#: how many of each a part's finest things are told by
-FINEST = 4
+#: how many different values of each a part's finest things are told by, and the most places one value is told with
+FINEST, FINEST_PLACES = 4, 8
 
 
 def finest(facts: dict[str, Any]) -> dict[str, Any]:
-    """The finest things the CAD draws, told before any mesh is planned: its shortest edges, narrowest faces and sharpest
-    corners (a groove goes into the part; one of 0 degrees is a slit of no width), each with its part and place. No limit
-    says what is fine: whether any of it matters at the size planned is Opus's to say."""
-    def place(r: dict[str, Any], key: str) -> dict[str, Any]:
-        return {"parts": r.get("parts") or [], **({"at_mm": r[key]} if r.get(key) else {})}
+    """The finest things the CAD draws, told before any mesh is planned: its shortest edges, narrowest faces, the faces that
+    run out sharpest between two edges, and the sharpest corners between two faces (a groove goes into the part; one of 0
+    degrees is a slit of no width), each value with every place it has. No limit says what is fine: whether any of it
+    matters at the size planned is Opus's to say."""
+    def told(kind: str, rows: list[dict[str, Any]], key: str, says: str, at: str) -> list[dict[str, Any]]:
+        same: dict[float, list[dict[str, Any]]] = {}
+        for r in sorted((r for r in rows if r.get(key) is not None), key=lambda r: r[key]):
+            same.setdefault(float(r[key]), []).append(
+                {kind: r["id"], "part": r["wedge_of"]} if key == "wedge_deg" and r.get("wedge_of") else
+                {kind: r["id"], "parts": r.get("parts") or []})
+            same[float(r[key])][-1].update({**({"at_mm": r[at]} if r.get(at) else {}),
+                                            **({"groove": True} if key == "wedge_deg" and r.get("groove") else {})})
+        return [{says: v, "places": p[:FINEST_PLACES], **({"more": len(p) - FINEST_PLACES} if len(p) > FINEST_PLACES else {})}
+                for v, p in list(same.items())[:FINEST]]
     edges = [e for e in facts.get("edges") or [] if e.get("faces") and (e.get("length_mm") or 0) > 0]
     faces = [s for s in facts.get("faces") or [] if (s.get("width_mm") or 0) > 0]
-    corners = [e for e in edges if e.get("wedge_deg") is not None]
-    out = {
-        "shortest_edges": [{"edge": e["id"], "long_mm": e["length_mm"], **place(e, "middle_mm")}
-                           for e in sorted(edges, key=lambda e: e["length_mm"])[:FINEST]],
-        "narrowest_faces": [{"face": s["id"], "wide_mm": s["width_mm"], **place(s, "centre_mm")}
-                            for s in sorted(faces, key=lambda s: s["width_mm"])[:FINEST]],
-        "sharpest_corners": [{"edge": e["id"], "deg": e["wedge_deg"], "long_mm": e["length_mm"], **place(e, "middle_mm"),
-                              **({"in_part": e["wedge_of"]} if e.get("wedge_of") else {}),
-                              **({"groove": True} if e.get("groove") else {})}
-                             for e in sorted(corners, key=lambda e: e["wedge_deg"])[:FINEST]]}
+    out = {"shortest_edges": told("edge", edges, "length_mm", "long_mm", "middle_mm"),
+           "narrowest_faces": told("face", faces, "width_mm", "wide_mm", "centre_mm"),
+           "sharpest_face_tips": told("face", faces, "sharpest_tip_deg", "deg", "tip_mm"),
+           "sharpest_corners": told("edge", edges, "wedge_deg", "deg", "middle_mm")}
     return {k: v for k, v in out.items() if v}
 
 
@@ -137,7 +140,9 @@ class Scene:
         return row.get("centre_mm") or row.get("middle_mm") or [0, 0, 0]
 
     def with_screen(self, row: dict[str, Any], basis: dict[str, Any] | None) -> dict[str, Any]:
-        out = {k: v for k, v in row.items() if k != "tag"}
+        # (while some of it is not measured yet, what is none is left out: none would read as "there is none")
+        waiting = bool((self.facts.get("loaded") or {}).get("waiting"))
+        out = {k: v for k, v in row.items() if k != "tag" and not (waiting and v is None)}
         if basis is not None:
             out["on_screen"] = self.on_screen(self._where(row), basis)
             n = row.get("outward_normal")
@@ -148,8 +153,7 @@ class Scene:
     def wall_of(self, part: dict[str, Any]) -> dict[str, float]:
         """How thin a part is, measured: its wall (twice its volume over its surface: a plate's own thickness, less on a
         chunky part) and how many times wider than that wall it is; {} when it holds no volume."""
-        own = set(part.get("faces") or [])
-        area = sum(float(f.get("area_mm2") or 0.0) for f in self.facts.get("faces") or [] if f["id"] in own)
+        area = sum(float((self.by_id.get(f) or {}).get("area_mm2") or 0.0) for f in dict.fromkeys(part.get("faces") or []))
         volume = float(part.get("volume_mm3") or 0.0)
         if area <= 0.0 or volume <= 0.0:
             return {}
@@ -324,6 +328,12 @@ class Scene:
         if loaded.get("read_as") == "facts":
             for k in ("parts", "faces", "edges", "bonded", "finest_in_the_cad"):
                 out.pop(k, None)                    # not counted: never said as none
+        if loaded.get("waiting"):
+            out["not_measured_yet"] = list(loaded["waiting"])      # (none in a face's or an edge's facts says nothing about it)
+            if loaded.get("whole"):
+                out["whole"] = loaded["whole"]
+                for k in ("parts", "faces", "edges", "bonded", "finest_in_the_cad"):
+                    out.pop(k, None)                # (still being found: never said as none)
         if loaded.get("file"):
             out["file"] = loaded["file"]
         if loaded.get("reading"):

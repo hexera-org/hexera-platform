@@ -3,6 +3,7 @@
 # Collaborates with: engineer/session.py (checks the plan line, every reply and the report before the user reads them).
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from typing import Any
 
@@ -46,6 +47,8 @@ def numbers_in(text: str) -> list[tuple[str, float, float]]:
 def _scan(text: str) -> list[tuple[str, float, float, str]]:
     out: list[tuple[str, float, float, str]] = []
     s = str(text or "")
+    if s.isascii() and (s.isidentifier() or not any(d in s for d in "0123456789")):
+        return out                          # (a name, "F12", or words: most of what the record of a big part holds)
     i, n = 0, len(s)
     while i < n:
         ch = s[i]
@@ -106,24 +109,19 @@ def _scan(text: str) -> list[tuple[str, float, float, str]]:
 
 
 def values(obj: Any) -> Iterable[float]:
-    """Every number in a record piece (dicts, lists, numbers; booleans are not numbers)."""
-    if isinstance(obj, bool) or obj is None:
-        return
-    if isinstance(obj, int | float):
-        if np.isfinite(obj):
-            yield float(obj)
-        return
-    if isinstance(obj, dict):
-        for v in obj.values():
-            yield from values(v)
-        return
-    if isinstance(obj, list | tuple):
-        for v in obj:
-            yield from values(v)
-        return
-    if isinstance(obj, str):
-        for _raw, v, _tol in numbers_in(obj):
-            yield v
+    """Every number in a record piece (dicts, lists, numbers; booleans are not numbers), as they stand in it."""
+    todo = [obj]                            # (one list and no call a value: the facts of 1,000 parts hold 200,000)
+    while todo:
+        o = todo.pop()
+        if isinstance(o, dict):
+            todo.extend(reversed(o.values()))
+        elif isinstance(o, list | tuple):
+            todo.extend(reversed(o))
+        elif isinstance(o, str):
+            for _raw, v, _tol in numbers_in(o):
+                yield v
+        elif isinstance(o, int | float) and not isinstance(o, bool) and math.isfinite(o):
+            yield float(o)
 
 
 def named(obj: Any, name: str = "") -> Iterable[tuple[str, float]]:

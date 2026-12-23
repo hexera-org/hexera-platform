@@ -24,15 +24,19 @@ def _store(monkeypatch):
     return kept
 
 
+#: a reading with nothing said of its basics
+LATER = {"basics": False, "waiting": [], "step": ""}
+
+
 @pytest.mark.parametrize(("marker", "want"), [
     (None, None),
     ({"state": "off", "since": 100.0}, None),
-    ({"state": "queued", "since": 100.0}, {"state": "running", "why": "", "seconds": 30.0, "reply_key": None}),
-    ({"state": "reading", "since": 100.0, "beat": 120.0}, {"state": "running", "why": "", "seconds": 30.0, "reply_key": None}),
-    ({"state": "waits_check", "since": 100.0}, {"state": "running", "why": "", "seconds": 30.0, "reply_key": None}),
-    ({"state": "done", "since": 100.0, "seconds": 41.26}, {"state": "done", "why": "", "seconds": 41.3, "reply_key": None}),
+    ({"state": "queued", "since": 100.0}, {"state": "running", "why": "", "seconds": 30.0, "reply_key": None, **LATER}),
+    ({"state": "reading", "since": 100.0, "beat": 120.0}, {"state": "running", "why": "", "seconds": 30.0, "reply_key": None, **LATER}),
+    ({"state": "waits_check", "since": 100.0}, {"state": "running", "why": "", "seconds": 30.0, "reply_key": None, **LATER}),
+    ({"state": "done", "since": 100.0, "seconds": 41.26}, {"state": "done", "why": "", "seconds": 41.3, "reply_key": None, **LATER}),
     ({"state": "failed", "since": 100.0, "why": "the file is empty"},
-     {"state": "failed", "why": "the file is empty", "seconds": None, "reply_key": None}),
+     {"state": "failed", "why": "the file is empty", "seconds": None, "reply_key": None, **LATER}),
 ])
 def test_the_reading_as_the_page_is_told_it(monkeypatch, marker, want):
     monkeypatch.setattr(CP, "_reading_marker", lambda sid: marker)
@@ -54,7 +58,7 @@ async def test_the_card_route_carries_the_reading(live, monkeypatch):
     await _up(live, "plan")
     got = (await chat_card.read_card(SID, owner_id="alice", organization_id="")).model_dump(mode="json")
     assert got["card"]["kind"] == "plan"
-    assert got["part_reading"] == {"state": "failed", "why": "no solid in the file", "seconds": None, "reply_key": None}
+    assert got["part_reading"] == {"state": "failed", "why": "no solid in the file", "seconds": None, "reply_key": None, **LATER}
 
 
 async def test_no_reading_is_null_beside_no_card(live, monkeypatch):
@@ -76,7 +80,7 @@ def test_asked_during_the_reading_it_stays_running_until_the_woken_turn_is_known
     # the turn is queued: the first answer that says done carries its key, and every later one keeps it
     _store[EC.WAKE] = {"key": "k-wake", "at": 121.0}
     first = CP.part_reading("s1", now=126.0)
-    assert first == {"state": "done", "why": "", "seconds": 20.0, "reply_key": "k-wake"}
+    assert first == {"state": "done", "why": "", "seconds": 20.0, "reply_key": "k-wake", **LATER}
     assert CP.part_reading("s1", now=900.0) == first
 
 
@@ -89,7 +93,7 @@ def test_a_failed_reading_carries_its_turn_too(monkeypatch, _store):
 
 def test_nobody_asked_or_no_turn_came_is_done_with_no_key(monkeypatch, _store):
     monkeypatch.setattr(CP, "_reading_marker", lambda sid: DONE)
-    assert CP.part_reading("s1", now=121.0) == {"state": "done", "why": "", "seconds": 20.0, "reply_key": None}
+    assert CP.part_reading("s1", now=121.0) == {"state": "done", "why": "", "seconds": 20.0, "reply_key": None, **LATER}
     # asked, but the woken turn could not be started: its mark says so, no key
     _store["preread-asked.json"] = {"sha": "abc"}
     _store[EC.WAKE] = {"key": None, "at": 121.0}
@@ -97,7 +101,7 @@ def test_nobody_asked_or_no_turn_came_is_done_with_no_key(monkeypatch, _store):
     # asked, and no mark ever came: done after the wait, no key
     del _store[EC.WAKE]
     assert CP.part_reading("s1", now=149.0)["state"] == "running"
-    assert CP.part_reading("s1", now=151.0) == {"state": "done", "why": "", "seconds": 20.0, "reply_key": None}
+    assert CP.part_reading("s1", now=151.0) == {"state": "done", "why": "", "seconds": 20.0, "reply_key": None, **LATER}
 
 
 def test_an_earlier_readings_turn_is_not_this_ones(monkeypatch, _store):
@@ -127,3 +131,19 @@ def test_the_woken_turn_keeps_its_key_and_tells_the_page(monkeypatch):
     monkeypatch.setattr(EC, "_continue", lambda sid, state: "")
     assert EC.wake_reading("s1", "done") is False
     assert kept[-1][1]["key"] is None and pushed == ["s1", "s1"]
+
+
+def test_proceed_opens_with_the_basics_while_the_rest_is_measured(monkeypatch):
+    """THE CARD DOES NOT WAIT FOR WHAT TAKES LONG (Areen, 23 Dec): with the part's basics read the reading holds nothing, and
+    says what is not measured yet; before them it holds, and says its step."""
+    m = {"state": "reading", "since": 100.0, "beat": 120.0, "step": "joining the parts where they touch"}
+    monkeypatch.setattr(CP, "_store_json", lambda key: None)
+    monkeypatch.setattr(CP, "_reading_marker", lambda sid: dict(m))
+    before = CP.part_reading("s1", now=130.0)
+    assert (before["state"], before["basics"], before["step"]) == ("running", False, "joining the parts where they touch")
+    m.update(basics=True, waiting=["wall thickness", "narrow gaps"], step="measuring wall thickness and narrow gaps")
+    now = CP.part_reading("s1", now=130.0)
+    assert now["state"] == "running" and now["basics"] and now["waiting"] == ["wall thickness", "narrow gaps"]
+    m.update(state="failed", why="wall thickness and narrow gaps could not be measured", seconds=50.0)
+    ended = CP.part_reading("s1", now=190.0)
+    assert ended["state"] == "failed" and ended["basics"] and ended["waiting"] == ["wall thickness", "narrow gaps"]

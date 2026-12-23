@@ -400,6 +400,75 @@ def test_with_the_socket_up_the_reply_route_is_not_polled(live):
     live.wait_for("document.getElementById('cc').innerText.includes('Hello.')", what="the reply")
 
 
+def _quiet(live, ms):
+    live.evaluate(f"(async () => {{ (await import('/static/js/shell/composer.js')).setEngineerPoll(150, {ms}); }})()")
+
+
+def test_a_turn_whose_end_never_came_over_the_open_socket_is_asked_about_and_its_card_opens(live):
+    """23 Dec: Redis keeps nothing for a page a push did not reach. The mark kept turning, and Proceed stayed closed under
+    "Opus is still answering" until the page was loaded again."""
+    _setup(live)
+    _quiet(live, 400)
+    _enter(live, "2 mm elements")
+    _sockets(live)
+    _push(live, {"key": "k1", "status": "thinking"})
+    card = {"id": "c1", "revision": 1, "title": "Static stress mesh", "state": "waiting", "kind": "plan", "can_approve": True}
+    _reply(live, "k1", {"status": "done", "reply": "Here is the plan.", "card": card})      # (and no push says so)
+    live.wait_for("document.getElementById('cc').innerText.includes('Here is the plan')", timeout=5, what="the reply")
+    assert live.evaluate(MARKS) == 0
+    assert live.evaluate("(async () => (await import('/static/js/shell/composer.js')).turnGoing())()") is False
+    assert live.evaluate("(async () => (await import('/static/js/shell/composer.js')).liveCard())()")["id"] == "c1"
+
+
+def test_a_turn_the_socket_speaks_of_is_not_asked_about(live):
+    _setup(live)
+    _quiet(live, 700)
+    _enter(live, "hi")
+    _sockets(live)
+    _push(live, {"key": "k1", "status": "thinking"})
+    live.settle(0.2)
+    before = live.evaluate("window.__CF.asks.k1 || 0")
+    live.evaluate("""window.__CF.talk = setInterval(() => window.__CF.sockets[window.__CF.sockets.length - 1]
+      .push({key: 'k1', status: 'live', text: 'Reading it.'}), 100)""")
+    live.settle(2)
+    assert live.evaluate("window.__CF.asks.k1 || 0") == before
+    live.evaluate("clearInterval(window.__CF.talk)")
+    _end(live, "k1", "Hello.")
+    live.wait_for("document.getElementById('cc').innerText.includes('Hello.')", what="the reply")
+
+
+def test_a_card_closed_while_opus_checks_it_opens_though_that_end_never_came(live):
+    _setup(live)
+    closed = {"id": "c1", "revision": 1, "title": "Static stress mesh", "state": "waiting", "kind": "plan", "can_approve": False,
+              "missing": "Opus is checking this plan against your part. Proceed opens in a moment."}
+    live.evaluate(f"window.__CF.card = {json.dumps(closed)}")
+    live.evaluate("(async () => { await (await import('/static/js/shell/composer.js')).refreshCard(); })()")
+    now = "(async () => (await import('/static/js/shell/composer.js')).liveCard())()"
+    assert live.evaluate(now)["can_approve"] is False
+    live.evaluate(f"window.__CF.card = {json.dumps({**closed, 'can_approve': True, 'missing': ''})}")
+    reads = live.evaluate("window.__CF.cardReads")
+    live.wait_for(f"window.__CF.cardReads > {reads}", timeout=12, what="the card read again")
+    live.settle(0.4)
+    assert live.evaluate(now)["can_approve"] is True
+    # (open: nothing is asked any more)
+    reads = live.evaluate("window.__CF.cardReads")
+    live.settle(5)
+    assert live.evaluate("window.__CF.cardReads") == reads
+
+
+def test_once_the_mesh_is_started_nothing_is_said_of_a_reading_that_failed(live):
+    """23 Dec: "Wall thickness could not be measured. The mesh can still be built." stood above the box while it was built."""
+    failed = {"state": "failed", "why": "", "seconds": 6.5, "basics": True, "waiting": ["wall thickness"], "step": "", "reply_key": None}
+    _setup(live, reading=failed)
+    waiting = {"id": "c1", "revision": 1, "title": "Static stress mesh", "state": "waiting", "kind": "plan", "can_approve": True}
+    live.evaluate("""(async () => { window.__CF.heard = [];
+      (await import('/static/js/workspace/registry.js')).onPush('live_card', (d) => { window.__CF.heard.push(d.part_reading && d.part_reading.state); }); })()""")
+    for card in (waiting, {**waiting, "state": "approved", "can_approve": False}):
+        live.evaluate(f"window.__CF.card = {json.dumps(card)}")
+        live.evaluate("(async () => { await (await import('/static/js/shell/composer.js')).refreshCard(); })()")
+    assert live.evaluate("window.__CF.heard") == ["failed", None]
+
+
 def test_without_a_socket_the_poll_carries_the_turn_and_the_mark_moves(live):
     _setup(live, poll=100, ticket=False)
     _enter(live, "one")

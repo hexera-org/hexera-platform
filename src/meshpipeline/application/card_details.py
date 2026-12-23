@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import logging
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
@@ -409,7 +410,8 @@ def about(facts: Any, names: Mapping[str, str]) -> dict[str, Any]:
     facts = facts if isinstance(facts, dict) else {}
     parts = {str(p["id"]): str(p["name"]).rsplit("/", 1)[-1] for p in facts.get("parts") or []
              if isinstance(p, dict) and p.get("id") and p.get("name")}
-    once = {k: v for k, v in parts.items() if list(parts.values()).count(v) == 1}
+    many = Counter(parts.values())
+    once = {k: v for k, v in parts.items() if many[v] == 1}
     meets = dict.fromkeys(_pair(f["parts"]) for f in facts.get("faces") or [] if isinstance(f, dict) and len(f.get("parts") or []) == 2)
     narrow = facts.get("narrow_width_mm")
     return {**({"narrow_mm": float(narrow)} if isinstance(narrow, int | float) and narrow > 0 else {}), "parts": once, "names": dict(names), "meets": [list(p) for p in sorted(meets, key=lambda p: [(len(x), x) for x in p])]}

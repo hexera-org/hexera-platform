@@ -500,7 +500,9 @@ def test_a_new_revision_from_opus_keeps_the_edits_it_did_not_touch(chat):
     f = copy.deepcopy(FORM["form"])
     f["limits"][0]["value"] = 0.25
     f["saved"]["limit:min_quality"] = 0.25
-    got = _push(chat, {**FORM, "revision": 5, "form": {**f, "revision": 5}})
+    _turn(chat, "running")
+    _push(chat, {**FORM, "revision": 5, "form": {**f, "revision": 5}})
+    got = _turn(chat, "idle")
     assert got["changed"] == ["size.base"] and got["save"], got
     assert chat.evaluate("document.querySelector('#live-card [data-edit=\"limit:min_quality\"]').value") == "0.25"
     # a late push of the older revision changes nothing
@@ -585,6 +587,120 @@ def test_a_plan_while_the_part_is_still_read_waits_for_it(chat):
     assert got["mode"] == "card" and got["word"] == "Still reading your part…" and got["off"], got
     read = _push(chat, PLAN, {"state": "done", "why": "", "seconds": 40})
     assert read["mode"] == "card" and read["word"] == "Waits for Proceed" and not read["off"], read
+
+
+#: a part whose basics are read while the rest is measured, and the same part once it is (GET /chat/card part_reading)
+BASICS = {"state": "running", "why": "", "seconds": 9, "basics": True, "waiting": ["wall thickness", "narrow gaps"], "reply_key": None}
+READ_ALL = {**BASICS, "state": "done", "seconds": 140, "waiting": []}
+STILL = "Still measuring wall thickness and narrow gaps. Proceed does not wait for it."
+#: where the card and its Proceed stand on the page
+PLACE = """(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+  return { card: r('#live-card'), go: r('#live-card .lc-go'), box: r('#input-inner') }; })()"""
+
+
+def test_proceed_opens_with_the_basics_and_what_is_still_measured_is_said_once_beside_it(chat):
+    _push(chat, None, {**BASICS, "basics": False, "waiting": []})
+    held = _push(chat, FORM)
+    assert held["word"] == "Still reading your part…" and held["off"], held
+    got = _push(chat, FORM, BASICS)
+    assert got["word"] == "Waits for Proceed" and not got["off"] and got["foot"] == STILL, got
+    said = chat.evaluate("document.body.innerText.toLowerCase().split('still measuring').length - 1")
+    assert said == 1, "said once"
+    _shot(chat, "card_still_measuring")
+    before = chat.evaluate(PLACE)
+    done = _push(chat, FORM, READ_ALL)
+    assert done["foot"] == "Only Proceed starts the mesh." and not done["off"], done
+    assert chat.evaluate(PLACE) == before, "nothing on the page moves when the last of it is measured"
+    # (a longer list is a count beside the buttons, the whole of it on hover: the card keeps its height)
+    many = _push(chat, FORM, {**BASICS, "waiting": ["wall thickness", "narrow gaps", "where bodies touch"]})
+    assert many["foot"] == "Still measuring wall thickness and 2 more. Proceed does not wait for it.", many
+    assert chat.evaluate("document.querySelector('#live-card .lc-says').title") == \
+        "Still measuring wall thickness, narrow gaps and where bodies touch"
+    assert chat.evaluate(PLACE) == before
+    assert_clean(chat, "a card on the basics")
+
+
+def test_a_card_can_be_started_while_the_rest_is_measured(chat):
+    done = {**FORM, "state": "approved", "can_approve": False, "started": {"job_id": None, "study_id": None}}
+    _server(chat, f"(kind) => kind === 'approve' ? [200, {json.dumps({'card': done, 'reply': 'Started.', 'job_id': None, 'study_id': None, 'change_of': None})}]"
+            f" : [200, {json.dumps({'card': FORM, 'part_reading': BASICS})}]", FORM)
+    chat.evaluate("window.__C.refreshCard('mock-wing')")
+    chat.wait_for(f"document.querySelector('#live-card .lc-says').textContent === {json.dumps(STILL)}", what="the reading's own line")
+    _click(chat, "#live-card .lc-go")
+    chat.wait_for("!document.getElementById('live-card')", what="the card to be started")
+    assert _sent(chat) == [["approve", {"id": FORM["id"], "revision": FORM["revision"]}]], _sent(chat)
+
+
+def test_what_could_not_be_measured_is_said_and_holds_nothing_back(chat):
+    # (the server's reason is about its own program: the page says what is not known, and that the mesh does not hang on it)
+    failed = {**BASICS, "state": "failed", "why": "the program reading the part ended without an answer, 3 times"}
+    what = "Wall thickness and narrow gaps could not be measured. The mesh can still be built."
+    got = _push(chat, FORM, failed)
+    assert got["mode"] == "card" and got["foot"] == what and not got["off"], got
+    alone = _push(chat, None, failed)
+    assert alone["mode"] == "failed" and alone["say"] == what, alone
+    assert not _push(chat, None, {**failed, "waiting": []})["shown"], "the part is known: it is never said as not read"
+
+
+def test_a_card_asked_for_again_and_again_is_not_drawn_again(chat):
+    """The page asks for the card every few seconds while the part is measured: the same answer touches nothing."""
+    _push(chat, FORM, BASICS)
+    set_viewport(chat, 1440, 520)
+    chat.evaluate("""(() => { const b = document.querySelector('#live-card .lc-body'); b.dataset.same = '1'; b.scrollTop = 60;
+      document.querySelector('#live-card .lc-go').dataset.same = '1'; })()""")
+    at = chat.evaluate("document.querySelector('#live-card .lc-body').scrollTop")
+    for seconds in (13, 17):
+        _push(chat, FORM, {**BASICS, "seconds": seconds})
+    same = "[document.querySelector('#live-card .lc-body').dataset.same, document.querySelector('#live-card .lc-go').dataset.same]"
+    assert chat.evaluate(same) == ["1", "1"] and chat.evaluate("document.querySelector('#live-card .lc-body').scrollTop") == at
+    # the reading's own line is followed all the same
+    assert _push(chat, FORM, READ_ALL)["foot"] == "Only Proceed starts the mesh." and chat.evaluate(same) == ["1", "1"]
+    set_viewport(chat, 1440, 900)
+
+
+def _measured_more(card, rev):
+    """The card's next revision with nobody having asked Opus: more of the part was measured, so a row came on top and
+    another has a value it did not have."""
+    f = copy.deepcopy(card["form"])
+    f["settings"].insert(0, {**copy.deepcopy(f["settings"][0]), "id": "part.new", "key": "part.new", "label": "Measured", "value": 7.5,
+                             "editable": False})
+    f["saved"]["part.new"] = 7.5
+    base = next(r for r in f["settings"] if r["id"] == "size.base")
+    base["value"] = f["saved"]["size.base"] = 9.0
+    return {**card, "revision": rev, "form": {**f, "revision": rev}}
+
+
+def test_a_later_fact_never_changes_a_row_the_user_touched_and_the_rows_in_sight_stay_put(chat):
+    _push(chat, FORM, BASICS)
+    set_viewport(chat, 1440, 520)
+    _type(chat, "size.base", "2.5")
+    chat.evaluate("document.querySelector('#live-card .lc-body').scrollTop = 80")
+    first = """(() => { const b = document.querySelector('#live-card .lc-body'), t = b.getBoundingClientRect().top;
+      const r = [...b.querySelectorAll('[data-row]')].find((x) => x.getBoundingClientRect().bottom > t); return [r.dataset.row, Math.round(r.getBoundingClientRect().top - t)]; })()"""
+    before = chat.evaluate(first)
+    got = _push(chat, _measured_more(FORM, FORM["revision"] + 1), READ_ALL)
+    assert got["changed"] == ["size.base"] and got["save"] and "part.new" in got["rows"], got
+    assert chat.evaluate("document.querySelector('#live-card [data-edit=\"size.base\"]').value") == "2.5", "theirs still"
+    assert chat.evaluate("document.activeElement.dataset.edit") == "size.base", "the field in hand keeps the keys"
+    assert chat.evaluate(first) == before, "a row that comes above moves nothing under the eyes"
+    set_viewport(chat, 1440, 900)
+
+
+def test_a_press_under_way_ends_on_the_card_it_began_on(chat):
+    now = _measured_more(FORM, FORM["revision"] + 1)
+    _server(chat, f"(kind) => [409, {json.dumps({'detail': {'message': OLD_CARD, 'card': now}})}]", FORM)
+    x, y = chat.evaluate("""(() => { const r = document.querySelector('#live-card .lc-go').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()""")
+    mouse = {"x": x, "y": y, "button": "left", "clickCount": 1}
+    chat._send("Input.dispatchMouseEvent", {"type": "mousePressed", **mouse})
+    chat.evaluate(f"window.__C.noteCard({json.dumps(now)})")                   # (more was measured with the button down)
+    assert "part.new" not in chat.evaluate(READ)["rows"]
+    chat._send("Input.dispatchMouseEvent", {"type": "mouseReleased", **mouse})
+    chat.wait_for("window.__sent.some((s) => s[0] === 'approve')", what="the press")
+    # it is the card that was on screen, so the server says it has changed since, and shows it
+    assert _sent(chat)[0] == ["approve", {"id": FORM["id"], "revision": FORM["revision"]}], _sent(chat)
+    chat.wait_for("document.querySelector('#live-card .lc-says').textContent.includes('changed since')", what="the one line")
+    got = chat.evaluate(READ)
+    assert "part.new" in got["rows"] and not got["off"], got
 
 
 def test_proceed_sends_the_card_and_the_approved_card_is_the_record_with_the_run_after_it(chat):

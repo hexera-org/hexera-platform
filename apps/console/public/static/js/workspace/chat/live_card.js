@@ -19,9 +19,10 @@ const X = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5m0-5
 
 import { flowOfCard, tellCardFlow } from "../../core/card_flow.js";
 import { get as getState } from "../../core/state.js";
+import { measuringWords } from "../../shell/reading_line.js";
 
 /** Why Proceed is closed when the page knows it before the server says so (the server's `missing` says every other reason). */
-const READ_FIRST = "The part is still being read. Proceed opens when it is done.";
+const READ_FIRST = "The part is still being read. Proceed opens as soon as its size and faces are known.";
 const WHILE_OPUS = "Opus is still answering. The card may change.";
 
 /** The two ways a part can go into the mesher, the first the default. */
@@ -159,13 +160,15 @@ export function saveOf(card, ed) {
   return { repair, ops, ids };
 }
 
-/** The edits that still stand on the card's next revision: one whose row went, or whose saved value the server changed
- *  meanwhile (Opus, or this Save), is the server's now. */
-export function carryEdits(prev, next, ed) {
+/** The edits that still stand on the card's next revision: one whose row went is gone; one whose saved value changed
+ *  meanwhile is the server's now when Opus was `asked` (the answer to a message, or this Save), and the user's still when
+ *  nobody did (more of the part was measured): a row they touched is never changed under their hands. */
+export function carryEdits(prev, next, ed, asked = true) {
   const was = (prev && prev.form && prev.form.saved) || {}, now = (next && next.form && next.form.saved) || {};
   const out = newEdits();
-  for (const [id, v] of ed.edits) if (id in now && sameValue(was[id], now[id]) && JSON.stringify(was[id]) === JSON.stringify(now[id])) out.edits.set(id, v);
-  for (const id of ed.removed) if (id in now && JSON.stringify(was[id]) === JSON.stringify(now[id])) out.removed.add(id);
+  const stands = (id) => id in now && (!asked || JSON.stringify(was[id]) === JSON.stringify(now[id]));
+  for (const [id, v] of ed.edits) if (stands(id)) out.edits.set(id, v);
+  for (const id of ed.removed) if (stands(id)) out.removed.add(id);
   const offered = new Set(((next && next.form && next.form.limit_choices) || []).map((c) => c.metric));
   out.added = ed.added.filter((a) => offered.has(a.metric));
   const pick = prev && prev.repair ? prev.repair.choice : null;
@@ -181,16 +184,25 @@ export function carryEdits(prev, next, ed) {
 export function createLiveCard(host, deps) {
   let card = null, reading = null, folded = false, line = "", sending = false, working = false, saving = false;
   let ed = newEdits(), bad = new Map(), el = null;
+  let answered = false;                                    // (Opus was asked since the card was last drawn anew)
+  let down = false, late = null;                           // (a press under way on the card, and what came during it)
   const more = new Set();                                  // (the closed lines opened, and the places picked under one)
 
   /* what the slot shows now: one thing at a time */
   function mode() {
     if (card && card.state === "waiting") return "card";
-    if (reading && reading.state === "failed") return "failed";
+    // (with the basics read the part is known: only what could not be measured is said, and nothing with nothing to say)
+    if (reading && reading.state === "failed" && (!reading.basics || measuringWords(reading))) return "failed";
     return "";
   }
 
-  const isRead = () => !!(reading && reading.state === "running");
+  /* Proceed waits for the part's basics alone; what is measured after them is said beside it and holds nothing back */
+  const isRead = () => !!(reading && reading.state === "running" && !reading.basics);
+  function ofTheRest() {
+    if (!reading || !reading.basics) return "";
+    const still = measuringWords(reading, 2);              // (two lines beside the buttons, so the card keeps its height)
+    return still ? `${still}. ${reading.state === "failed" ? "The mesh can still be built." : "Proceed does not wait for it."}` : "";
+  }
   const many = () => card && (card.kind === "family" || card.kind === "study");
 
   function status() {
@@ -202,7 +214,7 @@ export function createLiveCard(host, deps) {
     // (beside a closed Proceed stands why it is closed, whatever closes it)
     const foot = n ? (n === 1 ? "One value can't work. Nothing was saved." : `${n} values can't work. Nothing was saved.`)
       : changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}, not saved. Proceed opens after Save.`
-        : line || card.missing || (isRead() ? READ_FIRST : working ? WHILE_OPUS : "") || card.note || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
+        : line || card.missing || (isRead() ? READ_FIRST : working ? WHILE_OPUS : "") || card.note || ofTheRest() || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
     // (Save waits while Opus answers: that turn ends by putting its plan on the card - application/card_press)
     return { changed, go, word, foot, canSave: changed.length > 0 && !saving && !sending && !working };
   }
@@ -390,9 +402,27 @@ export function createLiveCard(host, deps) {
     el.querySelector(".lc-state").textContent = st.word;
     el.querySelector(".lc-part").hidden = !partAway();
     if (folded) return;                                    // (the bar alone: no line, no buttons)
-    el.querySelector(".lc-says").textContent = st.foot;
+    const says = el.querySelector(".lc-says"), whole = st.foot === ofTheRest() ? measuringWords(reading) : "";
+    says.textContent = st.foot;
+    says.title = st.foot.startsWith(whole) ? "" : whole;
     el.querySelector(".lc-save").disabled = !st.canSave;
     el.querySelector(".lc-go").disabled = !st.go;
+  }
+
+  /* where the form stands under the user's eyes: its first row in sight, and how far it is from the top */
+  function inSight() {
+    const body = el && el.querySelector(".lc-body");
+    if (!body || !body.scrollTop) return null;
+    const top = body.getBoundingClientRect().top;
+    const row = [...body.querySelectorAll("[data-row]")].find((r) => r.getBoundingClientRect().bottom > top);
+    return { scroll: body.scrollTop, id: row ? row.dataset.row : "", at: row ? row.getBoundingClientRect().top - top : 0 };
+  }
+  function backInSight(was) {
+    const body = was && el && el.querySelector(".lc-body");
+    if (!body) return;
+    body.scrollTop = was.scroll;
+    const row = was.id && body.querySelector(`[data-row="${CSS.escape(was.id)}"]`);
+    if (row) body.scrollTop += row.getBoundingClientRect().top - body.getBoundingClientRect().top - was.at;
   }
 
   function draw() {
@@ -411,6 +441,7 @@ export function createLiveCard(host, deps) {
       el.setAttribute("aria-label", "What waits for you");
       h.prepend(el);
       el.addEventListener("click", onClick);
+      el.addEventListener("pointerdown", onDown);
       el.addEventListener("input", onInput);
       el.addEventListener("change", onChange);
       el.addEventListener("keydown", onKey);
@@ -421,15 +452,17 @@ export function createLiveCard(host, deps) {
       ? `[${a}${held.getAttribute(a) ? `="${CSS.escape(held.getAttribute(a))}"` : ""}]` : "").find(Boolean)
       || (held.classList[0] ? `.${held.classList[0]}` : "") : "";
     const caret = held && typeof held.selectionStart === "number" ? [held.selectionStart, held.selectionEnd] : null;
+    const eyes = inSight();
     el.dataset.mode = m;
     el.classList.toggle("lc-one", m !== "card");
     el.classList.toggle("lc-folded", m === "card" && folded);
     if (m !== "card") { delete el.dataset.state; delete el.dataset.cardKind; delete el.dataset.dirty; }
-    if (m === "failed") el.innerHTML = `<p class="lc-say lc-ask">${esc(String(reading.why || "").trim() || "Your part could not be read.")}</p>`;
+    if (m === "failed") el.innerHTML = `<p class="lc-say lc-ask">${esc(ofTheRest() || String(reading.why || "").trim() || "Your part could not be read.")}</p>`;
     else {
       el.dataset.cardKind = card.kind || "";
       el.innerHTML = cardHtml();
       refresh();
+      backInSight(eyes);
     }
     if (key) {
       const b = el.querySelector(key);
@@ -439,6 +472,14 @@ export function createLiveCard(host, deps) {
       }
     }
   }
+
+  /* a press on the card ends on what it began on: what comes from the server meanwhile is drawn right after it */
+  const onDown = () => { down = true; };
+  function onUp() {
+    if (!down) return;
+    setTimeout(() => { down = false; const msg = late; late = null; if (msg) show(msg); }, 0);
+  }
+  for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, onUp, true);
 
   /* -------- edits: on the page only, until Save */
   const atWork = () => { if (deps.atWork) deps.atWork(); };     // (told on, so the mesh machine stays ready)
@@ -458,6 +499,7 @@ export function createLiveCard(host, deps) {
 
   function onChange(ev) {
     const t = ev.target;
+    onUp();                                                // (a list picked from may keep the press's end to itself)
     if (!card || !t || !t.dataset) return;
     atWork();
     const f = card.form || {};
@@ -565,35 +607,40 @@ export function createLiveCard(host, deps) {
       });
   }
 
-  function readingNow(next) { reading = next || null; }
+  function show(msg) {
+    const next = msg ? msg.card || null : null, was = mode();
+    if (down && next && card && next.id === card.id) { late = msg; return; }
+    if (msg && "part_reading" in msg) reading = msg.part_reading || null;
+    // a push that comes late (an older revision of the same card) changes nothing
+    const older = !!(next && card && next.id === card.id && Number(next.revision) < Number(card.revision));
+    const same = !!(next && card && next.id === card.id);
+    if (!same) { ed = newEdits(); bad = new Map(); line = ""; folded = false; more.clear(); }
+    else if (Number(next.revision) > Number(card.revision)) {
+      ed = carryEdits(card, next, ed, answered || saving);
+      const ids = new Set(changedIds(next, ed));
+      bad = new Map([...bad].filter(([id]) => ids.has(id)));
+    }
+    // (read again and again while the part is measured: the form is drawn anew only when it says something else)
+    const still = older || (same && JSON.stringify(next) === JSON.stringify(card));
+    if (!older) card = next;
+    if (!working) answered = false;
+    if (still && el && mode() === "card" && was === "card") refresh(); else draw();
+  }
 
   return {
     /** What the server has now: {card} (null: no card) and, when it came with it, {part_reading}. */
-    show(msg) {
-      const next = msg ? msg.card || null : null;
-      if (msg && "part_reading" in msg) readingNow(msg.part_reading);
-      // a push that comes late (an older revision of the same card) changes nothing
-      if (next && card && next.id === card.id && Number(next.revision) < Number(card.revision)) { draw(); return; }
-      const same = !!(next && card && next.id === card.id);
-      if (!same) { ed = newEdits(); bad = new Map(); line = ""; folded = false; more.clear(); }
-      else if (Number(next.revision) !== Number(card.revision)) {
-        ed = carryEdits(card, next, ed);
-        const ids = new Set(changedIds(next, ed));
-        bad = new Map([...bad].filter(([id]) => ids.has(id)));
-      }
-      card = next;
-      draw();
-    },
+    show,
     /** Opus works on a message ("running"), or its turn is over ("idle"): the card comes back as it is then. */
     turn(state) {
       const on = state === "running";
       if (on === working) return;
       working = on;
-      if (on) line = "";
+      if (on) { line = ""; answered = true; }
       if (el && mode() === "card") refresh(); else draw();
     },
     clear() {
       card = null; reading = null; line = ""; folded = false; sending = false; saving = false; ed = newEdits(); bad = new Map();
+      answered = false; late = null;
       draw();
     },
     /** What is on the screen beside the card changed: only the way back to the part depends on it. */

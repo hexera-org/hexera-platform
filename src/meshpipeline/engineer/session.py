@@ -796,7 +796,7 @@ class EngineerSession:
             if not path.exists():
                 route = self._route() or next(iter(self.routes.values()))
                 path = route.scene(self.dir)
-            GAP.at_hand(path, str(getattr(self._route(), "cad", "") or ""))
+            GAP.at_hand(path, self._route())        # (opened when something needs the CAD: a talk turn opens no part)
             self.scene = Scene(path)
         return self.scene
 
@@ -1394,16 +1394,29 @@ class EngineerSession:
 
     def _reading_said(self, sc: Scene) -> str:
         """THE PART STILL BEING READ, OR READ SINCE (18 Dec): what this turn is told of it - every turn while it is being
-        read, once when it could not be, once when it has landed. "" for a part read all along."""
-        now, was = str(self.part_reading.get("state") or "done"), str(self.s.get("part_reading") or "done")
-        self.s["part_reading"] = now
-        from meshpipeline.engineer.part_input import READING_SAID, eta_said
-        known = json.dumps(sc.summary())
+        read, once when it could not be, once when it has landed. Its basics come first ("basics": the plan is made on them) and
+        what is measured after them is told once more, with no plan asked for. "" for a part read all along."""
+        reading, was = self.part_reading, str(self.s.get("part_reading") or "done")
+        now, basics = str(reading.get("state") or "done"), bool(reading.get("basics"))
+        self.s["part_reading"] = "basics" if basics and now == "running" else now
+        from meshpipeline.engineer.part_input import READING_SAID, eta_said, listed
+        known, waiting = json.dumps(sc.summary()), [str(w) for w in reading.get("waiting") or []]
+        if waiting:
+            self.s["part_waited"] = waiting
+        if now == "running" and basics:
+            whole = (sc.facts.get("loaded") or {}).get("whole")
+            return READING_SAID["basics_size" if whole else "basics"].format(known=known, waiting=listed(waiting))
+        if now == "failed" and basics:
+            return "" if was == "failed" else READING_SAID["basics_only"].format(known=known, waiting=listed(waiting))
         if now == "running" or (now == "failed" and was != "failed"):
             # (while it runs: how far it has got and roughly how long is left - application/engineer_part.reading_eta)
-            return READING_SAID[now].format(known=known, why=str(self.part_reading.get("why") or "unknown")[:200],
-                                            eta=eta_said(self.part_reading.get("eta")))
-        return READING_SAID["landed"].format(known=known) if now == "done" and was != "done" else ""
+            return READING_SAID[now].format(known=known, why=str(reading.get("why") or "unknown")[:200],
+                                            eta=eta_said(reading.get("eta")))
+        if now != "done" or was == "done":
+            return ""
+        waited = self.s.pop("part_waited", None) or []
+        return READING_SAID["measured"].format(known=known, waiting=listed(waited)) if was == "basics" else \
+            READING_SAID["landed"].format(known=known)
 
     async def _run_on(self, out: TurnOutcome) -> None:
         while True:

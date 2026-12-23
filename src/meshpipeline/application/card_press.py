@@ -44,7 +44,7 @@ OPUS_RUN_GOING = ("this part's mesh is still being made: a plan you give now wai
 OPUS_STUDY_GOING = ("the study “{name}” is still building: a plan you give now waits on the card, and Proceed opens by "
                     "itself when it ends")
 OPUS_OLDER_PLAN = "the plan on the card is from an older version and can't start: make it again and give it as `plan`"
-OPUS_READING = "the part is still being read: Proceed opens by itself when that is done"
+OPUS_READING = "the part is still being read: Proceed opens by itself as soon as its size and faces are known"
 OPUS_UNIT = ("the file states no unit and the geometry check is not sure of it: say your best guess, with how long the part "
              "is in it, and ask the user which unit it is; set_unit takes their answer")
 #: the user stopped Opus on it: the card may be older than what they last said. Said beside Proceed, which still starts it
@@ -67,7 +67,7 @@ NO_CARD = "There is no plan to start yet."
 STILL_STARTING = "It is starting. Give it a moment."
 NOT_STARTED = "It did not start: {why}. Nothing is running. Press Proceed to try again."
 #: Proceed is off while the part is still being read
-READING_FIRST = "The part is still being read. Proceed opens when it is done."
+READING_FIRST = "The part is still being read. Proceed opens as soon as its size and faces are known."
 #: why the repair choice was not changed, in plain words
 REPAIR_FIXED = "This card's repair can't be changed: {why}"
 #: THE PART CHECK'S FINDINGS THAT SUGGEST REPAIRING FIRST (the clean check's error codes, cad/edge_health), in words
@@ -215,7 +215,8 @@ async def _part_held(session: Any, form: dict[str, Any] | None, part: dict[str, 
     from meshpipeline.agents.intake import unit_clarification as uc
     # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
     reading = await asyncio.to_thread(part_reading, str(session.id))
-    if reading is not None and reading["state"] == "running":
+    # (its basics are enough: Areen, 23 Dec - what takes long on a big part is measured while the card is up)
+    if reading is not None and reading["state"] == "running" and not reading["basics"]:
         yield CARD.Held("reading", READING_FIRST, OPUS_READING)
     for got in CARD.lacks(form, part):
         yield got
@@ -321,7 +322,7 @@ def _store_json(key: str) -> dict[str, Any] | None:
 
 
 def _woken(session_id: str, m: dict[str, Any], now: float) -> tuple[bool, str | None]:
-    """THE TURN THE READING'S END WOKE (engineer_part._wake_if_asked -> engineer_chat.wake_reading): (known, its key).
+    """THE TURN THE READING'S END WOKE (engineer_part._wake -> engineer_chat.wake_reading): (known, its key).
     Not known yet while the part was asked about during this reading and no turn is kept since it ended - for at most
     WAKE_WAIT_S; known with None when nobody asked or none came."""
     from meshpipeline.application import engineer_chat as EC
@@ -339,22 +340,26 @@ def _woken(session_id: str, m: dict[str, Any], now: float) -> tuple[bool, str | 
 
 def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any] | None:
     """WHERE THE PART'S READING STANDS, for the page (GET /chat/card): {"state": "running" | "done" | "failed", "why",
-    "seconds", "reply_key"} - seconds since it began while it runs, how long it took once done; reply_key: the
-    engineer_reply key of the turn its end woke, given in the same answer that first says done or failed and kept
-    after (it stays "running" the moment until that turn is known), None with no such turn. None when no reading was
-    begun (no upload yet, or nobody else can read it). Never raises."""
+    "seconds", "basics", "waiting", "step", "reply_key"} - seconds since it began while it runs, how long it took once done;
+    basics: what the CAD itself says is read, and Proceed waits for nothing more; waiting: what is not measured yet, in plain
+    words; step: what is being done now. reply_key: the engineer_reply key of the turn it woke - with its basics as soon as
+    that is known, else given in the same answer that first says done or failed (it stays "running" the moment until that turn
+    is known) and kept after, None with no such turn. None when no reading was begun (no upload yet, or nobody else can read
+    it). Never raises."""
+    from meshpipeline.application.engineer_part import read_again_if_lost
     try:
         m = _reading_marker(str(session_id))
+        m = read_again_if_lost(str(session_id), m) if m else m       # (its worker may have gone away)
     except Exception:  # noqa: BLE001 - not known now; the page asks again
         logger.info("card press: the part's reading was not looked up - session=%s", session_id, exc_info=True)
         return None
     state = _READING_STATE.get(str((m or {}).get("state") or ""))
     if state is None:
         return None
-    since = float(m.get("since") or 0.0)
+    since, basics = float(m.get("since") or 0.0), bool(m.get("basics"))
     now = now if now is not None else time.time()
     key = None
-    if state != "running" and not m.get("stopped"):       # (stopped by the user: no turn is woken)
+    if (state != "running" or basics) and not m.get("stopped"):       # (stopped by the user: no turn is woken)
         try:
             known, key = _woken(str(session_id), m, now)
         except Exception:  # noqa: BLE001 - the reply shows after a reload
@@ -366,8 +371,9 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
         seconds = round(max(0.0, now - since), 1) if since else None
     else:
         seconds = round(float(m["seconds"]), 1) if isinstance(m.get("seconds"), (int, float)) else None
-    return {"state": state, "why": str(m.get("why") or "") if state == "failed" else "", "seconds": seconds,
-            "reply_key": key}
+    return {"state": state, "why": str(m.get("why") or "") if state == "failed" else "", "seconds": seconds, "basics": basics,
+            "waiting": [str(w) for w in m.get("waiting") or []] if basics else [],
+            "step": str(m.get("step") or "") if state == "running" else "", "reply_key": key}
 
 
 async def _row(session: Any, db_factory: Callable[[], Any]) -> dict[str, Any] | None:

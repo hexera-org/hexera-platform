@@ -44,28 +44,40 @@ def _picks(area: np.ndarray, face: np.ndarray, rng: Any) -> tuple[np.ndarray, np
     return np.concatenate(tri), np.concatenate(stands)
 
 
-def _caster(X: np.ndarray, T: np.ndarray) -> Callable[[np.ndarray, np.ndarray, float], tuple[int, np.ndarray] | None]:
-    from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
-    from vtkmodules.vtkCommonCore import reference, vtkPoints
-    from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData, vtkStaticCellLocator
-    points = vtkPoints()
-    points.SetData(numpy_to_vtk(np.ascontiguousarray(X, dtype=float), deep=True))
-    cells = vtkCellArray()
-    cells.SetCells(len(T), numpy_to_vtkIdTypeArray(
-        np.hstack([np.full((len(T), 1), 3, dtype=np.int64), T.astype(np.int64)]).ravel(), deep=True))
-    surface = vtkPolyData()
-    surface.SetPoints(points)
-    surface.SetPolys(cells)
-    locator = vtkStaticCellLocator()
-    locator.SetDataSet(surface)
-    locator.BuildLocator()
-    along, sub, cell, hit, where = reference(0.0), reference(0), reference(0), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+class Caster:
+    """The triangles a ray meets, by a search tree."""
 
-    def cast(a: np.ndarray, d: np.ndarray, reach: float) -> tuple[int, np.ndarray] | None:
-        if not locator.IntersectWithLine(a, a + reach * d, 1e-12, along, hit, where, sub, cell):
+    def __init__(self, X: np.ndarray, T: np.ndarray) -> None:
+        from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+        from vtkmodules.vtkCommonCore import reference, vtkIdList, vtkPoints
+        from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData, vtkStaticCellLocator
+        points = vtkPoints()
+        points.SetData(numpy_to_vtk(np.ascontiguousarray(X, dtype=float), deep=True))
+        cells = vtkCellArray()
+        cells.SetCells(len(T), numpy_to_vtkIdTypeArray(
+            np.hstack([np.full((len(T), 1), 3, dtype=np.int64), T.astype(np.int64)]).ravel(), deep=True))
+        surface = vtkPolyData()
+        surface.SetPoints(points)
+        surface.SetPolys(cells)
+        self._tree: Any = vtkStaticCellLocator()
+        self._tree.SetDataSet(surface)
+        self._tree.BuildLocator()
+        self._along, self._sub, self._cell = reference(0.0), reference(0), reference(0)
+        self._hit, self._where = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        self._places, self._cells = vtkPoints(), vtkIdList()
+
+    def __call__(self, a: np.ndarray, d: np.ndarray, reach: float) -> tuple[int, np.ndarray] | None:
+        """The first triangle from `a` along `d` and where it is met, None for none within `reach`."""
+        cell: Any = self._cell
+        if not self._tree.IntersectWithLine(a, a + reach * d, 1e-12, self._along, self._hit, self._where, self._sub, cell):
             return None
-        return int(cell.get()), np.array(hit)
-    return cast
+        return int(cell.get()), np.array(self._hit)
+
+    def every(self, a: np.ndarray, b: np.ndarray) -> list[int]:
+        """Every triangle between two places."""
+        self._cells.Reset()
+        self._tree.IntersectWithLine(a, b, 1e-12, self._places, self._cells)
+        return [self._cells.GetId(i) for i in range(self._cells.GetNumberOfIds())]
 
 
 def measure(X: np.ndarray, T: np.ndarray, F: np.ndarray, sides: dict[int, tuple[float, int]],
@@ -103,7 +115,7 @@ def _measure(X: np.ndarray, T: np.ndarray, F: np.ndarray, sides: dict[int, tuple
     at = a + u[:, None] * (b - a) + v[:, None] * (c - a)
     reach = float(np.linalg.norm(X.max(axis=0) - X.min(axis=0))) or 1.0
     eps = 1e-7 * reach
-    cast = _caster(X, T)
+    cast = Caster(X, T)
     ends = {way: (np.full(len(tri), -1, dtype=np.int64), np.zeros((len(tri), 3))) for way in (-1, 1)}
     shared = np.array([sides[int(s)][1] > 1 for s in F[tri]])
     for way, (cell, end) in ends.items():
@@ -164,4 +176,4 @@ def _on_the_faces(p: np.ndarray, face: np.ndarray, closest: Callable[[int, np.nd
     return q
 
 
-__all__ = ["FACING", "KEYS", "measure", "width"]
+__all__ = ["FACING", "KEYS", "Caster", "measure", "width"]

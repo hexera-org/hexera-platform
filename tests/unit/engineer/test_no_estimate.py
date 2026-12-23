@@ -117,22 +117,3 @@ def test_gaps_with_mesh_directly_give_opus_the_fact_once_and_block_nothing(monke
 
     from meshpipeline.application import study_lead as LEAD
     assert "CR.repair_fact(sid)" in inspect.getsource(LEAD.turn_context)
-
-
-def test_the_reading_never_falls_back_to_meshadapt():
-    """21 Dec, ASM9 (9 bodies): gmsh's switch to MeshAdapt on a face Frontal-Delaunay failed looped for 30+ min on two
-    cylinders while the plan card waited on the engineer's reading; without it the part read in ~20 s."""
-    import gmsh
-
-    from meshpipeline.engineer import gmsh_facts as GF
-    gmsh.initialize(["-noenv"])
-    try:
-        gmsh.option.setNumber("General.Terminal", 0)
-        gmsh.model.add("box")
-        gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
-        gmsh.model.occ.synchronize()
-        _X, T, F = GF.tessellate(gmsh, 17.3)
-        assert gmsh.option.getNumber("Mesh.AlgorithmSwitchOnFailure") == 0
-        assert len(T) and set(F.tolist()) == {t for _d, t in gmsh.model.getEntities(2)}
-    finally:
-        gmsh.finalize()

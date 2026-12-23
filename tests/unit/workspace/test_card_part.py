@@ -242,6 +242,59 @@ async def test_an_opening_changed_on_the_part_takes_opus_s_line_about_the_old_on
     assert opus.t["part_said"] == CARD.part_said(CARD.part_of(str(SID)))
 
 
+async def test_more_measured_that_the_card_does_not_show_leaves_its_revision(part):
+    """A press on its way when a later fact lands is still of what is on screen; a row that changed is a new revision."""
+    before = await part.up(PIPE)
+    row = CR.front(str(SID))
+    more = {**row["part"], "stage": {**row["part"]["stage"], "seed_point_mm": [20.0, 20.0, 90.0]}}
+    assert CR.hold_part(str(SID), row["id"], row["revision"], more)
+    now = CR.front(str(SID))
+    assert now["revision"] == before["revision"] and now["part"]["stage"]["seed_point_mm"] == [20.0, 20.0, 90.0]
+    other = copy.deepcopy(more)
+    other["stage"]["openings"][1]["role"] = "inlet"
+    assert CR.hold_part(str(SID), row["id"], row["revision"], other)
+    assert CR.front(str(SID))["revision"] == before["revision"] + 1
+
+
+async def test_the_card_takes_in_what_is_measured_after_its_plan_and_changes_nothing_anybody_set(live, monkeypatch, tmp_path):  # noqa: F811
+    """The plan is made on the basics; the walls come later: the thin part's own wall is then a row of the same card. What
+    the user set stays, and a card that was started is as it was pressed."""
+    import json
+    monkeypatch.setattr(CP, "_opus", lambda session: True)
+    (tmp_path / "scene").mkdir()
+    faces = [{"id": f"F{n}", "parts": ["P1"], "area_mm2": 100.0} for n in (1, 2)]
+
+    def scene(**more):
+        (tmp_path / "scene" / "scene.json").write_text(json.dumps(
+            {"parts": [{"id": "P1", "name": "Plate"}], "faces": [{**f, **more} for f in faces], "edges": []}), encoding="utf-8")
+    s = {"engine": "gmsh", "controls": [{"op": "mesh_as", "where": ["all"], "as": "thin_sheet"}, {"op": "size", "where": ["all"], "size_mm": 4.0}],
+         "card_plan": "Thin mesh.", "plan_to_build": True, "said": [], "builds": {}}
+    opus = SimpleNamespace(s=s, t={}, purpose="fea", dir=str(tmp_path))
+    scene()
+    EC._plan_card(str(SID), opus, 0.0)
+    before = CR.front(str(SID))
+
+    def rows():
+        return {r["key"]: r["value"] for r in CR.front(str(SID))["form"]["settings"]}
+    assert "mesh_as.thickness" not in rows() and rows()["size.base"] == 4.0
+    EC._facts_on_card(str(SID), opus)
+    assert CR.front(str(SID))["revision"] == before["revision"], "nothing more was measured"
+    scene(thickness_mm=2.0)
+    EC._facts_on_card(str(SID), opus)
+    now = CR.front(str(SID))
+    assert rows()["mesh_as.thickness"] == 2.0 and rows()["size.base"] == 4.0 and now["id"] == before["id"]
+    assert now["revision"] == before["revision"] + 1 and now["form"]["goal"] == before["form"]["goal"]
+    # (the record sets something else than the card: that is Opus's or the user's to put on it)
+    s["controls"][1]["size_mm"] = 9.0
+    scene(thickness_mm=3.0)
+    EC._facts_on_card(str(SID), opus)
+    assert rows()["mesh_as.thickness"] == 2.0 and rows()["size.base"] == 4.0
+    s["controls"][1]["size_mm"] = 4.0
+    CR._write(str(SID), {**now, "state": CR.APPROVED})
+    EC._facts_on_card(str(SID), opus)
+    assert rows()["mesh_as.thickness"] == 2.0, "a started card is as it was pressed"
+
+
 def test_what_the_check_measures_later_makes_no_line_old():
     was = [["part.unit", "Unit", ""], ["part.flow", "Flow", "internal"]]
     more = [["part.unit", "Unit", "mm"], ["part.flow", "Flow", "internal"], ["part.opening", "in", "inlet"]]

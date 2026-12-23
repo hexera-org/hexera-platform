@@ -1384,7 +1384,9 @@ def _read_of(here: Path, sha: str, metre_diag: float) -> float | None:
     try:
         scene = json.loads((here / "scene" / "scene.json").read_text())
         unit = float((scene.get("loaded") or {}).get("unit_to_mm") or 1.0)
-        there = abs(mm_factor(float(scene.get("diag_mm") or 0.0), metre_diag) - 1.0) <= 1e-9
+        # (a scene of the part's basics alone is no reading of it: the build needs what they lack)
+        there = abs(mm_factor(float(scene.get("diag_mm") or 0.0), metre_diag) - 1.0) <= 1e-9 and \
+            not (scene.get("loaded") or {}).get("waiting")
     except (OSError, ValueError, TypeError):
         return None
     return unit if there else None

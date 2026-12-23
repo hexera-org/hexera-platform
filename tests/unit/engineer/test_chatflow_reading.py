@@ -155,9 +155,9 @@ def test_past_its_estimate_it_gives_no_new_number(store):
 def test_a_finished_reading_is_kept_for_the_next_estimate(store, monkeypatch):
     """preread keeps each finished reading's time beside what it read."""
     monkeypatch.setattr(EP, "_stored_check", lambda sid: _check(faces=120, open_boundaries=3))
-    monkeypatch.setattr(EP, "_read_and_keep", lambda *a: ({"state": "done", "scale_to_m": 0.001}, {}))
+    monkeypatch.setattr(EP, "_read_and_keep", lambda *a, **k: ({"state": "done", "scale_to_m": 0.001}, {}))
     monkeypatch.setattr(EP, "_scale_now", lambda sid: None)
-    monkeypatch.setattr(EP, "_wake_if_asked", lambda *a: None)
+    monkeypatch.setattr(EP, "_wake", lambda *a: None)
     import meshpipeline.application.geometry_reuse as GR
     monkeypatch.setattr(GR, "remember_scene", lambda *a: None)
     assert EP.preread(session_id="s1", owner_id="u1", source=SRC) == {"state": "done"}

@@ -3,13 +3,15 @@
 # Collaborates with: engineer/scene.py and engineer/mesh_facts.py (read what this writes), engineer/routes/gmsh_fea.py, engineer/part_input.py (what is loaded).
 from __future__ import annotations
 
+import contextlib
+import functools
 import hashlib
 import json
 import logging
 import math
 import os
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
+from meshpipeline.engineer import kernel_drawing as DRAWN
 from meshpipeline.engineer import narrow_places as NARROW
 from meshpipeline.engines import cad_shape as SHAPE
 from meshpipeline.engines import cell_size
@@ -27,9 +30,10 @@ logger = logging.getLogger(__name__)
 _PARITY_DIR = np.array([0.5377, 0.7311, 0.4198]) / np.linalg.norm([0.5377, 0.7311, 0.4198])
 #: the faces gmsh finds the nearest point on at once (a free-form one is searched)
 _ROUND = ("Plane", "Cylinder", "Cone", "Sphere", "Torus")
-#: thickness samples per face, and per part in all (the cost guard on a big assembly)
-_SAMPLES_PER_FACE = 6
-_SAMPLES_PER_PART = 1500
+#: thickness samples per face, and per part in all (a ray through a search tree takes about 10 microseconds; with 6 to a face
+#: every fourth face's middle thickness was off by a fifth and more)
+_SAMPLES_PER_FACE = 24
+_SAMPLES_PER_PART = 6000
 #: corner-node edges of the linear element shapes, by gmsh element type (corner count decides)
 _EDGES = {
     4: [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)],                     # tetrahedron
@@ -52,38 +56,78 @@ _TARGET_UNIT_SUFFIXES = (".step", ".stp")
 
 
 def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] | None = None, *,
-         keep: Path | None = None, kept: Path | None = None) -> dict[str, Any]:
+         keep: Path | None = None, kept: Path | None = None,
+         scene: Mapping[str, Any] | str | Path | None = None, early: Early | None = None,
+         before: Mapping[str, Any] | str | Path | None = None) -> dict[str, Any]:
     """Import the part, scale it to millimetres, and make an assembly conformal (bonded parts share their faces), the
     same way in every child, so a number the engineer saw in the scene names the same entity in the build. A CAD file
     comes in as the product reads it (an IGES through cad/iges_read, the reader the staging and the check use); an
     STL (SURFACE_SUFFIXES) as a triangle surface split into faces at its folds (load_surface).
     `reading`: how Opus asked for it to be read (gmsh_prep.READING); none: as below.
     `keep`: the folder where the prepared part is kept for the builds after this one; `kept`: the folder a build takes
-    it from (gmsh_prep.Prepared), instead of preparing the same part again."""
+    it from (gmsh_prep.Prepared), instead of preparing the same part again. `scene`: the scene (or its file) whose F and E
+    numbers a build works with; none: this reading numbers them itself (gmsh_prep.NUMBERS). `early`: see load_surface.
+    `before`: the scene of an earlier reading of this part, for what need not be tried again (_gave_up)."""
     how = _how_read(reading)
     said: list[str] = []            # (what the reading could not do as asked)
     gmsh.model.add("part")
     k = float(unit_to_mm or 1.0)
     if Path(str(cad_path)).suffix.lower() in SURFACE_SUFFIXES:
-        return load_surface(gmsh, cad_path, k)
+        return load_surface(gmsh, cad_path, k, keep=keep, early=early, before=before if scene is None else scene)
+    with contextlib.ExitStack() as over:
+        opened = _opened(cad_path, scene, [f for f in (keep, kept) if f], over)
+        return _loaded(gmsh, cad_path, k, how, said, opened, keep, kept, scene)
+
+
+def _opened(cad: str | Path, scene: Mapping[str, Any] | str | Path | None, folders: list[Path],
+            over: contextlib.ExitStack) -> tuple[Path, list[str]] | None:
+    """The STEP's shape as the kernel opened it (cad/opened_shape), from beside the file or from `folders`, made there when none
+    is. None for another file, and for a build on a `scene` whose numbers are those of gmsh's own import of the file (the two
+    number one file in thirty differently)."""
+    from meshpipeline.cad import opened_shape as OPENED
+    if Path(cad).suffix.lower() not in OPENED.STEP_SUFFIXES:
+        return None
+    if isinstance(scene, str | Path):
+        scene = json.loads(Path(scene).read_text(encoding="utf-8")) if Path(scene).is_file() else None
+    if scene is not None and not (scene.get("loaded") or {}).get("opened"):
+        return None
+    for at in (Path(cad), *(Path(f) / Path(cad).name for f in folders)):
+        if (got := OPENED.beside(at)) is not None:
+            return got
+    try:
+        folder = folders[0] if folders else Path(over.enter_context(tempfile.TemporaryDirectory(prefix="opened_")))
+        return OPENED.beside(OPENED.keep(Path(cad), folder, *OPENED.open_step(Path(cad))))
+    except Exception:      # noqa: BLE001 - a new reading is gmsh's own; a build must number its faces as its scene did
+        if scene is not None:
+            raise
+        logger.warning("gmsh facts: the kernel did not open %s: gmsh reads the file", Path(cad).name, exc_info=True)
+        return None
+
+
+def _loaded(gmsh, cad_path: str, k: float, how: dict[str, Any], said: list[str], opened: tuple[Path, list[str]] | None,
+            keep: Path | None, kept: Path | None, scene: Mapping[str, Any] | str | Path | None) -> dict[str, Any]:
+    """The CAD file of `load`, in millimetres and joined; what was found and done."""
     from meshpipeline.cad.iges_read import gmsh_import_path
     from meshpipeline.engineer import gmsh_prep as PREP
 
     ready = PREP.Prepared(cad_path, k, how)
 
-    def read() -> tuple[int, dict[str, Any] | None]:
+    def read(made: Path | None) -> tuple[int, dict[str, Any] | None]:
+        """`made`: the folder where this part lies prepared already, if any."""
         said.clear()
-        got = ready.take(gmsh, kept)
+        got = ready.take(gmsh, made)
         if got is not None:
             said.extend(got[1].pop("said", []) if got[1] else [])
             return got[0], got[1] or None
         ready.hold(keep)
-        with gmsh_import_path(cad_path) as imported:
+        with contextlib.nullcontext(opened[0]) if opened else gmsh_import_path(cad_path) as imported:
             unit = "MM" if Path(imported).suffix.lower() in _TARGET_UNIT_SUFFIXES else ""
             gmsh.option.setString("Geometry.OCCTargetUnit", unit)
             gmsh.model.occ.importShapes(str(imported))
             gmsh.model.occ.synchronize()
             closed = close_faces(gmsh, lambda: gmsh.model.occ.importShapes(str(imported)), Path(imported).name)
+        for (_d, v), name in zip(gmsh.model.getEntities(3), opened[1] if opened and not closed else (), strict=False):
+            gmsh.model.setEntityName(3, v, name)
         # THE MESHER'S PREPARATION (ASM9, 21 Dec: a tube's vent holes on its seam left 6-micron edges that hung every
         # surface mesher, and skins over its boss holes made the fragment misread it): edges shorter than their own
         # tolerance dropped, zero-thickness skins left out of the mesh (engineer/gmsh_prep.prepare_solids)
@@ -94,7 +138,7 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
             said.append(PREP.to_mm(gmsh, k))
         if how["heal"]:
             said.append(PREP.heal(gmsh))
-        dropped = PREP.prepare_solids(gmsh, said=said) if how["prepare"] and not ready.nothing_to_do(kept) else None
+        dropped = PREP.prepare_solids(gmsh, said=said) if how["prepare"] and not ready.nothing_to_do(made) else None
         ready.put(gmsh, keep, closed, {**(dropped or {}), **({"said": [w for w in said if w]} if any(said) else {})} or None)
         return closed, dropped
 
@@ -102,16 +146,22 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
         model = gmsh.model.getCurrent()
         gmsh.model.remove()
         gmsh.model.add(model)
-        read()
+        words = list(said)
+        read(kept or keep)              # (prepared once, by the scene or a moment ago)
+        said[:] = words
 
-    closed, dropped = read()
+    say_step(keep, "checking its bodies")
+    closed, dropped = read(kept)
+    if len(gmsh.model.getEntities(3)) > 1:
+        say_step(keep, "joining the parts where they touch")
+    numbers = PREP.numbers_of(scene)
     # A CONFORMAL ASSEMBLY ONLY WHEN THE FRAGMENT IS RIGHT (ASM9, 21 Dec: bolts through a tube; OpenCascade gave the
     # tube the bolts, washers and a plate, and every build failed): a body the fragment gets wrong is told, and a build
     # stops there (gmsh_prep.stop_unjoined) until Opus has said how it is joined
     bonding = PREP.bond(gmsh, again, leave=[int(str(p).lstrip("P")) for p in how["apart"]],
-                        within=float(how["join_within_mm"] or 0.0)) if how["bond"] else PREP.unbonded(gmsh)
+                        within=float(how["join_within_mm"] or 0.0), numbers=numbers) if how["bond"] else PREP.unbonded(gmsh)
     out: dict[str, Any] = {"volumes": len(gmsh.model.getEntities(3)), "bonded": bool(bonding.get("bonded")),
-                           "unit_to_mm": k}
+                           "unit_to_mm": k, "numbers": numbers, "opened": opened is not None}
     if bonding.get("apart"):
         PREP.mark_apart(gmsh, list(bonding["apart"]))
         out["apart"] = list(bonding["apart"])
@@ -245,6 +295,16 @@ def _all_shared(f: np.ndarray) -> bool:
     return bool(len(counts)) and bool(np.all(counts == 2))
 
 
+#: how long a triangle file's size waits for its faces (s of the clock), so that Opus plans once, on both. Measured: the faces
+#: come half a second after the size on 5,000 triangles, 4 on 42,000, 8 on 92,000, 12 to 15 on 130,000 to 150,000, and on a bed of
+#: 4,700 balls never (five minutes, then given up). A reply of Opus takes 20 to 47 s, and one made on the size alone is made
+#: again when the faces land: so a wait well under one reply is worth it, and a longer one is not. Past it the size, the area
+#: and the volume are given, and that the faces are still being found is said
+FACES_FIRST_S = 10.0
+#: what is not known then
+FACES_LATER = "the faces of its surface"
+Early = Callable[[dict[str, Any], dict[str, np.ndarray], dict[str, Any]], None]
+
 #: how long gmsh may take to split a triangle surface into faces, at the least and per triangle, before the part is
 #: read as one face of its triangles instead (19 Dec, lab: a missile STL sent gmsh's face split into an endless loop and
 #: the talk waited on it for good)
@@ -276,6 +336,23 @@ def drop_back_to_back(tris: np.ndarray) -> tuple[np.ndarray, int]:
         if net:
             keep[rows[sign[rows] == np.sign(net)][0]] = True
     return tris[keep], int((~keep).sum())
+
+
+def _gave_up(tris: np.ndarray, before: Mapping[str, Any] | str | Path | None) -> str | None:
+    """Why these triangles could not be split into faces when the part was read before, None when they could, when nobody read
+    it or when it was another part. The run reads a copy of the file in another unit and on another machine, and waited all
+    of the limit for the same answer again. The same part: as many triangles, in a box of the same proportions."""
+    if isinstance(before, str | Path):
+        try:
+            before = json.loads(Path(before).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+    known = (before or {}).get("loaded") or {}
+    if not known.get("geometry_note") or known.get("triangles") != len(tris) or not (before or {}).get("box_mm"):
+        return None
+    sides = (np.ptp(tris, axis=(0, 1)), np.ptp(np.asarray(before["box_mm"], dtype=float).reshape(2, 3), axis=0))
+    one, two = (s / max(float(np.linalg.norm(s)), 1e-300) for s in sides)
+    return str(known["geometry_note"]) if np.allclose(one, two, atol=1e-4) else None
 
 
 def split_reason(stl: Path, limit_s: float) -> str | None:
@@ -347,6 +424,10 @@ def _split_only(stl: str) -> None:
         gmsh.model.mesh.removeDuplicateNodes()
         gmsh.model.mesh.classifySurfaces(math.radians(SURFACE_FOLD_DEG), True, True, math.pi)
         gmsh.model.mesh.createGeometry()
+        # (what it made, for whoever asked: the same faces, curves and maps, and not a second time as long)
+        gmsh.option.setNumber("Mesh.Binary", 1)
+        gmsh.option.setNumber("Mesh.SaveAll", 1)
+        gmsh.write(str(Path(stl).with_suffix(".msh")))
     finally:
         gmsh.finalize()
 
@@ -367,11 +448,51 @@ def _done_to(path: Path) -> list[str]:
         return []
 
 
-def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, Any]:
+@contextlib.contextmanager
+def _faces_first(tris: np.ndarray, out: dict[str, Any], keep: Path | None, early: Early | None) -> Iterator[None]:
+    """While a triangle file is split into faces: its size, area and volume given (`early`) once that has taken FACES_FIRST_S."""
+    import threading
+    say_step(keep, "finding " + FACES_LATER)
+    if early is None:
+        yield
+        return
+    give = early
+
+    def size_only() -> None:
+        try:
+            across = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+            area = float(0.5 * np.linalg.norm(across, axis=1).sum())
+            at = tris[:, 0] - tris[:, 0].mean(axis=0)
+            volume = abs(float(np.einsum("ij,ij->i", at, across).sum() / 6.0)) if out["closed"] else 0.0
+            lo, hi = tris.min(axis=(0, 1)), tris.max(axis=(0, 1))
+            wall = 2.0 * volume / area if area > 0 else 0.0
+            whole = {"area_mm2": _r(area), **({"volume_mm3": _r(volume), "wall_mm": _r(wall),
+                                               "times_wider": _r((volume / wall) ** 0.5 / wall, 3)} if wall > 0 else {})}
+            give({"unit_to_mm": 1.0, "box_mm": [_r(x) for x in (*lo, *hi)], "diag_mm": _r(float(np.linalg.norm(hi - lo))),
+                  "parts": [], "faces": [], "edges": []},
+                 {"X": tris.reshape(-1, 3).astype(np.float32), "T": np.arange(3 * len(tris)).reshape(-1, 3),
+                  "F": np.zeros(len(tris), dtype=np.int64), "L": np.zeros((0, 3)), "Lc": np.zeros(0, dtype=np.int64)},
+                 {**out, "whole": whole})
+        except Exception:      # noqa: BLE001 - its basics follow with its faces
+            logger.warning("gmsh facts: the size of a triangle file was not given before its faces", exc_info=True)
+    late = threading.Timer(FACES_FIRST_S, size_only)
+    late.daemon = True
+    late.start()
+    try:
+        yield
+    finally:
+        late.cancel()
+        late.join()
+
+
+def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0, *, keep: Path | None = None, early: Early | None = None,
+                 before: Mapping[str, Any] | str | Path | None = None) -> dict[str, Any]:
     """A triangle surface (STL) in millimetres: merged, split into faces where it folds sharper than SURFACE_FOLD_DEG
     and given geometry to mesh on - gmsh's own recipe for an STL (engines/gmsh/surface_volume) - and, when it closes,
     the volume inside it. A surface gmsh cannot give geometry to stays one face of its own triangles; an open one has
-    no volume. Faces come from the triangles, so they carry no exact radius."""
+    no volume. Faces come from the triangles, so they carry no exact radius. `keep`: the scene's folder, told the step it is at;
+    `early`: given the part without its faces when those take long (FACES_FIRST_S): (facts, arrays, how it was read).
+    `before`: the scene of an earlier reading: a split that gave up there is not tried again (_gave_up)."""
     path = Path(str(path))
     k = float(unit_to_mm or 1.0)
     tris = surface_triangles(path)
@@ -398,12 +519,21 @@ def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, A
         holds = float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6.0)
         gmsh.model.setAttribute(HOLDS, [repr(holds)])
     limit = max(SPLIT_LIMIT_S, SPLIT_S_PER_TRIANGLE * len(tris))
-    with tempfile.TemporaryDirectory(prefix="engineer_surface_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="engineer_surface_") as tmp, _faces_first(tris, out, keep, early):
         mm = Path(tmp) / "surface_mm.stl"
         _write_stl(mm, tris)
-        why = _split_once(path, mm, limit)
-        gmsh.merge(str(mm))
-    gmsh.model.mesh.removeDuplicateNodes()
+        why, made = _gave_up(tris, before) or _split_once(path, mm, limit), mm.with_suffix(".msh")
+        note, split = None, why is None and made.exists()
+        gmsh.merge(str(made if split else mm))
+        if not split:
+            gmsh.model.mesh.removeDuplicateNodes()
+        if why is None and not split:
+            # (it was tried before, and how that ended is all that is known of it: engineer/gmsh_facts.split_reason)
+            try:
+                gmsh.model.mesh.classifySurfaces(math.radians(SURFACE_FOLD_DEG), True, True, math.pi)
+                gmsh.model.mesh.createGeometry()
+            except Exception as exc:      # noqa: BLE001 - LOCAL FIX, NEVER FATAL: one face of the triangles as they are
+                note = f"{type(exc).__name__}: {exc}"[:200]
     if why is not None:
         # LOCAL FIX, NEVER FATAL: the part is read as one face of its triangles rather than waited on; a closed one
         # still bounds its volume (21 Dec, tri: b002_054 got no volume at all, so every build made no elements)
@@ -418,14 +548,12 @@ def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, A
                 out["volume_note"] = f"{type(exc).__name__}: {exc}"[:200]
         out["volumes"] = len(gmsh.model.getEntities(3))
         return out
-    try:
-        gmsh.model.mesh.classifySurfaces(math.radians(SURFACE_FOLD_DEG), True, True, math.pi)
-        gmsh.model.mesh.createGeometry()
+    if note is None:
         gmsh.model.geo.synchronize()
         out["faces_from"] = f"the triangle surface, split where it folds sharper than {SURFACE_FOLD_DEG:g} degrees"
-    except Exception as exc:      # noqa: BLE001 - LOCAL FIX, NEVER FATAL: one face of the triangles as they are
+    else:
         out["faces_from"] = "the triangle surface as one face (it could not be split into faces)"
-        out["geometry_note"] = f"{type(exc).__name__}: {exc}"[:200]
+        out["geometry_note"] = note
     if closed:
         try:
             bodies, cavities = surface_volumes(gmsh, tris)
@@ -544,56 +672,30 @@ def _r(v: float, k: int = 4) -> float:
     return float(f"{v:.{k}g}")
 
 
-def tessellate(gmsh, diag: float, *, keep: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """A light surface tessellation for pictures, thickness rays and pick lookups: nodes (n,3) mm, triangles (m,3),
-    the face tag of each triangle. `keep`: a triangle surface keeps its own triangles (they are the part)."""
-    if not keep:
-        gmsh.option.setNumber("Mesh.MeshSizeMax", diag / 30.0)
-        gmsh.option.setNumber("Mesh.MeshSizeMin", diag / 3000.0)
-        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 16)
-        gmsh.option.setNumber("Mesh.Algorithm", 6)
-        # NO FALL-BACK TO MESHADAPT (21 Dec, ASM9, a 9-body assembly): where Frontal-Delaunay fails on a face gmsh
-        # switches to MeshAdapt, which looped on two of its cylinders for 30+ min ("Impossible case in triangle
-        # search") while the plan card waited on this reading; without the switch the whole part took ~20 s. A face
-        # left unmeshed is filled below (_faces_left_empty), never the end of the reading.
-        gmsh.option.setNumber("Mesh.AlgorithmSwitchOnFailure", 0)
-        try:
-            gmsh.model.mesh.generate(2)
-        except Exception as exc:  # noqa: BLE001 - the faces that did mesh stand
-            logger.warning("tessellation: some faces were not meshed (%s)", exc)
+def _own_triangles(gmsh) -> DRAWN.Drawing:
+    """A triangle surface as it is: its own triangles are the part, and the ones beside the middle of each edge."""
     tags, xyz, _ = gmsh.model.mesh.getNodes()
     index = np.full(int(tags.max()) + 1 if len(tags) else 1, -1, dtype=np.int64)
     index[tags.astype(np.int64)] = np.arange(len(tags))
-    X = xyz.reshape(-1, 3)
-    tris, owner = [], []
+    tris, owner = [np.zeros((0, 3), dtype=np.int64)], [np.zeros(0, dtype=np.int64)]
     for _d, s in gmsh.model.getEntities(2):
-        types, _et, nodes = gmsh.model.mesh.getElements(2, s)
-        for t, n in zip(types, nodes, strict=True):
-            if t != 2:
-                continue
-            T = index[np.asarray(n, dtype=np.int64).reshape(-1, 3)]
-            tris.append(T)
-            owner.append(np.full(len(T), s, dtype=np.int64))
-    if not keep:
-        for s, P, t in _faces_left_empty(gmsh, {int(o[0]) for o in owner if len(o)}, diag):
-            tris.append(t + len(X))
-            owner.append(np.full(len(t), s, dtype=np.int64))
-            X = np.vstack([X, P])
-    T = np.vstack(tris) if tris else np.zeros((0, 3), dtype=np.int64)
-    F = np.concatenate(owner) if owner else np.zeros(0, dtype=np.int64)
-    return X, T, F
+        n = np.asarray(gmsh.model.mesh.getElementsByType(2, s)[1], dtype=np.int64).reshape(-1, 3)
+        tris.append(index[n])
+        owner.append(np.full(len(n), s, dtype=np.int64))
+    T, F = np.vstack(tris), np.concatenate(owner)
+    lines = []
+    for _d, c in gmsh.model.getEntities(1):
+        n = np.asarray(gmsh.model.mesh.getElementsByType(1, c)[1], dtype=np.int64).reshape(-1, 2)
+        lines += [((int(c), int(s)), index[n[len(n) // 2]]) for s in gmsh.model.getAdjacencies(1, c)[0] if len(n)]
+    return DRAWN.Drawing(xyz.reshape(-1, 3), T, F, DRAWN.beside_of(lines, T, F))
 
 
-def _faces_left_empty(gmsh, done: set[int], diag: float, fine: tuple[float, float] = (1e-3, 0.3)) -> list[tuple[int, np.ndarray, np.ndarray]]:
-    """The faces gmsh gave no triangles, in the CAD kernel's own triangles: (face tag, nodes, triangles).
-
-    ONE BAD FACE EMPTIES EVERY FACE AFTER IT: gmsh stops at the first face it cannot mesh (22 Dec, a tube with a
-    damaged tip: 4 of 9 faces had triangles, the 400 mm tube none, and the wrap called the file open surfaces). Trying
-    the rest again in gmsh can hang; the CAD kernel triangulates each face on its own, in no time. A face is known
-    again by its middle and area. Faces without area stay empty. Never raises: what cannot be filled is left out."""
+def _drawn_once(gmsh, diag: float, fine: tuple[float, float]) -> list[tuple[int, np.ndarray, np.ndarray]]:
+    """The faces in the CAD kernel's own triangles: (face tag, nodes, triangles). A face is known again by its middle and
+    area. Faces without area stay empty. Never raises: what cannot be drawn is left out."""
     try:
         empty = {int(s): (np.array(gmsh.model.occ.getCenterOfMass(2, s)), float(gmsh.model.occ.getMass(2, s)))
-                 for _d, s in gmsh.model.getEntities(2) if int(s) not in done}
+                 for _d, s in gmsh.model.getEntities(2)}
         empty = {s: v for s, v in empty.items() if v[1] > (1e-6 * diag) ** 2}
         if not empty:
             return []
@@ -603,8 +705,8 @@ def _faces_left_empty(gmsh, done: set[int], diag: float, fine: tuple[float, floa
             path = Path(tmp) / "model.brep"
             gmsh.write(str(path))
             faces = _kernel_faces(path, diag, fine)
-    except Exception as exc:  # noqa: BLE001 - the faces that did mesh stand
-        logger.warning("tessellation: the faces left empty could not be filled (%s)", exc)
+    except Exception as exc:  # noqa: BLE001 - the caller says what is missing
+        logger.warning("tessellation: the faces could not be drawn (%s)", exc)
         return []
     out = []
     for s, (mid, area) in empty.items():
@@ -613,7 +715,6 @@ def _faces_left_empty(gmsh, done: set[int], diag: float, fine: tuple[float, floa
         if near:
             _m, _a, P, t = min(near, key=lambda f: float(np.linalg.norm(f[0] - mid)))
             out.append((s, P, t))
-    logger.warning("tessellation: %d of %d faces gmsh left empty were filled by the CAD kernel", len(out), len(empty))
     return out
 
 
@@ -634,7 +735,7 @@ def kernel_triangles(gmsh, diag: float, off: float | None = None
     best: tuple[dict[int, tuple[np.ndarray, np.ndarray]], float] = ({}, 0.0)
     for share, turn in KERNEL_FINE:
         fine = (closer * share, turn)
-        got = {s: (P, t) for s, P, t in _faces_left_empty(gmsh, set(), diag, fine)}
+        got = {s: (P, t) for s, P, t in _drawn_once(gmsh, diag, fine)}
         if len(got) > len(best[0]):
             best = (got, fine[0] * diag)
         if len(got) >= every:
@@ -742,61 +843,188 @@ def _ray_blocks(A: np.ndarray, B: np.ndarray, C: np.ndarray) -> tuple[np.ndarray
     return order, (low + high) / 2.0, np.linalg.norm(high - low, axis=1) / 2.0
 
 
-def _normal_at(gmsh, face: int, place: Any, beside: np.ndarray) -> np.ndarray:
-    """The CAD's own normal of a face at a place on its edge, turned as `beside` (the outward normal of a triangle next to
-    it), which is used where the CAD gives none. A triangle's normal is off by half its turn on a round face."""
-    try:
-        n = np.asarray(gmsh.model.getNormal(face, gmsh.model.getParametrization(2, face, list(place))), dtype=float)
-    except Exception:      # noqa: BLE001 - a face gmsh cannot take a normal on
-        return beside
-    long = float(np.linalg.norm(n))
-    if not math.isfinite(long) or long <= 0:
-        return beside      # (the tip of a cone)
-    return n / long if float(np.dot(n, beside)) >= 0 else -n / long
+#: two faces this close to one plane at an edge (the sine between one's normal and the other) are tangent there
+_TANGENT = 1e-5
 
 
-def _wedge(beside: list[tuple[np.ndarray, int, np.ndarray]], eps: float) -> tuple[float | None, int, bool]:
-    """(the angle at an edge, the part it is in, whether it is a groove) of (outward normal, part, place) beside it: between
-    two faces of ONE part, the sharpest of the parts there. Where several parts meet, two faces of two parts say nothing of
-    either (22 Dec: a corner piece that runs out to nothing under a round face was told as 180 degrees). A groove goes into
-    its part, a slit being one of no width, and counts only where no part there has a corner."""
+def _wedge(beside: list[tuple[np.ndarray, int, np.ndarray, np.ndarray]], eps: float) -> tuple[float | None, int, bool]:
+    """(the angle at an edge, the part it is in, whether it is a groove) of (outward normal at the edge, part, place on the face
+    beside it, the way the face leaves the edge in its own plane there): between two faces of ONE part, the sharpest of the
+    parts there. Where several parts meet, two faces of two parts say nothing of either (22 Dec: a corner piece that runs out to
+    nothing under a round face was told as 180 degrees). A groove goes into its part, a slit being one of no width, and counts
+    only where no part there has a corner."""
     found = []
-    for v in dict.fromkeys(p for _n, p, _x in beside):
-        own = [(n, x) for n, p, x in beside if p == v]
-        for i, (n1, x1) in enumerate(own):
-            for n2, x2 in own[i + 1:]:
-                turn, out = max(-1.0, min(1.0, float(np.dot(n1, n2)))), float(np.dot(x2 - x1, n1))
-                found.append((out > eps or (out >= -eps and turn < 0), 180.0 - math.degrees(math.acos(turn)), v))
+    for v in dict.fromkeys(p for _n, p, _x, _i in beside):
+        own = [(n, x, i) for n, p, x, i in beside if p == v]
+        for k, (n1, x1, _i) in enumerate(own):
+            for n2, x2, into in own[k + 1:]:
+                turn, lean = max(-1.0, min(1.0, float(np.dot(n1, n2)))), float(np.dot(into, n1))
+                if abs(lean) > _TANGENT:
+                    groove = lean > 0                 # (it leaves the edge out over the first)
+                else:                                 # (tangent: which way they bend apart tells)
+                    out = float(np.dot(x2 - x1, n1))
+                    groove = out > eps or (out >= -eps and turn < 0)
+                found.append((groove, 180.0 - math.degrees(math.acos(turn)), v))
     if not found:
         return None, 0, False
     groove, angle, v = min(found)
     return _r(angle, 3), v, groove
 
 
-def _outward_and_thickness(X, T, part_tris: np.ndarray, samples: np.ndarray, eps: float):
-    """For sample triangles of one part: their outward normals and the solid's thickness under each (inf where the
-    ray found no far side)."""
-    A, B, C = X[T[part_tris, 0]], X[T[part_tris, 1]], X[T[part_tris, 2]]
+def _leaves(side: np.ndarray, normal: np.ndarray, place: np.ndarray) -> np.ndarray:
+    """The way a triangle leaves an edge, in its own plane and square to its side `side` (two ends) on the edge; `place` its
+    middle."""
+    into = np.cross(normal, side[1] - side[0])
+    into /= max(float(np.linalg.norm(into)), 1e-300)
+    return into if float(np.dot(place - side.mean(axis=0), into)) >= 0 else -into
+
+
+def _face_tips(gmsh, drawn: DRAWN.Drawing, face_edges: dict[int, list[int]]) -> dict[int, tuple[float, list[float]]]:
+    """Per face its sharpest corner: (the angle between the two edges that meet there, where). A face that runs out between
+    two edges leaves the elements there no width, whatever the size (22 Dec: two edges of a hinge 0.002 mm apart where a
+    round face ends). A corner that goes into the face is none."""
+    X, T, F = drawn.X, drawn.T, drawn.F
+    ends: dict[int, dict[int, tuple[np.ndarray, int]]] = {}
+    for c in {c for own in face_edges.values() for c in own}:
+        points = [abs(int(p)) for _d, p in gmsh.model.getBoundary([(1, c)], combined=False, oriented=False)]
+        lo, hi = gmsh.model.getParametrizationBounds(1, c)
+        for t, way, first in ((lo[0], 1.0, 0), (hi[0], -1.0, 1)) if len(set(points)) == 2 else ():
+            at, d = np.asarray(gmsh.model.getValue(1, c, [t])), way * np.asarray(gmsh.model.getDerivative(1, c, [t]))
+            p = min(set(points), key=lambda p: float(np.linalg.norm(np.asarray(gmsh.model.getValue(0, p, [])) - at)))
+            if np.linalg.norm(d) > 0:
+                ends.setdefault(c, {})[p] = (d / np.linalg.norm(d), first)
+    # how much of a turn each face takes up round each of its nodes, by one sort
+    side = np.stack([X[T[:, (k + 1) % 3]] - X[T[:, k]] for k in range(3)], axis=1)
+    back = -side[:, [2, 0, 1]]
+    turn = np.arctan2(np.linalg.norm(np.cross(side, back), axis=2), np.einsum("ijk,ijk->ij", side, back)).ravel()
+    where = np.repeat(np.asarray(F, dtype=np.int64), 3) * len(X) + T.ravel()
+    spots, of = np.unique(where, return_inverse=True)
+    inside = dict(zip(spots.tolist(), np.bincount(of, weights=turn).tolist(), strict=True))
+    out: dict[int, tuple[float, list[float]]] = {}
+    for s, own in face_edges.items():
+        meet: dict[int, list[tuple[np.ndarray, int]]] = {}
+        for c in dict.fromkeys(own):        # (a seam is there twice, and is no corner with itself)
+            for p, (d, first) in ends.get(c, {}).items():
+                if (c, s) in drawn.ends:
+                    meet.setdefault(p, []).append((d, drawn.ends[c, s][first]))
+        for met in meet.values():
+            if len(met) != 2:
+                continue
+            (a, i), (b, _i) = met
+            angle = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(a, b))))))
+            if inside.get(s * len(X) + i, math.inf) < math.pi and angle < out.get(s, (360.0, []))[0]:
+                out[s] = (angle, [float(v) for v in X[i]])
+    return out
+
+
+def _outward_and_thickness(X, T, part_tris: np.ndarray, samples: np.ndarray, eps: float, way: np.ndarray,
+                           room: dict[int, float], F: np.ndarray,
+                           on: Callable[[np.ndarray, np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]],
+                           exact: Callable[[int, np.ndarray, np.ndarray, float, float], float | None],
+                           crossed: Callable[[int, np.ndarray, np.ndarray], bool]):
+    """For sample triangles of one part: their outward normals, the solid's thickness under each and the open distance in front of
+    each to the part's own next face, a slot's or a hole's width (both inf where the ray found no far side). `way`: +1 where a
+    sample is drawn looking out of the part, -1 into it, 0 not known: then a ray through the part tells. `room`: how far a
+    triangle may stand off its face or reach past its border, by face (`F`, of each triangle); 0 or none where the triangles are
+    the face. Nearer than that to one another they tell nothing - two sides of a thin wall may be drawn the wrong way round, and
+    the kernel draws some faces over themselves (a wall of 24 mm was told as 0.004) - and one past its border stops a ray where
+    nothing is. So `exact` asks the faces themselves for the distance, and `crossed`, where it finds none, whether the ray crosses
+    the face it met all the same. Where neither agrees with the triangles, and where a ray into the part found no way out of it (one
+    along a thin strip leaves the drawing by its side), every face whose box the ray passes is asked.
+    `on`: (triangles, a place on each, their normals) to the places and normals on their faces."""
+    used, own = np.unique(T[part_tris], return_inverse=True)
+    P, own = X[used], own.reshape(-1, 3)
     sA, sB, sC = X[T[samples, 0]], X[T[samples, 1]], X[T[samples, 2]]
     q = (sA + sB + sC) / 3.0
     n = np.cross(sB - sA, sC - sA)
     norm = np.linalg.norm(n, axis=1)
     n = n / np.where(norm > 0, norm, 1.0)[:, None]
-    probe = q + eps * n
-    _, crossings = ray_hits(probe, np.repeat(_PARITY_DIR[None, :], len(q), axis=0), A, B, C, eps=0.0)
-    inside = crossings % 2 == 1
-    n = np.where(inside[:, None], -n, n)        # outward
-    thick, _ = ray_hits(q, -n, A, B, C, eps=eps * 10)
-    return q, n, thick
+    way = np.sign(np.asarray(way, dtype=float))
+    if (ask := np.flatnonzero(way == 0)).size:
+        _, crossings = ray_hits(q[ask] + eps * n[ask], np.repeat(_PARITY_DIR[None, :], len(ask), axis=0),
+                                *(P[own[:, i]] for i in range(3)), eps=0.0)
+        way[ask] = np.where(crossings % 2 == 1, -1.0, 1.0)
+    q, n = on(samples, q, n * way[:, None])
+    cast, reach = NARROW.Caster(P, own), 2.0 * float(np.linalg.norm(P.max(axis=0) - P.min(axis=0)))
+
+    faces = DRAWN.rows_of(F[part_tris])
+    names = np.array(list(faces))
+    off = np.array([max(room.get(s, 0.0), eps) for s in faces])[:, None]
+    low = np.array([X[T[part_tris[r]]].min(axis=(0, 1)) for r in faces.values()]) - off
+    high = np.array([X[T[part_tris[r]]].max(axis=(0, 1)) for r in faces.values()]) + off
+
+    def by_the_faces(a: np.ndarray, b: np.ndarray) -> float:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            one, two = (low - a) / b, (high - a) / b
+        enter, leave = np.fmin(one, two).max(axis=1), np.fmax(one, two).min(axis=1)
+        met = [exact(s, a, b, 0.0, reach) for s in names[(enter <= leave) & (leave > 0)].tolist()]
+        return min((x for x in met if x is not None), default=math.inf)
+
+    def far(d: np.ndarray, into: bool) -> np.ndarray:
+        out, near = np.full(len(q), math.inf), 2.0 * max(room.values(), default=0.0)
+        for i, (a, b) in enumerate(zip(q, d, strict=True)):
+            beside = {int(F[o]) for o in part_tris[cast.every(a - near * b, a + near * b)] if o != samples[i]} if near else set()
+            if met := [x for o in beside if (x := exact(o, a, b, 0.0, 2.0 * near)) is not None]:
+                out[i] = min(met)
+                continue
+            if (hit := cast(a + max(near, 10 * eps) * b, b, reach)) is None:
+                out[i] = by_the_faces(a, b) if into and near else math.inf
+                continue
+            by_drawing, t = float(np.dot(hit[1] - a, b)), int(part_tris[hit[0]])
+            s = int(F[t])
+            if not room.get(s):
+                out[i] = by_drawing
+            elif (x := exact(s, a, b, by_drawing - near, by_drawing + near)) is not None:
+                out[i] = x
+            else:
+                out[i] = by_drawing if crossed(t, hit[1], b) else by_the_faces(a, b)
+        return out
+    return q, n, far(-n, True), far(n, False)
+
+
+def _spread(X: np.ndarray, T: np.ndarray, tri: np.ndarray, areas: np.ndarray, n: int) -> np.ndarray:
+    """`n` of a face's triangles, each for the same share of its area, neighbours taken one after the other in every direction (a
+    row along the longest side alone took a round hole's lines all from one side of it: 32 mm told where the middle is 20)."""
+    if len(tri) <= n:
+        return tri
+    at = X[T[tri]].mean(axis=1)
+    low, wide = at.min(axis=0), float(np.ptp(at, axis=0).max()) or 1.0
+    cell, turn = ((at - low) / wide * 1023.0).astype(np.int64), np.zeros(len(tri), dtype=np.int64)
+    for bit in range(10):               # (the bits of the three places in turn: near in this order is near on the face)
+        for axis in range(3):
+            turn |= ((cell[:, axis] >> bit) & 1) << (3 * bit + axis)
+    row = tri[np.argsort(turn, kind="stable")]
+    upto = np.cumsum(areas[row])
+    return row[np.minimum(np.searchsorted(upto, (np.arange(n) + 0.5) / n * upto[-1]), len(row) - 1)]
 
 
 #: points taken on an edge for the size of what it bounds: a full circle's box is then right to 0.03%
 RIM_POINTS = 129
+_NONE = np.zeros(0, dtype=np.int64)
 
 
-def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+#: beside a scene that is being read: the folder of its basics (scene_facts), and the file that says the step it is at
+BASICS, STEP = "basics", "step"
+
+
+def say_step(folder: Path | None, words: str) -> None:
+    """What the reading of a scene into `folder` is doing now, in a few plain words, for whoever waits for it."""
+    if folder is not None:
+        with contextlib.suppress(OSError):
+            (Path(folder) / STEP).write_text(words, encoding="utf-8")
+
+
+#: what scene_facts has not measured yet when it gives a part's basics, in the words the page and Opus say it in
+MEASURED_LATER = ("wall thickness", "narrow gaps", "corner angles")
+
+
+def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
+                basics: Callable[[dict[str, Any], dict[str, np.ndarray]], None] | None = None
+                ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     """Every part, face and edge with what it is and how big, in mm: the LOOK tools read this. `surface`: the part
-    was loaded as a triangle surface (load_surface) - measured on its own triangles, with no exact radii."""
+    was loaded as a triangle surface (load_surface) - measured on its own triangles, with no exact radii. `basics`: given
+    the same facts as soon as what the CAD itself says is known (sizes, kinds, areas, volumes, radii, lengths, what touches
+    what), with none for all that takes lines through the part (MEASURED_LATER), and the part drawn to look at."""
     k = float(unit_to_mm)
     vols = [t for _d, t in gmsh.model.getEntities(3)]
     surfs = [t for _d, t in gmsh.model.getEntities(2)]
@@ -805,32 +1033,6 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tupl
     lo = np.min([b[:3] for b in boxes], axis=0)
     hi = np.max([b[3:] for b in boxes], axis=0)
     diag = float(np.linalg.norm(hi - lo)) or 1.0
-    X, T, F = tessellate(gmsh, diag, keep=surface)
-    if not surface and len(X):
-        # THE PART'S REAL SIZE (17 Dec): the box of points on its faces, as the geometry check measures it -
-        # OpenCascade's default envelope is loose (a B-spline part's by several per cent); kept inside that envelope
-        # (gmsh's own tessellation bounds gave a box of nothing like the part on a solid staged in metres)
-        on = X[np.unique(T)] if len(T) else X       # (a loose point in the file is no part of it)
-        lo, hi = np.maximum(on.min(axis=0), lo), np.minimum(on.max(axis=0), hi)
-        diag = float(np.linalg.norm(hi - lo)) or diag
-    eps = diag * 1e-7
-    areas = _tri_areas(X, T)
-
-    def area_of(s: int) -> float:
-        if not surface:
-            return float(gmsh.model.occ.getMass(2, s))
-        return float(areas[F == s].sum())
-
-    def centre_of_face(s: int) -> list[float]:
-        if not surface:
-            return list(gmsh.model.occ.getCenterOfMass(2, s))
-        own = F == s
-        a = areas[own]
-        if not len(a) or a.sum() <= 0:
-            return [float(v) for v in np.add(_box(gmsh, 2, s)[:3], _box(gmsh, 2, s)[3:]) / 2]
-        c = X[T[own]].mean(axis=1)
-        return [float(v) for v in (c * a[:, None]).sum(axis=0) / a.sum()]
-
     face_parts: dict[int, list[int]] = {s: [] for s in surfs}
     part_faces: dict[int, list[int]] = {}
     for v in vols:
@@ -845,10 +1047,157 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tupl
         face_edges[s] = [int(c) for c in down]
         for c in down:
             edge_faces.setdefault(int(c), []).append(s)
+    found = None if surface else DRAWN.begin(gmsh, diag)
+    drawn = _own_triangles(gmsh) if surface else DRAWN.Drawing()
+    X, T, F = drawn.X, drawn.T, drawn.F
+    tri_of_face, areas = DRAWN.rows_of(F), _tri_areas(X, T)
+    chains = {}
+    if surface:
+        tag_index = {int(t): i for i, t in enumerate(gmsh.model.mesh.getNodes()[0])}
+        chains = {c: _curve_chain(gmsh, c, tag_index, X) for c in curves}
 
-    # thickness: per part, rays from sample triangles of each face, through that part's own triangles only
-    tri_of_face: dict[int, np.ndarray] = {s: np.nonzero(F == s)[0] for s in surfs}
+    def area_of(s: int) -> float:
+        if not surface:
+            return float(gmsh.model.occ.getMass(2, s))
+        return float(areas[tri_of_face.get(s, _NONE)].sum())
 
+    def centre_of_face(s: int) -> list[float]:
+        if not surface:
+            return list(gmsh.model.occ.getCenterOfMass(2, s))
+        own = tri_of_face.get(s, _NONE)
+        a = areas[own]
+        if not len(a) or a.sum() <= 0:
+            return [float(v) for v in np.add(_box(gmsh, 2, s)[:3], _box(gmsh, 2, s)[3:]) / 2]
+        c = X[T[own]].mean(axis=1)
+        return [float(v) for v in (c * a[:, None]).sum(axis=0) / a.sum()]
+
+    @functools.cache
+    def length_of(c: int) -> float:
+        if not surface:
+            return float(gmsh.model.occ.getMass(1, c))
+        p = chains.get(c)
+        return float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()) if p is not None and len(p) > 1 else 0.0
+
+    def part_mass(v: int, own_faces: list[int]) -> tuple[float, list[float]]:
+        if not surface:
+            return float(gmsh.model.occ.getMass(3, v)), list(gmsh.model.occ.getCenterOfMass(3, v))
+        rows = np.concatenate([tri_of_face[s] for s in own_faces if s in tri_of_face] or [_NONE])
+        if not len(rows):
+            b = _box(gmsh, 3, v)
+            return 0.0, [float(x) for x in np.add(b[:3], b[3:]) / 2]
+        a, b, c = X[T[rows, 0]], X[T[rows, 1]], X[T[rows, 2]]
+        six = np.einsum("ij,ij->i", a, np.cross(b, c))
+        vol = float(six.sum()) / 6.0
+        if abs(vol) <= 1e-30:
+            return 0.0, [float(x) for x in X[T[rows]].reshape(-1, 3).mean(axis=0)]
+        cen = ((a + b + c) * six[:, None]).sum(axis=0) / (4.0 * six.sum())
+        return abs(vol), [float(x) for x in cen]
+    boxes_drawn = {} if found is None else DRAWN.boxes(found)
+
+    def round_of(on: list[int], dim: int, tag: int) -> list[float]:
+        own = [boxes_drawn[s] for s in on if s in boxes_drawn]
+        if not own:
+            return _box(gmsh, dim, tag)
+        return [*np.min([b[:3] for b in own], axis=0).tolist(), *np.max([b[3:] for b in own], axis=0).tolist()]
+
+    def curved(s: int) -> float | None:
+        """The smallest radius at the middle of a face; none for a flat one and for one of triangles, which has none."""
+        if surface or kinds[s] == "Plane":
+            return None
+        try:
+            lo_p, hi_p = gmsh.model.getParametrizationBounds(2, s)
+            mid = [(a + b) / 2 for a, b in zip(lo_p, hi_p, strict=True)]
+            kmax, kmin, _d1, _d2 = gmsh.model.getPrincipalCurvatures(s, mid)
+            kk = max(abs(float(kmax[0])), abs(float(kmin[0])))
+        except Exception:      # noqa: BLE001 - a surface type gmsh cannot take curvatures on: no radius
+            return None
+        return _r(1.0 / kk * k) if kk > 1e-9 else None
+    kinds = {s: gmsh.model.getType(2, s) for s in surfs}
+    # THE BASICS: what the CAD itself says. The rows are completed in place once the part is drawn and measured
+    parts: list[dict[str, Any]] = []
+    for v in vols:
+        mass, centre = part_mass(v, part_faces[v])
+        parts.append({
+            "id": f"P{v}", "tag": v, "name": gmsh.model.getEntityName(3, v) or "",
+            "box_mm": [_r(x * k) for x in round_of(part_faces[v], 3, v)],
+            "centre_mm": [_r(x * k) for x in centre],
+            "volume_mm3": _r(mass * k ** 3),
+            "faces": [f"F{s}" for s in part_faces[v]],
+            "touches": sorted({f"P{o}" for s in part_faces[v] for o in face_parts.get(s, []) if o != v}),
+        })
+    faces: list[dict[str, Any]] = []
+    for s in surfs:
+        area = area_of(s)
+        perim = sum(length_of(c) for c in face_edges.get(s, []))
+        faces.append({
+            "id": f"F{s}", "tag": s, "kind": kinds[s], "area_mm2": _r(area * k * k),
+            "box_mm": [_r(x * k) for x in round_of([s], 2, s)],
+            "centre_mm": [_r(x * k) for x in centre_of_face(s)],
+            "radius_mm": curved(s),
+            "outward_normal": None,
+            "width_mm": _r(2.0 * area / perim * k) if perim > 0 else None,
+            "thickness_mm": None, "thinnest_mm": None,
+            "parts": [f"P{v}" for v in face_parts.get(s, [])],
+            "edges": [f"E{c}" for c in face_edges.get(s, [])],
+            "neighbours": sorted({f"F{o}" for c in face_edges.get(s, []) for o in edge_faces.get(c, []) if o != s}),
+        })
+    edges: list[dict[str, Any]] = []
+    lines, line_owner = [], []          # (the polyline of each edge: pictures draw and label it)
+    for c in curves:
+        kind = gmsh.model.getType(1, c)
+        radius = None
+        if surface:
+            p = chains.get(c)
+            mid = list(p[len(p) // 2]) if p is not None and len(p) else \
+                [float(v) for v in np.add(_box(gmsh, 1, c)[:3], _box(gmsh, 1, c)[3:]) / 2]
+            pts = None if p is None or len(p) < 2 else \
+                p[np.unique(np.linspace(0, len(p) - 1, min(len(p), 48)).round().astype(int))]
+        else:
+            lo_p, hi_p = gmsh.model.getParametrizationBounds(1, c)
+            tm = [(lo_p[0] + hi_p[0]) / 2]
+            mid = gmsh.model.getValue(1, c, tm)
+            pts = np.asarray(gmsh.model.getValue(1, c, list(np.linspace(lo_p[0], hi_p[0], 24)))).reshape(-1, 3)
+        if kind != "Line" and not surface:
+            try:
+                kk = abs(float(gmsh.model.getCurvature(1, c, tm)[0]))
+                radius = _r(1.0 / kk * k) if kk > 1e-9 else None
+            except Exception:      # noqa: BLE001
+                radius = None
+        if pts is not None:
+            lines.append(pts)
+            line_owner.append(np.full(len(pts), c, dtype=np.int64))
+        edges.append({
+            "id": f"E{c}", "tag": c, "kind": kind, "length_mm": _r(length_of(c) * k),
+            "box_mm": [_r(x * k) for x in _box(gmsh, 1, c)],
+            "middle_mm": [_r(x * k) for x in mid],
+            "radius_mm": radius, "wedge_deg": None, "thickness_beside_mm": None,
+            "faces": [f"F{s}" for s in edge_faces.get(c, [])],
+            "parts": sorted({f"P{v}" for s in edge_faces.get(c, []) for v in face_parts.get(s, [])}),
+        })
+    arrays = {
+        "X": X * k, "T": T, "F": F,
+        "L": np.vstack(lines) * k if lines else np.zeros((0, 3)),
+        "Lc": np.concatenate(line_owner) if line_owner else np.zeros(0, dtype=np.int64),
+    }
+    if basics is not None:
+        whole = [_r(x * k) for x in round_of(surfs, 2, 0)] if boxes_drawn else [_r(x * k) for x in [*lo, *hi]]
+        basics({"unit_to_mm": k, "box_mm": whole, "diag_mm": _r(float(np.linalg.norm(np.subtract(whole[3:], whole[:3])))),
+                "parts": parts, "faces": faces, "edges": edges},
+               {**arrays, **{n: a * k if n == "X" else a for n, a in (DRAWN.picture(found) if found else {}).items()}})
+
+    # THE REST: the part drawn, and lines through it
+    if found is not None:
+        drawn = DRAWN.draw(gmsh, diag, found)
+        X, T, F = drawn.X, drawn.T, drawn.F
+        tri_of_face, areas = DRAWN.rows_of(F), _tri_areas(X, T)
+        arrays.update(X=X * k, T=T, F=F)
+    if not surface and len(X):
+        # THE PART'S REAL SIZE (17 Dec): the box of points on its faces, as the geometry check measures it -
+        # OpenCascade's default envelope is loose (a B-spline part's by several per cent); kept inside that envelope
+        on = X[np.unique(T)] if len(T) else X       # (a loose point in the file is no part of it)
+        lo, hi = np.maximum(on.min(axis=0), lo), np.minimum(on.max(axis=0), hi)
+        diag = float(np.linalg.norm(hi - lo)) or diag
+    eps = diag * 1e-7
     rims: dict[int, np.ndarray] = {}
 
     def rim(c: int) -> np.ndarray:
@@ -863,7 +1212,7 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tupl
         """A part's or a face's own size (22 Dec: an 86.3 mm rod with curved slots was given to Opus as one part 113 mm across): the
         points on its faces `on` and on their edges, kept inside the envelope gmsh gives, which goes round a curve's control points."""
         box = _box(gmsh, dim, tag)
-        rows = np.concatenate([tri_of_face[s] for s in on if s in tri_of_face] or [np.zeros(0, dtype=np.int64)])
+        rows = np.concatenate([tri_of_face[s] for s in on if s in tri_of_face] or [_NONE])
         if surface or not len(rows):
             return box
         P = np.concatenate([X[T[rows]].reshape(-1, 3), *(rim(c) for c in {c for s in on for c in face_edges.get(s, [])})])
@@ -872,67 +1221,72 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tupl
     face_out_normal: dict[int, list[float]] = {}
     #: per edge, one place beside it on each face of each part there: (outward normal, thickness, part, place, face)
     edge_samples: dict[int, list[tuple[np.ndarray, float, int, np.ndarray, int]]] = {c: [] for c in curves}
-    edge_nodes: dict[int, set[int]] = {}
-    tag_index = {}
-    ntags, _x, _p = gmsh.model.mesh.getNodes()
-    for i, t in enumerate(ntags):
-        tag_index[int(t)] = i
-    for c in curves:
-        nt, _x, _p = gmsh.model.mesh.getNodes(1, c, includeBoundary=True)
-        edge_nodes[c] = {tag_index[int(t)] for t in nt if int(t) in tag_index}
-    chains = {c: _curve_chain(gmsh, c, tag_index, X) for c in curves} if surface else {}
+
+    def round_edge(c: int, smp: list[tuple[np.ndarray, float, int, np.ndarray, int]]
+                   ) -> list[tuple[np.ndarray, int, np.ndarray, np.ndarray]]:
+        """The faces at an edge's middle as _wedge takes them, by the CAD's own normals and directions there."""
+        return [(n, v, x, drawn.rim[c, s][1] if (c, s) in drawn.rim else _leaves(X[list(drawn.beside[c, s][1:])], n, x))
+                for n, _t, v, x, s in smp]
     facing: dict[int, float] = {}       # (of each face: whether its triangles are drawn facing out of the solid)
 
-    def length_of(c: int) -> float:
-        if not surface:
-            return float(gmsh.model.occ.getMass(1, c))
-        p = chains.get(c)
-        return float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()) if p is not None and len(p) > 1 else 0.0
+    #: of each face: +1 when its triangles are wound the way its surface runs, -1 the other way, 0 not known; told by its largest
+    runs: dict[int, float] = {}
+    if len(drawn.of):
+        big = np.array([own[np.argmax(areas[own])] for own in tri_of_face.values()], dtype=np.int64)
+        a, b, c = np.moveaxis(X[T[big]], 1, 0)
+        turn = np.einsum("ij,ij->i", drawn.on(big, (a + b + c) / 3.0)[1], np.cross(b - a, c - a))
+        runs = dict(zip(tri_of_face, np.nan_to_num(np.sign(turn)).tolist(), strict=True))
 
-    def part_mass(v: int, own_faces: list[int]) -> tuple[float, list[float]]:
-        if not surface:
-            return float(gmsh.model.occ.getMass(3, v)), list(gmsh.model.occ.getCenterOfMass(3, v))
-        rows = np.concatenate([np.nonzero(F == s)[0] for s in own_faces] or [np.zeros(0, dtype=np.int64)])
-        if not len(rows):
-            b = _box(gmsh, 3, v)
-            return 0.0, [float(x) for x in np.add(b[:3], b[3:]) / 2]
-        a, b, c = X[T[rows, 0]], X[T[rows, 1]], X[T[rows, 2]]
-        six = np.einsum("ij,ij->i", a, np.cross(b, c))
-        vol = float(six.sum()) / 6.0
-        if abs(vol) <= 1e-30:
-            return 0.0, [float(x) for x in X[T[rows]].reshape(-1, 3).mean(axis=0)]
-        cen = ((a + b + c) * six[:, None]).sum(axis=0) / (4.0 * six.sum())
-        return abs(vol), [float(x) for x in cen]
+    def on_the_cad(v: int, rows: np.ndarray, at: np.ndarray, beside: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """The places on the CAD's own faces behind places on the triangles `rows`, and their normals out of part `v` there; the
+        places as they are with `beside`, the triangles' own normals (off by half a turn on a round face, any way at all on a face
+        narrower than it is drawn to), where the CAD gives none."""
+        place, n = drawn.on(rows, at)
+        out = facing_out(v, rows, n, beside)
+        return np.where(np.isnan(n).any(axis=1, keepdims=True), at, place), out
+
+    def facing_out(v: int, rows: np.ndarray, n: np.ndarray, beside: np.ndarray) -> np.ndarray:
+        """Normals `n` of the surfaces under the triangles `rows`, out of part `v`; `beside`, the triangles' own, for one that is
+        NaN."""
+        way = np.array([drawn.out.get((v, s), 0.0) * runs.get(s, 0.0) for s in F[rows].tolist()])
+        way = np.where(way != 0, way, np.where(np.einsum("ij,ij->i", n, beside) < 0, -1.0, 1.0))
+        return np.where(np.isnan(n).any(axis=1, keepdims=True), beside, n * way[:, None])
+
+    def exact(o: int, at: np.ndarray, way: np.ndarray, near: float, far: float) -> float | None:
+        """How far face `o` is from `at` along `way`, between `near` and `far`, by the CAD; None where it is not there."""
+        return drawn.meets(o, at, way, max(10 * eps, near), far) if o in drawn.cad else None
+
+    # thickness: per part, rays from sample triangles of each face, through that part's own triangles only
     for v in vols:
-        own = np.concatenate([tri_of_face[s] for s in part_faces[v] if len(tri_of_face.get(s, ()))] or
-                             [np.zeros(0, dtype=np.int64)])
+        own = np.concatenate([tri_of_face[s] for s in part_faces[v] if s in tri_of_face] or [_NONE])
         if not len(own):
             continue
         per = max(1, min(_SAMPLES_PER_FACE, _SAMPLES_PER_PART // max(len(part_faces[v]), 1)))
         picks, owners, near_edge = [], [], []
-        rng = np.random.default_rng(int(v))
         for s in part_faces[v]:
-            tri = tri_of_face.get(s, np.zeros(0, dtype=np.int64))
+            tri = tri_of_face.get(s, _NONE)
             if not len(tri):
                 continue
-            chosen = tri if len(tri) <= per else rng.choice(tri, per, replace=False)
-            for t in chosen:
+            for t in _spread(X, T, tri, areas, per):
                 picks.append(int(t))
                 owners.append(s)
                 near_edge.append(-1)
             # one sample beside each of the face's edges (thickness and outward normal NEXT TO the edge)
             for c in face_edges.get(s, []):
-                nodes = edge_nodes.get(c) or set()
-                if not nodes:
-                    continue
-                touching = [int(t) for t in tri if T[t, 0] in nodes or T[t, 1] in nodes or T[t, 2] in nodes]
-                if touching:
-                    picks.append(touching[len(touching) // 2])
+                if (c, s) in drawn.beside:
+                    picks.append(drawn.beside[c, s][0])
                     owners.append(s)
                     near_edge.append(c)
         if not picks:
             continue
-        q, n, thick = _outward_and_thickness(X, T, own, np.asarray(picks), eps)
+        way = np.array([drawn.out.get((v, s), 0.0) for s in owners])
+        _q, n, thick, gap = _outward_and_thickness(X, T, own, np.asarray(picks), eps, way,
+                                                drawn.room, F, functools.partial(on_the_cad, v), exact, drawn.crossed)
+        if len(at := np.flatnonzero(np.asarray(near_edge) >= 0)) and not surface:
+            # (an edge's angle is told by the faces' normals ON it, not beside it)
+            none = np.full(3, np.nan), None
+            on_edge = np.array([drawn.rim.get((near_edge[i], owners[i]), none)[0] for i in at])
+            n[at] = facing_out(v, np.asarray(picks)[at], on_edge, n[at])
         for i, s in enumerate(owners):
             if near_edge[i] >= 0:
                 edge_samples[near_edge[i]].append((n[i], float(thick[i]), v, X[T[picks[i]]].mean(axis=0), s))
@@ -940,113 +1294,37 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tupl
                 if math.isfinite(thick[i]):
                     face_thick[s].append(float(thick[i]))
                 face_out_normal.setdefault(s, [float(x) for x in n[i]])
-        drawn = np.cross(X[T[picks, 1]] - X[T[picks, 0]], X[T[picks, 2]] - X[T[picks, 0]])
-        for s, way in zip(owners, np.sign((drawn * n).sum(axis=1)), strict=True):
-            facing[s] = facing.get(s, 0.0) + float(way)
+        wound = np.cross(X[T[picks, 1]] - X[T[picks, 0]], X[T[picks, 2]] - X[T[picks, 0]])
+        for s, turn in zip(owners, np.sign((wound * n).sum(axis=1)), strict=True):
+            facing[s] = facing.get(s, 0.0) + float(turn)
 
-    parts = []
-    for v in vols:
-        b = real_box(3, v, part_faces[v])
-        mass, centre = part_mass(v, part_faces[v])
-        parts.append({
-            "id": f"P{v}", "tag": v, "name": gmsh.model.getEntityName(3, v) or "",
-            "box_mm": [_r(x * k) for x in b],
-            "centre_mm": [_r(x * k) for x in centre],
-            "volume_mm3": _r(mass * k ** 3),
-            "faces": [f"F{s}" for s in part_faces[v]],
-            "touches": sorted({f"P{o}" for s in part_faces[v] for o in face_parts.get(s, []) if o != v}),
-        })
-    faces = []
-    for s in surfs:
-        kind = gmsh.model.getType(2, s)
-        radius = None
-        if not surface:      # (a face of triangles has no exact radius: none is said)
-            try:
-                lo_p, hi_p = gmsh.model.getParametrizationBounds(2, s)
-                mid = [(a + b) / 2 for a, b in zip(lo_p, hi_p, strict=True)]
-                kmax, kmin, _d1, _d2 = gmsh.model.getPrincipalCurvatures(s, mid)
-                kk = max(abs(float(kmax[0])), abs(float(kmin[0])))
-                if kk > 1e-9 and kind != "Plane":
-                    radius = _r(1.0 / kk * k)
-            except Exception:      # noqa: BLE001 - a surface type gmsh cannot take curvatures on: no radius
-                radius = None
-        area = area_of(s)
-        perim = sum(length_of(c) for c in face_edges.get(s, []))
+    for v, row in zip(vols, parts, strict=True):
+        row["box_mm"] = [_r(x * k) for x in real_box(3, v, part_faces[v])]
+    tips = {} if surface else _face_tips(gmsh, drawn, face_edges)
+    for s, row in zip(surfs, faces, strict=True):
         th = sorted(face_thick.get(s) or [])
-        nb = sorted({f"F{o}" for c in face_edges.get(s, []) for o in edge_faces.get(c, []) if o != s})
-        faces.append({
-            "id": f"F{s}", "tag": s, "kind": kind, "area_mm2": _r(area * k * k),
+        row.update({
             "box_mm": [_r(x * k) for x in real_box(2, s, [s])],
-            "centre_mm": [_r(x * k) for x in centre_of_face(s)],
-            "radius_mm": radius,
             "outward_normal": [_r(x, 3) for x in face_out_normal[s]] if s in face_out_normal else None,
-            "width_mm": _r(2.0 * area / perim * k) if perim > 0 else None,
             "thickness_mm": _r(th[len(th) // 2] * k) if th else None,
             "thinnest_mm": _r(th[0] * k) if th else None,
-            "parts": [f"P{v}" for v in face_parts.get(s, [])],
-            "edges": [f"E{c}" for c in face_edges.get(s, [])],
-            "neighbours": nb,
+            **({"sharpest_tip_deg": _r(tips[s][0], 3), "tip_mm": [_r(x * k) for x in tips[s][1]]} if s in tips else {}),
         })
-    edges = []
-    for c in curves:
-        kind = gmsh.model.getType(1, c)
-        radius = None
-        if surface:
-            p = chains.get(c)
-            mid = list(p[len(p) // 2]) if p is not None and len(p) else \
-                [float(v) for v in np.add(_box(gmsh, 1, c)[:3], _box(gmsh, 1, c)[3:]) / 2]
-        else:
-            lo_p, hi_p = gmsh.model.getParametrizationBounds(1, c)
-            tm = [(lo_p[0] + hi_p[0]) / 2]
-            mid = gmsh.model.getValue(1, c, tm)
-        if kind != "Line" and not surface:
-            try:
-                kk = abs(float(gmsh.model.getCurvature(1, c, tm)[0]))
-                radius = _r(1.0 / kk * k) if kk > 1e-9 else None
-            except Exception:      # noqa: BLE001
-                radius = None
+    for c, row in zip(curves, edges, strict=True):
         smp = edge_samples.get(c) or []
-        wedge, sharp, groove = _wedge([(n if surface else _normal_at(gmsh, s, mid, n), v, x) for n, _t, v, x, s in smp], eps)
-        th = sorted(row[1] for row in smp if math.isfinite(row[1]))
-        edges.append({
-            "id": f"E{c}", "tag": c, "kind": kind, "length_mm": _r(length_of(c) * k),
-            "box_mm": [_r(x * k) for x in _box(gmsh, 1, c)],
-            "middle_mm": [_r(x * k) for x in mid],
-            "radius_mm": radius,
+        wedge, sharp, groove = _wedge(round_edge(c, smp), eps)
+        th = sorted(at[1] for at in smp if math.isfinite(at[1]))
+        row.update({
             "wedge_deg": wedge, **({"groove": True} if groove else {}),
-            **({"wedge_of": f"P{sharp}"} if len({row[2] for row in smp}) > 1 else {}),
+            **({"wedge_of": f"P{sharp}"} if len({at[2] for at in smp}) > 1 else {}),
             "thickness_beside_mm": _r(th[0] * k) if th else None,
-            "faces": [f"F{s}" for s in edge_faces.get(c, [])],
-            "parts": sorted({f"P{v}" for s in edge_faces.get(c, []) for v in face_parts.get(s, [])}),
         })
-    # the polyline of each edge (pictures draw and label it)
-    lines = []
-    line_owner = []
-    for c in curves:
-        if surface:
-            pts = chains.get(c)
-            if pts is None or len(pts) < 2:
-                continue
-            pts = pts[np.unique(np.linspace(0, len(pts) - 1, min(len(pts), 48)).round().astype(int))]
-        else:
-            lo_p, hi_p = gmsh.model.getParametrizationBounds(1, c)
-            ts = np.linspace(lo_p[0], hi_p[0], 24)
-            pts = np.asarray(gmsh.model.getValue(1, c, list(ts))).reshape(-1, 3)
-        lines.append(pts)
-        line_owner.append(np.full(len(pts), c, dtype=np.int64))
     facts = {
         "unit_to_mm": k,
         "box_mm": [_r(x * k) for x in [*lo, *hi]],
         "diag_mm": _r(diag * k),
         "parts": parts, "faces": faces, "edges": edges,
     }
-    arrays = {
-        "X": X * k, "T": T, "F": F,
-        "L": np.vstack(lines) * k if lines else np.zeros((0, 3)),
-        "Lc": np.concatenate(line_owner) if line_owner else np.zeros(0, dtype=np.int64),
-    }
-
-    kinds = {s: gmsh.model.getType(2, s) for s in surfs}
 
     def closest(s: int, p: np.ndarray) -> np.ndarray:
         if kinds[s] == "Plane":

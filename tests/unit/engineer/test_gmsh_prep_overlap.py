@@ -7,6 +7,8 @@
 # Collaborates with: meshpipeline.engineer.gmsh_prep, meshpipeline.engineer.gmsh_facts.load.
 from __future__ import annotations
 
+import functools
+import json
 from pathlib import Path
 
 import pytest
@@ -99,8 +101,8 @@ def test_bolt_through_tube_is_one_conformal_mesh(g, tmp_path):
 def _tube_misread(monkeypatch, vols):
     real = PREP._conserved
 
-    def misread(before, pieces, gm):          # as OpenCascade did on ASM9's tube: its pieces did not add up
-        return False if abs(before - vols["tube"]) < 1e-6 * vols["tube"] else real(before, pieces, gm)
+    def misread(before, pieces, volume):          # as OpenCascade did on ASM9's tube: its pieces did not add up
+        return False if abs(before - vols["tube"]) < 1e-6 * vols["tube"] else real(before, pieces, volume)
     monkeypatch.setattr(PREP, "_conserved", misread)
 
 
@@ -125,6 +127,86 @@ def test_a_body_the_join_gets_wrong_is_one_stop_with_every_place_and_no_answer_i
     assert all(p["apart_mm"] == 0.0 for p in stop.places[:3])
     assert f"P{tube}" in str(stop) and not any(w in str(stop).lower() for w in ("try ", "ask ", "should", "instead", "leave"))
     assert stop.more["joined_now"] == {"bond": True, "apart": [], "join_within_mm": 0.0, "heal": False}
+
+
+def _sleeved_duct(path) -> tuple[float, float]:
+    """A round duct, a flange at each end, and a sleeve over both whose hollows for the flanges are skins of its own, open to
+    nothing (as CAD of an insulated duct is drawn): (the sleeve's volume, a flange's)."""
+    occ = gmsh.model.occ
+    gmsh.model.add("sleeved")
+
+    def ring(z, long, inner, outer):
+        return occ.cut([(3, occ.addCylinder(0, 0, z, 0, 0, long, outer))], [(3, occ.addCylinder(0, 0, z, 0, 0, long, inner))])[0]
+
+    def skin(body):
+        return occ.addSurfaceLoop([f for _d, f in gmsh.model.getBoundary([body], oriented=False)])
+    ring(0, 60, 8, 10)
+    flanges = [*ring(0, 4, 10, 15), *ring(56, 4, 10, 15)]
+    drawn = [*ring(0, 60, 10, 22), *occ.copy(flanges)]
+    occ.synchronize()
+    sleeve = occ.addVolume([skin(b) for b in drawn])
+    occ.remove(drawn)
+    occ.synchronize()
+    got = occ.getMass(3, sleeve), occ.getMass(*flanges[0])
+    assert len(gmsh.model.getEntities(3)) == 4
+    gmsh.write(str(path))
+    gmsh.model.remove()
+    return got
+
+
+def test_a_sleeve_that_swallows_the_flanges_inside_it_is_told_and_never_called_joined(g, tmp_path):
+    """OpenCascade's join gives the sleeve back without its hollows, and the hollows as two bodies inside out: with their signs
+    they add up to the sleeve as drawn, and the flanges' room would be meshed twice."""
+    step = tmp_path / "sleeved.step"
+    sleeve, flange = _sleeved_duct(step)
+    said = []
+    real = gmsh.model.occ.fragment
+
+    def watched(*a, **k):
+        out = real(*a, **k)
+        said.append(sorted(gmsh.model.occ.getMass(d, t) for d, t in out[0] if d == 3))
+        return out
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(gmsh.model.occ, "fragment", watched)
+        loaded = GF.load(gmsh, str(step))
+    # (the kernel's own fault, as it is: were it mended one day, this part would show nothing any more)
+    assert said[0][:2] == pytest.approx([-flange] * 2, rel=1e-6) and said[0][-1] == pytest.approx(sleeve + 2 * flange, rel=1e-6)
+    (row,), (tag,) = loaded["not_joined"], loaded["apart"]
+    assert gmsh.model.occ.getMass(3, tag) == pytest.approx(sleeve, rel=1e-9)         # it lies there as drawn
+    assert row["part"] == f"P{tag}" and row["why"].endswith("2 of its 3 pieces came out inside out") and len(row["meets"]) == 3
+    assert "nobody has said" in loaded["bond_words"]
+    assert all(gmsh.model.occ.getMass(d, t) > 0 for d, t in gmsh.model.getEntities(3))
+    assert _shared_faces() >= 2                                                        # the duct and its flanges are one model
+    stop = _stop(loaded)
+    assert stop.kind == "join" and stop.parts == [tag] and f"P{tag}" in str(stop)
+
+
+@pytest.mark.parametrize(("before", "after", "turned", "adds_up"), [
+    (100.0, [100.0], 0, True), (100.0, [60.0, 40.0], 0, True),
+    (100.0, [120.0, -20.0], 1, True),           # a hollow given back as a body of its own: the sum alone says nothing
+    (100.0, [100.04, -0.04], 1, True),          # however small it is
+    (100.0, [120.0], 0, False),                 # it has swallowed its neighbour
+    (100.0, [100.0, -2e-14, 3e-11], 0, True),   # pieces that hold nothing: rounding, either way
+    (100.0, [-100.0], 1, False), (-100.0, [100.0], 1, False), (-100.0, [-120.0, 20.0], 1, True),
+    (-100.0, [-100.0], 0, True), (-100.0, [-60.0, -40.0], 0, True),      # drawn inside out in the file, and as it was
+    (0.0, [0.0], 0, True)])
+def test_a_piece_the_other_way_round_than_its_body_is_seen_whatever_the_sum_says(before, after, turned, adds_up):
+    pieces = [(3, k) for k in range(len(after))]
+    assert len(PREP._turned(before, pieces, after.__getitem__, lambda _k: 200.0)) == turned
+    assert PREP._conserved(before, pieces, after.__getitem__) is adds_up
+
+
+def test_a_body_with_a_face_in_it_that_bounds_nothing_is_not_closed_though_its_volume_is_right(g):
+    occ = g.model.occ
+    g.model.add("inner face")
+    box, other = occ.addBox(0, 0, 0, 10, 10, 10), occ.addBox(20, 0, 0, 10, 10, 10)
+    barrel, ball = occ.addCylinder(40, 0, 0, 0, 0, 10, 3), occ.addSphere(60, 0, 0, 4)            # (seams, and ends of no length)
+    occ.fragment([(3, box)], [(2, occ.addRectangle(2, 2, 5, 4, 4))])
+    occ.synchronize()
+    bodies = PREP._bodies(g)
+    assert {t: PREP._open_skin(b) for t, b in bodies.items()} == {box: 1, other: 0, barrel: 0, ball: 0}
+    volume = PREP._volumes_once(g)
+    assert volume(box) == pytest.approx(1000.0) and PREP._broken_pieces(g, volume, set(bodies)) == {box}
 
 
 def test_a_part_left_out_of_the_join_because_opus_said_so_is_no_stop(g, tmp_path, monkeypatch):
@@ -345,25 +427,241 @@ def test_a_fragment_that_loses_a_face_is_undone_though_its_volumes_add_up(g, tmp
     """Two pipe bends and a channel's leg: the kernel's volumes added up and its check passed, the faces were lost."""
     step = tmp_path / "bolted.step"
     vols = _assembly(step)
-    real, calls = PREP._solids_in_triangles, []
-
-    def tube_loses_a_face(gm):                # (the first look is at the parts as drawn, the second at the fragment)
-        rows = real(gm)
-        calls.append(len(rows))
-        most = max(abs(r[0]) for r in rows)
-        return [(r[0], r[1], 0.3 * r[2] if len(calls) == 2 and abs(r[0]) == most else r[2], r[3]) for r in rows]
-
-    monkeypatch.setattr(PREP, "_solids_in_triangles", tube_loses_a_face)
+    # (the look at the fragment, at the part as drawn because of it, and at the fragment without it: nothing twice)
+    calls = _biggest_loses_a_face(monkeypatch, (1,))
     loaded = GF.load(gmsh, str(step))
-    assert loaded["bonded"] is True and len(calls) == 3
+    assert loaded["bonded"] is True and calls == [1, 2, 3]
     (apart,) = loaded["apart"]
     assert "no longer close" in loaded["not_joined"][0]["why"]
     assert abs(gmsh.model.occ.getMass(3, apart) - max(vols.values())) < 1e-6 * vols["tube"]
     assert all(n > 0 for n in _meshes().values())
 
 
+def _biggest_loses_a_face(monkeypatch, looks):
+    """The part of most volume is held by a third of its triangles at these looks (1: the first); the looks made."""
+    real, calls = PREP._volumes_in_triangles, []
+
+    def look(gm, *how):
+        held = real(gm, *how)
+        calls.append(len(calls) + 1)
+        most = max(held, key=lambda v: abs(held[v][0]))
+        return {v: (0.3 * a if len(calls) in looks and v == most else a, off) for v, (a, off) in held.items()}
+    monkeypatch.setattr(PREP, "_volumes_in_triangles", look)
+    return calls
+
+
+def test_a_part_its_triangles_do_not_hold_as_drawn_is_joined_all_the_same(g, tmp_path, monkeypatch):
+    """It says nothing about the join."""
+    step = tmp_path / "bolted.step"
+    _assembly(step)
+    calls = _biggest_loses_a_face(monkeypatch, (1, 2))
+    loaded = GF.load(gmsh, str(step))
+    assert loaded["bonded"] is True and "apart" not in loaded and calls == [1, 2]
+    assert _shared_faces() > 0
+
+
+def test_sound_parts_are_drawn_once_for_their_join(g, tmp_path, monkeypatch):
+    step = tmp_path / "bolted.step"
+    _assembly(step)
+    calls = _biggest_loses_a_face(monkeypatch, ())
+    assert GF.load(gmsh, str(step))["bonded"] is True and calls == [1]
+
+
 def test_sound_parts_and_their_fragment_are_never_called_broken(g, tmp_path):
     step = tmp_path / "bolted.step"
     _assembly(step)
     loaded = GF.load(gmsh, str(step))
-    assert loaded["bonded"] is True and "apart" not in loaded and PREP._broken_pieces(gmsh) == set()
+    assert loaded["bonded"] is True and "apart" not in loaded
+    assert PREP._broken_pieces(gmsh, PREP._volumes_once(gmsh)) == set()
+    assert PREP._broken_pieces(gmsh, PREP._volumes_once(gmsh), {t for _d, t in gmsh.model.getEntities(3)}) == set()
+
+
+def _blocks(path: Path, places) -> None:
+    """10 mm blocks at these x, each its own body (`places`), as a STEP."""
+    gmsh.model.add("blocks")
+    for x in places:
+        gmsh.model.occ.addBox(x, 0, 0, 10, 10, 10)
+    gmsh.model.occ.synchronize()
+    gmsh.write(str(path))
+    gmsh.model.remove()
+
+
+def _numbered() -> list:
+    """Every face with its number, middle and edges, and every edge with its ends: what a plan names."""
+    m, o = gmsh.model, gmsh.model.occ
+    return [(d, t, [round(x, 6) for x in o.getCenterOfMass(d, t)], sorted(abs(b) for _e, b in m.getBoundary([(d, t)], combined=False)))
+            for d in (2, 1) for _d, t in m.getEntities(d)]
+
+
+def test_a_join_takes_its_bodies_off_the_lists_without_searching_all_the_others(g, tmp_path, monkeypatch):
+    """A thousand blocks: 200 s of that search beside 20 s of joining. Its numbers are the ones gmsh gives by itself."""
+    _blocks(tmp_path / "row.step", [0, 10, 20])
+    real, how = gmsh.model.occ.fragment, []
+
+    def fragment(*a, **k):
+        how.append(gmsh.option.getNumber("Geometry.OCCFastUnbind"))
+        return real(*a, **k)
+    monkeypatch.setattr(gmsh.model.occ, "fragment", fragment)
+    was = gmsh.option.getNumber("Geometry.OCCFastUnbind")
+    assert GF.load(gmsh, str(tmp_path / "row.step"))["bonded"] is True and _shared_faces() == 2
+    assert how == [2.0] and gmsh.option.getNumber("Geometry.OCCFastUnbind") == was
+    quick = _numbered()
+    gmsh.model.remove()
+    GF.load(gmsh, str(tmp_path / "row.step"), scene={"loaded": {}})
+    assert how == [2.0, was] and _numbered() == quick
+
+
+def test_a_part_left_out_of_the_join_keeps_the_faces_it_shares_with_the_joined_ones(g, tmp_path):
+    """Read from a file whose bodies share faces already: taken off gmsh's lists unasked, such a face was gone from the
+    part left out."""
+    gmsh.model.add("row")
+    row = [gmsh.model.occ.addBox(10 * i, 0, 0, 10, 10, 10) for i in range(4)]
+    gmsh.model.occ.fragment([(3, row[0])], [(3, t) for t in row[1:]])
+    gmsh.model.occ.addBox(5, 5, 5, 10, 10, 10)
+    gmsh.model.occ.synchronize()
+    assert not PREP._theirs_alone(gmsh, [1, 3, 4, 5]) and PREP._theirs_alone(gmsh, [5])
+    PREP._fragment(gmsh, [1, 3, 4, 5], 0.0, PREP.NUMBERS)
+    left = [t for _d, t in gmsh.model.getBoundary([(3, 2)], combined=False, oriented=False)]
+    assert len(left) >= 6 and all(gmsh.model.occ.getMass(2, t) > 0 for t in left)
+    assert all(n > 0 for n in _meshes(4.0).values())
+
+
+def _roller(path: Path) -> None:
+    gmsh.model.add("roller")
+    gmsh.model.occ.addBox(0, 0, 0, 60, 40, 8)
+    gmsh.model.occ.addCylinder(30, 20, 8, 0, 0, 15, 6)
+    gmsh.model.occ.addCylinder(30, 20, 23, 0, 0, 5, 2)
+    gmsh.model.occ.synchronize()
+    gmsh.write(str(path))
+    gmsh.model.remove()
+
+
+def test_a_build_joins_as_the_scene_it_was_planned_on_so_every_number_stays(g, tmp_path):
+    """A roller standing on a plate, with a pin on top: its foot is the face it shares with the plate, and kept its number until
+    23 Dec, with all new ones after it."""
+    _roller(tmp_path / "roller.step")
+
+    def read(scene):
+        loaded = GF.load(gmsh, str(tmp_path / "roller.step"), scene=scene)
+        got = _numbered()
+        gmsh.model.remove()
+        return loaded["numbers"], got
+    gmsh.model.add("as before")
+    gmsh.model.occ.importShapes(str(tmp_path / "roller.step"))
+    gmsh.model.occ.fragment([(3, 1)], [(3, 2), (3, 3)])
+    gmsh.model.occ.synchronize()
+    before = _numbered()
+    gmsh.model.remove()
+    scene = tmp_path / "scene.json"
+    scene.write_text('{"loaded": {"bonded": true}}')
+    assert read(scene) == (1, before)
+    now, numbers = read(None)
+    assert now == PREP.NUMBERS and numbers != before
+    scene.write_text(json.dumps({"loaded": {"numbers": now}}))
+    assert read(scene) == (now, numbers) == read({"loaded": {"numbers": now}})
+
+
+def test_only_the_faces_where_parts_meet_are_looked_at_after_a_join(g, tmp_path):
+    _blocks(tmp_path / "row.step", [0, 10, 40])
+    GF.load(gmsh, str(tmp_path / "row.step"))
+    from OCP.TopAbs import TopAbs_FACE
+
+    from meshpipeline.engineer.kernel_drawing import _index
+    look = PREP._where_they_meet(PREP._bodies(gmsh))
+    assert {v: _index(faces, TopAbs_FACE).Extent() for v, faces in look.items()} == {1: 5, 2: 5}      # (not their far ends)
+
+
+def test_every_piece_of_a_join_is_judged_under_its_own_number(g, tmp_path):
+    """Found again by their faces' middles, three of five pieces of a pipe joint were not known and not judged."""
+    step = tmp_path / "bolted.step"
+    _assembly(step)
+    GF.load(gmsh, str(step))
+    tags = [t for _d, t in gmsh.model.getEntities(3)]
+    bodies = PREP._bodies(gmsh)
+    assert list(bodies) == tags
+    assert [PREP._volume(b) for b in bodies.values()] == pytest.approx([gmsh.model.occ.getMass(3, t) for t in tags], rel=1e-3)
+
+
+def test_a_face_spoilt_by_the_join_is_found(g, tmp_path, monkeypatch):
+    """Its triangles run across the part, at a face where it meets another; the same on a face far from any is as drawn."""
+    from OCP.BRep import BRep_Tool
+    from OCP.gp import gp_Pnt
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS
+
+    from meshpipeline.cad import occ_box
+    from meshpipeline.engineer.kernel_drawing import _index
+    real = occ_box.incremental_mesh
+
+    def spoilt_at(x):
+        def mesh(shape, *how, **more):
+            real(shape, *how, **more)
+            faces = _index(shape, TopAbs_FACE)
+            for i in range(1, faces.Extent() + 1):
+                tri = BRep_Tool.Triangulation_s(TopoDS.Face_s(faces.FindKey(i)), TopLoc_Location())
+                nodes = [tri.Node(k) for k in range(1, tri.NbNodes() + 1)]
+                if all(abs(n.X() - x) < 1e-6 for n in nodes):
+                    for k, n in enumerate(nodes, 1):
+                        tri.SetNode(k, gp_Pnt(n.X() + 5.0, n.Y(), n.Z()))
+        monkeypatch.setattr(occ_box, "incremental_mesh", mesh)
+    _blocks(tmp_path / "row.step", [0, 10])
+    GF.load(gmsh, str(tmp_path / "row.step"))
+    spoilt_at(20.0)
+    assert PREP._broken_pieces(gmsh, PREP._volumes_once(gmsh)) == set()
+    assert PREP._broken_pieces(gmsh, PREP._volumes_once(gmsh), {1, 2}) == {2}
+    spoilt_at(10.0)
+    assert PREP._broken_pieces(gmsh, PREP._volumes_once(gmsh)) == {1, 2}
+
+
+def test_how_far_two_parts_stand_apart_is_asked_of_their_nearest_faces_only(g, monkeypatch):
+    """Of two whole bodies of 1,000 faces the kernel took half a minute, on the way to a stop."""
+    import OCP.BRepExtrema as EXT
+    o = gmsh.model.occ
+    plate = o.addBox(0, 0, 0, 100, 100, 10)
+    o.cut([(3, plate)], [(3, o.addCylinder(5 + 10 * i, 5 + 10 * j, -1, 0, 0, 12, 2)) for i in range(10) for j in range(10)])
+    ball, lifted = o.addSphere(50, 50, 15.25, 5), o.addBox(200, 0, 0, 10, 10, 10)
+    touching, inside, sunk = o.addBox(100, 20, 0, 10, 10, 10), o.addSphere(205, 5, 5, 2), o.addBox(8.5, 8.5, 9, 3, 3, 5)
+    o.synchronize()
+    real, asked = EXT.BRepExtrema_DistShapeShape, []
+
+    def ask(*a):
+        asked.append(a)
+        return real(*a)
+    monkeypatch.setattr(EXT, "BRepExtrema_DistShapeShape", ask)
+    faces = len(gmsh.model.getEntities(2))
+    for other in (ball, lifted, touching, inside, sunk):
+        gap = gmsh.model.occ.getDistance(3, plate, 3, other)[0]
+        assert PREP._between(gmsh, plate, other, [0, 0, 0])["apart_mm"] == pytest.approx(gap, rel=1e-3, abs=1e-6)
+    assert faces > 100 and len(asked) < 100
+    got = PREP._between(gmsh, plate, ball, [0, 0, 0])
+    assert got["apart_mm"] == pytest.approx(0.25, abs=1e-3) and got["at_mm"] == pytest.approx([50, 50, 10.125], abs=0.05)
+    assert PREP._between(gmsh, lifted, inside, [1, 2, 3]) == {"at_mm": [1, 2, 3], "apart_mm": 0.0}      # (one within the other)
+    assert PREP._between(gmsh, plate, 99, [1, 2, 3])["apart_mm"] is None
+
+
+def test_every_face_on_the_card_of_a_part_planned_on_before_is_still_that_face_in_its_build(g, tmp_path, monkeypatch):
+    """The scene as it was made until 23 Dec, which says nothing of its numbers; the build by this code."""
+    from meshpipeline.engineer.routes import gmsh_fea as FEA
+    cad, out = tmp_path / "roller.step", tmp_path / "scene"
+    out.mkdir()
+    _roller(cad)
+    gmsh.finalize()
+    with monkeypatch.context() as m:
+        m.setattr(GF, "load", functools.partial(GF.load, scene={"loaded": {}}))
+        FEA._scene({"cad": str(cad), "out": str(out), "unit_to_mm": 1.0})
+    scene = json.loads((out / "scene.json").read_text())
+    assert scene["loaded"].pop("numbers") == 1
+    (out / "scene.json").write_text(json.dumps(scene))
+
+    def moved(of: dict) -> list[str]:
+        """The faces of the card that are another face in a build planned on the scene `of`."""
+        gmsh.initialize(["-noenv"])
+        gmsh.option.setNumber("General.Terminal", 0)
+        FEA._prepared(gmsh, {"cad": str(cad), "scene": str(out / "scene.json"), "unit_to_mm": 1.0}, [], of, {"notes": [], "applied": []})
+        have = {f"F{t}": gmsh.model.occ.getCenterOfMass(2, t) for _d, t in gmsh.model.getEntities(2)}
+        gmsh.finalize()
+        return [r["id"] for r in scene["faces"] if have.get(r["id"]) != pytest.approx(r["centre_mm"], abs=1e-2)]
+    assert len(scene["faces"]) == 12 and moved(scene) == []
+    assert moved({**scene, "loaded": {**scene["loaded"], "numbers": PREP.NUMBERS}})        # (they are, joined as a new one is)
+    gmsh.initialize(["-noenv"])

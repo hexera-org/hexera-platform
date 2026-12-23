@@ -28,6 +28,7 @@ import logging
 import math
 import sys
 import threading
+import weakref
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -180,17 +181,31 @@ class Cad:
         return got
 
 
-def at_hand(scene_path: str | Path, cad: str) -> None:
+#: scene file -> the route of the session that holds it, for as long as there is one (at_hand)
+_HOLDS: weakref.WeakValueDictionary[str, Any] = weakref.WeakValueDictionary()
+
+
+def at_hand(scene_path: str | Path, route: Any) -> None:
     """THE CAD THE SCENE NAMES IS THE ONE THIS RUN HOLDS. A part read ahead of the run (in the API) leaves a scene whose
     job names the CAD where that process had it; the run finds its scene ready and no file there, so the fine copy was
-    never made and the gap was measured against a coarse one (ten times too large a gap was said). The run's own
-    file takes its place in the scene's job."""
-    job_path = Path(scene_path).parent / "job.json"
-    if not cad or not Path(cad).is_file() or not job_path.exists():
+    never made and the gap was measured against a coarse one (ten times too large a gap was said). The file of the run's
+    own `route` takes its place in the scene's job - asked for when the fine copy is made and not before: giving it opens the
+    part again, which held every message on an assembly of 100 bodies for 4 s (23 Dec)."""
+    if route is not None:
+        _HOLDS[str(scene_path)] = route
+
+
+def _file_here(scene_path: str | Path) -> None:
+    """The scene's job names a CAD that is here: the run's own (at_hand) when the one it named is gone."""
+    job_path, route = Path(scene_path).parent / "job.json", _HOLDS.get(str(scene_path))
+    if route is None or not job_path.exists():
         return
     try:
         job = json.loads(job_path.read_text(encoding="utf-8"))
-        if isinstance(job, dict) and job.get("cad") != cad and not Path(str(job.get("cad") or "")).is_file():
+        if not isinstance(job, dict) or Path(str(job.get("cad") or "")).is_file():
+            return
+        cad = str(getattr(route, "cad", "") or "")
+        if cad and Path(cad).is_file():
             from meshpipeline.engineer.routes.base import write_json
             write_json(job_path, {**job, "cad": cad})
             (job_path.parent / FINE_TRIED).unlink(missing_ok=True)      # (that try had no file to read)
@@ -204,6 +219,8 @@ def _fine_file(scene_path: str | Path) -> Path | None:
     beside the scene, so it is not tried again at every cut."""
     sdir = Path(scene_path).parent
     npz, tried = sdir / FINE_FILE, sdir / FINE_TRIED
+    if not npz.exists():
+        _file_here(scene_path)
     if not npz.exists() and not tried.exists():
         job_path = sdir / "job.json"
         if not job_path.exists():
@@ -257,6 +274,7 @@ def prepare(scene) -> None:
     facts = getattr(scene, "facts", None) or {}
     if not path or (facts.get("loaded") or {}).get("surface") or (Path(path).parent / FINE_FILE).exists():
         return
+    _file_here(path)        # (here and not beside the build, which asks the route for the same file)
 
     def make() -> None:
         try:

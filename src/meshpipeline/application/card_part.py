@@ -506,6 +506,15 @@ def lacks(form: dict[str, Any] | None, part: dict[str, Any] | None) -> list[Held
     return out
 
 
+def drawn(part: dict[str, Any] | None, form: dict[str, Any] | None) -> list[Any]:
+    """WHAT THE CARD SHOWS OF THE PART it holds: what the part is meshed for, its rows, and the size its far field is drawn
+    from. The check may measure more of the part than that: what changes nothing here is no change of the card."""
+    part, form = part or {}, form or {}
+    axis = next((str(r.get("value")) for r in form.get("settings") or [] if r.get("key") == "flow.direction"), "")
+    return [str(part.get("analysis") or ""), part_rows(part, axis=axis, up=ground_up(form)),
+            _size(part.get("stage") or {})]
+
+
 def part_said(part: dict[str, Any] | None) -> list[list[str]]:
     """What is set about the part, a [key, label, value] each: what a line about the plan may say of it."""
     stage = (part or {}).get("stage") or {}

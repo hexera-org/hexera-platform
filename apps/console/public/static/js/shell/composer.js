@@ -90,14 +90,33 @@ function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), 
    box (workspace/chat/live_card.js), which hears them as a "live_card" push with the card on it. */
 let _card = null, _reading = null, _readSid = null, _readTimer = null, _saving = null;
 const READ_POLL_MS = 1500;
-/* (a part already meshed is not being read) */
-const drawReading = () => showPart(getState.jobId() ? null : _reading);
+/* ...and once its basics are read, when nothing waits for the rest */
+const REST_POLL_MS = 4000;
+const readAgain = (sessionId, times = 1) => {
+  _readTimer = setTimeout(() => refreshCard(sessionId), times * (_reading.basics ? REST_POLL_MS : READ_POLL_MS));
+};
+/* (said until the part's mesh is started: the run measures all of it itself) */
+const readingSaid = () => (getState.jobId() || (_card && _card.state === "approved") ? null : _reading);
+const drawReading = () => showPart(readingSaid(), !!_card && _card.state === "waiting");
 export function noteCard(card) {
   if (card === undefined) return;
   _card = card || null;
   deps.card(_card);
   drawReading();
-  wsReg.emitPush({ status: "live_card", card: _card, part_reading: _reading });
+  watchClosed();
+  wsReg.emitPush({ status: "live_card", card: _card, part_reading: readingSaid() });
+}
+/* A CARD CLOSED FOR SOMETHING THAT ENDS BY ITSELF (Opus checks the plan, a run goes). That end is pushed, and nothing is kept
+   for a page the push did not reach: the card is read again too, each time after twice as long. */
+let _closedTimer = null, _closedWait = REST_POLL_MS;
+function watchClosed() {
+  clearTimeout(_closedTimer);
+  const sessionId = getState.sessionId();
+  if (!sessionId || !_card || _card.state !== "waiting" || _card.can_approve !== false || _card.missing_row) { _closedWait = REST_POLL_MS; return; }
+  _closedTimer = setTimeout(() => {
+    _closedWait *= 2;
+    if (turnGoing()) _cardOwed = true; else refreshCard(sessionId);
+  }, _closedWait);
 }
 /** The live card this page holds, or null. */
 export function liveCard() { return _card; }
@@ -112,24 +131,23 @@ export async function refreshCard(sessionId = getState.sessionId()) {
       drawReading();
       noteCard(d.card);
       // WHILE THE PART IS READ the slot follows the reading, and stops asking once it is read
-      if (_reading && _reading.state === "running") _readTimer = setTimeout(() => refreshCard(sessionId), READ_POLL_MS);
-      else wokeOpus(sessionId, was, _reading);
+      if (_reading && _reading.state === "running") readAgain(sessionId);
+      wokeOpus(sessionId, was, _reading);
     }
   } catch {
     // (the next answer carries it: while the part is read it is asked for again, so the line never stands on an old one)
-    if (getState.sessionId() === sessionId && _reading && _reading.state === "running")
-      _readTimer = setTimeout(() => refreshCard(sessionId), 2 * READ_POLL_MS);
+    if (getState.sessionId() === sessionId && _reading && _reading.state === "running") readAgain(sessionId, 2);
   }
   return _card;
 }
-/* OPUS FROM THE UPLOAD ON (Areen, 18 Dec): the part's reading ending may wake Opus (engineer_chat.wake_reading) - a
-   turn nobody typed. Its key comes on the reading's end (`reply_key`); a page that saw the reading run follows it as
-   any turn (its unasked push may have drawn it already). A reading the page met already ended (a reload) is left to
-   the history, which keeps the reply. */
+/* OPUS FROM THE UPLOAD ON (Areen, 18 Dec): the part's basics being read, or its reading ending, may wake Opus
+   (engineer_chat.wake_reading) - a turn nobody typed. Its key comes with the reading (`reply_key`); a page that saw the
+   reading run without it follows it as any turn (its unasked push may have drawn it already). One that was there when the
+   page first looked (a reload) is left to the history, which keeps the reply. */
 function wokeOpus(sessionId, was, now) {
-  if (!was || was.state !== "running" || !now || (now.state !== "done" && now.state !== "failed")) return;
+  if (!was || was.state !== "running" || !now) return;
   const key = now.reply_key ? String(now.reply_key) : "";
-  if (!key || _keysSeen.has(key)) return;
+  if (!key || key === String(was.reply_key || "") || _keysSeen.has(key)) return;
   keyTurn(newTurn(sessionId, { unasked: true }), key);
 }
 /** An edit on the card, before any Save: told to the server at most once a minute (workingOnCard). */
@@ -177,7 +195,7 @@ export function saveCardEdits({ repair = null, ops = [] } = {}) {
 let _pressing = false;
 /** ONLY THE CARD'S PROCEED STARTS ANYTHING (Areen, 18 Dec): the press goes with the id and the revision of the card on
  *  screen, so one that changed meanwhile is refused and shown as it is now. `of`: the card the button stands on
- *  ({study} | {version} | {}), never another one's. `tell(line)`: where a press that started nothing says why (the
+ *  ({study} | {version} | {}), never another one's; `of.seen`: that card as it is drawn, when it is the slot's own. `tell(line)`: where a press that started nothing says why (the
  *  slot's card itself), else the line under the chat box (the box's own notice, never drawn as Opus speaking). A
  *  Save still on its way goes first. Resolves to whether it started. The approved card goes into the
  *  conversation as the record (it stands for the press: no "Proceed" line is said). */
@@ -187,7 +205,7 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
   _pressing = true;
   try {
     if (_saving) await _saving;
-    const card = _card || await refreshCard(sessionId);
+    const now = _card || await refreshCard(sessionId), card = now && of.seen && of.seen.id === now.id ? of.seen : now;
     const ref = of.study ?? of.version ?? null;
     if (!card || (ref != null && String(card.ref) !== String(ref))) {
       await refreshCard(sessionId);
@@ -554,13 +572,14 @@ const CHECK_POLL_MS = 3000, CHECK_POLL_MAX = 900;
    turn, the ONE mark once Opus is on it (at once on the send when nothing else is going), its steps in one group, its
    words as they stream, then the checked reply in its place with the card it made. The pushes come over the chat's
    socket (/ws/chat/{sid}/stream), kept open while the page holds the conversation: the reply route is asked when a
-   turn ends, once when the socket (re)opens, and every few seconds only while there is no socket. */
-let ENGINEER_POLL_MS = 3000;
+   turn ends, once when the socket (re)opens, every few seconds while there is no socket, and while there is one only
+   about a turn it has said nothing of for QUIET_MS (watchTurn). */
+let ENGINEER_POLL_MS = 3000, QUIET_MS = 5000;
 /* A MESSAGE SENT WHILE A RUN GOES (review 4): once answered, the reply route is asked - slowly - until the server says
    what became of it at the run's end ("followup": "waiting" until then) */
 let FOLLOW_UP_POLL_MS = 10000;
-/* support hook for the ui tier: a quicker pace for the fallback poll and the follow-up wait */
-export function setEngineerPoll(ms) { ENGINEER_POLL_MS = ms || 3000; FOLLOW_UP_POLL_MS = ms || 10000; }
+/* support hook for the ui tier: a quicker pace for the fallback poll and the follow-up wait, and for a silent socket */
+export function setEngineerPoll(ms, quiet) { ENGINEER_POLL_MS = ms || 3000; FOLLOW_UP_POLL_MS = ms || 10000; QUIET_MS = quiet || 5000; }
 const _turns = new Map();      // key -> its turn
 const _unkeyed = new Set();    // turns sent whose key the send has not answered yet
 const _keysSeen = new Set();   // every turn key this page asked about or drew: a late push draws nothing twice
@@ -639,6 +658,7 @@ function dropTurn(t) { if (!t.ended) { t.view.end(); endTurn(t); } }
 
 function onTurnPush(t, d) {
   if (t.ended || !d) return;
+  watchTurn(t);
   if (d.status === "thinking") { startTurn(t); if (d.doing) t.view.line(d.doing); }
   else if (d.status === "live") { startTurn(t); t.view.live(d); markRule(); }
   // A MODEL CALL FAILED AND IS TRIED AGAIN: one plain line in the group (said once however often it is pushed)
@@ -661,12 +681,16 @@ async function ask(t) {
   if (s === "gone") { dropTurn(t); return; }
   if (s === "thinking") { startTurn(t); if (got.doing) t.view.line(got.doing); }
   if (t.again) { t.again = false; ask(t); return; }
-  // NO SOCKET: the route carries the turn, every few seconds (and the socket is tried again now and then)
-  if (!pushOpen(t.sessionId)) {
-    if (++t.misses % 5 === 0) ensurePush(t.sessionId);
-    clearTimeout(t.timer);
-    t.timer = setTimeout(() => ask(t), ENGINEER_POLL_MS);
-  }
+  // (no socket: it is tried again now and then)
+  if (!pushOpen(t.sessionId) && ++t.misses % 5 === 0) ensurePush(t.sessionId);
+  watchTurn(t);
+}
+/* NO SOCKET: the route carries the turn, every few seconds. WITH ONE: nothing is kept for a page a push did not reach, so a
+   turn the socket has said nothing of for a while is asked about - else a lost "done" leaves the mark turning and Proceed
+   closed until the page is loaded again. */
+function watchTurn(t) {
+  clearTimeout(t.timer);
+  if (!t.ended) t.timer = setTimeout(() => ask(t), pushOpen(t.sessionId) ? QUIET_MS : ENGINEER_POLL_MS);
 }
 
 /* An Opus reply as the chat draws it: its words and the workspace's additions (steps, cards, answered, about), so

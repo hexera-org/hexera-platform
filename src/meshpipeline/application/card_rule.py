@@ -21,11 +21,14 @@ and the current card shown.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
+import pickle
 import time
 import uuid
+from collections import OrderedDict
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -88,20 +91,38 @@ def _key(session_id: str, name: str = FRONT) -> str:
     return engineer_chat_key(str(session_id), name)
 
 
-def _read(session_id: str, name: str) -> dict[str, Any] | None:
+def _bytes(session_id: str, name: str) -> bytes:
+    """The record as it is stored; b"" when there is none."""
     try:
         from meshpipeline.contracts.object_storage import get_object_store
-        got = json.loads(get_object_store().get_bytes(object_key=_key(session_id, name)))
+        return bytes(get_object_store().get_bytes(object_key=_key(session_id, name)))
     except Exception:  # noqa: BLE001 - no record
+        return b""
+
+
+def _read(session_id: str, name: str, stored: bytes | None = None) -> dict[str, Any] | None:
+    try:
+        got = json.loads(_bytes(session_id, name) if stored is None else stored)
+    except ValueError:                      # (no record, or not one)
         return None
     return got if isinstance(got, dict) else None
+
+
+#: THE LAST CARDS READ, each as it came out for the very bytes that were stored: a card with a line for every pair of 1,000 parts
+#: takes half a second to be read as today's, and one turn of Opus's asks for it eleven times
+_AS_READ: OrderedDict[tuple[str, bytes], bytes] = OrderedDict()
+_CARDS_HELD = 8
 
 
 def front(session_id: str) -> dict[str, Any] | None:
     """The part's card record as today's card, whatever version kept it (application/card_older); None when there is none
     or it cannot be read."""
     from meshpipeline.application import card_older
-    got = _read(session_id, FRONT)
+    stored = _bytes(session_id, FRONT)
+    mark = (str(session_id), hashlib.sha256(stored).digest())
+    if (held := _AS_READ.get(mark)) is not None:
+        return pickle.loads(held)           # noqa: S301 - what this very process kept a moment ago; a copy, for each may change its own
+    got = _read(session_id, FRONT, stored)
     if not got or not isinstance(got.get("kind"), str):
         return None
     if not got.get("id"):
@@ -109,10 +130,16 @@ def front(session_id: str) -> dict[str, Any] | None:
         got = {"id": "c_" + finger(session_id, got.get("kind"), got.get("ref"), got.get("at"))[:12], "revision": 1,
                "rows": [], **got}
     try:
-        return card_older.card(got)
+        card = card_older.card(got)
     except Exception:  # noqa: BLE001 - no card: the next plan puts one up
         logger.warning("card rule: the kept card was not read - session=%s", session_id, exc_info=True)
         return None
+    if card is not None:
+        _AS_READ[mark] = pickle.dumps(card)
+        while len(_AS_READ) > _CARDS_HELD:
+            with contextlib.suppress(KeyError):      # (another thread was first)
+                _AS_READ.popitem(last=False)
+    return card
 
 
 def _write(session_id: str, row: dict[str, Any], name: str = FRONT) -> bool:
@@ -153,17 +180,21 @@ def repair_of(row: dict[str, Any] | None) -> dict[str, Any]:
 def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any = (), what: str = "",
            data: dict[str, Any] | None = None, turn: str = "",
            repair: dict[str, Any] | None = None, form: dict[str, Any] | None = None,
-           part: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+           part: dict[str, Any] | None = None, began: float | None = None) -> list[dict[str, Any]]:
     """WHAT WILL BE BUILT IS NOW THIS. The card that waits is changed in place: same id, the next revision; with none
     waiting (none yet, or the last was approved) a new card goes up. The same content again changes nothing. `what`: the
     mark of its content (finger), when its rows do not say all of it; `data`: what its press needs to start exactly
     this; `turn`: the reply that put it up; `repair`: the repair choice it carries (else the card's own as it was, and
     direct on a new card); `form`: the plan as a form (application/card_form), None for a card with none; `part`: the part
-    that plan is for, as this revision holds it (application/card_part.part_of). Returns the older studies, families or versions it replaced."""
+    that plan is for, as this revision holds it (application/card_part.part_of); `began`: when the turn began whose plan this
+    is - a card pressed since then has taken it, and nothing goes up. Returns the older studies, families or versions it replaced."""
     sid = str(session_id)
     rows = [[str(x) for x in r] for r in rows or () if isinstance(r, list | tuple) and len(r) == 2]
     mark = finger(kind, ref, card_title, rows, what)
     prev = front(sid)
+    if began is not None and prev is not None and prev.get("state") in (STARTING, APPROVED) \
+            and float(prev.get("pressed_at") or 0.0) > began:
+        return []
     live = prev is not None and prev.get("state") in (WAITING, WITHDRAWN)
     same_repair = repair is None or prev is None or repair_of(prev)["choice"] == repair_of({"repair": repair})["choice"]
     if prev is not None and prev.get("state") == WAITING and prev.get("finger") == mark and same_repair \
@@ -221,8 +252,9 @@ def _reads_the_same(row: dict[str, Any], kind: str, ref: Any, card_title: str, f
 def hold_part(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> bool:
     """THE PART MOVED ON UNDER THE CARD (Opus set another flow, a role was set, the check measured more): the waiting card
     holds it at its next revision, so a press is always of what is drawn, and Opus's line about the part as it was goes
-    (its rows say the plan). A card that held none yet (one from before the
-    part was kept on it) takes it as it stands: nothing it showed changed. False when the card is not the one read."""
+    (its rows say the plan). A card that shows nothing else than before (more was measured, or it held no part yet: one from
+    before the part was kept on it) takes it as it stands, so a press on its way is still of what is on screen. False when
+    the card is not the one read."""
     row = front(str(session_id))
     if row is None or row.get("state") != WAITING or row.get("id") != card_id \
             or int(row.get("revision") or 0) != int(revision):
@@ -231,8 +263,9 @@ def hold_part(session_id: str, card_id: str, revision: int, part: dict[str, Any]
     from meshpipeline.application import card_part as CARD
     if CARD.part_moved(CARD.part_said(row.get("part")), CARD.part_said(part)):
         row = CF.without_line(row)
-    if not _write(str(session_id), {**row, "part": part,
-                                     "revision": int(revision) + (1 if (row.get("part") or {}).get("analysis") else 0)}):
+    moved = bool((row.get("part") or {}).get("analysis")) \
+        and CARD.drawn(row.get("part"), row.get("form")) != CARD.drawn(part, row.get("form"))
+    if not _write(str(session_id), {**row, "part": part, "revision": int(revision) + int(moved)}):
         return False
     push_changed(str(session_id))
     return True

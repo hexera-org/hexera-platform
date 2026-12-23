@@ -515,6 +515,40 @@ def test_a_turn_that_began_before_a_save_never_puts_its_plan_over_it(live):
     assert CR.front(str(SID)) == saved
 
 
+@pytest.mark.parametrize("pressed", ["starting", "started"])
+def test_a_card_pressed_while_opus_turn_was_ending_gets_no_second_one_beside_it(live, pressed):
+    """A satellite of 8.9 MB (23 Dec): the turn was still storing its record when Proceed was pressed, and put the same plan up
+    again as a new card with a Proceed of its own."""
+    began = time.time()
+    s = _plan_up()
+    card = CR.front(str(SID))
+    assert CR.claim(str(SID), card["id"], card["revision"])[0] == CR.OK
+    if pressed == "started":
+        CR.started(str(SID), card["id"], {"job_id": "j1"})
+    now = CR.front(str(SID))
+    EC._plan_card(str(SID), SimpleNamespace(s=s, t={"plan_given": True}), began)
+    assert CR.front(str(SID)) == now
+    # (the next turn's plan is a new card, as ever)
+    CR.started(str(SID), card["id"], {"job_id": "j1"})
+    EC._plan_card(str(SID), SimpleNamespace(s={**s, "card_plan": "1 mm everywhere"}, t={"plan_given": True}), time.time())
+    assert CR.front(str(SID))["id"] != card["id"]
+
+
+def test_a_card_pressed_while_its_rows_were_being_made_gets_no_second_one_either(live, monkeypatch):
+    """The same satellite: the press fell between the look at the card and the writing of it."""
+    began = time.time()
+    s = _plan_up()
+    card, rows = CR.front(str(SID)), CF.plan_form
+
+    def pressed_meanwhile(*a, **k):
+        assert CR.claim(str(SID), card["id"], card["revision"])[0] == CR.OK
+        return rows(*a, **k)
+    monkeypatch.setattr(CF, "plan_form", pressed_meanwhile)
+    EC._plan_card(str(SID), SimpleNamespace(s=s, t={"plan_given": True}), began)
+    now = CR.front(str(SID))
+    assert (now["id"], now["state"]) == (card["id"], CR.STARTING)
+
+
 def test_opus_cannot_write_a_card_source_of_its_own():
     assert check_source({"from": FROM_CARD, "change": "cs_made_up"}, said=[], looks=set()) != ""
     assert check_source({"from": FROM_CARD, "change": "cs_1"}, said=[], looks=set(), cards={"cs_1"}) == ""

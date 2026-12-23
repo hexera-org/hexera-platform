@@ -621,6 +621,21 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
     return with_commands(form, s, facts)
 
 
+def with_facts(form: dict[str, Any], s: dict[str, Any], *, purpose: str, facts: Any, flow: str = "") -> dict[str, Any] | None:
+    """THE WAITING PLAN WITH MORE OF ITS PART MEASURED (the plan was made on the part's basics): the same form with what comes
+    from the part's facts as they are now - a thin part's own wall, the mesher a build takes when none is set, which parts
+    meet. None when nothing of it changed, or when the record sets anything otherwise than this card does: what somebody
+    set is never touched here."""
+    def is_set(f: dict[str, Any]) -> list[Any]:
+        return [[(r["key"], _where_key(r.get("where")), r["value"]) for r in f.get("settings") or [] if not r.get("unset")],
+                [(lim["metric"], lim["value"]) for lim in f.get("limits") or []], f.get("commands"),
+                [(o["format"], o.get("ticked")) for o in f.get("outputs") or []]]
+    # (as the card is kept: application/card_rule._write)
+    new = json.loads(json.dumps(plan_form(s, purpose=purpose, facts=facts, flow=flow), default=str))
+    new["goal"] = form.get("goal") or new["goal"]
+    return new if new != form and is_set(new) == is_set(form) else None
+
+
 def with_commands(form: dict[str, Any], s: dict[str, Any], facts: Any) -> dict[str, Any]:
     """The form with everything else the plan's record holds (application/card_details); the ground's way up is the part's
     row (card_part.ground_up)."""

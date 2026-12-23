@@ -135,3 +135,15 @@ def test_an_assembly_part_is_staged_without_its_skin_and_every_face_keeps_its_ca
     assert f"Part_1_Face_{skin.skin}" not in named
     assert {f"Part_1_Face_{k}" for k in range(1, len(Z._faces(plate)) + 1) if k != skin.skin} <= named
     assert any("skin" in n and "left out of the mesh" in n for n in side["notes"])
+
+
+def test_no_exact_box_is_measured_for_a_solid_with_no_face_on_another(monkeypatch):
+    """The exact box of every face was most of the time a part of hundreds of faces took to open, and hardly any part has a
+    skin: a place on each face is looked for in the others' loose boxes, and measured only where one lies on another."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeTorus
+    monkeypatch.setattr(Z, "_diag", lambda _s: pytest.fail("the exact box was measured"))
+    assert Z._find(BRepPrimAPI_MakeBox(10.0, 20.0, 30.0).Solid()) == [] and Z._find(BRepPrimAPI_MakeTorus(10.0, 2.0).Solid()) == []
+    solid = _plate_with_a_skin()
+    solid = solid[0] if isinstance(solid, tuple) else solid
+    with pytest.raises(pytest.fail.Exception):
+        Z._find(solid)

@@ -66,7 +66,9 @@ def _members(folder: Path) -> list[Path]:
 
 def pack(folder: Path, dest: Path) -> Path:
     left = MAX_BYTES
-    with tarfile.open(dest, "w:gz") as tar:
+    # (packed lightly: it is stored twice in a turn of the chat, before anything of it is shown, and the tightest packing takes
+    # three to eight times as long for a tenth less)
+    with tarfile.open(dest, "w:gz", compresslevel=1) as tar:
         for p in _members(folder):
             size = p.stat().st_size
             if size > left and p.suffix in DROPPED:
@@ -626,23 +628,22 @@ def _off(a: dict[str, Any], b: dict[str, Any]) -> float:
 def match_ids(old: dict[str, Any], new: dict[str, Any]) -> dict[str, str]:
     """Old part / face / edge id -> the same entity's id in a scene read again from another copy of the part
     (matched by kind, size and position; an id with no match is left out: `placed` says what becomes of its commands)."""
+    import numpy as np
+    from scipy.spatial import cKDTree
     out: dict[str, str] = {}
-    tol = 1e-3 * float(new.get("diag_mm") or old.get("diag_mm") or 1.0)
+    tol = max(1e-3 * float(new.get("diag_mm") or old.get("diag_mm") or 1.0), 1e-6)
     for key, where in (("parts", "centre_mm"), ("faces", "centre_mm"), ("edges", "middle_mm")):
-        pool = list(new.get(key) or [])
-        for row in old.get(key) or []:
-            at = row.get(where) or [0, 0, 0]
-            best, gap = None, None
-            for cand in pool:
-                if key != "parts" and str(cand.get("kind")) != str(row.get("kind")):
-                    continue
-                c = cand.get(where) or [0, 0, 0]
-                d = sum((float(x) - float(y)) ** 2 for x, y in zip(c, at, strict=True)) ** 0.5
-                off = _off(row, cand)
-                if d <= max(tol, 1e-6) and off <= SAME_SIZE and (gap is None or (off, d) < gap):
-                    best, gap = cand, (off, d)
-            if best is not None:
-                out[str(row["id"])] = str(best["id"])
+        pool, rows = list(new.get(key) or []), list(old.get(key) or [])
+        if not pool or not rows:
+            continue
+        stand = np.array([r.get(where) or [0, 0, 0] for r in pool], dtype=float)
+        at = np.array([r.get(where) or [0, 0, 0] for r in rows], dtype=float)
+        # (only what stands within reach is compared: a part of a thousand bodies has tens of thousands of edges)
+        for row, p, near in zip(rows, at, cKDTree(stand).query_ball_point(at, tol * (1 + 1e-9)), strict=True):
+            fits = [((_off(row, pool[k]), float(np.linalg.norm(stand[k] - p))), k) for k in near
+                    if key == "parts" or str(pool[k].get("kind")) == str(row.get("kind"))]
+            if fits := [f for f in fits if f[0][0] <= SAME_SIZE]:
+                out[str(row["id"])] = str(pool[min(fits)[1]]["id"])
     return out
 
 

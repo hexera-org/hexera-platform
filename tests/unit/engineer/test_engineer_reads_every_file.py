@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 pytest.importorskip("gmsh")
@@ -403,24 +404,64 @@ def woken(monkeypatch):
     return got
 
 
-def test_the_reading_that_lands_while_a_reply_is_written_wakes_the_chat_once(upload_read, woken, tmp_path, monkeypatch):
-    """The card comes by itself: the message was answered without the part, so Opus is given the part when it lands,
-    once - whether that is before the reply is out or long after."""
+def test_the_reading_that_lands_while_a_reply_is_written_wakes_the_chat(upload_read, woken, tmp_path, monkeypatch):
+    """The card comes by itself: the message was answered without the part, so Opus is given the part's basics as soon as they
+    are read and the rest when it lands, each once - whether that is before the reply is out or long after."""
     EP = upload_read.EP
     assert EP.queue_preread("s1", "u1", {"source_id": "s1"})
     got, given, _s = _ask_now(tmp_path, monkeypatch, text="mesh it for stress",
                               during=lambda: EP.preread(**upload_read.queued[0]))
     assert got == ANSWER and "STILL BEING READ" in given
-    assert woken == [("s1", "done")]
+    assert woken == [("s1", "basics"), ("s1", "done")]
     assert EP.preread(**upload_read.queued[0]) == {"state": "done"}      # (the same task handed out twice)
-    assert woken == [("s1", "done")]
+    assert woken == [("s1", "basics"), ("s1", "done")]
 
 
-def test_a_chat_nobody_wrote_in_is_not_woken(upload_read, woken):
-    EP = upload_read.EP
-    EP.queue_preread("s1", "u1", {"source_id": "s1"})
-    EP.preread(**upload_read.queued[0])
-    assert woken == []
+def test_the_basics_are_kept_and_given_before_the_rest_is_measured(upload_read, monkeypatch, tmp_path):
+    """THE CARD ON THE BASICS (Areen, 23 Dec): while the rest is measured a message is answered with the part as the CAD says it,
+    in the numbers the whole reading has too, and with what is not measured yet; once the rest is there it is given whole."""
+    EP, src, got = upload_read.EP, {"source_id": "s1"}, {}
+
+    def woken(sid, state):
+        got[state] = EP.chat_part(tmp_path, "s1", "u1", src)
+        got[state + "_scene"] = json.loads((tmp_path / "scene" / "scene.json").read_text())
+        got[state + "_mark"] = EP._marker(upload_read.store, "s1")
+        got[state + "_seen"] = len(np.load(tmp_path / "scene" / "scene.npz")["T"])
+    monkeypatch.setattr("meshpipeline.application.engineer_chat.wake_reading", woken)
+    EP.queue_preread("s1", "u1", src)
+    assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
+    early, whole = got["basics_scene"], got["done_scene"]
+    assert got["basics"].reading["state"] == "running" and got["basics"].reading["basics"]
+    assert got["basics"].reading["waiting"] == early["loaded"]["waiting"] == got["basics_mark"]["waiting"] != []
+    assert got["done"].reading == {"state": "done"} and "waiting" not in whole["loaded"]
+    for key in ("parts", "faces", "edges"):
+        assert [r["id"] for r in early[key]] == [r["id"] for r in whole[key]]
+        same = {"area_mm2", "volume_mm3", "radius_mm", "length_mm", "width_mm", "centre_mm", "middle_mm", "kind", "neighbours", "edges"}
+        assert all(a.get(k) == b.get(k) for a, b in zip(early[key], whole[key], strict=True) for k in same)
+    assert all(f["thickness_mm"] is None and f.get("gap_mm") is None for f in early["faces"])
+    assert any(f["thickness_mm"] for f in whole["faces"])
+    assert got["basics_seen"] > 0             # (it can be looked at and clicked on)
+    assert early["box_mm"] == pytest.approx(whole["box_mm"], abs=1e-3 * whole["diag_mm"])
+
+
+def test_a_reading_that_ends_after_its_basics_keeps_them(upload_read, monkeypatch, tmp_path):
+    from meshpipeline.engineer.routes import gmsh_fea as R
+    EP, src, real = upload_read.EP, {"source_id": "s1"}, R.run_child
+
+    def ends(*a, **k):
+        done = real(*a, **k)
+        for scene in (tmp_path / "jobs").rglob("scene/basics"):
+            (scene.parent / "scene.json").unlink(missing_ok=True)       # (as when the program is gone before the rest is written)
+        return done
+    monkeypatch.setattr(R, "run_child", ends)
+    monkeypatch.setattr("meshpipeline.application.engineer_chat.wake_reading", lambda *a: None)
+    EP.queue_preread("s1", "u1", src)
+    assert EP.preread(**upload_read.queued[0]) == {"state": "failed"}
+    mark = EP._marker(upload_read.store, "s1")
+    assert mark["basics"] and mark["waiting"] and mark["read_as"] == "cad" and "could not be measured" in mark["why"]
+    part = EP.chat_part(tmp_path, "s1", "u1", src)
+    assert part.reading["state"] == "failed" and part.reading["basics"] and part.reading["waiting"] == mark["waiting"]
+    assert json.loads((tmp_path / "scene" / "scene.json").read_text())["faces"]
 
 
 def test_a_reading_that_fails_is_said_and_the_chat_still_answers(upload_read, woken, tmp_path, monkeypatch):
@@ -449,6 +490,33 @@ def test_a_size_nobody_has_measured_is_never_said(upload_read, tmp_path, monkeyp
     told = Scene(tmp_path / "scene" / "scene.json").summary()
     assert told["file"] == {"name": "x.igs", "size_kb": 2.0}
     assert not {"box_mm", "diag_mm", "faces", "parts", "edges"} & set(told), told
+
+
+def test_a_turn_with_the_basics_plans_on_them_and_takes_what_the_user_saved(upload_read, tmp_path, monkeypatch):
+    """Areen, 23 Dec: the card opens on the basics. A turn that has them is one that has the part: what was saved on the
+    card goes into the plan, only the rest is still to come, and its scene is kept: a run finds the plan's faces by it."""
+    from meshpipeline.application import card_form as CF
+    from meshpipeline.application import engineer_part as EP
+    assert EP.preread(session_id="s1", owner_id="u1", source={"source_id": "s1"}) == {"state": "done"}
+    real, reading = EP.chat_part, {}
+
+    def basics(*a, **k):
+        part = real(*a, **k)
+        part.reading.update(reading)
+        return part
+    monkeypatch.setattr("meshpipeline.application.engineer_part.chat_part", basics)
+    taken: list = []
+    monkeypatch.setattr(CF, "take", lambda session, sid: taken.append(sid))
+    for reading, seen, takes in (({"state": "running"}, {"unread": True, "waiting": False}, []),
+                                 ({"state": "running", "basics": True, "waiting": ["wall thickness"]},
+                                  {"unread": False, "waiting": True}, ["s1"]),
+                                 ({}, {"unread": False, "waiting": False}, ["s1"])):
+        got: dict = {}
+        taken.clear()
+        _ask_now(tmp_path, monkeypatch, name=f"talk{len(reading)}", seen=got)
+        assert {k: got[k] for k in seen} == seen and taken == takes, reading
+        kept = (tmp_path / f"talk{len(reading)}" / "scene" / "scene.json").exists()
+        assert kept is not seen["unread"], reading
 
 
 def test_the_wake_gives_opus_the_part_unless_a_run_is_going(monkeypatch):
@@ -919,3 +987,51 @@ def test_a_part_whose_reading_did_not_fit_the_record_is_taken_up_again(upload_re
         assert part.reading["state"] == ("done" if kept else "running")
         assert (tmp_path / "scene" / "scene.npz").exists() or not kept
     assert len(upload_read.queued) == 2
+
+
+def test_a_reading_whose_worker_went_away_is_started_again_by_the_page(upload_read):
+    """The part was "still being read" for ever once the worker reading it had ended without a word: only the next message in
+    the chat looked at its sign of life, and the page asks every few seconds."""
+    import time
+
+    from meshpipeline.application import card_press as CP
+    EP, store = upload_read.EP, upload_read.store
+    assert EP.queue_preread("s1", "u1", {"source_id": "s1"}) and len(upload_read.queued) == 1
+
+    def goes_away():
+        m = EP._marker(store, "s1")
+        EP._put_marker(store, "s1", {**m, "state": "reading", "since": time.time() - 500, "beat": time.time() - EP.BEAT_LOST_S - 5})
+    alive = {**EP._marker(store, "s1"), "state": "reading", "since": time.time() - 500, "beat": time.time()}
+    EP._put_marker(store, "s1", alive)
+    assert CP.part_reading("s1")["seconds"] == pytest.approx(500, abs=5) and len(upload_read.queued) == 1
+    for n in range(2, EP.LOST_MOST + 1):
+        goes_away()
+        got = CP.part_reading("s1")
+        assert got["state"] == "running" and got["seconds"] < 30, "the time of the reading that is really going on"
+        assert len(upload_read.queued) == n and upload_read.queued[-1] == upload_read.queued[0]
+        assert CP.part_reading("s1")["state"] == "running" and len(upload_read.queued) == n, "once for each loss"
+    goes_away()
+    got = CP.part_reading("s1")
+    assert got["state"] == "failed" and got["why"] == EP.LOST_WHY.format(n=EP.LOST_MOST) and len(upload_read.queued) == EP.LOST_MOST
+    # a new upload of the part, or the check's end, may read it again
+    assert EP.queue_preread("s1", "u1", {"source_id": "s1"}) and EP._marker(store, "s1")["lost"] == 0
+
+
+def test_a_reading_keeps_what_starts_it_again_while_it_runs_and_not_after(upload_read, monkeypatch):
+    EP, seen = upload_read.EP, []
+    real = EP.talk_part
+    monkeypatch.setattr(EP, "talk_part", lambda *a, **k: (seen.append(EP._marker(upload_read.store, "s1")), real(*a, **k))[1])
+    EP.queue_preread("s1", "u1", {"source_id": "s1"})
+    assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
+    assert seen[0]["state"] == "reading" and (seen[0]["owner_id"], seen[0]["source"]) == ("u1", {"source_id": "s1"})
+    assert "source" not in EP._marker(upload_read.store, "s1")
+
+
+def test_a_reading_that_waits_for_the_check_is_left_to_it(upload_read, monkeypatch):
+    import time
+    EP = upload_read.EP
+    m = {"sha": "a" * 64, "state": "waits_check", "since": time.time() - EP.QUEUED_LOST_S - 5, "owner_id": "u1", "source": {"source_id": "s1"}}
+    monkeypatch.setattr(EP, "_check_running", lambda sid: True)
+    assert EP.read_again_if_lost("s1", m) == m and not upload_read.queued
+    monkeypatch.setattr(EP, "_check_running", lambda sid: False)
+    assert EP.read_again_if_lost("s1", m)["state"] == "queued" and len(upload_read.queued) == 1

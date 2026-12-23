@@ -325,16 +325,34 @@ def test_the_scene_made_elsewhere_takes_the_cad_this_run_holds(tmp_path):
     cad.write_text("x")
     job = sdir / "job.json"
     job.write_text(json.dumps({"cad": "/gone/part.step", "unit_to_mm": 1.0}))
-    GAP.at_hand(sdir / "scene.json", str(cad))
+    opened: list = []
+
+    class Route:
+        def __init__(self, path):
+            self.path = path
+
+        @property
+        def cad(self):
+            opened.append(self.path)
+            return str(self.path)
+    mine, scene = Route(cad), sdir / "scene.json"
+    GAP.at_hand(scene, mine)
+    assert opened == [], "a turn that measures nothing opens no part"
+    GAP._file_here(scene)
     assert json.loads(job.read_text()) == {"cad": str(cad), "unit_to_mm": 1.0}
     # a CAD that is there is left as named; a run with no file of its own changes nothing
     other = tmp_path / "other.step"
     other.write_text("y")
-    GAP.at_hand(sdir / "scene.json", str(other))
-    assert json.loads(job.read_text())["cad"] == str(cad)
+    theirs = Route(other)
+    GAP.at_hand(scene, theirs)
+    GAP._file_here(scene)
+    assert json.loads(job.read_text())["cad"] == str(cad) and opened == [cad]
     job.write_text(json.dumps({"cad": "/gone/part.step"}))
-    GAP.at_hand(sdir / "scene.json", "/nowhere/part.step")
-    GAP.at_hand(tmp_path / "none" / "scene.json", str(cad))
+    nowhere = Route("/nowhere/part.step")
+    GAP.at_hand(scene, nowhere)
+    GAP._file_here(scene)
+    GAP.at_hand(tmp_path / "none" / "scene.json", mine)
+    GAP._file_here(tmp_path / "none" / "scene.json")
     assert json.loads(job.read_text())["cad"] == "/gone/part.step"
 
 

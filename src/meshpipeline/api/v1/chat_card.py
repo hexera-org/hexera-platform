@@ -19,11 +19,15 @@ router = APIRouter()
 
 
 class PartReading(BaseModel):
-    """Where the part's reading stands: it begins at the upload. Proceed stays off until it is done."""
+    """Where the part's reading stands: it begins at the upload. Proceed waits for the basics alone (size, unit, bodies,
+    faces, their kinds, the smallest radii); what is measured after them holds nothing back."""
     state: Literal["running", "done", "failed"]
     why: str = ""
     seconds: float | None = None   # since it began while it runs; how long it took once done
-    # the engineer_reply key of Opus's turn the reading's end woke: given with the first done/failed, kept after
+    basics: bool = False           # the basics are read, whatever becomes of the rest
+    waiting: list[str] = []        # what is not measured yet, in plain words
+    step: str = ""                 # what is being done now, in plain words ("joining the parts"); empty when not known
+    # the engineer_reply key of Opus's turn the reading woke, with its basics or at its end: kept after
     reply_key: str | None = None
 
 

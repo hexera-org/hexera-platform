@@ -8,7 +8,7 @@ import pytest
 gmsh = pytest.importorskip("gmsh")
 
 from meshpipeline.engineer import gmsh_facts as GF  # noqa: E402
-from meshpipeline.engineer.scene import FINEST, Scene, finest  # noqa: E402
+from meshpipeline.engineer.scene import FINEST, FINEST_PLACES, Scene, finest  # noqa: E402
 
 
 @pytest.fixture
@@ -36,11 +36,11 @@ def test_a_corner_that_runs_out_to_nothing_is_told_with_its_part(occ, tmp_path):
     occ.synchronize()
     got = told(tmp_path)
     sharp = got.summary()["finest_in_the_cad"]["sharpest_corners"][0]
-    assert sharp["deg"] < 1.0 and not sharp.get("groove")
-    edge = next(e for e in got.facts["edges"] if e["id"] == sharp["edge"])
+    place = sharp["places"][0]
+    assert sharp["deg"] < 1.0 and not place.get("groove")
+    edge = next(e for e in got.facts["edges"] if e["id"] == place["edge"])
     assert abs(edge["middle_mm"][2]) < 1e-6 or abs(edge["middle_mm"][0] + r) < 1e-6
-    if len(edge["parts"]) > 1:
-        assert sharp["in_part"] in edge["parts"]
+    assert len(edge["parts"]) > 1 and place["part"] in edge["parts"]
 
 
 def test_the_angle_is_the_cads_own_not_a_triangles(occ, tmp_path):
@@ -65,12 +65,38 @@ def test_the_shortest_edge_comes_first_with_its_place_and_no_limit(occ, tmp_path
     occ.fuse([(3, base)], [(3, step)])
     out = told(tmp_path).summary()["finest_in_the_cad"]
     first = out["shortest_edges"][0]
-    assert first["long_mm"] == pytest.approx(0.004, rel=1e-3) and first["parts"] and len(first["at_mm"]) == 3
+    assert first["long_mm"] == pytest.approx(0.004, rel=1e-3)
+    assert all(p["parts"] and len(p["at_mm"]) == 3 for p in first["places"])
     assert out["narrowest_faces"][0]["wide_mm"] == pytest.approx(2 * 10 * 0.004 / 20.008, rel=1e-2)
     assert all(len(rows) <= FINEST for rows in out.values())
     json.dumps(out)
 
 
+def test_one_value_is_told_once_with_its_places(occ, tmp_path):
+    occ.addBox(0, 0, 0, 10, 10, 10)
+    edges = told(tmp_path).summary()["finest_in_the_cad"]["shortest_edges"]
+    assert [(e["long_mm"], len(e["places"]), e["more"]) for e in edges] == [(10.0, FINEST_PLACES, 12 - FINEST_PLACES)]
+
+
 def test_facts_with_nothing_to_say_say_nothing():
     assert finest({"edges": [], "faces": []}) == {}
     assert finest({"edges": [{"id": "E1", "length_mm": 1.0, "faces": []}], "faces": [{"id": "F1", "width_mm": None}]}) == {}
+
+
+def test_a_face_that_runs_out_between_two_edges_is_told_with_the_place(occ, tmp_path):
+    p = [occ.addPoint(*q) for q in ((0, 0, 0), (10, 0, 0), (10, 0.5, 0))]
+    loop = occ.addCurveLoop([occ.addLine(p[0], p[1]), occ.addLine(p[1], p[2]), occ.addLine(p[2], p[0])])
+    occ.extrude([(2, occ.addPlaneSurface([loop]))], 0, 0, 2)
+    tip = told(tmp_path).summary()["finest_in_the_cad"]["sharpest_face_tips"][0]
+    assert tip["deg"] == pytest.approx(2.862, abs=0.01)
+    assert tip["places"][0]["at_mm"][:2] == pytest.approx([0, 0], abs=1e-6)
+
+
+def test_a_corner_that_goes_into_a_face_is_no_tip_of_it(occ, tmp_path):
+    # a plate with a narrow cut in from one side: the cut's end is a sharp corner of the opening, not of the plate
+    p = [occ.addPoint(*q, 0) for q in ((0, 0), (10, 0), (10, 4.9), (5, 5), (10, 5.1), (10, 10), (0, 10))]
+    loop = occ.addCurveLoop([occ.addLine(a, b) for a, b in zip(p, p[1:] + p[:1], strict=True)])
+    occ.extrude([(2, occ.addPlaneSurface([loop]))], 0, 0, 1)
+    got = told(tmp_path)
+    assert min(f["sharpest_tip_deg"] for f in got.facts["faces"]) > 80
+    assert got.summary()["finest_in_the_cad"]["sharpest_corners"][0]["places"][0]["groove"] is True

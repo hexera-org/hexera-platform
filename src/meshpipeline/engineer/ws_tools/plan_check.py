@@ -41,10 +41,11 @@ def _plan(session: Any) -> str:
 
 
 def _planning(session: Any) -> bool:
-    """Before Proceed, with the part read: the time a plan is made."""
+    """Before Proceed, with the part read, its faces too: the time a plan is made."""
     t, scene = getattr(session, "t", None) or {}, getattr(session, "scene", None)
     loaded = (getattr(scene, "facts", None) or {}).get("loaded") or {}
-    return t.get("mode") == "talk" and not t.get("running") and scene is not None and loaded.get("read_as") != "facts"
+    return t.get("mode") == "talk" and not t.get("running") and scene is not None and loaded.get("read_as") != "facts" and \
+        not loaded.get("whole")
 
 
 @REG.hook("turn_facts")

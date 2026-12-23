@@ -51,7 +51,7 @@ def held_to(at: Callable[[np.ndarray], np.ndarray], P: np.ndarray, UV: np.ndarra
             new[cut] = len(P) + np.arange(len(a))
             uv = 0.5 * (UV[a] + UV[b])
             P, UV, age = np.vstack([P, at(uv)]), np.vstack([UV, uv]), np.concatenate([age, np.maximum(age[a], age[b]) + 1])
-            T, bow, mid = _cut(T, bow, mid, new[back].reshape(-1, 3))
+            T, bow, mid, _was = _cut(T, bow, mid, new[back].reshape(-1, 3))
             continue
         # every inner edge lies on the face: a triangle whose middle does not, by more than its border leaves, gets a node
         todo = np.isnan(mid)
@@ -116,8 +116,9 @@ _CUTS = {1: (((0, 3, 2), (-1, -1, 2)), ((3, 1, 2), (-1, 1, -1))),
          3: (((0, 3, 5), (-1, -1, -1)), ((3, 1, 4), (-1, -1, -1)), ((5, 4, 2), (-1, -1, -1)), ((3, 4, 5), (-1, -1, -1)))}
 
 
-def _cut(T: np.ndarray, bow: np.ndarray, mid: np.ndarray, new: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The triangles cut at the nodes on their edges, `new` (m, 3; -1: that edge is whole)."""
+def _cut(T: np.ndarray, bow: np.ndarray, mid: np.ndarray, new: np.ndarray
+         ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The triangles cut at the nodes on their edges, `new` (m, 3; -1: that edge is whole), and which of `T` each was."""
     halved = new >= 0
     much = halved.sum(axis=1)
     # (turned so that the first edge is the one halved, or the last the one that is not)
@@ -125,14 +126,37 @@ def _cut(T: np.ndarray, bow: np.ndarray, mid: np.ndarray, new: np.ndarray) -> tu
     k = (np.arange(3) + turn[:, None]) % 3
     six = np.concatenate([np.take_along_axis(T, k, 1), np.take_along_axis(new, k, 1)], axis=1)
     old = np.concatenate([np.take_along_axis(bow, k, 1), np.full((len(T), 1), np.nan)], axis=1)
-    t, b, m = [T[much == 0]], [bow[much == 0]], [mid[much == 0]]
+    t, b, m, came = [T[much == 0]], [bow[much == 0]], [mid[much == 0]], [np.flatnonzero(much == 0)]
     for n, pieces in _CUTS.items():
         rows = much == n
         for corners, edges in pieces:
             t.append(six[rows][:, corners])
             b.append(old[rows][:, edges])
             m.append(np.full(int(rows.sum()), np.nan))
-    return np.vstack(t), np.vstack(b), np.concatenate(m)
+            came.append(np.flatnonzero(rows))
+    return np.vstack(t), np.vstack(b), np.concatenate(m), np.concatenate(came)
+
+
+def evened(P: np.ndarray, T: np.ndarray, most: float
+           ) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[tuple[np.ndarray, np.ndarray]]]:
+    """(the nodes, the triangles with no side longer than `most`, the triangle of `T` each came from, and round by round the
+    sides that were halved: their two nodes in one number, sorted, and their middle's node). A side is halved for all its
+    triangles at once, so faces that met still meet."""
+    P, T, came = np.asarray(P, float), np.asarray(T, np.int64), np.arange(len(T))
+    rounds: list[tuple[np.ndarray, np.ndarray]] = []
+    while True:
+        ends, back, _count = _edges(T)
+        cut = np.linalg.norm(P[ends[:, 1]] - P[ends[:, 0]], axis=1) > most
+        if not cut.any():
+            return P, T, came, rounds
+        new = np.full(len(ends), -1, np.int64)
+        new[cut] = len(P) + np.arange(int(cut.sum()))
+        a, b = ends[cut].T
+        rounds.append(((a << 32) | b, new[cut]))                # (`_edges` sorts them, the lower node first)
+        P = np.vstack([P, 0.5 * (P[a] + P[b])])
+        none = np.zeros((len(T), 3))
+        T, _bow, _mid, rows = _cut(T, none, none[:, 0], new[back].reshape(-1, 3))
+        came = came[rows]
 
 
 def _middled(T, bow, mid, far, new):
@@ -152,7 +176,8 @@ def _off_plane(tri: np.ndarray, p: np.ndarray) -> np.ndarray:
 
 # ------------------------------------------------------------------------------------------------- a face of the CAD kernel
 #: a shape some faces of which the kernel leaves out is drawn again whole at these shares of the sag (a face asked for alone
-#: no longer meets its neighbours: a fifth of the edges of a tube with its outside asked for again had nothing beside them)
+#: no longer meets its neighbours: a fifth of the edges of a tube with its outside asked for again had nothing beside them),
+#: where a copy of the face, drawn by itself first, says that it helps: a face no share helps had an assembly drawn six times
 FINER = (0.9, 0.8, 0.65, 0.5)
 #: ...and a face left out by all of them is asked for alone, at these many times the sag
 ALONE = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 0.25)
@@ -163,13 +188,14 @@ def draw(shape: Any, sag: float, angle: float) -> None:
     outside of a tube, at a sag of 0.01029 mm and at neither 0.0100 nor 0.0110; a sound mesh was then held to a part
     without it). One it cannot draw at all is left without."""
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp
     from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
     from OCP.TopTools import TopTools_IndexedMapOfShape
+
+    from meshpipeline.cad.occ_box import incremental_mesh
 
     kept = TopTools_IndexedMapOfShape()
     TopExp.MapShapes_s(shape, TopAbs_FACE, kept)
@@ -178,31 +204,55 @@ def draw(shape: Any, sag: float, angle: float) -> None:
     def without() -> list[Any]:
         got = [(f, BRep_Tool.Triangulation_s(f, TopLoc_Location())) for f in faces]
         return [f for f, t in got if t is None or not t.NbTriangles()]
-    BRepMesh_IncrementalMesh(shape, sag, False, angle, True)
-    left, best = without(), 1.0
+    incremental_mesh(shape, sag, angle)
+    left, best, last = without(), 1.0, 1.0
     for share in FINER if left else ():
+        if not any(_lets_itself(f, sag * share, angle) for f in left):
+            continue
         BRepTools.Clean_s(shape)
-        BRepMesh_IncrementalMesh(shape, sag * share, False, angle, True)
-        now = without()
+        incremental_mesh(shape, sag * share, angle)
+        now, last = without(), share
         if len(now) < len(left):
             left, best = now, share
         if not left:
             return
-    if left and best != FINER[-1]:
+    if left and best != last:
         BRepTools.Clean_s(shape)
-        BRepMesh_IncrementalMesh(shape, sag * best, False, angle, True)
+        incremental_mesh(shape, sag * best, angle)
         left = without()
     for face in left:
         for times in ALONE:
-            BRepMesh_IncrementalMesh(face, sag * times, False, angle, False)
+            incremental_mesh(face, sag * times, angle, parallel=False)
             t = BRep_Tool.Triangulation_s(face, TopLoc_Location())
             if t is not None and t.NbTriangles():
                 break
 
 
+def _lets_itself(face: Any, sag: float, angle: float) -> bool:
+    """Whether the kernel draws a copy of this face at this sag."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS
+
+    from meshpipeline.cad.occ_box import incremental_mesh
+
+    alone = TopoDS.Face_s(BRepBuilderAPI_Copy(face, True, False).Shape())
+    incremental_mesh(alone, sag, angle, parallel=False)
+    t = BRep_Tool.Triangulation_s(alone, TopLoc_Location())
+    return t is not None and t.NbTriangles() > 0
+
+
 def of_face(face: Any, sag: float) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     """A triangulated face of the CAD kernel: its nodes where the face stands, its triangles (wound as the kernel gives
     them) and how far each may still stand off the face. None when it has no triangles."""
+    got = on_face(face, sag)
+    return None if got is None else (got[0], got[2], got[3])
+
+
+def on_face(face: Any, sag: float) -> tuple[np.ndarray, np.ndarray | None, np.ndarray, np.ndarray] | None:
+    """`of_face`, with the place of each node on the face (its two parameters; None where the kernel keeps none) after the
+    nodes."""
     from OCP.BRep import BRep_Tool
     from OCP.TopLoc import TopLoc_Location
 
@@ -210,18 +260,34 @@ def of_face(face: Any, sag: float) -> tuple[np.ndarray, np.ndarray, np.ndarray] 
     tri = BRep_Tool.Triangulation_s(face, where)
     if tri is None or not tri.NbTriangles():
         return None
-    P = np.array([tri.Node(k).Coord() for k in range(1, tri.NbNodes() + 1)], dtype=float)
-    T = np.array([tri.Triangle(k).Get() for k in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1
-    off = np.zeros(len(T))
+    P, T = _as_kept(tri)
+    off, UV = np.zeros(len(T)), None
     if tri.HasUVNodes():
         stands = TopLoc_Location()
         at = evaluator(BRep_Tool.Surface_s(face, stands))
+        UV = np.array([tri.UVNode(k).Coord() for k in range(1, tri.NbNodes() + 1)], dtype=float)
         if at is not None:
             # (the triangles stand where the face does, its surface may be moved once more: a part of an assembly)
             at = _moved(at, where.Inverted().Multiplied(stands))
-            UV = np.array([tri.UVNode(k).Coord() for k in range(1, tri.NbNodes() + 1)], dtype=float)
-            P, _uv, T, off = held_to(at, P, UV, T, sag)
-    return _moved(lambda _uv: P, where)(P), T, off
+            P, UV, T, off = held_to(at, P, UV, T, sag)
+    return _moved(lambda _uv: P, where)(P), UV, T, off
+
+
+def as_drawn(face: Any) -> tuple[np.ndarray, np.ndarray] | None:
+    """`of_face` as the kernel left it, not held to the face: for a picture."""
+    from OCP.BRep import BRep_Tool
+    from OCP.TopLoc import TopLoc_Location
+    where = TopLoc_Location()
+    tri = BRep_Tool.Triangulation_s(face, where)
+    if tri is None or not tri.NbTriangles():
+        return None
+    P, T = _as_kept(tri)
+    return _moved(lambda _uv: P, where)(P), T
+
+
+def _as_kept(tri: Any) -> tuple[np.ndarray, np.ndarray]:
+    return (np.array([tri.Node(k).Coord() for k in range(1, tri.NbNodes() + 1)], dtype=float),
+            np.array([tri.Triangle(k).Get() for k in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1)
 
 
 def _moved(at: Callable[[np.ndarray], np.ndarray], where: Any) -> Callable[[np.ndarray], np.ndarray]:

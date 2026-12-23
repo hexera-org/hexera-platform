@@ -319,27 +319,50 @@ def _scene(job: dict[str, Any]) -> None:
     import numpy as np
 
     from meshpipeline.engineer import gmsh_facts as GF
+    from meshpipeline.engineer import part_input as PI
 
     out = Path(job["out"])
     gmsh.initialize(["-noenv"])
     gmsh.option.setNumber("General.Terminal", 1)
     try:
-        loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"), keep=out)
-        facts, arrays = GF.scene_facts(gmsh, surface=bool(loaded.get("surface")))
-        # (what read the part, with its own version: the pipeline canvas's CAD in, engineer/build_trace)
-        loaded["reader"] = tool_of(gmsh, settings=False)
         part = dict(job.get("part") or {})
-        loaded.update({k: v for k, v in part.items() if k != "check_box_mm"})
-        if part.get("check_box_mm"):
-            # THE SIZES AGREE WITH THE CHECK'S (17 Dec): the part's box as read here against the box the geometry
-            # check measured; a difference is said in the facts Opus reads
-            from meshpipeline.engineer.part_input import agreement
-            got = agreement(facts.get("box_mm"), part["check_box_mm"])
-            if got is not None:
-                loaded["check"] = got
-        facts["loaded"] = loaded
-        np.savez_compressed(out / "scene.npz", **arrays)
-        write_json(out / "scene.json", facts)
+        # (what read the part, with its own version: the pipeline canvas's CAD in, engineer/build_trace)
+        reader = {"reader": tool_of(gmsh, settings=False), **{k: v for k, v in part.items() if k != "check_box_mm"}}
+        loaded: dict[str, Any] = {}
+
+        def write(folder: Path, facts: dict[str, Any], arrays: dict[str, Any], **more: Any) -> None:
+            got = None
+            if part.get("check_box_mm"):
+                # THE SIZES AGREE WITH THE CHECK'S (17 Dec): the part's box as read here against the box the geometry
+                # check measured; a difference is said in the facts Opus reads
+                from meshpipeline.engineer.part_input import agreement
+                got = agreement(facts.get("box_mm"), part["check_box_mm"])
+            folder.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(folder / "scene.npz", **arrays)
+            write_json(folder / "scene.json", {**facts, "loaded": {**loaded, **({"check": got} if got is not None else {}), **more}})
+
+        def give(facts: dict[str, Any], arrays: dict[str, Any], waiting: tuple[str, ...]) -> None:
+            # (whole or not at all: whoever waits for them looks for the folder)
+            write(out / f".{GF.BASICS}", facts, arrays, waiting=list(waiting))
+            shutil.rmtree(out / GF.BASICS, ignore_errors=True)
+            (out / f".{GF.BASICS}").rename(out / GF.BASICS)
+
+        def without_faces(facts: dict[str, Any], arrays: dict[str, Any], read: dict[str, Any]) -> None:
+            loaded.update(read, **{**reader, "reading": PI.FACES_COMING})
+            give(facts, arrays, (GF.FACES_LATER, *GF.MEASURED_LATER))
+
+        def basics(facts: dict[str, Any], arrays: dict[str, Any]) -> None:
+            give(facts, arrays, GF.MEASURED_LATER)
+            GF.say_step(out, "measuring " + " and ".join([", ".join(GF.MEASURED_LATER[:-1]), GF.MEASURED_LATER[-1]]))
+        # (`before`: what the talk's reading found, where a run reads its own copy: engines/fea_engineer)
+        read = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"), keep=out, early=without_faces,
+                       before=out.parent / "scene_before" / "scene.json")
+        loaded.clear()
+        if read.get("geometry_note"):
+            reader["reading"] = PI.ONE_FACE.format(why=read["geometry_note"])
+        loaded.update(read, **reader)
+        GF.say_step(out, "taking the sizes of its faces")
+        write(out, *GF.scene_facts(gmsh, surface=bool(loaded.get("surface")), basics=basics))
     finally:
         gmsh.finalize()
 
@@ -891,7 +914,7 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
     # read as the build read it: the faces the mesh names are the bonded, prepared part's (the tools work in metres)
     # (a triangle file has no CAD faces: its own triangles stand in for them)
     cad = _Late(lambda: FT.of_scene(Path(job["scene"]))
-                or RT.Cad(job["cad"], load=lambda: GF.load(gmsh, job["cad"], k, job.get("reading"))))
+                or RT.Cad(job["cad"], load=lambda: GF.load(gmsh, job["cad"], k, job.get("reading"), scene=job["scene"])))
     # the rework regrades at the growth Opus set (set_growth), else the sizer's default - the rate every other size
     # on this mesh grows at (clean-out fea R1, 20 Dec: it was the region tools' own 1.3 whatever Opus set)
     rate = build_growth(controls)
@@ -1534,7 +1557,7 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     from meshpipeline.engineer.gmsh_sizes import Sizer, set_background
 
     loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"),
-                     kept=Path(job["scene"]).parent)
+                     kept=Path(job["scene"]).parent, scene=scene)
     into["notes"] += load_notes(loaded)
     new = job.get("resurface")
     sizer = Sizer(gmsh, scene)
@@ -2085,7 +2108,8 @@ def _fine(job: dict[str, Any]) -> None:
     gmsh.initialize(["-noenv"])
     gmsh.option.setNumber("General.Terminal", 1)
     try:
-        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"), kept=out)
+        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"), kept=out,
+                scene=out / "scene.json")
         b = gmsh.model.getBoundingBox(-1, -1)
         gmsh.write(str(brep))                # (the shape as the mesher reads it, in mm)
     finally:

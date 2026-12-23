@@ -222,15 +222,18 @@ def test_a_face_the_kernel_leaves_out_is_drawn_with_the_whole_part_again(monkeyp
 
     def leaves_one_out(shape, sag, *rest):
         kernel(shape, sag, *rest)
-        asked.append((shape.IsSame(whole), round(sag, 6)))
-        if (shape.IsSame(whole) and (sag == 0.01 or never[0])) or (never[0] and sag < 0.03):
-            BRepTools.Clean_s(faces[0])
+        what = "whole" if shape.IsSame(whole) else "face" if any(shape.IsSame(f) for f in faces) else "copy"
+        asked.append((what, round(sag, 6)))
+        if (what == "whole" and (sag == 0.01 or never[0])) or (never[0] and sag < 0.03):
+            BRepTools.Clean_s(shape if what == "copy" else faces[0])
     monkeypatch.setattr(M, "BRepMesh_IncrementalMesh", leaves_one_out)
     TD.draw(whole, 0.01, 0.1)
-    assert all(map(drawn, faces)) and asked == [(True, 0.01), (True, 0.009)]
-    # one no whole drawing holds is asked for alone, coarser and coarser
+    # (a copy of the face says first that a finer sag helps)
+    assert all(map(drawn, faces)) and asked == [("whole", 0.01), ("copy", 0.009), ("whole", 0.009)]
+    # one no share helps is asked for alone, coarser and coarser, and the whole part is not drawn again for it
     asked.clear()
     never[0] = True
     BRepTools.Clean_s(whole)
     TD.draw(whole, 0.01, 0.1)
-    assert all(map(drawn, faces)) and [a for a in asked if not a[0]] == [(False, 0.01), (False, 0.02), (False, 0.04)]
+    assert all(map(drawn, faces)) and [a for a in asked if a[0] == "face"] == [("face", 0.01), ("face", 0.02), ("face", 0.04)]
+    assert [a for a in asked if a[0] == "whole"] == [("whole", 0.01)]

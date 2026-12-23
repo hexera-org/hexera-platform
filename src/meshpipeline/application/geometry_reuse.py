@@ -255,8 +255,8 @@ def known_fea(owner_id: str, sha256: str, key: str) -> dict | None:
 
 # ------------------------------------------------------------------------ the engineer's scene ----
 #: Bumped when what the engineer's scene of a part holds changes (engineer/gmsh_facts.scene_facts), so an older one
-#: is never reused.
-SCENE_REUSE_VERSION = 1
+#: is never reused. 2: its joined parts are numbered as a build joins them now (engineer/gmsh_prep.NUMBERS).
+SCENE_REUSE_VERSION = 2
 
 
 def scene_key(scale_to_m) -> str:

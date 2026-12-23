@@ -2,8 +2,9 @@
 #   order"): every message on Opus's part is queued at once and answered in its own turn, in order, none dropped;
 #   nothing is held and no "Finishing my answer" line exists; the worker's first act is the thinking push; a failed
 #   model call is asked once more (retrying), then one plain line; Stop keeps what was written; the part's reading
-#   end starts a turn only when the last answered turn began while the part was unread - exactly one, once - and the
-#   server never sends a message nobody typed otherwise.
+#   basics start a turn only when the last answered turn began before them - exactly one, once; what is measured after
+#   them is held against the card that waits, quietly, and never holds its Proceed - and the server never sends a
+#   message nobody typed otherwise.
 # Boundaries: the real engineer_chat queue, slots, worker step (run_talk), collect and wake_reading; the model turn
 #   (_talk), the record, the database and the object store are stood in for (in memory). No network, no model.
 from __future__ import annotations
@@ -78,10 +79,11 @@ class World:
         self.session = kept_part.opus_session(sid=SID)
         assert EC.owns(self.session) and EC.early_route(self.session) == EC.EARLY_UNSAID
         monkeypatch.setattr(EC, "_load_row", lambda sid: (self.session, False))
-        #: the part's reading: "running" while it is read, then "done" (or "failed")
-        self.reading = "running"
-        monkeypatch.setattr(CP, "_reading_marker", lambda sid: {"state": {"running": "reading"}.get(self.reading,
-                                                                                                    self.reading)})
+        #: the part's reading: "running" while it is read, "basics" once those are, then "done" (or "failed")
+        self.reading, self.basics = "running", False
+        monkeypatch.setattr(CP, "_reading_marker", lambda sid: {
+            "state": {"running": "reading", "basics": "reading"}.get(self.reading, self.reading), "since": 1.0,
+            **({"basics": True} if self.basics or self.reading == "basics" else {})})
         self.card_pushes: list[str] = []
         monkeypatch.setattr(CR, "push_changed", lambda sid: self.card_pushes.append(sid))
         self.pushed: list[dict] = []
@@ -93,7 +95,7 @@ class World:
 
         async def talk(here, **k):
             # (the push the worker made before the turn, then the turn: it reads the part as it stands now)
-            k["seen"]["unread"] = self.reading == "running"
+            k["seen"].update(unread=self.reading == "running", waiting=self.reading == "basics")
             self.ran.append(k["text"])
             got = self.answers.get(k["text"])
             if callable(got):
@@ -346,9 +348,112 @@ def test_a_failed_reading_is_told_in_the_one_continuation(world):
     assert world.unasked()[0]["text"] == world.EC.PART_NOT_READ_TEXT
 
 
+def _card_in_front(world, monkeypatch, state="waiting"):
+    from meshpipeline.application import card_rule as CR
+    monkeypatch.setattr(CR, "front", lambda sid: {"id": "c1", "kind": "plan", "state": state, "revision": 1, "at": 1.0})
+
+
+def _wake_key(world) -> str | None:
+    return json.loads(world.store.objects[next(k for k in world.store.objects if k.endswith("wake.json"))])["key"]
+
+
+def _on_the_basics(world, monkeypatch) -> str:
+    """A purpose said before anything was read, then the basics: Opus's plan is up. The key of that turn."""
+    world.say("FEA, static stress")
+    world.work()
+    world.reading, world.basics = "basics", True
+    assert world.EC.wake_reading(SID, "basics") is True
+    assert world.EC.wake_reading(SID, "basics") is False                             # once
+    (plan,) = world.unasked()
+    assert plan["text"] == world.EC.PART_READ_TEXT and _wake_key(world) == plan["key"]    # (the page follows it)
+    world.work()
+    _card_in_front(world, monkeypatch)
+    return plan["key"]
+
+
+def test_the_basics_bring_the_plan_and_the_rest_is_held_against_its_card_quietly(world, monkeypatch):
+    from meshpipeline.application import card_press as CP
+    plan = _on_the_basics(world, monkeypatch)
+    world.reading = "done"
+    world.answers[world.EC.FACTS_TEXT] = lambda k: k["seen"].update(nothing_to_say=True) or ("", "", None, True)
+    before = len(world.pushed)
+    assert world.EC.wake_reading(SID, "done") is True
+    (facts,) = world.unasked()
+    assert facts["text"] == world.EC.FACTS_TEXT and world.CX.unasked(SID, facts["key"])["kind"] == world.EC.FACTS_KIND
+    # the card stays open to its Proceed meanwhile, and the page is not told of a turn that may say nothing
+    assert not world.EC.checking(SID) and CP._unread(SID, {"at": 1.0}) == "" and _wake_key(world) == plan
+    world.work()
+    assert world.ran[-1] == world.EC.FACTS_TEXT and world.pushed[before:] == [] and world.CX.unasked_done(SID) == [
+        r for r in world.CX.unasked_done(SID) if r["key"] == plan]
+    assert world.EC.wake_reading(SID, "done") is False and world.queue == []
+
+
+def test_what_no_longer_holds_is_said(world, monkeypatch):
+    _on_the_basics(world, monkeypatch)
+    world.reading = "done"
+    says = "The wall is 0.4 mm there, so I set 0.2 mm elements on it."
+    world.answers[world.EC.FACTS_TEXT] = says
+    world.EC.wake_reading(SID, "done")
+    (facts,) = world.unasked()
+    world.work()
+    assert {"key": facts["key"], "status": "done"}.items() <= world.pushed[-1].items()
+    assert says in [r["reply"] for r in world.CX.unasked_done(SID)]
+
+
+def test_a_card_that_was_started_or_never_came_gets_no_such_turn(world, monkeypatch):
+    _on_the_basics(world, monkeypatch)
+    world.reading = "done"
+    for state in ("starting", "approved", "withdrawn"):
+        _card_in_front(world, monkeypatch, state)
+        assert world.EC.wake_reading(SID, "done") is False and world.queue == [], state
+    from meshpipeline.application import card_rule as CR
+    monkeypatch.setattr(CR, "front", lambda sid: None)
+    assert world.EC.wake_reading(SID, "done") is False and world.queue == []
+
+
+def test_proceed_pressed_while_opus_holds_it_against_the_facts_leaves_nothing_said(world, monkeypatch):
+    """The run has the card as it was pressed and the facts themselves: a change that was not carried out is not told."""
+    plan = _on_the_basics(world, monkeypatch)
+    world.reading = "done"
+    world.answers[world.EC.FACTS_TEXT] = lambda k: k["seen"].update(run_began=True) or ("I set 0.2 mm.", "", None, True)
+    world.EC.wake_reading(SID, "done")
+    world.work()
+    assert [r["key"] for r in world.CX.unasked_done(SID)] == [plan]
+
+
+def test_the_rest_measured_during_a_turn_is_held_against_the_card_at_its_end(world, monkeypatch):
+    _on_the_basics(world, monkeypatch)
+
+    def ends_during(k):
+        world.reading = "done"
+        assert world.EC.wake_reading(SID, "done") is False
+        return "2 mm it is.", "", None, True
+    world.answers["make it 2 mm"] = ends_during
+    world.say("make it 2 mm")
+    world.work(1)
+    assert [q["text"] for q in world.unasked()] == [world.EC.FACTS_TEXT]
+
+
+def test_a_card_is_held_against_the_facts_after_a_reply_the_user_stopped_too(world, monkeypatch):
+    _on_the_basics(world, monkeypatch)
+    world.answers["hm"] = lambda k: k["seen"].update(stopped_by="stop") or ("I w", "", None, True)
+    world.say("hm")
+    world.work()
+    world.reading = "done"
+    assert world.EC.wake_reading(SID, "done") is True and world.unasked()[0]["text"] == world.EC.FACTS_TEXT
+
+
+def test_a_reading_that_fails_after_its_basics_is_a_part_that_is_read(world):
+    world.say("FEA please")
+    world.work()
+    world.reading, world.basics = "failed", True
+    assert world.EC.wake_reading(SID, "failed") is True
+    assert world.unasked()[0]["text"] == world.EC.PART_READ_TEXT
+
+
 def test_the_continuation_words_never_speak_of_messages_the_user_cannot_see(world):
     from meshpipeline.application import engineer_chat as EC
-    for text in (EC.PART_READ_TEXT, EC.PART_NOT_READ_TEXT):
+    for text in (EC.PART_READ_TEXT, EC.PART_NOT_READ_TEXT, EC.FACTS_TEXT):
         assert "never mention this note" in text.lower() and "I'll read this" not in text
     assert "answers anything the user said meanwhile" in EC.PART_READ_TEXT and "ONE message" in EC.PART_READ_TEXT
 

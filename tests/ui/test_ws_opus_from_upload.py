@@ -33,7 +33,8 @@ SETUP = """(async () => {
     if (s.includes('/api/v1/ws/chat-ticket')) return json({detail: 'none here'}, 404);
     if (s.endsWith('/api/v1/chat/card/' + S)) {
       N.cards += 1;
-      return json({card: null, part_reading: N.readDone
+      return json({card: null, part_reading: N.basics && !N.readDone
+        ? {state: 'running', why: '', seconds: 9, basics: true, waiting: ['wall thickness'], reply_key: CFG.wakeKey} : N.readDone
         ? {state: 'done', why: '', seconds: 41, reply_key: CFG.wakeKey}
         : {state: 'running', why: '', seconds: 3}});
     }
@@ -108,6 +109,37 @@ def test_the_reading_ending_wakes_opus_and_that_turn_is_drawn_once(chat):  # noq
     said = _said(chat)[before:]
     assert said.count(WOKE) == 1 and len(said) == 1, said
     assert_clean(chat, "the reading's end wakes Opus")
+
+
+def test_the_basics_wake_opus_and_the_end_of_the_reading_draws_nothing_twice(chat):  # noqa: F811  (the imported fixture)
+    _open(chat, "k-wake")
+    before = len(_said(chat))
+    line = "(document.querySelector('#box-reading .br-words') || {textContent: ''}).textContent"
+    chat.wait_for(f"{line}.startsWith('Reading your part')", timeout=10, what="the reading's line")
+    chat.evaluate("window.__N.basics = true")
+    chat.wait_for("window.__N.asks['k-wake'] >= 1", timeout=10, what="the turn the basics woke")
+    # with no card to say it on, the line says what is still measured, once
+    assert chat.evaluate(line) == "Still measuring wall thickness · 9 s"
+    # (the part's own panel no longer says the check's step beside it)
+    assert chat.evaluate("""(() => { const e = document.createElement('div'); e.className = 'fea-reading'; e.textContent = 'x';
+      document.body.appendChild(e); const shown = e.checkVisibility(); e.remove(); return shown; })()""") is False
+    chat.evaluate("window.__N.ready['k-wake'] = true")
+    chat.wait_for("[...document.querySelectorAll('#cc .im.assistant .txt')].some(e => e.innerText.includes('Your part is read'))",
+                  timeout=10, what="the wake reply's words")
+    chat.evaluate("window.__N.readDone = true")
+    chat.wait_for("!document.querySelector('#box-reading')", timeout=15, what="the line to go with the reading")
+    chat.settle(1.0)
+    said = _said(chat)[before:]
+    assert said.count(WOKE) == 1 and len(said) == 1, said
+    assert_clean(chat, "the basics wake Opus")
+
+
+def test_a_page_opened_while_the_rest_is_measured_leaves_that_turn_to_the_history(chat):  # noqa: F811
+    cfg = {"wakeKey": "k-wake", "replies": {"k-wake": WOKE}}
+    assert chat.evaluate(SETUP.replace("__CFG__", json.dumps(cfg)).replace("readDone: false", "readDone: false, basics: true")) is True
+    chat.wait_for("window.__N.cards >= 2", timeout=15, what="the card read again")
+    chat.settle(1.0)
+    assert chat.evaluate("window.__N.asks['k-wake'] || 0") == 0
 
 
 def test_a_reading_met_already_ended_draws_nothing_of_its_own(chat):  # noqa: F811  (the imported fixture)

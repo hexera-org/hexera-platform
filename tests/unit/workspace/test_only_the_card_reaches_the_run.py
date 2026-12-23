@@ -146,6 +146,7 @@ MAY_READ = {
         "flow_through": "a session with no record", "flow_of": "a session with no record",
         "_named_of": "a session with no record", "route_read": "a session with no record",
         "early_route": "a session with no record", "_plan_card": "the engineer's own job, not the row's",
+        "_facts_on_card": "the engineer's own job, not the row's",
         "_talk": "the engineer's own job, not the row's"},
 }
 

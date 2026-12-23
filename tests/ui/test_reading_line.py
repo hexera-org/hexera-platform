@@ -119,9 +119,16 @@ def test_stop_quits_the_reading_and_an_upload_on_its_way(live):
       await wait(() => land);
       out.up = line(); await press(); out.after = line();
       refuse = false; land(); await wait(() => out.stops.length); out.late = [...out.stops]; out.sid = st.get.sessionId();
-      // being read, and the check says nothing: the line and its Stop stand; a refused stop is said, and can be pressed again
+      // being read, and the check says nothing: the line and its Stop stand
       st.set.sessionId('stuck'); R.showPart({state: 'running', seconds: 700});
-      out.reading = line(); refuse = true; await press(); out.refused = line();
+      out.reading = line();
+      // what is being done is said with it: the check's own step while it has one, else the reading's
+      R.showPart({state: 'running', seconds: 700, step: 'joining the parts'}); out.step = line();
+      R.showReading({live: true, state: 'running', current: '', elapsed_s: 9}, 'stuck'); out.both = line();
+      R.showReading({live: true, state: 'running', current: 'Measuring the shape…', elapsed_s: 9}, 'stuck'); out.check = line();
+      R.showReading(null, 'stuck');
+      // a refused stop is said, and can be pressed again
+      refuse = true; await press(); out.refused = line();
       R.showPart(null); out.gone = line(); st.set.sessionId('other');
       return out;
     })()""", timeout=60)
@@ -129,3 +136,6 @@ def test_stop_quits_the_reading_and_an_upload_on_its_way(live):
     assert got["late"] == ["late"] and got["sid"] is None, got
     assert got["reading"] == "Reading your part · 11 min" and got["stops"][-1] == "stuck", got
     assert got["refused"] == "Please press Stop again." and got["gone"] is None, got
+    assert got["step"] == "Reading your part · joining the parts · 11 min", got
+    assert got["both"] == "Reading your part · joining the parts · 9 s", got
+    assert got["check"] == "Reading your part · measuring the shape · 9 s", got

@@ -22,8 +22,13 @@ A skin B lies on a face A when (all on the exact CAD):
 """
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass, field
+
+import numpy as np
+
+from meshpipeline.cad.occ_box import UNBOUNDED, loose_box
 
 #: points of B tested on A (a grid over B's parameter box, kept where they fall inside B)
 SAMPLES = 5
@@ -33,9 +38,6 @@ ON_SHARE = 1e-6
 OPPOSITE_COS = -0.999
 #: the opened solid keeps the original's volume to this share (a skin has none)
 VOLUME_SHARE = 1e-4
-#: a solid of more faces is not searched (the pairs grow as its square; its box test keeps most cheap)
-MAX_FACES = 4000
-
 
 @dataclass
 class Skin:
@@ -87,8 +89,8 @@ def _normal(face, u: float, v: float):
     return (s * n.X(), s * n.Y(), s * n.Z())
 
 
-def _samples(face) -> list[tuple[float, float]]:
-    """(u, v) points spread over the face, inside its own boundary."""
+def _samples(face, most: int = SAMPLES * SAMPLES) -> list[tuple[float, float]]:
+    """(u, v) points spread over the face, inside its own boundary: all of them, or the first `most`."""
     from OCP.BRepClass import BRepClass_FaceClassifier
     from OCP.BRepTools import BRepTools
     from OCP.gp import gp_Pnt2d
@@ -102,6 +104,8 @@ def _samples(face) -> list[tuple[float, float]]:
             v = v0 + (v1 - v0) * (j + 0.5) / SAMPLES
             if BRepClass_FaceClassifier(face, gp_Pnt2d(u, v), 1e-9).State() == TopAbs_IN:
                 out.append((u, v))
+                if len(out) >= most:
+                    return out
     return out
 
 
@@ -125,60 +129,77 @@ def find(solid) -> list[Skin]:
 
 
 def _find(solid) -> list[Skin]:
-    from OCP.Bnd import Bnd_Box
     from OCP.BRep import BRep_Tool
-    from OCP.BRepBndLib import BRepBndLib
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.ShapeAnalysis import ShapeAnalysis_Surface
 
     faces = _faces(solid)
-    if len(faces) > MAX_FACES:
-        return []
-    boxes = []
-    for f in faces:
-        b = Bnd_Box()
-        BRepBndLib.AddOptimal_s(f, b, False, False)
-        boxes.append(b)
-    whole = Bnd_Box()
-    BRepBndLib.AddOptimal_s(solid, whole, False, False)
-    x0, y0, z0, x1, y1, z1 = whole.Get()
-    diag = math.dist((x0, y0, z0), (x1, y1, z1)) or 1.0
-    areas = [_props(f, False)[0] for f in faces]
+    area = functools.cache(lambda k: _props(faces[k], False)[0])
+    exact = functools.cache(lambda: _diag(solid))
+    loose = _across(np.array([loose_box(solid)]))
+
+    def lies(fb, pts: list[tuple[float, float]], fa, diag: float) -> bool:
+        tol = max(ON_SHARE * diag, 2.0 * max(BRep_Tool.Tolerance_s(fa), BRep_Tool.Tolerance_s(fb)))
+        sb = BRep_Tool.Surface_s(fb)
+        sa = ShapeAnalysis_Surface(BRep_Tool.Surface_s(fa))
+        for u, v in pts:
+            p = sb.Value(u, v)
+            uv = sa.ValueOfUV(p, tol)
+            if sa.Gap() > tol:
+                return False
+            # inside A's own boundary: the exact distance to the bounded face (a periodic surface's
+            # parameters need not fall in the face's own range, so its 2D classifier would say OUT)
+            d = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(p).Vertex(), fa)
+            if not d.IsDone() or d.Value() > tol:
+                return False
+            na, nb = _normal(fa, uv.X(), uv.Y()), _normal(fb, u, v)
+            if na is None or nb is None or sum(x * y for x, y in zip(na, nb, strict=True)) > OPPOSITE_COS:
+                return False
+        return bool(pts)
     out: list[Skin] = []
-    for ib, fb in enumerate(faces):
-        pts = None
-        for ia, fa in enumerate(faces):
-            if ia == ib or areas[ia] < areas[ib] or boxes[ia].IsOut(boxes[ib]) or _shares_edge(fa, fb):
+    for ib, near in _over(faces):
+        fb = faces[ib]
+        first, pts = _samples(fb, 1), None
+        for ia in near:
+            fa = faces[ia]
+            # (the cheap looks first: one point, and the part's size as its loose box has it, which is never too small)
+            if _shares_edge(fa, fb) or not lies(fb, first, fa, loose) or area(ia) < area(ib):
                 continue
-            tol = max(ON_SHARE * diag, 2.0 * max(BRep_Tool.Tolerance_s(fa), BRep_Tool.Tolerance_s(fb)))
-            if pts is None:
-                pts = _samples(fb)
-                if not pts:
-                    break
-            sb = BRep_Tool.Surface_s(fb)
-            sa = ShapeAnalysis_Surface(BRep_Tool.Surface_s(fa))
-            ok = True
-            for u, v in pts:
-                p = sb.Value(u, v)
-                uv = sa.ValueOfUV(p, tol)
-                if sa.Gap() > tol:
-                    ok = False
-                    break
-                # inside A's own boundary: the exact distance to the bounded face (a periodic surface's
-                # parameters need not fall in the face's own range, so its 2D classifier would say OUT)
-                d = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(p).Vertex(), fa)
-                if not d.IsDone() or d.Value() > tol:
-                    ok = False
-                    break
-                na, nb = _normal(fa, uv.X(), uv.Y()), _normal(fb, u, v)
-                if na is None or nb is None or sum(x * y for x, y in zip(na, nb, strict=True)) > OPPOSITE_COS:
-                    ok = False
-                    break
-            if ok:
+            pts = _samples(fb) if pts is None else pts
+            if lies(fb, pts, fa, exact()):
                 out.append(Skin(skin=ib + 1, on=ia + 1))
                 break
     return out
+
+
+def _across(boxes: np.ndarray) -> float:
+    """The diagonal of the boxes (k, 6) together, those of unbounded faces left out."""
+    boxes = boxes[(np.abs(boxes) < UNBOUNDED).all(axis=1)]
+    return float(np.linalg.norm(boxes[:, 3:].max(axis=0) - boxes[:, :3].min(axis=0))) if len(boxes) else 1.0
+
+
+def _over(faces: list) -> list[tuple[int, list[int]]]:
+    """For each face the others it could lie on: those in whose loose box its first sample point is. The loose box holds its
+    face for certain and costs next to nothing; the exact one of every face was 18 of the 34 s a wheel took to open."""
+    from OCP.BRep import BRep_Tool
+
+    boxes = np.array([loose_box(f) for f in faces]).reshape(-1, 6)
+    at = np.full((len(faces), 3), np.nan)
+    for k, f in enumerate(faces):
+        for u, v in _samples(f, 1):
+            p = BRep_Tool.Surface_s(f).Value(u, v)
+            at[k] = p.X(), p.Y(), p.Z()
+    room = ON_SHARE * _across(boxes) + 2.0 * max(BRep_Tool.Tolerance_s(f) for f in faces)
+    order = np.argsort(at[:, 0], kind="stable")                # (a face with no point inside it comes last, and is on none)
+    along = at[order, 0]
+    over: dict[int, list[int]] = {}
+    for ia, box in enumerate(boxes):
+        mine = order[slice(*np.searchsorted(along, [box[0] - room, box[3] + room]))]
+        for ib in mine[((at[mine, 1:] >= box[1:3] - room) & (at[mine, 1:] <= box[4:] + room)).all(axis=1)]:
+            if ib != ia:
+                over.setdefault(int(ib), []).append(ia)
+    return sorted(over.items())
 
 
 def open_skins(solid, skins: list[Skin] | None = None) -> Opened:

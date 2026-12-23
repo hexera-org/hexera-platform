@@ -846,7 +846,7 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .fea-form{display:flex;flex-direction:column;gap:10px;flex:1 0 auto}
 /* the reading status (chat flow, 20 Dec): what the check is doing on the part now, on the panel - never in the chat */
 .fea-reading{display:flex;align-items:center;gap:8px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.4}
-.fea-reading[hidden]{display:none}
+.fea-reading[hidden],[data-basics-read] .fea-reading{display:none}
 .fea-form .rc-row{align-items:center;min-height:30px}
 .fea-facts{display:flex;flex-direction:column}
 .gc-stage .fea-facts .rc-k{width:96px}

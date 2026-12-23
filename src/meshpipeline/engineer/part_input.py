@@ -8,7 +8,7 @@ import json
 import logging
 import math
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -34,6 +34,12 @@ READINGS = {
     FACTS: ("This file's geometry could not be opened, so these sizes come from the geometry check's measurements; "
             "single faces or edges of it cannot be looked at."),
 }
+#: a triangle surface no face was found on (gmsh_facts.load_surface), and one whose faces are still being found
+ONE_FACE = ("This part came as triangles (a mesh file), and its faces could NOT be found ({why}). F1 is the whole surface, one face "
+            "by name only: its flats, holes and fillets are there, but none of them can be named, picked or measured by itself. "
+            "Say so in one plain sentence. Its size, area and volume are measured on the triangles, and a size can still be set "
+            "for the whole part or inside a region of it.")
+FACES_COMING = "This part came as triangles (a mesh file). The faces of its surface are still being found."
 #: A PART STILL BEING READ (18 Dec, Areen: "until its read, the agent answers whatever it can"): the reading line of a
 #: scene made of the facts there are so far (facts_scene), and what Opus is told of it at each turn
 #: (engineer/session._reading_said): while it runs, once it could not be read, and when it has landed since they spoke
@@ -57,6 +63,27 @@ READING_SAID = {
                 "with no message from them, and post it in one message - so never ask them to send anything, wait, "
                 "or press anything to get it. Never say \"I'll read this\", never speak of messages, notes or "
                 "instructions they cannot see, and never mention the reading's internals (basis, markers, workers)."),
+    "basics": ("\nTHE PART'S BASICS ARE READ, straight from the file: its size, bodies, faces, areas, volumes, radii and what "
+               "touches what. The part: {known}.\nNOT MEASURED YET, still going on in the background: {waiting}. Those facts are "
+               "none now, which says nothing about the part: never read one as \"there is none\", never guess one, and say so "
+               "in a few words where the plan would rest on it. A part's own `wall_mm` and `times_wider` (from its volume "
+               "and area) already tell a thin one from a solid one. Make the plan now, with its card, from what is known: "
+               "they can press Proceed on it, and nothing waits for the rest. What is measured later is given to you by "
+               "itself, and to whoever builds the mesh."),
+    "basics_size": ("\nTHE PART'S BASICS ARE READ from its triangles: its size, its area, its volume when it closes. The part: "
+                    "{known}.\nNOT KNOWN YET, still going on in the background: {waiting}. No face can be named yet: never say that "
+                    "it has none, never guess one. Make the plan now, with its card, from what is known: they can press Proceed on "
+                    "it, and nothing waits for the rest. What of their wish rests on a face is no part of it yet: say in a few "
+                    "words that it is added as soon as the faces are found. What is found later is given to you by itself, and "
+                    "to whoever builds the mesh."),
+    "basics_only": ("\nTHE PART'S BASICS ARE READ, straight from the file, and that is all there is of it: {waiting} could not be "
+                    "measured. Those facts are none, which says nothing about the part: never read one as \"there is none\" and "
+                    "never guess one. Tell them once, in one plain sentence, what is not known; the plan and its card go on "
+                    "without it. The part: {known}."),
+    "measured": ("\nTHE REST OF THE PART HAS BEEN MEASURED since you last spoke ({waiting}): the part is given whole now, and this "
+                 "replaces what you were told of it. The part: {known}.\nThe plan you gave stands: give no new one for this "
+                 "alone. Say something only where a measured fact makes a point of it impossible or false. If they asked "
+                 "for something that had to wait for one of these facts, add it to the plan now, with its card."),
     "failed": ("\nTHE PART COULD NOT BE READ ({why}). Say so once, in plain words with no error text, and go on from "
                "what is known: {known}."),
     "landed": ("\nTHE PART HAS BEEN READ since you last spoke; this replaces what you were told of it. The part: "
@@ -65,6 +92,12 @@ READING_SAID = {
                "Do not repeat what they were already told, do not say you were reading or have now read it at "
                "length (at most a few words, \"Your part's read.\"), and never speak of messages they cannot see."),
 }
+
+
+def listed(words: Iterable[str]) -> str:
+    """"a", "a and b", "a, b and c"."""
+    *first, last = list(words) or [""]
+    return f"{', '.join(first)} and {last}" if first else last
 
 
 def eta_said(eta: Mapping | None) -> str:
@@ -230,9 +263,24 @@ def faces_to_solid(ws: Path) -> dict[str, Any]:
     return {}
 
 
-def sewn(part: PartInput, work: Path) -> PartInput:
+def opened(path: Path, work: Path) -> tuple[Path, Any]:
+    """(the file to read from here on, its shape) of a CAD file: a STEP opened once and kept beside a link to it in `work`, for
+    every program that opens the part after this one (cad/opened_shape). Another file as it is, and none."""
+    from meshpipeline.cad import opened_shape
+    if Path(path).suffix.lower() not in opened_shape.STEP_SUFFIXES:
+        return Path(path), None
+    try:
+        shape, names = opened_shape.open_step(Path(path))
+        return opened_shape.linked(Path(path), opened_shape.keep(Path(path), work, shape, names)), shape
+    except Exception:      # noqa: BLE001 - every program opens the file itself, as before
+        logger.warning("engineer part: the opened shape was not kept", exc_info=True)
+        return Path(path), None
+
+
+def sewn(part: PartInput, work: Path, shape: Any = None) -> PartInput:
     """A CAD part of loose faces read as the solid its faces close (faces_to_solid), in the same millimetres (the
-    product's CAD reader is the one gmsh's IGES import and the check use); a part with solids comes back as it is."""
+    product's CAD reader is the one gmsh's IGES import and the check use); a part with solids comes back as it is.
+    `shape`: the file's, when it was opened already."""
     from OCP.BRepTools import BRepTools
     from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID
     from OCP.TopExp import TopExp_Explorer
@@ -240,7 +288,7 @@ def sewn(part: PartInput, work: Path) -> PartInput:
     from meshpipeline.cad.scout import read_cad
 
     try:
-        shape = read_cad(Path(part.path))
+        shape = read_cad(Path(part.path)) if shape is None else shape
         if TopExp_Explorer(shape, TopAbs_SOLID).More() or not TopExp_Explorer(shape, TopAbs_FACE).More():
             return part
         ws = Path(work) / "solid"
@@ -271,9 +319,10 @@ def from_upload(upload: str | Path, work: Path, facts: Mapping | None = None) ->
     unit = unit_reading(facts)
     scale = _scale(facts)
     if canonical.kind is GeometryKind.cad:
-        return sewn(PartInput(str(canonical.path), CAD, cad_unit_to_mm(canonical.path, facts),
+        path, shape = opened(canonical.path, work)
+        return sewn(PartInput(str(path), CAD, cad_unit_to_mm(canonical.path, facts),
                               canonical.source_format, box, list(canonical.notes), unit=unit, scale_to_m=scale),
-                    work)
+                    work, shape)
     return PartInput(str(surface_stl(canonical, work)), SURFACE, surface_unit_to_mm(facts),
                      canonical.source_format, box, list(canonical.notes), unit=unit, scale_to_m=scale)
 
@@ -521,6 +570,9 @@ def ensure_scene(here: Path, upload: str | Path | None, facts: Mapping | None,
             return _scene(here, make_route, part), part
         except Exception as exc:      # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the next best reading
             why.append(f"{part.read_as if part else 'canonical'}: {type(exc).__name__}: {str(exc)[-300:]}")
+            if part is not None and _basics_kept(here / "scene"):
+                logger.warning("engineer part: the part's basics were read and the rest was not measured (%s)", why[-1])
+                return make_route(part), part
             logger.warning("engineer part: the part was not read as %s (%s) - trying the next reading",
                            part.read_as if part else "its canonical form", why[-1])
     if part is not None and part.read_as == CAD:
@@ -557,6 +609,17 @@ def _scene(here: Path, make_route: Callable[[PartInput], Any], part: PartInput) 
     route = make_route(part)
     route.scene(here)
     return route
+
+
+def _basics_kept(sdir: Path) -> bool:
+    """A READING THAT ENDED AFTER ITS BASICS KEEPS THEM: they are the exact CAD's, and the numbers of the plan made on them;
+    another way of reading would give the part other faces. They become the scene, with what was not measured said in it."""
+    from meshpipeline.engineer.gmsh_facts import BASICS
+    if not (sdir / BASICS / "scene.json").exists():
+        return False
+    for f in (sdir / BASICS).iterdir():
+        f.replace(sdir / f.name)
+    return True
 
 
 def _loaded_part(scene: Path) -> PartInput:

@@ -7,11 +7,14 @@
 # Collaborates with: engineer/gmsh_facts.py (load), engineer/routes/gmsh_fea.py (the build says what was done).
 from __future__ import annotations
 
+import functools
 import json
 import logging
+import math
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -34,6 +37,11 @@ RESOLUTION = float(np.finfo(np.float32).eps)
 FIX_VOLUME_SHARE = 5e-3
 #: a fragment is right when every body's pieces add up to the body within this share of its volume
 CONSERVE_SHARE = 1e-3
+#: HOW A JOIN NUMBERS THE FACES, EDGES AND POINTS IT MAKES: 2, from the first free number on; 1 (until 23 Dec), after the ones
+#: that keep their old number because another body took them over as they were, found by a search in step with the square of
+#: the part's size. The scene says which (`loaded`: "numbers"), and a build joins as the scene it was planned on did, so a
+#: part planned on before keeps every F and E number. A scene that says nothing is of the first kind
+NUMBERS = 2
 #: looks at which bodies cannot be joined, each without the bodies the last one got wrong; what still goes wrong after them
 #: is told of every body
 BOND_ROUNDS = 3
@@ -53,6 +61,15 @@ def _size(shape) -> float:
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box, False)
     return 0.0 if box.IsVoid() else float(np.sqrt(box.SquareExtent()))
+
+
+def _box(shape) -> tuple[float, ...]:
+    """A box that holds `shape`, its low and its high corner: never too small."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box, False)
+    return (*box.CornerMin().Coord(), *box.CornerMax().Coord())
 
 
 def _degenerate(solid, size: float | None = None) -> tuple[int, float, float]:
@@ -411,9 +428,25 @@ def _rewrite(gmsh, vols: list[tuple[int, int]], open_skins: bool = True) -> dict
 
 # -------------------------------------------------------------------------------------------------------- bonding ---
 
-def _conserved(before: float, pieces: list[tuple[int, int]], gmsh) -> bool:
-    after = sum(float(gmsh.model.occ.getMass(d, t)) for d, t in pieces if d == 3)
+def _conserved(before: float, pieces: list[tuple[int, int]], volume: Callable[[int], float]) -> bool:
+    after = sum(volume(t) for d, t in pieces if d == 3)
     return abs(after - before) <= CONSERVE_SHARE * abs(before) + 1e-9
+
+
+def _turned(before: float, pieces: list[tuple[int, int]], volume: Callable[[int], float], area: Callable[[int], float]) -> list[int]:
+    """The pieces of a body that are inside out against the body as drawn. OpenCascade can give a hollow back as a body of its own,
+    inside out: it counts against the rest, and hides that the body now fills the hollow and what stands in it. (One thinner than
+    the kernel tells two points apart holds nothing, and its sign is rounding.)"""
+    return [t for d, t in pieces if d == 3 and volume(t) * before < 0 and abs(volume(t)) > SAME_POINT * area(t)]
+
+
+def _area(gmsh, body: int) -> float:
+    return sum(float(gmsh.model.occ.getMass(2, f)) for _e, f in gmsh.model.getBoundary([(3, body)], combined=False, oriented=False))
+
+
+def _volumes_once(gmsh) -> Callable[[int], float]:
+    """The kernel's own number for a solid of the model as it is now, each measured once."""
+    return functools.cache(lambda t: float(gmsh.model.occ.getMass(3, t)))
 
 
 #: a piece is broken when its triangles hold a volume off the kernel's own number by more than this share of the piece
@@ -422,84 +455,206 @@ def _conserved(before: float, pieces: list[tuple[int, int]], gmsh) -> bool:
 PIECE_OFF, PIECE_OFF_BODY = 0.03, 1e-3
 
 
-def _broken_pieces(gmsh) -> set[int]:
+def _broken_pieces(gmsh, volume: Callable[[int], float], only: set[int] | None = None) -> set[int]:
     """The volumes whose faces do not hold them, by the kernel's own triangles (mesh hunt, 22 Dec: two pipe bends and a
     channel's leg, every part sound as drawn; the fragment left faces that cannot be triangulated or run across the
     part - up to 22 times its volume - while the kernel's volume and validity check said all was well. No surface mesher
-    gets through such a face). Never raises: what cannot be measured is not judged."""
+    gets through such a face). `only`: these bodies, as they are drawn; None: every piece of a model just joined, where the
+    join can have changed it. Never raises: what cannot be measured is not judged."""
     try:
-        solids = _solids_in_triangles(gmsh)
+        held = _volumes_in_triangles(gmsh, volume, only)
     except Exception as exc:  # noqa: BLE001 - not measured, so not judged
         logger.warning("bond: the pieces could not be measured (%s)", exc)
         return set()
-    broken = set()
-    for _d, v in gmsh.model.getEntities(3):
-        mass, mid = float(gmsh.model.occ.getMass(3, v)), np.array(gmsh.model.occ.getCenterOfMass(3, v))
-        near = min(solids, key=lambda s: float(np.linalg.norm(s[1] - mid)) + abs(abs(s[0]) - abs(mass)) ** (1 / 3),
-                   default=None)
-        if near is None or abs(abs(near[0]) - abs(mass)) > 1e-3 * abs(mass):
-            continue
-        # (a face with no triangles is no fault of its own: where the rest still holds the volume, only the kernel's
-        # triangulator missed it, and gmsh may well mesh it - a turbine's part left unjoined for one such face, 22 Dec)
-        if abs(abs(near[2]) - abs(mass)) > PIECE_OFF * abs(mass) + near[3]:
-            broken.add(int(v))
-    return broken
+    # (a face with no triangles is no fault of its own: where the rest still holds the volume, only the kernel's
+    # triangulator missed it, and gmsh may well mesh it - a turbine's part left unjoined for one such face, 22 Dec)
+    return {v for v, (got, off) in held.items() if abs(abs(got) - abs(volume(v))) > PIECE_OFF * abs(volume(v)) + off}
 
 
-#: how far a body's triangles may stand off its faces when the volume it holds is measured, as a share of its own size
-MEASURE_FINE = 1e-3
+#: how far a body's triangles may stand off its faces when the volume it holds is measured, as a share of its own size, and how
+#: much of a turn one spans
+MEASURE_FINE, MEASURE_TURN = 1e-3, 0.3
 
 
-def _solids_in_triangles(gmsh) -> list[tuple[float, np.ndarray, float, float]]:
-    """Every solid of the model: its volume and middle by the kernel, the volume its triangles hold (counted from its
-    own middle, so a small face without any changes it little), how far that may be off by the triangles' own distance
-    from the faces (MEASURE_FINE of the body's own size: a bolt in a ten-metre frame is measured as closely as alone)."""
-    from OCP.BRep import BRep_Builder, BRep_Tool
-    from OCP.BRepGProp import BRepGProp
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+def _bodies(gmsh) -> dict[int, Any]:
+    """The kernel's body of every solid of the model, by its number, as they are read back from gmsh. Told by their order: gmsh
+    writes the solids first, by number."""
+    from OCP.BRep import BRep_Builder
     from OCP.BRepTools import BRepTools
-    from OCP.GProp import GProp_GProps
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.TopoDS import TopoDS, TopoDS_Shape
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopoDS import TopoDS_Iterator, TopoDS_Shape
 
     shape = TopoDS_Shape()
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "pieces.brep"
-        gmsh.write(str(path))
-        if not BRepTools.Read_s(shape, str(path), BRep_Builder()):
-            raise RuntimeError("the model could not be read back")
-    solids, at = [], TopExp_Explorer(shape, TopAbs_SOLID)
-    while at.More():
-        solids.append(at.Current())
-        at.Next()
-    away = [MEASURE_FINE * (_size(s) or _diag(gmsh)) for s in solids]
+    with tempfile.TemporaryDirectory(prefix="gmsh_bodies_") as d:
+        gmsh.write(str(Path(d) / "model.brep"))
+        if not BRepTools.Read_s(shape, str(Path(d) / "model.brep"), BRep_Builder()):
+            raise RuntimeError("the CAD kernel could not read the model back")
+    each, bodies = TopoDS_Iterator(shape), []
+    while each.More():
+        if each.Value().ShapeType() == TopAbs_SOLID:
+            bodies.append(each.Value())
+        each.Next()
+    tags = [int(t) for _d, t in gmsh.model.getEntities(3)]
+    if len(tags) != len(bodies):
+        raise RuntimeError(f"{len(bodies)} bodies read back, not {len(tags)}")
+    return dict(zip(tags, bodies, strict=True))
+
+
+def _volumes_in_triangles(gmsh, volume: Callable[[int], float], only: set[int] | None = None) -> dict[int, tuple[float, float]]:
+    """The volume the triangles of a solid hold, and how far that may be off by the triangles' own distance from the faces
+    (MEASURE_FINE of the body's own size: a bolt in a ten-metre frame is measured as closely as alone). `only`: these solids,
+    whole; None: every one that meets another, by its faces there (_where_they_meet), the others as the kernel has them."""
+    from meshpipeline.cad.occ_box import incremental_mesh
+
+    bodies = _bodies(gmsh)
+    look = _where_they_meet(bodies) if only is None else {v: b for v, b in bodies.items() if v in only}
+    away = {v: MEASURE_FINE * (_size(bodies[v]) or _diag(gmsh)) for v in look}
     # (the finest first: a face two bodies share keeps the triangles it has when they are close enough)
-    for k in np.argsort(away, kind="stable"):
-        BRepMesh_IncrementalMesh(solids[k], away[k], False, 0.3, False)
-    out = []
-    for solid, off in zip(solids, away, strict=True):
-        props = GProp_GProps()
-        BRepGProp.VolumeProperties_s(solid, props)
-        c = props.CentreOfMass()
-        mid, held = np.array([c.X(), c.Y(), c.Z()]), 0.0
-        skin = GProp_GProps()
-        BRepGProp.SurfaceProperties_s(solid, skin)
-        each = TopExp_Explorer(solid, TopAbs_FACE)
-        while each.More():
-            face, loc = TopoDS.Face_s(each.Current()), TopLoc_Location()
-            tri = BRep_Tool.Triangulation_s(face, loc)
-            if tri is not None and tri.NbTriangles():
-                move = loc.Transformation()
-                p = np.array([[q.X(), q.Y(), q.Z()] for q in
-                              (tri.Node(k).Transformed(move) for k in range(1, tri.NbNodes() + 1))]) - mid
-                t = np.array([tri.Triangle(k).Get() for k in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1
-                part = float(np.einsum("ij,ij->", p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]]))) / 6.0
-                held += -part if face.Orientation() == TopAbs_REVERSED else part
-            each.Next()
-        out.append((float(props.Mass()), mid, held, off * abs(skin.Mass())))
+    for v in sorted(look, key=lambda v: away[v]):
+        incremental_mesh(look[v], away[v], MEASURE_TURN)
+    out = {}
+    for v, faces in look.items():
+        if _open_skin(bodies[v]):
+            out[v] = math.inf, 0.0              # (no volume: its faces do not close round one)
+            continue
+        off, area = _off_by(faces)
+        if off is None or abs(off) > PIECE_OFF * abs(volume(v)) + away[v] * area:
+            incremental_mesh(bodies[v], away[v], MEASURE_TURN)
+            held, area = _in_triangles(bodies[v])
+        else:
+            held = volume(v) + off
+        out[v] = held, away[v] * area
     return out
+
+
+def _open_skin(body: Any) -> int:
+    """How many faces lie in a body and bound nothing, and how many edges its other faces do not pass once each way: none where
+    the faces close round it. The kernel leaves both out of the volume it gives, and says nothing of them."""
+    from OCP.BRep import BRep_Tool
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_FORWARD, TopAbs_REVERSED
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+
+    way = {TopAbs_FORWARD: 1, TopAbs_REVERSED: -1}
+    edges, passed, loose = TopTools_IndexedMapOfShape(), [0], 0         # (numbers in the map start at 1)
+    faces = TopExp_Explorer(body, TopAbs_FACE)
+    while faces.More():
+        face = faces.Current()
+        faces.Next()
+        if face.Orientation() not in way:
+            loose += 1
+            continue
+        round_it = TopExp_Explorer(face, TopAbs_EDGE)
+        while round_it.More():
+            edge = round_it.Current()
+            round_it.Next()
+            if (turn := way.get(edge.Orientation())) is None:
+                continue
+            k = edges.Add(edge)
+            if k == len(passed):
+                passed.append(0)
+            passed[k] += turn
+    return loose + sum(n != 0 and not BRep_Tool.Degenerated_s(TopoDS.Edge_s(edges.FindKey(k))) for k, n in enumerate(passed))
+
+
+def _where_they_meet(bodies: dict[int, Any]) -> dict[int, Any]:
+    """Of every solid that holds a point another one holds too, the faces at such points: a join puts every point, edge and face
+    it makes or moves into both bodies it comes from, so no other face can have changed."""
+    from OCP.BRep import BRep_Builder
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_VERTEX
+    from OCP.TopExp import TopExp, TopExp_Explorer
+    from OCP.TopoDS import TopoDS_Compound
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+
+    points, build = TopTools_IndexedMapOfShape(), BRep_Builder()
+    held = [0]                                  # (how many bodies hold each point, by its number there: they start at 1)
+    for body in bodies.values():
+        own = TopTools_IndexedMapOfShape()
+        TopExp.MapShapes_s(body, TopAbs_VERTEX, own)
+        for i in range(1, own.Extent() + 1):
+            k = points.Add(own.FindKey(i))
+            if k == len(held):
+                held.append(0)
+            held[k] += 1
+
+    def met(face: Any) -> bool:
+        at = TopExp_Explorer(face, TopAbs_VERTEX)
+        while at.More():
+            if held[points.FindIndex(at.Current())] > 1:
+                return True
+            at.Next()
+        return False
+    out = {}
+    for v, body in bodies.items():
+        faces = TopTools_IndexedMapOfShape()
+        TopExp.MapShapes_s(body, TopAbs_FACE, faces)
+        there = [f for i in range(1, faces.Extent() + 1) if met(f := faces.FindKey(i))]
+        if there:
+            out[v] = TopoDS_Compound()
+            build.MakeCompound(out[v])
+            for f in there:
+                build.Add(out[v], f)
+    return out
+
+
+def _off_by(faces: Any) -> tuple[float | None, float]:
+    """(how much more volume the triangles on `faces` hold than the faces themselves, by the kernel; None when a face has none
+    at all, the triangles' area)."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS
+
+    each = TopExp_Explorer(faces, TopAbs_FACE)
+    while each.More():
+        tri = BRep_Tool.Triangulation_s(TopoDS.Face_s(each.Current()), TopLoc_Location())
+        if tri is None or not tri.NbTriangles():
+            return None, 0.0
+        each.Next()
+    real, drawn, area = GProp_GProps(), GProp_GProps(), GProp_GProps()
+    BRepGProp.VolumeProperties_s(faces, real)
+    BRepGProp.VolumeProperties_s(faces, drawn, False, False, True)
+    BRepGProp.SurfaceProperties_s(faces, area, False, True)
+    return float(drawn.Mass()) - float(real.Mass()), abs(float(area.Mass()))
+
+
+def _in_triangles(body: Any) -> tuple[float, float]:
+    """(the volume the triangles on `body` hold, their area), counted from the body's own middle, so a small face without any
+    changes it little."""
+    from OCP.BRep import BRep_Tool
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS
+
+    from meshpipeline.cad.occ_box import surface_box
+
+    box = surface_box(body)
+    mid = 0.5 * (np.array(box[:3]) + np.array(box[3:])) if box else np.zeros(3)
+    held = area = 0.0
+    each = TopExp_Explorer(body, TopAbs_FACE)
+    while each.More():
+        face, loc = TopoDS.Face_s(each.Current()), TopLoc_Location()
+        each.Next()
+        tri = BRep_Tool.Triangulation_s(face, loc)
+        if tri is None or not tri.NbTriangles():
+            continue
+        p = np.array([tri.Node(k).Coord() for k in range(1, tri.NbNodes() + 1)], dtype=float)
+        t = np.array([tri.Triangle(k).Get() for k in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1
+        if not loc.IsIdentity():
+            move = loc.Transformation()
+            M = np.array([[move.Value(r, c) for c in range(1, 5)] for r in range(1, 4)])
+            p = p @ M[:, :3].T + M[:, 3]
+        p = p - mid
+        across = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+        part = float(np.einsum("ij,ij->", p[t[:, 0]], across)) / 6.0
+        held += -part if face.Orientation() == TopAbs_REVERSED else part
+        area += 0.5 * float(np.linalg.norm(across, axis=1).sum())
+    return held, area
 
 
 #: two points this close are one to the CAD kernel (OpenCascade's Precision::Confusion, in the model's units)
@@ -509,23 +664,78 @@ SAME_POINT = 1e-7
 def _no_width(gmsh, bodies: list[int]) -> int:
     """How many faces of these bodies are narrower than the CAD kernel tells two points apart: no element fits on one,
     and every element that stands on it is flat or inside out."""
-    n = 0
-    for _d, f in gmsh.model.getBoundary([(3, t) for t in bodies], combined=False, oriented=False):
-        round_it = sum(float(gmsh.model.occ.getMass(1, c))
-                       for _e, c in gmsh.model.getBoundary([(2, f)], combined=False, oriented=False))
+    return sum(_faces_of_no_width(gmsh, [(3, t)]) for t in bodies)
+
+
+def _widths_met(gmsh, joined: list[int], pieces: list[Any]) -> dict[int, int]:
+    """_no_width of each body in the pieces a join made of it; 0 where none of its faces that meet another body is so (the rest
+    are as drawn)."""
+    volumes = {v for p in pieces for d, v in p if d == 3}
+    points = {v: {t for _d, t in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False, recursive=True)} for v in volumes}
+    times = Counter(t for mine in points.values() for t in mine)
+    out = {}
+    for t, p in zip(joined, pieces, strict=True):
+        mine = [v for d, v in p if d == 3]
+        near = [f for f in dict.fromkeys(gmsh.model.getBoundary([(3, v) for v in mine], combined=False, oriented=False))
+                if any(times[x] > 1 for _d, x in gmsh.model.getBoundary([f], combined=False, oriented=False, recursive=True))]
+        out[t] = _no_width(gmsh, mine) if _faces_of_no_width(gmsh, near) else 0
+    return out
+
+
+def _faces_of_no_width(gmsh, of: list[tuple[int, int]]) -> int:
+    """How many of these faces, or of the faces of these bodies, are so narrow."""
+    if not of:
+        return 0
+    n, long = 0, functools.cache(lambda c: float(gmsh.model.occ.getMass(1, c)))
+    for _d, f in (of if of[0][0] == 2 else gmsh.model.getBoundary(of, combined=False, oriented=False)):
+        round_it = sum(long(c) for _e, c in gmsh.model.getBoundary([(2, f)], combined=False, oriented=False))
         n += round_it > 0 and 2.0 * float(gmsh.model.occ.getMass(2, f)) / round_it < SAME_POINT
     return n
 
 
+def numbers_of(scene: Mapping[str, Any] | str | Path | None) -> int:
+    """How the join of the scene a build was planned on numbered it (NUMBERS); no scene: as a join does now."""
+    if isinstance(scene, str | Path):
+        scene = json.loads(Path(scene).read_text(encoding="utf-8")) if Path(scene).is_file() else None
+    if scene is None:
+        return NUMBERS
+    return int((scene.get("loaded") or {}).get("numbers") or 1)
+
+
 @contextmanager
-def _within(gmsh, mm: float) -> Iterator[None]:
-    """OpenCascade's booleans with faces and edges this far apart (mm) taken for one; 0: the CAD's own tolerance."""
-    was = gmsh.option.getNumber("Geometry.ToleranceBoolean")
-    gmsh.option.setNumber("Geometry.ToleranceBoolean", float(mm or 0.0))
+def _joining(gmsh, bodies: list[int], mm: float, numbers: int) -> Iterator[None]:
+    """OpenCascade's booleans on `bodies` with faces and edges this far apart (mm) taken for one (0: the CAD's own tolerance),
+    and in time with the part's size: gmsh takes the bodies it joined off its lists without searching every other one
+    for each of their faces, edges and points (a thousand blocks took 200 s of that search beside 20 s of joining, 23 Dec).
+    Only where nothing else holds one of them, or it would be lost there (_theirs_alone)."""
+    quick = numbers == NUMBERS and _theirs_alone(gmsh, bodies)
+    options = {"Geometry.ToleranceBoolean": float(mm or 0.0), **({"Geometry.OCCFastUnbind": 2.0} if quick else {})}
+    was = {name: gmsh.option.getNumber(name) for name in options}
     try:
+        for name, value in options.items():
+            gmsh.option.setNumber(name, value)
         yield
     finally:
-        gmsh.option.setNumber("Geometry.ToleranceBoolean", was)
+        for name, value in was.items():
+            gmsh.option.setNumber(name, value)
+
+
+def _theirs_alone(gmsh, bodies: list[int]) -> bool:
+    """Whether no face, edge or point of `bodies` is another's too: another body's, or a loose face's or edge's."""
+    held: dict[int, set[int]] = {2: set(), 1: set(), 0: set()}
+
+    def parts(entities: list[tuple[int, int]]) -> Iterator[tuple[int, set[int]]]:
+        while entities and entities[0][0] > 0:
+            entities = gmsh.model.getBoundary(entities, combined=False, oriented=False)
+            yield (entities[0][0], {t for _d, t in entities}) if entities else (0, set())
+    for t in bodies:
+        for d, mine in parts([(3, t)]):
+            if held[d] & mine:
+                return False
+            held[d] |= mine
+    others = [[(3, t)] for _d, t in gmsh.model.getEntities(3) if t not in set(bodies)]
+    others += [[(d, t)] for d in (2, 1) for _d, t in gmsh.model.getEntities(d) if t not in held[d]]
+    return not any(held[d] & theirs for other in others for d, theirs in parts(other))
 
 
 def _boxes(gmsh) -> dict[int, np.ndarray]:
@@ -534,21 +744,19 @@ def _boxes(gmsh) -> dict[int, np.ndarray]:
 
 def _meets(boxes: dict[int, np.ndarray], t: int, of: dict[int, list[int]]) -> list[dict[str, Any]]:
     """The parts whose boxes reach part `t`'s, and the middle of where they do. `of`: the parts a joined piece came from."""
-    out: list[dict[str, Any]] = []
-    for v, box in boxes.items():
-        low, high = np.maximum(box[0], boxes[t][0]), np.minimum(box[1], boxes[t][1])
-        if v != t and bool(np.all(low <= high)):
-            out.append({"part": f"P{v}", "at_mm": [round(float(x), 4) for x in (low + high) / 2.0],
-                        **({"piece_of": [f"P{b}" for b in of[v]]} if v in of else {})})
-    return out
+    tags, every = list(boxes), np.array(list(boxes.values()))
+    low, high = np.maximum(every[:, 0], boxes[t][0]), np.minimum(every[:, 1], boxes[t][1])
+    return [{"part": f"P{tags[i]}", "at_mm": [round(float(x), 4) for x in (low[i] + high[i]) / 2.0],
+             **({"piece_of": [f"P{b}" for b in of[tags[i]]]} if tags[i] in of else {})}
+            for i in np.flatnonzero((low <= high).all(axis=1)) if tags[i] != t]
 
 
-def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within: float = 0.0) -> dict[str, Any]:
+def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within: float = 0.0, numbers: int = NUMBERS) -> dict[str, Any]:
     """The bodies fragmented into one conformal model (bonded parts share the faces where they touch or overlap), and
     the fragment checked: every body's pieces must add up to the body (OpenCascade misreading a body as solid where it
     is hollow hands it the pieces of its neighbours, or loses some of it), and no body may gain a face of no width (two
     edges a hair apart, taken for two: a folding chair's elements there were inside out). `leave`: the parts Opus leaves out
-    of the join; `within`: how far apart (mm) faces are still joined.
+    of the join; `within`: how far apart (mm) faces are still joined; `numbers`: how it numbers what it makes (NUMBERS).
 
     A BODY THE FRAGMENT GETS WRONG IS A STOP, AND OPUS'S TO SETTLE (Areen, 22 Dec: code never works round a failure). The
     fragment is undone (`rebuild` reads the part again) and made again without it, only to find every other body that goes
@@ -566,35 +774,45 @@ def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within
     apart = list(asked)
     wrong: dict[int, Any] = {}
     made: dict[int, Any] = {}
-    off_as_drawn = _broken_pieces(gmsh)
-    for _look in range(BOND_ROUNDS + 1):
-        joined, bad = [t for t in vols if t not in apart], {}
+    #: of a body in doubt after a join: (whether its own triangles were off as drawn, how many faces of no width it had). What it had
+    #: before says nothing about the join
+    drawn: dict[int, tuple[bool, int]] = {}
+    for look in range(BOND_ROUNDS + 1):
+        joined, bad, undone = [t for t in vols if t not in apart], {}, False
         if len(joined) < 2:
             break
-        if _look == BOND_ROUNDS:            # (still wrong without everything found so far: no body of these is sure)
+        if look == BOND_ROUNDS:            # (still wrong without everything found so far: no body of these is sure)
             wrong |= dict.fromkeys(joined, f"without {', '.join(f'P{t}' for t in wrong)} the join of the others still went wrong")
             apart = list(vols)
             break
-        before = {t: float(gmsh.model.occ.getMass(3, t)) for t in joined}
-        flat = {t: _no_width(gmsh, [t]) for t in joined}
+        as_read = _volumes_once(gmsh)
+        before = {t: as_read(t) for t in joined}
         try:
-            with _within(gmsh, within):
-                _o, m = gmsh.model.occ.fragment([(3, joined[0])], [(3, t) for t in joined[1:]])
-                gmsh.model.occ.synchronize()
+            m = _fragment(gmsh, joined, within, numbers)
+            volume = _volumes_once(gmsh)
             for t, pieces in zip(joined, m, strict=True):
-                if not _conserved(before[t], pieces, gmsh):
-                    now = sum(float(gmsh.model.occ.getMass(d, v)) for d, v in pieces if d == 3)
-                    bad[t] = f"joined, it holds {now:.6g} mm3, and {before[t]:.6g} mm3 as drawn"
-            if not bad:
-                # (a body whose own triangles were off as drawn says nothing about the fragment)
-                broken = _broken_pieces(gmsh)
-                bad = {t: "joined, it has faces that no longer close round it" for t, pieces in zip(joined, m, strict=True)
-                       if t not in off_as_drawn and any(
-                           v in broken and abs(float(gmsh.model.occ.getMass(3, v))) > PIECE_OFF_BODY * abs(before[t])
-                           for _d, v in pieces)}
-            for t, pieces in zip(joined, m, strict=True):
-                if t not in bad and _no_width(gmsh, [v for d, v in pieces if d == 3]) > flat[t]:
+                turned = _turned(before[t], pieces, volume, functools.partial(_area, gmsh))
+                if turned or not _conserved(before[t], pieces, volume):
+                    held = [v for d, v in pieces if d == 3]
+                    now = sum(volume(v) for v in held if v not in turned)
+                    bad[t] = (f"joined, it holds {now:.6g} mm3, and {before[t]:.6g} mm3 as drawn"
+                              + (f"; {len(turned)} of its {len(held)} pieces came out inside out" if turned else ""))
+            broken = _broken_pieces(gmsh, volume) if not bad else set()
+            open_ = {t for t, pieces in zip(joined, m, strict=True)
+                     if any(v in broken and abs(volume(v)) > PIECE_OFF_BODY * abs(before[t]) for _d, v in pieces)}
+            flat = {t: n for t, n in _widths_met(gmsh, joined, m).items() if n and t not in bad}
+            if doubt := (open_ | set(flat)) - set(drawn):
+                rebuild()
+                undone, off = True, _broken_pieces(gmsh, _volumes_once(gmsh), doubt)
+                drawn |= {t: (t in off, _no_width(gmsh, [t])) for t in doubt}
+            for t in joined:
+                if t in open_ and not drawn[t][0]:
+                    bad[t] = "joined, it has faces that no longer close round it"
+                elif flat.get(t, 0) > drawn.get(t, (False, 0))[1]:
                     bad[t] = "joined, it gets a face of no width, narrower than the CAD kernel tells two points apart"
+            if undone and not bad:               # (nothing the join did: the same join again, looked at already)
+                undone = False
+                m = _fragment(gmsh, joined, within, numbers)
         except Exception as exc:  # noqa: BLE001 - told of every body in it, below
             bad = dict.fromkeys(joined, f"OpenCascade could not join these {len(joined)} parts at all: {str(exc)[:160]}")
         if not bad:
@@ -602,7 +820,8 @@ def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within
                 for v in [v for d, v in pieces if d == 3 and v != t]:
                     made.setdefault(int(v), []).append(t)
             break
-        rebuild()
+        if not undone:
+            rebuild()
         vols = [t for _d, t in gmsh.model.getEntities(3)]
         wrong |= bad
         apart += [t for t in bad if t not in apart]
@@ -620,6 +839,14 @@ def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within
             **({"not_joined": rows} if rows else {}), **({"pieces": made} if made else {})}
 
 
+def _fragment(gmsh, bodies: list[int], within: float, numbers: int) -> list[Any]:
+    """These bodies in one conformal model; for each the pieces it is now."""
+    with _joining(gmsh, bodies, within, numbers):
+        _out, pieces = gmsh.model.occ.fragment([(3, bodies[0])], [(3, t) for t in bodies[1:]])
+        gmsh.model.occ.synchronize()
+    return pieces
+
+
 def stop_unjoined(gmsh, loaded: dict[str, Any], reading: dict[str, Any] | None = None) -> None:
     """Raise the stop of the step that joins the parts, when some could not be joined and Opus has not said what to do with
     them: ONE stop, every part and place in it, with how far apart each pair really stands (measured here, for a stop only)."""
@@ -629,11 +856,15 @@ def stop_unjoined(gmsh, loaded: dict[str, Any], reading: dict[str, Any] | None =
     if not rows:
         return
     pairs: dict[tuple[int, ...], dict[str, Any]] = {}
+    try:
+        bodies = _bodies(gmsh)
+    except Exception:  # noqa: BLE001 - each pair says for itself that it was not measured
+        bodies = {}
     for r in rows:
         for x in r["meets"]:
             a, b = sorted((int(r["part"][1:]), int(x["part"][1:])))
             if (a, b) not in pairs:
-                pairs[a, b] = {"parts": [f"P{a}", f"P{b}"], **_between(gmsh, a, b, x["at_mm"])}
+                pairs[a, b] = {"parts": [f"P{a}", f"P{b}"], **_between(gmsh, a, b, x["at_mm"], bodies)}
     # (the ones that touch first: two boxes can meet round parts that do not)
     told = sorted(pairs.values(), key=lambda p: p["apart_mm"] or 0.0)
     stop = Stopped("the parts are not one conformal mesh: " + "; ".join(f"{r['part']}: {r['why']}" for r in rows),
@@ -643,14 +874,67 @@ def stop_unjoined(gmsh, loaded: dict[str, Any], reading: dict[str, Any] | None =
     raise stop
 
 
-def _between(gmsh, a: int, b: int, at: list[float]) -> dict[str, Any]:
-    """How far apart two parts stand (mm; 0: they touch or run into each other) and where, by the CAD kernel."""
+def _between(gmsh, a: int, b: int, at: list[float], bodies: dict[int, Any] | None = None) -> dict[str, Any]:
+    """How far apart two parts stand (mm; 0: they touch or run into each other) and where, by the CAD kernel. `bodies`: _bodies, when
+    they are read back already."""
     try:
-        gap, *x = gmsh.model.occ.getDistance(3, a, 3, b)
+        bodies = _bodies(gmsh) if bodies is None else bodies
+        gap, where = _nearest(bodies[a], bodies[b])
     except Exception as exc:  # noqa: BLE001 - where their boxes meet, and said as not measured
         return {"at_mm": at, "apart_mm": None, "not_measured": str(exc)[:120]}
-    where = [(p + q) / 2.0 for p, q in zip(x[:3], x[3:], strict=True)] if gap > 0 else at
-    return {"at_mm": [round(float(v), 4) for v in where], "apart_mm": float(f"{gap:.4g}")}
+    return {"at_mm": [round(float(v), 4) for v in (at if where is None else where)], "apart_mm": float(f"{gap:.4g}")}
+
+
+def _nearest(one: Any, other: Any) -> tuple[float, np.ndarray | None]:
+    """(the least distance between two bodies, the middle of it; 0 and None where they touch or one holds some of the other).
+    Face by face, the ones whose boxes are nearest first, until no box left is as near: asked of two whole bodies the kernel
+    looks for every place at that distance on every pair of faces (152 s for six pairs of parts of 1,000 faces, 23 Dec)."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_IN, TopAbs_VERTEX
+    from OCP.TopoDS import TopoDS
+    from scipy.spatial import cKDTree
+
+    from meshpipeline.engineer.kernel_drawing import _index
+
+    def of(body: Any) -> tuple[list[Any], np.ndarray, list[Any], np.ndarray]:
+        faces, points = _index(body, TopAbs_FACE), _index(body, TopAbs_VERTEX)
+        each = [faces.FindKey(i) for i in range(1, faces.Extent() + 1)]
+        ends = [BRep_Tool.Pnt_s(TopoDS.Vertex_s(points.FindKey(i))) for i in range(1, points.Extent() + 1)]
+        return each, np.array([_box(f) for f in each]).reshape(-1, 6), ends, np.array([p.Coord() for p in ends]).reshape(-1, 3)
+    (F, A, P, X), (G, B, Q, Y) = of(one), of(other)
+    best, where = np.inf, None
+    if len(X) and len(Y):                                   # (two corners: never farther than this)
+        far, k = cKDTree(Y).query(X)
+        i = int(np.argmin(far))
+        best, where = float(far[i]), 0.5 * (X[i] + Y[k[i]])
+
+    def apart(low: np.ndarray, high: np.ndarray, box: np.ndarray) -> np.ndarray:
+        return np.linalg.norm(np.maximum(np.maximum(low - box[3:], box[:3] - high), 0.0), axis=-1)
+    whole = [np.concatenate([Z[:, :3].min(axis=0), Z[:, 3:].max(axis=0)]) for Z in (A, B)]
+    near = np.flatnonzero(apart(B[:, :3], B[:, 3:], whole[0]) <= best)
+    size = [np.linalg.norm(Z[:, 3:] - Z[:, :3], axis=1) for Z in (A, B)]
+    pairs = []
+    for i in np.flatnonzero(apart(A[:, :3], A[:, 3:], whole[1]) <= best):
+        d = apart(B[near, :3], B[near, 3:], A[i])
+        pairs += [(float(d[j]), float(size[0][i] + size[1][near[j]]), int(i), int(near[j])) for j in np.flatnonzero(d <= best)]
+    # (the smallest of the nearest first: their boxes say most of where they are)
+    for d, _small, i, j in sorted(pairs):
+        if d >= best or best < SAME_POINT:
+            break
+        found = BRepExtrema_DistShapeShape(F[i], G[j])
+        if not found.IsDone() or found.NbSolution() < 1:
+            raise RuntimeError("the CAD kernel gave no distance between two of their faces")
+        if found.Value() < best:
+            best = float(found.Value())
+            where = 0.5 * (np.array(found.PointOnShape1(1).Coord()) + np.array(found.PointOnShape2(1).Coord()))
+    if not np.isfinite(best):
+        raise RuntimeError("no face of theirs was found")
+    if best < SAME_POINT or any(BRepClass3d_SolidClassifier(TopoDS.Solid_s(body), points[0], SAME_POINT).State() == TopAbs_IN
+                                for body, points in ((other, P), (one, Q)) if points):
+        return 0.0, None
+    return best, where
 
 
 # ------------------------------------------------------------------------------------------------- volume meshing ---
