@@ -1,20 +1,17 @@
 # What is left before the lift
 
 The Python app serves 125 routes (enumerated through FastAPI's effective routers, as rust/tools/gen_python_routes.py
-does). On 2026-12-23, 117 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
-each unit's row says). The 8 left:
+does). On 2026-12-23, 120 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
+each unit's row says). The 5 left are the settings-dependent pages; two wired routes still hand most of their work to Python:
 
-- the chat card's Proceed, `POST /api/v1/chat/card/{session_id}/approve` (it starts runs, studies and changes); its GET,
-  repair and save are in Rust since 2026-12-22 (on a part Opus owns), switched off (`CARD_READ_HERE`) until the
-  live checks are run again on the card crates, all gated since 2026-12-23;
-- the card's change, `POST /api/v1/chat/card/{session_id}/change` (main #653-#659: a detail of the plan changed from
-  the card);
 - `POST /api/v1/simulation/{job_id}/dispute`: the outcomes that change nothing are in Rust (units/dispute_read.rs: the
   422s, 404, the 409s for a cancelled or unfinished run, CHAT_GONE's 202 on an Opus run whose conversation is gone).
   Python keeps a run whose conversation is kept (the send-back appends the turn and asks Opus via
   `chat._engineer_reply`) and the kept routes (face map, card put up, `change_reply.written`'s model call, the 409s
   after `_to_opus`). The child job, operation key and enqueue are reached only from the card's Proceed;
-- settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`.
+- (left) settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`, which
+  move at the lift.
+- the card's Proceed: every start is Python's (see "Multi-unit chains").
 
 (`POST /api/v1/geometry/{session_id}/check/stop` is in Rust since 2026-12-23: the Celery remote-control broadcast is
 rust/app/src/control.rs, reusable for other `control.broadcast` callers such as the cancel's revoke.)
@@ -108,11 +105,17 @@ cad 143k) stays Python by ADR-001.
 
 ## Multi-unit chains (no single blocker, long)
 
-- `POST /api/v1/simulation/{job_id}/cancel` (its outcomes that change nothing are in Rust: `units/cancel_read.rs`; a job still going is cancelled by Python):
+- `POST /api/v1/simulation/{job_id}/cancel`: the outcomes that change nothing (`units/cancel_read.rs`) and the cancel of a
+  job still going that belongs to no part (`units/job_cancel.rs`, cancel-record-rs) are in Rust. Python keeps the cancel of
+  a job of a part, which waits on `engineer_followup.after_run` and the `job_end` hooks; the steps below are the whole cancel:
   - under the lock: lease eviction, the terminal transition, the review park, the final-result builders
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;
   - after the commit: the Celery revoke, the outbox delivery, `engineer_followup.after_run` and the
     workspace's `job_end` hooks.
+- The card's Proceed starts (card_press._STARTS: card_part.run_of, message.arm_for_press/_engineer_approval,
+  approval.confirm_pending_approval with its job, credits and Celery dispatch, study_lead.start_first_round,
+  version_service.start_family/make, simulation.send_change, engineer_followup.start_change, engineer_chat.ask): what the
+  press starts is Python's; the press's other outcomes and the card's change are in Rust (units/card_press.rs).
 - `POST /api/v1/simulation/{job_id}/dispute` (its outcomes that change nothing are in Rust; the send-back and the kept
   routes' card and reply wait on the engineer chat and the model layer), `POST /api/v1/simulation/{job_id}/review/decision` (its redirect
   asks the model interpreter; with review off, its 409 is in Rust, as is `/review/run`'s).

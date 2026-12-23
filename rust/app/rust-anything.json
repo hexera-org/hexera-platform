@@ -225,7 +225,9 @@
       "routes": [
         "GET /api/v1/chat/card/{session_id}",
         "POST /api/v1/chat/card/{session_id}/repair",
-        "POST /api/v1/chat/card/{session_id}/save"
+        "POST /api/v1/chat/card/{session_id}/save",
+        "POST /api/v1/chat/card/{session_id}/approve",
+        "POST /api/v1/chat/card/{session_id}/change"
       ],
       "switch": "RUST_ANYTHING_UNIT_CARD_VIEW"
     },
@@ -259,6 +261,26 @@
         "GET /api/v1/geometry/{session_id}/check/parts"
       ],
       "switch": "RUST_ANYTHING_UNIT_PARTS_POLL"
+    },
+    {
+      "name": "reading-stop-rules",
+      "crate": "reading-stop-rules-rs",
+      "path": "../reading-stop-rules-rs",
+      "commands": [],
+      "routes": [
+        "POST /api/v1/geometry/{session_id}/check/stop"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_READING_STOP_RULES"
+    },
+    {
+      "name": "run-owner",
+      "crate": "run-owner-rs",
+      "path": "../run-owner-rs",
+      "commands": [],
+      "routes": [
+        "POST /api/v1/simulation/{job_id}/dispute"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_RUN_OWNER"
     }
   ],
   "kind": "http",

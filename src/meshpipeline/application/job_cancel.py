@@ -13,8 +13,9 @@ import enum
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
-from meshpipeline.application import final_result as _fr
+from meshpipeline.application.cancel_record import REASON_MAX, cancelled_record, kept_reason, part_of
 from meshpipeline.persistence.job_state import TERMINAL_STATES, TransitionResult
 from meshpipeline.persistence.lease import LeaseRepository
 from meshpipeline.persistence.models import JobStatus
@@ -22,11 +23,6 @@ from meshpipeline.persistence.repositories.job_repository import JobRepository
 from meshpipeline.persistence.repositories.terminal_outbox_repository import TerminalOutboxRepository
 
 log = logging.getLogger(__name__)
-
-#: How much of the owner's reason is kept. The route's schema refuses more; this is the durable
-#: bound the column was sized for, applied again here so no caller can exceed it.
-REASON_MAX = 500
-
 
 class CancelResult(str, enum.Enum):
     cancelled = "cancelled"                    # this call ended the job
@@ -52,7 +48,7 @@ async def cancel_job(job_id: uuid.UUID, *, owner_id: str, organization_id: str =
     job_repo = job_repo or JobRepository()
     lease_repo = lease_repo or LeaseRepository()
     outbox_repo = outbox_repo or TerminalOutboxRepository()
-    reason = (reason or "").strip()[:REASON_MAX]
+    reason = kept_reason(reason)
 
     async with session_factory() as db:
         # SCOPED AND LOCKED. The status this decides on is held until the commit, so a worker
@@ -62,8 +58,7 @@ async def cancel_job(job_id: uuid.UUID, *, owner_id: str, organization_id: str =
         if row is None:
             return CancelOutcome(CancelResult.not_found, None)
         # (the part this job belongs to, read now: the row is not read again after the commit)
-        _payload = getattr(row, "dispatch_payload", None)
-        part_id = str(_payload.get("session_id") or "") if isinstance(_payload, dict) else ""
+        part_id = part_of(getattr(row, "dispatch_payload", None))
         if row.status == JobStatus.cancelled:
             return CancelOutcome(CancelResult.already_cancelled, row.status, row.cancel_reason)
         if row.status in TERMINAL_STATES:
@@ -99,16 +94,10 @@ async def cancel_job(job_id: uuid.UUID, *, owner_id: str, organization_id: str =
             if park is not None:
                 await _reviews.close_park(db, park.id, "cancel")
 
-        # 3. THE DURABLE VERDICT, from what is durable: the approved intent on the dispatch
-        #    payload and the row's own attempt counter. Rendered by the same vocabulary the
-        #    worker's terminal record uses, so the status page and the socket read one truth.
-        facts = _fr.merge_durable_facts(approved=row.dispatch_payload or {},
-                                        db_attempt=row.current_attempt)
-        result = _fr.build_cancelled_result(
-            job_id=str(row_id), owner_id=str(row.owner_id), engine=facts["engine"],
-            purpose=facts["purpose"], dimensionality=facts["dimensionality"],
-            approved_snapshot_id=facts["approved_snapshot_id"], attempts=facts["attempts"])
-        result_dict = result.to_dict()
+        # 3. THE DURABLE VERDICT (application/cancel_record.cancelled_record)
+        record = cancelled_record(str(row_id), str(row.owner_id), row.dispatch_payload, row.current_attempt,
+                                  datetime.now(UTC).isoformat())
+        result_dict = record["final_result"]
         await job_repo.set_final_result(db, row_id, result_dict)
 
         # 4. THE ANNOUNCEMENT, in the same transaction as the record it announces - the
@@ -118,8 +107,8 @@ async def cancel_job(job_id: uuid.UUID, *, owner_id: str, organization_id: str =
         await outbox_repo.enqueue(
             db, job_id=row_id, execution_generation=int(row.execution_generation or 0),
             terminal_status=JobStatus.cancelled.value,
-            final_result_schema_version=int(result_dict.get("schema_version", 1)),
-            event_payload={"closing_message": _fr.render_message(result),
+            final_result_schema_version=record["schema_version"],
+            event_payload={"closing_message": record["closing_message"],
                            "final_result": result_dict})
         await db.commit()
 

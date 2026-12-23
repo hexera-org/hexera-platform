@@ -231,12 +231,14 @@ fn unread_view(m: &Mesh, e: Unread) -> Refusal {
         Unread::BeingMade => unavailable(
             "The 3D view of this build is being made from its mesh. Try again in a minute.",
         ),
-        Unread::NotMade(why) => match build_slots_rs::port::this_build(json!(why), "this build".into()) {
-            Ok(why) => missing(format!(
-                "The 3D view of this build could not be made: {why}. Its downloads have the full mesh."
-            )),
-            Err(e) => Refusal::Failed(e),
-        },
+        Unread::NotMade(why) => {
+            match build_slots_rs::port::this_build(json!(why), "this build".into()) {
+                Ok(why) => missing(format!(
+                    "The 3D view of this build could not be made: {why}. Its downloads have the full mesh."
+                )),
+                Err(e) => Refusal::Failed(e),
+            }
+        }
         Unread::Store(e) => {
             eprintln!("workspace mesh view unreadable for {}: {e}", m.label());
             unavailable(STORE_DOWN)
@@ -408,7 +410,10 @@ async fn keep(key: &str, body: &Value) {
 pub(super) async fn grid(sid: uuid::Uuid, n: i64) -> Served<(Value, stored_json::Held)> {
     let m = mesh(sid, n).await?;
     let key = m.key("viewer_grid.json");
-    let kept = match read_bytes(&key).await.and_then(|raw| raw.map(stored_json::Held::new).transpose()) {
+    let kept = match read_bytes(&key)
+        .await
+        .and_then(|raw| raw.map(stored_json::Held::new).transpose())
+    {
         Ok(kept) => kept.filter(|g| {
             dict(&g.data).is_some() && g.data.get("patches").is_some_and(|p| !p.is_null())
         }),

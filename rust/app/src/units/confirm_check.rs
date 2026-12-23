@@ -540,7 +540,10 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
         // (only a plain `.ext`, as the upload writes it: `str.strip()` and `PurePosixPath(...).suffix` read anything
         // else - a slash, a control character - their own way, so such a hint is Python's)
         let plain = hint.strip_prefix('.').is_some_and(|ext| {
-            !ext.is_empty() && ext.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            !ext.is_empty()
+                && ext
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
         });
         if !plain {
             return Err(()); // (an empty hint too: the suffix is then read off the file's name)

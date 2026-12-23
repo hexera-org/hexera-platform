@@ -1,7 +1,9 @@
 mod audit;
 mod auth;
+mod control;
 mod db;
 mod geometry;
+mod models;
 mod not_found;
 mod original;
 mod python_api;
@@ -21,6 +23,7 @@ use original::shutdown_signal;
 #[tokio::main]
 async fn main() {
     original::report_fallbacks();
+    models::install();
     let original = original::Original::start().await;
     python_api::set_original(original.clone());
     let app = units::router()

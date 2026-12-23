@@ -34,7 +34,8 @@ pub fn loads_for_ports(raw: &[u8]) -> Option<Value> {
 /// or `-0` that is no float (serde reads the int as -0.0). Either may sit inside a string: then `py_json` reads it, the
 /// same.
 fn serde_misreads(raw: &[u8]) -> bool {
-    raw.split(|b| !b.is_ascii_digit()).any(|run| run.len() >= 19)
+    raw.split(|b| !b.is_ascii_digit())
+        .any(|run| run.len() >= 19)
         || raw.windows(2).enumerate().any(|(i, w)| {
             w == b"-0" && !matches!(raw.get(i + 2), Some(b'.' | b'e' | b'E' | b'0'..=b'9'))
         })
@@ -44,7 +45,8 @@ fn serde_misreads(raw: &[u8]) -> bool {
 fn wrapped(v: Value) -> Value {
     match v {
         Value::Object(m) => {
-            let m: serde_json::Map<String, Value> = m.into_iter().map(|(k, x)| (k, wrapped(x))).collect();
+            let m: serde_json::Map<String, Value> =
+                m.into_iter().map(|(k, x)| (k, wrapped(x))).collect();
             let plain = Value::Object(m);
             if turn_rs::port::dicts::marker(&plain).is_some() {
                 json!({ "$object": plain })
@@ -144,10 +146,12 @@ pub fn unsendable(v: &Value, nan_is_null: bool) -> bool {
         (Some(Marked::HalfPair), _) => true,
         (Some(Marked::Int(_)), _) => false,
         // a dict of the document's own that reads like a marker (`loads_for_ports`): its values are what is sent
-        (None, Value::Object(m)) if m.len() == 1 && m.contains_key("$object") => match &m["$object"] {
-            Value::Object(inner) => inner.values().any(|x| unsendable(x, nan_is_null)),
-            other => unsendable(other, nan_is_null),
-        },
+        (None, Value::Object(m)) if m.len() == 1 && m.contains_key("$object") => {
+            match &m["$object"] {
+                Value::Object(inner) => inner.values().any(|x| unsendable(x, nan_is_null)),
+                other => unsendable(other, nan_is_null),
+            }
+        }
         (None, Value::Array(a)) => a.iter().any(|x| unsendable(x, nan_is_null)),
         (None, Value::Object(m)) => m.values().any(|x| unsendable(x, nan_is_null)),
         (None, _) => false,
@@ -314,15 +318,24 @@ mod tests {
         assert!(text.starts_with("held-"));
         let body = serde_json::json!({"t": text, "short": held.data["short"], "n": held.data["n"]});
         let out = String::from_utf8(held.pieces(&body).unwrap_or_default()).unwrap_or_default();
-        assert_eq!(out, format!("{{\"t\":\"{long}\",\"short\":\"\u{e9}\",\"n\":1.5}}"));
+        assert_eq!(
+            out,
+            format!("{{\"t\":\"{long}\",\"short\":\"\u{e9}\",\"n\":1.5}}")
+        );
     }
 
     #[test]
     fn pieces_writes_what_ensure_ascii_false_writes() {
-        let raw = "{\"a\": \"\u{e9} \\ud83d\\ude00 \\u007f \\u0001 \\\\u00e9 \\\"\"}".as_bytes().to_vec();
+        let raw = "{\"a\": \"\u{e9} \\ud83d\\ude00 \\u007f \\u0001 \\\\u00e9 \\\"\"}"
+            .as_bytes()
+            .to_vec();
         let held = super::Held::new(raw).unwrap_or_else(|e| panic!("{e}"));
-        let got = String::from_utf8(held.pieces(&held.data).unwrap_or_default()).unwrap_or_default();
-        assert_eq!(got, "{\"a\":\"\u{e9} \u{1f600} \u{7f} \\u0001 \\\\u00e9 \\\"\"}");
+        let got =
+            String::from_utf8(held.pieces(&held.data).unwrap_or_default()).unwrap_or_default();
+        assert_eq!(
+            got,
+            "{\"a\":\"\u{e9} \u{1f600} \u{7f} \\u0001 \\\\u00e9 \\\"\"}"
+        );
         let nan = super::Held::new(b"[NaN]".to_vec()).unwrap_or_else(|e| panic!("{e}"));
         assert!(nan.pieces(&nan.data).is_err());
     }
@@ -331,19 +344,26 @@ mod tests {
     fn minus_zero_is_the_int_json_loads_reads() {
         assert_eq!(super::loads(b"[-0, -0.0, -0e1, -01]"), None); // `-01` is no JSON
         let got = super::loads(b"[-0, -0.0, -0e1]").unwrap_or_default();
-        assert_eq!(serde_json::to_string(&got).unwrap_or_default(), "[0,-0.0,-0.0]");
+        assert_eq!(
+            serde_json::to_string(&got).unwrap_or_default(),
+            "[0,-0.0,-0.0]"
+        );
     }
 
     #[test]
     fn a_wrapped_dict_keeps_its_own_marker_shaped_keys() {
         let v = super::loads_for_ports(br#"{"x": {"$codepoints": [104]}}"#).unwrap_or_default();
-        assert_eq!(super::dumps(&super::from_port(v)), r#"{"x": {"$codepoints": [104]}}"#);
+        assert_eq!(
+            super::dumps(&super::from_port(v)),
+            r#"{"x": {"$codepoints": [104]}}"#
+        );
     }
 
     #[test]
     fn a_wrapped_dict_is_sent_as_the_dict_it_is() {
         // the user's own `{"$utf16": [55357]}` is a dict of a list of an int: nothing in it stops the send
-        let v = super::loads_for_ports(br#"{"a": {"$utf16": [55357]}, "b": {"$num": "NaN"}}"#).unwrap_or_default();
+        let v = super::loads_for_ports(br#"{"a": {"$utf16": [55357]}, "b": {"$num": "NaN"}}"#)
+            .unwrap_or_default();
         assert!(!super::unsendable(&v, false));
         let half = super::loads_for_ports(br#"{"a": {"x": "\ud83d"}}"#).unwrap_or_default();
         assert!(super::unsendable(&half, false));
@@ -354,7 +374,8 @@ mod tests {
 
     #[test]
     fn a_document_dict_shaped_like_a_marker_stays_a_dict_for_the_ports() {
-        let raw = br#"{"a": {"$int": {"k": "v"}}, "b": {"$utf16": [104]}, "c": 12345678901234567890123}"#;
+        let raw =
+            br#"{"a": {"$int": {"k": "v"}}, "b": {"$utf16": [104]}, "c": 12345678901234567890123}"#;
         let v = loads_for_ports(raw).unwrap();
         assert_eq!(v["a"], json!({ "$object": { "$int": { "k": "v" } } }));
         assert_eq!(v["b"], json!({ "$object": { "$utf16": [104] } }));

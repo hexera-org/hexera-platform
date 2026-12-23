@@ -272,7 +272,9 @@ impl Part<'_> {
         // whatever `start` is, so a time `float()` refuses (or reads its own way: text, a long int) fails the view
         if current && equal(&or_none!(at(&was, "status")), &json!("reading")) {
             let when = or_none!(at(&was, "at"));
-            if vocabulary_rs::port::truthy(&when) && !matches!(when, Value::Number(_) | Value::Bool(_)) {
+            if vocabulary_rs::port::truthy(&when)
+                && !matches!(when, Value::Number(_) | Value::Bool(_))
+            {
                 return Err("a current reading's time that float() reads its own way".into());
             }
         }

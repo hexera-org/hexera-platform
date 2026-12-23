@@ -24,6 +24,8 @@ mod finished_face;
 mod geometry_files;
 #[path = "job_status.rs"]
 pub(super) mod job_status;
+#[path = "review_decision.rs"]
+mod review_decision;
 #[path = "review_read.rs"]
 mod review_read;
 use crate::original;
@@ -123,6 +125,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
     }
     // the writes whose whole signature the validator models: a refused id or body is FastAPI's 422 (after the
     // credential), answered here; a valid one goes on with its ids canonical
+    let mut checked = None;
     let params = match route {
         "POST /api/v1/simulation/{job_id}/cancel"
         | "POST /api/v1/simulation/{job_id}/review/decision"
@@ -137,7 +140,10 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
                 "job_id"
             };
             req = match crate::validation::values_for_owner(route, req, &params).await {
-                Ok((req, _)) => req,
+                Ok((req, values)) => {
+                    checked = Some(values);
+                    req
+                }
                 Err(answer) => return answer,
             };
             match crate::validation::path_uuids(&params, &[id]) {
@@ -181,13 +187,20 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
     if route == "POST /api/v1/simulation/{job_id}/review/decision"
         || route == "POST /api/v1/simulation/{job_id}/review/run"
     {
-        if auth::needs_python(req.headers())
-            || canonical_param(&params, "job_id").is_none()
-            || !review_read::review_off()
-        {
+        let job_id = canonical_param(&params, "job_id");
+        if auth::needs_python(req.headers()) || job_id.is_none() {
             return to_python(req).await;
         }
-        return review_read::write_while_off(route, req).await;
+        if review_read::review_off() {
+            return review_read::write_while_off(route, req).await;
+        }
+        // with review on, the decision on one item (its redirect asks the model) is answered here
+        if let (Some(job_id), Some(values), true) = (job_id, &checked, route.ends_with("/decision"))
+            && review_decision::review_on()
+        {
+            return review_decision::handle(job_id, values, req).await;
+        }
+        return to_python(req).await;
     }
     if route == "POST /api/v1/simulation/{job_id}/cancel" {
         if auth::needs_python(req.headers()) {

@@ -26,7 +26,7 @@ projects-rs = { path = "../projects-rs", default-features = false }
 regex = "1"
 subtle = "2"
 percent-encoding = "2"
-uuid = { version = "1", features = ["v4", "v5"] }
+uuid = { version = "1", features = ["v3", "v4", "v5"] }
 pagination-rs = { path = "../pagination-rs", default-features = false }
 api-key-rs = { path = "../api-key-rs", default-features = false }
 getrandom = "0.3"
@@ -91,5 +91,12 @@ part-matches-rows-rs = { path = "../part-matches-rows-rs", default-features = fa
 part-matches-view-rs = { path = "../part-matches-view-rs", default-features = false }
 parts-poll-rs = { path = "../parts-poll-rs", default-features = false }
 held-payload-rs = { path = "../held-payload-rs", default-features = false }
+reading-stop-rules-rs = { path = "../reading-stop-rules-rs", default-features = false }
+run-owner-rs = { path = "../run-owner-rs", default-features = false }
+message-runs-rs = { path = "../message-runs-rs", default-features = false }
+model-inference = { path = "../model-inference" }
+repair-redirect-rs = { path = "../repair-redirect-rs", default-features = false }
+cancel-record-rs = { path = "../cancel-record-rs", default-features = false }
+base64 = "0.22"
 
 [workspace]

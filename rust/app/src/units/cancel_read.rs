@@ -1,9 +1,10 @@
 //! `POST /api/v1/simulation/{job_id}/cancel` (`api/v1/simulation.py` `cancel_job`,
 //! `application/job_cancel.py`), the outcomes that change nothing: no such job for this owner (404), a
 //! job already cancelled (the same answer as the cancel, `already_cancelled`), a job that finished
-//! first (409). A job still going is cancelled by Python (the eviction, the terminal record, the
-//! outbox, the revoke, the follow-up and the workspace hooks); that is decided before counting, from
-//! the row as the cancel's lock reads it (the owner's own, within their tenant).
+//! first (409). A job still going is cancelled in `job_cancel.rs` (the eviction, the terminal record,
+//! the outbox, the revoke and the delivery) when it is a job of no part; a job of a part is cancelled
+//! by Python (its follow-up and the workspace hooks). That is decided before counting, on the row as
+//! the cancel's lock reads it (the owner's own, within their tenant).
 
 use axum::extract::Request;
 use axum::http::StatusCode;
@@ -13,6 +14,9 @@ use sqlx::Row;
 
 use crate::auth::{self, Credential, Principal};
 use crate::python_api;
+
+#[path = "job_cancel.rs"]
+mod job_cancel;
 
 /// `CancelIn | None` as FastAPI reads it: no body, or an object whose `reason` is absent or a string
 /// of at most 500 characters. Anything else is Python's to judge.
@@ -39,15 +43,15 @@ fn body_ok(headers: &axum::http::HeaderMap, body: &[u8]) -> bool {
         }
 }
 
-/// The job as `JobRepository.lock_for_owner` finds it: `(status, cancel_reason)`.
-async fn peek(
-    p: &Principal,
-    job_id: uuid::Uuid,
-) -> Result<Option<(String, Option<String>)>, String> {
+/// The job as `JobRepository.lock_for_owner` finds it: `(status, cancel_reason, dispatch_payload)`.
+type Peeked = (String, Option<String>, Option<String>);
+
+async fn peek(p: &Principal, job_id: uuid::Uuid) -> Result<Option<Peeked>, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let (where_, arg) = super::scope("simulation_jobs", p);
     let row = sqlx::query(&format!(
-        "SELECT simulation_jobs.status::text AS status, simulation_jobs.cancel_reason FROM simulation_jobs \
+        "SELECT simulation_jobs.status::text AS status, simulation_jobs.cancel_reason, \
+         simulation_jobs.dispatch_payload::text AS dispatch_payload FROM simulation_jobs \
          WHERE simulation_jobs.id = $2::uuid AND simulation_jobs.owner_id = $3 AND {where_}"
     ))
     .bind(arg)
@@ -61,6 +65,7 @@ async fn peek(
         Ok((
             r.try_get("status").map_err(col)?,
             r.try_get("cancel_reason").map_err(col)?,
+            r.try_get("dispatch_payload").map_err(col)?,
         ))
     })
     .transpose()
@@ -68,7 +73,8 @@ async fn peek(
 
 pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
     let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
+    // (the body was read whole by the validation step already, which bounds it: no other limit here)
+    let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
         return python_api::json(
             StatusCode::PAYLOAD_TOO_LARGE,
             &json!({ "detail": "body too large" }),
@@ -78,13 +84,26 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
     if !body_ok(&parts.headers, &bytes) {
         return super::to_python(req_back(parts, bytes)).await;
     }
-    // decided before counting: a job still going is cancelled by Python
+    // decided before counting: a job still going is cancelled under its lock (job_cancel.rs), or by Python
     let peeked = match auth::resolve(&parts.headers).await {
         Credential::Resolved(p) => match peek(&p, job_id).await {
-            Ok(Some((status, _)))
+            Ok(Some((status, _, payload)))
                 if !matches!(status.as_str(), "succeeded" | "failed" | "cancelled") =>
             {
-                return super::to_python(req_back(parts, bytes)).await;
+                // on a task of its own, the hand-off to Python included: a client that goes away does not stop a
+                // cancel halfway, nor a request counted and given back before it reaches Python (uvicorn runs
+                // Python's to its end)
+                let ran = tokio::spawn(async move {
+                    match job_cancel::running(job_id, payload, parts, bytes).await {
+                        job_cancel::Ran::Answered(res) => res,
+                        job_cancel::Ran::Python(parts, bytes) => {
+                            let req = Request::from_parts(parts, axum::body::Body::from(bytes));
+                            super::to_python(req).await
+                        }
+                    }
+                })
+                .await;
+                return ran.unwrap_or_else(|e| python_api::server_error("job_cancel", e));
             }
             Ok(found) => Some(found),
             Err(_) => return super::to_python(req_back(parts, bytes)).await,
@@ -115,7 +134,7 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
         None => {
             python_api::json_dumps(StatusCode::NOT_FOUND, &json!({ "detail": "Job not found" }))
         }
-        Some((status, reason)) if status == "cancelled" => python_api::json(
+        Some((status, reason, _)) if status == "cancelled" => python_api::json(
             StatusCode::OK,
             &json!({
                 "job_id": job_id.hyphenated().to_string(),
@@ -124,7 +143,7 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
                 "already_cancelled": true,
             }),
         ),
-        Some((status, _)) => python_api::json_dumps(
+        Some((status, _, _)) => python_api::json_dumps(
             StatusCode::CONFLICT,
             &json!({ "detail": format!("This job has already {status}; there is nothing to cancel") }),
         ),

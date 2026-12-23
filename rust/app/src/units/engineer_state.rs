@@ -164,7 +164,7 @@ async fn unasked_rows(sid: &str) -> Result<Value, String> {
 }
 
 /// `chat_extras.request_stop`: whether a turn was running to stop; the ask kept for the worker.
-async fn request_stop(sid: &str) -> Result<bool, String> {
+pub(super) async fn request_stop(sid: &str) -> Result<bool, String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
@@ -181,7 +181,8 @@ async fn request_stop(sid: &str) -> Result<bool, String> {
     if keys.is_empty() {
         return Ok(false);
     }
-    let at = (now * 1000.0).round() / 1000.0; // round(time.time(), 3)
+    // round(time.time(), 3): the exact value rounded half to even, as Python rounds a float
+    let at: f64 = format!("{now:.3}").parse().unwrap_or(now);
     let body = stored_json::dumps(
         &json!({ "keys": stored_json::from_port(Value::Array(keys)), "at": at }),
     );

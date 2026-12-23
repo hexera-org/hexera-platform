@@ -38,7 +38,8 @@ const ROLE_VOCAB: [(&str, &str, bool); 5] = [
     ("planner", "builder", true),
     ("visual_reviewer", "reviewer", true),
     ("intake", "intake", false),
-    ("shell_fixer", "shell_fixer", false),
+    // main #651: a spot (engines/shell_spot) reads whether asking again can help, so the shell fixer's marker says which
+    ("shell_fixer", "shell_fixer", true),
 ];
 
 fn roles() -> String {

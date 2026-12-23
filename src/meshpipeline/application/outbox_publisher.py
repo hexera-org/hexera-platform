@@ -6,6 +6,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 
+from meshpipeline.application.cancel_record import closing_of
 from meshpipeline.contracts.event_stream import publisher as _publisher
 from meshpipeline.persistence.repositories.terminal_outbox_repository import TerminalOutboxRepository
 
@@ -26,7 +27,7 @@ async def publish_pending(session_factory, *, job_id: uuid.UUID | None = None, l
     async with session_factory() as db:
         rows = await repo.claim_pending(db, limit=limit, job_id=job_id)
         for row in rows:
-            closing = str((row.event_payload or {}).get("closing_message") or "")
+            closing = closing_of(row.event_payload)
             try:
                 # STRICT emit: raises on transport failure so we only mark_published on real delivery.
                 _publisher(str(row.job_id)).publish_terminal(closing, row.dedup_key)

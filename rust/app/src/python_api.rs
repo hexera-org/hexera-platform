@@ -300,7 +300,10 @@ fn zlib_gzip(body: &[u8]) -> Result<Vec<u8>, String> {
         let status = z
             .compress_vec(input, &mut out, flate2::FlushCompress::Finish)
             .map_err(|e| e.to_string())?;
-        #[expect(clippy::cast_possible_truncation, reason = "bytes taken from this call's own input")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "bytes taken from this call's own input"
+        )]
         let taken = (z.total_in() - before_in) as usize;
         input = &input[taken..];
         if status == flate2::Status::StreamEnd {

@@ -1227,7 +1227,14 @@ const SPECS: &[(&str, Spec)] = &[
                 field("sid", Kind::Uuid, Default::Required),
                 field("n", INT, Default::Required),
             ],
-            query: &[field("metric", Kind::Str { min: 0, max: Some(64) }, Default::Null)],
+            query: &[field(
+                "metric",
+                Kind::Str {
+                    min: 0,
+                    max: Some(64),
+                },
+                Default::Null,
+            )],
             body: BodySpec::Absent,
         },
     ),
@@ -1238,7 +1245,14 @@ const SPECS: &[(&str, Spec)] = &[
                 field("sid", Kind::Uuid, Default::Required),
                 field("n", INT, Default::Required),
             ],
-            query: &[field("vs", Kind::Str { min: 0, max: Some(200) }, Default::Null)],
+            query: &[field(
+                "vs",
+                Kind::Str {
+                    min: 0,
+                    max: Some(200),
+                },
+                Default::Null,
+            )],
             body: BodySpec::Absent,
         },
     ),

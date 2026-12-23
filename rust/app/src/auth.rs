@@ -158,7 +158,8 @@ pub fn verify(
     })
 }
 
-/// `account_service.organization_id_for_owner`; "" when there is none or the lookup fails.
+/// `security._organization_for`: `account_service.organization_id_for_owner`; "" when there is none, and "" (logged) when
+/// the lookup fails, as Python fails open to owner scope.
 async fn organization_for(owner_id: &str) -> String {
     let Some(pool) = crate::db::pool() else {
         return String::new();
@@ -173,10 +174,18 @@ async fn organization_for(owner_id: &str) -> String {
     .bind(py_strip(owner_id))
     .fetch_optional(pool)
     .await;
-    row.ok()
-        .flatten()
-        .map(|(id,)| id.to_string())
-        .unwrap_or_default()
+    match row {
+        Ok(found) => found.map(|(id,)| id.to_string()).unwrap_or_default(),
+        Err(_) => {
+            // `security._organization_for`: fail open to owner scope, logged at error so it pages
+            // somebody; neither the owner nor the error's text (it can carry a DSN) is written
+            eprintln!(
+                "ERROR could not resolve an organisation - scoping on owner alone, and any write in this \
+                 request will be stamped with the owner only (DatabaseError)"
+            );
+            String::new()
+        }
+    }
 }
 
 /// `_refuse_unless_account_exists`: true only when the lookup ran and found no user.

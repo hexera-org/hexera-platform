@@ -3,28 +3,28 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 
 from meshpipeline.cad.repair.catalogue_words import catalogue_text
+from meshpipeline.contracts.repair_redirect import (  # noqa: F401 - re-exported
+    CLOSE_GAPS,
+    FRAGMENT,
+    MEASURE_KEYS_MAX,
+    REBUILD,
+    RESOLVE_GAP,
+    SPLIT_CLOSED,
+    TEXT_MAX,
+    catalogue_names,
+    clip_measurements,
+    clip_text,
+    limits_words,
+    parse_object,
+    story_of,
+    tried_of,
+)
 
 logger = logging.getLogger(__name__)
 
-#: The operation that answers a periodic-surface mesh failure, present ONLY when
-#: CAD_REPAIR_SPLIT_CLOSED_FACES admits it to `operations.OPERATIONS` - the same flag, read the same
-#: way, so the model side can never offer (or refuse) what the catalogue does not hold.
-SPLIT_CLOSED = "split_closed_faces"
-#: The operation that answers an edge-through-face mesh failure between touching bodies, present
-#: ONLY when CAD_REPAIR_FRAGMENT_BODIES admits it - the same rule as SPLIT_CLOSED.
-FRAGMENT = "fragment_bodies"
-#: The operation that re-trims a face gmsh reports overlapping facets on, present ONLY when
-#: CAD_REPAIR_REBUILD_FACE admits it - the same rule as SPLIT_CLOSED.
-REBUILD = "rebuild_face"
-#: The operation that closes a face's open wire by moving vertices, present ONLY when
-#: CAD_REPAIR_CLOSE_WIRE_GAPS admits it - the same rule as SPLIT_CLOSED.
-CLOSE_GAPS = "close_wire_gaps"
-#: CAD_REPAIR_RESOLVE_SUB_MESH_GAP admits it - the same rule as SPLIT_CLOSED.
-RESOLVE_GAP = "resolve_sub_mesh_gap"
 
 
 def catalogue(*, split_closed_faces: bool | None = None,
@@ -46,13 +46,8 @@ def catalogue(*, split_closed_faces: bool | None = None,
         close_wire_gaps = bool(rcfg.CAD_REPAIR_CLOSE_WIRE_GAPS)
     if resolve_sub_mesh_gap is None:
         resolve_sub_mesh_gap = bool(getattr(rcfg, "CAD_REPAIR_RESOLVE_SUB_MESH_GAP", False))
-    return ("fix_small_edges", "fix_small_faces", "fix_face_boundary", "sew_faces",
-            "fill_planar_hole", "fill_nonplanar_hole", "heal_self_intersections",
-            "fix_shape_global", *((SPLIT_CLOSED,) if split_closed_faces else ()),
-            *((FRAGMENT,) if fragment_bodies else ()),
-            *((REBUILD,) if rebuild_face else ()),
-            *((CLOSE_GAPS,) if close_wire_gaps else ()),
-            *((RESOLVE_GAP,) if resolve_sub_mesh_gap else ()))
+    return catalogue_names(split_closed_faces, fragment_bodies, rebuild_face, close_wire_gaps,
+                           resolve_sub_mesh_gap)
 
 
 CATALOGUE: tuple[str, ...] = catalogue()
@@ -74,22 +69,7 @@ def catalogue_limits(*, rebuild_face: bool | None = None,
         rebuild_face = bool(rcfg.CAD_REPAIR_REBUILD_FACE)
     if close_wire_gaps is None:
         close_wire_gaps = bool(rcfg.CAD_REPAIR_CLOSE_WIRE_GAPS)
-    rebuild = (", re-trim one face from its own boundary on the same surface when the mesher "
-               "reports overlapping facets on it" if rebuild_face else "")
-    if close_wire_gaps:
-        rebuild += (", close a face's open wire by moving its loose vertices together by at most "
-                    "the run's tolerance")
-    # THE CLOSING SENTENCE MUST NOT DENY WHAT THE LINE ABOVE OFFERS: with the closure admitted,
-    # "cannot move geometry" would contradict it, so it names the one bounded move instead.
-    beyond = ("beyond those slivers and that bounded vertex move it cannot move, redraw or delete "
-              "geometry, change dimensions, or edit the part by hand" if close_wire_gaps else
-              "beyond those slivers it cannot move, redraw or delete geometry, change dimensions, "
-              "or edit the part by hand")
-    return (
-        "the repair catalogue can only merge small edges, sweep away a few measured sliver faces, "
-        "fix a face boundary, sew faces, fill a planar hole, cap a small curved hole with a "
-        "constrained patch, re-trim only the faces the kernel says cross each other"
-        f"{rebuild}, or run a whole-shape fix; {beyond}")
+    return limits_words(rebuild_face, close_wire_gaps)
 
 
 CATALOGUE_LIMITS = catalogue_limits()
@@ -119,50 +99,8 @@ async def ask(system: str, user: str, *, job_id: str, timeout_s: float) -> dict 
     return parse_object(getattr(result, "assistant_text", "") or "")
 
 
-def parse_object(text: str) -> dict | None:
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
-        return None
-    try:
-        value = json.loads(text[start:end + 1])
-    except ValueError:
-        return None
-    return value if isinstance(value, dict) else None
 
 
-MEASURE_KEYS_MAX = 12
-TEXT_MAX = 300
-
-
-def clip_text(value: object, limit: int = TEXT_MAX) -> str:
-    text = " ".join(str(value or "").split())
-    return text if len(text) <= limit else text[:limit].rstrip() + "..."
-
-
-def clip_measurements(measurements: dict | None) -> dict:
-    """The measurements, bounded: at most MEASURE_KEYS_MAX keys, long values clipped."""
-    out: dict = {}
-    for key, value in list((measurements or {}).items())[:MEASURE_KEYS_MAX]:
-        out[str(key)[:60]] = value if isinstance(value, (int, float, bool)) else clip_text(value, 80)
-    return out
-
-
-def tried_of(members: list[dict]) -> list[str]:
-    return sorted({str(t) for m in members
-                   for t in ((m.get("measurements") or {}).get("tried") or [])})[:10]
-
-
-def story_of(items: list[dict], stopped_because: str = "") -> dict:
-    """A short story of the part: how many defects of each code are waiting, and why the run stopped."""
-    counts: dict[str, int] = {}
-    for item in items:
-        code = item.get("defect_code")
-        if code:
-            counts[str(code)] = counts.get(str(code), 0) + 1
-    story: dict = {"defects_by_code": dict(sorted(counts.items(), key=lambda kv: -kv[1])[:10])}
-    if stopped_because:
-        story["run_stopped_because"] = clip_text(stopped_because, 60)
-    return story
 
 
 def trim_rationale(text: object, limit: int = 200) -> str:

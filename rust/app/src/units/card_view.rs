@@ -23,6 +23,9 @@ use crate::python_api::{self, json as respond};
 use crate::storage::ReadError;
 use crate::stored_json;
 
+#[path = "card_press.rs"]
+mod card_press;
+
 /// The session's row as the card reads it.
 pub(super) struct Session {
     /// `engineer_chat.session_fields`: the columns the ownership check reads.
@@ -44,6 +47,9 @@ pub(super) struct Owner {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route.ends_with("/approve") || route.ends_with("/change") {
+        return card_press::handle(route, params, req).await;
+    }
     if route.ends_with("/repair") {
         return repair(params, req).await;
     }
@@ -312,9 +318,15 @@ pub(super) async fn card_of(session: &Session, sid: &str) -> Result<Card, String
     }
     // (and Opus's turn as the card reads it: the newest message's pointer, its slot, its "nobody typed it" slot)
     if let Stored::Got(pointer) = stored(&format!("sessions/{sid}/engineer/owed.json")).await? {
-        let newest = pointer.get("key").and_then(Value::as_str).unwrap_or_default();
+        let newest = pointer
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if !newest.is_empty() {
-            for name in [format!("reply/{newest}.json"), format!("extras/unasked-{newest}.json")] {
+            for name in [
+                format!("reply/{newest}.json"),
+                format!("extras/unasked-{newest}.json"),
+            ] {
                 stored(&format!("sessions/{sid}/engineer/{name}")).await?;
             }
         }
@@ -488,7 +500,7 @@ const OWNERS_READ_HERE: bool = true;
 
 /// Whether the card is drawn here (main #650-#652 followed: the plan record's analysis, the part each revision holds,
 /// the live rows and `due`, the "missed" and "lacks" facts; a Save of the part's own rows is Python's).
-pub(super) const CARD_READ_HERE: bool = false;
+pub(super) const CARD_READ_HERE: bool = true;
 
 /// `plan_record.analysis(plan_record.read(sid))`: what the plan record says the part is meshed for - its "analysis"
 /// when it is one of the four, else its older "flow" (external, internal) as the analysis - "" when none is kept or
@@ -744,14 +756,13 @@ async fn missing(
 ) -> Value {
     let mut facts = Map::new();
     loop {
-        let got =
-            match card_view_rs::port::missing_of(row.clone(), Value::Object(facts.clone())) {
-                Ok(got) => got,
-                Err(e) => {
-                    eprintln!("card press: what the card lacks was not read - session={sid}: {e}");
-                    return json!("");
-                }
-            };
+        let got = match card_view_rs::port::missing_of(row.clone(), Value::Object(facts.clone())) {
+            Ok(got) => got,
+            Err(e) => {
+                eprintln!("card press: what the card lacks was not read - session={sid}: {e}");
+                return json!("");
+            }
+        };
         if let Some(say) = got.get("say") {
             return say.clone();
         }
@@ -944,12 +955,23 @@ pub(super) async fn current(
 
 /// `card_press._note`: the user stopped Opus on a message sent since this waiting card was made (or saved), "" else.
 async fn note_of(sid: &str, row: &Option<Value>) -> Result<&'static str, String> {
-    let Some(row) = row.as_ref().filter(|r| r.get("state") == Some(&json!("waiting"))) else {
+    let Some(row) = row
+        .as_ref()
+        .filter(|r| r.get("state") == Some(&json!("waiting")))
+    else {
         return Ok("");
     };
     let at = row.get("at").cloned().unwrap_or_default();
-    let at = if vocabulary_rs::port::truthy(&at) { turn_rs::port::number(&at)? } else { 0.0 };
-    Ok(if stopped_on(sid).await > at { card_view_rs::port::OPUS_STOPPED } else { "" })
+    let at = if vocabulary_rs::port::truthy(&at) {
+        turn_rs::port::number(&at)?
+    } else {
+        0.0
+    };
+    Ok(if stopped_on(sid).await > at {
+        card_view_rs::port::OPUS_STOPPED
+    } else {
+        ""
+    })
 }
 
 /// `engineer_chat.stopped_on`: when the newest message was sent, if the user stopped Opus while it was answering it;

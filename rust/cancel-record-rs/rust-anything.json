@@ -1,0 +1,110 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/cancel_record.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "cancel-record-rs",
+  "exports": [
+    {
+      "name": "kept_reason",
+      "file": "src/meshpipeline/application/cancel_record.py",
+      "line": 18,
+      "params": [
+        {
+          "name": "reason",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "part_of",
+      "file": "src/meshpipeline/application/cancel_record.py",
+      "line": 23,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cancelled_record",
+      "file": "src/meshpipeline/application/cancel_record.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "job_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "owner_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dispatch_payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "current_attempt",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "finalized_at",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "closing_of",
+      "file": "src/meshpipeline/application/cancel_record.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "event_payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

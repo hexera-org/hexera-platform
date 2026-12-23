@@ -425,6 +425,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
+name = "cancel-record-rs"
+version = "0.1.0"
+dependencies = [
+ "artifact-policy-rs",
+ "final-result-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "capability-rs"
 version = "0.1.0"
 dependencies = [
@@ -501,6 +515,7 @@ name = "card-form-save-rs"
 version = "0.1.0"
 dependencies = [
  "card-form-edit-rs",
+ "card-part-rows-rs",
  "card-rules-rs",
  "mimalloc",
  "pyo3",
@@ -1996,6 +2011,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-inference"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "chrono",
+ "fancy-regex 0.14.0",
+ "futures-util",
+ "hmac",
+ "log",
+ "py-compat",
+ "py-re",
+ "redis",
+ "regex",
+ "reqwest",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2599,6 +2635,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "reading-stop-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "redis"
 version = "0.32.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2713,6 +2762,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "repair-redirect-rs"
+version = "0.1.0"
+dependencies = [
+ "held-payload-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "repair-report-rs"
 version = "0.1.0"
 dependencies = [
@@ -2817,6 +2879,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "run-owner-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "intake-formats-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-card-rs",
+ "spec-file-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "run_api"
 version = "0.1.0"
 dependencies = [
@@ -2824,12 +2903,14 @@ dependencies = [
  "approval-rs",
  "artifact-keys-rs",
  "axum",
+ "base64 0.22.1",
  "billing-service-rs",
  "build-details-rs",
  "build-graph-rs",
  "build-ledger-data-rs",
  "build-ledger-record-rs",
  "build-slots-rs",
+ "cancel-record-rs",
  "card-form-edit-rs",
  "card-form-save-rs",
  "card-older-rs",
@@ -2865,6 +2946,8 @@ dependencies = [
  "hyper-util",
  "intake-formats-rs",
  "mesh-report-rs",
+ "message-runs-rs",
+ "model-inference",
  "num-bigint",
  "pagination-rs",
  "part-matches-notes-rs",
@@ -2876,12 +2959,15 @@ dependencies = [
  "purpose-map-rs",
  "py-compat",
  "quality-metrics-rs",
+ "reading-stop-rules-rs",
  "redis",
  "regex",
  "repair-goal-rs",
  "repair-job-state-rs",
+ "repair-redirect-rs",
  "repair-report-rs",
  "reqwest",
+ "run-owner-rs",
  "serde_json",
  "sha2",
  "signoff-report-rs",
@@ -3159,6 +3245,45 @@ checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "spec-card-rs"
+version = "0.1.0"
+dependencies = [
+ "body-names-rs",
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-edits-rs",
+ "spec-fields-rs",
+ "spec-file-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "spec-edits-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-fields-rs",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -3938,6 +4063,7 @@ checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
  "getrandom 0.4.4",
  "js-sys",
+ "md-5",
  "sha1_smol",
  "wasm-bindgen",
 ]
