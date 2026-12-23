@@ -11,8 +11,13 @@ Box = tuple[float, float, float, float, float, float]
 #: own unit) with "BRepMesh_IncrementalMesh::initParameters : invalid parameter value", and an
 #: angular one under Precision::Angular. A part read at the wrong scale - an assembly whose unit is
 #: missing or mixed, read as micrometres - asked for 3e-8 and crashed the geometry check. The floor
-#: sits a decade above OCC's limit: a part that small is meshed a little coarser, never refused.
-MIN_LINEAR_DEFLECTION = 1e-6
+#: sits ABOVE OCC's limit, so a part that small is meshed a little coarser, never refused - but only
+#: just above it. At 1e-6 the floor was a decade up, and it silently coarsened a legitimate ask: a
+#: 0.0214 mm gap measured in metres asks about 4.3e-7, which OCC accepts, and clamping it to 1e-6
+#: drew the cylinder coarser than the measurement assumed (2.3% against a 2% bound,
+#: tests/unit/workspace/test_measures_surface_extras.py). 2e-7 is twice OCC's limit and still an
+#: order of magnitude above the 3e-8 that crashed it.
+MIN_LINEAR_DEFLECTION = 2e-7
 MIN_ANGULAR_DEFLECTION = 1e-3
 #: The angular deflection used when a caller passes one that is no angle (NaN, zero, negative).
 DEFAULT_ANGULAR_DEFLECTION = 0.5
