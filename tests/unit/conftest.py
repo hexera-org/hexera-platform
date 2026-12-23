@@ -308,19 +308,29 @@ def pytest_pyfunc_call(pyfuncitem):
     return True
 
 
-@_pytest.fixture(autouse=True)
-def _python_keeps_ignoring_sigpipe():
-    """CPython installs SIG_IGN for SIGPIPE at start-up, so a write to a closed pipe raises BrokenPipeError
-    in the code that made the write. A native library linked into this tier (gmsh, OCC and VTK all install
-    signal handlers) puts the default disposition back, and then the first such write kills the interpreter
-    outright: in CI run 51243068966 shard 4/6 died at 44% with "xargs: python3: terminated by signal 13" and
-    no test summary at all, so the shard was lost and no test was named. Re-asserting Python's own
-    disposition before each test costs one syscall and turns that kill back into an exception the failing
-    test reports."""
+def _block_sigpipe() -> None:
+    """Block SIGPIPE for this process and everything it starts, so a write to a closed pipe fails with EPIPE -
+    a BrokenPipeError the code that wrote it can report - instead of killing the interpreter.
+
+    CPython installs SIG_IGN for SIGPIPE at start-up, which has the same effect, but a native library linked
+    into this tier can put the default disposition back with a plain signal() call: gmsh, OCC and VTK all
+    install handlers. In CI runs 51243068966 and 51250213419 shard 4/6 died at exactly the same point, 44%,
+    right after tests/unit/engines/test_snappy_flagged_faces.py, with "xargs: python3: terminated by signal
+    13" and no test summary at all - the shard was lost and no test was named. Re-asserting SIG_IGN before
+    each test did not help, because the reset happens inside the test that then dies.
+
+    A signal MASK cannot be undone by signal(): it lives in the thread, not in the disposition table, so this
+    holds whatever the native code does. The mask is inherited across fork and exec, so a child this tier
+    starts also gets EPIPE rather than death - which is what we want here (a test child that writes into a
+    closed pipe should fail its test), though it is why this belongs in the test harness and not in the
+    product."""
     import signal
 
-    if hasattr(signal, "SIGPIPE") and signal.getsignal(signal.SIGPIPE) != signal.SIG_IGN:
-        signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    if hasattr(signal, "SIGPIPE") and hasattr(signal, "pthread_sigmask"):
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGPIPE})
+
+
+_block_sigpipe()
 
 
 @_pytest.fixture(autouse=True)
