@@ -112,6 +112,19 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                 .ok()
         }
         let builtins = py.import("builtins").ok()?;
+        // The builtin Unicode error class a value is one of: its slots are what str() reads.
+        let unicode_base = |value: &Bound<'_, PyAny>| {
+            [
+                "UnicodeDecodeError",
+                "UnicodeEncodeError",
+                "UnicodeTranslateError",
+            ]
+            .into_iter()
+            .find_map(|name| {
+                let base = builtins.getattr(name).ok()?;
+                value.is_instance(&base).ok()?.then_some(base)
+            })
+        };
         let text = pyconv::to_py(py, encoded)
             .ok()?
             .into_bound(py)
@@ -172,6 +185,14 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     if !value.get_type().is(&target) {
                         return None;
                     }
+                    // A Unicode error made without its initializer has empty slots: the builtin
+                    // class's own initializer fills them from args.
+                    if let Some(unicode) = unicode_base(&value) {
+                        let mut items = vec![value.clone()];
+                        items.extend(tuple.iter());
+                        let init = unicode.getattr("__init__").ok()?;
+                        let _ = init.call1(pyo3::types::PyTuple::new(py, items).ok()?);
+                    }
                     if needs_text {
                         let state = base
                             .getattr("__dict__")
@@ -220,6 +241,47 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                         } else {
                             setter.call1((&field, &value, restored)).ok()?;
                         }
+                    }
+                }
+            }
+            // A codec's error handler may move a Unicode error's start, end and reason after its
+            // args were set, and str() renders the fields. Each is set through the builtin
+            // class's own slot, never a subclass's property; one the class cannot hold is an
+            // error that says so, not a ValueError of the raw text.
+            if let Some(unicode) = unicode_base(&value) {
+                let decode = unicode.is(&builtins.getattr("UnicodeDecodeError").ok()?);
+                let translate = unicode.is(&builtins.getattr("UnicodeTranslateError").ok()?);
+                let lookup = py.import("inspect").ok()?.getattr("getattr_static").ok()?;
+                for key in ["encoding", "object", "start", "end", "reason"] {
+                    let Some(v) = error.get(key) else { continue };
+                    let restored = pyconv::to_py(py, v).ok()?.into_bound(py);
+                    let (fits, want) = match key {
+                        "start" | "end" => {
+                            (restored.is_instance_of::<pyo3::types::PyInt>(), "an int")
+                        }
+                        "object" if decode => {
+                            (restored.is_instance_of::<pyo3::types::PyBytes>(), "bytes")
+                        }
+                        "encoding" if translate => (
+                            restored.is_none() || restored.is_instance_of::<PyString>(),
+                            "a str or None",
+                        ),
+                        _ => (restored.is_instance_of::<PyString>(), "a str"),
+                    };
+                    let refused = if fits {
+                        lookup
+                            .call1((&unicode, key))
+                            .and_then(|field| field.call_method1("__set__", (&value, &restored)))
+                            .err()
+                            .map(|e| e.to_string())
+                    } else {
+                        Some(format!("{key} must be {want}"))
+                    };
+                    if let Some(why) = refused {
+                        let shown = restored.repr().map(|r| r.to_string()).unwrap_or_default();
+                        return Some(pyo3::exceptions::PyTypeError::new_err(format!(
+                            "rust-anything: the port raised {kind} with {key}={shown}, which it cannot hold: {why}"
+                        )));
                     }
                 }
             }

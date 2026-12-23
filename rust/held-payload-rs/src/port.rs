@@ -165,11 +165,18 @@ fn undecodable(name: &str, b: &[u8], at: Fault, first: Option<Fault>) -> String 
     };
     let (a, z, was) = first.unwrap_or(at);
     let message = format!("'{name}' codec can't decode {place}: {why}");
-    raised(
-        "UnicodeDecodeError",
-        message,
-        json!([name, { "$bytes": b }, a, z, was]),
-    )
+    let mut error = json!({ "type": "UnicodeDecodeError", "message": message, "args": [name, { "$bytes": b }, a, z, was] });
+    // the fields CPython moved to the last error, where they are not what `args` say
+    for (key, now, then) in [
+        ("start", json!(start), json!(a)),
+        ("end", json!(end), json!(z)),
+        ("reason", json!(why), json!(was)),
+    ] {
+        if now != then {
+            error[key] = now;
+        }
+    }
+    json!({ "$error": error }).to_string()
 }
 
 /// `b.decode(json.detect_encoding(b), "surrogatepass")`, as code points.
