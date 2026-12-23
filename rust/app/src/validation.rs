@@ -409,8 +409,8 @@ fn missing(loc: &Value, input: Value) -> Value {
     item("missing", loc, "Field required", input, None)
 }
 
-/// The value as `jsonable_encoder` renders it in an item's `input`; `None` for an `int` past
-/// 64 bits (serde_json does not hold it).
+/// The value as `jsonable_encoder` renders it in an item's `input` (keys starting with `_sa`
+/// left out, at any depth); `None` for an `int` past 64 bits (serde_json does not hold it).
 fn to_json(v: &Py) -> Option<Value> {
     Some(match v {
         Py::None => Value::Null,
@@ -425,7 +425,8 @@ fn to_json(v: &Py) -> Option<Value> {
         Py::List(items) => Value::Array(items.iter().map(to_json).collect::<Option<_>>()?),
         Py::Dict(pairs) => {
             let mut m = Map::new();
-            for (k, v) in pairs {
+            // (`jsonable_encoder(..., sqlalchemy_safe=True)` leaves out every key starting with "_sa")
+            for (k, v) in pairs.iter().filter(|(k, _)| !k.starts_with("_sa")) {
                 m.insert(k.clone(), to_json(v)?);
             }
             Value::Object(m)
@@ -1499,6 +1500,30 @@ mod tests {
         BodySpec, Checked, Val, Values, check, parse_uuid_1_16, spec, stdlib_uuid, uuid_1_16_error,
     };
     use serde_json::{Map, Value, json};
+
+    #[test]
+    fn an_input_leaves_out_keys_starting_with_sa_at_any_depth() {
+        // jsonable_encoder({'_sa':1,'_sax':{'a':1},'b':[{'_sa':3,'c':None}],'_SA':4,'__sa':5})
+        //   -> {'b': [{'c': None}], '_SA': 4, '__sa': 5}
+        let d = |pairs: Vec<(&str, super::Py)>| {
+            super::Py::Dict(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+        };
+        let n = |i: i64| super::Py::Int(i.to_string());
+        let input = d(vec![
+            ("_sa", n(1)),
+            ("_sax", d(vec![("a", n(1))])),
+            (
+                "b",
+                super::Py::List(vec![d(vec![("_sa", n(3)), ("c", super::Py::None)])]),
+            ),
+            ("_SA", n(4)),
+            ("__sa", n(5)),
+        ]);
+        assert_eq!(
+            super::to_json(&input),
+            Some(json!({"b": [{"c": null}], "_SA": 4, "__sa": 5}))
+        );
+    }
 
     #[test]
     fn refusals_are_worded_as_uuid_1_16_words_them() {

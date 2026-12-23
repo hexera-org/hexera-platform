@@ -9,6 +9,10 @@ each unit's row says). The 5 left are the settings-dependent pages; two wired ro
   Python keeps a run whose conversation is kept (the send-back appends the turn and asks Opus via
   `chat._engineer_reply`) and the kept routes (face map, card put up, `change_reply.written`'s model call, the 409s
   after `_to_opus`). The child job, operation key and enqueue are reached only from the card's Proceed;
+- `POST /api/v1/chat/message`: the outcomes that change nothing are in Rust (units/chat_message.rs). Every turn is Python's:
+  the message is appended under the row lock, then Opus's turn is queued (EC.ask: store writes plus the Celery talk
+  enqueue) or the kept route's word rules, reply writers and intake loop run, with model calls and writes. Next slice: an
+  Opus part at the plan step with typed words only.
 - (left) settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`, which
   move at the lift.
 - the card's Proceed: every start is Python's (see "Multi-unit chains").

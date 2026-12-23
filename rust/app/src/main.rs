@@ -29,6 +29,7 @@ async fn main() {
     let app = units::router()
         .layer(axum::middleware::from_fn(not_found::unknown_path))
         .layer(axum::middleware::from_fn(python_api::gzip_like_starlette))
+        .layer(axum::middleware::from_fn(python_api::relay_encoding))
         .layer(axum::middleware::from_fn(python_api::cors_like_starlette))
         .with_state(original.clone());
     let port = std::env::var("PORT")

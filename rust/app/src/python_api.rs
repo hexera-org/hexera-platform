@@ -323,6 +323,19 @@ pub fn accepts_gzip(headers: &axum::http::HeaderMap) -> bool {
         .is_some_and(|v| v.contains("gzip"))
 }
 
+/// `api/middleware/pieces.RelayEncoding`, just outside the gzip: a request that carries `x-relay-encoding` (the console's
+/// relay, on every request) gets a compressed reply's `Content-Encoding` named `x-relay-encoded` instead, which the relay
+/// turns back for the browser. A reply Python answered comes through already named; a request without it is untouched.
+pub async fn relay_encoding(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let asks = req.headers().contains_key("x-relay-encoding");
+    let mut res = next.run(req).await;
+    if asks && let Some(told) = res.headers_mut().remove(header::CONTENT_ENCODING) {
+        res.headers_mut()
+            .insert(header::HeaderName::from_static("x-relay-encoded"), told);
+    }
+    res
+}
+
 /// `InPieces` then `GZipMiddleware(minimum_size=8192, compresslevel=1)` (`api/app.py`) for the responses answered here:
 /// a body of at least 8192 bytes gets `Vary: Accept-Encoding` and is gzipped when the request accepts gzip; a body over
 /// `PIECE` (or a streamed reply) leaves in pieces, with no Content-Length; a streamed reply already encoded passes as it
@@ -494,5 +507,57 @@ mod pydantic_tests {
         ] {
             assert_eq!(super::pydantic_float(x), text, "{x:e}");
         }
+    }
+}
+
+#[cfg(test)]
+mod relay_tests {
+    use axum::http::{Request, header};
+    use tower::ServiceExt;
+
+    /// `RelayEncoding`: with the ask, a compressed reply's Content-Encoding is named x-relay-encoded; without it, or on
+    /// a reply that is not compressed, nothing changes.
+    #[tokio::test]
+    async fn a_compressed_reply_is_named_for_the_relay_only_when_asked() {
+        let app = axum::Router::new()
+            .route(
+                "/packed",
+                axum::routing::get(|| async { ([(header::CONTENT_ENCODING, "gzip")], "x") }),
+            )
+            .route("/plain", axum::routing::get(|| async { "x" }))
+            .layer(axum::middleware::from_fn(super::relay_encoding));
+        let ask = |path: &str, asked: bool| {
+            let mut req = Request::get(path);
+            if asked {
+                req = req.header("x-relay-encoding", "1");
+            }
+            req.body(axum::body::Body::empty()).unwrap_or_default()
+        };
+        let asked = app.clone().oneshot(ask("/packed", true)).await.ok();
+        let h = asked
+            .as_ref()
+            .map(|r| r.headers().clone())
+            .unwrap_or_default();
+        assert_eq!(
+            h.get("x-relay-encoded").map(|v| v.as_bytes()),
+            Some(&b"gzip"[..])
+        );
+        assert!(!h.contains_key(header::CONTENT_ENCODING));
+        let unasked = app.clone().oneshot(ask("/packed", false)).await.ok();
+        let h = unasked
+            .as_ref()
+            .map(|r| r.headers().clone())
+            .unwrap_or_default();
+        assert_eq!(
+            h.get(header::CONTENT_ENCODING).map(|v| v.as_bytes()),
+            Some(&b"gzip"[..])
+        );
+        assert!(!h.contains_key("x-relay-encoded"));
+        let plain = app.oneshot(ask("/plain", true)).await.ok();
+        let h = plain
+            .as_ref()
+            .map(|r| r.headers().clone())
+            .unwrap_or_default();
+        assert!(!h.contains_key("x-relay-encoded") && !h.contains_key(header::CONTENT_ENCODING));
     }
 }

@@ -1,0 +1,391 @@
+//! `POST /api/v1/chat/message` (`api/v1/chat.py` `chat_message` -> `_chat_turn` -> `message.accept`), the outcomes
+//! that change nothing:
+//! - the 422s FastAPI gives for a `ChatMessageWithContext` body: the body's JSON refused, a body that is no object,
+//!   `session_id` and `content` refused, and the model's own "The message is empty." (`_words_or_carried`: no words by
+//!   `str.strip` and nothing carried), each after the credential's refusal as FastAPI orders them (the JSON's own
+//!   refusal before it);
+//! - the 404 "Session not found" when nothing was written before it: with faces picked, `_picked_faces` finds no
+//!   session in the caller's tenant scope (`get_for_owner`); with none, `accept` finds no row of the caller's own
+//!   (`get_for_update`, owner only) and `_keep_unasked_before` had no session in scope to keep replies in.
+//!
+//! Everything else goes to Python, decided before anything is counted: a body whose `attachments`, `faces` or
+//! `context` pydantic would refuse or convert (their items come first in its list), a face pick on a session in scope
+//! (the face map is read), a body holding a key `jsonable_encoder` drops from a 422's `input` (`_sa...`), a 422 of
+//! the gzip size when the relay asks for the encoding by name (`x-relay-encoding`), and every turn (the message is
+//! appended under the row lock; Opus's turn or the intake's).
+//! Checked by rust/tools/check_chat_message.sh.
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use axum::body::Bytes;
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::response::Response;
+use futures_util::StreamExt;
+use serde_json::{Value, json};
+use sqlx::Row;
+
+use super::super::projects::{scope, to_python};
+use crate::auth::{self, Credential, Principal};
+use crate::python_api;
+use crate::validation::py_json::{self, Loaded, Py};
+use crate::validation::{self, BodySpec, Checked, Default, Field, Kind, Spec};
+
+const UNIT: &str = "chat_message";
+
+/// `ChatMessageIn`'s own fields, as pydantic lists them after `_Carried`'s `attachments` and `faces` (judged apart:
+/// `carried_ok`). `context` (`dict | None = None`) is judged there too.
+static SPEC: Spec = Spec {
+    path: &[],
+    query: &[],
+    body: BodySpec::Model(&[
+        Field {
+            name: "session_id",
+            kind: Kind::Uuid,
+            default: Default::Required,
+        },
+        Field {
+            name: "content",
+            kind: Kind::Str { min: 0, max: None },
+            default: Default::Str(""),
+        },
+    ]),
+};
+
+/// A required field no body holds: its `missing` item carries the body as FastAPI renders a refusal's `input`, which
+/// is what the model validator's `value_error` carries too.
+static WHOLE: Spec = Spec {
+    path: &[],
+    query: &[],
+    body: BodySpec::Model(&[Field {
+        name: "\u{0}chat_message: the body as received",
+        kind: Kind::Bool,
+        default: Default::Required,
+    }]),
+};
+
+/// `MAX_ATTACHMENTS`, `MAX_FACES` (api/schemas/chat.py).
+const MAX_ATTACHMENTS: usize = 5;
+const MAX_FACES: usize = 20;
+/// `FaceRef.id`'s pattern; pydantic-core matches it with the same `regex` crate.
+static FACE_ID: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"^(Part_\d+_)?(Face|Region)_\d+$").expect("a fixed pattern")
+});
+
+/// `FaceRef` exactly as sent (extra keys are ignored, as pydantic ignores them).
+fn face_ok(v: &Py) -> bool {
+    let Py::Dict(pairs) = v else { return false };
+    let get = |k: &str| pairs.iter().find(|(n, _)| n == k).map(|(_, v)| v);
+    let id_ok =
+        matches!(get("id"), Some(Py::Str(s)) if s.chars().count() <= 40 && FACE_ID.is_match(s));
+    let label_ok = match get("label") {
+        None => true,
+        Some(Py::Str(s)) => s.chars().count() <= 80,
+        Some(_) => false,
+    };
+    id_ok && label_ok
+}
+
+/// What the message carries, when pydantic takes `attachments`, `faces` and `context` as they are: `Some(faces
+/// picked, carries())`; `None` for a value it would refuse (Python judges the body then).
+fn carried_ok(doc: &Py) -> Option<(bool, bool)> {
+    let Py::Dict(pairs) = doc else {
+        return Some((false, false));
+    };
+    let get = |k: &str| pairs.iter().find(|(n, _)| n == k).map(|(_, v)| v);
+    let attachments = match get("attachments") {
+        None => 0,
+        Some(Py::List(a))
+            if a.len() <= MAX_ATTACHMENTS && a.iter().all(|x| matches!(x, Py::Str(_))) =>
+        {
+            a.len()
+        }
+        Some(_) => return None,
+    };
+    let faces = match get("faces") {
+        None => 0,
+        Some(Py::List(a)) if a.len() <= MAX_FACES && a.iter().all(face_ok) => a.len(),
+        Some(_) => return None,
+    };
+    match get("context") {
+        None | Some(Py::None | Py::Dict(_)) => {}
+        Some(_) => return None,
+    }
+    Some((faces > 0, attachments > 0 || faces > 0))
+}
+
+/// Whether FastAPI's 422 renders the body as it came: `jsonable_encoder` (sqlalchemy_safe) drops every dict key
+/// starting with `_sa`, at any depth, which the shared renderer keeps; such a body is Python's.
+fn held_whole(doc: &Py) -> bool {
+    match doc {
+        Py::Dict(pairs) => pairs
+            .iter()
+            .all(|(k, v)| !k.starts_with("_sa") && held_whole(v)),
+        Py::List(items) => items.iter().all(held_whole),
+        _ => true,
+    }
+}
+
+/// `pieces.ASK`: the relay asks for a compressed reply's encoding by name.
+const RELAY_ASK: &str = "x-relay-encoding";
+
+/// Whether the 422 of these items reaches Starlette's gzip floor (8192 bytes) on a request whose relay asks for the
+/// encoding by name (`RelayEncoding`, api/middleware/pieces.py), which the replies answered here do not give: such a
+/// request is Python's. The 422 is rendered as it would be sent and measured.
+async fn relay_gzip_size(headers: &axum::http::HeaderMap, items: &[Value]) -> bool {
+    if !headers.contains_key(RELAY_ASK) {
+        return false;
+    }
+    let res = validation::refused(items.to_vec());
+    axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .map_or(true, |b| b.len() >= 8192)
+}
+
+/// The body pydantic would have refused with `_words_or_carried`'s `value_error`, rendered as FastAPI renders it;
+/// `None` when the body cannot be rendered here (Python's then).
+fn empty_message(content_type: Option<&str>, body: &[u8]) -> Option<Value> {
+    let Checked::Refused(r) = validation::check(&WHOLE, &HashMap::new(), None, content_type, body)
+    else {
+        return None;
+    };
+    let [item] = r.items.as_slice() else {
+        return None;
+    };
+    let input = item.get("input")?.clone();
+    Some(json!({
+        "type": "value_error",
+        "loc": ["body"],
+        "msg": "Value error, The message is empty.",
+        "input": input,
+        "ctx": { "error": {} },
+    }))
+}
+
+/// Where the session stands for the caller, as read before anything is counted.
+enum Peek {
+    /// Python's 404, with nothing written before it.
+    NotFound,
+    /// A session Python goes on with (the face pick, or the turn).
+    Python,
+}
+
+/// `_keep_unasked_before`, `_picked_faces` and `accept` up to their first write: the row (`get_for_update` compares
+/// the owner alone) and whether it is in the caller's tenant scope (`get_for_owner`).
+async fn peek(p: &Principal, session_id: uuid::Uuid, faces: bool) -> Result<Peek, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = scope("chat_sessions", p);
+    let row = sqlx::query(&format!(
+        "SELECT chat_sessions.owner_id, COALESCE({where_}, false) AS scoped FROM chat_sessions \
+         WHERE chat_sessions.id = $2::uuid"
+    ))
+    .bind(&arg)
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(row) = row else {
+        return Ok(Peek::NotFound);
+    };
+    let owner: String = row.try_get("owner_id").map_err(|e| e.to_string())?;
+    let scoped: bool = row.try_get("scoped").map_err(|e| e.to_string())?;
+    // with faces: `_picked_faces`' 404 unless the tenant scope holds it; without: accept's unless the owner's own, and
+    // a session in scope may have had replies kept in it first (`_keep_unasked_before`)
+    let found = if faces {
+        scoped
+    } else {
+        scoped || owner == p.owner_id
+    };
+    Ok(if found { Peek::Python } else { Peek::NotFound })
+}
+
+/// The largest body read here; a longer one streams on to Python whole, as the proxy sends it.
+const BODY_READ_MAX: usize = 1024 * 1024;
+
+/// The body when it is at most `BODY_READ_MAX` bytes; else the body as it came (what was read put back in front).
+async fn read_body(body: axum::body::Body) -> Result<Bytes, axum::body::Body> {
+    let mut stream = body.into_data_stream();
+    let mut read: Vec<Bytes> = Vec::new();
+    let mut size = 0usize;
+    while let Some(chunk) = stream.next().await {
+        let failed = match chunk {
+            Ok(chunk) => {
+                size += chunk.len();
+                read.push(chunk);
+                if size <= BODY_READ_MAX {
+                    continue;
+                }
+                None
+            }
+            Err(e) => Some(e),
+        };
+        let head = futures_util::stream::iter(read.into_iter().map(Ok::<_, axum::Error>));
+        return Err(match failed {
+            None => axum::body::Body::from_stream(head.chain(stream)),
+            Some(e) => {
+                axum::body::Body::from_stream(head.chain(futures_util::stream::iter([Err(e)])))
+            }
+        });
+    }
+    Ok(read.concat().into())
+}
+
+pub async fn handle(req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let bytes = match read_body(body).await {
+        Ok(bytes) => bytes,
+        Err(whole) => return to_python(Request::from_parts(parts, whole)).await,
+    };
+    let back = |parts, bytes: Bytes| Request::from_parts(parts, axum::body::Body::from(bytes));
+    let content_type = match parts.headers.get("content-type").map(|v| v.to_str()) {
+        None => None,
+        Some(Ok(ct)) => Some(ct.to_owned()),
+        Some(Err(_)) => return to_python(back(parts, bytes)).await,
+    };
+    let checked = validation::check(
+        &SPEC,
+        &HashMap::new(),
+        parts.uri.query(),
+        content_type.as_deref(),
+        &bytes,
+    );
+    // what the body carries beside its words; a value pydantic would refuse there comes first in its list: Python's
+    let carried = match py_json::loads(&bytes) {
+        Loaded::Value(doc) if held_whole(&doc) => carried_ok(&doc),
+        Loaded::Value(_) => None,
+        _ => Some((false, false)),
+    };
+    let (values, faces) = match (checked, carried) {
+        (Checked::Python, _) | (_, None) => return to_python(back(parts, bytes)).await,
+        (Checked::Refused(r), Some(_)) => {
+            if relay_gzip_size(&parts.headers, &r.items).await {
+                return to_python(back(parts, bytes)).await;
+            }
+            return validation::refused_behind_owner(back(parts, bytes), r).await;
+        }
+        (Checked::Valid(v), Some((faces, carries))) => {
+            let words = v.str("content").unwrap_or_default();
+            if py_compat::strip(words).is_empty() && !carries {
+                let Some(item) = empty_message(content_type.as_deref(), &bytes) else {
+                    return to_python(back(parts, bytes)).await;
+                };
+                if relay_gzip_size(&parts.headers, std::slice::from_ref(&item)).await {
+                    return to_python(back(parts, bytes)).await;
+                }
+                return validation::refused_for_owner(back(parts, bytes), vec![item]).await;
+            }
+            (v, faces)
+        }
+    };
+    let Some(session_id) = values.uuid("session_id") else {
+        return to_python(back(parts, bytes)).await;
+    };
+    // decided before counting: a session Python goes on with is Python's, and so is a read that failed
+    let peeked = match auth::resolve(&parts.headers).await {
+        Credential::Resolved(p) => match peek(&p, session_id, faces).await {
+            Ok(Peek::Python) | Err(_) => return to_python(back(parts, bytes)).await,
+            Ok(found) => Some(found),
+        },
+        _ => None,
+    };
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    match auth::resolve(&headers).await {
+        Credential::Resolved(_) => {}
+        Credential::Refused(res) => return res,
+        Credential::Proxy => return python_api::server_error(UNIT, "unexpected credential"),
+    }
+    match peeked {
+        Some(Peek::NotFound) => python_api::json_dumps(
+            StatusCode::NOT_FOUND,
+            &json!({ "detail": "Session not found" }),
+        ),
+        Some(Peek::Python) | None => {
+            python_api::server_error(UNIT, "the credential resolved only after counting")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn doc(body: &str) -> Py {
+        match py_json::loads(body.as_bytes()) {
+            Loaded::Value(v) => v,
+            _ => panic!("not JSON: {body}"),
+        }
+    }
+
+    #[test]
+    fn carried_as_pydantic_takes_it() {
+        let ok = |b: &str| carried_ok(&doc(b));
+        assert_eq!(ok(r#"{"content": "hi"}"#), Some((false, false)));
+        assert_eq!(
+            ok(r#"{"attachments": ["a"], "context": null}"#),
+            Some((false, true))
+        );
+        assert_eq!(
+            ok(r#"{"faces": [{"id": "Part_2_Region_3", "x": 1}], "context": {}}"#),
+            Some((true, true))
+        );
+        assert_eq!(
+            ok(r#"{"faces": [], "attachments": []}"#),
+            Some((false, false))
+        );
+        assert_eq!(ok("[1]"), Some((false, false)));
+        assert!(held_whole(&doc(r#"{"a": [{"b": {"sa": 1}}], "s_a": 2}"#)));
+        assert!(!held_whole(&doc(r#"{"_sample": 1}"#)));
+        assert!(!held_whole(&doc(r#"[{"x": {"_sa": 1}}]"#)));
+        for refused in [
+            r#"{"attachments": ["a", "b", "c", "d", "e", "f"]}"#,
+            r#"{"attachments": [1]}"#,
+            r#"{"attachments": null}"#,
+            r#"{"faces": [{"id": "Face_x"}]}"#,
+            r#"{"faces": [{"id": "Face_1\n"}]}"#,
+            r#"{"faces": [{"label": "x"}]}"#,
+            r#"{"faces": [{"id": "Face_1", "label": null}]}"#,
+            r#"{"faces": ["Face_1"]}"#,
+            r#"{"context": "x"}"#,
+            r#"{"context": [1]}"#,
+        ] {
+            assert_eq!(ok(refused), None, "{refused}");
+        }
+        let long_id = format!(r#"{{"faces": [{{"id": "Face_{}"}}]}}"#, "1".repeat(36));
+        assert_eq!(ok(&long_id), None);
+        let longest = format!(r#"{{"faces": [{{"id": "Face_{}"}}]}}"#, "1".repeat(35));
+        assert_eq!(ok(&longest), Some((true, true)));
+    }
+
+    #[test]
+    fn the_empty_message_carries_the_body() {
+        let item = empty_message(
+            Some("application/json"),
+            br#"{"session_id": "x", "content": " ", "c": 1.5}"#,
+        );
+        assert_eq!(
+            item,
+            Some(json!({
+                "type": "value_error",
+                "loc": ["body"],
+                "msg": "Value error, The message is empty.",
+                "input": {"session_id": "x", "content": " ", "c": 1.5},
+                "ctx": {"error": {}},
+            }))
+        );
+        // an int past 64 bits is not rendered here
+        assert_eq!(
+            empty_message(
+                Some("application/json"),
+                br#"{"n": 123456789012345678901234567890}"#
+            ),
+            None
+        );
+    }
+}

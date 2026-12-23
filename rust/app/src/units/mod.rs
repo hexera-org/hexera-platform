@@ -17,6 +17,7 @@ mod chat_history;
 mod confirm_scale;
 mod engineer_state;
 mod intake_formats;
+mod message_runs;
 mod pagination;
 mod parts_poll;
 mod projects;
@@ -201,6 +202,7 @@ pub fn router() -> Router<Original> {
         .route("/api/v1/chat/engineer/{session_id}/stop", any(path_37))
         .route("/api/v1/chat/engineer/{session_id}/{key}", any(path_38))
         .route("/api/v1/chat/history/{session_id}", any(path_39))
+        .route("/api/v1/chat/message", any(path_111))
         .route("/api/v1/client-config", any(path_40))
         .route("/api/v1/credits", any(path_41))
         .route("/api/v1/credits/history", any(path_42))
@@ -2564,6 +2566,26 @@ async fn route_116(State(original): State<Original>, req: Request) -> Response {
     run_owner::handle(
         "POST /api/v1/simulation/{job_id}/dispute",
         path_params("/api/v1/simulation/{job_id}/dispute", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+/// The methods of `/api/v1/chat/message` a unit answers; every other method goes on as it came.
+async fn path_111(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "POST" => route_117(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+async fn route_117(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("MESSAGE_RUNS") {
+        return original::proxy(State(original), req).await;
+    }
+    message_runs::handle(
+        "POST /api/v1/chat/message",
+        path_params("/api/v1/chat/message", req.uri().path()),
         req,
     )
     .await

@@ -2977,6 +2977,7 @@ dependencies = [
  "tenant-scope-rs",
  "terminal-closing-rs",
  "tokio",
+ "tower",
  "trace-policy-rs",
  "triage-rs",
  "turn-rs",
