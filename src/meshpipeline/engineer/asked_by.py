@@ -1,6 +1,6 @@
 # Responsibility: Where each thing a delivered mesh is told short of comes from, and so whether the USER asked for it: their own words and what they set on the card, and nothing else.
-# Boundaries: provenance only, read by code from the record (the words, the commands' sources); no judging and no measuring. A source it does not know is an error, never an ask.
-# Collaborates with: engineer/session.py (_not_met counts by it), engineer/acceptance.py (own_target reads the source kept on a line), engineer/controls.py (a number's own source).
+# Boundaries: provenance only, read by code from the record (the words, the commands' sources), and how a miss is said by it; no judging and no measuring. A source it does not know is an error, never an ask.
+# Collaborates with: engineer/session.py (_not_met counts by it), engineer/ready_mesh.py (a ready mesh's misses), engineer/acceptance.py (own_target reads the source kept on a line), engineer/controls.py (a number's own source).
 """WHO ASKED (22 Dec 2026, three runs of one day: a target of Opus's own, a line it had written wrongly and a finding of its review each
 ended as "1 of the N things you asked for was not met"). A kind Opus writes on a line, or a flag the review sets, is no proof of who
 asked, so none is read for it:
@@ -89,4 +89,18 @@ def row(source: str, **fields: Any) -> dict[str, Any]:
     return {**fields, "source": source, "was_asked": source in ASKED}
 
 
-__all__ = ["ASKED", "CARD", "ENGINEER", "OWN_KINDS", "PLAN", "PRODUCT", "REVIEW", "SET_BY", "SOURCES", "WORDS", "row", "source_of"]
+def miss_words(r: Mapping[str, Any]) -> str:
+    """ONE THING NOT MET (a `row`) AS THE USER READS IT, at the run's end and in the list of its ready meshes: what was asked, then what the
+    mesh has: "holes about 2 mm (measured 2.4 mm)". Where its own words leave the number out, that is said too: "mostly quads (measured
+    72, asked for at least 80)". Only what the user asked for is said to be asked; a number Opus chose for the card is planned."""
+    from meshpipeline.engineer.numbers import numbers_in
+    what, asked, built = (str(r.get(k) or "").strip() for k in ("what", "asked", "built"))
+    planned = r.get("source") == PLAN
+    told = [f"{'it came out at' if planned else 'measured'} {built}"] if built and built != "not measured" else []
+    values: list[Any] = [n for _raw, n, _tol in numbers_in(asked)] or [asked]
+    if told and asked and (planned or r.get("source") in ASKED) and not all(_in_words(v, [what]) for v in values):
+        told.append(f"{'planned' if planned else 'asked for'} {asked}")
+    return what + (f" ({', '.join(told)})" if told else "")
+
+
+__all__ = ["ASKED", "CARD", "ENGINEER", "OWN_KINDS", "PLAN", "PRODUCT", "REVIEW", "SET_BY", "SOURCES", "WORDS", "miss_words", "row", "source_of"]

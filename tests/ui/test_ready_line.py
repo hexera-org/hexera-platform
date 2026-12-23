@@ -49,7 +49,7 @@ RUN = """(async () => {
 
 def test_the_ready_line_shows_while_the_run_goes_on_and_goes_with_it(live):
     out = live.evaluate(RUN.replace("__END__", """
-  ev(90, {type: 'narrate', kind: 'ready', text: 'You took the mesh that was ready. Opus is finishing it'}); out.taken = lines();
+  ev(90, {type: 'narrate', kind: 'ready', text: 'Finishing the mesh you chose'}); out.taken = lines();
   ev(95, {type: 'stage', stage: 'reviewer'}); ev(99, {type: 'verdict', stage: 'reviewer', verdict: 'PASS'});
   Stage.final({pass: true, attempts: 1, text: '', createdAt: iso(0), endedAt: iso(100)}); out.ended = lines();"""), timeout=60)
     assert out["before"] == []
@@ -59,7 +59,7 @@ def test_the_ready_line_shows_while_the_run_goes_on_and_goes_with_it(live):
     # it is a line, never a step of the build
     assert not any("ready to use" in s for s in out["steps"]), out["steps"]
     assert out["reloaded"] == [want]
-    assert out["taken"] == ["You took the mesh that was ready. Opus is finishing it"]
+    assert out["taken"] == ["Finishing the mesh you chose"]
     assert out["ended"] == []
     assert_clean(live, "a run with a ready mesh")
 

@@ -693,6 +693,7 @@ def _cells_run(spec: dict, code: str) -> None:
     in GONE and the ones it puts in in NEW, by their nodes or by their faces."""
     import gmsh
     import numpy as np
+    import script_room
     with np.load(os.path.join(spec["data_dir"], "cells.npz"), allow_pickle=False) as f:
         z = {k: f[k] for k in f.files}
     with open(os.path.join(spec["data_dir"], "spot.json"), encoding="utf-8") as fh:
@@ -733,22 +734,24 @@ def _cells_run(spec: dict, code: str) -> None:
         used = np.unique(T)
         was = gmsh.model.getCurrent()
         gmsh.model.add("fill")
-        gmsh.model.addDiscreteEntity(2, 1)
-        gmsh.model.mesh.addNodes(2, 1, (used + 1).tolist(), X[used].ravel().tolist())
-        gmsh.model.mesh.addElementsByType(1, 2, [], (T + 1).ravel().tolist())
-        gmsh.model.geo.addVolume([gmsh.model.geo.addSurfaceLoop([1])], 1)
-        gmsh.model.geo.synchronize()
-        if size_mm:
-            gmsh.option.setNumber("Mesh.MeshSizeMax", float(size_mm))
-        gmsh.model.mesh.generate(3)
-        gmsh.option.setNumber("Mesh.MeshSizeMax", 1e22)
-        tags, xyz, _p = gmsh.model.mesh.getNodes(3, 1)
-        tets = np.asarray(gmsh.model.mesh.getElementsByType(4)[1], dtype=np.int64).reshape(-1, 4) - 1
-        gmsh.model.remove()
-        if was:
-            gmsh.model.setCurrent(was)
+        try:
+            gmsh.model.addDiscreteEntity(2, 1)
+            gmsh.model.mesh.addNodes(2, 1, (used + 1).tolist(), X[used].ravel().tolist())
+            gmsh.model.mesh.addElementsByType(1, 2, [], (T + 1).ravel().tolist())
+            gmsh.model.geo.addVolume([gmsh.model.geo.addSurfaceLoop([1])], 1)
+            gmsh.model.geo.synchronize()
+            if size_mm:
+                gmsh.option.setNumber("Mesh.MeshSizeMax", float(size_mm))
+            gmsh.model.mesh.generate(3)
+            tags, xyz, _p = gmsh.model.mesh.getNodes(3, 1)
+            tets = np.asarray(gmsh.model.mesh.getElementsByType(4)[1], dtype=np.int64).reshape(-1, 4) - 1
+        finally:
+            gmsh.option.setNumber("Mesh.MeshSizeMax", 1e22)
+            gmsh.model.remove()
+            if was:
+                gmsh.model.setCurrent(was)
         if not len(tets):
-            raise RuntimeError("fill: gmsh left the space empty; the faces are not closed, or cross each other")
+            raise RuntimeError(f"fill: gmsh made no cell in there and told no error; {script_room.not_met(T)}")
         new = np.asarray(tags, dtype=np.int64) - 1
         to = np.arange(int(max(tets.max(), used.max())) + 1)
         to[new] = len(X) + np.arange(len(new))
@@ -925,7 +928,7 @@ def _elements_run(spec: dict, code: str) -> None:
             for k, v in before.items():
                 gmsh.option.setNumber(k, v)
         if not new:
-            raise RuntimeError("fill: gmsh left it empty; the rows are not closed, or cross each other")
+            raise RuntimeError("fill: gmsh made no element between these rows and told no error")
         at = np.asarray(xyz, dtype=float).reshape(-1, 3)[:, :2]
         w = 1.0 / np.maximum(((at[:, None] - flat[None]) ** 2).sum(axis=2), 1e-300)
         return on_part(mid + at @ axes + ((w @ high) / w.sum(axis=1))[:, None] * n), new
@@ -1013,8 +1016,12 @@ def main(argv: list[str]) -> int:
         return JAIL_FAILED
     os.chdir(spec["work_dir"])
     sys.path[:0] = [spec["lib_dir"]]
-    if spec.get("mesh"):
+    if spec.get("mesh") or "gmsh" in code:                  # (every room: a script and our own helpers use one and the same gmsh)
+        import after_an_error
+        import gmsh
         import script_room
+        after_an_error.for_scripts(gmsh)
+    if spec.get("mesh"):
         # (the script's own lines go where stdout was opened to; gmsh's, written by its C code to 1, beside the errors)
         sys.stdout = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
         os.dup2(2, 1)

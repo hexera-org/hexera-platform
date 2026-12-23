@@ -17,13 +17,15 @@ mesh, and pass 2 began again from scratch). Here those elements are mended in pl
    then three), and that small cavity is filled again by gmsh's Delaunay from its own boundary triangles: the
    cavity's boundary, the part's surface on it included, is kept exactly, so the mesh around stays conformal.
 
-Every change is kept only when every element it makes is valid and the worst one is better than before. Where
+Every change is kept only when every element it makes is valid and the worst one is better than before. A hole
+gmsh would not fill is said, with its place and gmsh's words (`not_filled`), and the next one is tried. Where
 the bad elements are many (more than MEND_MAX_SHARE of the mesh, or MEND_MAX_ELEMENTS), the failure is not local
 and nothing is mended: a new pass is the way. Pure numpy plus gmsh (for the cavity fill); no file is written.
 """
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 import numpy as np
@@ -68,6 +70,10 @@ def sicn(xyz: np.ndarray, tets: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         q = 3.0 * det / (fro * adj)
     return np.nan_to_num(q, nan=0.0, posinf=0.0, neginf=0.0)
+
+
+class NotFilled(Exception):
+    """gmsh did not fill a hole; the text is what it said."""
 
 
 def _node_tets(tets: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
@@ -135,7 +141,9 @@ def _smooth(xyz: np.ndarray, tets: np.ndarray, q: np.ndarray, ptr, owner, nodes:
 
 def _fill(gmsh, pts: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
     """gmsh's Delaunay fill of the closed triangle surface (pts, tris), its triangles kept as they are: (the new
-    nodes inside, the tets over [pts; new nodes]) or None when it could not be filled."""
+    nodes inside, the tets over [pts; new nodes]); None where there is no model to come back to. NotFilled, with gmsh's
+    words, when it could not be filled."""
+    from meshpipeline.engines.gmsh.after_an_error import generate
     prev = gmsh.model.getCurrent()
     if not prev:
         # the fill works in a model of its own and comes back to the caller's BY NAME: an unnamed model could not be
@@ -159,12 +167,12 @@ def _fill(gmsh, pts: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarr
         loop = gmsh.model.geo.addSurfaceLoop([s])
         gmsh.model.geo.addVolume([loop])
         gmsh.model.geo.synchronize()
-        gmsh.model.mesh.generate(3)
+        generate(gmsh, 3)
         tags, coords, _ = gmsh.model.mesh.getNodes()
         coords = np.asarray(coords, dtype=float).reshape(-1, 3)
         _et, enodes = gmsh.model.mesh.getElementsByType(4)
         if not len(enodes):
-            return None
+            raise NotFilled("it made no element there and told no error")
         tags = np.asarray(tags, dtype=np.int64)
         old = tags <= len(pts)
         index = np.zeros(int(tags.max()) + 1, dtype=np.int64)
@@ -172,8 +180,11 @@ def _fill(gmsh, pts: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarr
         new_tags = tags[~old]
         index[new_tags] = len(pts) + np.arange(len(new_tags))
         return coords[~old], index[np.asarray(enodes, dtype=np.int64).reshape(-1, 4)]
-    except Exception:  # noqa: BLE001 - a cavity gmsh cannot fill is grown, or left
-        return None
+    except NotFilled:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a cavity gmsh cannot fill is grown, or left and said
+        # (the one surface of this model is the hole's skin, no face of the part)
+        raise NotFilled(re.sub(r"on surface \d+", "on the skin of the hole", "; ".join(str(exc).split("\n")))) from exc
     finally:
         try:
             gmsh.model.remove()
@@ -230,6 +241,20 @@ def _remesh(gmsh, xyz: np.ndarray, tets: np.ndarray, cavity: np.ndarray, worst: 
     return new_pts, glob[new_tets], float(q_new.min())
 
 
+def _not_filled(xyz: np.ndarray, tets: np.ndarray, still: np.ndarray, said: dict[tuple, str], names_at) -> list[dict]:
+    """The holes round the elements still past the limit that gmsh would not fill, by their places: how many elements, and the
+    words gmsh had for the last hole it was given there (`said`, by the element's nodes)."""
+    rows = [(e, said[k]) for e in still.tolist() if (k := tuple(sorted(tets[e].tolist()))) in said]
+    if not rows:
+        return []
+    mid = xyz[tets[[e for e, _why in rows]]].mean(axis=1)
+    where = _clusters(xyz, mid)
+    names = names_at(np.asarray([w["at_m"] for w in where])) if names_at is not None else [None] * len(where)
+    return [{"at_mm": [round(v * 1000.0, 3) for v in w["at_m"]], "elements": w["elements"], **({"face": nm} if nm else {}),
+             "why": rows[int(np.argmin(np.linalg.norm(mid - np.asarray(w["at_m"]), axis=1)))][1]}
+            for w, nm in zip(where, names, strict=False)]
+
+
 def mend(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None = None, gmsh=None,
          floor: float = FLOOR, names_at=None) -> tuple[np.ndarray, np.ndarray, dict]:
     """LAD-fea-19 on one straight tet mesh (`tets` positively oriented, 0-based into `xyz`). `locked`: the nodes
@@ -258,6 +283,7 @@ def mend(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None = None,
     places: list[dict] = []
     ptr, owner = _node_tets(tets, len(xyz))
     remeshed = 0
+    said: dict[tuple, str] = {}
 
     def remesh_sweeps() -> None:
         """LOCAL RE-MESH: each bad element's cavity grown ring by ring and filled again; cavities that do not touch
@@ -285,7 +311,13 @@ def mend(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None = None,
                     if key in tried:
                         continue
                     tried.add(key)
-                    got = _remesh(gmsh, xyz, tets, cav, float(q[cav].min()))
+                    hole = tuple(sorted(tets[e].tolist()))
+                    try:
+                        got = _remesh(gmsh, xyz, tets, cav, float(q[cav].min()))
+                    except NotFilled as exc:
+                        said[hole] = str(exc)
+                        continue
+                    said.pop(hole, None)
                     if got is None:
                         continue
                     new_pts, new_tets, _q_min = got
@@ -323,7 +355,8 @@ def mend(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None = None,
                        **({"face": nm} if nm else {})})
     rec.update(mended=int(len(bad) - len(still)), left=int(len(still)), smoothed_nodes=int(smoothed),
                remeshed_cavities=int(remeshed), worst_after=float(f"{float(q2.min()):.3g}"), places=places,
-               **({"left_at_mm": [[round(v * 1000.0, 3) for v in c] for c in centres[:PLACES]]} if len(still) else {}))
+               **({"left_at_mm": [[round(v * 1000.0, 3) for v in c] for c in centres[:PLACES]]} if len(still) else {}),
+               **({"not_filled": no} if (no := _not_filled(xyz, tets, still, said, names_at)) else {}))
     return xyz, tets, rec
 
 
@@ -377,7 +410,7 @@ def mend_model(gmsh, volumes, *, names_of=None, scale: float = 1.0) -> list[dict
             continue
         if scale != 1.0:
             # the model is built `scale` times its metres (MESH-4): the places back in millimetres
-            for p in rec.get("places") or []:
+            for p in [*(rec.get("places") or []), *(rec.get("not_filled") or [])]:
                 p["at_mm"] = [round(x / scale, 3) for x in p["at_mm"]]
             if rec.get("left_at_mm"):
                 rec["left_at_mm"] = [[round(x / scale, 3) for x in c] for c in rec["left_at_mm"]]
@@ -599,6 +632,7 @@ def mend_shapes(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None 
     moved_in, moved_cad = _shape_smooth(xyz, tets, s, ptr, owner, nodes, locked, slide, bnd_tris, node_tris, targets)
     # 2. THE ELEMENTS ROUND THEM made again (the cavity's boundary - the surface on it included - kept exactly)
     remeshed = 0
+    said: dict[tuple, str] = {}
     if gmsh is not None:
         tried: set[tuple] = set()
         for _sweep in range(SWEEPS):
@@ -622,7 +656,13 @@ def mend_shapes(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None 
                     if key in tried:
                         continue
                     tried.add(key)
-                    got = _remesh_shape(gmsh, xyz, tets, cav, targets)
+                    hole = tuple(sorted(tets[e].tolist()))
+                    try:
+                        got = _remesh_shape(gmsh, xyz, tets, cav, targets)
+                    except NotFilled as exc:
+                        said[hole] = str(exc)
+                        continue
+                    said.pop(hole, None)
                     if got is None:
                         continue
                     new_pts, new_tets = got
@@ -657,7 +697,8 @@ def mend_shapes(xyz: np.ndarray, tets: np.ndarray, *, locked: np.ndarray | None 
                **({"left_places": [{"at_mm": [round(v * 1000.0, 3) for v in w["at_m"]], "elements": w["elements"],
                                     **({"face": nm} if nm else {})}
                                    for w, nm in zip(left_where[:PLACES], left_names[:PLACES], strict=False)]}
-                  if len(still) else {}))
+                  if len(still) else {}),
+               **({"not_filled": no} if (no := _not_filled(xyz, tets, still, said, names_at)) else {}))
     return xyz, tets, rec
 
 
@@ -860,7 +901,7 @@ def mend_shapes_model(gmsh, volumes, *, cusps_m=(), micro=(), targets=None, name
             continue
         left = np.asarray(rec.pop("_left", ()), dtype=np.int64)
         if scale != 1.0:
-            for key in ("places", "left_places"):
+            for key in ("places", "left_places", "not_filled"):
                 for p in rec.get(key) or []:
                     p["at_mm"] = [round(x / scale, 3) for x in p["at_mm"]]
         # WHAT THE CAD FORCES: an element left standing on a CAD face far narrower than the elements there (a strip a
@@ -910,6 +951,17 @@ def mend_shapes_model(gmsh, volumes, *, cusps_m=(), micro=(), targets=None, name
         # the next volume reads the model's nodes again (this one's changed)
         all_tags = None
     return out
+
+
+def holes_words(recs: list[dict]) -> str:
+    """How many holes round bad elements were filled again, and where gmsh would not fill one, in its own words ('' for none)."""
+    n, no = sum(int(r.get("remeshed_cavities") or 0) for r in recs), [p for r in recs for p in r.get("not_filled") or []]
+    parts = [f"{n} hole(s) cut round them were filled again"] if n or no else []
+    if no:
+        parts.append(f"at {len(no)} place(s) gmsh did not fill the hole, and the elements are as they were: " + "; ".join(
+            f"{p['elements']} element(s) at {', '.join(f'{v:g}' for v in p['at_mm'])} mm" + (f" near {p['face']}" if p.get("face") else "")
+            + f" ({p['why']})" for p in no[:PLACES]) + (f"; and {len(no) - PLACES} more places" if len(no) > PLACES else ""))
+    return "; ".join(parts)
 
 
 def shape_words(rec: dict) -> str:
@@ -965,6 +1017,6 @@ def words(rec: dict) -> str:
             "were moved, or the few elements round them made again; the surface was not touched.")
 
 
-__all__ = ["AIM", "FLOOR", "MEND_MAX_ELEMENTS", "MEND_MAX_SHARE", "RINGS", "RULE", "SHAPE_ALWAYS_LOCAL", "SHAPE_RULE",
-           "mend", "mend_shapes", "mend_shapes_model", "narrow_face_forced", "shape_score", "shape_words", "sicn",
+__all__ = ["AIM", "FLOOR", "NotFilled", "MEND_MAX_ELEMENTS", "MEND_MAX_SHARE", "RINGS", "RULE", "SHAPE_ALWAYS_LOCAL", "SHAPE_RULE",
+           "holes_words", "mend", "mend_shapes", "mend_shapes_model", "narrow_face_forced", "shape_score", "shape_words", "sicn",
            "tri_aspect", "words"]

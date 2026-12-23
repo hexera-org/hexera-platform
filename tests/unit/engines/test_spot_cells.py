@@ -68,6 +68,26 @@ def test_cells_by_their_faces_take_the_place_of_the_spot():
     assert t.n_new == 10 and t.gone.sum() == 2 and len(t.inner) == 20 and len(t.meets) == 10 and not len(t.split)
 
 
+def test_cells_that_do_not_close_are_taken_out_and_the_room_is_what_the_faces_round_them_hold():
+    # (a face given to a wrong cell: two cells that do not close, as a broken mesh has them; the faces round the three are the same)
+    m = block()
+    k = int(np.flatnonzero((m.owner == 21) & (m.neighbour == 22))[0])
+    m.neighbour[k] = 23
+    t = run(m, STAR, (21, 22, 23))
+    assert t.gone.sum() == 3 and t.n_new == len(t.meets) + len(t.wall)
+
+
+def test_wall_faces_held_the_wrong_way_round_do_not_change_the_room():
+    # (as a broken mesh holds them: 23 Dec, a right fill of 288,577 mm3 with 136 of 943 faces round it turned was refused)
+    m = block()
+    for c in (0, 1, 2):
+        k = int(np.flatnonzero((m.owner == c) & (m.neighbour < 0))[0])
+        r = slice(int(m.start[k]), int(m.start[k] + m.size[k]))
+        m.verts[r] = m.verts[r][::-1].copy()
+    t = run(m, STAR, (0, 1, 2, 3))
+    assert t.gone.sum() == 4 and t.n_new == len(t.meets) + len(t.wall)
+
+
 def test_the_ready_fill_puts_tetrahedra_there_and_a_flow_mesh_takes_them():
     m = block()
     t = run(m, FILL)

@@ -353,3 +353,157 @@ def test_a_store_that_cannot_be_read_stops_nothing():
     with BS.watching(BS.Reader(down, every_s=0.0)):
         assert BS.asked() is False
     assert BS.asked() is False
+
+
+# ------------------------------------------------------------------------------------- "Use this mesh" on the page
+@pytest.mark.skipif(os.name == "nt", reason="process groups")
+def test_the_pages_button_stops_the_rebuild_and_the_mesh_pressed_is_delivered(tmp_path, monkeypatch, store):
+    from meshpipeline.application import take_mesh as TM
+    cad = SP.two_blocks(tmp_path)
+    eng = Recorded([reply(*FIRST), reply(*AGAIN, size(5.0), ("build", {})), reply(decide("deliver", "they took it"))],
+                   when_empty=REPORT)
+    s = run_session(tmp_path, cad, eng)
+    pids, seen = slow_child(s, monkeypatch), {}
+
+    def press():
+        while not (tmp_path / "run" / "builds" / "b2" / "pids.txt").exists():
+            time.sleep(0.05)
+        seen["before"] = asyncio.run(TM.offered(TM.Run(JOB, "sid")))
+        seen["pressed"] = asyncio.run(TM.take(TM.Run(JOB, "sid")))
+        seen["at"] = time.monotonic()
+    th = threading.Thread(target=press)
+    th.start()
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    took = time.monotonic() - seen["at"]
+    th.join()
+    row, = seen["before"]["meshes"]
+    assert row["build"] == "b1" and row["name"] == "First mesh" and row["best"] is True and row["count"].endswith(" elements")
+    assert seen["pressed"]["over"] is True and seen["pressed"]["says"] == RM.LINES["taken"] == s.lines[-1]
+    assert out.delivered == "b1" and s.s["builds"]["b2"]["stopped"] is True and took < 20 and not alive(pids[0])
+    # Opus is told what they did, and says so in its report
+    assert TM.PRESSED in json.loads(json.dumps(told_of(eng))).replace('\\"', '"').replace('\\', '')
+
+
+def test_once_opus_chose_its_mesh_there_is_nothing_left_to_press(tmp_path, store):
+    from meshpipeline.application import take_mesh as TM
+    cad, seen = SP.two_blocks(tmp_path), {}
+
+    def report(_messages):
+        seen["offered"] = TM.rows(RM_trace(store))
+        seen["pressed"] = TM.take(TM.Run(JOB, "sid"), "b1")
+        return REPORT
+    s = run_session(tmp_path, cad, Recorded([reply(*FIRST), reply(("look_views", {"show": ["iso"]}), decide()), report], when_empty=REPORT))
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert seen["offered"] and asyncio.run(seen["pressed"]) == {"meshes": [], "over": True, "says": RM.LINES["chosen"]}
+    assert out.delivered == "b1" and RM.taken(JOB, store=store) is None
+    # the box says so in the place of the line that Opus still works on it
+    assert s.lines == [RM.LINES["checking"], RM.LINES["chosen"]]
+
+
+@pytest.mark.parametrize("press, given", [("b1", "b1"), ("b2", "b2"), ("", "b1")])
+@pytest.mark.parametrize("while_", ["opus writes its decision", "the review goes over the mesh"])
+def test_a_mesh_taken_as_opus_decides_is_the_one_they_get(tmp_path, store, while_, press, given):
+    """No build runs any more, Opus is about to deliver b2 (the numbers' best is b1) and they press: what the page answers is
+    what they get."""
+    from meshpipeline.application import take_mesh as TM
+    cad, seen = SP.two_blocks(tmp_path), {}
+
+    def pressed():
+        if "said" not in seen:
+            seen["said"] = asyncio.run(TM.take(TM.Run(JOB, "sid"), press))
+
+    def in_a_thread():
+        th = threading.Thread(target=pressed)
+        th.start()
+        th.join()
+
+    def decides(_messages):
+        if while_.startswith("opus"):
+            in_a_thread()
+        return reply(("look_views", {"show": ["iso"]}), ("decide", {**decide()[1], "build": "b2"}))
+    eng = Recorded([reply(*FIRST), reply(*AGAIN, size(5.0), ("build", {})), decides,
+                    *([reply(("look_views", {"show": ["iso"]}), decide())] if given == "b1" else [])], when_empty=REPORT)
+    s = run_session(tmp_path, cad, eng)
+    s.take = BS.Reader(lambda: RM.taken(JOB))              # (the run's own: asked every few seconds, and once more at the end)
+    checks = s.checker
+
+    async def reviewed(*a, **k):
+        if while_.startswith("the review") and s.t["builds"] == ["b1", "b2"]:
+            in_a_thread()
+        return await checks(*a, **k)
+    s.checker = reviewed
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert seen["said"]["build"] == given == out.delivered and seen["said"]["says"] == RM.LINES["taken"] == s.lines[-1]
+    # Opus knows they took it, whichever it had chosen
+    told = json.loads(json.dumps(told_of(eng))).replace('\\"', '"').replace('\\', '')
+    assert TM.PRESSED in told and ('"you_had_chosen": "b2"' in told) is (given == "b1")
+
+
+@pytest.mark.parametrize("sticks_to", [{"action": "deliver", "build": "b2"}, {"action": "rebuild", "build": ""}])
+@pytest.mark.parametrize("when", ["while it builds", "as it decides"])
+def test_a_mesh_pressed_on_goes_out_whatever_opus_would_choose(tmp_path, store, monkeypatch, when, sticks_to):
+    """A press is an order: Opus answers every question with its own choice, and the mesh pressed on is delivered."""
+    from meshpipeline.application import take_mesh as TM
+    cad, seen = SP.two_blocks(tmp_path), {}
+
+    def press():
+        th = threading.Thread(target=lambda: seen.update(said=asyncio.run(TM.take(TM.Run(JOB, "sid"), "b1"))))
+        th.start()
+        th.join()
+
+    def stubborn(_messages):
+        if when == "as it decides" and "said" not in seen:
+            press()
+        return reply(("look_views", {"show": ["iso"], "build": "b2"}), ("decide", {**decide(sticks_to["action"], "mine is better")[1],
+                                                                                 "build": sticks_to["build"]}))
+    first = lambda _m: reply(("look_views", {"show": ["iso"]}), ("decide", {**decide()[1], "build": "b2"}))      # noqa: E731
+    eng = Recorded([reply(*FIRST), reply(*AGAIN, size(5.0), ("build", {})),
+                    *([first] if when == "as it decides" and sticks_to["action"] == "rebuild" else []), *[stubborn] * 5], when_empty=REPORT)
+    s = run_session(tmp_path, cad, eng)
+    if when == "while it builds":
+        route, real = s._route(), s._route().build
+
+        def build(run_dir, bid, controls, **kw):
+            got = real(run_dir, bid, controls, **kw)
+            if bid == "b2":
+                press()                     # (as it ends: both meshes stand)
+            return got
+        monkeypatch.setattr(route, "build", build)
+    elif sticks_to["action"] == "rebuild":
+        checks = s.checker
+
+        async def reviewed(*a, **k):
+            if s.t["builds"] == ["b1", "b2"] and "said" not in seen:
+                press()
+            return await checks(*a, **k)
+        s.checker = reviewed
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert seen["said"]["build"] == "b1" == out.delivered and s.s["turns"][-1]["builds"] == ["b1", "b2"]
+    assert s.lines[-1] == RM.LINES["taken"] and "they_pressed_on" in told_of(eng)
+
+
+def test_a_study_workers_ready_mesh_can_be_taken_as_a_runs_can(tmp_path, monkeypatch, store):
+    from meshpipeline.application import study_service as SS
+    from meshpipeline.application import study_workers as SW
+    from meshpipeline.application import take_mesh as TM
+    from meshpipeline.artifact_keys import study_run
+    cad, said = SP.two_blocks(tmp_path), []
+    monkeypatch.setattr(SS, "worker_brief", lambda *_a: {"state": "working", "attempt": 2})
+    monkeypatch.setattr(SS, "worker_ready", lambda study, build, line, attempt=None: said.append((study, build, line)))
+    s = session(tmp_path, cad, Recorded([reply(*FIRST), reply(decide("rebuild", "finer")), reply(decide())], when_empty=REPORT),
+                checker_passes())
+    SW._meshes_can_be_taken(s, "st_1", 7)
+    s.take = BS.Reader(lambda: RM.taken(s.run_key), every_s=0.0)
+    run, real = TM.Run(study_run("st_1", 7, 2), "sid"), s.on_ready
+
+    async def on_ready(line):
+        await real(line)
+        if line == RM.LINES["checking"]:
+            assert [m["build"] for m in (await TM.offered(run))["meshes"]] == ["b1"]
+            assert (await TM.take(run))["over"] is True
+    s.on_ready = on_ready
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert out.delivered == "b1" and s.s["turns"][-1]["builds"] == ["b1"]
+    assert said[0] == ("st_1", 7, RM.LINES["checking"]) and said[-1][2] == RM.LINES["taken"]
+    SW._nothing_left_to_take(s, "st_1", 7)
+    assert said[-1] == ("st_1", 7, "") and asyncio.run(TM.offered(run)) == {"meshes": [], "over": True}

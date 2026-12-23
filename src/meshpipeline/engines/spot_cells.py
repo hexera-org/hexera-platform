@@ -353,25 +353,64 @@ def taken(m: Cells, got: Mapping[str, np.ndarray], *, split: bool,
                                        old_at[a[meets]]]).astype(np.int64).reshape(-1, 3),
                 split=np.array([(t, int(m.neighbour[f] if go[f] else m.owner[f]), f) for t, f in split_rows.tolist()], np.int64).reshape(-1, 3),
                 wall=np.array(walls, np.int64).reshape(-1, 2), wall_gone=bare_skin, off_mm=far)
-    # what lies between the wall there was and the one there is now (it was judged against the part above): a wall that stood off
-    # the part and is put on it makes the room larger or smaller by this
-    _room(m, out, cut, _under(P, V, s, z, np.array([k for k, _l in walls], np.int64)) - _under(m.P, m.verts, m.start, m.size, skin), across)
+    _room(m, out, cut, loose, across)
     return out
 
 
-def _under(P: np.ndarray, V: np.ndarray, start: np.ndarray, size: np.ndarray, rows: np.ndarray) -> float:
-    """The room between some faces and the origin, seen from outside their cells: between two walls on one rim, the difference."""
+def _round(m: Cells, gone: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the faces round these cells, for each whether it is seen from inside them as the mesh holds it). Neighbouring faces go
+    round their common edge opposite ways, and a face a kept cell is on is seen from that cell; how the mesh holds the wall's
+    faces counts only for a piece no kept cell touches (a broken mesh has wall faces turned the wrong way: they are among what a
+    script is given to mend)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    behind = np.where(m.neighbour >= 0, m.neighbour, 0)
+    has = m.neighbour >= 0
+    rows = np.flatnonzero(gone[m.owner] != (has & gone[behind]))
+    n = len(rows)
+    if not n:
+        return rows, np.zeros(0, bool)
+    v, s, z = _some(m.verts, m.start, m.size, rows)
+    face, ahead = np.repeat(np.arange(n), z), np.arange(len(v)) + 1
+    ahead[np.cumsum(z) - 1] = s
+    w = v[ahead]
+    _u, e, k = np.unique(np.sort(np.column_stack([v, w]), axis=1), axis=0, return_inverse=True, return_counts=True)
+    at = np.argsort(np.asarray(e).ravel(), kind="stable")
+    at = at[k[np.asarray(e).ravel()[at]] == 2].reshape(-1, 2)
+    i, j, turned = face[at[:, 0]], face[at[:, 1]], n * (v[at[:, 0]] == v[at[:, 1]])
+    # (every face stands twice, as it is and turned: what hangs together is one way to see a piece)
+    a, b = np.concatenate([i, i + n]), np.concatenate([j + turned, j + n - turned])
+    way = connected_components(coo_matrix((np.ones(len(a)), (a, b)), shape=(2 * n, 2 * n)), directed=False)[1]
+    # how each face is held: against the middle of the kept cell on it, else from its owner
+    inside = ~gone[m.owner[rows]]
+    kept = np.where(inside, m.owner[rows], behind[rows])
+    touched = inside | has[rows]
+    if touched.any():
+        some = np.zeros(m.n, bool)
+        some[kept[touched]] = True
+        cv, cs, cz, cc = _own_cells(m, some)
+        cm = _areas(m.P, cv, cs, cz)[0]
+        c = np.stack([np.bincount(cc, cm[:, x]) for x in range(3)], axis=1) / np.bincount(cc)[:, None]
+        mid, A = _areas(m.P, v, s, z)
+        t = np.flatnonzero(touched)
+        inside[t] = np.einsum("ij,ij->i", c[(np.cumsum(some) - 1)[kept[t]]] - mid[t], A[t]) < 0
+    weight = np.where(touched, float(n), 1.0) * np.where(inside, -1.0, 1.0)
+    says = np.bincount(way, np.concatenate([weight, -weight]), int(way.max()) + 1)
+    return rows, np.where(way[:n] == way[n:], inside, says[way[:n]] < 0)
+
+
+def _under(P: np.ndarray, V: np.ndarray, start: np.ndarray, size: np.ndarray, rows: np.ndarray, o: np.ndarray) -> np.ndarray:
+    """The room between each of these faces and the place `o`, seen from where its nodes go round against the clock."""
     if not len(rows):
-        return 0.0
+        return np.zeros(0)
     mid, A = _areas(P, *_some(V, start, size, rows))
-    return float(np.einsum("ij,ij->i", mid, A).sum()) / 3.0
+    return np.einsum("ij,ij->i", mid - o, A) / 3.0
 
 
-def _room(m: Cells, t: Taken, cut: list[tuple[int, int]], swept: float, across: float) -> None:
-    """The new cells hold the room the old ones had, once, and what the wall gave or took where it is another one (`swept`): none
-    is inside out, and the volumes are the same."""
-    was_v, was_s, was_z, was_c = _own_cells(m, t.gone)
-    was = _volumes(*_areas(m.P, was_v, was_s, was_z), was_c, int(t.gone.sum()))[0] if t.gone.any() else np.zeros(0)
+def _room(m: Cells, t: Taken, cut: list[tuple[int, int]], fresh: np.ndarray, across: float) -> None:
+    """The new cells hold the room inside the faces round the old ones, once: none is inside out, and the volumes are the same.
+    The room is never the old cells' own volumes added up: a cell that is not closed has none, and those are the ones taken out
+    of a broken mesh. `fresh`: the new wall faces that stand where there was another wall (judged against the part before)."""
     if t.n_new:
         mid, A = _areas(t.P, t.verts, t.start, t.size)
         now, c = _volumes(mid, A, t.cell, t.n_new)
@@ -385,9 +424,13 @@ def _room(m: Cells, t: Taken, cut: list[tuple[int, int]], swept: float, across: 
     for f in {f for _t, f in cut}:
         X = m.P[m.verts[m.start[f]:m.start[f] + m.size[f]]]
         slack += float(np.abs(np.einsum("ij,ij->i", np.cross(X[1:-1] - X[0], X[2:] - X[0]), X[1:-1] - X.mean(axis=0))).sum())
-    # (and so does each face's own curving, where its nodes moved)
-    a, b = float(was.sum()) + swept, float(now.sum())
-    room = slack + ROUNDING * abs(swept) + ROUNDING * (abs(a) + across ** 3 * ROUNDING) * 1e3
+    rows, turn = _round(m, t.gone)
+    stands = ~np.isin(rows, t.wall_gone)
+    rows, turn = rows[stands], turn[stands]
+    o = m.P[m.verts[m.start[rows]]].mean(axis=0) if len(rows) else m.P.mean(axis=0)
+    held = np.concatenate([np.where(turn, -1.0, 1.0) * _under(t.P, m.verts, m.start, m.size, rows, o), _under(t.P, t.verts, t.start, t.size, fresh, o)])
+    a, b = float(held.sum()), float(now.sum())
+    room = slack + ROUNDING * float(np.abs(held).sum()) + ROUNDING * (abs(a) + across ** 3 * ROUNDING) * 1e3
     if abs(a - b) > room:
         raise NotTaken(f"the new cells hold {b:.6g} mm3 and the room they are to fill is {a:.6g} mm3: "
                        + ("some of the room is left empty" if b < a else "some of it is filled twice"))

@@ -20,11 +20,14 @@ SAID_ONLY = "said_only"
 #: the run box's one line while a mesh is ready and the run goes on; "improving" is followed by Opus's own reason
 LINES = {"checking": "A mesh is ready to use. Opus is checking it",
          "improving": "A mesh is ready to use. Opus is improving it",
-         "taken": "You took the mesh that was ready. Opus is finishing it",
+         "chosen": "Opus chose the mesh it hands over",
+         "taken": "Finishing the mesh you chose",
          "taken_away": "You took the mesh that was ready",
          "stopped": "You stopped the run. The mesh that was ready is being handed over"}
 #: the take mark's `why` when the user pressed Stop (application/job_cancel.stop_job)
 BY_STOP = "stop"
+#: ... and when they pressed "Use this mesh" on the page (application/take_mesh)
+BY_BUTTON = "button"
 
 
 def _m(v: Any) -> Mapping[str, Any]:
@@ -70,7 +73,11 @@ def lines_of(rec: Mapping[str, Any], lines: list[Mapping[str, Any]]) -> tuple[li
         if ok is True:
             met.append(str(ln.get("says") or lid))
         elif ok is False:
-            missed.append({"says": str(ln.get("says") or lid), "measured": got,
+            by = ln.get("source")
+            told = AB.row(by if by in AB.SOURCES else AB.PRODUCT, what=str(ln.get("says") or lid).rstrip(". "),
+                          asked="" if ACC.own_bar(dict(ln)) else ACC.bar_words(dict(ln)),
+                          built=ACC.number_words(dict(ln), got, str(_m(rec.get("measured_two")).get(lid) or "")))
+            missed.append({"says": str(ln.get("says") or lid), "measured": got, "said": AB.miss_words(told),
                            **({"your_own_target": "nobody asked for it"} if ACC.own_target(dict(ln)) else
                               {"chosen_by_you": "in your plan, not something the user asked for"} if ln.get("source") == AB.PLAN else {}),
                            **{k: ln[k] for k in ("target", "at_most", "at_least", "equals") if ln.get(k) is not None}})
@@ -159,4 +166,4 @@ def taken(job_id: str, *, store: Any = None) -> dict[str, Any] | None:
     return got if isinstance(got, dict) else None
 
 
-__all__ = ["BY_STOP", "LINES", "SAID_ONLY", "ask", "building_of", "lines_of", "ready", "ready_ids", "row_of", "state_of", "taken"]
+__all__ = ["BY_BUTTON", "BY_STOP", "LINES", "SAID_ONLY", "ask", "building_of", "lines_of", "ready", "ready_ids", "row_of", "state_of", "taken"]

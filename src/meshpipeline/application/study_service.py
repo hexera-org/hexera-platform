@@ -199,9 +199,10 @@ def public_worker(w: Mapping[str, Any]) -> dict[str, Any]:
     building: it waits for its restart (its row says so once a process that can start it has seen it)."""
     out: dict[str, Any] = {"build": w.get("build"), "state": w.get("state") or "waiting", "doing": w.get("doing") or "",
                            "step": w.get("step"), "of": w.get("of"), "status": w.get("status"),
-                           "numbers": dict(w.get("numbers") or {}), "since": w.get("since")}
+                           "numbers": dict(w.get("numbers") or {}), "since": w.get("since"),
+                           "ready": str(w.get("ready") or "") if w.get("state") == "working" else ""}
     if lost(w, _ports.clock().timestamp()):
-        out.update(state="waiting", doing=LOST_LINE)
+        out.update(state="waiting", doing=LOST_LINE, ready="")
     return out
 
 
@@ -655,7 +656,7 @@ def _machine_lost(st: Mapping[str, Any], n: int, seen: Mapping[str, Any]) -> boo
             return
         # BACK IN THE QUEUE FROM THE START: nothing of the lost try is kept (its folder is made afresh when it starts,
         # study_workers.engineer_runner), its place in the pool is given back, and pump starts it as the next attempt
-        for k in ("report", "beat", "beat_s", "begun", "step", "of"):
+        for k in ("report", "beat", "beat_s", "begun", "step", "of", "ready"):
             w.pop(k, None)
         w.update(state="waiting", dispatched=False, attempt=attempt_of(w) + 1, lost=restarts + 1, doing=line,
                  since=stamp)
@@ -802,6 +803,14 @@ def worker_doing(study_id: str, build: int, doing: str, *, step: int | None = No
             w["step"] = int(step)
         if of is not None:
             w["of"] = int(of)
+    _update_worker(study_id, build, edit)
+
+
+def worker_ready(study_id: str, build: int, line: str, *, attempt: int | None = None) -> None:
+    """A mesh of this worker is ready while it goes on: the line its row says (engineer/ready_mesh.LINES), "" once Opus is done."""
+    def edit(w: dict[str, Any]) -> None:
+        if w.get("state") == "working" and (attempt is None or attempt_of(w) == int(attempt)):
+            w.update(ready=str(line or ""), beat=_now())
     _update_worker(study_id, build, edit)
 
 

@@ -722,11 +722,13 @@ def _own_pass(gmsh, c: dict[str, Any], result: dict[str, Any]) -> None:
             # THE MEND AIMS AT THE FLOOR THE ENGINEER WORKS TO (17 Dec, a 255-face IGES: 25 elements under the corner
             # scaled Jacobian 0.1 stayed, because the mend aimed only at the aspect and dihedral limits): the corner
             # scaled Jacobian floor is one of its targets too
-            recs = MEND.mend_shapes_model(gmsh, vols, targets=[
+            # (this model is in millimetres: the mend tells its places from metres times `scale`)
+            recs = MEND.mend_shapes_model(gmsh, vols, scale=1000.0, targets=[
                 {"id": "floor", "figure": "scaled_jacobian", "op": ">=", "target": float(SHAPE_FLOOR)}])
             fixed = sum(int(r.get("mended") or 0) + int(r.get("moved_inside") or 0) + int(r.get("moved_on_cad") or 0)
                         for r in recs)
-            words = (f"the local mend changed {fixed:,} node(s) or element(s) round the worst shapes"
+            words = ("; ".join(w for w in (f"the local mend changed {fixed:,} node(s) or element(s) round the worst shapes",
+                                           MEND.holes_words(recs)) if w)
                      if recs else "the local mend found no element past the shape limits")
     except Exception as exc:      # noqa: BLE001 - the mesh as it was, said
         result["applied"].append({"id": c.get("id"), "op": "optimise", "done": False,
