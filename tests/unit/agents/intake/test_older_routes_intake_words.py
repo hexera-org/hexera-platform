@@ -42,13 +42,13 @@ def _flow_case(kept):
 
 # --- D4 / wave 11 D1-D3: no flow-conditions question, no scripted 3D flow plan ---------------------------------------
 
-@pytest.mark.parametrize("kept", [KP.opus_off_2d, lambda m: KP.opus_off(m, "cfd")], ids=["2d", "3d_handed_off"])
+@pytest.mark.parametrize("kept", [KP.opus_off, lambda m: KP.opus_off(m, "cfd")], ids=["2d", "3d_handed_off"])
 def test_a_kept_flow_part_gets_no_scripted_plan_and_no_conditions_question(kept):
     """The stage writes "the fluid flows through it" for a 2D case and for a 3D flow Opus handed off alike. The
     questionnaire owns neither turn (flow.owned): the 2D case is the intake model's own, and a 3D flow is Opus's
     (wave 11, lead decision 1) - the older intake plans no 3D flow and asks no fixed conditions question."""
     case = _flow_case(kept)
-    KP.assert_kept(KP.session(messages=case, dimensionality="2D" if kept is KP.opus_off_2d else "3D"))
+    KP.assert_kept(KP.session(messages=case, dimensionality="2D" if kept is KP.opus_off else "3D"))
     assert not flow.owned(case)
     assert flow.turn_mode(case, approval_live=False) == flow.MODE_FREE
     assert flow.return_line(case, approval_live=False) == ""

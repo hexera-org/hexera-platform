@@ -55,9 +55,8 @@ def read_triangles(path: Path) -> np.ndarray:
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".stl":
-        from meshpipeline.cad.stl_io import read_stl_triangles
-        tris = read_stl_triangles(path)
-        return np.asarray(tris, dtype=float).reshape(-1, 3, 3)
+        from meshpipeline.cad.stl_io import read_stl_corners
+        return read_stl_corners(path)
     if suffix == ".obj":
         return _read_obj(path)
     if suffix == ".vtp":

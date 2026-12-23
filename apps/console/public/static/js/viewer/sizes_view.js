@@ -6,7 +6,7 @@
 // Boundaries: the sizes and the words are the server's, read from the stored plan (application/plan_sizes); nothing
 // here sizes anything. It shows the PLAN, never a mesh. The switch on the bar is the stage's (geometry_stage.js).
 import { esc } from "../core/format.js";
-import { SHELL_RAMP, lengthText, lengthsIn, wallColour } from "../render/fea_form.js";
+import { WALL_RAMP, lengthText, lengthsIn, wallColour } from "../render/fea_form.js";
 import { b64f32, b64u32 } from "./scene/vtk_load.js";
 
 const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
@@ -27,7 +27,7 @@ export function sizeColour(mm, lo, hi) {
 export function sizesLegendHtml(got, p) {
   const lo = Number(got.min_mm), hi = Number(got.max_mm);
   const one = Math.abs(hi - lo) <= 1e-9;
-  const stops = SHELL_RAMP.map((c, i) => `${rgb(c)} ${Math.round(100 * i / (SHELL_RAMP.length - 1))}%`).join(", ");
+  const stops = WALL_RAMP.map((c, i) => `${rgb(c)} ${Math.round(100 * i / (WALL_RAMP.length - 1))}%`).join(", ");
   const bar = one ? rgb(sizeColour(lo, lo, hi)) : `linear-gradient(90deg, ${stops})`;
   return `<div class="gs-lg-ramp"><span>Planned size</span><i class="gs-ramp" style="background:${bar}"></i>`
     + `<span class="gs-lg-v">${esc(rangeText(lo, hi, p))}</span></div>`

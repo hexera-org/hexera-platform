@@ -1,6 +1,6 @@
 # Responsibility: Pin the 4 Dec standing rule for the flow chain - a run ends without a mesh only when no engine wrote a
-#   valid one: the shared checks are notes on a delivered mesh, a refusal never stands over a valid mesh, the run's clock
-#   hands over instead of replaying, and an engine we chose ourselves hands over when admission refuses it.
+#   valid one: the shared checks are notes on a delivered mesh, a refusal never stands over a valid mesh,
+#   and an engine we chose ourselves hands over when admission refuses it.
 from __future__ import annotations
 
 import asyncio
@@ -11,6 +11,7 @@ import pytest
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.pipeline import engine_fallback as lad
+from meshpipeline.pipeline import opus_run
 
 # the shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
 
@@ -55,39 +56,6 @@ def test_a_cad_check_after_another_refusal_reads_its_own_record():
 #  test_every_flow_engine_declares_the_note_gates_non_blocking)
 
 
-def test_a_cfmesh_mesh_beyond_rescue_is_judged_when_it_is_valid():
-    from meshpipeline.agents.builder.tools.meshing import _fatal_as_built
-    assert _fatal_as_built({"quality": {"cells": 4_000_000, "fatal": []}}) is False
-    assert _fatal_as_built({"quality": {"cells": 4_000_000, "fatal": ["open cells"]}}) is True
-    assert _fatal_as_built({}) is True          # unmeasured: the TIME-15 refusal stands as before
-
-
-# the run's clock and the guard clock
-
-def test_a_share_stop_wins_over_the_guard_trip_of_the_same_moment(tmp_path):
-    from meshpipeline.engines.clock_stop import write_step_aside
-    from meshpipeline.pipeline.executor import _past_run_share
-    ws = tmp_path / "attempt_2"
-    ws.mkdir()
-    assert _past_run_share(ws) is False
-    write_step_aside(ws)
-    assert _past_run_share(ws) is True
-
-
-def test_an_attempt_stopped_at_its_share_never_says_mesh_built(tmp_path):
-    from meshpipeline.agents.builder.agent import _closing_note
-    from meshpipeline.engines.clock_stop import write_step_aside
-    from meshpipeline.engines.registry import get_spec
-    ws = tmp_path / "attempt_2"
-    marker = ws / get_spec("snappy").deliverable.marker
-    marker.parent.mkdir(parents=True)
-    marker.write_text("")                      # the background cells the stopped mesher left
-    attempt = types.SimpleNamespace(engine="snappy", workspace=ws)
-    assert _closing_note(attempt, 0, 1).startswith("Mesh built")
-    write_step_aside(ws)
-    assert _closing_note(attempt, 0, 1) == "No mesh came out of this attempt"
-
-
 # the routes
 
 def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
@@ -102,21 +70,19 @@ def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
 
     def _refuse(source, **over):
         state = {"job_id": "j", "engine": "gmsh", "engine_source": source, "purpose": "external_cfd",
-                 "retry_count": 1, "input_kind": "body-surface", **over}
+                 "retry_count": 1, "input_kind": "body-surface", "dimensionality": "3D", **over}
         return asyncio.run(GA._refuse(state, "j", "gmsh", [refusal], analysis=None))
-    # a kept route's run (a 2D flow - the real gate reads it as kept, never a forged owner): the ladder moves on by
-    # itself to an engine that takes it (handed in here: no second engine takes a real kept 2D request); its switch
-    # note says so
-    from meshpipeline.pipeline import opus_run
-    assert not opus_run.owns({"purpose": "external_cfd", "engine": "gmsh", "dimensionality": "2D"})
-    out = _refuse(lad.SOURCE_SUGGESTED, dimensionality="2D")
+    # a run the older path started (its owner recorded then): the ladder moves on by itself to an engine that takes
+    # it; its switch note says so
+    kept = {opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
+    out = _refuse(lad.SOURCE_SUGGESTED, **kept)
     assert out["retry_count"] == 1 and not said
-    # on Opus's run (the same request in 3D) no ladder moves it, so the refusal is never silent (a typed gmsh has no
+    # on Opus's run no ladder moves it, so the refusal is never silent (a typed gmsh has no
     # Opus route: said plainly)
-    out = _refuse(lad.SOURCE_SUGGESTED, dimensionality="3D")
+    out = _refuse(lad.SOURCE_SUGGESTED)
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said
     said.clear()
-    out = _refuse("user_direct", dimensionality="2D")
+    out = _refuse("user_direct", **kept)
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said   # ENG-6: the user's own engine is asked
 
 

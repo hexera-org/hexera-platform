@@ -202,6 +202,7 @@ function drawXY(svg, host, o) {
   const colourOf = (c) => (fc && isNum(c) ? scale(cmax > cmin ? (c - cmin) / (cmax - cmin) : 1) : null);
   if (fc && cvals.length) colourKey(svg, o, fc, cmin, cmax, scale);
 
+  const lines = [];
   // lines: one per value of "Lines by", or one through every point on a line plot; repeated x values meet at their mean
   if (o.kind === "line" || fl) {
     const groups = new Map();
@@ -220,14 +221,17 @@ function drawXY(svg, host, o) {
         .map(([x, yv]) => [f.sx(x), f.sy(yv.reduce((s, v) => s + v, 0) / yv.length)]);
       if (path.length < 2) return;
       const stroke = keys.length > 1 ? scale(keys.length > 1 ? i / (keys.length - 1) : 1) : null;
+      const of = groups.get(k).map((p) => p.build);
       const pl = svgEl("polyline", { class: "pl-line", points: path.map(([x, y]) => `${f1(x)},${f1(y)}`).join(" "),
-                                     "data-line": String(k) }, lg);
+                                     "data-line": String(k), "data-builds": of.join(",") }, lg);
+      if (keys.length > 1) lines.push({ path, g: pl, info: { builds: of, fails: [], words: `${fl ? `${lowerLabel(fl)} ${withUnit(k, fl)} · ` : ""}${buildList(of)}` } });
       if (stroke) pl.style.stroke = stroke;
       if (fl && keys.length <= 6) {
         const [ex, ey] = path[path.length - 1];
         const t = text(lg, Math.min(ex + 8, f.R - 2), ey + 3.5, `${lowerLabel(fl)} ${withUnit(k, fl)}`, "pl-glabel",
                        ex + 8 > f.R - 60 ? "end" : "start");
         if (ex + 8 > f.R - 60) t.setAttribute("y", f1(ey - 9));
+        t.setAttribute("data-builds", of.join(","));
       }
     });
   }
@@ -261,7 +265,7 @@ function drawXY(svg, host, o) {
     near.push({ px, py, g, info });
     out.push({ build: p.build, x: p.x, y: p.y, px, py, failing: fails });
   });
-  nearestPoint(svg, o, near);
+  nearestPoint(svg, o, near, lines);
   declutter([...svg.querySelectorAll(".pl-glabel"), ...svg.querySelectorAll(".pl-lab")],
             [...svg.querySelectorAll(".pl-limlab, .pl-key text, .pl-dot, .pl-ring")]);
   svg.setAttribute("aria-label", `${fy.label} against ${fx.label}, ${pts.length} build${pts.length === 1 ? "" : "s"}`);
@@ -269,9 +273,14 @@ function drawXY(svg, host, o) {
 }
 
 /* The point nearest the pointer (within HIT px) is the one hovered and clicked: two builds a few pixels apart each
-   stay reachable, which overlapping hit circles alone would not give. */
-const HIT = 14;
-function nearestPoint(svg, o, near) {
+   stay reachable, which overlapping hit circles alone would not give. Clear of every point, a line within LINE_HIT px
+   says which builds it joins. */
+const HIT = 14, LINE_HIT = 7;
+const offSegment = (x, y, [ax, ay], [bx, by]) => {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2;
+};
+function nearestPoint(svg, o, near, lines = []) {
   let cur = null;
   const at = (e) => {
     const r = svg.getBoundingClientRect();
@@ -283,13 +292,16 @@ function nearestPoint(svg, o, near) {
     }
     let best = null, bd = HIT * HIT;
     near.forEach((n) => { const d = (n.px - x) ** 2 + (n.py - y) ** 2; if (d <= bd) { bd = d; best = n; } });
+    if (best) return best;
+    bd = LINE_HIT * LINE_HIT;
+    lines.forEach((n) => n.path.slice(1).forEach((b, i) => { const d = offSegment(x, y, n.path[i], b); if (d <= bd) { bd = d; best = n; } }));
     return best;
   };
   svg.addEventListener("pointermove", (e) => {
     const n = at(e);
     if (n === cur) return;
     cur = n;
-    svg.style.cursor = n ? "pointer" : "";
+    svg.style.cursor = n && n.info.build ? "pointer" : "";
     if (n) { if (o.onHover) o.onHover(n.info, n.g); } else if (o.onLeave) o.onLeave();
   });
   svg.addEventListener("pointerleave", () => {
@@ -297,7 +309,7 @@ function nearestPoint(svg, o, near) {
     cur = null;
     svg.style.cursor = "";
   });
-  svg.addEventListener("click", (e) => { const n = at(e); if (n && o.onPick) o.onPick(n.info.build); });
+  svg.addEventListener("click", (e) => { const n = at(e); if (n && n.info.build && o.onPick) o.onPick(n.info.build); });
 }
 
 /* ---------------------------------------------------------------- bar -------------------------------------------- */
@@ -381,7 +393,8 @@ function keyRows(names, o) {
   return { rows: shown, left: names.length - shown.reduce((s, x) => s + x.names.length, 0) };
 }
 
-/* of the outlines, the one nearest the pointer in the bar it is over is the one hovered, brought out and clicked */
+/* of the outlines, the one nearest the pointer in the bar it is over is the one hovered, brought out and clicked. Returns
+   what lets go of it (the pointer is on something else of the plot). */
 function nearestOutline(svg, o, near) {
   let cur = null;
   const at = (e) => {
@@ -390,15 +403,14 @@ function nearestOutline(svg, o, near) {
   };
   const go = (n) => {
     if (n === cur) return;
-    if (cur) cur.line.classList.remove("is-on");
     cur = n;
     svg.style.cursor = n ? "pointer" : "";
-    svg.classList.toggle("has-on", !!n);
-    if (n) { n.line.classList.add("is-on"); if (o.onHover) o.onHover(n.info, n.g); } else if (o.onLeave) o.onLeave();
+    if (n) { if (o.onHover) o.onHover(n.info, n.g); } else if (o.onLeave) o.onLeave();
   };
   svg.addEventListener("pointermove", (e) => go(at(e)));
   svg.addEventListener("pointerleave", () => go(null));
   svg.addEventListener("click", (e) => { const n = at(e); if (n && o.onPick) o.onPick(n.info.build, n.info); });
+  return () => go(null);
 }
 
 function drawHist(svg, host, o) {
@@ -499,11 +511,11 @@ function drawHist(svg, host, o) {
                          from: b.from, to: b.to, first: i === 0, last: end, past: p > 0 && p === c,
                          count: c, seen: isNum(b.seen) ? b.seen : null } : null };
       mark(o, g, info, { pointer: !many });
-      if (many && c) near.push({ x0, x1, py: top_, g, info, line });
+      if (many && c) near.push({ x0, x1, py: top_, g, info });
       out.push({ build: h.build, from: b.from, to: b.to, count: c, px: bx, w });
     });
   });
-  if (many) nearestOutline(svg, o, near);
+  const letGo = many ? nearestOutline(svg, o, near) : () => {};
   if (K > 1) {
     const lg = svgEl("g", { class: "pl-key" }, svg);
     let k = 0;
@@ -511,9 +523,15 @@ function drawHist(svg, host, o) {
       let x = o.width - MARGIN.r - row.width;
       const y = 17 + 15 * i;
       row.names.forEach((t) => {
-        const sw = svgEl("rect", { class: many ? "pl-swatch is-line" : "pl-swatch", x: f1(x), y: many ? y - 5 : y - 9, width: 10, height: many ? 2 : 10, rx: 1 }, lg);
-        if (many) sw.style.fill = tone(k); else sw.style.fillOpacity = String(HIST_OPACITY[k]);
-        text(lg, x + 15, y, t, "pl-tick");
+        // (pointed at, its name brings out its build)
+        const g = svgEl("g", { class: "pl-name", "data-build": hists[k].build }, lg), n = hists[k].build;
+        const sw = svgEl("rect", { class: many ? "pl-swatch is-line" : "pl-swatch", x: f1(x), y: many ? y - 5 : y - 9, width: 10, height: many ? 2 : 10, rx: 1 }, g);
+        if (many) sw.style.setProperty("--tone", tone(k)); else sw.style.fillOpacity = String(HIST_OPACITY[k]);
+        text(g, x + 15, y, t, "pl-tick");
+        svgEl("rect", { class: "pl-hit", x: f1(x - 3), y: y - 11, width: f1(21 + t.length * CHAR), height: 15 }, g);
+        g.addEventListener("pointerenter", () => { letGo(); o.onPoint([n]); });
+        g.addEventListener("pointermove", (e) => e.stopPropagation());
+        g.addEventListener("pointerleave", () => o.onPoint(null));
         x += 15 + t.length * CHAR + KEY_GAP;
         k += 1;
       });
@@ -524,15 +542,28 @@ function drawHist(svg, host, o) {
   return { points: out, frame: f };
 }
 
+/* THE BUILDS POINTED AT stand out and the others go faint. Nothing changes when none of them is drawn here, or all are. */
+function lightUp(svg, builds) {
+  const on = new Set(builds || []), all = [...svg.querySelectorAll("[data-build],[data-builds]")];
+  const is = all.map((el) => (el.dataset.builds || el.dataset.build).split(",").some((b) => on.has(Number(b))));
+  const some = is.includes(true) && is.includes(false);
+  svg.classList.toggle("has-on", some);
+  all.forEach((el, i) => el.classList.toggle("is-on", some && is[i]));
+}
+
 /** Draw `o.kind` into `host` (emptied first). o = { kind, spec, series | hists, fields, width, height,
- *  onHover(info, el), onLeave(), onPick(build, info) }. Returns { points, frame } - each mark's build and pixel place. */
+ *  onHover(info, el), onLeave(), onPick(build, info), onPoint(builds | null) - the builds pointed at, here }. Returns
+ *  { points, frame, light(builds | null) } - each mark's build and pixel place, and builds brought out from outside. */
 export function drawChart(host, o) {
   host.replaceChildren();
   const W = Math.max(240, Math.round(o.width || 600)), H = Math.max(180, Math.round(o.height || 300));
   const opts = { ...o, width: W, height: H };
   const svg = svgEl("svg", { class: `pl-svg pl-kind-${o.kind}`, width: W, height: H, viewBox: `0 0 ${W} ${H}`,
                              role: "group" }, host);
-  if (o.kind === "histogram") return drawHist(svg, host, opts);
-  if (o.kind === "bar") return drawBar(svg, host, opts);
-  return drawXY(svg, host, opts);
+  const light = (builds) => lightUp(svg, builds);
+  opts.onPoint = (builds) => { light(builds); if (o.onPoint) o.onPoint(builds); };
+  opts.onHover = (info, el) => { opts.onPoint(info.builds || [info.build]); if (o.onHover) o.onHover(info, el); };
+  opts.onLeave = () => { opts.onPoint(null); if (o.onLeave) o.onLeave(); };
+  const draw = o.kind === "histogram" ? drawHist : o.kind === "bar" ? drawBar : drawXY;
+  return { ...draw(svg, host, opts), light };
 }

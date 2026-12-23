@@ -18,7 +18,7 @@ DIAG = ("[DOMAIN_EXTENT_MISMATCH] downstream: requested 8L, mesh has 6.67L (tole
 @pytest.mark.asyncio
 async def test_a_nearmiss_hands_the_builder_the_gates_diagnostic_verbatim():
     out = await node_classifier({
-        "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D", "retry_count": 1,
+        "job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "dimensionality": "3D", "retry_count": 1,
         "executor_success": True,
         "requirement_caveats": CAVEAT,
         "executor_output": DIAG,
@@ -38,7 +38,7 @@ async def test_a_nearmiss_hands_the_builder_the_gates_diagnostic_verbatim():
 async def test_a_clean_reviewer_fail_still_takes_the_reviewer_branch():
     # a dispute's review: the only review that sends a validated mesh here since VER-5 (wave 5 B, reviewer D1)
     st = {
-        "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D", "retry_count": 1,
+        "job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "dimensionality": "3D", "retry_count": 1,
         "executor_success": True,
         "requirement_caveats": [],
         "reviewer_feedback": "layer coverage 45.8% on the suction side",

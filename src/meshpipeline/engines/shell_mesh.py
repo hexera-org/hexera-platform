@@ -501,4 +501,21 @@ def _collapse_short(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_fac
     T = np.array(out_t, dtype=np.int64).reshape(-1, 3)
     return Q, T, fq, ft, merged
 
-__all__ = ["ShellMesh", "edge_census", "edge_users", "collapse_short", "orient"]
+
+def conn_of(mesh: ShellMesh) -> list[list[int]]:
+    """Element connectivity, quads first then triangles (the ids shell_region_tools uses)."""
+    return [list(map(int, q)) for q in np.asarray(mesh.quads).reshape(-1, 4)] + \
+           [list(map(int, t)) for t in np.asarray(mesh.trias).reshape(-1, 3)]
+
+
+def edges_of(conn: list[list[int]]) -> dict[tuple[int, int], list[int]]:
+    """The elements at every edge (its two nodes, the lower first)."""
+    out: dict[tuple[int, int], list[int]] = {}
+    for e, c in enumerate(conn):
+        for k in range(len(c)):
+            a, b = c[k], c[(k + 1) % len(c)]
+            out.setdefault((min(a, b), max(a, b)), []).append(e)
+    return out
+
+
+__all__ = ["ShellMesh", "edge_census", "edge_users", "conn_of", "edges_of", "collapse_short", "orient"]

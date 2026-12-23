@@ -102,7 +102,8 @@ class LiveReply:
         self.lines: list[str] = []          # the turn's thinking lines, earlier calls' first
         self._call_lines: list[str] = []    # this call's
         self._pool: list[float] = []
-        self.text = ""
+        #: the reply as far as it is written (never `text`: that is the watcher's own hand-off, below)
+        self.reply_text = ""
         self.plan = ""
         #: the reply text each earlier call streamed (a reply sent back for a number, then written again)
         self.streamed: list[str] = []
@@ -123,8 +124,8 @@ class LiveReply:
             self.calls.pop()               # a retried attempt that produced nothing
         self.lines += self._call_lines
         self._call_lines = []
-        if self.text and (not self.streamed or self.streamed[-1] != self.text):
-            self.streamed.append(self.text)
+        if self.reply_text and (not self.streamed or self.streamed[-1] != self.reply_text):
+            self.streamed.append(self.reply_text)
         try:
             self._pool = [float(v) for v in self.allowed()]
         except Exception:      # noqa: BLE001 - no pool: no line with a number passes
@@ -161,7 +162,7 @@ class LiveReply:
         if isinstance(text, str) and text:
             if self.thought_s is None:
                 self.thought_s = round(self.clock() - self.t0, 1)
-            self.text = text
+            self.reply_text = text
         if isinstance(plan, str):
             self.plan = plan
         self._send()
@@ -172,8 +173,8 @@ class LiveReply:
     # ------------------------------------------------------------------------------------------- the pushes
     def payload(self) -> dict[str, Any]:
         out: dict[str, Any] = {"lines": (self.lines + self._call_lines)[-MAX_LINES:]}
-        if self.text:
-            out["text"] = self.text
+        if self.reply_text:
+            out["text"] = self.reply_text
         if self.plan:
             out["plan"] = self.plan
         if self.thought_s is not None:
@@ -198,7 +199,7 @@ class LiveReply:
         """Whether the page was shown reply words that are not the words kept (any call's): then it is told the reply
         was corrected. Spacing alone never counts."""
         same = " ".join(str(kept or "").split())
-        shown = [*self.streamed, *([self.text] if self.text else [])]
+        shown = [*self.streamed, *([self.reply_text] if self.reply_text else [])]
         return any(" ".join(s.split()) != same for s in shown)
 
     # ------------------------------------------------------------------------------------------- the clock

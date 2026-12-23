@@ -158,6 +158,8 @@ def _outside_imports(tree: ast.AST) -> dict[str, str]:
 #: what carries the USER's words in engineer code (the turn's words, the request, the notes) - narrower than
 #: _mentions_words, which also catches the engineer's own lines and the meshes "users" were given
 _USERS_WORDS = {"request_txt", "user_notes", "user_words", "said", "notes"}
+#: the locked room of Opus's scripts: what is "said" to it is what a script printed, and its patterns read python's own error text
+_NOT_THE_USER = ("meshpipeline.sandbox.picture_jail",)
 
 
 def _carries_users_words(node: ast.AST) -> bool:
@@ -199,7 +201,7 @@ def test_no_engineer_code_calls_a_word_reader_from_outside_the_engineer_folder()
             f = node.func
             root = f.id if isinstance(f, ast.Name) else (f.value.id if isinstance(f, ast.Attribute)
                                                          and isinstance(f.value, ast.Name) else None)
-            if root not in outside:
+            if root not in outside or outside[root].startswith(_NOT_THE_USER):
                 continue
             if any(_carries_users_words(arg) for arg in [*node.args, *[k.value for k in node.keywords]]) \
                     and _uses_patterns(outside[root]):

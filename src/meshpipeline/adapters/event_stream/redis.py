@@ -169,9 +169,9 @@ class JobPublisher:
     def stage(self, op_id: str = "") -> None:
         self._emit_keyed(E.stage(self.agent), op_id)
 
-    def attempt(self, n: int, of: int, op_id: str = "") -> None:
+    def attempt(self, n: int, op_id: str = "") -> None:
         # the attempt number IS the occurrence, so it is a sensible default identity
-        self._emit_keyed(E.attempt(self.agent, n, of), op_id or f"attempt:{n}")
+        self._emit_keyed(E.attempt(self.agent, n), op_id or f"attempt:{n}")
 
     def note(self, text: str, tone: str = "info", op_id: str = "") -> None:
         self._emit_keyed(E.note(self.agent, text, tone), op_id)

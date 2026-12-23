@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 
 import numpy as np
 
+from meshpipeline.engines import cell_size as CS
 from meshpipeline.engines import mesh_requirements as MR
 
 #: what a whole-mesh entry is called in the plan's words
@@ -358,8 +359,8 @@ def unchecked(req: Mapping | None, why: str = "") -> dict | None:
 
 def face_size_mm(mesh, faces: Iterable[str], *, face_tags: Mapping[str, Iterable[int]] | None = None,
                  mm_per_unit: float = 1000.0) -> float | None:
-    """The typical element size ON the named CAD faces of a built solid (the median edge of the boundary triangles
-    meshed on them, corner nodes), in mm; None when none of them holds a triangle. A single part's Face_k is CAD tag k
+    """The element size ON the named CAD faces of a built solid (engines/cell_size: the boundary triangles meshed on them, by
+    area), in mm; None when none of them holds a triangle. A single part's Face_k is CAD tag k
     (the mesh is keyed by the CAD's own tags); an assembly's names need `face_tags`."""
     tags: list[int] = []
     for f in faces:
@@ -374,9 +375,7 @@ def face_size_mm(mesh, faces: Iterable[str], *, face_tags: Mapping[str, Iterable
     index = np.full(int(ids.max()) + 1, -1, dtype=np.int64)
     index[ids] = np.arange(len(ids))
     t = index[np.concatenate(tris).astype(np.int64)]
-    xyz = np.asarray(mesh.xyz, dtype=float)
-    edges = np.concatenate([np.linalg.norm(xyz[t[:, b]] - xyz[t[:, a]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))])
-    return float(np.median(edges)) * mm_per_unit
+    return CS.on_surface(np.asarray(mesh.xyz, dtype=float), t) * mm_per_unit
 
 
 def _picked_row(row: Mapping, req: Mapping, entry: Mapping, mesh, *, places: Mapping, face_tags,
@@ -490,13 +489,14 @@ def _finer_row(row: Mapping, req: Mapping, finer: list, mesh, *, face_tags, mm_p
 
 def _typical(mesh, m: Mapping, plan: Mapping | None, face_tags, mm_per_unit: float) -> tuple[float, bool]:
     """(typical_size, whether it was read away from the refined zones). Too few elements away from them (a
-    thin-walled part, every wall a zone): the median away from the user's OWN finer places at least (the faces they
+    thin-walled part, every wall a zone): the size away from the user's OWN finer places at least (the faces they
     picked, the areas they sized, and the distance their sizes grow back over) - never dragged down by their own
     0.5 mm faces (dev, 11 Dec: "about 0.7459 mm" told for the 5 mm typed)."""
     # NOTE-41: on the part's surface - the edge the user sees and measures; the tetrahedra inside grow past it by
     # design (F01, 11 Dec: a 5 mm surface, 4.95 mm measured, was told "about 6.52 mm" from the inner tetrahedra)
     surf = _surface_size(mesh)
-    size, centre = surf if surf is not None else (_element_size(m), None)
+    size, centre, much = surf if surf is not None else (_element_size(m), None, None)
+    much = np.ones(len(size)) if much is None else much
     if not len(size):
         return 0.0, False
     at = {"centre": centre} if centre is not None else {}
@@ -504,16 +504,16 @@ def _typical(mesh, m: Mapping, plan: Mapping | None, face_tags, mm_per_unit: flo
     used = bool(away is not None and len(away) == len(size) and int(away.sum()) >= AWAY_MIN_SHARE * len(size)
                 and int(away.sum()) < len(size))
     if used:
-        size = size[away]
+        size, much = size[away], much[away]
     elif plan and _own_zones(plan):
         own = away_from_refined(mesh, {**plan, "zones": _own_zones(plan)}, face_tags=face_tags, **at)
         if own is not None and len(own) == len(size) and 0 < int(own.sum()) < len(size):
-            size = size[own]
-    return float(np.median(size)) * float(mm_per_unit), used
+            size, much = size[own], much[own]
+    return CS.middle(size, much) * float(mm_per_unit), used
 
 
-def _surface_size(mesh) -> tuple[np.ndarray, np.ndarray] | None:
-    """NOTE-41: (each surface triangle's mean corner edge, its centre), in the mesh's units - the surface read off the
+def _surface_size(mesh) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """NOTE-41: (each surface triangle's size, its centre, its area), in the mesh's units - the surface read off the
     tetrahedra themselves (the corner faces used by one element only), so it never depends on which faces were named;
     None when the mesh holds no tetrahedra (their recorded edges are measured instead)."""
     els = np.asarray(getattr(mesh, "elements", None) if getattr(mesh, "elements", None) is not None else [])
@@ -538,9 +538,8 @@ def _surface_size(mesh) -> tuple[np.ndarray, np.ndarray] | None:
     t = f[cnt[np.ravel(inv)] == 1]
     if not len(t):
         return None
-    X = np.asarray(mesh.xyz, dtype=float)[t]
-    edges = np.stack([np.linalg.norm(X[:, b] - X[:, a], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))])
-    return edges.mean(axis=0), X.mean(axis=1)
+    xyz = np.asarray(mesh.xyz, dtype=float)
+    return CS.of_plane(xyz, t), xyz[t].mean(axis=1), CS.plane_area(xyz, t)
 
 
 def _own_zones(plan: Mapping) -> list[dict]:

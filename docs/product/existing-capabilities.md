@@ -156,8 +156,8 @@ the builder grading its own homework.
 
 ## 13. Retry ladder with honest reporting — LIVE
 
-Up to 3 build attempts (`MAX_BUILDER_RETRIES=1` → +2). The pipeline records why each attempt
-failed and which gate rejected it. Transient infrastructure failures are replayed separately
+A mesh a check refuses goes back to Opus with what the check measured, as often as Opus builds something new; there is
+no number of tries. The pipeline records why each attempt failed and which gate rejected it. Transient infrastructure failures are replayed separately
 from mesh failures (`node_infra_retry`), and a deterministic repeat halts early rather than
 burning attempts. A review that ends without a verdict on a mesh that already passed every gate
 (it stalled, ran out of time, or its renderer or provider dropped out) is started again on the
@@ -187,6 +187,9 @@ Added 2026-09-28. `POST /simulation/{job_id}/cancel` (`api/v1/simulation.py`; th
 `application/job_cancel.py`) ends a job its owner no longer wants, from `pending` through
 `running`. The console shows **Cancel run** on the process card of a live run, behind a confirm
 step with an optional reason.
+
+A run that has a mesh ready is not cancelled: it hands that mesh over and ends by itself (`finishing` in the answer,
+`job_cancel.stop_job`), also while it waits for Opus. Pressed again, or with none ready, the run is cancelled.
 
 One cancel, in one transaction: the worker is evicted (its execution fence is revoked and its
 token cleared, so its late result is refused at every fence and by the transition table), the job

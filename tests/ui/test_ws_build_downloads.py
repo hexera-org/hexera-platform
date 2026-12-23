@@ -103,5 +103,5 @@ def test_a_built_builds_verdict_says_the_ledgers_status_words(page, base_url):
       return {passed, notes};
     })()""", timeout=120)
     assert got["passed"] and got["passed"].startswith("Passed.") and "not reviewed" not in got["passed"], got
-    assert got["notes"] and got["notes"].startswith("Passed with notes."), got
+    assert got["notes"] and got["notes"].startswith("Delivered with notes."), got
     assert_clean(page, "a passed build and one with notes shown")

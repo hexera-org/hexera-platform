@@ -42,6 +42,11 @@ export function startsBuild(ev) {
   return !!ev && (ev.type === "meshing" || (ev.type === "narrate" && ev.kind === "machine"));
 }
 
+/** THE RUN MOVED TO ANOTHER MACHINE: a line no step of the run said (application/maintenance/cleanup.publish_job_note, which
+ *  is not the run). Nothing runs until that machine is up, and the run starts over there, so its steps do too. The server
+ *  reads its log by the same rule (contracts/run_rows.moves), so the page and the chat name the same step. */
+export function moves(ev) { return !!ev && ev.type === "note" && !ev.stage; }
+
 /** The row an event of `stage` goes to. `building` is whether this attempt's mesher has started;
  *  `fallback` is the row the run is in (for a stage this table does not know). Pure. */
 export function rowFor(stage, ev, building, fallback = "engine") {

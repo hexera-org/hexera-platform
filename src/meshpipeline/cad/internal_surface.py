@@ -65,8 +65,17 @@ OUTWARD_LEAN = 0.3
 
 
 class InternalSurfaceError(RuntimeError):
-    """The surface cannot be made into a closed fluid boundary with the confirmed openings - it is
-    said in words the user can act on."""
+    """The surface cannot be made into a closed fluid boundary with the confirmed openings: why, in plain words, and the
+    places (`at_mm`) when they are known."""
+
+    def __init__(self, words: str = "", *, at_mm: list[list[float]] | None = None) -> None:
+        super().__init__(words)
+        self.at_mm = [list(p) for p in at_mm or []]
+
+
+class OpeningsApart(InternalSurfaceError):
+    """Openings that do not lead into one another: said with their names. Opus looks at them and corrects them, or takes
+    another way."""
 
 
 @dataclass
@@ -204,17 +213,22 @@ def staging_failure(workspace) -> str:
 def stage_internal(source_path, workspace, *, prepared, intake_patches: list | None,
                    input_kind: str = "", out_name: str = "_internal_stls",
                    declared_ports=None, cad_kwargs: dict | None = None) -> dict:
-    """The internal-flow staging for any source file, in the shape every engine reads (see
-    stage_internal_surface). A CAD solid goes through the B-rep path exactly as before; a surface
-    (STL, OBJ, PLY, VTP, ... - whatever the shared staging turned into the workspace's metre
-    surface, input.stl) goes through this module. When the B-rep path cannot separate the fluid
-    (an opening that is not a flat face, say) the solid's own tessellation is staged the surface
-    way instead, and the record says so. A declaration that disagrees with the geometry is never
-    retried: it is the user's to settle."""
+    """The internal-flow staging for any source file, in the shape every engine reads (see stage_internal_surface), one way
+    and no other: a CAD solid from its B-rep, a surface (STL, OBJ, PLY, VTP, ... - whatever the shared staging turned into
+    the workspace's metre surface, input.stl) through this module; or the way Opus chose at an earlier stop
+    (engines/workspace_facts.read_fluid_way): the inside wrapped, or a CAD solid's own triangles closed at the openings.
+    What cannot be staged raises, with why: no other way is tried here."""
+    from meshpipeline.engines.workspace_facts import read_fluid_way
     ws = Path(workspace)
     out_dir = ws / out_name
-    if is_cad(source_path):
-        from meshpipeline.cad.cad_tessellate import tessellate_internal
+    way = read_fluid_way(ws)
+    if way.get("how") == "wrap":
+        from meshpipeline.cad.alpha_wrap.inside_stage import stage_by_inside_wrap
+        return stage_by_inside_wrap(ws, out_dir, intake_patches=intake_patches, input_kind=input_kind,
+                                    why="Opus chose it", size_mm=way.get("size_mm"))
+    off_flat = ""
+    if is_cad(source_path) and way.get("how") != "part_triangles":
+        from meshpipeline.cad.cad_tessellate import ReadFromTriangles, tessellate_internal
         from meshpipeline.engines.port_binding import BindError, declaration_targets
         try:
             return tessellate_internal(
@@ -223,57 +237,50 @@ def stage_internal(source_path, workspace, *, prepared, intake_patches: list | N
                 declared_ports=(declared_ports if declared_ports is not None
                                 else declaration_targets(intake_patches or [])),
                 **(cad_kwargs or {}))
-        except BindError:
-            raise                                 # the user's to settle: not staged a second way
-        except InternalSurfaceError as exc:
-            # INS-54: the fluid could not be closed from the B-rep - the inside wrap builds it from the part's own
-            # surface and the confirmed openings before the stop is said (its own refusal, when the user's to settle)
-            rec = inside_wrap_instead(out_dir, bound_patches(ws, intake_patches), input_kind, exc)   # INT-tmp28
-            if rec is not None:
-                return rec
+        except ReadFromTriangles as exc:
+            # INS-19, WHICH KIND OF PART THIS IS, no way round a failure: its CAD faces hold no lids for its openings
+            logger.info("internal staging (INS-19): the part is read from its triangles: %s", str(exc)[:300])
+            off_flat = str(exc)[:600]
+        except (BindError, InternalSurfaceError):
             raise
-        except Exception as exc:  # noqa: BLE001 - the surface path is the way out, said below
-            if not (ws / "input.stl").exists():
-                raise
-            logger.warning("internal staging: the B-rep path could not separate the fluid (%s: %s) "
-                           "- staging the solid's own surface instead", type(exc).__name__, exc)
-            t = stage_internal_surface(ws / "input.stl", out_dir, intake_patches=intake_patches,
-                                       input_kind=input_kind)
-            t["facts"]["cad_path_failed"] = f"{type(exc).__name__}: {exc}"[:300]
-            return t
-    return stage_internal_surface(ws / "input.stl", out_dir, intake_patches=intake_patches,
+        except Exception as exc:  # noqa: BLE001 - whatever stopped it is the stop, in its own words
+            logger.warning("internal staging: the fluid was not closed from the CAD's faces", exc_info=True)
+            raise InternalSurfaceError("the fluid could not be closed from the CAD's own faces at the openings: "
+                                       f"{str(exc) or type(exc).__name__}"[:600], at_mm=getattr(exc, "at_mm", None)) from exc
+    if is_cad(source_path) and not (ws / "input.stl").exists():
+        from meshpipeline.cad.cad_tessellate import tessellate_to_stl
+        tessellate_to_stl(source_path, ws / "input.stl", prepared=prepared)     # (a build started from the CAD file alone)
+    rec = stage_internal_surface(ws / "input.stl", out_dir, intake_patches=intake_patches, input_kind=input_kind)
+    if off_flat:
+        rec.setdefault("facts", {})["read_from_triangles"] = off_flat
+    return rec
+
+
+def stage_wall_around_fluid(source_path, workspace, *, prepared, intake_patches: list | None, input_kind: str = "",
+                            out_name: str = "_internal_stls") -> dict:
+    """The staging of a part (or an assembly) that is the wall round the fluid, for a mesher that fills whatever its
+    surface closes in. A CAD file's fluid is cut from its solids (cad/fluid_volume), as the other inside routes have it:
+    one closed boundary from the CAD's own faces; a part whose openings are not such a fluid's is read from its triangles.
+    Read from the triangles first, touching parts came out as walls through one another (a five-way valve: 754 crossing
+    pairs, a duct: 191 edges on three faces) and no mesher could fill them. A way Opus chose is taken alone."""
+    from meshpipeline.engines.workspace_facts import read_fluid_way
+    ws = Path(workspace)
+    if way := read_fluid_way(ws):
+        return stage_internal(source_path if way["how"] == "wrap" else ws / "input.stl", ws, prepared=prepared,
+                              intake_patches=intake_patches, input_kind=input_kind, out_name=out_name)
+    if is_cad(source_path):
+        from meshpipeline.cad.cad_tessellate import _occ_to_metres
+        from meshpipeline.cad.fluid_volume import stage_bounded
+        from meshpipeline.engines.port_binding import declaration_targets
+        rec = stage_bounded(source_path, ws / out_name, kind="cad", scale=_occ_to_metres(prepared).ScaleFactor(),
+                            declared=declaration_targets(intake_patches or []))
+        if rec is not None:
+            return rec
+    return stage_internal_surface(ws / "input.stl", ws / out_name, intake_patches=intake_patches,
                                   input_kind=input_kind)
 
 
 def stage_internal_surface(surface_path, out_dir, *, intake_patches: list | None = None,
-                           input_kind: str = "", close_leaks: float | None = None,
-                           inside_wrap: bool = True) -> dict:
-    """The surface staging (see _stage_internal_surface), and INS-54 when it cannot close the fluid: the inside wrap
-    (cad/alpha_wrap/inside_stage) builds the fluid wall from the part's own surface and the confirmed openings before
-    the stop is said. `inside_wrap=False` for a caller that only reads the staging (never meshes it)."""
-    try:
-        return _stage_internal_surface(surface_path, out_dir, intake_patches=intake_patches, input_kind=input_kind,
-                                       close_leaks=close_leaks)
-    except InternalSurfaceError as exc:
-        if not inside_wrap:
-            raise
-        rec = inside_wrap_instead(out_dir, intake_patches, input_kind, exc)
-        if rec is not None:
-            return rec
-        raise
-
-
-def inside_wrap_instead(out_dir, intake_patches, input_kind: str, exc: BaseException) -> dict | None:
-    """INS-54: the inside wrap's staging record in place of a staging stop, or None (the stop stands). Raises the
-    wrap's own InternalSurfaceError when it refused for a reason the user has to settle."""
-    from meshpipeline.cad.alpha_wrap.inside_stage import _why_words, stage_by_inside_wrap
-    out_dir = Path(out_dir)
-    # INT-tmp9: the wrap binds the openings the staging bound, never one it left as wall
-    return stage_by_inside_wrap(out_dir.parent, out_dir, intake_patches=bound_patches(out_dir.parent, intake_patches),
-                                input_kind=input_kind, why=_why_words(exc))
-
-
-def _stage_internal_surface(surface_path, out_dir, *, intake_patches: list | None = None,
                             input_kind: str = "", close_leaks: float | None = None) -> dict:
     """Stage a metre triangle surface for internal flow and write it into `out_dir`.
 
@@ -310,9 +317,11 @@ def _stage_internal_surface(surface_path, out_dir, *, intake_patches: list | Non
             sleeved = None
         if sleeved is not None:
             tris = sleeved
-    if str(input_kind or "").strip() != "fluid-domain":
+    from meshpipeline.engines.workspace_facts import read_fluid_way
+    if str(input_kind or "").strip() != "fluid-domain" and read_fluid_way(Path(surface_path).parent).get("how") != "part_triangles":
         # AN ASSEMBLY IN ONE TRIANGLE FILE (several closed parts): the fluid is the space inside
         # them, closed off at the declared openings (cad/fluid_volume) - as for a CAD assembly
+        # (not where Opus asked for the triangles as they are)
         from meshpipeline.cad.fluid_volume import MAX_TRIANGLES, closed_pieces, stage_bounded
         from meshpipeline.engines.port_binding import declaration_targets
         if len(tris) <= MAX_TRIANGLES and closed_pieces(tris) >= 2:
@@ -322,7 +331,33 @@ def _stage_internal_surface(surface_path, out_dir, *, intake_patches: list | Non
                 return staged_fv
     staged = stage_triangles(tris, intake_patches=intake_patches, input_kind=input_kind,
                              surface_path=Path(surface_path), close_leaks=close_leaks or None)
+    loose = floating_lids(staged)
+    if loose:
+        raise OpeningsApart(floating_words(loose, [n for n in staged.ports if n not in loose]))
     return write_staged(staged, Path(out_dir))
+
+
+def floating_lids(staged: StagedInternal) -> list[str]:
+    """The openings whose lid meets no wall anywhere along its rim. The fluid this wall holds does not reach them (the
+    holes are separate passages, or the wall between them is not in the file), and a mesher can only fail on a lid that
+    hangs in space."""
+    F, L = np.asarray(staged.faces), np.asarray(staged.labels)
+    _uniq, eid, cnt = _edges(F)
+    eid = eid.reshape(-1, 3)
+    out = []
+    for name in staged.ports:
+        mine = np.bincount(eid[L == name].reshape(-1), minlength=len(cnt))
+        rim = mine == 1
+        if rim.any() and bool(np.all(cnt[rim] == 1)):
+            out.append(str(name))
+    return out
+
+
+def floating_words(loose: list[str], held: list[str]) -> str:
+    one = len(loose) == 1
+    return (f"{', '.join(loose)} {'does' if one else 'do'} not open into the same space as "
+            f"{', '.join(held) if held else 'any wall of the part'}: no wall was found that meets "
+            f"{'its' if one else 'their'} rim. Pick openings that lead into one another, or mesh each passage on its own")
 
 
 #: the turned copy of a wrongly wound triangle file, beside it (cad/triangle_solid.outward)
@@ -363,38 +398,7 @@ def stage_triangles(tris, *, intake_patches: list | None = None, input_kind: str
     proposal, the passage count an engine is ranked by - never for a surface that is meshed.
     `close_leaks` (metres) closes every leak of the surface up to that wide, as the user confirmed
     it on the stage (INS-8): the map is read with them closed, and a leak no seal closes gets a
-    cover in the wall. None or 0: the surface as drawn, exactly as before.
-
-    THE MAP NEVER MAKES A STAGING FAIL THAT WOULD STAND WITHOUT IT (INS-5): when the map's own
-    seals, seed or fluid side leave the boundary unclosable, the same openings are staged once more
-    as the shape rules alone read the surface; that staging is kept only when it closes, and says so.
-    Otherwise the map's refusal - the one that names the place - is the one raised."""
-    ran: dict = {}
-    try:
-        return _stage_triangles(tris, intake_patches=intake_patches, input_kind=input_kind,
-                                surface_path=surface_path, leak_check=leak_check, use_map=True, ran=ran,
-                                close_leaks=close_leaks)
-    except InternalSurfaceError as first:
-        from meshpipeline.engines.port_binding import BindError
-        if not ran.get("map"):
-            raise                                  # no map was read: a second staging is the same one
-        try:
-            st = _stage_triangles(tris, intake_patches=intake_patches, input_kind=input_kind,
-                                  surface_path=surface_path, leak_check=leak_check, use_map=False)
-        except (InternalSurfaceError, BindError):
-            raise first from None
-        st.facts["map_refused"] = str(first)[:300]
-        st.facts.setdefault("decisions", []).append(
-            {"stage": "fluid_region", "decided": "map seals", "value": "left out", "rule": "INS-5",
-             "inputs": {"map_refusal": str(first)[:200]},
-             "words": "the map's own seals could not close the boundary; the confirmed openings were staged "
-                      "as the shape rules alone read the surface, and that closes."})
-        return st
-
-
-def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surface_path: Path | None,
-                     leak_check: bool, use_map: bool, ran: dict | None = None,
-                     close_leaks: float | None = None) -> StagedInternal:
+    cover in the wall. None or 0: the surface as drawn, exactly as before."""
     from meshpipeline.cad.open_ends import _Mesh, skin_faces
 
     tris = np.asarray(tris, dtype=np.float64).reshape(-1, 3, 3)
@@ -415,9 +419,9 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
     # - so a mouth the shape rules missed never joins the passage to the outside (INS-5). A body
     # that IS the fluid has its openings on its faces, not at mouths.
     from meshpipeline.cad.open_ends import inside_map
-    imap = inside_map(mesh) if use_map else None
+    imap = inside_map(mesh)
     closing = None
-    if use_map and close_leaks and not fluid_body:
+    if close_leaks and not fluid_body:
         # INS-8: THE LEAKS CLOSED UP TO THE USER'S SIZE - the map read with every gap up to that
         # wide closed, when the map as drawn finds no way through (a map that already finds it
         # has no leak in the way, and is the one read)
@@ -426,19 +430,11 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
             closing = read_inside_or_none(mesh, close_up_to=float(close_leaks))
             if closing is not None and closing.has_inside():
                 imap = closing
-    if ran is not None:
-        ran["map"] = imap is not None
     mouths = [] if (imap is None or fluid_body) else _map_mouths(mesh, imap, {o.key() for o in [*rims, *bores]})
     decisions: list[dict] = []
     ports_decl, wall = _declared(intake_patches, surface_path, rims, [*bores, *[m for m in mouths if m.passage]], mesh)
-    left_as_wall: dict[str, str] = {}
     matched = _match(ports_decl, rims, [*bores, *mouths], mesh, inner_pool=[*rims, *outlines],
-                     input_kind=input_kind, step_pool=outlines, left_as_wall=left_as_wall)
-    if left_as_wall:
-        logger.warning("internal staging (%s): %s", RULE_LEFT_AS_WALL, "; ".join(left_as_wall.values()))
-    if leak_check and surface_path is not None:
-        # kept at once: a later stop of this staging hands over to the inside wrap, which binds the same openings
-        write_left_as_wall(Path(surface_path).parent, left_as_wall)
+                     input_kind=input_kind, step_pool=outlines)
     port_loops = [o for o in matched.values() if o.loop is not None]
     caps = [o for o in matched.values() if o.kind == "cap"]
     # every open end that is not a declared opening is sealed into the wall: the fluid may leave
@@ -483,12 +479,10 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
         shut = [] if at else _lid_triangles(mesh, lidded)
         if where.startswith(":"):
             raise _placed(InternalSurfaceError(
-                "the fluid cannot be closed off from this surface" + where + ". The openings on the "
-                "picture are not the problem."), at, gap, shut)
+                "the fluid cannot be closed off from this surface" + where + "."), at, gap, shut)
         raise _placed(InternalSurfaceError(
             "the openings confirmed on the picture do not close the fluid in: the passage reaches the "
-            f"outside of the part some other way{where}. Add the missing opening on the picture (or mark it "
-            "as not an opening so it is sealed)."), at, gap, shut)
+            f"outside of the part some other way{where}."), at, gap, shut)
     lids = {id(o): _lid_for(mesh, o) for o in lidded}
     V, F, L, is_lid, lid_report, sealed = _assemble(mesh, pieces, chosen, lidded, caps, wall, lids)
     F = _orient(V, F)
@@ -530,8 +524,8 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
     if empty:
         raise InternalSurfaceError(
             f"the confirmed opening(s) {', '.join(empty)} did not become a surface of their own on the "
-            "closed fluid boundary, so the mesh could not carry them. Move each onto an open end or a "
-            "bore's mouth on the picture.")
+            "closed fluid boundary, so the mesh could not carry them.",
+            at_mm=[[round(float(v) * 1000.0, 2) for v in matched[n].centroid] for n in empty])
     decisions.append({"stage": "fluid_region", "decided": "port patches", "value": len(matched), "rule": "INS-6",
                       "inputs": {p: facts["patches"][p]["faces"] for p in sorted(matched)},
                       "words": "every confirmed opening is its own patch on the closed fluid boundary."})
@@ -599,36 +593,30 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
         # stop; and a closed, uncrossed boundary the flood still got out of is a grid artefact at a
         # gap finer than its cubes. Only a WIDE way out - one no thickening of the wall closes, so
         # every mesher would fill the outside too - stops the staging. Either way the gap is never
-        # patched here: a gap that is not an opening is a CAD defect, left to the CAD repair stage.
+        # patched here.
         if narrow:
-            decisions.append({"stage": "fluid_region", "decided": "surface gap", "value": "needs CAD repair",
+            decisions.append({"stage": "fluid_region", "decided": "surface gap", "value": "left as it is",
                               "rule": "INS-5", "inputs": {"leak_mm": leak_facts.get("leak_mm"),
                                                           "gap_mm": leak_facts.get("gap_mm")},
                               "words": f"the surface has a gap about {leak.width * 1000:.2g} mm wide near "
                                        f"({leak.point[0] * 1000:.1f}, {leak.point[1] * 1000:.1f}, "
                                        f"{leak.point[2] * 1000:.1f}) mm that is not an opening; it is narrow enough "
-                                       "for the mesher's cells to close, and is not patched here: this needs CAD repair."})
+                                       "for the mesher's cells to close, and is not patched here."})
         leak = None
     if leak is not None:
         err = InternalSurfaceError(
             "the closed fluid boundary leaks: the space flooded from the point inside the flow gets out at "
             f"about ({leak.point[0] * 1000:.1f}, {leak.point[1] * 1000:.1f}, {leak.point[2] * 1000:.1f}) mm"
             + (f", through a gap about {leak.width * 1000:.3g} mm wide" if math.isfinite(leak.width) else "")
-            + ". If an opening is there, it is not closed: add it on the picture (or mark it as not an opening). "
-            "If no opening is there, the surface has a gap: "
-            + (f"leaks up to {float(close_leaks) * 1000:.3g} mm were closed and this one is wider - raise the leak "
-               "size on the picture, or this needs CAD repair." if close_leaks else "this needs CAD repair."))
+            + ", where none of the openings is"
+            + (f"; leaks up to {float(close_leaks) * 1000:.3g} mm were closed and this one is wider" if close_leaks else ""),
+            at_mm=[[round(float(v) * 1000.0, 2) for v in leak.point]])
         # INT-tmp12: the way out's place, width and the passage beside it (mm), for the engine that settles it
         err.leak = {"at_mm": [round(float(v) * 1000.0, 2) for v in leak.point],  # type: ignore[attr-defined]
                     "width_mm": round(leak.width * 1000.0, 3) if math.isfinite(leak.width) else None,
                     "passage_mm": round(leak.passage * 1000.0, 3) if math.isfinite(leak.passage) else None,
                     "closed_up_to_mm": round(float(close_leaks) * 1000.0, 4) if close_leaks else None}
         raise err
-    if left_as_wall:
-        facts["left_as_wall"] = dict(left_as_wall)
-        decisions.append({"stage": "openings", "decided": "an opening that matches nothing", "value": "left as wall",
-                          "rule": RULE_LEFT_AS_WALL, "inputs": {"openings": sorted(left_as_wall)},
-                          "words": "; ".join(left_as_wall.values())})
     facts["decisions"] = decisions
     return StagedInternal(verts=V, faces=F, labels=L.tolist(), ports=matched, wall=wall, seed=seed,
                           facts=facts, is_lid=is_lid)
@@ -796,7 +784,8 @@ def _lid_triangles(mesh, lidded: list[_Opening]) -> list[tuple[_Opening, np.ndar
 def _placed(exc: InternalSurfaceError, at: list[float] | None, gap: float | None, lids: list) -> InternalSurfaceError:
     """The refusal carrying where the fluid gets out (mm) and, when that is not known, the lids it was tried with, for
     whoever settles it (cad/openings_test)."""
-    exc.at_mm, exc.gap_mm, exc.lids = at, gap, lids  # type: ignore[attr-defined]
+    exc.at_mm = [list(at)] if at else []
+    exc.gap_mm, exc.lids = gap, lids  # type: ignore[attr-defined]
     return exc
 
 
@@ -821,8 +810,8 @@ def _way_out(mesh, lidded: list[_Opening], imap) -> tuple[str, list[float] | Non
     if float(mesh.area[inside].sum()) >= SELF_OVERLAP_SHARE * float(mesh.area.sum()):
         c = (mesh.centre[inside] * mesh.area[inside, None]).sum(axis=0) / float(mesh.area[inside].sum()) * 1000.0
         return (f": the surface passes through itself - {int(inside.sum())} of its faces lie inside the part's own "
-                f"material, about ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}) mm - so the shells that overlap there need "
-                "joining into one closed solid (a CAD repair) before the fluid can be closed off",
+                f"material, about ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}) mm - so shells overlap there "
+                "that are not joined into one closed solid",
                 [round(float(v), 3) for v in c], None)
     return "", None, None
 
@@ -833,7 +822,6 @@ def write_staged(staged: StagedInternal, out_dir: Path) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     # INT-tmp9: the openings left as wall, beside the run, for the wrap, the passage reading and the verdict
-    write_left_as_wall(out_dir.parent, dict(staged.facts.get("left_as_wall") or {}))
     V, F = staged.verts, staged.faces
     L = np.asarray(staged.labels, dtype=object)
     names = [staged.wall, *staged.ports]
@@ -1076,7 +1064,7 @@ def _inner_loop(o: _Opening, pool: list[_Opening], mesh) -> _Opening | None:
     dev = o.planarity * d
     best = None
     for q in pool:
-        if q.loop is None or q.key() == o.key() or q.area >= 0.95 * o.area:
+        if q.loop is None or q.area >= 0.95 * o.area:             # (o itself with them)
             continue
         if abs(float(q.normal @ o.normal)) < 0.95:
             continue
@@ -1084,7 +1072,7 @@ def _inner_loop(o: _Opening, pool: list[_Opening], mesh) -> _Opening | None:
         axial = float(rel @ o.normal)
         if abs(axial) > 0.02 * d + dev + q.planarity * q.diameter:
             continue
-        if float(np.linalg.norm(rel - axial * o.normal)) > 0.3 * d:
+        if float(np.linalg.norm(rel - axial * o.normal)) > 0.3 * d or q.key() == o.key():
             continue
         if best is not None and q.area <= best.area:
             continue
@@ -1141,7 +1129,7 @@ def _inside_loop(mesh, outer: _Opening, inner: _Opening) -> bool:
 
 
 def _match(ports: list[_Port], rims, bores, mesh, inner_pool=(), input_kind: str = "",
-           step_pool=(), left_as_wall: dict[str, str] | None = None) -> dict[str, _Opening]:
+           step_pool=()) -> dict[str, _Opening]:
     """Each declared opening as a loop of the surface (an open end or a bore's mouth, or the ring
     between such a loop and a centre body's edge inside it) or, on a closed fluid surface, as the
     face region that caps it. A location decides; the size has to agree within MATCH_RATIO with
@@ -1153,8 +1141,7 @@ def _match(ports: list[_Port], rims, bores, mesh, inner_pool=(), input_kind: str
     loop of `step_pool` the wall widens from (STEP_SHARE) is such a mouth too. Not on a body
     declared to be the fluid itself: its openings are its faces.
 
-    INT-tmp9: an opening that matches nothing is left as wall and told in `left_as_wall` ({name: sentence}) while at
-    least one inlet and one outlet are bound; otherwise the BindError stands."""
+    Openings that match nothing raise a BindError that names every one of them, with its place."""
     from meshpipeline.engines.port_binding import BindError
 
     unmatched: list[_Port] = []
@@ -1215,7 +1202,6 @@ def _match(ports: list[_Port], rims, bores, mesh, inner_pool=(), input_kind: str
                 d = float(np.linalg.norm(cap.centroid - p.near))
                 cands.append((round(err / 0.05), 1, round(d / max(cap.size, 1e-30) / 0.05), -cap.area, -1))
         if not cands:
-            # INT-tmp9: one opening that matches nothing is left as wall and told, the rest bound (below)
             unmatched.append(p)
             continue
         best = min(cands)[-1]
@@ -1235,80 +1221,12 @@ def _match(ports: list[_Port], rims, bores, mesh, inner_pool=(), input_kind: str
                                loop=o.loop, edges=o.edges, planarity=o.planarity, name=p.name,
                                role=p.role, inner=inner)
     if unmatched:
-        roles = {str(o.role) for o in out.values()}
-        if not ({"inlet", "outlet"} <= roles):
-            # no inlet or no outlet would be left: nothing to mesh as declared - the stop stands, as before
-            p = unmatched[0]
-            assert p.near is not None
-            raise BindError(
-                f"opening '{p.name}' at ({p.near[0] * 1000:.0f}, {p.near[1] * 1000:.0f}, "
-                f"{p.near[2] * 1000:.0f}) mm matches no open end, bore mouth or capped face of the "
-                f"surface. Measured openings:\n{_listing(rims, bores)}\n"
-                "Move the opening onto one of them on the picture, or add it there.")
-        if left_as_wall is not None:
-            left_as_wall.update({p.name: left_as_wall_words(p.name, p.near) for p in unmatched})
+        at = {p.name: [round(float(v) * 1000.0, 2) for v in p.near] for p in unmatched if p.near is not None}
+        named = "; ".join(f"'{n}' at ({', '.join(f'{v:.0f}' for v in q)}) mm" for n, q in at.items())
+        raise BindError(f"{'openings' if len(at) > 1 else 'opening'} {named} match{'' if len(at) > 1 else 'es'} no open end, "
+                        f"bore mouth or capped face of the surface. Measured openings:\n{_listing(rims, bores)}",
+                        at_mm=list(at.values()))
     return out
-
-
-#: INT-tmp9: the rule one declared opening that matches no opening of the part is left as wall under
-RULE_LEFT_AS_WALL = "INT-tmp9"
-#: INT-tmp9: the workspace file the openings left as wall are kept in ({name: the sentence told})
-LEFT_AS_WALL_FILE = "openings_left_as_wall.json"
-
-
-def left_as_wall_words(name: str, near) -> str:
-    """INT-tmp9: the sentence for an opening that matches no opening of the part (`near` in metres)."""
-    at = ", ".join(f"{float(v) * 1000:.0f}" for v in (near if near is not None else (0, 0, 0)))
-    return (f"opening '{name}' you placed at ({at}) mm matches no opening of the part; it was left as wall. "
-            "Move it onto an opening on the picture to use it")
-
-
-def write_left_as_wall(ws, told: dict[str, str]) -> None:
-    """INT-tmp9: keep the openings left as wall beside the run (none: the file is removed)."""
-    import json
-    f = Path(ws) / LEFT_AS_WALL_FILE
-    try:
-        if told:
-            f.write_text(json.dumps({"rule": RULE_LEFT_AS_WALL, "openings": told}))
-        else:
-            f.unlink(missing_ok=True)
-    except OSError:
-        logger.warning("internal staging: the openings left as wall were not recorded", exc_info=True)
-
-
-def leave_as_wall(ws, told: dict[str, str]) -> dict[str, str]:
-    """INT-tmp16/17/19: openings left out later than the binding (a space only one opening feeds, a mouth the inside
-    wrap cannot get into) join the INT-tmp9 record beside the run, so every later reading (bound_patches, the gates,
-    the verdict) leaves them out alike. Returns the openings newly told."""
-    import json
-    old = openings_left_as_wall(ws)
-    new = {str(k): str(v) for k, v in (told or {}).items() if k not in old}
-    if not new:
-        return {}
-    f = Path(ws) / LEFT_AS_WALL_FILE
-    try:
-        f.write_text(json.dumps({"rule": RULE_LEFT_AS_WALL, "openings": {**old, **new}}))
-    except OSError:
-        logger.warning("internal staging: the openings left out were not recorded", exc_info=True)
-    return new
-
-
-def openings_left_as_wall(ws) -> dict[str, str]:
-    """INT-tmp9: {opening: the sentence told} for the declared openings the staging left as wall; {} when none."""
-    import json
-    try:
-        rec = json.loads((Path(ws) / LEFT_AS_WALL_FILE).read_text())
-    except (OSError, TypeError, ValueError):
-        return {}
-    got = rec.get("openings") if isinstance(rec, dict) else None
-    return {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {}
-
-
-def bound_patches(ws, intake_patches) -> list:
-    """INT-tmp9: the declared openings less those the staging left as wall - the one binding the inside wrap (INS-54)
-    and every later reading of the openings take, so all agree with the staging."""
-    gone = set(openings_left_as_wall(ws))
-    return [p for p in (intake_patches or []) if not (isinstance(p, dict) and str(p.get("name") or "") in gone)]
 
 
 def _cap_at(mesh, p: _Port, used) -> _Opening | None:
@@ -1880,11 +1798,14 @@ def _lid_crossings(V, F, is_lid: np.ndarray) -> int:
     T = V[F]
     cen = T.mean(axis=1)
     rad = np.max(np.linalg.norm(T - cen[:, None, :], axis=2), axis=1)
-    tree = cKDTree(cen)
+    # faces of like size are searched together: one tree reaching as far as the largest face anywhere made every lid
+    # triangle look at much of the part
+    size = np.floor(np.log2(np.maximum(rad, 1e-300))).astype(int)
+    groups = [(ids, cKDTree(cen[ids]), float(rad[ids].max())) for ids in (np.flatnonzero(size == s) for s in np.unique(size))]
     bad = 0
-    rmax = float(rad.max())
     for i in lid_ids.tolist():
-        near = np.asarray(tree.query_ball_point(cen[i], rad[i] + rmax), dtype=np.int64)
+        near = np.concatenate([ids[np.asarray(tree.query_ball_point(cen[i], rad[i] + reach), dtype=np.int64)]
+                               for ids, tree, reach in groups])
         near = near[near != i]
         if len(near) == 0:
             continue
@@ -1896,13 +1817,17 @@ def _lid_crossings(V, F, is_lid: np.ndarray) -> int:
 
 
 def _tri_tri_any(t: np.ndarray, others: np.ndarray) -> bool:
-    """Whether triangle t crosses any of `others`: an edge of one passing through the other."""
+    """Whether triangle t crosses any of `others`: an edge of one passing through the other. An edge in the other's own plane
+    to rounding (a share of 1e-9, whatever the unit) passes through nothing, and nothing through a triangle no wider than that:
+    two triangles of one flat face are none."""
     def seg_hits(p0, p1, tri):
         d = p1 - p0
         v0, e1, e2 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
         pv = np.cross(np.broadcast_to(d, e2.shape), e2)
         det = np.einsum("ij,ij->i", e1, pv)
-        ok = np.abs(det) > 1e-30
+        n = np.linalg.norm(np.cross(e1, e2), axis=1)
+        wide = n > 1e-9 * np.maximum(np.einsum("ij,ij->i", e1, e1), np.einsum("ij,ij->i", e2, e2))
+        ok = wide & (np.abs(det) > 1e-9 * np.linalg.norm(d) * n)
         inv = np.divide(1.0, det, out=np.zeros_like(det), where=ok)
         s = p0 - v0
         u = np.einsum("ij,ij->i", s, pv) * inv
@@ -1920,7 +1845,8 @@ def _tri_tri_any(t: np.ndarray, others: np.ndarray) -> bool:
         v0, e1, e2 = t[0], t[1] - t[0], t[2] - t[0]
         pv = np.cross(d, e2)
         det = pv @ e1
-        ok = np.abs(det) > 1e-30
+        n = np.linalg.norm(np.cross(e1, e2))
+        ok = (np.abs(det) > 1e-9 * np.linalg.norm(d, axis=1) * n) & (n > 1e-9 * max(e1 @ e1, e2 @ e2))
         inv = np.divide(1.0, det, out=np.zeros_like(det), where=ok)
         s = p0 - v0
         u = np.einsum("ij,ij->i", s, pv) * inv
@@ -1992,10 +1918,12 @@ def _seed(V, F, L, ports: dict[str, _Opening], deep=None) -> tuple[np.ndarray, d
                     cand_list.append(c - n * depth * r)
                     owners.append((name, r))
     cands = np.round(np.asarray(cand_list), 7)
-    wn = _winding(T, cands)
-    inside = np.flatnonzero(np.abs(wn - 1.0) < 0.1)
     best: tuple[int, float, float] | None = None
-    for i in inside.tolist():
+    for i in range(len(cands)):
+        # (one at a time, in order: the first with room enough ends the search, and each costs a pass over every face -
+        # a nozzle block of 2.2 million triangles spent 5 minutes proving 1,000 points it never looked at)
+        if abs(float(_winding(T, cands[i][None, :])[0]) - 1.0) >= 0.1:
+            continue
         clear = float(_point_face_distance(V, F, cands[i]).min())
         r = owners[i][1]
         if clear < SEED_CLEARANCE * r:

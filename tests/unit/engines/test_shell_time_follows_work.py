@@ -91,16 +91,15 @@ def test_a_big_mesh_runs_past_the_floor_to_its_price_and_is_delivered(tmp_path, 
 def test_a_stuck_face_is_stopped_by_the_watchdog_long_before_the_larger_budget(tmp_path, monkeypatch):
     # SHMESH-21f (forked child, real clock): the plan is priced at 60 s, past the 2 s floor; gmsh's output shows it on
     # surface 7 (10 planned elements) and nothing more - a stuck face. The watchdog stops it at the face's own floor
-    # (1 s here), the face goes a rung down its ladder and the next child makes the mesh: seconds, not the 60 s
+    # (1 s here) and the mesh ends there, the face named: seconds, not the 60 s
     calls: list = []
 
     def timed(*_a, **_k):
         calls.append(1)
         sa._reprice(planned=60_000.0)
-        if not sa._FACE_FATE["level"]:
-            sa._watch_tags({7: 0}, [{"centroid": [1.0, 2.0, 3.0], "area": 5.0}], {7: 10.0})
-            os.write(1, b"Info    : Meshing surface 7 (Plane, Frontal-Delaunay)\n")
-            time.sleep(120.0)
+        sa._watch_tags({7: 0}, [{"centroid": [1.0, 2.0, 3.0], "area": 5.0}], {7: 10.0})
+        os.write(1, b"Info    : Meshing surface 7 (Plane, Frontal-Delaunay)\n")
+        time.sleep(120.0)
         return _mesh(), _applied()
 
     monkeypatch.setattr(sa, "_mesh_shell_timed", timed)
@@ -111,11 +110,10 @@ def test_a_stuck_face_is_stopped_by_the_watchdog_long_before_the_larger_budget(t
     monkeypatch.delenv(sa.SHELL_END_ENV, raising=False)
     monkeypatch.delenv(sa.SHELL_CAP_ENV, raising=False)
     started = time.monotonic()
-    _m, applied = sa.mesh_shell(str(tmp_path / "x.brep"), {}, requirements={})
+    with pytest.raises(ValueError, match=r"stopped on one face: .*5 mm2, near 1, 2, 3 mm"):
+        sa.mesh_shell(str(tmp_path / "x.brep"), {}, requirements={})
     took = time.monotonic() - started
     assert took < 15.0, took
-    assert applied["quality"]["face_watch"]["trips"] == 1
-    assert applied["quality"]["clock"]["limit_s"] > 50.0
 
 
 _CONE_ROOF_STREAM = (
@@ -150,7 +148,7 @@ def test_the_silent_work_after_gmshs_2d_mesh_drops_no_face(tmp_path, monkeypatch
     monkeypatch.delenv(sa.SHELL_END_ENV, raising=False)
     monkeypatch.delenv(sa.SHELL_CAP_ENV, raising=False)
     _m, applied = sa.mesh_shell(str(tmp_path / "x.brep"), {}, requirements={})
-    assert "face_watch" not in applied["quality"] and not sa._FACE_FATE["out"] and not sa._FACE_FATE["level"]
+    assert "face_watch" not in applied["quality"] and not sa._FACE_FATE["out"] and not sa._FACE_FATE["redraw"]
     assert applied["quality"]["clock"]["limit_s"] > 50.0
 
 
@@ -210,23 +208,6 @@ def test_the_runners_stop_never_cuts_below_the_meshs_own_limit(tmp_path):
     proc, allowed = sa.run_following([sys.executable, "-c", script, str(tmp_path)], base_s=1.0, cap_s=600.0,
                                      folder=tmp_path, env=dict(os.environ), poll_s=0.2)
     assert proc.returncode == 0 and proc.stdout.strip() == "done" and allowed > 2.0
-
-
-def test_the_shell_runs_usual_stop_and_cap_follow_the_jobs_time():
-    # SHSTAGE-6 / SHMESH-21e: 2,400 s usual, the cap half of what the attempt has left (the solid mesh keeps the rest),
-    # never under the usual stop; no budget: the machine's wall
-    from meshpipeline.engines import fea_driver as fd
-    from meshpipeline.engines import surface_run as sr
-
-    class Run:
-        deadline_s = 20_300.0
-        _started = time.monotonic()
-
-    limit, cap = fd.shell_run_limits(Run())
-    assert limit == 2400.0 and 9990.0 < cap <= 10_000.0
-    assert fd.shell_run_limits(None) == (2400.0, float(fd.ceiling_for(None)))
-    assert sr.run_limits(None) == (1800.0, 13_800.0)
-    assert sr.run_limits(1000.0) == (800.0, 800.0)
 
 
 def test_a_mesh_stopped_at_its_limit_says_what_was_asked_and_the_way_on(monkeypatch, tmp_path):

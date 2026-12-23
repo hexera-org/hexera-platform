@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from dataclasses import dataclass
 
 from meshpipeline.contracts.agent_loop import LoopLimits
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,11 @@ def _now() -> float:
     return time.monotonic() - native_seconds()
 
 
+def _say_failed_cleanup(task: asyncio.Future) -> None:
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        logger.warning("a cancelled step failed while it cleaned up (%s: %s)", type(exc).__name__, exc)
+
+
 async def wait_on_model_time(work, *, timeout: float | None, poll_s: float = 5.0):
     """asyncio.wait_for, with the clock standing still while a native mesher runs
     (contracts/progress_clock.model_time): `work` is stopped at `timeout` seconds of MODEL time,
@@ -64,6 +72,8 @@ async def wait_on_model_time(work, *, timeout: float | None, poll_s: float = 5.0
             if done:
                 return task.result()
     except asyncio.CancelledError:
+        # what the step's own clean-up ends with is read and logged here: nobody waits for it any more
+        task.add_done_callback(_say_failed_cleanup)
         task.cancel()
         raise
 

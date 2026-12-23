@@ -1,21 +1,21 @@
-# Responsibility: Own the run's one wall-clock ceiling and hand out what remains of it.
-# Owns: the deadline anchored once at execution start, remaining time, and the cap on every child budget.
-# Boundaries: the deadline is never reset, so a retry cannot extend a run by restarting its clock.
-# Only PROGRESS moves it on (progress_extension): a run still making progress at its deadline is
-# never ended by the clock, and one that has stopped is ended as before.
+# Responsibility: ONLY SILENCE ENDS A RUN. Own the run's one deadline and say when nothing moves in it any more.
+# Owns: the deadline anchored when a worker takes the job, what moves it on, and the heartbeat's look (SilenceWatch).
+# Boundaries: every sign of the job going on moves the deadline (a mesher's output, a call of Opus in flight, a machine
+#   starting, the worker's own work); no part of the run is given less time because of it. What a silent run still gives
+#   back is contracts/job_silence's.
 from __future__ import annotations
 
+import os
 import time
 from datetime import datetime
 from typing import NamedTuple
 
 import meshpipeline.settings.runtime as rtcfg
 
-#: PROGRESS KEEPS A RUN GOING PAST ITS DEADLINE. A run that showed progress (a mesher's new output,
-#: a new step: contracts/progress_clock) less than this long ago is not out of time: its deadline is
-#: moved to this long after that progress. It is the native stall window (contracts/native_time.
-#: STALL_WINDOW_S, 900 s - the quiet after which a mesher is stopped as stuck) plus two
-#: heartbeats of slack, so the deadline never ends a run the stall watch would have let go on.
+#: PROGRESS KEEPS A RUN GOING PAST ITS DEADLINE. A run that showed progress (a mesher's new output, a new
+#: step, a call of Opus in flight: contracts/progress_clock) less than this long ago is not out of time: its deadline is
+#: moved to this long after that progress. It is the longest quiet a mesher's step may have (engines/progress_watch.
+#: FLOOR_S, 900 s) plus two heartbeats of slack, so the deadline never ends a run the stall watch would have let go on.
 #: (dev-areen 25 Oct: a pass still meshing was cut at "the hard limit of 110 minutes" and its retry
 #: got 1 minute - the clock, not the mesh, ended the job.)
 PROGRESS_GRACE_S = 900 + 120
@@ -62,26 +62,36 @@ def is_exhausted(deadline_epoch: float, *, now: float | None = None) -> bool:
     return remaining_seconds(deadline_epoch, now=now) <= 0.0
 
 
-def cap_child_budget(child_seconds: float, deadline_epoch: float | None,
-                     *, now: float | None = None) -> float:
-    child = float(child_seconds)
-    if not deadline_epoch:
-        return child
-    rem = remaining_seconds(deadline_epoch, now=now)
-    if rem <= 0:
-        return 0.0
-    return min(child, rem)
+class SilenceWatch:
+    """The heartbeat's look at the running job: whether it is going on, and where its deadline is now."""
+
+    def __init__(self, deadline_epoch: float, *, life=None) -> None:
+        if life is None:
+            from meshpipeline.sandbox.liveness import LivenessWatch
+            life = LivenessWatch(os.getpid())
+        self._deadline, self._life = float(deadline_epoch), life
+
+    def look(self, *, now: float | None = None) -> float | None:
+        """The epoch the deadline moves on to; None when it stands.
+
+        The worker's own work counts (this process and what it started burning CPU or changing memory): the part being
+        read, a check, pictures, files being written. Past its deadline and silent, the run is told to give back what
+        it has, the innermost holder first (contracts/job_silence.end) - and giving it back is the run going on again.
+        With nobody left to tell the deadline stands, and the lease is refused as before."""
+        from meshpipeline.contracts import job_silence, progress_clock
+        if self._life.poll() is not None:
+            progress_clock.touch()
+        to = progress_extension(now=now)
+        if to is None and is_exhausted(self._deadline, now=now):
+            quiet = progress_clock.seconds_since()
+            if job_silence.end(PROGRESS_GRACE_S if quiet is None else quiet):
+                progress_clock.touch()
+                to = progress_extension(now=now)
+        return to if to is not None and to > effective_deadline(self._deadline) else None
 
 
-def cap_child_deadline_epoch(child_deadline_epoch: float, pipeline_deadline_epoch: float | None) -> float:
-    if not pipeline_deadline_epoch:
-        return float(child_deadline_epoch)
-    return min(float(child_deadline_epoch), effective_deadline(pipeline_deadline_epoch))
-
-
-__all__ = ["PROGRESS_GRACE_S", "deadline_epoch_from_created_at", "effective_deadline", "extend",
-           "progress_extension", "remaining_seconds", "is_exhausted", "cap_child_budget",
-           "cap_child_deadline_epoch"]
+__all__ = ["PROGRESS_GRACE_S", "SilenceWatch", "deadline_epoch_from_created_at", "effective_deadline", "extend",
+           "progress_extension", "remaining_seconds", "is_exhausted"]
 
 
 # #

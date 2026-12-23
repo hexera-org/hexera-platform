@@ -25,6 +25,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from meshpipeline.contracts.native_time import STALL_WINDOW_S
+
 #: A tree counts as working when, between two looks, it burned at least this share of ONE core over
 #: the time between them (5 % of a core: 0.5 s of CPU in a 10 s poll). An idle interpreter, a process
 #: blocked on a lock and a sleeping shell all stay far below it.
@@ -35,6 +37,11 @@ MIN_CPU_S = 0.02
 #: A memory change counts only past this size: a working mesher allocates and frees in large blocks,
 #: while an idle process's resident size wobbles by pages.
 MIN_RSS_STEP_BYTES = 16 * 1024 * 1024
+#: NOTHING AT ALL MOVES - no output, no processor time, no memory - for this long: it has stopped (the one silence).
+STILL_S = float(STALL_WINDOW_S)
+#: the exit code of a build stopped on a stall: no signal's number (it was -9, what a child killed for memory ends with,
+#: so every build that ran out of memory was told as "no progress": mesh hunt, 22 Dec)
+STALLED = -1009
 
 _CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 try:
@@ -219,8 +226,15 @@ class LivenessWatch:
         self._t = clock()
         self._out = _output_mark(self.paths)
         self._tree = self._sample()
+        #: whether the last look could read the tree at all (no /proc, or the program gone: it says nothing either way)
+        self.readable = self._tree is not None
         #: the most CPU seconds the tree has been seen to have used (for the run's record)
         self.cpu_s = self._tree.cpu_s if self._tree is not None else 0.0
+
+    @property
+    def rss_bytes(self) -> int:
+        """The memory the tree held at the last look that could read it."""
+        return self._tree.rss_bytes if self._tree is not None else 0
 
     def _sample(self) -> TreeSample | None:
         if self.pid is None:
@@ -237,6 +251,7 @@ class LivenessWatch:
         moved_output = out != self._out
         self._out = out
         tree = self._sample()
+        self.readable = tree is not None
         prev, self._tree = self._tree, tree if tree is not None else self._tree
         sign = "output" if moved_output else None
         if tree is not None and prev is not None and sign is None:
@@ -251,5 +266,33 @@ class LivenessWatch:
         return sign
 
 
-__all__ = ["MEMORY_GUARD_SHARE", "MIN_CPU_S", "MIN_CPU_SHARE", "MIN_RSS_STEP_BYTES", "LivenessWatch",
-           "TreeSample", "descendants", "memory_in_use", "sample_tree"]
+class Stillness:
+    """Whether a program and everything it started have shown no sign of life for `limit_s`. A busy one never has, however
+    long it works without a word; one that cannot be read is never judged."""
+
+    def __init__(self, limit_s: float = STILL_S, paths: Iterable = (), *, clock: Callable[[], float] = time.monotonic) -> None:
+        self.limit_s = float(limit_s)
+        self.look_s = min(10.0, self.limit_s / 10.0)
+        self.paths, self._clock = tuple(paths), clock
+        self._watch: LivenessWatch | None = None
+        self._lived = self._looked = clock()
+        self._held = 0          # (the memory when it last showed life: it may grow by less than a step a look)
+        self.most_bytes = 0     # (the most it and all it started were seen to hold)
+
+    def over(self, pid: int | None) -> bool:
+        now = self._clock()
+        if self._watch is None or self._watch.pid != pid:
+            self._watch = LivenessWatch(pid, self.paths, clock=self._clock)
+            self._lived = self._looked = now
+            self._held = self._watch.rss_bytes
+        elif now - self._looked >= self.look_s:
+            self._looked = now
+            if self._watch.poll() or not self._watch.readable or \
+                    abs(self._watch.rss_bytes - self._held) >= MIN_RSS_STEP_BYTES:
+                self._lived, self._held = now, self._watch.rss_bytes
+        self.most_bytes = max(self.most_bytes, self._watch.rss_bytes)
+        return now - self._lived > self.limit_s
+
+
+__all__ = ["MEMORY_GUARD_SHARE", "MIN_CPU_S", "MIN_CPU_SHARE", "MIN_RSS_STEP_BYTES", "LivenessWatch", "STALLED",
+           "STILL_S", "Stillness", "TreeSample", "descendants", "memory_in_use", "sample_tree"]

@@ -8,16 +8,14 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.application import post_gate_rescue as R
 from meshpipeline.pipeline import opus_run
 
-#: a kept-route run - an FEA shell on gmsh - its owner recorded as the start records it (opus_run.owner_of,
-#: pipeline/engine_select; re-audit 6 tests R14): the older reviewer's marker applies
-_KEPT_RUN = {"executor_success": True, "executor_failed_gate": "", "reviewer_verdict": "",
-             "engine": "gmsh", "purpose": "structural", "fea_mesh_as": "shell", "retry_count": 0}
-assert opus_run.owner_of(_KEPT_RUN) == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
-PASSED = {**_KEPT_RUN, opus_run.RUN_OWNER: opus_run.owner_of(_KEPT_RUN)}
+#: a run the older path started, its owner recorded then: the older reviewer's marker applies
+PASSED = kept_part.older_run({"executor_success": True, "executor_failed_gate": "", "reviewer_verdict": "",
+                              "engine": "gmsh", "purpose": "structural", "retry_count": 0})
 #: the same run, Opus's (application R4): never the older reviewer's marker
 OPUS = {**PASSED, "run_owner": "opus"}
 
@@ -162,7 +160,6 @@ def test_on_opus_run_a_mesh_opus_did_not_build_is_rescued_as_not_reviewed_never_
 
 def test_on_opus_run_a_mesh_opus_built_and_reviewed_keeps_opus_own_review(monkeypatch):
     from meshpipeline.engines import fea_engineer
-    from meshpipeline.pipeline import opus_run
 
     monkeypatch.setattr(opus_run, "builds", lambda state: True)
     monkeypatch.setattr(fea_engineer, "unreviewed_said", lambda ws: "")

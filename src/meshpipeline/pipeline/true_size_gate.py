@@ -23,7 +23,7 @@ WALL_ROLES = ("wall",)
 
 def wall_patch_box_mm(workspace, manifest: Mapping | None) -> tuple | None:
     """The delivered mesh's wall patches' box in mm, measured on the mesh itself (engines/cad_fidelity.mesh_patches:
-    the boundary as foamToVTK wrote it, else Gmsh's or VMTK's file). The wall patches are those the manifest types as
+    the boundary's own files, else Gmsh's or VMTK's file). The wall patches are those the manifest types as
     walls; None when there are none or nothing can be read."""
     roles = (manifest or {}).get("patch_types") if isinstance(manifest, Mapping) else None
     walls = {str(n) for n, r in (roles or {}).items() if str(r).lower() in WALL_ROLES} if isinstance(roles, Mapping) \
@@ -43,8 +43,9 @@ def wall_patch_box_mm(workspace, manifest: Mapping | None) -> tuple | None:
 
 def wall_size_mm(manifest: Mapping | None, flow_topology: str = "", workspace=None) -> tuple | None:
     """The delivered wall's three sides in mm, off the mesh manifest: the body's own box (every flow engine records
-    the wall it meshed round), else - where the mesh IS the part (an internal flow's passage, an FEA or shell part) -
-    the mesh's own bounds; an external mesh with no body box (its bounds are the far field) is measured on its own
+    the wall it meshed round), else - where the mesh IS the part (an FEA or shell part) - the mesh's own bounds. An
+    internal flow's passage is always its own bounds: the body_box there is the part's, and would be held against
+    itself. An external mesh with no body box (its bounds are the far field) is measured on its own
     wall patches (wall_patch_box_mm). None when nothing can be read."""
     if not isinstance(manifest, Mapping) or str(manifest.get("mesh_units") or "m") != "m":
         return None
@@ -53,7 +54,7 @@ def wall_size_mm(manifest: Mapping | None, flow_topology: str = "", workspace=No
         return None
     try:
         box = geo.get("body_box")
-        if isinstance(box, Mapping):
+        if isinstance(box, Mapping) and flow_topology != "internal":
             return tuple(1000.0 * (float(box[f"{a}max"]) - float(box[f"{a}min"])) for a in "xyz")
         if flow_topology != "external":
             return tuple(1000.0 * (float(geo[f"box_{a}max"]) - float(geo[f"box_{a}min"])) for a in "xyz")
@@ -117,28 +118,48 @@ def reason(v: SizeVerdict, state: Mapping | None = None) -> str:
             "gets meshed.")
 
 
+def fluid_size_mm(workspace) -> tuple | None:
+    """The three sides of the fluid the staging found inside the part, mm (engineer/fluid_fit); None where none was staged."""
+    from meshpipeline.engineer.fluid_fit import fluid_box_mm
+    try:
+        box = fluid_box_mm(Path(workspace))
+    except Exception:  # noqa: BLE001 - unmeasured, never a refusal
+        logger.warning("true size (%s): the fluid could not be measured", RULE, exc_info=True)
+        return None
+    return tuple(hi - lo for lo, hi in zip(*box, strict=True)) if box else None
+
+
 def check(state: Mapping, workspace, manifest: Mapping | None) -> SizeVerdict:
-    """UNIT-7: judge the delivered wall against the confirmed size, and write the record the result says it from.
+    """UNIT-7: judge the delivered wall against the confirmed size (inside a part, against the fluid the staging found in it),
+    and write the record the result says it from.
     Never raises: a size that cannot be read is 'unmeasured' (logged), never a refusal."""
     from meshpipeline.application.true_size import confirmed_size_mm
     st = state or {}
     topo = str(st.get("flow_topology") or "")
     try:
         confirmed = confirmed_size_mm(str(st.get("session_id") or ""), str(st.get("request_txt") or ""))
-        v = judge(confirmed, wall_size_mm(manifest, topo, workspace), inside=topo == "internal")
+        wall = wall_size_mm(manifest, topo, workspace)
+        fluid = fluid_size_mm(workspace) if topo == "internal" else None
+        v = judge(confirmed, wall, inside=topo == "internal")
+        if fluid and wall and not v.wrong:
+            held = judge(fluid, wall)
+            v = SizeVerdict(held.status, v.confirmed_mm, v.measured_mm, held.ratio, held.factor)
     except Exception:  # noqa: BLE001 - unmeasured, never a refusal
         logger.warning("true size (%s): not judged", RULE, exc_info=True)
-        v = SizeVerdict("unmeasured")
+        v, fluid = SizeVerdict("unmeasured"), None
     words = v.words()
+    if fluid and words:
+        words = f"{words[:-1]}; the space inside it that was found for the fluid: {mm_words(fluid)}."
     if v.status == "near":
-        words += (f" The mesh is {v.ratio:.2g} times the size of your part: check it is the part you meant.")
+        words += (f" The mesh is {v.ratio:.2g} times the size of that space." if fluid else
+                  f" The mesh is {v.ratio:.2g} times the size of your part: check it is the part you meant.")
     fixed = _corrected_words(st)
     if fixed:
         words = (words + " " + fixed).strip()
     try:
         # (no "reason" entry: the record's one reader, said() via application/final_result, reads the verdict and
         # the words; the executor takes the stop's sentence from reason() itself - pipeline_runtime D1)
-        (Path(workspace) / FILE).write_text(json.dumps({**v.as_dict(), "words": words}))
+        (Path(workspace) / FILE).write_text(json.dumps({**v.as_dict(), **({"fluid_mm": [round(x, 4) for x in fluid]} if fluid else {}), "words": words}))
     except (OSError, TypeError):
         logger.warning("true size (%s): record not written", RULE, exc_info=True)
     logger.info("true size (%s): %s - confirmed %s, wall %s", RULE, v.status,
@@ -155,4 +176,4 @@ def said(workspace) -> dict:
         return {}
 
 
-__all__ = ["FILE", "WALL_ROLES", "check", "reason", "said", "wall_patch_box_mm", "wall_size_mm"]
+__all__ = ["FILE", "WALL_ROLES", "check", "fluid_size_mm", "reason", "said", "wall_patch_box_mm", "wall_size_mm"]

@@ -53,9 +53,8 @@ def test_a_release_never_confirmed_queued_is_launched_again_whatever_its_mark():
     ("it was already re-run once", {"pipeline_dispatch_state": cleanup.RERUN_MARK}),
     ("it never held a lease - a row from before leases", {"lease_expires_at": None}),
     ("there is nothing to re-launch", {"dispatch_payload": None}),
-    ("its deadline is too close for a new run to mesh anything",
-     {"pipeline_deadline_at": NOW + timedelta(minutes=10)}),
-    ("its deadline has passed", {"pipeline_deadline_at": NOW - timedelta(minutes=1)}),
+    ("no worker took it within the time its release was given",
+     {"status": JobStatus.pending, "active_worker_token": None, "pipeline_deadline_at": NOW - timedelta(minutes=1)}),
     ("it never started", {"status": JobStatus.pending, "started_at": None}),
 ])
 def test_a_job_is_failed_instead_when(why, over):
@@ -137,6 +136,8 @@ async def test_the_reaper_re_runs_a_lost_job_once_and_tells_the_user(monkeypatch
     # back to waiting for a worker, owned by nobody, and marked so a second loss is not re-run
     assert values["status"] == JobStatus.pending and values["active_worker_token"] is None
     assert values["pipeline_dispatch_state"] == cleanup.RERUN_MARK
+    # its wait for a worker is bounded; the claim then gives the new run its whole time
+    assert values["pipeline_deadline_at"] > NOW + timedelta(hours=5, minutes=59)
     # ...and marked released-but-not-yet-queued until the launch is confirmed
     released_at = values["lease_expires_at"]
     assert released_at is not None
@@ -209,10 +210,45 @@ async def test_a_deployment_that_cannot_re_run_keeps_failing_lost_jobs(monkeypat
     assert _values(updates[0])["status"] == JobStatus.failed
 
 
+@pytest.mark.parametrize("nobody_took", [
+    {"started_at": None, "pipeline_deadline_at": None},                       # never picked up
+    {"pipeline_deadline_at": NOW - timedelta(hours=1)},                       # handed back, and nobody since
+    {"pipeline_deadline_at": None},                                           # a review re-run, no clock left
+])
+async def test_a_run_no_worker_takes_waits_on_and_is_never_failed(monkeypatch, nobody_took):
+    # THE PIPELINE (22 Dec): no run ends on a time limit. It is launched again (its message may be what was lost), stays
+    # pending, and the user reads that it waits.
+    row = _lost(status=JobStatus.pending, active_worker_token=None, lease_expires_at=None, **nobody_took)
+    launcher = _Launcher()
+    result, updates, events = await _reap(monkeypatch, [row], launcher)
+    assert result["waiting"] == ["job-lost"] and result["reaped"] == [] and result["rerun"] == []
+    assert launcher.launched == [("job-lost", row.dispatch_payload)]
+    values = _values(updates[0])
+    assert "status" not in values and "final_result" not in values and values["updated_at"] >= NOW
+    assert ("pipeline_deadline_at" in values) is (row.pipeline_deadline_at is not None)
+    assert [e[2] for e in events if e[0] == "note"] == [cleanup.WAITS_NOTE]
+    assert not [e for e in events if e[0] == "closing"]
+
+
+async def test_a_waiting_run_whose_launch_fails_is_left_for_the_next_sweep(monkeypatch):
+    row = _lost(status=JobStatus.pending, active_worker_token=None, lease_expires_at=None, started_at=None)
+    result, updates, events = await _reap(monkeypatch, [row], _Launcher(fails=True))
+    assert result["reaped"] == [] and updates == []
+    assert not [e for e in events if e[0] in ("closing", "note")]
+
+
+async def test_a_run_nobody_takes_and_nothing_can_launch_is_still_failed(monkeypatch):
+    row = _lost(status=JobStatus.pending, active_worker_token=None, lease_expires_at=None, started_at=None,
+                dispatch_payload=None)
+    result, updates, _events = await _reap(monkeypatch, [row], _Launcher())
+    assert result["reaped"] == ["job-lost"]
+    assert _values(updates[0])["final_result"]["failure_category"] == "never_started"
+
+
 async def test_a_handed_back_job_that_nothing_finished_is_told_its_worker_was_lost(monkeypatch):
-    # Handed back on a scale-in (pending again, but it HAD started), then never finished before
-    # its deadline. "No worker picked this run up" would be false of it.
-    handed_back = _lost(status=JobStatus.pending, lease_expires_at=None,
+    # Handed back on a scale-in (pending again, but it HAD started), with nothing to launch it again.
+    # "No worker picked this run up" would be false of it.
+    handed_back = _lost(status=JobStatus.pending, lease_expires_at=None, dispatch_payload=None,
                         pipeline_deadline_at=NOW - timedelta(hours=1))
     result, updates, events = await _reap(monkeypatch, [handed_back], _Launcher())
     assert result["reaped"] == ["job-lost"]

@@ -42,7 +42,7 @@ def _session(**over):
     base = {"id": SID, "owner_id": OWNER,
             "messages": KP.opus_off([{"role": "user", "content": "a shell mesh of this sheet-metal bracket for FEA"}]),
             "review_brief_txt": "", "mesh_engine": "", "domain": "", "engine_params": {},
-            "requested_mesh_fidelity": None, "geometry_source": KP.step_upload("bracket.step", owner_id=OWNER),
+            "requested_mesh_fidelity": None, "geometry_source": KP.step_upload("bracket.ecxml", owner_id=OWNER),
             "geometry_interpretation_id": None, "llm_metadata": [],
             "intake_gate": {"unit_question": {"asked": True}}}
     base.update(over)

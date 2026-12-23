@@ -53,6 +53,24 @@ def was_judged(feedback: object) -> bool:
     return not facts_of(feedback).get(NOT_JUDGED)
 
 
+#: A passing gate's mark that what it measured is off its bar, though not far enough to refuse the mesh: the words are said
+#: beside the mesh, and the gate's statement ("the mesh follows your CAD ...") is never listed as passed
+SAID_BESIDE = "said_beside"
+
+
+def said_beside(words: str) -> GateFeedback:
+    return GateFeedback(words, facts={SAID_BESIDE: words})
+
+
+def beside(feedback: object) -> str:
+    return str(facts_of(feedback).get(SAID_BESIDE) or "")
+
+
+def holds(feedback: object) -> bool:
+    """Whether a passing gate's statement may be told as true: it was judged, and nothing is said beside it."""
+    return was_judged(feedback) and not beside(feedback)
+
+
 def cause_of(feedback: object, default: str = "") -> str:
     return str(getattr(feedback, "cause", "") or default or "")
 
@@ -146,5 +164,5 @@ def run_gates(gates: tuple, ctx: GateCtx, on_result=None) -> tuple[bool, str, st
     return True, "", ""
 
 
-__all__ = ["NOT_JUDGED", "GateCtx", "GateFeedback", "GateSpec", "cause_of", "facts_of", "not_judged", "refuse", "rss_words",
-           "run_gates", "was_judged"]
+__all__ = ["NOT_JUDGED", "SAID_BESIDE", "GateCtx", "GateFeedback", "GateSpec", "beside", "cause_of", "facts_of", "holds",
+           "not_judged", "refuse", "rss_words", "run_gates", "said_beside", "was_judged"]

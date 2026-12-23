@@ -214,7 +214,7 @@ def test_the_staging_reason_reaches_the_closing_message_and_is_not_retried(quiet
     assert out["executor_failure_cause"] == "not_built"
     # a vessel's flow through the part on VMTK is Opus's run: its own route ends it, never the ladder
     st = {**out, "retry_count": 1, "job_id": "t", "engine": "vmtk", "purpose": "internal_cfd",
-          "flow_topology": "internal", "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("vessel.stl")}}
+          "flow_topology": "internal", "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("vessel.ecxml")}}
     from meshpipeline.pipeline import opus_run
     assert opus_run.owner_of(st) == opus_run.OWNER_OPUS
     assert route_after_executor(st) == "__end__", "a deterministic staging failure was retried"
@@ -279,7 +279,7 @@ def test_a_part_with_no_wall_left_is_declined_at_the_staging_gate_and_never_retr
               "job_id": "t", "executor_failure_facts": refusal.facts}
     assert route_after_executor(kept_part.kept_run("gmsh", **failed)) == "__end__"
     opus = {**failed, "engine": "gmsh", "purpose": "internal_cfd", "flow_topology": "internal",
-            "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("duct.stl")}}
+            "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("duct.ecxml")}}
     from meshpipeline.pipeline import opus_run
     assert opus_run.owner_of(opus) == opus_run.OWNER_OPUS
     assert route_after_executor(opus) == "__end__"

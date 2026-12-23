@@ -87,10 +87,10 @@ def test_an_app_deploy_whose_workers_already_agree_passes(tmp_path):
 
 
 def test_an_app_deploy_without_fleet_fails_naming_each_differing_flag(tmp_path):
-    workers = dict(STATED, SHELL_AI_FIX="off", PUBLIC_TRACE_MODE="raw")
+    workers = dict(STATED, OPUS_PICTURES="off", PUBLIC_TRACE_MODE="raw")
     out, _ = _run(tmp_path, components="images,storage,migrate", template=_template(workers))
     assert out.returncode == 1
-    assert "::error::SHELL_AI_FIX: this deploy states 'on', but the workers" in out.stdout
+    assert "::error::OPUS_PICTURES: this deploy states 'on', but the workers" in out.stdout
     assert "::error::PUBLIC_TRACE_MODE:" in out.stdout and "run 'raw'" in out.stdout
     assert "CAD_REPAIR_ENABLED" not in out.stdout
     assert "Tick fleet to roll the workers onto these values." in out.stdout

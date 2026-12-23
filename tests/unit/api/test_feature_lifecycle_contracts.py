@@ -140,6 +140,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("POST", "/api/v1/chat/card/{session_id}/change"),      # a started plan back on the card once its run is over
         ("POST", "/api/v1/chat/card/{session_id}/repair"),      # its repair choice: direct, or repair first
         ("POST", "/api/v1/chat/card/{session_id}/save"),        # its form's Save: the next revision (brief item 5)
+        ("POST", "/api/v1/chat/card/{session_id}/working"),     # an edit not saved yet: its mesh machine kept ready
         ("POST", "/api/v1/chat/attachments"),    # a picture or text file attached in either box (NOTE-16)
         ("GET", "/api/v1/chat/attachments/{session_id}/{attachment_id}"),  # owner only, never sniffed
         ("GET", "/api/v1/client-config"),
@@ -217,7 +218,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("POST", "/api/v1/simulation/{job_id}/cancel"),  # the owner stops a run; 409 once finished
         ("GET", "/api/v1/simulation/{job_id}/review"),               # a parked run's unsure defects, grouped
         ("POST", "/api/v1/simulation/{job_id}/review/decision"),     # accept, leave, redirect or apply to a group
-        ("POST", "/api/v1/simulation/{job_id}/review/run"),          # close the park and re-run with the decisions
+        ("POST", "/api/v1/simulation/{job_id}/review/card"),         # put the answers on the part's card
         ("GET", "/api/v1/simulation/{job_id}/surface"),
         ("GET", "/api/v1/simulation/{job_id}/surface.vtk"),     # the viewer's ParaView export
         ("GET", "/api/v1/simulation/{job_id}/report.html"),     # the Mesh report, a download of its own
@@ -234,7 +235,6 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/geometry/{session_id}/check/parts"),     # which parts the notes mean (the checklist)
         ("GET", "/api/v1/geometry/{session_id}/check/parts/model"),  # the checklist's model, turned in 3D
         ("POST", "/api/v1/geometry/{session_id}/check/faces/at"),  # NOTE-17: the face under a click on the stage
-        ("GET", "/api/v1/geometry/{session_id}/check/shell-surface"),  # SHSTAGE-4: the mid-surface over the part
         ("GET", "/api/v1/geometry/{session_id}/check/edge-health"),  # VIEW-1: the part's edges by class
         ("GET", "/api/v1/geometry/{session_id}/check/plan-sizes"),   # VIEW-2: each face's planned size
         ("GET", "/api/v1/geometry/{session_id}/check/thickness"),    # VIEW-3: each face's measured wall
@@ -254,6 +254,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("POST", "/api/v1/parts/{sid}/series"),
         # workspace measures (package 03): a build's surface and grid surface for the viewer, and one compare picture
         ("GET", "/api/v1/parts/{sid}/builds/{n}/surface"),
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/section.bin"),      # the inside of a build's solid, for the viewer's Section
         ("GET", "/api/v1/parts/{sid}/builds/{n}/grid-surface"),
         ("GET", "/api/v1/parts/{sid}/builds/{n}/compare/{name}.png"),
         # every measure a build can be coloured by (brief item 2); caller: js/api/workspace.js buildQuality, read by

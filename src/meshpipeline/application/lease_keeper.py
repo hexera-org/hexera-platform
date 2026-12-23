@@ -1,5 +1,6 @@
 # Responsibility: Keep a running job's lease while its worker is busy in one long step that the in-process beat cannot interrupt.
-# Owns: the keeper process beside a running job, when it renews on the job's behalf, and when it lets the lease lapse.
+# Owns: the keeper process beside a running job, when it renews on the job's behalf, when it lets the lease lapse, and
+#       handing the job back when its worker shuts down and the run does not get to it.
 # Boundaries: it renews the lease - and moves the deadline on progress, exactly as the beat does - and nothing else, never the job's state; the claim, the fence and the beat stay persistence/lease.py's and pipeline_run's.
 # Collaborates with: application/pipeline_run.py (starts it, marks the beat), persistence/lease.py (the renewal), sandbox/liveness.py.
 """A job is never lost to its own long step.
@@ -43,6 +44,14 @@ runs the stalled-job sweep itself (runtime/lost_worker), so the job is re-run - 
 - within seconds rather than at the end of two lease periods. Only this claim is touched (its
 generation and token are compared under the row lock), so a job a newer worker already holds is left
 alone; a machine that dies whole, keeper and all, is still found by the lease.
+
+A WORKER TOLD TO SHUT DOWN HANDS ITS JOB BACK FROM HERE (dev-areen, 22 Dec 2026: dev-areen-workers-vntn was deleted
+with a run on it, and the run was never handed back - a machine going away gives its containers 25 s, a run can take
+longer than that to stop, and while one of its steps holds the event loop it does not even see the shutdown. It
+would have waited half an hour for its lease). The run stops and gives its job back itself, as ever. When it has not
+ended by the time the job must go (contracts/worker_drain.release_in), the keeper, which nothing in the run holds up,
+gives the job back by the same hand-back (application/worker_handoff): the next generation starts on another machine,
+nothing the old one still writes counts, and a run that gets there later finds its job already given back.
 """
 from __future__ import annotations
 
@@ -65,13 +74,17 @@ logger = logging.getLogger("meshpipeline.application.lease_keeper")
 
 #: Unit tests that fake the lease turn the keeper off with it (tests/unit/conftest.py).
 ENABLED = True
-#: How long the worker may show no sign of life before the keeper stops renewing for it - the same
-#: window that marks a native run as stuck (contracts/native_time.STALL_WINDOW_S).
+#: How long the worker may show no sign of life before the keeper stops renewing for it: three times the silence that
+#: stops a native run (contracts/native_time.STALL_WINDOW_S), so a stuck mesher is told to Opus, never lost with its job.
 STALL_WINDOW_S = 900.0
 #: The renewal the keeper calls, as "module:function" - overridable for its own tests.
 DEFAULT_RENEW = "meshpipeline.application.lease_keeper:renew_in_database"
 #: What the keeper calls when its worker died mid-run, as "module:function" - overridable for its tests.
 DEFAULT_RECOVER = "meshpipeline.runtime.lost_worker:recover"
+#: What the keeper calls when its worker shuts down and the run has not ended in time, as "module:function" - overridable for its tests.
+DEFAULT_HAND_BACK = "meshpipeline.runtime.lost_worker:hand_back"
+#: How often the keeper looks for the worker's shutdown mark: a file's existence, on a machine with seconds left.
+DRAIN_LOOK_S = 0.5
 #: The line a run that ends writes before it closes the keeper's stdin: without it, the close is a death.
 STOP_LINE = b"stop\n"
 #: The marks the worker touches (contracts/progress_clock): its remote mesher heard from, and progress.
@@ -164,12 +177,14 @@ def _ownership_dict(ownership) -> dict:
 
 def start(ownership, *, interval_s: float, stall_s: float = STALL_WINDOW_S,
           fresh_s: float | None = None, renew: str = DEFAULT_RENEW, recover: str = DEFAULT_RECOVER,
+          hand_back: str = DEFAULT_HAND_BACK,
           env: Mapping[str, str] | None = None) -> Keeper | None:
     """Start the keeper beside the running job. Never raises: without a keeper the in-process beat
     still renews the lease as it always did, and the failure is logged."""
     if not ENABLED or ownership is None:
         return None
     try:
+        from meshpipeline.contracts.worker_drain import drain_marks
         workdir = Path(tempfile.mkdtemp(prefix="lease-keeper-"))
         beat = workdir / "beat"
         beat.touch()
@@ -180,7 +195,8 @@ def start(ownership, *, interval_s: float, stall_s: float = STALL_WINDOW_S,
                "interval_s": float(interval_s), "stall_s": float(stall_s),
                "fresh_s": float(fresh_s if fresh_s is not None else fresh_window(interval_s)),
                "beat_path": str(beat), "remote_path": str(remote), "progress_path": str(progress),
-               "renew": renew, "recover": recover}
+               "drain_marks": list(drain_marks()),
+               "renew": renew, "recover": recover, "hand_back": hand_back}
         # the worker token travels on stdin, never on the command line where `ps` would show it
         proc = subprocess.Popen([sys.executable, "-m", "meshpipeline.application.lease_keeper"],
                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -305,11 +321,13 @@ def run(cfg: Mapping, stop: threading.Event, *, clock: Callable[[], float] = tim
         action = decide(beat_age_s=now - last_beat, life_age_s=now - last_life, fresh_s=fresh,
                         stall_s=stall, remote_age_s=None if last_remote is None else now - last_remote)
         if action == "renew":
-            # PROGRESS MOVES THE DEADLINE ON, as the in-process beat does it (pipeline_budget): a
-            # job whose remote mesh is working for hours is not out of time
+            # PROGRESS MOVES THE DEADLINE ON, as the in-process beat does it (pipeline_budget.SilenceWatch):
+            # a job whose remote mesh is working for hours, or whose worker is in one long step, is not
+            # out of time
             ask = dict(cfg)
-            if last_progress is not None and now - last_progress <= PROGRESS_GRACE_S:
-                ask["extend_to"] = time.time() - (now - last_progress) + PROGRESS_GRACE_S
+            moved = last_life if last_progress is None else max(last_life, last_progress)
+            if now - moved <= PROGRESS_GRACE_S:
+                ask["extend_to"] = time.time() - (now - moved) + PROGRESS_GRACE_S
             try:
                 owned = renew(ask)
             except Exception as exc:  # noqa: BLE001 - a blip is tried again next look
@@ -358,6 +376,32 @@ def recover_lost_run(cfg: Mapping) -> None:
                      "and the reaper takes it, as before", job, type(exc).__name__, exc)
 
 
+def hand_back_on_shutdown(cfg: Mapping, stop: threading.Event, *, look_s: float = DRAIN_LOOK_S) -> str:
+    """Look for the worker's shutdown mark until the run ends; once it is there and the run has had its time to stop,
+    give the job back. Returns what became of it: "" when the run ended first (it hands its job back itself). Never
+    raises: a hand-back that fails is tried again for as long as this process lives."""
+    from meshpipeline.contracts.worker_drain import release_in
+    marks = [Path(str(m)) for m in cfg.get("drain_marks") or ()]
+    job = str(cfg["ownership"]["job_id"])
+    while marks and not stop.wait(look_s):
+        if not any(m.exists() for m in marks):
+            continue
+        if stop.wait(release_in(str(m) for m in marks)):
+            break
+        try:
+            out = _resolve(str(cfg.get("hand_back") or DEFAULT_HAND_BACK))(cfg)
+        except Exception as exc:  # noqa: BLE001 - see above
+            logger.error("lease keeper: job %s could not be handed back (%s: %s) - trying again", job,
+                         type(exc).__name__, exc)
+            continue
+        status = str(out.get("status") if isinstance(out, Mapping) else out)
+        if status == "handback_failed":
+            continue
+        logger.warning("lease keeper: the worker is shutting down - job %s: %s", job, status)
+        return status
+    return ""
+
+
 def main() -> int:
     logging.basicConfig(stream=sys.stderr, level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -383,7 +427,12 @@ def main() -> int:
 
     reader = threading.Thread(target=_until_eof, name="lease-keeper-stdin", daemon=True)
     reader.start()
+    giving_back = threading.Thread(target=hand_back_on_shutdown, args=(cfg, stop), name="lease-keeper-drain",
+                                   daemon=True)
+    giving_back.start()
     why = run(cfg, stop)
+    if any(Path(str(m)).exists() for m in cfg.get("drain_marks") or ()):
+        giving_back.join(timeout=30.0)      # a hand-back under way ends before this process does
     if why == "stopped":
         reader.join(timeout=1.0)          # the reader set `stop`: its last chunk is already read
     if worker_died(why, told_to_stop.is_set()):
@@ -394,8 +443,8 @@ def main() -> int:
     os._exit(0 if why in ("stopped", "parent_gone", "lost") else 1)
 
 
-__all__ = ["DEFAULT_RECOVER", "DEFAULT_RENEW", "ENABLED", "STALL_WINDOW_S", "STOP_LINE", "Keeper",
-           "decide", "fresh_window", "recover_lost_run", "renew_in_database", "run", "start",
+__all__ = ["DEFAULT_HAND_BACK", "DEFAULT_RECOVER", "DEFAULT_RENEW", "ENABLED", "STALL_WINDOW_S", "STOP_LINE", "Keeper",
+           "decide", "fresh_window", "hand_back_on_shutdown", "recover_lost_run", "renew_in_database", "run", "start",
            "worker_died"]
 
 

@@ -143,7 +143,7 @@ def _run_of(engine: str) -> dict:
     if engine == "cfmesh":
         return kept_part.kept_run("cfmesh")
     return {"purpose": "external_cfd", "flow_topology": "external", "dimensionality": "3D", "engine": engine,
-            "geometry": {"ref": kept_part.upload_ref("car.step")}}
+            "geometry": {"ref": kept_part.upload_ref("car.ecxml")}}
 
 
 # snappy and netgen have no platform driver since the clean-out (20 Dec, Opus builds them): snapgrid (the ECXML
@@ -320,7 +320,7 @@ def test_every_new_cause_has_words_and_a_ladder_class():
 def test_the_ladder_records_why_each_attempt_stopped():
     # a kept route's run (re-audit 3 tests R14): a 2D flow round a section on cfMesh - a 3D flow run is Opus's and
     # never reaches the ladder
-    kept = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D"}
+    kept = {"engine": "cfmesh", "purpose": "conjugate_heat_transfer", "dimensionality": "3D"}
     from meshpipeline.pipeline import opus_run
     assert not opus_run.owns(kept)
     f = lad.classify({**kept, "executor_failed_gate": "finalize",
@@ -414,7 +414,8 @@ def test_the_terminal_record_counts_the_attempts_made_and_judges_by_the_budget()
     assert made.attempts == 1
     # the category is still judged against the budget the retry counter spent
     assert made.failure_category == "attempts_exhausted"
-    assert "Attempts used: 1/3." in fr.render_message(made)
+    # (how many it made, never of how many: a build has no fixed number of tries)
+    assert "Tries used: 1.\n" in fr.render_message(made) + "\n"
     assert fr.build_final_result(**common).attempts == 3
 
 

@@ -3,6 +3,7 @@ program and mmgs are native (tests/native); here the program is a stub that retu
 for these shapes (the space the seeds reach, `offset` inside its walls), and the remesh hands the skin on unchanged."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -214,50 +215,30 @@ def test_the_stage_writes_one_staging_record_and_refusals_stand_for_the_next_eng
     assert "solid inlet" in text and "solid outlet" in text and "solid wall" in text
     q = IS.delivered_quality(ws)
     assert q["wrap"]["inside"] and "wrapping its inside" in q["wrap"]["words"]
-    # another engine's staging folder gets the same record, copied, without wrapping again
-    monkeypatch.setattr(IW, "wrap_inside", lambda *a, **k: pytest.fail("wrapped twice"))
-    rec2 = IS.stage_by_inside_wrap(ws, ws / "_other", intake_patches=PORTS, why="test")
-    assert Path(rec2["stls"]["wall"]).parent == ws / "_other"
-    # a refusal the user has to settle stands, in its words, for every engine
+    # a refusal is the stop, in its words, with its place
     ws2 = tmp_path / "ws2"
     ws2.mkdir()
     O.write_stl(ws2 / "input.stl", V, F)
 
     def refused(*a, **k):
-        raise IW.InsideRefused("leak", "The fluid inside your part gets out through a hole.", {}, users=True)
+        raise IW.InsideRefused("leak", "The fluid inside your part gets out through a hole.",
+                               {"refusal": {"at": [1.0, 2.0, 3.0]}}, users=True)
     monkeypatch.setattr(IW, "wrap_inside", refused)
-    for _ in range(2):
-        with pytest.raises(InternalSurfaceError, match="gets out through a hole"):
-            IS.stage_by_inside_wrap(ws2, ws2 / "_internal_stls", intake_patches=PORTS, why="test")
+    with pytest.raises(InternalSurfaceError, match="gets out through a hole") as got:
+        IS.stage_by_inside_wrap(ws2, ws2 / "_internal_stls", intake_patches=PORTS, why="test")
+    assert got.value.at_mm == [[1.0, 2.0, 3.0]]
+    # and so is one of ours: nothing comes back empty for another way to be tried
+    monkeypatch.setattr(IW, "wrap_inside", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("the program died")))
+    with pytest.raises(InternalSurfaceError, match="the program died"):
+        IS.stage_by_inside_wrap(ws2, ws2 / "_internal_stls", intake_patches=PORTS, why="test")
 
 
 def test_a_fluid_domain_upload_or_missing_places_are_not_wrapped(tmp_path):
     assert not IS.applies(PORTS, "fluid-domain")
     assert not IS.applies([{"name": "inlet", "type": "inlet", "diameter_mm": 5.0}, PORTS[1]], "solid-body")
-    assert IS.stage_by_inside_wrap(tmp_path, tmp_path / "x", intake_patches=PORTS, input_kind="fluid-domain") is None
-
-
-def test_the_surface_staging_hands_a_stop_to_the_inside_wrap(tmp_path, monkeypatch):
-    from meshpipeline.cad import internal_surface as ISF
     from meshpipeline.cad.internal_surface import InternalSurfaceError
-
-    def stop(*a, **k):
-        raise InternalSurfaceError("the surface passes through itself")
-    monkeypatch.setattr(ISF, "_stage_internal_surface", stop)
-    seen = {}
-
-    def wrapped(ws, out, **k):
-        seen.update(k)
-        return {"source": "inside_wrap"}
-    monkeypatch.setattr(IS, "stage_by_inside_wrap", wrapped)
-    out = ISF.stage_internal_surface(tmp_path / "input.stl", tmp_path / "_internal_stls", intake_patches=PORTS)
-    assert out == {"source": "inside_wrap"} and "passes through itself" in seen["why"]
     with pytest.raises(InternalSurfaceError):
-        ISF.stage_internal_surface(tmp_path / "input.stl", tmp_path / "_internal_stls", intake_patches=PORTS,
-                                   inside_wrap=False)
-    monkeypatch.setattr(IS, "stage_by_inside_wrap", lambda *a, **k: None)   # ours failed: the stop stands
-    with pytest.raises(InternalSurfaceError, match="passes through itself"):
-        ISF.stage_internal_surface(tmp_path / "input.stl", tmp_path / "_internal_stls", intake_patches=PORTS)
+        IS.stage_by_inside_wrap(tmp_path, tmp_path / "x", intake_patches=PORTS, input_kind="fluid-domain", why="test")
 
 
 def test_a_wrapped_walls_passages_are_read_on_the_parts_own_faces(tmp_path):
@@ -370,7 +351,7 @@ def test_a_side_bore_marked_not_an_opening_is_closed_only_when_the_wrap_gets_out
     words = WD.inside_delivered_words(r)
     assert "was closed, as you marked it not an opening" in words and "(7.0, 0.0, 50.0)" in words
     leak = WD.inside_refused_words("leak", at=[1, 2, 3], width_mm=4.0)
-    assert "as an opening, or as not an opening to close it" in leak
+    assert leak.endswith("at about (1.0, 2.0, 3.0) mm, about 4 mm wide.")        # what was found, no way out of it
 
 
 def test_holes_marked_not_an_opening_are_left_alone_when_the_wrap_stays_in(tmp_path, no_mmgs):
@@ -381,29 +362,6 @@ def test_holes_marked_not_an_opening_are_left_alone_when_the_wrap_stays_in(tmp_p
     w = IW.wrap_inside(tube(), IW.openings_of(PORTS), tmp_path, program=stub_program(skin),
                        log=lambda s: None, closed=closed)
     assert w.record["sealed_marked"] == [] and "sealed_holes" not in w.record
-
-
-def test_openings_measured_elsewhere_than_the_confirmed_ones_go_to_the_inside_wrap(tmp_path, monkeypatch):
-    """INS-54 at the binding: a staging whose openings are not where the user confirmed them (a BindError) hands the
-    fluid to the inside wrap built from the confirmed openings; the wrap's record is bound instead. With no wrap (ours
-    failed) the binding's own refusal stands."""
-    from meshpipeline.engines import port_binding as PB
-    (tmp_path / "_internal_stls").mkdir()
-    t = {"stls": {"wall": str(tmp_path / "_internal_stls" / "wall.stl")}, "openings": {}, "source": "brep"}
-    seen = []
-
-    def bind(rec, patches, *, bore=True):
-        seen.append(rec.get("source"))
-        if rec.get("source") != "inside_wrap":
-            raise PB.BindError("port 'outlet_1' states a location but the nearest detected opening is 41 mm away")
-        return rec, "wall", "bound"
-    monkeypatch.setattr(PB, "bind_intake", bind)
-    monkeypatch.setattr(IS, "stage_by_inside_wrap", lambda ws, out, **k: {"source": "inside_wrap", "why": k["why"]})
-    out, wall, _note = IS.bind_or_wrap(t, PORTS)
-    assert out["source"] == "inside_wrap" and "not where you marked them" in out["why"] and seen == ["brep", "inside_wrap"]
-    monkeypatch.setattr(IS, "stage_by_inside_wrap", lambda ws, out, **k: None)
-    with pytest.raises(PB.BindError):
-        IS.bind_or_wrap(t, PORTS)
 
 
 def test_a_wrapped_wall_far_from_the_part_is_handed_on_with_the_distance_told(tmp_path, no_mmgs):
@@ -462,9 +420,26 @@ def test_the_port_gate_takes_a_patch_on_the_mouth_behind_a_confirmed_recess(tmp_
     assert ok
 
 
-def test_a_gap_small_against_the_openings_is_closed_by_a_coarser_wrap_and_said(tmp_path, no_mmgs):
-    """WRAP-7: the wrap got out by an unmarked gap; the coarser wrap that stays in is at most a quarter of the smallest
-    opening (so the gap is under half of it): that wrap is the fluid, and the result says the gap was closed."""
+def test_the_inside_is_wrapped_only_when_opus_chose_it_and_at_his_size(tmp_path, monkeypatch):
+    from meshpipeline.cad import internal_surface as ISF
+    from meshpipeline.cad.internal_surface import InternalSurfaceError
+    from meshpipeline.engines.workspace_facts import FLUID_WAY_FILE
+
+    def stop(*a, **k):
+        raise InternalSurfaceError("the surface passes through itself")
+    monkeypatch.setattr(ISF, "stage_internal_surface", stop)
+    seen = []
+    monkeypatch.setattr(IS, "stage_by_inside_wrap", lambda ws, out, **k: (seen.append(k), {"source": "inside_wrap"})[1])
+    with pytest.raises(InternalSurfaceError, match="passes through itself"):
+        ISF.stage_internal(tmp_path / "input.stl", tmp_path, prepared=None, intake_patches=PORTS)
+    assert not seen
+    (tmp_path / FLUID_WAY_FILE).write_text(json.dumps({"how": "wrap", "size_mm": 0.8}))
+    assert ISF.stage_internal(tmp_path / "input.stl", tmp_path, prepared=None, intake_patches=PORTS) == {"source": "inside_wrap"}
+    assert seen[0]["size_mm"] == 0.8
+
+
+def test_a_gap_the_wrap_gets_out_by_is_told_with_its_width_and_wrapped_once(tmp_path, no_mmgs):
+    """WRAP-7: no coarser wrap is tried over an unmarked gap: Opus may ask for one with a size of his own."""
     T = tube(nz=40)
     c = T.mean(axis=1)
     T = T[~((c[:, 0] > 0) & (np.abs(c[:, 1]) < 0.6) & (np.abs(c[:, 2] - 50.0) < 0.6))]
@@ -472,17 +447,14 @@ def test_a_gap_small_against_the_openings_is_closed_by_a_coarser_wrap_and_said(t
 
     def program(soup, seeds, out, alpha, offset, **_kw):
         alphas.append(alpha)
-        if alpha < 1.0:                                  # fine: it gets out by the gap and wraps the outside
-            pieces = [cylinder(7.0 + offset, -offset, 100.0 + offset)]
-        else:                                            # coarse enough to bridge it: the bore
-            pieces = [cylinder(5.0 - offset, offset, 100.0 - offset)]
-        V, F = O.weld(np.concatenate(pieces), tol=1e-9)
+        r = (7.0 + offset, -offset, 100.0 + offset) if alpha < 1.0 else (5.0 - offset, offset, 100.0 - offset)
+        V, F = O.weld(cylinder(*r), tol=1e-9)            # fine: out by the gap, round the outside; coarse: the bore
         O.write_stl(out, V, F)
         return {"ok": True, "seconds": 0.1, "faces": int(len(F))}
-    w = IW.wrap_inside(T, IW.openings_of(PORTS), tmp_path, program=program, log=lambda s: None)
-    r = w.record
-    assert r["small_gap_closed"]["alpha_mm"] == pytest.approx(r["alpha_mm"])
-    assert alphas[0] < 1.0 <= r["alpha_mm"] <= IW.ESCALATE_PER_OPENING * 10.0
-    assert O.open_and_shared(w.F) == (0, 0)
-    words = WD.inside_delivered_words(r)
-    assert "narrow against your openings" in words and "If it is an opening, it can be marked as one" in words
+    with pytest.raises(IW.InsideRefused) as got:
+        IW.wrap_inside(T, IW.openings_of(PORTS), tmp_path / "a", program=program, log=lambda s: None)
+    # (the coarser wraps after it only measure where it got out and how wide: none of them is the fluid)
+    assert got.value.code == "leak" and "small_gap_closed" not in got.value.record
+    assert [r["alpha_mm"] for r in got.value.record["attempts"]] == [pytest.approx(alphas[0], abs=1e-5)]
+    w = IW.wrap_inside(T, IW.openings_of(PORTS), tmp_path / "b", program=program, log=lambda s: None, alpha_mm=1.5)
+    assert w.record["alpha_mm"] == pytest.approx(1.5) and O.open_and_shared(w.F) == (0, 0)

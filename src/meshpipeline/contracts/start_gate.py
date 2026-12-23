@@ -6,7 +6,7 @@
 #   request (a ContextVar) and ends with it, so no chat message, engineer tool, worker or unasked turn can hold one.
 # Collaborates with: application/card_press.py (the card's Proceed), application/pipeline_run.py (dispatch),
 #   application/study_service.py (a study's first round), application/version_service.py (make),
-#   api/v1/repair_review.py and api/v1/admin_repair.py (their own buttons).
+#   api/v1/admin_repair.py (the operator's own button).
 """NOTHING STARTS WITHOUT A PRESS.
 
 Work that was approved goes on without a new press: a worker taking a queued job, the reaper launching an approved job
@@ -19,10 +19,11 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
-#: who may open the gate: the card's Proceed, the repair review's "run it", the operator's re-run
-CARD, REPAIR_REVIEW, OPERATOR = "card", "repair_review", "operator"
-#: the kinds of card whose press creates a job, starts a study, saves a version
-JOB_KINDS = ("plan", "change")
+#: who may open the gate: the card's Proceed, the operator's re-run
+CARD, OPERATOR = "card", "operator"
+#: the kinds of card whose press creates a job (a repair's review: lets the run that waited for it go on), starts a study,
+#: saves a version
+JOB_KINDS = ("plan", "change", "repair")
 STUDY_KINDS = ("study", "family")
 
 
@@ -75,6 +76,8 @@ def require_job(session_id: str, job_id: str) -> None:
         return
     if g.kind not in JOB_KINDS or (g.session_id and session_id and g.session_id != str(session_id)):
         raise _refuse("the mesh")
+    if g.kind == "repair" and g.ref != str(job_id):         # (it lets one run go on: the one it is about)
+        raise _refuse("the mesh")
     if g.used and g.used != [str(job_id)]:
         raise _refuse("a second mesh")
     g.used = [str(job_id)]
@@ -97,5 +100,5 @@ def require_version(proposal_id: str) -> None:
     g.used = [str(proposal_id)]
 
 
-__all__ = ["CARD", "Grant", "JOB_KINDS", "NotPressed", "OPERATOR", "REPAIR_REVIEW", "STUDY_KINDS", "card_pressed", "pressed",
+__all__ = ["CARD", "Grant", "JOB_KINDS", "NotPressed", "OPERATOR", "STUDY_KINDS", "card_pressed", "pressed",
            "require_job", "require_study", "require_version"]

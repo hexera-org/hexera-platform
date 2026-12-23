@@ -182,3 +182,36 @@ def test_layout_rules_on_bytes_alone():
     assert stl_layout(exact[:4096], len(exact)).triangles == 2
     text = b"solid\n facet normal 0 0 1\n  outer loop\n"
     assert not stl_layout(text, len(text)).binary
+
+
+# ------------------------------------------------------------- a plainly written text file ---
+def _text(name: str, tris) -> str:
+    rows = [f"solid {name}"]
+    for t in tris:
+        rows += [" facet normal 0 0 1e+00", "   outer loop", *(f"     vertex {a!r} {b!r} {c!r}" for a, b, c in t),
+                 "   endloop", " endfacet"]
+    return "\n".join([*rows, f"endsolid {name}", ""])
+
+
+def test_a_plain_text_file_is_read_at_one_go_to_the_same_numbers(tmp_path, monkeypatch):
+    from meshpipeline.cad import stl_io
+
+    p = tmp_path / "two.stl"
+    a = [((0.1, 0.2, 0.3), (1e-7, 0.0, 0.0), (0.0, 2.9, 0.0))] * 2
+    b = [((-0.1, 3.0, 1 / 3), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]
+    p.write_text(_text("pipe wall", a) + _text("inlet", b) + _text("", []))
+    solids, corners = read_stl_solids(p), stl_io.read_stl_corners(p)
+    assert stl_io._plain_ascii_solids(p) is not None
+    monkeypatch.setattr(stl_io, "_plain_ascii_solids", lambda q: None)
+    assert solids == read_stl_solids(p) and set(solids) == {"pipe wall", "inlet", "solid"}
+    assert np.array_equal(corners, np.asarray(read_stl_triangles(p))) and corners.shape == (3, 3, 3)
+
+
+@pytest.mark.parametrize("change", [("vertex", "VERTEX"), ("   endloop\n", ""), ("vertex 0.0 2.9 0.0", "vertex 0.0 2.9"),
+                                    ("solid part\n", "solid part\nnote 7\n")])
+def test_a_text_file_written_any_other_way_is_read_line_by_line(tmp_path, change):
+    from meshpipeline.cad import stl_io
+
+    p = tmp_path / "odd.stl"
+    p.write_text(_text("part", [((0.1, 0.2, 0.3), (1.0, 0.0, 0.0), (0.0, 2.9, 0.0))]).replace(*change, 1))
+    assert stl_io._plain_ascii_solids(p) is None

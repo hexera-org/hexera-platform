@@ -201,6 +201,8 @@ class CancelIn(BaseModel):
     # WHY, in the owner's words. Optional; kept on the job and shown back on its status. Clipped
     # here so the durable column's bound is the wire contract, not a truncation surprise later.
     reason: str = Field(default="", max_length=500)
+    # End it now, also when a mesh of it is ready (pressed again while it hands that mesh over).
+    at_once: bool = False
 
 
 class CancelOut(BaseModel):
@@ -210,3 +212,5 @@ class CancelOut(BaseModel):
     # True when the job was ALREADY cancelled and this call changed nothing. A repeat is answered
     # the same way rather than refused, so a retried click or a double-submit is harmless.
     already_cancelled: bool = False
+    # True when the run has a mesh ready: it hands that over and ends by itself; `status` is still running.
+    finishing: bool = False

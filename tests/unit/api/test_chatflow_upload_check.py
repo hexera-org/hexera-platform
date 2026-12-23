@@ -13,12 +13,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 from tests.unit.agents.intake import kept_part
+from tests.unit.said_route import said_route
 
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.api.v1 import upload as upload_mod
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_hold as gh
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.contracts import object_storage
 
 SID = uuid.UUID("c4c4c4c4-1111-4222-b333-444455556666")
@@ -79,8 +79,7 @@ def part(monkeypatch):
             geometry_source_id=uuid.uuid4(), geometry_interpretation_id=uuid.uuid4(),
             geometry_source=SimpleNamespace(suffix_hint=suffix, original_filename=f"bracket{suffix}"),
             # (the route is Opus's set_route on the user's message: no code reads "FEA" from the words - clean-out)
-            messages=pm.with_route_set([{"role": "assistant", "content": PART}, {"role": "user", "content": SAID}],
-                                       "fea"))
+            messages=said_route([{"role": "assistant", "content": PART}, {"role": "user", "content": SAID}], "fea"))
 
         async def _owned(session_id, owner_id, organization_id):
             return session
@@ -175,9 +174,8 @@ async def test_an_amend_on_an_opus_part_says_nothing_either(part):
 async def test_a_route_no_opus_path_owns_keeps_its_declaration_and_its_turn(part):
     # (the older intake reads the declaration back from the conversation; its confirm still picks the chat up)
     make, turns, _queued = part
-    session, _store = make()
-    # Opus routed the part to a route it does not mesh (set_route, opus_meshes false): the real check says not Opus's
-    session.messages = kept_part.opus_off([{"role": "assistant", "content": PART}, {"role": "user", "content": SAID}])
+    session, _store = make(".ecxml")
+    session.messages = [{"role": "assistant", "content": PART}, {"role": "user", "content": SAID}]
     kept_part.assert_kept(session)
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
     assert out["message"] and out["message"] in [m["content"] for m in session.messages]
@@ -196,7 +194,7 @@ async def test_proceed_on_an_opus_fea_plan_needs_no_confirmed_check(part, monkey
     monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
     from meshpipeline.application import study_lead as LEAD
     monkeypatch.setattr(LEAD, "running_study", lambda sid: "")
-    row = {"kind": "plan", "state": CR.WAITING}
+    row = {"kind": "plan", "state": CR.WAITING, "form": {"items": []}}
     db_factory = None                                  # no job: nothing is read from the database
     assert f"sessions/{SID}/geometry_check/confirmed.json" not in store.objects
     assert await CP.missing(session, row, db_factory=db_factory) == ""
@@ -220,7 +218,7 @@ async def test_the_openings_and_unit_lines_on_an_opus_part_point_to_the_chat(par
     monkeypatch.setattr(LEAD, "running_study", lambda sid: "")
     session.geometry_interpretation_id = None          # no unit bound yet
     assert uc.needs_confirmation(session)
-    row = {"kind": "plan", "state": CR.WAITING}
+    row = {"kind": "plan", "state": CR.WAITING, "form": {"items": []}}
     assert await CP.missing(session, row, db_factory=None) == CP.UNIT_TO_OPUS
     for line in (CP.UNIT_TO_OPUS,):
         assert "Opus in the chat" in line and "Mark " not in line and "unit box" not in line, line

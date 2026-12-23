@@ -132,7 +132,8 @@ def test_layers_are_counted_and_coloured(page, base_url):
       const rgb = r.layers[0].rgb; const seen = new Set();
       for (let i = 0; i < rgb.length; i += 3) seen.add(rgb[i] + "," + rgb[i + 1] + "," + rgb[i + 2]);
       return {{n: rgb.length / 3, colours: seen.size}}; }})""")
-    assert got["n"] == p["surfaces"][0]["n"] and got["colours"] >= 2, got
+    # (one colour when every place has all its layers)
+    assert got["n"] == p["surfaces"][0]["n"] and got["colours"] >= (1 if p["cover_pct"] == 100 else 2), got
 
 
 @pytest.mark.parametrize("name", ["thin_shell", "assembly_9", "cfd_case", "hex_core", "long_tube"])

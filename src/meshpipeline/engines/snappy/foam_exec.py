@@ -1,15 +1,17 @@
-# Responsibility: Run OpenFOAM commands for snappyHexMesh with a bounded, secret-scrubbed environment.
-# Boundaries: every command is time-bounded, and parse-time code directives are refused before any mesher starts.
+# Responsibility: Run OpenFOAM commands for snappyHexMesh in a secret-scrubbed environment.
+# Boundaries: a command is stopped on no sign of life, never at a time, and parse-time code directives are refused before any mesher starts.
 from __future__ import annotations
 
 import json
 import logging
 import re
+import subprocess
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.engines.checkmesh_validity import fatal_defects
-from meshpipeline.engines.fatal_places import LOCATED, fatal_points, located
+from meshpipeline.contracts.native_time import STALL_WINDOW_S
+from meshpipeline.engines.checkmesh_validity import CheckUnfinished, fatal_defects, read_whole, stopped_words
+from meshpipeline.engines.fatal_places import places_of, tell
 from meshpipeline.sandbox.safe_exec import run_guarded
 
 logger = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ _CM = {
 
 
 def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") -> dict:
+    """checkMesh's reading of the mesh. CheckUnfinished, saying how it ended, when the check never came to its end."""
     ws = Path(workspace)
     # A measurement taken WHERE THE MESH WAS BUILT wins, because here it may be impossible.
     # checkMesh is an OpenFOAM binary; on the Cloud Run path the mesh is built in a container
@@ -70,9 +73,15 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
                 "skew_faces": 0, "skew_fraction": 0.0}
     _reg = f" -region {region}" if region else ""
     cmd = f"source {bashrc} >/dev/null 2>&1 && checkMesh -constant{_reg}"
-    proc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
-                       capture_output=True, text=True, timeout=900)
-    out = proc.stdout + proc.stderr
+    from meshpipeline.engines.binary_twin import binary_twin
+    # (stopped only on no sign of life or by the machine's memory: a big mesh takes the time it takes)
+    with binary_twin(ws, bashrc=bashrc, region=region) as case:
+        try:
+            proc = run_guarded(["bash", "-lc", cmd], cwd=str(case), env=_foam_env(),
+                               capture_output=True, text=True, stall_s=STALL_WINDOW_S)
+        except subprocess.TimeoutExpired as exc:
+            raise CheckUnfinished(stopped_words(exc)) from exc
+    out = read_whole(proc)
     q: dict = {"mesh_ok": "Mesh OK" in out}
     for k, pat in _CM.items():
         m = pat.search(out)
@@ -85,21 +94,13 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
     # is fully solvable; this fraction - not the single worst value - is the honest quality signal.
     q.setdefault("skew_faces", 0)
     q["skew_fraction"] = (q["skew_faces"] / q["faces"]) if q.get("faces") else 0.0
-    if not region and any(lbl in LOCATED for lbl in q["fatal"]):
-        # WHERE the mesh is invalid, not only that it is: the located spots the engineer and the
-        # reviewer read. Evidence only - never costs a verdict.
-        try:
-            pts = fatal_points(ws, bashrc=bashrc)
-            if pts:
-                q["fatal_points"] = pts
-        except Exception:  # noqa: BLE001
-            logger.warning("check_mesh: the invalid cells could not be located", exc_info=True)
+    if not region and q["fatal"]:
+        tell(q, ws, out, bashrc=bashrc)            # WHERE the mesh is invalid and how much of it, not only that it is
     if not region and q["skew_faces"]:
         # and where OpenFOAM's own check flags a face as too skewed (its bar, not one of ours)
-        try:
-            q["skew_points"] = located(ws, [("faceSet", "skewFaces")], bashrc=bashrc)
-        except Exception:  # noqa: BLE001 - a location is evidence, never a verdict
-            logger.warning("check_mesh: the skewed faces could not be located", exc_info=True)
+        q["skew_points"], why = places_of(ws, [("faceSet", "skewFaces")], bashrc=bashrc)
+        if why:
+            q["skew_unplaced"] = why
     mr = re.search(r"Number of regions:\s*(\d+)", out)
     if mr:
         # Region count is INFORMATION, not a hard gate. A disconnected region is a defect
@@ -120,25 +121,3 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
     return q
 
 
-def export_volume_vtk(workspace, *, bashrc: str = _DEFAULT_BASHRC, timeout: int = 300) -> str | None:
-    ws = Path(workspace)
-    # An export that arrived WITH the mesh wins, for the same reason the quality measurement does:
-    # foamToVTK is an OpenFOAM binary, and on the Cloud Run path the caller runs where there is
-    # none. The failure was silent - nonzero bash, no exception, an empty glob, None returned - so
-    # the manifest went on declaring inspection regions that could never be rendered.
-    existing = sorted(ws.glob("VTK/**/internal.vtu"))
-    if existing:
-        return str(existing[0].relative_to(ws))
-    reason = scan_case_dicts(ws)
-    if reason:
-        logger.warning("export_volume_vtk: %s", reason)
-        return None
-    cmd = f"source {bashrc} >/dev/null 2>&1 && foamToVTK -constant -noFaceZones"
-    try:
-        run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
-                    capture_output=True, text=True, timeout=timeout)
-    except Exception:
-        logger.exception("export_volume_vtk: foamToVTK failed")
-        return None
-    hits = sorted(ws.glob("VTK/**/internal.vtu"))
-    return str(hits[0].relative_to(ws)) if hits else None

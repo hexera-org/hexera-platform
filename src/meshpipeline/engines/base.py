@@ -279,10 +279,6 @@ class RunPolicy:
     submit_marker: str                # physical deliverable gating submit_mesh
     submit_ok_key: str                # key set true in the submit payload
     submit_hint: str                  # coaching when submit is premature
-    #: THE CAP FOR THE CASE WRITTEN IN A WORKSPACE, when the engine planned the run (timed it from
-    #: the cells it will make): seconds, or None to keep run_timeout. run_mesh still fits it into
-    #: the builder loop's remaining budget.
-    planned_timeout: Callable[[Path], int | None] | None = None
     #: THE BROKEN CELLS A TIMED-OUT RUN WAS STILL FAILING TO REPAIR, read from its log tail ([]
     #: when the run was merely slow): such a run is a broken mesh, not one that needed more time.
     timed_out_defects: Callable[[str], list[str]] | None = None
@@ -1143,7 +1139,6 @@ class MeshEngine(Protocol):
     def check_mesh(self, workspace) -> dict: ...
 
     # review / artifacts
-    def export_volume_vtk(self, workspace) -> str | None: ...
     def build_review_msh(self, workspace, patches_tris: dict): ...
     def write_manifest(self, workspace, **kwargs): ...
     def finalize(self, workspace_dir, intake_patches, engine, domain, internal_flow, engine_params): ...

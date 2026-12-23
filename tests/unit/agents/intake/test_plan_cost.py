@@ -79,7 +79,6 @@ def test_the_count_line_is_floor_worded_when_the_ai_step_gave_no_decision():
 def kept_shell(monkeypatch, notes, messages, *, status: str = "awaiting_confirmation"):
     """A kept shell's session at its plan step (see the header): the plan stands, Proceed not pressed (CHAT-N1: the
     count line is said only then). The real check says it is not Opus's."""
-    KP.settle_a_shell(monkeypatch)
     # Opus's set_route (opus_meshes false) rides on the user's first message
     session = KP.session(messages=[*KP.opus_off(messages[:1]), *messages[1:]], purpose="structural",
                          user_notes=notes, intake_gate={"approval": {"status": status}})
@@ -90,7 +89,7 @@ def kept_shell(monkeypatch, notes, messages, *, status: str = "awaiting_confirma
 def opus_part(notes, messages):
     """The same plan step on a part Opus owns (no set_route handing it over): the real check says Opus's."""
     from meshpipeline.application import engineer_chat as EC
-    session = KP.session(messages=list(messages), purpose="structural", user_notes=notes,
+    session = KP.session(messages=list(messages), purpose="structural", user_notes=notes, geometry_source=KP.step_upload("part.step"),
                          intake_gate={"approval": {"status": "awaiting_confirmation"}})
     assert EC.owns(session)
     return session

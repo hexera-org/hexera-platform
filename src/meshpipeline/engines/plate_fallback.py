@@ -22,8 +22,11 @@ A body this cannot mesh is meshed with tetrahedra whole (mesh_tets), said - neve
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import wraps
 from pathlib import Path
+from typing import ParamSpec, TypeVar
 
 import numpy as np
 
@@ -41,16 +44,33 @@ class Solid:
     record: dict = field(default_factory=dict)
 
 
+#: whether the gmsh open now was opened by _gmsh_start (then _gmsh_end closes it) or by the caller
+_OPENED = [False]
+
+
 def _gmsh_start(name: str):
     import gmsh
 
-    if not gmsh.isInitialized():
+    _OPENED[0] = not gmsh.isInitialized()
+    if _OPENED[0]:
         gmsh.initialize(["-noenv"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
     gmsh.option.setNumber("General.NumThreads", 1)
     gmsh.clear()
     gmsh.model.add(name)
     return gmsh
+
+
+def _gmsh_end() -> None:
+    """Leave gmsh as _gmsh_start found it: closed, or the caller's own with nothing in it. Left open, the next user of
+    gmsh in this process started in it: its first model was lost and a part of two bodies was written with one."""
+    import gmsh
+
+    if not gmsh.isInitialized():
+        return
+    gmsh.clear()
+    if _OPENED[0]:
+        gmsh.finalize()
 
 
 MIXED_VOLUME_TOL = 0.03
@@ -71,6 +91,26 @@ def _gmsh_reset() -> None:
             gmsh.finalize()
     except Exception:  # noqa: BLE001 - nothing to close
         pass
+
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def closes_gmsh(make: Callable[_P, _R]) -> Callable[_P, _R]:
+    """A mesh made here closes the gmsh it opened, whatever way it ends: the next user of gmsh in this process never starts
+    inside it. A gmsh that was open before stays open for the one who opened it."""
+    @wraps(make)
+    def made(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        import gmsh
+
+        was_open = bool(gmsh.isInitialized())
+        try:
+            return make(*args, **kwargs)
+        finally:
+            if not was_open:
+                _gmsh_reset()
+    return made
 
 
 def _import(gmsh, solid, work: Path) -> list[int]:
@@ -125,6 +165,7 @@ def _squeeze(xyz: np.ndarray, blocks: dict[str, np.ndarray]) -> tuple[np.ndarray
     return xyz[used], {k: new[c] for k, c in blocks.items()}
 
 
+@closes_gmsh
 def mesh_tets(solid, work: Path | str, *, size_mm: float, order: int = 1) -> Solid:
     """The body meshed whole with linear tetrahedra (CTETRA) at `size_mm`. Never an empty mesh (PLAN-hex4): made
     again once with gmsh opened afresh, then an error."""
@@ -147,8 +188,7 @@ def mesh_tets(solid, work: Path | str, *, size_mm: float, order: int = 1) -> Sol
                 raise
             continue
         finally:
-            if gmsh.isInitialized():
-                gmsh.clear()
+            _gmsh_end()
         if sum(len(c) for c in blocks.values()):
             break
         _gmsh_reset()
@@ -293,6 +333,7 @@ class NoBricks(Exception):
     in its place (mesh_mixed `whole_tets` False)."""
 
 
+@closes_gmsh
 def mesh_mixed(solid, prism: pp.Prism | None, work: Path | str, *, size_mm: float, whole_tets: bool = True) -> Solid:
     """Bricks in the prism pieces, tetrahedra (and pyramids at their quads) in the rest; the whole body in
     tetrahedra when this cannot be done (said in the record) - or NoBricks raised, `whole_tets` False."""
@@ -565,7 +606,7 @@ def _mesh_mixed(solid, work: Path, *, size_mm: float) -> Solid:
         if penta:
             blocks["CPENTA"] = np.array(penta, int)
     finally:
-        gmsh.clear()
+        _gmsh_end()
     xyz, blocks = _merge(xyz, blocks, tol)
     xyz, blocks = _squeeze(xyz, blocks)
     turned = _orient(xyz, blocks)

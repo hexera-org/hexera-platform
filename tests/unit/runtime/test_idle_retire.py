@@ -552,6 +552,7 @@ def test_the_celery_tap_asks_the_geometry_worker_on_its_own_vm(monkeypatch):
     import socket
     import types
 
+    from meshpipeline.application import flow_inside
     from meshpipeline.runtime import celery_worker
     asked: list = []
 
@@ -578,6 +579,13 @@ def test_the_celery_tap_asks_the_geometry_worker_on_its_own_vm(monkeypatch):
     assert tap.neighbour_holding() is None
     monkeypatch.setattr(celery_worker, "celery_app", _app(boom=True))
     assert tap.neighbour_holding() is None
+    # a flow mesh's inside still being made after its task keeps the VM too, whoever answers
+    monkeypatch.setattr(flow_inside, "being_made", lambda: 1)
+    assert tap.neighbour_holding() == 1
+    monkeypatch.setattr(celery_worker, "celery_app", _app({}))
+    assert tap.neighbour_holding() == 1
+    monkeypatch.setattr(celery_worker, "celery_app", _app({"geometry@dev-workers-w95h": [{}, {}]}))
+    assert tap.neighbour_holding() == 3
 
 
 def test_a_study_build_on_the_vm_keeps_it(monkeypatch):

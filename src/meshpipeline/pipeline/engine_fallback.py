@@ -253,8 +253,6 @@ _REASON_GENERIC = "it did not produce a mesh that passed its checks"
 
 #: The rule (docs/RULES.md, rulebook 75).
 LAD_RETRY_BEARS = "LAD-cfd-8"
-#: the failure fact the executor writes when a refused-but-kept mesh's thin parts can be given more (CFDREQ-46)
-THIN_RETRY_FACT = "thin_retry"
 
 #: WHAT THE NEXT ATTEMPT ON THE SAME ENGINE CHANGES, per blocking gate, for the engines whose plan is
 #: rules-made on a kept route (the cfMesh writer of the 2D flow route): {gate: {engine: the lever, in words}}. An
@@ -265,8 +263,8 @@ THIN_RETRY_FACT = "thin_retry"
 #: columns went with decision 9 of the clean-out, 20 Dec: snappyHexMesh is 3D only, and every 3D flow run is Opus's,
 #: whose next attempt Opus plans - no ladder walks there.)
 GATE_LEVERS: dict[str, dict[str, str]] = {
-    # broken cells move to another engine at once (classify); widespread skew is answered by cfMesh's rescue
-    "quality_floor": {"cfmesh": "the mesher's own rescue and optimiser"},
+    # broken cells move to another engine at once (classify); a rules-made plan has nothing to change for skewed ones
+    "quality_floor": {},
     # the opening that came out the wrong size is refined at the opening, read from the gate's facts
     # (GATE_FACTS_FILE) on the next attempt
     "port_areas": {"cfmesh": "the missed opening given half its cell"},
@@ -324,12 +322,8 @@ SOLVER_HARD_NON_ORTHO = 85.0
 SHAPE_CHECKS = frozenset({"skew_fraction", "max_skewness", "max_non_ortho"})
 
 
-# LAD-cfd-11: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): solver-unsafe, so it
-# is not valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec).
-#: The engines whose next attempt on a kept route changes a mesh past SOLVER_HARD_NON_ORTHO: cfMesh's rescue
-#: optimises the cells. Any other engine (gmsh on the 2D flow route) rebuilds the same shape, so the run moves to the
-#: next engine at once (LAD-cfd-11).
-HARD_NON_ORTHO_LEVERS: dict[str, str] = {"cfmesh": "the mesher's own rescue and optimiser"}
+# LAD-cfd-11: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): tried again where a lever
+# bears on it, and else delivered with the number said (22 Dec) - a solver reads it, so it is never thrown away.
 
 
 def past_hard_non_ortho(facts: Mapping | None) -> float | None:
@@ -344,28 +338,12 @@ def past_hard_non_ortho(facts: Mapping | None) -> float | None:
     return None
 
 
-def solver_unsafe(quality: Mapping | None, facts: Mapping | None) -> float | None:
-    """NODE-1 flow validity (LAD-cfd-11): the worst non-orthogonality of a FLOW mesh past SOLVER_HARD_NON_ORTHO - a
-    mesh the solver will not run - from the refusal's measured row or the mesh's quality; None for one inside it, or
-    for an FEA mesh (NODE-4: never judged on a CFD measure). At 90 degrees or more checkMesh itself fails the mesh
-    (checkmesh_validity: "non-orthogonality errors"), so that is in `fatal` already."""
-    from meshpipeline.contracts.mesh_purpose import is_fea_mesh
-    q = quality if isinstance(quality, Mapping) else {}
-    if is_fea_mesh(q):
-        return None
-    n = past_hard_non_ortho(facts)
-    if n is None:
-        v = _num_of(q.get("max_non_ortho"))
-        n = v if v is not None and v > SOLVER_HARD_NON_ORTHO else None
-    return n
-
-
 def lever_bears(gate: str, engine: str, facts: Mapping | None = None) -> bool:
     """Whether the next attempt on `engine` changes anything that bears on what `gate` refused
     (GATE_LEVERS). True for a gate or an engine the table does not speak for - except a quality refusal
-    past the solver's hard non-orthogonality (LAD-cfd-11), which only HARD_NON_ORTHO_LEVERS' engines change."""
+    past the solver's hard non-orthogonality (LAD-cfd-11): the same plan builds the same shape."""
     if str(gate or "") == "quality_floor" and past_hard_non_ortho(facts) is not None:
-        return str(engine or "") in HARD_NON_ORTHO_LEVERS
+        return False
     row = GATE_LEVERS.get(str(gate or ""))
     if row is None or str(engine or "") not in RULES_PLANNED:
         return True
@@ -393,31 +371,29 @@ def refusal_without_lever(state: Mapping) -> bool:
         return False
     gate = str(state.get("executor_failed_gate") or "")
     facts = state.get("executor_failure_facts")
-    if isinstance(facts, Mapping) and facts.get(THIN_RETRY_FACT):
-        # CFDREQ-46 on a refused-but-kept mesh (LAD-cfd-8 amended): its wall missed the thin parts while their plan
-        # was held back, and the full rule (or the room the limit leaves) is the next attempt's lever
-        return False
     return bool(gate) and not lever_bears(gate, str(state.get("engine") or ""),
                                           facts if isinstance(facts, Mapping) else None)
 
 
 def deliverable_refusal(gate: str, quality: Mapping | None, facts: Mapping | None, *,
-                        proves: str = "") -> dict | None:
+                        proves: str = "", opus: bool = False) -> dict | None:
     """The concern a sound mesh refused by `gate` is delivered with when no retry can change the
     refusal (LAD-cfd-8): {"kind", "gate", "words", "way_on"} - the finding first, in plain words with
     its number, then what to change or type for the better mesh. None ONLY when the refusal is a validity rail
     (NODE-1): VALIDITY_GATES, broken cells (a fatal defect, an element at or under 0, a validity row missed), a group
     the user confirmed missing from the mesh, validity that was not measured, or a CAD match with nothing measured.
     Every other refusal - whatever gate, old or new - is a concern on a delivered mesh; `proves` (the gate's own
-    GateSpec.proves) words one that has no words of its own. A flow mesh past the solver's hard non-orthogonality is
-    solver-unsafe (solver_unsafe): refused. A mesh far from the CAD (past NOT_THE_PART_SHARE) is the last resort: its
-    concern carries `last_resort` and it ranks under every other kept mesh."""
+    GateSpec.proves) words one that has no words of its own. A flow mesh past the solver's hard non-orthogonality is a
+    concern too (LAD-cfd-11). A mesh far from the CAD (past NOT_THE_PART_SHARE) is the last resort: its
+    concern carries `last_resort` and it ranks under every other kept mesh. `opus`: Opus built it - a mesh whose cells are
+    sound goes out at the end of its run even with a group missing or empty, and that is said (_not_in_the_mesh)."""
     q = quality if isinstance(quality, Mapping) else {}
     f = facts if isinstance(facts, Mapping) else {}
-    if gate in VALIDITY_GATES or q.get("fatal") or f.get("fatal") or _validity_missed(f):
+    if q.get("fatal") or f.get("fatal") or _validity_missed(f):
         return None
-    if solver_unsafe(q, f) is not None:
-        # LAD-cfd-11: a flow mesh the solver will not run is not valid for flow - refused, never delivered
+    if opus and (lost := _not_in_the_mesh(gate, q, f)):
+        return lost
+    if gate in VALIDITY_GATES:
         return None
     if f.get("unmeasured") and not _validity_measured(q, f):
         return None
@@ -431,6 +407,21 @@ def deliverable_refusal(gate: str, quality: Mapping | None, facts: Mapping | Non
         # a CAD match with nothing measured is validity unknown (does the mesh follow the CAD?): it stands refused
         return named
     return _plain_concern(gate, q, f, proves)
+
+
+def _not_in_the_mesh(gate: str, q: Mapping, f: Mapping) -> dict | None:
+    """THE BEST VALID MESH GOES OUT AT EVERY END OF OPUS'S RUN (Areen, 22 Dec): one whose cells were measured sound and which
+    a check refused only because a group has no faces in it or is not there. None when anything else is wrong, or when its
+    cells were not measured. (594,812 sound cells were lost over an empty group one of our own fixes had left behind.)"""
+    if gate not in ("manifest_valid", "patch_contract") or "fatal" not in q or not _num_of(q.get("cells")):
+        return None
+    names = [str(n) for n in [*(f.get("patches") or ()), *(f.get("missing") or ())]]
+    roles = [str(r) for r in f.get("missing_roles") or ()]
+    if "wall" in roles or not (names or roles):
+        return None
+    what = [*([f"no faces in it for {', '.join(names)}"] if names else []), *(f"no {r} group" for r in roles)]
+    return {"kind": GATE_CONCERN, "gate": gate, "rule": RULE_VALID_IS_DELIVERED,
+            "words": f"This mesh has no broken cells, but it has {' and '.join(what)}: a solver needs that set before it runs"}
 
 
 def _validity_missed(f: Mapping) -> bool:
@@ -605,9 +596,9 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
                           "still does not converge"}
     if gate == "layer_stack":
         # CFDREQ-28: the sound mesh kept when no other engine kept more of the stack - its share said. RESULT-3: ONE
-        # coverage figure leads, the one the check judges, said as what it measures; the two looser shares the census
-        # also keeps (every layer at any height, at least one layer) follow it, each named - the car of 3 Dec read
-        # "26%", "74.83%" and "90.42%" of the same wall with nothing to tell them apart
+        # coverage figure leads, the one the check judges, said as what it measures; the wall by its layers follows it,
+        # each share named - the car of 3 Dec read "26%", "74.83%" and "90.42%" of the same wall with nothing to tell
+        # them apart
         cover = _num_of(f.get("coverage_pct"))
         if cover is None:
             return None
@@ -615,16 +606,13 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         # CFDREQ-905: the shortfall is the mesher's to say - why it built fewer layers there, never another engine to
         # name nor fewer layers to ask for (the Windsor body's run told the user to ask for both for a stack the mesher
         # had cut itself, dev 2 Dec; the 9e55c40b6 merge had kept the fewer-layers line); the layer view shows where
-        stack = f"full {int(n)}-layer stack" if n else "full layer stack"
-        at = " at the planned height" if str(q.get("layer_coverage_basis") or "") == "height" else ""
+        at = " on a first layer as thin as planned" if f.get("at_plan") else ""
+        from meshpipeline.contracts.narration import layer_cover_words
         from meshpipeline.engines.cfd_requirements import STACK_KEPT_PCT
-        full, some = _num_of(q.get("layer_area_full_pct")), _num_of(q.get("layer_area_any_pct"))
-        more = ""
-        if full is not None and some is not None and at:
-            more = (f"Counted at any height, all {int(n) if n else 'the'} layers stand on {full:.0f}% of the wall, and "
-                    f"at least one layer on {some:.0f}%")
+        more = (layer_cover_words(q) or "") if q.get("layer_area_full_pct") is not None else ""
         return {"kind": GATE_CONCERN, "gate": gate,
-                "words": (f"The {stack}{at} stands on {cover:.0f}% of the wall; the check needs {STACK_KEPT_PCT:.0f}%. "
+                "words": (f"{cover:.0f}% of the {f'{int(n)} ' if n else ''}wall layers asked were built{at}; the check needs "
+                          f"{STACK_KEPT_PCT:.0f}%. "
                           "Elsewhere the wall has fewer or thinner layers than planned, where the wall's cells or the "
                           "room above them were too small for the whole stack"),
                 **({"more": more} if more else {}),
@@ -1247,10 +1235,10 @@ def _broken_reason(fatal: list[str]) -> str:
             "like that")
 
 
-def moves_on_from_broken_mesh(state: Mapping, *, now: float | None = None) -> str:
+def moves_on_from_broken_mesh(state: Mapping) -> str:
     """THE ENGINE THIS RUN MOVES TO if the attempt now being built ends on a BROKEN mesh - '' when
     it would stay (the user named the engine, no untried engine delivers the approved mesh, no
-    attempt or time is left). It is decide()'s own answer for that failure, asked before the
+    attempt is left). It is decide()'s own answer for that failure, asked before the
     attempt runs, so the builder does not spend the attempt re-running an engine whose mesh of this
     shape came out broken: the run moves on instead. '' ON OPUS'S RUN (opus_run.owns): no ladder ever moves it
     (graph._opus_after_failure), so the builder is never told it would (pipeline_runtime R1, wave 9)."""
@@ -1263,7 +1251,7 @@ def moves_on_from_broken_mesh(state: Mapping, *, now: float | None = None) -> st
              "executor_failure_cause": FailureCause.MESH_QUALITY.value,
              "executor_failure_facts": {"fatal": ["broken cells"], "meshers_started": 1},
              "requirement_caveats": [], "reviewer_verdict": ""}
-    return decide(probe, record=with_attempt(probe, classify(probe)), now=now).switch_to
+    return decide(probe, record=with_attempt(probe, classify(probe))).switch_to
 
 
 def mesher_started(state: Mapping) -> bool:
@@ -1296,7 +1284,7 @@ def refused_by_design(state: Mapping) -> bool:
 #: WORD-tmp10: an engine's step-aside reason in a mesher's own working terms (its routes, its rounds, what "the other
 #: meshers" do next) is said in plain words: "stopped by the time limit at route P round 0 before any round was sound;
 #: the other meshers take the file as drawn instead" reached the owner's screen on 4 Dec
-_BY_TIME = re.compile(r"\b(time limit|out of time|ran out of (its )?time|share of this run's time)\b", re.I)
+_BY_TIME = re.compile(r"\b(time limit|out of time|ran out of (its )?time)\b", re.I)
 _WORKING_TERMS = re.compile(r"\s*\b(at|in|on) route \w+( round \d+)?\b|\s*\bround \d+\b", re.I)
 
 
@@ -1306,8 +1294,6 @@ def plain_step_aside(said: str, facts: Mapping | None = None) -> str:
     note says that)."""
     text = str(said or "").strip()
     f = facts if isinstance(facts, Mapping) else {}
-    if f.get("run_clock_share"):
-        return text                                   # the clock's own words, already plain
     if f.get("by_clock") or _BY_TIME.search(text):
         return "it ran out of its time before it had a finished mesh"
     head = text.split(";")[0].strip()
@@ -1404,18 +1390,6 @@ class Decision:
         return bool(self.switch_to)
 
 
-def run_clock_spent(state: Mapping, *, now: float | None = None) -> bool:
-    """TIME-tmp1: the flow run's one clock has too little left to start another engine. A dispute rebuild is a run of
-    its own, after the delivery: the clock of the run it disputes is not its own."""
-    from meshpipeline.contracts import run_clock
-    if state.get("user_dispute"):
-        return False
-    try:
-        return run_clock.spent(run_clock.root_of_job(str(state.get("job_id") or "")), now=now)
-    except Exception:  # noqa: BLE001 - a clock not read stops nothing
-        return False
-
-
 def _measures_its_input(engine: str) -> bool:
     """An engine whose input contract MEASURES the geometry (a self-intersection or thinness
     floor) is admitted by node_geometry_admission, which runs once, before the first build. A
@@ -1443,7 +1417,7 @@ def _repeats(record: Mapping, engine: str, failure: Failure) -> bool:
             and mine[-2].get("cause") == failure.cause)
 
 
-def decide(state: Mapping, *, record: Mapping, now: float | None = None) -> Decision:
+def decide(state: Mapping, *, record: Mapping) -> Decision:
     """Stay on this engine for the next attempt, or move to the next same-contract rung.
 
     `record` is the ladder record with the attempt that just failed already in it."""
@@ -1463,9 +1437,6 @@ def decide(state: Mapping, *, record: Mapping, now: float | None = None) -> Deci
         return Decision(why="a review never moves the run to another engine - the mesh passed "
                             "every measured check, so this engine's own levers answer it",
                         failure=failure)
-    if run_clock_spent(state, now=now):
-        # TIME-tmp1: the run's one clock is spent - no other engine is started; the run ends on what it holds
-        return Decision(why="the run's time is spent (TIME-tmp1)", failure=failure)
     engine = str(state.get("engine") or "")
     if not may_switch_on_its_own(state):
         return Decision(why=f"the engine is not ours to change (source {engine_source(state) or 'unknown'})",
@@ -1505,8 +1476,7 @@ def decide(state: Mapping, *, record: Mapping, now: float | None = None) -> Deci
     target = open_rungs[0].engine
     # NO CLOCK HERE (D3, docs/RULES.md TIME-1; SW-13 retired): the time left never decides a
     # switch. The run's guards (the builder and pipeline clocks) only guard; a next rung that runs
-    # past them is a guard trip, an infrastructure failure - not a reason to stay. `now` is kept
-    # for callers and is not read.
+    # past them is a guard trip, an infrastructure failure - not a reason to stay.
     broken = broken_cells(state.get("executor_failure_facts")
                           if isinstance(state.get("executor_failure_facts"), Mapping) else None)
     return Decision(switch_to=target, why=(
@@ -1909,6 +1879,6 @@ __all__ = ["ENGINE", "FIXABLE", "NEVER", "REQ_PRISM_LAYERS", "REQ_WAKE", "REVIEW
            "final_record", "ladder", "layer_request", "may_switch_on_its_own", "measure_order",
            "measured_ranking", "mesher_started", "moves_on_from_broken_mesh", "broken_cells",
            "seed_measured_order", "another_engine_takes_over",
-           "node_engine_fallback", "offer", "reads_the_upload", "refused_by_design", "run_clock_spent", "switch_note", "takers_by_form", "tried_engines",
+           "node_engine_fallback", "offer", "reads_the_upload", "refused_by_design", "switch_note", "takers_by_form", "tried_engines",
            "with_attempt",
            "with_switch"]

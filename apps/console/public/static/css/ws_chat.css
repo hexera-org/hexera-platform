@@ -108,7 +108,7 @@ button.wsx-more:hover{color:var(--text-muted)}
    over the veil the part still shows through them. */
 
 /* ---- THE ONE SLOT right above the chat box (chat/live_card.js), one thing at a time: a part that could not be read,
-   the one thing missing, or the live card that waits for Proceed - a structured form (mockups v2 b_card_*, approved
+   or the live card that waits for Proceed - a structured form (mockups v2 b_card_*, approved
    21 Dec): goal, settings, limits, variables, outputs; a quiet Save beside Proceed. The chat box never moves - the
    conversation gives way. The same card in the conversation once approved (.lc-record). */
 #input-bar>#live-card{order:0;box-sizing:border-box;width:100%;max-width:var(--chat-col,1060px);margin:0 auto 10px;
@@ -117,10 +117,9 @@ button.wsx-more:hover{color:var(--text-muted)}
   background:var(--surface-2);color:var(--text);font:400 var(--fs-md)/1.45 var(--sans);overflow:hidden;color-scheme:dark}
 #cc .im-card.lc-record{display:block;width:100%;max-width:none;box-sizing:border-box;font-size:var(--fs-sm);
   background:color-mix(in srgb,var(--text) 2.5%,transparent);border-color:transparent}
-/* a one-line state: a part that could not be read, the one thing missing */
+/* a one-line state: a part that could not be read */
 .lc-say{display:flex;align-items:center;gap:9px;min-height:38px;margin:0;padding:0 14px;color:var(--text-muted)}
 .lc-ask{color:var(--text)}
-.lc-line{margin:-2px 14px 10px;color:var(--text-muted)}
 
 /* the card's title line: its name, what it is for, and one quiet state word at the right */
 .lc-top{display:flex;align-items:baseline;gap:10px;padding:13px 18px 9px}
@@ -179,10 +178,12 @@ button.wsx-more:hover{color:var(--text-muted)}
 /* (the old value gives way, never the field) */
 .lc-was{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);text-decoration:line-through;font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
 .lc-was:empty{display:none}
-.lc-mm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
-/* (beside the old value there is no room for it: its own line, whole) */
-.lc-changed>.lc-c3:has(>.lc-mm:not(:empty)){flex-wrap:wrap;row-gap:1px}
+.lc-mm,.lc-assumed{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* (said whole: beside the field where there is room, else on its own line under it) */
+.lc-c3:has(>.lc-mm:not(:empty)),.lc-c3:has(>.lc-assumed){flex-wrap:wrap;row-gap:1px}
 .lc-changed>.lc-c3>.lc-mm{flex:0 0 100%}
+/* (a value that is changed is no longer the assumed one) */
+.lc-changed>.lc-c3>.lc-assumed{display:none}
 /* a value that can't work: its row says why, in the server's words (red is a failure, nowhere else on the card) */
 .lc-r.lc-bad{box-shadow:inset 2px 0 0 var(--danger)}
 .lc-r.lc-bad .lc-num{border-color:var(--danger)}
@@ -231,6 +232,8 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-foot{display:flex;align-items:center;gap:10px;padding:11px 18px 12px;border-top:1px solid var(--divider)}
 .lc-says{flex:1 1 auto;min-width:0;color:var(--text-faint);font-size:var(--fs-sm)}
 .lc[data-dirty]:not([data-dirty="0"]) .lc-says{color:var(--text-muted)}
+/* (why Proceed is closed is read, not looked past) */
+.lc[data-state="held"][data-dirty="0"] .lc-says{color:var(--text)}
 .lc-save,.lc-go{flex:none;height:32px;padding:0 16px;border-radius:var(--r-md);font:500 var(--fs-md)/1 var(--sans);cursor:pointer;
   transition:color .15s ease-out,border-color .15s ease-out,background-color .15s ease-out,filter .15s ease-out}
 .lc-save{border:1px solid var(--border-strong);background:none;color:var(--text-bright)}

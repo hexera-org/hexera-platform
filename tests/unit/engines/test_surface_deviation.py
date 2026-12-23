@@ -28,10 +28,8 @@ def test_context_surfaces_the_surface_deviation_number():
 def test_finalize_consumes_a_DECLARED_engine_hook_not_an_engine_name_list():
     src = (Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline" / "engines" /
            "cfmesh" / "finalize.py").read_text()
-    # the surface-capture metric consumes a DECLARED hook, and the layer metric keys off
-    # capability-by-presence - neither gates on a hardcoded engine name (that would be the creep).
+    # the surface-capture metric consumes a DECLARED hook, never a hardcoded engine name (that would be the creep).
     assert 'getattr(R, "surface_capture_reference", None)' in src
-    assert 'hasattr(R, "parse_layer_coverage")' in src
     assert 'engine in ("snappy", "cfmesh")' not in src   # my metric no longer name-gates
 
 

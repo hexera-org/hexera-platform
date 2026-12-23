@@ -84,15 +84,15 @@ def _circle(xyz: np.ndarray) -> tuple[np.ndarray, float, np.ndarray] | None:
 RINGS_MAX = 4
 
 
-def _ring_count(loop: list[int], conns: list, node_els: dict[int, list[int]]) -> int:
-    """SHMESH-51: how many whole rings of quads lie round a hole, counted out from it: a ring is as many quads as the
+def _ring_loops(loop: list[int], conns: list, node_els: dict[int, list[int]]) -> list[list[int]]:
+    """SHMESH-51: the outer nodes of each whole ring of quads round a hole, out from it: a ring is as many quads as the
     hole has edges, each on the loop inside it by one edge (two corners side by side on it), their other corners one
     closed loop of as many nodes, which the next ring starts from."""
     on = set(loop)
     used: set[int] = set()
     n = len(loop)
-    k = 0
-    while k < RINGS_MAX:
+    out: list[list[int]] = []
+    while len(out) < RINGS_MAX:
         touching = sorted({e for v in on for e in node_els.get(v, []) if e not in used})
         if len(touching) != n:
             break
@@ -109,17 +109,33 @@ def _ring_count(loop: list[int], conns: list, node_els: dict[int, list[int]]) ->
                     far[v] = far.get(v, 0) + 1
         if not ok or len(far) != n or any(c != 2 for c in far.values()):
             break
-        k += 1
         used.update(touching)
         on = set(far)
-    return k
+        out.append(sorted(far))
+    return out
 
 
-def holes(mesh: ShellMesh, pairs: np.ndarray | None = None, counts: np.ndarray | None = None) -> list[dict]:
+def round_bands(mesh: ShellMesh) -> dict[int, tuple[np.ndarray, float, float]]:
+    """{node: (its hole's centre, the least and most distance from it)} for every node of a ring round a hole: within
+    them the ring stays a ring by the measure that counts it (RING_TOL), wherever its nodes move."""
+    out: dict[int, tuple[np.ndarray, float, float]] = {}
+    for h in holes(mesh, nodes=True):
+        c = np.asarray(h["centre"], dtype=float)
+        for ring in h["ring_nodes"]:
+            rr = np.linalg.norm(mesh.xyz[ring] - c, axis=1)
+            mid = 0.5 * float(rr.max() + rr.min())
+            half = max(0.5 * float(rr.max() - rr.min()), 0.5 * RING_TOL * mid * (1.0 - 0.5 * RING_TOL))
+            for v in ring:
+                out[int(v)] = (c, mid - half, mid + half)
+    return out
+
+
+def holes(mesh: ShellMesh, pairs: np.ndarray | None = None, counts: np.ndarray | None = None,
+          nodes: bool = False) -> list[dict]:
     """Every hole of the mesh - a free-edge loop that is a circle - with: its diameter (mm), the elements round it,
     and whether they make a RING (a washer): each a quad on the hole by one edge, nothing touching it by a corner
     alone, the quads' far corners on one circle (its diameter too); SHMESH-51: `rings`, the whole rings of quads
-    round it (_ring_count)."""
+    round it (_ring_loops; `nodes`: their nodes too, `ring_nodes`)."""
     if pairs is None or counts is None:
         pairs, counts, _inv = _edges(mesh)
     free = pairs[counts == 1]
@@ -157,8 +173,9 @@ def holes(mesh: ShellMesh, pairs: np.ndarray | None = None, counts: np.ndarray |
         out.append({"centre": [float(f"{x:.6g}") for x in c], "diameter_mm": float(f"{2 * r:.4g}"),
                     "around": len(loop), "elements": len(touching), "ring": bool(ring),
                     "ring_diameter_mm": float(f"{outer:.4g}") if ring and outer else None,
-                    "rings": _ring_count(loop, conns, node_els) if ring else 0})
+                    "rings": len(_ring_loops(loop, conns, node_els)) if ring else 0,
+                    **({"ring_nodes": _ring_loops(loop, conns, node_els) if ring else []} if nodes else {})})
     return sorted(out, key=lambda h: (h["centre"], h["diameter_mm"]))
 
 
-__all__ = ["holes"]
+__all__ = ["holes", "round_bands"]

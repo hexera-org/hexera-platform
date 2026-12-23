@@ -24,16 +24,18 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.engines.bodyfit import heard as heard_by
 from meshpipeline.engines.bodyfit import internal_plan as _IP
 from meshpipeline.engines.bodyfit import wall_spot as WS
 from meshpipeline.engines.bodyfit.heard import heard
+from meshpipeline.engines.mesher_stage import note as note_stage
 from meshpipeline.engines.signs_of_life import leave_marks
 
 MM = 1000.0
 FAILED = 4
 SURFACE_MSH = "bodyfit_isurface.msh"
-#: LAD-cfd-25: the 3D algorithms tried in turn (HXT, Delaunay, frontal)
-ALGORITHMS_3D = (10, 1, 4)
+#: gmsh's number of its parallel volume filler, the one a build starts with
+HXT = 10
 #: curved faces: triangles round a full circle (the lab's)
 CURVATURE_POINTS = 16
 
@@ -46,9 +48,7 @@ def curvature_points(spec: dict) -> int:
         return CURVATURE_POINTS if v is None else max(int(v), 0)
     except (TypeError, ValueError):
         return CURVATURE_POINTS
-#: route iA's collision cut (as the external route's, engines/bodyfit/bodyfit_mesh._layer_scale): converging normals
-#: 0.4 of where the tops would meet, a facing wall 0.25 of the gap, never under MIN_SCALE of the stack
-CONVERGE_SHARE = 0.4
+#: route iA's columns (engines/bodyfit/grown_layers): a facing wall 0.25 of the gap, never under MIN_SCALE of the stack
 GAP_SHARE = 0.25
 MIN_SCALE = 0.05
 #: LAD-cfd-25, route iA AT AN OPENING'S RIM: a rim node whose layer direction leans out through the opening carries the
@@ -61,9 +61,6 @@ MIN_SCALE = 0.05
 #: is the CFD board's own limit on fluid outside the part (CB-F3, 0.5%): at 0.2% route iA stepped aside on 140625 for
 #: a 1.37 mm outlet bulge the board passes, and route iB's mesh there had inverted cells.
 CAP_BULGE_SHARE = 0.005
-#: the wall as meshed held to the plan: at most this many re-meshes, each its smallest size at most MAX_COARSEN times
-WALL_REFITS = 3
-MAX_COARSEN = 4.0
 #: INT-tmp40: a staged wall remeshed by mmgs (surface_from_wrap) is put back on the staged triangles it was remeshed
 #: from, every point within this many of the plan's largest wall cells (WRAP-3's projection: a point is left where a
 #: move would fold, collapse or cross the wall, or onto a face that does not face its way)
@@ -165,8 +162,6 @@ def wall_cells(spec: dict, triangles: int) -> int:
 #: floor is the plan's own (internal_plan.CELLS_ACROSS_MIN: its margin over the gate's 12).
 GATE_FLOOR = _IP.CELLS_ACROSS_MIN
 GATE_PASSES = 1
-#: the plan's size file as planned, kept beside the gate pass's rewrite so the run can go back to it (internal_run)
-SIZE_PLAN_FILE = "bodyfit_size_plan.txt"
 #: CFDREQ-61: the halvings that fit the gate pass's added points under the cell limit (2^16 = 65,536 points told apart)
 GATE_FIT_STEPS = 16
 #: CFDREQ-61: the wall triangles the prediction reads (a fixed, evenly spaced sample: repeatable)
@@ -266,37 +261,24 @@ def gate_reading(X: np.ndarray, Tw: np.ndarray) -> np.ndarray:
 #: added sizes down to a quarter of the law ("Impossible to mesh periodic surface 1") meshed in one run of three - a
 #: gentler step keeps gmsh's wall the same run to run
 GATE_ADDED_MIN_FACTOR = 0.5
-#: CFDREQ-61: the 2D algorithms the gate pass's re-mesh tries in turn (gmsh's Frontal-Delaunay, Delaunay, MeshAdapt):
-#: 147264's finer wall stopped in the first with "Impossible to mesh periodic surface 1" on every run
-GATE_2D_ALGORITHMS = (6, 5, 1)
+#: gmsh's 2D mesher of the inside wall (Frontal-Delaunay)
+WALL_2D_ALGORITHM = 6
 
 
-def _gate_generate(gmsh, rec: dict, key: str = "gate") -> None:
-    """A mesh of the wall (the first, a refit, the gate pass's), each of GATE_2D_ALGORITHMS in a fixed order until one
-    meshes it - always the first that does - (raises the last error when none does); the algorithm that did is recorded
-    when it is not the first, with each one's error before it (`key`_2d_algorithm, `key`_2d_errors). 145189's planned
-    wall stopped with "Impossible to mesh periodic surface 8" and the run handed the part to the next engine."""
-    err: Exception | None = None
-    errors: list[str] = []
-    for alg in GATE_2D_ALGORITHMS:
-        gmsh.option.setNumber("Mesh.Algorithm", alg)
-        gmsh.model.mesh.clear()
-        try:
-            _generate(gmsh, 2)
-        except Exception as exc:  # noqa: BLE001 - the next algorithm is tried
-            err = exc
-            errors.append(f"{alg}: {type(exc).__name__}: {exc}"[:160])
-            if "periodic surface" in str(exc):
-                # gmsh's periodic-surface stop is not the algorithm's: no other one meshed such a face on the board
-                # (145189: all three, 588 s) - the error stands at once
-                break
-            continue
-        if alg != GATE_2D_ALGORITHMS[0]:
-            rec[f"{key}_2d_algorithm"] = alg
-            rec[f"{key}_2d_errors"] = errors
-        return
-    gmsh.option.setNumber("Mesh.Algorithm", GATE_2D_ALGORITHMS[0])
-    raise err if err is not None else RuntimeError("no 2D algorithm meshed the wall")
+def _mesh_wall(gmsh, rec: dict, what: str) -> None:
+    """A mesh of the wall inside the part, from nothing (the first, the picked faces' sizes', the finer one the narrow
+    passages need). A face gmsh cannot mesh stops the build there: rec["spot"] says which wall it was (`what`), gmsh's
+    own words and the faces left without triangles, those gmsh named itself first."""
+    gmsh.option.setNumber("Mesh.Algorithm", WALL_2D_ALGORITHM)
+    gmsh.model.mesh.clear()
+    try:
+        _generate(gmsh, 2)
+    except Exception as exc:
+        bare = [int(s) for _d, s in gmsh.model.getEntities(2) if not len(gmsh.model.mesh.getElementsByType(2, s)[0])]
+        rec["spot"] = WS.spot("faces" if bare else "died",
+                              f"gmsh stopped on {what} ({str(exc)[:160]}): {len(bare)} face(s) have no triangles",
+                              WS.of_faces(gmsh, _failed_first(gmsh, bare)), count=len(bare), surface_kept=False)
+        raise
 
 
 def wall_triangles_predicted(ntri: int, areas: np.ndarray, h_now: np.ndarray, h_new: np.ndarray) -> int:
@@ -378,11 +360,20 @@ def gate_may_lower_floor(spec: dict) -> bool:
 
 
 def wall_allowed(spec: dict) -> int:
-    """CFDREQ-61: the cells the wall as meshed may take the mesh to before it is meshed again coarser - the cell LIMIT
+    """CFDREQ-61: the cells the wall as meshed is held against when it is made finer for the narrow passages - the cell LIMIT
     (between the budget and the limit the plan keeps 12 across the narrowest passages, and so does the wall: 123852's
     wall refit to its budget doubled the narrowest passages' cells); a plan without one, its estimate or budget."""
     lim = int(spec.get("cell_limit") or 0)
     return lim if lim > 0 else max(int(spec.get("estimated_cells") or 0), int(spec.get("budget") or 0))
+
+
+def law_of(ws: Path, spec: dict, P: np.ndarray, H: np.ndarray, hold: np.ndarray):
+    """CFDREQ-61's growth law (internal_plan.SizeLaw, millimetres) on these size points, growing at the plan's rate to its
+    largest cell, with the sizes asked at places of their own on top (engines/region_size)."""
+    from meshpipeline.engines import region_size as RS
+    from meshpipeline.engines.bodyfit import internal_plan as IP
+    return IP.SizeLaw(P, H, float(spec["max_m"]) * MM, float(spec.get("size_growth") or IP.SIZE_GROWTH), hold=hold,
+                      places=RS.places(ws, spec, MM))
 
 
 def size_law(ws: Path, spec: dict, lo: list[float] | None = None):
@@ -390,8 +381,7 @@ def size_law(ws: Path, spec: dict, lo: list[float] | None = None):
     the smaller of gmsh's own size (curvature) and the law, never under lo[0] (the wall refit's floor)."""
     from meshpipeline.engines.bodyfit import internal_plan as IP
     P, H = IP.read_sizes(ws / spec["size_file"])
-    law = IP.SizeLaw(P * MM, H * MM, float(spec["max_m"]) * MM, float(spec.get("size_growth") or IP.SIZE_GROWTH),
-                     hold=IP.read_hold(ws / spec["size_file"]) * MM)
+    law = law_of(ws, spec, P * MM, H * MM, IP.read_hold(ws / spec["size_file"]) * MM)
     floor = lo if lo is not None else [0.0]
 
     def cb(_dim, _tag, x, y, z, lc):
@@ -523,123 +513,104 @@ def _fluid(ws: Path) -> dict:
     return json.loads((ws / "bodyfit_fluid.json").read_text())
 
 
-#: INT-tmp17: a closed piece of a triangle wall under this share of the main piece's volume, with no opening on it,
-#: is dropped (cad/fluid_passages.POCKET_SHARE: not a passage anyone meant to mesh)
-RULE_SMALL_PIECES = "INT-tmp17"
-
-
-def drop_small_pieces(V: np.ndarray, F: np.ndarray, L: np.ndarray) -> tuple | None:
-    """INT-tmp17: the wall (V, F, patch labels L: 0 the wall) without its small closed pieces - each wound like the
-    main piece (another bit of fluid, not a solid island in it), under POCKET_SHARE of its volume, and with no face of
-    an opening. (V, F, L, {"pieces", "share_pct", "words"}) or None when there is none to drop."""
-    from meshpipeline.cad.alpha_wrap.mesh_ops import pieces, volumes
-    from meshpipeline.cad.fluid_passages import POCKET_SHARE
-    F = np.asarray(F, np.int64)
-    L = np.asarray(L, np.int64)
-    lab = pieces(F, len(V))
-    vol = np.asarray(volumes(V, F, lab), float)
-    if len(vol) < 2:
-        return None
-    main = int(np.argmax(np.abs(vol)))
-    drop = [k for k in range(len(vol)) if k != main and vol[k] * vol[main] > 0
-            and abs(vol[k]) < POCKET_SHARE * abs(vol[main]) and not (L[lab == k] > 0).any()]
-    if not drop:
-        return None
-    keep = ~np.isin(lab, drop)
-    F2 = F[keep]
-    used = np.unique(F2)
-    remap = -np.ones(len(V), np.int64)
-    remap[used] = np.arange(len(used))
-    share = 100.0 * float(sum(abs(vol[k]) for k in drop)) / abs(float(vol[main]))
-    n = len(drop)
-    words = (f"{n} small closed piece{'s' if n != 1 else ''} of the fluid's wall with no opening on "
-             f"{'them' if n != 1 else 'it'} ({share:.2g}% of the fluid's size) {'were' if n != 1 else 'was'} left "
-             "out of the mesh; the rest of the fluid was meshed in full")
-    return (np.asarray(V)[used], remap[F2], L[keep],
-            {"rule": RULE_SMALL_PIECES, "pieces": n, "share_pct": round(share, 6), "words": words})
-
-
-def _graft_spots(rec: dict, W, WF, WL, W2, WF2, ck: dict, V, F, L, *, tol: float):
-    """WALL-tmp19 on a wrapped fluid wall: the gated wall (W2, WF2; checks `ck`) with the staged wall's triangles (V, F,
-    patches L) stitched in round each spot it crosses itself or shares an edge three ways; patches carried. Returns
-    (W2, WF2, ck, (points, triangles, patches) the result's patches are read from), unchanged when it is not clean."""
-    from scipy.spatial import cKDTree
-
+def _not_clean(rec: dict, ck: dict, W: np.ndarray, WF: np.ndarray) -> int:
+    """The stop of a triangle wall inside the part that did not come clean at the plan's sizes: what the wall gate's
+    checks `ck` read on it, and where."""
     from meshpipeline.cad.alpha_wrap import gate as G
-    from meshpipeline.cad.alpha_wrap import graft as GR
-    from meshpipeline.cad.alpha_wrap.mesh_ops import float32_round
-    _d, j = cKDTree(W[WF].mean(axis=1)).query(W2[WF2].mean(axis=1))
-    Wg, WFg, gr = GR.graft(W2, WF2, V, F, labels=np.asarray(WL)[j], plabels=L, seconds=300.0)
-    Lg = gr.pop("labels", None)
-    if gr.get("passes") and gr.get("places") and Lg is not None:
-        Wh, WFh, _g = G.gate(Wg, WFg, tol=tol, target=None, seconds=300.0)
-        Wh = float32_round(Wh)
-        ckh = G.checks(Wh, WFh)
-        gr["passes"] = bool(ckh["passes"])
-        if gr["passes"]:
-            gr["words"] = GR.words(gr, edges=False)
-            rec["graft"] = gr
-            rec["gate"]["checks"] = ckh
-            return Wh, WFh, ckh, (Wg, WFg, Lg)
-    rec["graft"] = {k: gr.get(k) for k in ("rule", "crossing_before", "places", "passes", "tries", "seconds")}
-    return W2, WF2, ck, (W, WF, WL)
+    from meshpipeline.cad.alpha_wrap.mesh_ops import edge_use, pieces
+    kinds, said, places = [], [], []
+    n = int(ck.get("crossing_triangles") or 0)
+    if n:
+        kinds.append("crossing")
+        said.append(f"{n} of its triangles cross or lie over each other")
+        places += WS.of_points(G.crossing_spots(W, WF, 200))
+    n = int(ck.get("shared_edges") or 0)
+    if n:
+        kinds.append("folded")
+        said.append(f"{n} edge(s) are shared by more than two triangles")
+        u, used = edge_use(WF)
+        places += WS.of_points(W[u[used > 2]].mean(axis=1)[:200])
+    if ck.get("open_edges"):
+        at, n = WS.open_places(W, WF)
+        kinds.append("open_edges")
+        said.append(f"it is open at {n} place(s)")
+        places += at
+    if int(ck.get("pieces") or 1) > 1:
+        lab = pieces(WF, len(W))
+        size = np.bincount(lab)
+        rest = [k for k in range(len(size)) if k != int(np.argmax(size))]
+        kinds.append("not_closed")
+        said.append(f"it is in {len(size)} separate pieces, {int(size.max())} triangles in the largest and "
+                    f"{', '.join(str(int(size[k])) for k in rest[:5])} in the others")
+        places += WS.of_points([W[np.unique(WF[lab == k])].mean(axis=0) for k in rest])
+    if ck.get("inward_pieces"):
+        said.append(f"{int(ck['inward_pieces'])} piece(s) face the wrong way")
+    rec["why"] = "the wall inside the part did not come clean at the plan's sizes" + (": " + "; ".join(said) if said else "")
+    rec["spot"] = WS.spot(kinds[0] if kinds else "died", rec["why"], places, surface_kept=False)
+    return FAILED
 
 
-def put_back(W: np.ndarray, WF: np.ndarray, V: np.ndarray, F: np.ndarray, reach: float) -> tuple[np.ndarray, dict]:
+def on_their_openings(W: np.ndarray, WF: np.ndarray, WL: np.ndarray, V: np.ndarray, F: np.ndarray,
+                      L: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(points, places) of the re-meshed wall's openings (patches WL > 0) on the staged ones (patches L): a point inside
+    an opening on that opening's own triangles, one on its edge on the edge's own line. An opening that is flat in the
+    CAD stays flat, whatever wall runs into it."""
+    from meshpipeline.cad.inside_space import _closest_on_triangles
+    from meshpipeline.cad.surface_wrap import SurfaceDistance
+    V, F, L, WF, WL = np.asarray(V, float), np.asarray(F, np.int64), np.asarray(L), np.asarray(WF, np.int64), np.asarray(WL)
+    at, to = [], []
+    for k in np.unique(WL[WL > 0]):
+        mine, own = np.unique(WF[WL == k]), V[F[L == k]]
+        if not len(own):
+            continue
+        size = max(float(np.ptp(own.reshape(-1, 3), axis=0).max()), 1e-300)
+        Q = _closest_on_triangles(W[mine], own[SurfaceDistance(own, size / 100.0).query(W[mine])[1]])
+        e = np.sort(np.concatenate([F[L == k][:, [0, 1]], F[L == k][:, [1, 2]], F[L == k][:, [2, 0]]]), axis=1)
+        e, n = np.unique(e, axis=0, return_counts=True)
+        a, b = V[e[n == 1, 0]], V[e[n == 1, 1]]
+        edge = np.flatnonzero(np.isin(mine, np.unique(WF[WL != k])))
+        if len(a) and len(edge):
+            ab, p = b - a, W[mine[edge]]
+            best = np.full(len(p), np.inf)
+            for i in range(len(a)):
+                t = np.clip((p - a[i]) @ ab[i] / max(float(ab[i] @ ab[i]), 1e-300), 0.0, 1.0)
+                q = a[i] + t[:, None] * ab[i]
+                d = np.linalg.norm(q - p, axis=1)
+                near = d < best
+                best[near], Q[edge[near]] = d[near], q[near]
+        at.append(mine)
+        to.append(Q)
+    if not at:
+        return np.zeros(0, np.int64), np.zeros((0, 3))
+    # (a point on the line two openings share is met by either)
+    pts, first = np.unique(np.concatenate(at), return_index=True)
+    return pts, np.concatenate(to)[first]
+
+
+def put_back(W: np.ndarray, WF: np.ndarray, V: np.ndarray, F: np.ndarray, reach: float,
+             patches: tuple[np.ndarray, np.ndarray] | None = None) -> tuple[np.ndarray, dict]:
     """INT-tmp40: the remeshed wall (W, WF) put back on the staged triangles (V, F) it was remeshed from (mm). mmgs
     lays its new points on a smooth surface through the staged points, not on the staged triangles: where two big
     flat facets meet at under the ridge angle (a drafted face) it bends both between their corners. A staged part of
     drafted flat faces remeshed at 0.05 mm cells: 17% of the wall more than a quarter cell off the CAD, 24 um at p95,
     in the middle of flat faces; put back, 0.01% (WRAP-3's projection, its put-backs keep the wall unfolded and
-    uncrossed)."""
+    uncrossed). `patches` (WL, L): each triangle's patch (0 the wall), whose openings keep their points."""
     from meshpipeline.cad.alpha_wrap.project import project_back
     V = np.asarray(V, float)
     F = np.asarray(F, np.int64)
     # PUT-1: undone round flat overlaps too - the wall gate refuses them as crossings and cannot part them (b001_017,
     # a fan: the put-back's own test read 0 crossings, the gate's 5,389; the run ended at the wall)
-    W2, prec = project_back(W, WF, V[F], np.ones(len(F), bool), float(reach), reach_offsets=1.0, overlaps=True)
+    W2, prec = project_back(W, WF, V[F], np.ones(len(F), bool), float(reach), reach_offsets=1.0, overlaps=True,
+                            held=None if patches is None else on_their_openings(W, WF, patches[0], V, F, patches[1]))
     prec["rule"] = PUT_BACK_RULE
     return W2, prec
-
-
-#: PUT-2: the user's words when the wall is meshed as the remesher laid it, not put back on the CAD
-NOT_PUT_BACK_WORDS = ("the wall's triangles could not all be laid back exactly on your CAD without crossing each other, "
-                      "so the wall was meshed as the remesher drew it: within about {off:.3g} mm of your CAD surface")
-
-
-def _not_put_back(W, WF, WL, law, hmin: float, hmax: float, rr: dict, rec: dict):
-    """PUT-2: (points, triangles, labels, checks) of the remeshed wall gated as the remesher laid it, or None when that
-    does not come clean either. Recorded (rec["put_back_skipped"], with the words told on the delivered mesh)."""
-    from scipy.spatial import cKDTree
-
-    from meshpipeline.cad.alpha_wrap import gate as G
-    from meshpipeline.cad.alpha_wrap.mesh_ops import float32_round
-    t0 = time.monotonic()
-    tol = 0.5 * float((rr.get("hausdorff_mm") or [hmax / 20.0])[0])
-    W3, WF3, _g = G.gate(W, WF, tol=tol, target=np.clip(law.many(W), hmin, hmax))
-    W3 = float32_round(W3)
-    ck3 = G.checks(W3, WF3)
-    ok = bool(ck3["passes"] or G.handed_on(ck3))
-    off = float((rr.get("hausdorff_mm") or [hmax / 20.0])[0])
-    rec["put_back_skipped"] = {"rule": "PUT-2", "passes": ok, "crossing_triangles": ck3.get("crossing_triangles"),
-                               "seconds": round(time.monotonic() - t0, 1),
-                               **({"words": NOT_PUT_BACK_WORDS.format(off=off)} if ok else {})}
-    if not ok:
-        return None
-    rec["gate"]["checks"] = ck3
-    if len(WF3) == len(WF) and np.array_equal(WF3, WF):
-        L3 = np.asarray(WL, np.int64)
-    else:
-        _d, j = cKDTree(np.asarray(W)[WF].mean(axis=1)).query(W3[WF3].mean(axis=1))
-        L3 = np.asarray(WL, np.int64)[j]
-    return W3, WF3, L3, ck3
 
 
 def surface_from_wrap(ws: Path, spec: dict, rec: dict) -> int:
     """The named surface (SURFACE_MSH, mm) of a fluid wall the inside wrap built (no CAD fluid solid): the staged
     patches read back, remeshed to the plan's size law with each patch its own reference (cad/alpha_wrap/remesh), the
-    wall gate's sliver pass, then one discrete surface per patch. The wall is held to the cell limit as surface()
-    holds the CAD wall: past it the sizes grow by the overshoot's square root, at most WALL_REFITS times."""
+    wall gate's sliver pass, then one discrete surface per patch. A wall that does not come clean stops the build
+    with its places (_not_clean)."""
     import gmsh
 
     from meshpipeline.cad.alpha_wrap import gate as G
@@ -667,6 +638,7 @@ def surface_from_wrap(ws: Path, spec: dict, rec: dict) -> int:
     ridge = float(tri["ridge_deg"]) if tri and not spec.get("inside_wrap") and tri.get("ridge_deg") else None
     if missing or not len(T):
         rec["why"] = "no wrapped face for the opening " + ", ".join(missing) if missing else "no wrapped wall"
+        rec["spot"] = WS.spot("not_closed", rec["why"], _openings_at(ws, missing), openings=missing, surface_kept=False)
         return FAILED
     diag = float(np.linalg.norm(np.ptp(T.reshape(-1, 3), axis=0)))
     V, F = weld(T, tol=1e-9 * diag)
@@ -676,71 +648,33 @@ def surface_from_wrap(ws: Path, spec: dict, rec: dict) -> int:
     L = L0[j]
     hmin, hmax = float(spec["min_m"]) * MM, float(spec["max_m"]) * MM
     Ps, Hs = IP.read_sizes(ws / spec["size_file"])
-    law = IP.SizeLaw(Ps * MM, Hs * MM, hmax, hold=IP.read_hold(ws / spec["size_file"]) * MM)
+    law = law_of(ws, spec, Ps * MM, Hs * MM, IP.read_hold(ws / spec["size_file"]) * MM)
     sv = np.clip(law.many(V), hmin, hmax)
-    allowed = wall_allowed(spec)
     t0 = time.monotonic()
-    W = WF = WL = None
-    for k in range(WALL_REFITS + 1):
-        # INT-tmp48: mmgs runs while it progresses (watched), no clock
-        W, WF, rr = RM.remesh(V, F, ws / "_isurface_remesh", hmax=hmax, hmin=hmin, thin_floor=0.0,
-                              patch=L, sizes=sv, ridge_deg=ridge)
-        WL = rr.pop("patch_labels")
-        est = wall_cells(spec, int(len(WF)))
-        rec["wall_estimate"] = est
-        if not allowed or est <= allowed or k == WALL_REFITS:
-            break
-        grow = min(MAX_COARSEN, max(1.25, (est / allowed) ** 0.5))
-        sv = np.clip(sv * grow, hmin, hmax)
-        rec["wall_refits"] = k + 1
+    # INT-tmp48: mmgs runs while it progresses (watched), no clock
+    W, WF, rr = RM.remesh(V, F, ws / "_isurface_remesh", hmax=hmax, hmin=hmin, thin_floor=0.0,
+                          patch=L, sizes=sv, ridge_deg=ridge)
+    WL = np.asarray(rr.pop("patch_labels"), np.int64)
+    rec["wall_estimate"] = wall_cells(spec, int(len(WF)))
     rec["remesh_s"] = round(time.monotonic() - t0, 1)
-    assert W is not None and WF is not None and WL is not None
-    WL = np.asarray(WL, np.int64)
-    W_remeshed = np.asarray(W, float).copy()      # PUT-2: the wall as the remesher laid it, kept for the last try
-    W, rec["put_back"] = put_back(W, WF, V, F, PUT_BACK_REACH_CELLS * hmax)
+    W, rec["put_back"] = put_back(W, WF, V, F, PUT_BACK_REACH_CELLS * hmax, (WL, L))
     target = np.clip(law.many(W), hmin, hmax)
     W2, WF2, grec = G.gate(W, WF, tol=0.5 * float((rr.get("hausdorff_mm") or [hmax / 20.0])[0]), target=target)
     W2 = float32_round(W2)
     ck = G.checks(W2, WF2)
     rec["gate"] = {"checks": ck, "seconds": grec.get("seconds")}
-    ref = (W, WF, WL)
-    if (not ck["passes"] and not ck["open_edges"] and not ck.get("inward_pieces") and not ck.get("nested_pieces")
-            and (int(ck.get("crossing_triangles") or 0) or int(ck.get("shared_edges") or 0))):
-        # WALL-tmp19: the spots the gate could not clean take the staged wall's own triangles there (cut out round
-        # each, stitched in), every other triangle as re-meshed - never the whole wall refused for a few spots
-        W2, WF2, ck, ref = _graft_spots(rec, W, WF, WL, W2, WF2, ck, V, F, L, tol=0.5 * float(
-            (rr.get("hausdorff_mm") or [hmax / 20.0])[0]))
-    if len(WF2) == len(ref[1]) and np.array_equal(WF2, ref[1]):
-        L2 = ref[2]
+    if len(WF2) == len(WF) and np.array_equal(WF2, WF):
+        L2 = WL
     else:
-        _d, j = cKDTree(ref[0][ref[1]].mean(axis=1)).query(W2[WF2].mean(axis=1))
-        L2 = np.asarray(ref[2])[j]
-    if not ck["passes"] and ck["pieces"] > 1:
-        # INT-tmp17: small closed pieces with no opening on them (a speck the remesh cut off, a pocket) are dropped
-        # and told; the gate holds the rest as before
-        got = drop_small_pieces(W2, WF2, L2)
-        if got is not None:
-            W3, WF3, L3, dropped = got
-            ck3 = G.checks(W3, WF3)
-            if ck3["passes"]:
-                W2, WF2, L2, ck = W3, WF3, L3, ck3
-                rec["gate"]["checks"] = ck
-                rec["pieces_dropped"] = dropped
-    if not ck["passes"] and not G.handed_on(ck):
-        # PUT-2, ONE BAD SPOT NEVER ENDS THE RUN: the put-back wall would not come clean, nor its spots grafted - the
-        # wall as the remesher laid it (on a smooth surface through the staged points, never more than its own
-        # Hausdorff bound off them) is gated instead, and the user told the wall was not put back on the CAD
-        got = _not_put_back(W_remeshed, WF, WL, law, hmin, hmax, rr, rec)
-        if got is not None:
-            W2, WF2, L2, ck = got
+        _d, j = cKDTree(W[WF].mean(axis=1)).query(W2[WF2].mean(axis=1))
+        L2 = WL[j]
     if G.handed_on(ck):
         # WALL-join1: only flat folds or needles left (WALL-tmp37) - the rim clean below and the fill's fold mend take
         # them where they are; placed in the record
         from meshpipeline.cad.alpha_wrap.stage import _folds_handed_on
         rec["folds_handed_on"] = _folds_handed_on(ck)
     elif not ck["passes"]:
-        rec["why"] = "the wrapped wall could not be made clean at the plan's sizes"
-        return FAILED
+        return _not_clean(rec, ck, W2, WF2)
     if ck["slivers"]:
         # INT-tmp5: the slivers the gate leaves at the openings' rims, taken out with every rim kept exactly
         from meshpipeline.engines.bodyfit import rim_clean as RC
@@ -756,6 +690,8 @@ def surface_from_wrap(ws: Path, spec: dict, rec: dict) -> int:
     lost = [n for k, n in enumerate(names) if k and not (L2 == k).any()]
     if lost:
         rec["why"] = "the remeshed wall lost the opening " + ", ".join(lost)
+        rec["spot"] = WS.spot("not_closed", rec["why"], WS.of_points([V[F[L == names.index(n)]].mean(axis=(0, 1))
+                                                                      for n in lost]), openings=lost, surface_kept=False)
         return FAILED
     _start(gmsh)
     try:
@@ -775,6 +711,8 @@ def surface_from_wrap(ws: Path, spec: dict, rec: dict) -> int:
                 gmsh.model.mesh.addElementsByType(tag, 2, list(range(etag, etag + len(f))), (f + 1).ravel().tolist())
                 etag += len(f)
             gmsh.model.addPhysicalGroup(2, own, name=names[k])
+        if _wall_stops(gmsh, rec, [tag for own in tags.values() for tag in own]):       # (a flat fold passes the gate's checks)
+            return FAILED
         rec["triangles"] = int(len(WF2))
         gmsh.option.setNumber("Mesh.SaveAll", 0)
         gmsh.option.setNumber("Mesh.Binary", 1)
@@ -793,13 +731,27 @@ def _failed_first(gmsh, bare: list[int]) -> list[int]:
     return named or bare
 
 
+def _wall_stops(gmsh, rec: dict, wall: list[int]) -> bool:
+    """THE SAME CHECK AS A WALL OUTSIDE A PART (bodyfit_mesh.wall_fault) on the faces `wall`, before they are written: a wall
+    that is open, folded or crosses itself ends the build here, at its places (rec["spot"]). It had stopped the fill a step
+    later, at a place beside the crossing, and was kept for the builds after it (22 Dec, a crossing forced on a bore)."""
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    if not BM.wall_fault(gmsh, rec, wall):
+        return False
+    rec["spot"] = {**BM._wall_stop(gmsh, rec, [], wall), "surface_kept": False}
+    return True
+
+
 def surface(ws: Path, spec: dict, rec: dict) -> int:
     import gmsh
 
+    (ws / SURFACE_MSH).unlink(missing_ok=True)          # (a stop leaves no wall behind for the steps after it)
     if spec.get("inside_wrap") or spec.get("triangle_wall"):
         # INS-54's wrapped wall, or INT-tmp1's staged wall of a triangle file: both are triangles, no CAD faces
         return surface_from_wrap(ws, spec, rec)
 
+    from meshpipeline.engines.bodyfit import mark_sizing as MKS
+    MKS.ACTIVE[0] = None                                # (no other wall's named sizes, made in this process before)
     from meshpipeline.engines.bodyfit import internal_plan as IP
     fl = _fluid(ws)
     _start(gmsh)
@@ -859,6 +811,7 @@ def surface(ws: Path, spec: dict, rec: dict) -> int:
         rec["surfaces"] = {n: sum(1 for v in role.values() if v == n) for n in names}
         if missing:
             rec["why"] = "no CAD face found for the opening " + ", ".join(missing)
+            rec["spot"] = WS.spot("not_closed", rec["why"], _openings_at(ws, missing), openings=missing, surface_kept=False)
             return FAILED
         # CFDREQ-61: the wall sized point by point by the plan's growth law (internal_plan.SizeLaw): each wall point's
         # own size where it is, grown at the law's rate away from it - a CAD face spanning a narrow passage and a wide
@@ -873,85 +826,78 @@ def surface(ws: Path, spec: dict, rec: dict) -> int:
         # the law's rate (wall-to-wall curves only: an opening's rim is not an edge of the wall)
         from meshpipeline.engines.bodyfit import edge_sizing as ES
         e_P, e_H = IP.read_sizes(ws / spec["size_file"])
-        e_law = IP.SizeLaw(np.asarray(e_P, float) * MM, np.asarray(e_H, float) * MM, hmax,
-                           hold=IP.read_hold(ws / spec["size_file"]) * MM)
+        e_law = law_of(ws, spec, np.asarray(e_P, float) * MM, np.asarray(e_H, float) * MM,
+                       IP.read_hold(ws / spec["size_file"]) * MM)
 
         def e_local(c: int) -> float:
             lo_, hi_ = gmsh.model.getParametrizationBounds(1, c)
             return float(e_law(*gmsh.model.getValue(1, c, [0.5 * (float(lo_[0]) + float(hi_[0]))])))
         edge_rows = ES.switched(ES.sharp_curves(gmsh, {s for s, r in role.items() if r == spec["wall_name"]}), spec)
-        e_ids, rec["edges"] = ES.edge_fields(gmsh, edge_rows, h=hmax, floor=hmin, local=e_local,
-                                             scale=float(spec.get("edge_scale") or 1.0),
-                                             rate=max(float(spec.get("size_growth") or IP.SIZE_GROWTH) - 1.0, 0.05))
-        ES.set_background(gmsh, e_ids)
+        from meshpipeline.engines.bodyfit import bend_sizing as BNS
+        walled = {s for s, r in role.items() if r == spec["wall_name"]}
+        bends = BNS.read(gmsh, h=hmax, floor=hmin, points=curvature_points(spec), rate=ES.EDGE_RATE, wall=walled)
+        if bends:
+            rec["bends"] = BNS.told(bends)
+
+        def edge_fields() -> None:
+            e_ids, rec["edges"] = ES.edge_fields(gmsh, edge_rows, h=hmax, floor=hmin, local=e_local,
+                                                 scale=float(spec.get("edge_scale") or 1.0),
+                                                 rate=max(float(spec.get("size_growth") or IP.SIZE_GROWTH) - 1.0, 0.05))
+            if bends:
+                # (the faces beside a finer edge grow back from it, as outside: PLAN-cfd-901)
+                e_ids += [*BNS.field(gmsh, bends), ES.grade_field(gmsh, h=hmax, floor=hmin, surfaces=sorted(walled))]
+            ES.set_background(gmsh, e_ids)
+        edge_fields()
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", curvature_points(spec))
         gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
-        if WS.asks(spec):
-            WS.keep(gmsh, ws, mesh=False)
+        WS.keep(gmsh, ws, mesh=False)
         for f in spec.get(WS.FIXES) or []:
             WS.set_before(gmsh, f, rec, size_law(ws, spec, floor))
-        try:
-            _gate_generate(gmsh, rec, "wall")
-        except Exception as exc:
-            bare = [int(s) for _d, s in gmsh.model.getEntities(2) if not len(gmsh.model.mesh.getElementsByType(2, s)[0])]
-            if WS.asks(spec) and bare:
-                rec["spot"] = WS.spot("faces", f"gmsh stopped on the wall inside the part ({str(exc)[:160]}): "
-                                      f"{len(bare)} face(s) have no triangles", WS.of_faces(gmsh, _failed_first(gmsh, bare)),
-                                      count=len(bare), surface_kept=False)
-                rec["spot"]["ways"] = [w for w in rec["spot"]["ways"] if w != "script"]
-            raise
+        _mesh_wall(gmsh, rec, "the wall inside the part")
         marked: list[dict] = []
         from meshpipeline.engines.bodyfit import mark_sizing as MKS
         if spec.get(MKS.PLAN_KEY):
             # VER-mark7: the picked faces found on this wall, and the wall meshed again with their sizes (on top of the
             # growth law, which stays the size everywhere else)
             walls = {s for s, r in role.items() if r == spec["wall_name"]}
-            marked = MKS.apply(gmsh, spec, MKS.triangles_of(gmsh, walls), float(spec.get("wall_m") or 0.0) * MM, rec,
-                               surfaces=walls, inner=size_law(ws, spec, floor))
+            own = MKS.Own(h_mm=float(spec.get("wall_m") or 0.0) * MM, rows=edge_rows, points=curvature_points(spec), floor=hmin,
+                          scale=float(spec.get("edge_scale") or 1.0), local=e_local, law=e_law.many)
+            marked = MKS.apply(gmsh, spec, MKS.triangles_of(gmsh, walls), own, rec, surfaces=walls, inner=size_law(ws, spec, floor))
             if marked:
+                if len(own.rows) != len(edge_rows) or own.rows != edge_rows:
+                    ES.clear_fields(gmsh)
+                    edge_rows = own.rows
+                    edge_fields()
                 print("[surface] the marked faces sized as asked: meshing the wall again", flush=True)
-                gmsh.model.mesh.clear()
-                _gate_generate(gmsh, rec, "wall")
+                _mesh_wall(gmsh, rec, "the wall inside the part, with the picked faces at the sizes asked")
 
         def count() -> int:
             return int(sum(sum(len(x) for x in gmsh.model.mesh.getElements(2, s)[1]) for s, r in role.items() if r))
         ntri = count()
-        # CFDREQ-61: THE WALL AS MESHED IS HELD TO THE PLAN (as the external wall is: bodyfit_mesh._mesh_wall). Its real
-        # triangles carry the layers and a tetrahedron each; past the cell limit (wall_allowed) the smallest
-        # size the curves may ask is made coarser by the overshoot's square root (2 to MAX_COARSEN times, never past
-        # the plan's typical wall cell) and the wall meshed again, at most WALL_REFITS times
         allowed = wall_allowed(spec)
         h_typ = float(spec.get("wall_m") or 0.0) * MM
         lo = hmin
-        for k in range(WALL_REFITS + 1):
-            est = wall_cells(spec, ntri)
-            rec["wall_estimate"] = est
-            if not allowed or est <= allowed or k == WALL_REFITS or lo >= h_typ * 0.999:
-                break
-            lo = min(h_typ, lo * min(MAX_COARSEN, max(2.0, (est / allowed) ** 0.5)))
-            floor[0] = lo
-            gmsh.option.setNumber("Mesh.MeshSizeMin", lo)
-            _gate_generate(gmsh, rec, "wall")
-            ntri = count()
-            rec["wall_refits"] = k + 1
-            rec["wall_min_mm"] = lo
+        rec["wall_estimate"] = wall_cells(spec, ntri)
         rec["edges"].update(ES.edge_cells_on(gmsh, edge_rows))
-        if not rec.get("wall_refits") and int(spec.get("gate_passes", GATE_PASSES)) > 0:
+        if int(spec.get("gate_passes", GATE_PASSES)) > 0:
             ntri = _gate_pass(gmsh, ws, spec, rec, role, caps, floor, count, allowed)
         # the wall's triangle sizes as meshed (mm): the record of what the law gave
         _t, xyz, _p = gmsh.model.mesh.getNodes(2, -1, includeBoundary=True)
+        Ps, Hs = IP.read_sizes(ws / spec["size_file"])             # (as the gate pass left them)
+        law = law_of(ws, spec, Ps * MM, Hs * MM, IP.read_hold(ws / spec["size_file"]) * MM)
         if len(xyz):
-            Ps, Hs = IP.read_sizes(ws / spec["size_file"])
-            law = IP.SizeLaw(Ps * MM, Hs * MM, hmax, hold=IP.read_hold(ws / spec["size_file"]) * MM)
             hs = law.many(xyz.reshape(-1, 3))
             rec["face_size_mm"] = [float(hs.min()), float(np.median(hs)), float(hs.max())]
         if marked:
             rec["marks"] = MKS.built(marked, MKS.triangles_of(gmsh, {s for m in marked for s in m.get("surfaces") or ()}),
-                                     MKS.nodes(gmsh))
+                                     MKS.nodes(gmsh), gmsh)
         from meshpipeline.engines.bodyfit import size_rules as SR
         SR.record(gmsh, MKS.triangles_of(gmsh, [s for s, r in role.items() if r == spec["wall_name"]]), MKS.nodes(gmsh), rec,
-                  h_mm=h_typ, points=curvature_points(spec), floor=lo, rate=float(rec["edges"]["band_rate"]), own=e_law.many,
-                  marked=marked or None)
+                  h_mm=h_typ, points=curvature_points(spec), floor=lo, rate=float(rec["edges"]["band_rate"]), own=law.many,
+                  marked=marked or None, case=ws, held=MKS.ACTIVE[0])
+        WS.after(gmsh, spec.get(WS.FIXES), rec)
+        if _wall_stops(gmsh, rec, [s for s, r in role.items() if r]):
+            return FAILED
         for n in names:
             tags = [s for s, r in role.items() if r == n]
             gmsh.model.addPhysicalGroup(2, tags, name=n)
@@ -988,136 +934,95 @@ def _gate_pass(gmsh, ws: Path, spec: dict, rec: dict, role: dict, caps: list, fl
         Tw = allT[np.concatenate(grp) == 0]
         return X, Tw, gate_reading(X, Tw)
 
-    backup = None
-    try:
-        X, Tw, across = read()
-        wn = np.unique(Tw)
-        rec["gate_read_s"] = round(time.monotonic() - t0, 1)
-        rec["gate_p05_before"] = float(np.nanpercentile(across[wn], 5))
-        size_file = ws / spec["size_file"]
-        Ps, Hs = IP.read_sizes(size_file)
-        hold = IP.read_hold(size_file)
-        aim = float(spec.get("cells_across") or IP.CELLS_ACROSS)
-        h_max = float(spec["max_m"]) * MM
-        acr = clearances_set_aside(spec, X[wn], across[wn], IP.SizeLaw(Ps * MM, Hs * MM, h_max, hold=hold * MM))
-        if int((~np.isfinite(acr) & np.isfinite(across[wn])).sum()):
-            rec["gate_clearance_nodes_set_aside"] = int((~np.isfinite(acr) & np.isfinite(across[wn])).sum())
-        low = np.isfinite(acr) & (acr < GATE_FLOOR)
-        rec["gate_law_low_mm"] = _spread(IP.SizeLaw(Ps * MM, Hs * MM, h_max, hold=hold * MM).many(X[wn][low]))
-        new, n = gate_scaled_sizes(Ps * MM, Hs, X[wn], acr, aim)
-        rec["gate_points_scaled"] = n
-        if n:
-            backup = size_file.read_text()
-            (ws / SIZE_PLAN_FILE).write_text(backup)
-            law = IP.SizeLaw(Ps * MM, new * MM, h_max, hold=hold * MM)
-            plan_law = IP.SizeLaw(Ps * MM, Hs * MM, h_max, hold=hold * MM)
-            ap, ah, ahold = gate_added_points(plan_law, X[wn], acr, aim, scaled=law)
-            # CFDREQ-61: THE WALL THE PASS WOULD MAKE, PREDICTED BEFORE IT IS MESHED: the wall's triangles go as
-            # sum(area / size^2), so the count now times that sum's ratio (new law over the law as meshed) is the
-            # count the re-mesh would give. Past the cell limit the added points are kept for the worst readings first,
-            # as many as fit (170318: 125,287 points, a wall past the limit meshed and undone, 52 minutes)
-            sub = np.linspace(0, len(Tw) - 1, min(len(Tw), GATE_FIT_SAMPLE)).astype(np.int64)   # a fixed sample
-            C = X[Tw[sub]].mean(axis=1)
-            T3 = X[Tw[sub]]
-            A = 0.5 * np.linalg.norm(np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]), axis=1)
-            ntri0 = count()
-            h0 = plan_law.many(C)
+    X, Tw, across = read()
+    wn = np.unique(Tw)
+    rec["gate_read_s"] = round(time.monotonic() - t0, 1)
+    rec["gate_p05_before"] = float(np.nanpercentile(across[wn], 5))
+    size_file = ws / spec["size_file"]
+    Ps, Hs = IP.read_sizes(size_file)
+    hold = IP.read_hold(size_file)
+    aim = float(spec.get("cells_across") or IP.CELLS_ACROSS)
+    plan_law = law_of(ws, spec, Ps * MM, Hs * MM, hold * MM)
+    acr = clearances_set_aside(spec, X[wn], across[wn], plan_law)
+    if int((~np.isfinite(acr) & np.isfinite(across[wn])).sum()):
+        rec["gate_clearance_nodes_set_aside"] = int((~np.isfinite(acr) & np.isfinite(across[wn])).sum())
+    from meshpipeline.engines.bodyfit import mark_sizing as MKS
+    named = MKS.nodes_held(gmsh)
+    if len(named):
+        # (a face sized by name holds that size across its passage: what the user set there is not chased finer)
+        acr = np.where(np.isin(wn, named), np.inf, acr)
+        rec["gate_named_nodes_set_aside"] = int(np.isin(wn, named).sum())
+    low = np.isfinite(acr) & (acr < GATE_FLOOR)
+    rec["gate_law_low_mm"] = _spread(plan_law.many(X[wn][low]))
+    new, n = gate_scaled_sizes(Ps * MM, Hs, X[wn], acr, aim)
+    rec["gate_points_scaled"] = n
+    if n:
+        law = law_of(ws, spec, Ps * MM, new * MM, hold * MM)
+        ap, ah, ahold = gate_added_points(plan_law, X[wn], acr, aim, scaled=law)
+        # CFDREQ-61: THE WALL THE PASS WOULD MAKE, PREDICTED BEFORE IT IS MESHED: the wall's triangles go as
+        # sum(area / size^2), so the count now times that sum's ratio (new law over the law as meshed) is the
+        # count the re-mesh would give. Past the cell limit the added points are kept for the worst readings first,
+        # as many as fit (170318: 125,287 points, a wall past the limit meshed and undone, 52 minutes)
+        sub = np.linspace(0, len(Tw) - 1, min(len(Tw), GATE_FIT_SAMPLE)).astype(np.int64)   # a fixed sample
+        C = X[Tw[sub]].mean(axis=1)
+        T3 = X[Tw[sub]]
+        A = 0.5 * np.linalg.norm(np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]), axis=1)
+        ntri0 = count()
+        h0 = plan_law.many(C)
 
-            def predicted(k: int) -> int:
-                pts = np.vstack([Ps * MM, ap[:k]]) if k else Ps * MM
-                law_k = IP.SizeLaw(pts, np.concatenate([new * MM, ah[:k]]), h_max,
-                                   hold=np.concatenate([hold * MM, ahold[:k]]))
-                return wall_triangles_predicted(ntri0, A, h0, law_k.many(C))
+        def predicted(k: int) -> int:
+            pts = np.vstack([Ps * MM, ap[:k]]) if k else Ps * MM
+            law_k = law_of(ws, spec, pts, np.concatenate([new * MM, ah[:k]]), np.concatenate([hold * MM, ahold[:k]]))
+            return wall_triangles_predicted(ntri0, A, h0, law_k.many(C))
 
-            order = np.argsort(ah / np.maximum(law.many(ap), 1e-12), kind="stable")   # the most refined first
-            ap, ah, ahold = ap[order], ah[order], ahold[order]
-            keep = len(ap)
-            if allowed and len(ap) and wall_cells(spec, predicted(keep)) > allowed:
-                lo_k, hi_k = 0, keep
-                for _ in range(GATE_FIT_STEPS):
-                    mid = (lo_k + hi_k + 1) // 2
-                    if wall_cells(spec, predicted(mid)) > allowed:
-                        hi_k = mid - 1
-                    else:
-                        lo_k = mid
-                keep = lo_k
-                rec["gate_points_cut_to_fit"] = int(len(ap) - keep)
-            ap, ah, ahold = ap[:keep], ah[:keep], ahold[:keep]
-            rec["gate_triangles_predicted"] = predicted(keep)
-            if allowed and wall_cells(spec, rec["gate_triangles_predicted"]) > allowed:
-                # even the plan's points scaled alone would take the wall past the limit (170318: 1.8 M triangles
-                # predicted, meshed in 250 s and undone): the wall stays as planned, nothing meshed again
-                size_file.write_text(backup)
-                rec["gate_points_added"] = 0
-                rec["gate_skipped_at_limit"] = True
-                rec["gate_s"] = round(time.monotonic() - t0, 1)
-                return count()
-            rec["gate_points_added"] = int(len(ap))
-            scaled_only = (Ps, new, hold)
-            Ps, new, hold = np.vstack([Ps, ap / MM]), np.concatenate([new, ah / MM]), np.concatenate([hold, ahold / MM])
-            IP.write_sizes(size_file, Ps, new, hold, cap=False)
-            Ps2, Hs2 = IP.read_sizes(size_file)
-            rec["gate_law_low_after_mm"] = _spread(IP.SizeLaw(Ps2 * MM, Hs2 * MM, h_max,
-                                                              hold=IP.read_hold(size_file) * MM).many(X[wn][low]))
-            lowest = float(np.min(new))
-            if lowest < float(spec["min_m"]) and gate_may_lower_floor(spec):
-                # the plan's smallest cell (its floor, or a ceiling the floor met) would undo the scaling: it comes
-                # down with it - never a smallest cell the user typed, never under a wall-function stack's own floor
-                floor[0] = min(floor[0], lowest * MM)
-                gmsh.option.setNumber("Mesh.MeshSizeMin", floor[0])
-                spec_file = ws / "bodyfit_spec.json"
-                on_disk = json.loads(spec_file.read_text()) if spec_file.exists() else dict(spec)
-                on_disk["min_m"] = lowest
-                spec_file.write_text(json.dumps(on_disk, indent=1, sort_keys=True, default=float))
-                rec["gate_floor_mm"] = round(lowest * 1e3, 4)
-            t1 = time.monotonic()
-            gmsh.model.mesh.setSizeCallback(size_law(ws, spec, floor))
-            gmsh.model.mesh.clear()
-            try:
-                _gate_generate(gmsh, rec)
-            except Exception as exc:  # noqa: BLE001 - the scaled plan alone is tried next
-                if not len(ap):
-                    raise
-                # the added points' sizes could not be meshed (147264: "Impossible to mesh periodic surface 1"); the
-                # plan's points scaled alone are tried before the plan itself (the except below)
-                rec["gate_added_error"] = f"{type(exc).__name__}: {exc}"[:200]
-                IP.write_sizes(size_file, *scaled_only)
-                rec["gate_points_added"] = 0
-                gmsh.model.mesh.setSizeCallback(size_law(ws, spec, floor))
-                _gate_generate(gmsh, rec)
-            ntri = count()
-            rec["gate_remesh_s"] = round(time.monotonic() - t1, 1)
-            if allowed and wall_cells(spec, ntri) > allowed:
-                # past the cell limit: the gate pass is undone (the limit's own rules hold the plan there)
-                size_file.write_text(backup)
-                gmsh.model.mesh.setSizeCallback(size_law(ws, spec, floor))
-                _gate_generate(gmsh, rec, "wall")
-                rec["gate_undone_at_limit"] = True
-            rec["wall_estimate"] = wall_cells(spec, count())
-            if not rec.get("gate_undone_at_limit"):
-                t1 = time.monotonic()
-                _X2, Tw2, across2 = read()
-                rec["gate_p05_after"] = float(np.nanpercentile(across2[np.unique(Tw2)], 5))
-                rec["gate_read_after_s"] = round(time.monotonic() - t1, 1)
-    except Exception as exc:  # noqa: BLE001 - the wall as planned stands
-        rec["gate_error"] = f"{type(exc).__name__}: {exc}"[:200]
-        if backup is not None:
-            # the finer wall could not be meshed (147264: "Impossible to mesh periodic surface 1" left the wall with no
-            # triangles): the plan's sizes and floor back, and the wall meshed as planned
-            size_file.write_text(backup)
-            spec_file = ws / "bodyfit_spec.json"
-            if rec.pop("gate_floor_mm", None) is not None and spec_file.exists():
-                on_disk = json.loads(spec_file.read_text())
-                on_disk["min_m"] = float(spec["min_m"])
-                spec_file.write_text(json.dumps(on_disk, indent=1, sort_keys=True, default=float))
-            floor[0] = float(spec["min_m"]) * MM
+        order = np.argsort(ah / np.maximum(law.many(ap), 1e-12), kind="stable")   # the most refined first
+        ap, ah, ahold = ap[order], ah[order], ahold[order]
+        keep = len(ap)
+        if allowed and len(ap) and wall_cells(spec, predicted(keep)) > allowed:
+            lo_k, hi_k = 0, keep
+            for _ in range(GATE_FIT_STEPS):
+                mid = (lo_k + hi_k + 1) // 2
+                if wall_cells(spec, predicted(mid)) > allowed:
+                    hi_k = mid - 1
+                else:
+                    lo_k = mid
+            keep = lo_k
+            rec["gate_points_cut_to_fit"] = int(len(ap) - keep)
+        ap, ah, ahold = ap[:keep], ah[:keep], ahold[:keep]
+        rec["gate_triangles_predicted"] = predicted(keep)
+        if allowed and wall_cells(spec, rec["gate_triangles_predicted"]) > allowed:
+            # even the plan's points scaled alone would take the wall past the limit (170318: 1.8 M triangles
+            # predicted, meshed in 250 s and undone): the wall stays as planned, nothing meshed again
+            rec["gate_points_added"] = 0
+            rec["gate_skipped_at_limit"] = True
+            rec["gate_s"] = round(time.monotonic() - t0, 1)
+            return count()
+        rec["gate_points_added"] = int(len(ap))
+        Ps, new, hold = np.vstack([Ps, ap / MM]), np.concatenate([new, ah / MM]), np.concatenate([hold, ahold / MM])
+        IP.write_sizes(size_file, Ps, new, hold, cap=False)
+        Ps2, Hs2 = IP.read_sizes(size_file)
+        rec["gate_law_low_after_mm"] = _spread(law_of(ws, spec, Ps2 * MM, Hs2 * MM, IP.read_hold(size_file) * MM)
+                                               .many(X[wn][low]))
+        lowest = float(np.min(new))
+        if lowest < float(spec["min_m"]) and gate_may_lower_floor(spec):
+            # the plan's smallest cell (its floor, or a ceiling the floor met) would undo the scaling: it comes
+            # down with it - never a smallest cell the user typed, never under a wall-function stack's own floor
+            floor[0] = min(floor[0], lowest * MM)
             gmsh.option.setNumber("Mesh.MeshSizeMin", floor[0])
-            gmsh.model.mesh.setSizeCallback(size_law(ws, spec, floor))
-            _gate_generate(gmsh, rec, "wall")
-            rec["gate_undone_after_error"] = True
-            rec["gate_said"] = ("The wall made finer for the passages under 12 cells across could not be meshed "
-                                f"({rec['gate_error']}); it was meshed as planned")
-            rec["wall_estimate"] = wall_cells(spec, count())
+            spec_file = ws / "bodyfit_spec.json"
+            on_disk = json.loads(spec_file.read_text()) if spec_file.exists() else dict(spec)
+            on_disk["min_m"] = lowest
+            spec_file.write_text(json.dumps(on_disk, indent=1, sort_keys=True, default=float))
+            rec["gate_floor_mm"] = round(lowest * 1e3, 4)
+        t1 = time.monotonic()
+        gmsh.model.mesh.setSizeCallback(size_law(ws, spec, floor))
+        _mesh_wall(gmsh, rec, "the wall inside the part, made finer where its passages are narrow")
+        rec["gate_remesh_s"] = round(time.monotonic() - t1, 1)
+        rec["wall_estimate"] = wall_cells(spec, count())
+        t1 = time.monotonic()
+        _X2, Tw2, across2 = read()
+        rec["gate_p05_after"] = float(np.nanpercentile(across2[np.unique(Tw2)], 5))
+        rec["gate_read_after_s"] = round(time.monotonic() - t1, 1)
     rec["gate_s"] = round(time.monotonic() - t0, 1)
     return count()
 
@@ -1162,28 +1067,14 @@ def _outward(X: np.ndarray, T: np.ndarray, groups: np.ndarray) -> np.ndarray:
     return T
 
 
-def _gen3(gmsh, rec: dict, only: int = 0) -> None:
-    """LAD-cfd-25: HXT first; when it refuses the surface, Delaunay, then frontal."""
-    notes = rec.setdefault("notes", [])
-    if only:
-        # (the engineer drives: the filler it chose, and a stop with its place where that one stops)
-        from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-        gmsh.option.setNumber("Mesh.Algorithm3D", only)
-        BM._generate_named(gmsh, rec)
-        rec["algo3d"] = only
-        return
-    for alg in ALGORITHMS_3D:
-        gmsh.option.setNumber("Mesh.Algorithm3D", alg)
-        try:
-            _generate(gmsh, 3)
-            if sum(len(t) for t in gmsh.model.mesh.getElements(3)[1]) == 0:
-                raise RuntimeError("no 3D elements made")
-            rec["algo3d"] = alg
-            return
-        except Exception as exc:  # noqa: BLE001 - the next algorithm is tried
-            notes.append(f"3D algorithm {alg} failed: {str(exc)[:160]}")
-            gmsh.model.mesh.clear(gmsh.model.getEntities(3))
-    raise RuntimeError("every 3D algorithm failed")
+def _gen3(gmsh, rec: dict, filler: int) -> None:
+    """The volume filled by the filler the engineer chose, and no other in its place: a stop with its place where it stops."""
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    gmsh.option.setNumber("Mesh.Algorithm3D", filler)
+    BM._generate_named(gmsh, rec)
+    rec["algo3d"] = filler
+    rec["filler_ran"] = SF.filler_name(filler)
 
 
 def _sized_by(gmsh, law, spec: dict, rec: dict) -> None:
@@ -1203,14 +1094,17 @@ def _sized_by(gmsh, law, spec: dict, rec: dict) -> None:
         gmsh.model.mesh.setSizeCallback(law)
 
 
-def _volume_options(gmsh, spec: dict, ws: Path, rec: dict, law=None) -> None:
+def _volume_options(gmsh, spec: dict, ws: Path, rec: dict, law=None, algorithm: int = HXT) -> None:
     """The fill sized by CFDREQ-61's growth law (size_law; `law`: the route's own on top of it), not by the boundary's
-    sizes carried inward: from each wall point's size it grows at the law's rate to the region's size."""
+    sizes carried inward: from each wall point's size it grows at the law's rate to the region's size. A region someone sized
+    is filled at that size (engines/region_size; `algorithm`: the filler)."""
+    from meshpipeline.engines import region_size as RG
     gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
-    _sized_by(gmsh, law if law is not None else size_law(ws, spec), spec, rec)
+    _sized_by(gmsh, RG.filled(law if law is not None else size_law(ws, spec), spec.get("regions") or [], algorithm, MM), spec, rec)
     gmsh.option.setNumber("Mesh.MeshSizeMax", float(spec["max_m"]) * MM)
-    gmsh.option.setNumber("Mesh.MeshSizeMin", float(spec["min_m"]) * MM * 0.5)
+    gmsh.option.setNumber("Mesh.MeshSizeMin", min([float(spec["min_m"]) * MM * 0.5,
+                                                   *(RG.field_for(size, algorithm) for size, _far in RG.places(ws, spec, MM))]))
     gmsh.option.setNumber("Mesh.Optimize", 1)
 
 
@@ -1286,17 +1180,15 @@ def route_b(ws: Path, spec: dict, rec: dict) -> int:
         gmsh.model.addPhysicalGroup(3, [vol], name="fluid")
         _volume_options(gmsh, spec, ws, rec)
         t = time.monotonic()
+        from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+        from meshpipeline.engines.bodyfit import fill_skin as FS
         from meshpipeline.engines.bodyfit import spot_fill as SF
-        if SF.driven(spec):
-            from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-            SF.note_fill_surface(ws, *BM._wall_mesh(gmsh, None), rec)
-            try:
-                _gen3(gmsh, rec, only=SF.filler(spec))
-            except Exception:
-                SF.name_a_place(ws, spec, rec, *BM._wall_mesh(gmsh, None))
-                raise
-        else:
-            _gen3(gmsh, rec)
+        SF.note_fill_surface(ws, *BM._wall_mesh(gmsh, None), rec, FS.of(gmsh))
+        try:
+            _gen3(gmsh, rec, SF.filler(spec))
+        except Exception:
+            SF.name_a_place(ws, spec, rec, *BM._wall_mesh(gmsh, None), FS.of(gmsh))
+            raise
         rec["volume_s"] = round(time.monotonic() - t, 1)
         _write(gmsh, ws, "iB", rec)
         return 0
@@ -1304,101 +1196,35 @@ def route_b(ws: Path, spec: dict, rec: dict) -> int:
         gmsh.finalize()
 
 
-def cap_bulge(X: np.ndarray, T: np.ndarray, sc: np.ndarray, total: float, rims) -> list[tuple]:
-    """LAD-cfd-25: how far route iA's layer top stands out of each opening's plane at its rim: `rims` [(name, node
-    indices on the rim, the opening's outward normal, the opening's area)] -> [(name, height out (m), fluid added
-    (m3))]."""
-    a, b, c = X[T[:, 0]], X[T[:, 1]], X[T[:, 2]]
-    fn = np.cross(b - a, c - a)
-    N = np.zeros_like(X)
-    for k in range(3):
-        np.add.at(N, T[:, k], fn)
-    N /= np.maximum(np.linalg.norm(N, axis=1)[:, None], 1e-300)
+def _openings_at(ws: Path, names: list[str]) -> list[dict]:
+    """The places of these openings: each one's centre as the fluid's record has it ([] where it has none)."""
+    try:
+        caps = json.loads((ws / "bodyfit_fluid.json").read_text()).get("caps") or []
+    except (OSError, ValueError):
+        return []
+    return WS.of_points([MM * np.asarray(c["face_centroids"], float).reshape(-1, 3).mean(axis=0) for c in caps
+                         if c.get("name") in names and c.get("face_centroids")])
+
+
+def cap_bulge(columns: np.ndarray, rims) -> list[tuple]:
+    """LAD-cfd-25: how far route iA's layer top stands out of each opening's plane at its rim: `columns` each wall node's
+    column (m), `rims` [(name, node indices on the rim, the opening's outward normal, the opening's area)] -> [(name,
+    height out (m), fluid added (m3))]."""
     out = []
     for name, nodes, n_out, area in rims or ():
         nodes = np.asarray(nodes, np.int64)
         if not len(nodes):
             continue
         u = np.asarray(n_out, float) / max(float(np.linalg.norm(n_out)), 1e-300)
-        h = float(max(0.0, float(np.max(float(total) * sc[nodes] * (N[nodes] @ u)))))
+        h = max(0.0, float(np.max(columns[nodes] @ u)))
         out.append((name, h, h * float(area)))
     return out
 
 
-def layer_scale(X: np.ndarray, T: np.ndarray, total: float, rec: dict) -> np.ndarray:
-    """Route iA's layer height scale per wall node (0-1), on wall triangles that point into the fluid: cut where
-    neighbouring normals converge, where a ray along the normal meets a FACING wall within reach, and where a
-    layer-top triangle would fold; smoothed to its neighbours (the external route's rules, engines/bodyfit/
-    bodyfit_mesh._layer_scale, on a wall with open rims at the openings)."""
-    import vtk
-    from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
-    a, b, c = X[T[:, 0]], X[T[:, 1]], X[T[:, 2]]
-    fn = np.cross(b - a, c - a)
-    N = np.zeros_like(X)
-    for k in range(3):
-        np.add.at(N, T[:, k], fn)
-    N /= np.maximum(np.linalg.norm(N, axis=1)[:, None], 1e-300)
-    E = np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0)
-    d = X[E[:, 1]] - X[E[:, 0]]
-    dn = N[E[:, 1]] - N[E[:, 0]]
-    dd = np.einsum("ij,ij->i", d, dn)
-    l2 = np.einsum("ij,ij->i", d, d)
-    tstar = np.where(dd < 0, -l2 / np.where(dd < 0, dd, -1), np.inf)
-    sc = np.ones(len(X))
-    lim = np.minimum(1.0, CONVERGE_SHARE * tstar / total)
-    np.minimum.at(sc, E[:, 0], lim)
-    np.minimum.at(sc, E[:, 1], lim)
-    fnu = fn / np.maximum(np.linalg.norm(fn, axis=1)[:, None], 1e-300)
-    vp = vtk.vtkPoints()
-    vp.SetData(numpy_to_vtk(X.copy(), deep=True))
-    ca = vtk.vtkCellArray()
-    ca.SetCells(len(T), numpy_to_vtkIdTypeArray(np.hstack([np.full((len(T), 1), 3), T]).ravel().astype(np.int64),
-                                                deep=True))
-    pd = vtk.vtkPolyData()
-    pd.SetPoints(vp)
-    pd.SetPolys(ca)
-    obb = vtk.vtkOBBTree()
-    obb.SetDataSet(pd)
-    obb.BuildLocator()
-    used = np.unique(T)
-    ng = 0
-    for i in used:
-        hp, hid = vtk.vtkPoints(), vtk.vtkIdList()
-        obb.IntersectWithLine(X[i] + 1e-3 * total * N[i], X[i] + 3.0 * total / GAP_SHARE * N[i], hp, hid)
-        for j in range(hp.GetNumberOfPoints()):
-            if fnu[hid.GetId(j)] @ N[i] < -0.3:
-                gd = float(np.linalg.norm(np.array(hp.GetPoint(j)) - X[i]))
-                sc[i] = min(sc[i], GAP_SHARE * gd / total)
-                ng += 1
-                break
-    rec["bl_gap_limited_nodes"] = ng
-    for _ in range(5):
-        nb = np.full(len(X), 2.0)
-        np.minimum.at(nb, E[:, 0], sc[E[:, 1]])
-        np.minimum.at(nb, E[:, 1], sc[E[:, 0]])
-        sc = np.minimum(sc, 0.5 * (sc + nb))
-    sc = np.maximum(sc, MIN_SCALE)
-    A0 = 0.5 * np.linalg.norm(fn, axis=1)
-    bad = np.zeros(len(T), bool)
-    for _ in range(40):
-        Y = X + (total * sc)[:, None] * N
-        ft = np.cross(Y[T[:, 1]] - Y[T[:, 0]], Y[T[:, 2]] - Y[T[:, 0]])
-        At = 0.5 * np.linalg.norm(ft, axis=1)
-        cosang = np.einsum("ij,ij->i", ft, fnu) / np.maximum(2 * At, 1e-300)
-        bad = (cosang < 0.5) | (At < 0.2 * A0)
-        if not bad.any():
-            break
-        sc[np.unique(T[bad].ravel())] *= 0.7
-    rec["bl_untangle_bad_left"] = int(bad.sum())
-    s_face = sc[T].min(axis=1)
-    tot = float(A0.sum()) or 1.0
-    rec["wall_full_stack_share"] = float(A0[s_face >= 0.999].sum() / tot)
-    rec["bl_scale_min"] = float(sc[used].min()) if len(used) else 1.0
-    return sc
-
-
 def route_a(ws: Path, spec: dict, rec: dict) -> int:
     import gmsh
+
+    from meshpipeline.engines.bodyfit import spot_fill as SF
     n = int(spec.get("layers") or 0)
     _start(gmsh, volume=True)
     try:
@@ -1429,8 +1255,8 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
         # the scale on every wall node at once (the pieces share their rim nodes)
         remap = -np.ones(int(used.max()) + 1, int)
         remap[used] = np.arange(len(used))
-        sc = layer_scale(X[used], remap[Tw], float(hs[-1]), rec)
-        # LAD-cfd-25: no cap that would stand out of the part (CAP_BULGE_SHARE)
+        from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+        from meshpipeline.engines.bodyfit import grown_layers as GL
         rims = []
         wall_nodes = set(used.tolist())
         for i, k in enumerate(ports):
@@ -1438,18 +1264,21 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
             cr = np.cross(X[Tp[:, 1]] - X[Tp[:, 0]], X[Tp[:, 2]] - X[Tp[:, 0]])
             rim = np.array(sorted(wall_nodes & set(np.unique(Tp).tolist())), np.int64)
             rims.append((k, remap[rim], cr.sum(axis=0), 0.5 * float(np.linalg.norm(cr, axis=1).sum()) / MM ** 2))
+        U, sc, bad = GL.columns(X[used], remap[Tw], hs, rec, gap_share=GAP_SHARE, floor=MIN_SCALE,
+                                rims=[(rim, out) for _k, rim, out, _a in rims if len(rim)])
+        BM.stop_where_no_layers_stand(ws, spec, X[used], remap[Tw], U, sc, hs, bad, rec)
+        # LAD-cfd-25: no cap that would stand out of the part (CAP_BULGE_SHARE)
         vol = float(spec.get("volume_m3") or 0.0)
-        bulge = cap_bulge(X[used] / MM, remap[Tw], sc, float(hs[-1]) / MM, rims)
+        bulge = cap_bulge(U * float(hs[-1]) / MM, rims)
         rec["cap_bulge_mm"] = {k: round(h * 1e3, 4) for k, h, _v in bulge}
         worst = max(bulge, key=lambda e: e[2], default=None)
         if worst is not None and vol > 0.0 and worst[2] > CAP_BULGE_SHARE * vol:
-            rec["why"] = (f"the layers at the {worst[0]} rim would stand its cap {worst[1] * 1e3:.2f} mm out of the part "
-                          "(the wall meets the opening almost along it): route iB adds the layers instead")
+            rec["why"] = f"the layers at the opening {worst[0]} would stand its cap {worst[1] * 1e3:.2f} mm out of the part"
+            rec["fill_points_mm"] = [X[used][rim].mean(axis=0).tolist() for k, rim, _o, _a in rims if k == worst[0]]
             return FAILED
-        vt = gmsh.view.add("blscale")
-        gmsh.view.addModelData(vt, 0, "iA", "NodeData", used.tolist(), [[float(s)] for s in sc])
         gmsh.option.setNumber("Geometry.ExtrudeReturnLateralEntities", 0)
-        ext = gmsh.model.geo.extrudeBoundaryLayer(WL, [1] * n, hs.tolist(), True, False, gmsh.view.getIndex(vt))
+        ext = gmsh.model.geo.extrudeBoundaryLayer(WL, [1] * n, hs.tolist(), True, False,
+                                                   GL.view(gmsh, used.tolist(), "iA", U))
         top = [ext[i - 1] for i in range(1, len(ext)) if ext[i][0] == 3]
         blv = [x[1] for x in ext if x[0] == 3]
         gmsh.model.geo.synchronize()
@@ -1473,7 +1302,10 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
         gmsh.model.geo.synchronize()
         _volume_options(gmsh, spec, ws, rec)
         t = time.monotonic()
-        _gen3(gmsh, rec)
+        rec["fill_threads"] = int(gmsh.option.getNumber("Mesh.MaxNumThreads3D"))
+        _gen3(gmsh, rec, SF.filler(spec))
+        if n > 0:
+            GL.keep_first(gmsh, GL.Grown(used, X[used], remap[Tw], U, sc, hs), rec)
         rec["volume_s"] = round(time.monotonic() - t, 1)
         known = {w[1] for w in WL} | {t_[1] for t_ in top}
         other = [s for _, s in gmsh.model.getEntities(2) if s not in known]
@@ -1491,7 +1323,9 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
         gmsh.model.addPhysicalGroup(2, [w[1] for w in WL], name=wall_name)
         gmsh.model.addPhysicalGroup(3, [core, *blv], name="fluid")
         if any(not v for v in named.values()):
-            rec["why"] = "an opening got no faces after the layers: " + ", ".join(k for k, v in named.items() if not v)
+            bare = [k for k, v in named.items() if not v]
+            rec["why"] = "an opening got no faces after the layers: " + ", ".join(bare)
+            rec["fill_points_mm"] = [np.asarray(port_centre[k], float).tolist() for k in bare]
             return FAILED
         _write(gmsh, ws, "iA", rec)
         return 0
@@ -1503,15 +1337,17 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
 #: run straight into the opening - the rim nodes keep their stack, turned into the cap's plane, the prisms' sides on
 #: the rim are the opening's own faces (a ring of quads per layer) and the cap is meshed anew inside the ring of their
 #: tops (no new point on the ring). The opening keeps its plane and its area to the last digit (the rim and the cap's
-#: outline are unchanged). A cap that is not flat, or a ring that cannot be meshed: the rim nodes have no layers and
-#: the staged cap closes the fill (the stack tapers to the rim).
+#: outline are unchanged). A cap that is not flat is met along its own surface (lid_surface.Lid). A cap that folds back
+#: over its mean plane, or a ring that cannot be meshed: the rim nodes have no layers and the staged cap closes the fill
+#: (the stack tapers to the rim).
 #: a cap is flat when none of its nodes is further from its plane than this share of its width (square root of area)
 CAP_FLAT_SHARE = 1e-3
 
 
 def cap_planes(X: np.ndarray, allT: np.ndarray, grp: np.ndarray, n_ports: int) -> list[dict]:
-    """Per opening (1..n_ports in grp): {"normal" out of the fluid, "origin", "area", "flat"}, from its staged triangles
-    (allT turned into the fluid)."""
+    """Per opening (1..n_ports in grp): {"normal" out of the fluid, "origin", "area", "flat", "lid" (its surface where it
+    is not flat; None: flat, or no height over its plane)}, from its staged triangles (allT turned into the fluid)."""
+    from meshpipeline.engines.bodyfit.lid_surface import Lid
     out = []
     for i in range(n_ports):
         tri = allT[grp == i + 1]
@@ -1522,8 +1358,9 @@ def cap_planes(X: np.ndarray, allT: np.ndarray, grp: np.ndarray, n_ports: int) -
         nrm = nrm / max(float(np.linalg.norm(nrm)), 1e-300)
         origin = (X[tri].mean(axis=1) * a[:, None]).sum(axis=0) / max(area, 1e-300)
         off = np.abs((X[np.unique(tri)] - origin) @ nrm)
-        out.append({"normal": nrm, "origin": origin, "area": area,
-                    "flat": bool(area > 0 and float(off.max()) <= CAP_FLAT_SHARE * area ** 0.5)})
+        flat = bool(area > 0 and float(off.max()) <= CAP_FLAT_SHARE * area ** 0.5)
+        out.append({"normal": nrm, "origin": origin, "area": area, "flat": flat,
+                    "lid": None if flat or not area > 0 else Lid.of(X, tri, nrm, origin)})
     return out
 
 
@@ -1561,18 +1398,22 @@ def rings_simple(P: np.ndarray, loops: list[np.ndarray], normal) -> bool:
     return True
 
 
-def cap_inside_rings(P: np.ndarray, loops: list[np.ndarray], normal) -> tuple[np.ndarray, np.ndarray]:
-    """A flat cap meshed inside the rings of the stack's tops (`loops`: point ids into P, in the cap's plane): no new
-    point on a ring (each ring segment one mesh edge), new points inside, sized from the ring's own segments. Returns
-    (new points (k, 3), triangles (m, 3): an id under len(P) a ring point, len(P) + j the new point j). Raises when the
-    rings cannot be meshed (crossing rings)."""
+def cap_inside_rings(P: np.ndarray, loops: list[np.ndarray], normal, lid=None) -> tuple[np.ndarray, np.ndarray]:
+    """A cap meshed inside the rings of the stack's tops (`loops`: point ids into P): no new point on a ring (each ring
+    segment one mesh edge), new points inside, sized from the ring's own segments. Meshed in the plane of `normal` (gmsh
+    lays its own plane through a ring a thousandth of a millimetre off one, and tilted a 45 mm inlet's cap 18 mm into the
+    pipe), its new points then at the ring's own height there, or on `lid` (lid_surface.Lid) where the cap is curved.
+    Returns (new points (k, 3), triangles (m, 3): an id under len(P) a ring point, len(P) + j the new point j). Raises
+    when the rings cannot be meshed (crossing rings)."""
     import gmsh
     from scipy.spatial import cKDTree
 
     from meshpipeline.engines.bodyfit import hexcore_band as HBand
     from meshpipeline.engines.bodyfit import prism_layers as PL
-    _nn, u, v = PL._plane_frame(normal)
+    nn, u, v = PL._plane_frame(normal)
     ring = np.unique(np.concatenate(loops))
+    flat = np.c_[P[ring] @ u, P[ring] @ v, np.zeros(len(ring))]
+    at = dict(zip(ring.tolist(), flat.tolist(), strict=True))
     _start(gmsh)
     try:
         gmsh.model.add("cap")
@@ -1583,7 +1424,7 @@ def cap_inside_rings(P: np.ndarray, loops: list[np.ndarray], normal) -> tuple[np
             near = 0.5 * (seg + np.roll(seg, 1))
             for k, h in zip(lp.tolist(), near.tolist(), strict=True):
                 if k not in pt:
-                    pt[k] = g.addPoint(*P[k].tolist(), float(h))
+                    pt[k] = g.addPoint(*at[k], float(h))
         cls, lines = [], []
         for lp in loops:
             ls = [g.addLine(pt[a], pt[b]) for a, b in zip(lp.tolist(), np.roll(lp, -1).tolist(), strict=True)]
@@ -1610,8 +1451,8 @@ def cap_inside_rings(P: np.ndarray, loops: list[np.ndarray], normal) -> tuple[np
     if not tri:
         raise RuntimeError("the cap inside the ring got no triangles")
     tris = np.vstack(tri)
-    span = float(np.ptp(P[ring], axis=0).max()) or 1.0
-    d, k = cKDTree(P[ring]).query(xyz, k=1)
+    span = float(np.ptp(flat, axis=0).max()) or 1.0
+    d, k = cKDTree(flat).query(xyz, k=1)
     on = d <= 1e-9 * span
     new_id = np.empty(len(tags), np.int64)
     new_id[on] = ring[k[on]]
@@ -1621,18 +1462,20 @@ def cap_inside_rings(P: np.ndarray, loops: list[np.ndarray], normal) -> tuple[np
     T = new_id[pos[tris]]
     if len(np.unique(new_id[on])) != len(ring):
         raise RuntimeError("the cap's mesh lost a ring point")
-    return xyz[~on], T
+    new = xyz[~on, :1] * u + xyz[~on, 1:2] * v + float((P[ring] @ nn).mean()) * nn
+    return new if lid is None else lid.lift(new, [P[lp] for lp in loops]), T
 
 
 def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, ws=None, spec=None):
     """Route iP's stack and the triangles that close its filler surface at the openings: (stack, points (the stack's,
     then the caps' own), filler surface + caps, {sorted cap triangle: port}, port per point for the rim's prism sides
-    (0: none)). Flat caps meet the stack in their plane (ENG-15); the others close as staged, their rims bare."""
+    (0: none)). The stack runs into each cap, flat or curved (ENG-15). Built once: where its top would cross a cap, or itself in
+    the cap, the build stops there with the opening and every place it crosses at; no rim is left bare here."""
     from meshpipeline.engines.bodyfit import prism_layers as PL
     from meshpipeline.engines.bodyfit import spot_fill as SF
     planes = cap_planes(X, allT, grp, n_ports)
-    meet_ports = [i for i, c in enumerate(planes) if c["flat"]]
-    rec["caps_flat"] = len(meet_ports)
+    meet_ports = [i for i, c in enumerate(planes) if c["flat"] or c["lid"] is not None]
+    rec["caps_flat"] = sum(c["flat"] for c in planes)
     rec["rim_rule"] = PL.RULE_MEET
 
     def attempt(meet_ports):
@@ -1643,7 +1486,7 @@ def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, ws=None, 
             cn = np.unique(allT[grp == i + 1])
             rim = remap[cn[remap[cn] >= 0]]
             if i in meet_ports:
-                meets.append({"nodes": rim, "normal": planes[i]["normal"], "origin": planes[i]["origin"], "port": i})
+                meets.append({"nodes": rim, **{k: planes[i][k] for k in ("normal", "origin", "lid")}, "port": i})
             else:
                 bare[rim] = True
         rec["rim_nodes_bare"] = int(bare.sum())
@@ -1655,11 +1498,11 @@ def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, ws=None, 
             idx0 = remap.copy()
             idx0[inner0] = len(V) + np.arange(len(inner0))
             closing = (X[inner0], np.vstack([idx0[allT[grp == i + 1]] for i in bare_ports]))
-        stack = PL.build(V, T, first=h1, growth=g, n=n, rec=rec, bare_nodes=bare, closing=closing, keep_first=False,
-                         meets=meets or None, stepped=SF.counted(spec or {}))
-        if ws is not None and SF.driven(spec or {}):
-            SF.shape(stack, spec, rec)
-            SF.note_heights(ws, stack, spec)
+        stack = PL.build(V, T, first=h1, growth=g, n=n, rec=rec, bare_nodes=bare, closing=closing, meets=meets or None,
+                         plan_scale=SF.grown_by_gmsh(ws, spec or {}, V) if ws is not None else None)
+        if ws is not None:
+            SF.shape(ws, stack, spec or {}, rec)
+            SF.note_heights(ws, stack, spec or {})
         Pp, F = stack.filler_surface()
         kept = [m["port"] for m in meets if any(np.array_equal(m["nodes"], k["nodes"]) for k in stack.meets or [])]
         if len(kept) != len(meets):
@@ -1674,9 +1517,9 @@ def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, ws=None, 
         # (gmsh can hang meshing a crossed ring: a lab cap on 00294116 ran 20 minutes)
         crossed = [i for j, i in enumerate(kept) if not rings_simple(Pp, rings[j], planes[i]["normal"])]
         if crossed:
-            raise _CapCrossed(crossed, ring=True)
+            raise _CapCrossed(crossed, V[np.unique(np.concatenate([meets[k]["nodes"] for k in range(len(meets)) if meets[k]["port"] in crossed]))], ring=True)
         for j, i in enumerate(kept):
-            pts, tri = cap_inside_rings(Pp, rings[j], planes[i]["normal"])
+            pts, tri = cap_inside_rings(Pp, rings[j], planes[i]["normal"], planes[i]["lid"])
             tri = np.where(tri < len(Pp), tri, tri - len(Pp) + base)
             base += len(pts)
             extra.append(pts)
@@ -1696,38 +1539,32 @@ def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, ws=None, 
         Pall0 = np.vstack([Pp, *extra]) if extra else Pp
         Fall = np.vstack([F, *[t for _i, t in capF]])
         if kept:
-            # a cap met in its plane that the filler surface still crosses (a wall meeting it at a shallow angle) goes
-            # back to its staged triangles, its rim bare; the other caps keep the rule
+            # a cap met in its plane that the filler surface still crosses (a wall meeting it at a shallow angle)
             bad = PL.crossing_triangles(Pall0, Fall)
-            hit = sorted({cap_keys.get(tuple(sorted(int(q) for q in Fall[b])), 0) - 1 for b in bad if b >= len(F)}
-                         & set(kept))
+            on = {int(b): cap_keys.get(tuple(sorted(int(q) for q in Fall[b])), 0) - 1 for b in bad if b >= len(F)}
+            hit = sorted(set(on.values()) & set(kept))
             if hit:
-                raise _CapCrossed(hit)
+                raise _CapCrossed(hit, Pall0[Fall[[b for b, i in on.items() if i in hit]]].mean(axis=1))
         rec["caps_met_in_plane"] = len(kept)
         return stack, Pall0, Fall, cap_keys, capof
-    tried = list(meet_ports)
-    for _ in range(n_ports + 1):
-        try:
-            return attempt(tried)
-        except _CapCrossed as cc:
-            key = "caps_ring_crossed_kept_staged" if cc.ring else "caps_crossed_kept_staged"
-            rec.setdefault(key, []).extend(int(i) for i in cc.ports)
-            tried = [i for i in tried if i not in cc.ports]
-        except Exception as exc:  # noqa: BLE001 - the rims bare and the staged caps, as before
-            if not tried:
-                raise
-            rec["rim_in_plane_undone"] = f"{type(exc).__name__}: {str(exc)[:200]}"
-            tried = []
-    return attempt([])
+    try:
+        return attempt(meet_ports)
+    except _CapCrossed as cc:
+        from meshpipeline.engines.bodyfit.bodyfit_mesh import place_stop
+        place_stop(rec, cc.at.tolist(), "where the layers' top crosses in the opening")
+        where = "; ".join("({:.4g}, {:.4g}, {:.4g}) mm".format(*X[np.unique(allT[grp == i + 1])].mean(axis=0)) for i in cc.ports)
+        raise RuntimeError(f"the layers that run out through the opening(s) at {where} cross "
+                           + ("each other" if cc.ring else "the opening's own face") + " there") from cc
 
 
 class _CapCrossed(Exception):
-    """Route iP: caps met in their plane that the filler surface crosses (their ports); `ring`: the ring of the
-    stack's tops the cap would be meshed in crosses itself or another ring (the cap is never meshed)."""
+    """Route iP: caps met in their plane that the filler surface crosses (their ports) and where (mm, k x 3); `ring`: the ring
+    of the stack's tops the cap would be meshed in crosses itself or another ring (the cap is never meshed; `at`: its rim)."""
 
-    def __init__(self, ports, *, ring: bool = False):
+    def __init__(self, ports, at, *, ring: bool = False):
         super().__init__(f"caps {'ring ' if ring else ''}crossed: {ports}")
         self.ports = list(ports)
+        self.at = np.asarray(at, float).reshape(-1, 3)
         self.ring = ring
 
 
@@ -1853,7 +1690,6 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
     g, h1 = float(spec["layer_growth"]), float(spec["first_m"]) * MM
     stack, Pall0, Fall, cap_keys, capof = _stack_and_caps(X, allT, grp, len(ports), V, T, remap, h1, g, n, rec, ws, spec)
     # the layers are grown: the fill is the step now, for the live line (engines/mesher_stage)
-    from meshpipeline.engines.mesher_stage import note as note_stage
     note_stage(ws, "cells", "filling the volume")
     _start(gmsh, volume=True)
     try:
@@ -1888,27 +1724,27 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             # INT-tmp22: the band grades from the cubes' edge at the join as from the layer top
             law = join_size_law(law, join_xyz, cube_mm, float(spec.get("size_growth") or _IP.SIZE_GROWTH) - 1.0,
                                 float(spec["max_m"]) * MM)
-        _volume_options(gmsh, spec, ws, rec, law)
+        _volume_options(gmsh, spec, ws, rec, law, 1 if delaunay else 10)
         gmsh.option.setNumber("Mesh.Algorithm3D", 1 if delaunay else 10)
+        rec["filler_ran"] = SF.filler_name(gmsh.option.getNumber("Mesh.Algorithm3D"))
         t0 = time.monotonic()
-        if SF.driven(spec):
-            # a stop here goes to the engineer with its place (spot_fill)
-            from meshpipeline.engines import determinism as det
-            from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-            rec["fill_threads"] = int(gmsh.option.getNumber("General.NumThreads"))
-            gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
-            SF.note_fill_surface(ws, *BM._wall_mesh(gmsh, None), rec)
-            try:
-                BM._generate_named(gmsh, rec)
-            except Exception:
-                SF.name_a_place(ws, spec, rec, *BM._wall_mesh(gmsh, None))
-                raise
-        else:
-            _generate(gmsh, 3)
+        # a stop here goes to the engineer with its place (spot_fill)
+        from meshpipeline.engines import determinism as det
+        from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+        from meshpipeline.engines.bodyfit import fill_skin as FS
+        rec["fill_threads"] = int(gmsh.option.getNumber("General.NumThreads"))
+        gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
+        SF.note_fill_surface(ws, *BM._wall_mesh(gmsh, None), rec, FS.of(gmsh))
+        try:
+            BM._generate_named(gmsh, rec)
+        except Exception:
+            SF.name_a_place(ws, spec, rec, *BM._wall_mesh(gmsh, None), FS.of(gmsh))
+            raise
         rec["volume_s"] = round(time.monotonic() - t0, 1)
         tags, xyz, fill = _fill_now(gmsh)
         opts = tuple(spec.get("core_optimisers", CORE_OPTIMISERS) or ())
         if opts:
+            SF.note_made(ws, len(fill), "gmsh's own optimisers")
             t0 = time.monotonic()
             before = _worst_of(tags, xyz, fill)
             from meshpipeline.engines import determinism as det
@@ -1957,8 +1793,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
         rec["band_flat_tets"] = flat
         rec["band_cells"] = int(len(tets))
         if flat:
-            # LAD-cfd-23's guard on the band: a tetrahedron with no height is a broken cell; the route is built with
-            # plain tetrahedra instead (hexcore_block.filled)
+            # LAD-cfd-23's guard on the band: a tetrahedron with no height is a broken cell, so the build stops there
             rec["why"] = f"{flat} band tetrahedra have no height"
             rec["fill_points_mm"] = _flat_places(Pall, tets, float(spec["wall_m"]) * MM)
             return FAILED
@@ -2032,6 +1867,7 @@ def main(argv: list[str]) -> int:
     t0 = time.monotonic()
     rc = FAILED
     leave_marks(ws, stage)
+    heard_by.tells = lambda words: note_stage(ws, "cells", stage, words=words)
     try:
         if stage == "isurface":
             rc = surface(ws, spec, rec)
@@ -2039,9 +1875,6 @@ def main(argv: list[str]) -> int:
             rc = route_a(ws, spec, rec)
         elif stage == "iB":
             rc = route_b(ws, spec, rec)
-        elif stage == "iBprobe":
-            # the fill probe (internal_run.fill_probe): whether the bare wall fills at all
-            rc = route_b(ws, {**spec, "core_optimisers": ()}, rec)
         elif stage in ("iP", "iP1"):
             # INT-tmp22: "hexcore" after the threads - the fill closes on the hex core's join (internal_run)
             rc = route_p(ws, spec, rec, delaunay=stage == "iP1", cubes="hexcore" in argv[3:])

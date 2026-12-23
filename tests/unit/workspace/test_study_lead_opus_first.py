@@ -12,6 +12,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake.kept_part import step_upload
 
 import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
 from meshpipeline.agents.intake import approval as ap
@@ -98,9 +99,7 @@ async def test_after_a_failed_turn_the_next_message_still_goes_to_opus_and_start
 
 
 async def test_on_a_session_that_is_not_the_engineers_nothing_changes(route, monkeypatch):  # noqa: F811
-    # (the real check on a real kept route: the part check settled the structural part as a shell)
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+    route.repo.row.geometry_source, route.repo.row.purpose = step_upload(), "conjugate_heat_transfer"
     assert not EC.owns(route.repo.row)
     assert await msg.opus_reads(msg.InboundMessage(session_id=SID, owner_id="alice", content="go ahead"),
                                 route.repo.row, gate=route.repo.row.intake_gate,

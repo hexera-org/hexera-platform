@@ -6,6 +6,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import numpy as np
+
+from meshpipeline.engines import cad_shape as SHAPE
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,14 +28,16 @@ def read_msh(workspace, *, by_face: bool = False, face_names: dict[int, str] | N
     the user's faces), instead of one per physical group. `face_names`: an assembly's surface tag
     -> its name (Part_k_Face_j); the surfaces of one name are one patch. `curved` (NOTE-51): a second-order
     boundary triangle is read as the four through its midside nodes, which lie on the CAD - the surface the curved
-    elements have, not their straight chords (a 16-segment circle's chords hold 2.5% less than the cylinder)."""
+    elements have, not their straight chords (a 16-segment circle's chords hold 2.5% less than the cylinder); it also
+    gives the volume its elements really fill (`volume`) and the boundary's triangles with their midside nodes
+    (`triangles`: corners and midsides, (m, 6, 3), a straight one's midsides on its chords). A surface is read once,
+    however many groups name it, and of a joint's two sides the first (engines/fea_assembly_msh)."""
     msh = Path(workspace) / "mesh.msh"
     if not msh.exists() or msh.stat().st_size == 0:
         # A BIG FEA MESH STAYED IN THE BUCKET (engines/bucket_files, RUN-7): the mesher wrote its
         # surface, as this reads it, beside the record - read that, never the volume
         return load_viewer_mesh(Path(workspace)) if by_face else None
     import gmsh
-    import numpy as np
     _mine = not gmsh.isInitialized()
     if _mine:
         gmsh.initialize(interruptible=False)
@@ -51,6 +57,15 @@ def read_msh(workspace, *, by_face: bool = False, face_names: dict[int, str] | N
 
         cells: list = []
         tets: list = []
+        volume: float | None = None
+        if curved:
+            volume = 0.0
+            for _dim, entity in gmsh.model.getEntities(3):
+                for et, _t, nodes in zip(*gmsh.model.mesh.getElements(3, entity), strict=True):
+                    _n, _d, _o, count, _c, primary = gmsh.model.mesh.getElementProperties(int(et))
+                    got = SHAPE.block_volume(points, index_of[np.asarray(nodes, dtype=np.int64).reshape(-1, int(count))],
+                                             int(primary), gmsh, int(et), int(entity))
+                    volume = None if volume is None or got is None else volume + got
         etypes, _tags, enodes = gmsh.model.mesh.getElements(3)
         for et, nodes in zip(etypes, enodes):
             block = corners(et, nodes)
@@ -64,25 +79,38 @@ def read_msh(workspace, *, by_face: bool = False, face_names: dict[int, str] | N
                 tets.append(index_of[rows[:, list(GMSH_TET10_TO_SOLVER)] if int(et) == 11 else rows])
 
         patches: list = []
+        from meshpipeline.engines.fea_assembly_msh import second_sides
+        seen: set = second_sides(gmsh)
         if by_face:
-            seen: set = set()
             named: dict[str, list] = {}
+            # where each drawn element's middle really is: a second-order one bends to the CAD, its corners' plane does not
+            middle: dict[str, list] = {}
             for dim, ptag in gmsh.model.getPhysicalGroups(2):
                 for ent in gmsh.model.getEntitiesForPhysicalGroup(dim, ptag):
                     if int(ent) in seen:
                         continue
                     seen.add(int(ent))
                     face_polys: list = []
+                    middles: list = []
                     etypes, _etags, enodes = gmsh.model.mesh.getElements(2, ent)
                     for et, nodes in zip(etypes, enodes):
                         block = corners(et, nodes)
                         if block.shape[1] in (3, 4):
                             face_polys.extend(block.tolist())
-                    if face_polys and face_names:
-                        # AN ASSEMBLY: the face's own name, its pieces one patch
-                        named.setdefault(face_names.get(int(ent)) or f"Face_{int(ent)}", []).extend(face_polys)
-                    elif face_polys:
-                        patches.append((f"Face_{int(ent)}", face_polys))
+                            if int(et) == 9:
+                                six = points[index_of[np.asarray(nodes, dtype=np.int64).reshape(-1, 6)]]
+                                middles.append(SHAPE.on_triangles(six[:, :3], six[:, 3:], np.full((1, 3), 1.0 / 3.0))[:, 0])
+                            else:
+                                middles.append(points[block].mean(axis=1))
+                    if not face_polys:
+                        continue
+                    # (an assembly: the face's own name, its pieces one patch)
+                    name = (face_names or {}).get(int(ent)) or f"Face_{int(ent)}"
+                    middle.setdefault(name, []).extend(middles)
+                    if face_names:
+                        named.setdefault(name, []).extend(face_polys)
+                    else:
+                        patches.append((name, face_polys))
             if named:
                 import re
 
@@ -93,24 +121,35 @@ def read_msh(workspace, *, by_face: bool = False, face_names: dict[int, str] | N
             else:
                 patches.sort(key=lambda np_: int(np_[0].split("_")[1]))
             gmsh.model.remove()
-            return {"points": points, "cells": cells, "patches": patches, "tets": tets}
+            return {"points": points, "cells": cells, "patches": patches, "tets": tets,
+                    "middles": {n: np.concatenate(m) for n, m in middle.items()}}
+        triangles: list = []
         for dim, ptag in gmsh.model.getPhysicalGroups(2):
             name = gmsh.model.getPhysicalName(dim, ptag) or f"group_{ptag}"
             polys: list = []
             for ent in gmsh.model.getEntitiesForPhysicalGroup(dim, ptag):
+                if int(ent) in seen:
+                    continue
+                seen.add(int(ent))
                 etypes, _etags, enodes = gmsh.model.mesh.getElements(dim, ent)
                 for et, nodes in zip(etypes, enodes):
                     if curved and int(et) == 9 and len(nodes):
                         rows = index_of[np.asarray(nodes, dtype=np.int64).reshape(-1, 6)]
                         polys.extend(rows[:, list(TRI6_SPLIT)].reshape(-1, 3).tolist())
+                        triangles.append(points[rows])
                         continue
                     block = corners(et, nodes)
+                    if curved and block.shape[1] == 3 and len(block):
+                        t = points[block]
+                        triangles.append(np.concatenate([t, SHAPE.midpoints(t)], axis=1))
                     if block.shape[1] in (3, 4):
                         polys.extend(block.tolist())
             if polys:
                 patches.append((name, polys))
         gmsh.model.remove()
-        return {"points": points, "cells": cells, "patches": patches}
+        return {"points": points, "cells": cells, "patches": patches,
+                **({"volume": volume, "triangles": np.concatenate(triangles) if triangles else np.zeros((0, 6, 3))}
+                   if curved else {})}
     except Exception as exc:  # noqa: BLE001 - the viewer degrades, it never fails a job
         logger.warning("gmsh viewer surface parse failed: %s", exc)
         return {}

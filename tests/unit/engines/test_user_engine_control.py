@@ -173,7 +173,7 @@ async def test_dispute_pin_beats_user_engine(monkeypatch, tmp_path):
     captured: dict = {}
     _stub_infra(monkeypatch, wt, captured, tmp_path)
     await wt._run_async(wt.JobRequest(
-        job_id=str(_uuid.uuid4()), mesh_engine="gmsh", purpose="external_cfd", dimensionality="2D",
+        job_id=str(_uuid.uuid4()), mesh_engine="gmsh", purpose="conjugate_heat_transfer", dimensionality="3D",
         input_kind="body-surface", user_dispute={"of_job_id": parent, "flags": [], "comment": "finer"}))
     assert opus_run.owner_of(captured) == opus_run.OWNER_KEPT
     assert captured["engine"] == "cfmesh"          # parent's engine, not the pref

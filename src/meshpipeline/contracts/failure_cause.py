@@ -642,6 +642,11 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             # from the planned work says nothing about the work being too much (D3, dev-areen 2 Nov)
             from meshpipeline.contracts.work_limits import trip_words
             where = trip_words(trip if isinstance(trip, Mapping) else {"where": str(trip)})
+            if isinstance(trip, Mapping) and trip.get("quiet_s"):
+                return (f"The run stopped moving on our side: {where}. That says nothing about your part or your "
+                        "settings - the same attempt was run again once, unchanged, and stopped the same way, so no "
+                        "complete mesh came back.",
+                        f"Nothing needs to change. {GO_AGAIN} If it stops the same way, tell us - that is ours to fix.")
             return (f"The run ran out of time on our side: {where}. That is a stop on our side, "
                     "not a result about your part or your settings - the same attempt was run "
                     "again once, unchanged, and stopped the same way, so no complete mesh came "

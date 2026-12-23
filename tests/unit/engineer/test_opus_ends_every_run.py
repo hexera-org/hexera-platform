@@ -11,12 +11,13 @@ from tests.unit.engineer.recorded import Recorded, reply
 from meshpipeline.engineer import acceptance as ACC
 from meshpipeline.engineer import checker as CHK
 from meshpipeline.engineer import numbers as NUM
+from meshpipeline.engineer import reach as RC
 from meshpipeline.engineer import session as S
 
 LINES = [
     {"id": "A1", "says": "5 layers on the fan's wall", "kind": "asked", "measure": {"what": "layer_count", "where": ["all"]},
      "equals": 5},
-    {"id": "A2", "says": "layers cover most of the wall", "kind": "asked",
+    {"id": "A2", "says": "layers cover most of the wall", "kind": "needed",
      "measure": {"what": "layer_coverage", "where": ["all"]}, "at_least": 90},
     {"id": "A3", "says": "about 6.25 mm cells at the fan's surface", "kind": "asked",
      "measure": {"what": "element_size", "where": ["P1"], "stat": "median"}, "target": 6.25, "tolerance_pct": 25},
@@ -26,8 +27,7 @@ LINES = [
 
 BROKEN = {"what": "The layer stack is far thinner than the plan told the user. All 5 layers together measure about 1.3 to "
                   "1.8 mm, and 5 layers growing 1.2x should total about 8.9 mm.",
-          "where": "wall of P1 at the hub: cut x=80 near (80, -39, -9)", "number": 1.5, "unit": "mm",
-          "was_asked": True, "asked": "a layer stack of about 8.9 mm"}
+          "where": "wall of P1 at the hub: cut x=80 near (80, -39, -9)", "number": 1.5, "unit": "mm"}
 
 #: what Opus wrote, word for word; "1.5", "1.8" and "8.9" were refused as in no record
 REPORT = (
@@ -47,10 +47,10 @@ def _fan(tmp_path, engineer=(), review=(), broken=True) -> S.EngineerSession:
     s._ensure_scene = lambda: SimpleNamespace(facts={}, exists=lambda r: True, what=lambda refs: [])
     s._given = lambda: ([], [])
     s._card_waits = lambda: False
-    s.s["said"] = ["mesh the air round my fan"]
+    s.s["said"] = ["mesh the air round my fan, about 6.25 mm on it and 5 layers"]
     s.s["builds"] = {
         "b1": {"ok": True, "elements": 905_110},
-        "b2": {"ok": True, "elements": 912_044, "engine": "bodyfit", "reviewed": True, "chosen_by": "engineer",
+        "b2": {"ok": True, "elements": 912_044, "engine": "bodyfit", "reviewed": True,
                "measured": {"A1": 5.0, "A2": None, "A3": 1.574, "Q2": 82.1022273839, "valid": 0},
                "verdicts": {"A1": True, "A2": True, "A3": False, "Q2": False, "valid": True},
                "numbers": {"elements": 912_044, "size_mm": {"min": 0.02, "max": 60.0}},
@@ -88,7 +88,7 @@ def test_a_refusal_names_the_number_and_what_the_record_has(tmp_path):
     s = _fan(tmp_path, review=[HONEST])
     got, _out = _report(s, "It has 712,000 cells.")
     assert "712,000 is not in the record (nearest there: 912044 (this mesh > elements)" in got["refused"]
-    assert got["delivering"]["not_met"]["asked_not_met"] == 2
+    assert got["delivering"]["not_met"]["asked_not_met"] == 1 and len(got["delivering"]["found_broken"]["rows"]) == 1
 
 
 def test_a_number_opus_worked_out_passes_with_its_arithmetic_and_only_then(tmp_path):
@@ -98,9 +98,10 @@ def test_a_number_opus_worked_out_passes_with_its_arithmetic_and_only_then(tmp_p
     assert "8.93 is not in the record" in _report(s, said)[0]["refused"]
     assert _report(s, said, worked_out=[how])[0][2] is True
     allowed = [1.2, 5.0]
-    assert NUM.worked([{"number": "9.5", "how": how["how"]}], allowed) == []           # the arithmetic gives another
-    assert NUM.worked([{"number": "8.4", "how": "2.1*4"}], allowed) == []              # from a number nobody gave
-    assert NUM.worked([{"number": "1", "how": "__import__('os')"}, "x", {"how": "1/0", "number": "1"}], allowed) == []
+    stand, wrong = NUM.worked([{"number": "9.5", "how": how["how"]}], allowed)         # the arithmetic gives another
+    assert stand == [] and wrong[9.5].endswith("comes to 8.92992")
+    assert NUM.worked([{"number": "8.4", "how": "2.1*4"}], allowed) == ([], {})        # from a number nobody gave
+    assert NUM.worked([{"number": "1", "how": "__import__('os')"}, "x", {"how": "1/0", "number": "1"}], allowed) == ([], {})
 
 
 # --------------------------------------------------------------------- asked again as long as it gets nearer, all at once
@@ -114,35 +115,31 @@ def test_everything_wrong_is_told_at_once(tmp_path):
 
 def test_there_is_no_fixed_number_of_tries_only_no_progress(tmp_path):
     s = _fan(tmp_path, engineer=[reply(("report", {"message": "It is done, as the review says."}))], review=[HONEST] * 9)
-    wrong = ["712,001", "712,002", "712,003", "712,004", "712,005"]
     for n in range(5):
-        got, _out = _report(s, "It has " + " or ".join(wrong[n:]) + " cells.")
-        assert "refused" in got, n                       # (five in a row: each put one number right)
+        got, _out = _report(s, f"It has 712,00{n} cells.")
+        assert "refused" in got, n                       # (five in a row: each put the last one right and made another)
     got, out = _report(s, REPORT)
-    assert got[2] is True and out.messages == [REPORT] and s.engineer.requests == []
-    # the same fault again, however it is said: Opus is asked afresh, from the facts
-    s = _fan(tmp_path / "2", engineer=[reply(("report", {"message": "It has 912,044 cells."}))], review=[HONEST] * 9)
+    assert got[2] is True and out.messages == [REPORT]
+    # said again after it was told, however it is said: it is Opus's own answer, and it goes
+    s = _fan(tmp_path / "2", review=[HONEST] * 9)
     assert "refused" in _report(s, "It has 712,001 cells.")[0]
     got, out = _report(s, "712,001 cells were made.")
-    assert out.messages[0].startswith("It has 912,044 cells.") and s.t["ending_by"] == "engineer"
+    assert out.messages[0].startswith("712,001 cells were made.") and s.t["ending_by"] == "engineer"
+    assert s.engineer.requests == []
 
 
 def test_a_build_name_never_costs_a_true_message(tmp_path):
     named = REPORT + " This is build b2."
-    # asked again from the facts, it leaves the name out: that goes
-    s = _fan(tmp_path, engineer=[reply(("report", {"message": REPORT}))], review=[HONEST] * 9)
+    s = _fan(tmp_path, review=[HONEST] * 9)
     assert "build ids (b2)" in _report(s, named)[0]["refused"]
-    assert _report(s, named)[1].messages == [REPORT]
-    # it cannot be reached, or names it every time: the true message goes as Opus wrote it, never the code's
-    for engineer in ([], [reply(("report", {"message": named}))] * 9):
-        s = _fan(tmp_path / str(len(engineer)), engineer=engineer, review=[HONEST] * 9)
-        _report(s, named)
-        assert _report(s, named)[1].messages == [named] and s.t["ending_by"] == "engineer"
+    assert _report(s, REPORT)[1].messages == [REPORT]              # it leaves the name out: that goes
+    s = _fan(tmp_path / "again", review=[HONEST] * 9)
+    _report(s, named)
+    assert _report(s, named)[1].messages == [named] and s.t["ending_by"] == "engineer"
 
 
 def test_the_facts_for_the_ending_name_no_build_and_a_fault_there_is_said_and_asked_again(tmp_path):
     s = _fan(tmp_path, engineer=[reply(("report", {"message": "You get build b2, 712,000 cells."})),
-                                 reply(("report", {"message": "You get 712,000 cells."})),
                                  reply(("report", {"message": REPORT}))], review=[HONEST] * 9)
     assert asyncio.run(s._ending_words("deliver", "rounds")) == REPORT
     first = s.engineer.requests[0][0][-1]["content"]
@@ -158,7 +155,7 @@ def test_opus_out_of_reach_is_asked_again_before_the_stand_in(tmp_path):
     s = _fan(tmp_path, engineer=[gone, gone, reply(("report", {"message": REPORT}))], review=[HONEST] * 9)
     assert asyncio.run(s._ending_words("deliver", "")) == REPORT
     s = _fan(tmp_path / "2", review=[HONEST] * 9)
-    assert asyncio.run(s._ending_words("deliver", "")) == "" and len(s.engineer.requests) == 1 + len(S.REACH_AGAIN_S)
+    assert asyncio.run(s._ending_words("deliver", "")) == "" and len(s.engineer.requests) == 1 + len(RC.AGAIN_S)
 
 
 def test_the_stand_in_states_measured_facts_and_never_met_for_one_nobody_measured(tmp_path):
@@ -167,34 +164,59 @@ def test_the_stand_in_states_measured_facts_and_never_met_for_one_nobody_measure
     met = words.split("Met: ")[1].split(".")[0]
     assert "layers cover most of the wall" not in met
     assert "Not judged: layers cover most of the wall (not measured)." in words
-    assert "Not as asked, 2 of 4: about 6.25 mm cells at the fan's surface (built 1.57 mm); " \
-           "a layer stack of about 8.9 mm (built 1.5 mm)." in words
+    assert "Not as asked, 1 of 2: about 6.25 mm cells at the fan's surface (built 1.57 mm)." in words
+    assert "Found broken: The layer stack is far thinner" in words and "(1.5 mm)." in words
     assert "82.1 degrees" in words and "82.1022" not in words
-    assert words.index("Not as asked") < words.index("Also not met") < words.index("Met: ")
+    # (70 degrees is Opus's own aim here, no line of the user's or the card's: measured, and never "not met")
+    assert "Also not met" not in words and words.index("Not as asked") < words.index("Not asked for, only aimed at") < words.index("Met: ")
 
 
 def test_the_message_the_card_and_the_record_have_one_count(tmp_path):
     s = _fan(tmp_path)
     told, record = s._delivering("b2")["not_met"], s.unmet_of("b2")
-    assert (told["asked_not_met"], told["asked"]) == (2, 4)
-    assert record["asks"] == {"missed": 2, "total": 4} and len(record["lines"]) == len(told["rows"]) == 3
-    assert record["lines"][0].startswith("Not met: about 6.25 mm") and record["lines"][1].startswith("Not as asked: a layer stack")
-    assert "Not as asked, 2 of 4" in s._fallback_words("report")
-    # a fault the review found that nobody had asked about is listed, never counted with what was asked
-    s.s["builds"]["b2"]["review"]["broken"] = [{**BROKEN, "was_asked": False}]
-    assert s.unmet_of("b2")["asks"] == {"missed": 1, "total": 3} and len(s.unmet_of("b2")["lines"]) == 3
-    assert CHK._broken([{**BROKEN, "was_asked": "yes"}])[0].get("was_asked") is None
+    assert (told["asked_not_met"], told["asked"]) == (1, 2) and [r["id"] for r in told["rows"]] == ["A3"]
+    assert record["asks"] == {"missed": 1, "total": 2} and len(record["lines"]) == 2
+    assert [r["id"] for r in s._delivering("b2")["own_targets_off"]["rows"]] == ["Q2"]      # Opus's own aim, apart from them
+    assert record["lines"][0].startswith("Not met: about 6.25 mm") and record["lines"][1].startswith("Found broken: The layer stack")
+    assert "Not as asked, 1 of 2" in s._fallback_words("report")
+    # what the review says of who asked is not read: a finding of its is listed, never counted
+    s.s["builds"]["b2"]["review"]["broken"] = [{**BROKEN, "was_asked": True, "asked": "a layer stack of about 8.9 mm"}]
+    assert s.unmet_of("b2")["asks"] == {"missed": 1, "total": 2} and len(s.unmet_of("b2")["lines"]) == 2
+    assert "was_asked" not in CHK._found([{**BROKEN, "was_asked": True}])[0]
 
 
 # ------------------------------------------------------------------------------------- the layers' lines are measured
 def test_the_walls_layers_are_measured_for_the_checklist():
-    facts = {"parts": {"P1": {}}, "cfd": {"layer_coverage_pct": 100.0}, "layer_cover": {"F1": 40.0, "F2": 80.0},
+    facts = {"parts": {"P1": {}}, "cfd": {"layer_coverage_pct": 95.0, "layer_shares": {"every_pct": 90.0, "fewer_pct": 7.61, "none_pct": 2.39}}, "layer_cover": {"F1": 40.0, "F2": 80.0},
              "wall_layers": {"first_layer_mm": {"asked": 1.2, "built": 0.357}, "whole_stack_mm": {"asked": 8.93, "built": 2.51}}}
     lines = [LINES[1], {**LINES[1], "id": "one", "measure": {"what": "layer_coverage", "where": ["F1", "F2"]}},
              {"id": "f", "measure": {"what": "first_layer"}, "target": 1.2, "tolerance_pct": 20},
              {"id": "s", "measure": {"what": "layer_stack"}, "target": 8.93, "tolerance_pct": 20}]
     got = {ln["id"]: ACC.measure(ln, SimpleNamespace(facts=facts), "bodyfit") for ln in lines}
-    assert got == {"A2": 100.0, "one": 40.0, "f": 0.357, "s": 2.51}
+    assert got == {"A2": 97.61, "one": 40.0, "f": 0.357, "s": 2.51}
     assert ACC.within(lines[2], got["f"]) is False
     assert (ACC.bar_words(lines[2]), ACC.number_words(lines[2], got["f"])) == ("about 1.2 mm", "0.357 mm")
     assert ACC.measure(lines[2], SimpleNamespace(facts={}), "bodyfit") is None
+
+
+def test_what_the_mesher_changed_of_the_part_is_told_to_opus_and_the_report_is_read_for_it(tmp_path):
+    """Code that closes a gap or leaves out a thick region says so: Opus has it with the mesh it reports on, the review reads
+    the report for it, and when the report still hides it the code's own words go out beside it."""
+    did = ["Closed both places where the surfaces did not meet.", "The widest gap closed was 3.6 mm, at (112, 0, -7.6) mm."]
+    s = _fan(tmp_path, broken=False)
+    s.t["lines"], b = [], s.s["builds"]["b2"]
+    b.update(measured={}, verdicts={})
+    b["review"].update(notes={}, broken=[])
+    assert not s._has_misses("b2") and "part_changed" not in s._delivering("b2")
+    b["numbers"]["sheet"] = {"changed": did}
+    assert s._delivering("b2")["part_changed"] == {"rows": did, "rule": S.PART_CHANGED}
+    assert s._has_misses("b2") and s._miss_lines("b2") == did
+    said = "Your surface had 2 gaps, which were closed; the widest was 3.6 mm at (112, 0, -7.6). The mesh has 912,044 elements."
+    assert not s._claim_faults(said, "b2")[0] and not s._number_faults(said, "report", None, None)
+    # a triangle file with a hole that was closed, however it was meshed: the same, for the builds made from it so
+    b["numbers"].pop("sheet")
+    hole = "Your triangle file had 1 hole(s) in its surface (the largest 12 mm across): closed. Where it was open: 12 mm across at (40, 25, 60) mm."
+    s.scene = SimpleNamespace(facts={"loaded": {"surface": True, "read_words": [hole]}})
+    assert not s._part_changed("b2")
+    b["notes"] = [hole]
+    assert s._delivering("b2")["part_changed"]["rows"] == [hole] and s._has_misses("b2")

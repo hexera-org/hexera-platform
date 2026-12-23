@@ -818,8 +818,8 @@ def _kind_said(what: str, quote: str) -> str:
 
 
 #: NOTE-11: THE FEW FIXED PHRASES THAT NAME A SHELL'S ELEMENT KIND in anyone's words - "triangles only", "tria mesh",
-#: "tri mesh", "all quads", "no triangles", "Shell elements: triangles", "use triangles for shells". The stage's
-#: control starts on what they say (application/shell_elements), and the reading takes one the model left in no field
+#: "tri mesh", "all quads", "no triangles", "Shell elements: triangles", "use triangles for shells". The
+#: reading takes one the model left in no field
 #: (_kind_by_words). A share of triangles ("at most 5% trias") is the model's to read: it carries a number.
 _TRIA = r"(?:triangles?|triangular|trias?|tris?)"
 _QUAD = r"(?:quads?|quadrilaterals?)"
@@ -1778,24 +1778,6 @@ def _drop_unsized(req: dict, rows: list, entries: list[dict], owner) -> None:
         kinds = [str(a.get("kind") or "") for a in asks_of(m.get("ask"))] if m.get("ask") else []
         kept.append({"mark": int(m.get("ordinal") or 0), "quote": str(e.get("quote") or "")[:200],
                      "kind": next((k for k in kinds if k), "look"), "rule": RULE_MARK_OWN_KIND})
-
-
-_UNSIZED_ASKED = {"quality": "better element shapes", "look": "a closer look", "layers": "a change to the layers",
-                  "words": "what its words ask", "even": "the cells evened out with those round them",
-                  "smooth": "a smoother change of size"}
-
-
-def unsized_words(req: Mapping | None) -> list[str]:
-    """VER-mark19: one line per mark whose own ask overruled a reading of its words as a size ("" with none)."""
-    out = []
-    for m in sorted({int(e.get("mark") or 0): e for e in (req or {}).get(MARK_UNSIZED) or []
-                     if isinstance(e, Mapping)}.items()):
-        k, e = m
-        # VER-mark23: what the mesh did elsewhere is said as measured (engines/mark_measure.elsewhere), never assumed
-        # here ("no element size was changed ... anywhere else" beside 32 % fewer elements, c4 10 Dec)
-        out.append(f"From your marks: at mark {k} you asked for {_UNSIZED_ASKED.get(str(e.get('kind')), 'no size')}, "
-                   "so no element size was set for it.")
-    return out
 
 
 def unsized_mark_words(notes) -> list[str]:
@@ -2904,9 +2886,8 @@ def write(workspace, sec: Mapping | None) -> bool:
 
     path = Path(workspace) / FILE
     try:
-        # (a pick on the stage, STD-4, is kept too: the result says which elements were made and why)
-        # (and a strictness: every step reads it as the rules', so no AI step's remark speaks for it, NOTE-14)
-        if (requirements_of(sec) is None and not told_words(sec) and not (sec or {}).get("stage")
+        # (a strictness is kept too: every step reads it as the rules', so no AI step's remark speaks for it, NOTE-14)
+        if (requirements_of(sec) is None and not told_words(sec)
                 and not (sec or {}).get("acted")
                 and not ((sec or {}).get("requirements") or {}).get("strictness")):
             path.unlink(missing_ok=True)
@@ -3273,7 +3254,7 @@ FLOW_FIELDS = ("near_wall", "local", "cells:target", "cells:ceiling", "cells:flo
 #: N" (a floor) when it has N or more. Outside, it is not met - said with the count built and why - and how strict the
 #: user said it is never moves it ("around" is the band itself). 15%: the planners aim at N itself (FEA within 5%,
 #: the flow planners on their calibrated estimates), and a wider band let real misses read as met (25% held 0.76 N as
-#: met; the flow route's 0.75-1.33 N held a third over). The shell plan's re-aim and the FEA plan's line use it too.
+#: met; the flow route's 0.75-1.33 N held a third over). The shell plan and the FEA plan's line use it too.
 COUNT_BAND = 0.15
 #: NOTE-new6: "exactly N" is held to this share; a tolerance the user typed with the count ("500k +/- 5%") is theirs
 COUNT_EXACT = 0.02
@@ -3410,10 +3391,7 @@ def line(row: Mapping) -> str:
     unless it was measured and reached."""
     asked = str(row.get("asked") or "")
     asked = asked[:1].upper() + asked[1:]
-    if row.get("from") == "stage":
-        # the shell line's own choice (engines/meshing_standard STD-4)
-        asked += " (chosen on the stage)"
-    elif row.get("from"):
+    if row.get("from"):
         # a run with a team meshing standard (engines/meshing_standard): each row says where it came from
         asked += f" (from your {row['from']})"
     # (what was delivered may be a whole sentence of its own: one full stop, never two - dev, 11 Dec, "... with the
@@ -3537,13 +3515,12 @@ def told_status(r: Mapping) -> tuple[str, str, str]:
 
 
 def _asked_label(r: Mapping) -> str:
-    """A row's label in the result's list: where it came from - the stage, the notes or settings, or (NOTE-xx, a row
+    """A row's label in the result's list: where it came from - the notes or settings, or (NOTE-xx, a row
     nobody typed: `proposed`) the default, never "You asked"."""
     came = str(r.get("from") or "")
     if r.get("proposed") is True:
         return f"{DEFAULT_LEAD}: {r.get('asked')}"
-    return (f"Chosen on the stage: {r.get('asked')}" if came == "stage"
-            else f"Your {came} ask: {r.get('asked')}" if came else f"You asked: {r.get('asked')}")
+    return f"Your {came} ask: {r.get('asked')}" if came else f"You asked: {r.get('asked')}"
 
 
 def asked_rows(quality: Mapping | None, *, source: str = "your notes", told: bool = False) -> list[dict]:
@@ -3574,8 +3551,7 @@ def asked_rows(quality: Mapping | None, *, source: str = "your notes", told: boo
         out.append({"key": f"asked_{r.get('id')}",
                     "label": label,
                     "op": "==", "limit": 0, "measured": int(r.get("excess") or 0), "said": line(r),
-                    "source": ("the stage" if came == "stage" else source.replace("your notes", f"your {came}", 1))
-                    if came else source})
+                    "source": source.replace("your notes", f"your {came}", 1) if came else source})
     return out
 
 
@@ -3624,51 +3600,6 @@ def _judged(said: str, direction: str, before: float, after: float) -> tuple[str
     if verdict == "other_way":
         return "not_done", f"{head} went the other way: about {g(before)} mm before, about {g(after)} mm now"
     return "not_done", f"{head} kept their size: about {g(before)} mm before, about {g(after)} mm now"
-
-
-def mark_rows(rep: Mapping | None, *, spot_kinds: tuple[str, ...] = ()) -> list[dict]:
-    """VER-mark12 / VER-mark13: the report's rows that are a mark's ask, as the mark's row of the result
-    (engines/mark_rework.RESULTS: {ordinal, kind, status, said, measured}). Done only when the numbers show it: met, or a
-    size measured at or under (over, for coarser) the size aimed at; partly when built but short of it, or when a spot
-    marked by a click was sized on the whole face (`spot_kinds`: the asks this route sizes inside the spot's ball - the
-    others are made on the whole face, and said so). [] with none."""
-    out = []
-    for r in (rep or {}).get("rows") or []:
-        if not isinstance(r, Mapping) or not r.get("mark"):
-            continue
-        coarser = bool(r.get("coarser"))
-        kind = "coarser" if coarser else "size"
-        got, target, before = r.get("measured"), r.get("target_mm"), r.get("before_mm")
-        said = str(r.get("delivered") or "")
-        if r.get("applied") is False:
-            status = "not_done"
-        elif r.get("met") is True:
-            status = "done"
-        elif r.get("met") is False:
-            status = "partly"
-        elif got is not None and target:
-            ok = float(got) >= 0.75 * float(target) if coarser else float(got) <= 1.3 * float(target)
-            status = "done" if ok else "partly"
-            if not ok:
-                said += f" - short of the {_g(float(target))} mm aimed at"
-        elif got is not None and before and (r.get("mark_ask") or ("coarser" if coarser else "")) in ("finer", "coarser"):
-            # VER-mark21: no size aimed at, but the size the last mesh had there IS known - judged by the two measures
-            # (mark_measure.judge), never said "not known"
-            status, said = _judged(said, str(r.get("mark_ask") or "coarser"), float(before), float(got))
-        else:
-            status = "partly"
-            said += (" (not measured on the built mesh)" if got is None else
-                     "; the size the last mesh had there is not known, so the change is not confirmed")
-        if r.get("spot") and status != "not_done" and kind not in spot_kinds and not r.get("at_spot"):
-            status = "partly"
-            said += "; made on the whole face, not only the spot you marked"
-        measured = []
-        if got is not None:
-            measured.append({"what": "element size at the mark", "before": before, "after": float(got), "unit": "mm"})
-        out.append({"ordinal": int(r["mark"]), "kind": kind, "status": status, "said": said.strip(),
-                    "measured": measured, "rule": "VER-mark12",
-                    **({"why": said.strip()} if status == "not_done" else {})})
-    return out
 
 
 def closing(said: str, rep: Mapping | None) -> str:

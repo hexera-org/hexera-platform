@@ -144,18 +144,16 @@ POCKET_SHARE = 0.01
 #: past it the file is a set of parts better meshed one by one, and the user is told so.
 MAX_PASSAGES = 24
 # INS-40: the rule a passage with no inlet is left unmeshed (and told) under, beside a passage that has one
-#: INS-40: the way out the user is given for a cavity no inlet opens into
-NO_INLET_WAY_OUT = "mark one of them as an inlet, or remove them"
 
 
 def no_inlet_words(p: Passage) -> str:
     """INS-40: THE ONE SENTENCE for a separate passage no declared inlet opens into: its openings, that it was not
-    meshed and why, and the way out."""
+    meshed and why."""
     names = ", ".join(p.ports)
     one = len(p.ports) == 1
     return (f"{names} {'sits' if one else 'sit'} in a separate cavity that no inlet opens into (about "
             f"{p.volume * 1e6:.3g} cm3, not joined to the passage with the inlet), so no flow can enter it and it "
-            f"was not meshed: {NO_INLET_WAY_OUT}")
+            "was not meshed")
 
 
 @dataclass
@@ -206,13 +204,10 @@ class PassagePlan:
         """What stops this staging before any mesher runs, in the user's words - or ""."""
         if self.stranded:
             rows = "; ".join(f"'{n}': {why}" for n, why in sorted(self.stranded.items()))
-            return ("a confirmed opening opens into nothing the mesh can fill, so its patch would come back "
-                    f"empty: {rows}. Mark it as not an opening on the picture (it is then part of the wall), "
-                    "or move it onto the passage.")
+            return f"a confirmed opening opens into nothing the mesh can fill, so its patch would come back empty: {rows}."
         if len(self.meshed) > MAX_PASSAGES:
             return (f"the confirmed openings lie on {len(self.meshed)} separate passages that do not connect - "
-                    f"more than the {MAX_PASSAGES} one mesh holds side by side. Mesh the passages as separate "
-                    "files (or groups of them).")
+                    f"more than the {MAX_PASSAGES} one mesh holds side by side.")
         return ""
 
 
@@ -424,15 +419,12 @@ def openings_not_meshed(ws) -> dict[str, str]:
     reading. The one list the gates, the manifest and the verdict hold the delivered mesh to."""
     import json
 
-    # INT-tmp9: an opening the staging left as wall (it matches no opening of the part) is one of them too
-    from meshpipeline.cad.internal_surface import openings_left_as_wall
-    left = openings_left_as_wall(ws)
     try:
         rec = json.loads((Path(ws) / PASSAGES_READ_FILE).read_text())
     except (OSError, TypeError, ValueError):
-        return left
+        return {}
     told = rec.get("not_meshed") if isinstance(rec, dict) and rec.get("read") else None
-    return {**left, **({str(k): str(v) for k, v in told.items()} if isinstance(told, dict) else {})}
+    return {str(k): str(v) for k, v in told.items()} if isinstance(told, dict) else {}
 
 
 def passages_side_by_side(ws) -> int:
@@ -496,7 +488,7 @@ def _winding(T: np.ndarray, p: np.ndarray) -> float:
     return float(np.sum(2.0 * np.arctan2(num, den))) / (4.0 * math.pi)
 
 
-__all__ = ["INSIDE_WINDING", "MAX_PASSAGES", "MAX_PIECES", "NO_INLET_WAY_OUT", "PASSAGES_FILE",
+__all__ = ["INSIDE_WINDING", "MAX_PASSAGES", "MAX_PIECES", "PASSAGES_FILE",
            "PASSAGES_READ_FILE", "POCKET_SHARE", "Passage", "PassagePlan", "PassageReading", "no_inlet_words",
            "openings_not_meshed", "passage_count", "passage_surface_files", "passage_surfaces", "passages_side_by_side",
            "plan_passages", "plan_staged", "read_passages", "stranded_openings",

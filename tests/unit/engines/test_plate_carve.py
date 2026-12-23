@@ -145,3 +145,26 @@ def test_the_builder_takes_the_small_boxes_before_the_older_fallback(tmp_path):
     assert q["invalid"] == 0
     fig = q["figures"]
     assert fig["min_angle_quad"]["past"] == 0 and fig["max_angle_quad"]["past"] == 0     # (before: 16 and 56 past)
+
+
+def test_gmsh_is_left_as_it_was_found(tmp_path):
+    """Left open, the next user of gmsh in the process started in it, and a part of two bodies was written with one."""
+    gmsh = pytest.importorskip("gmsh")
+    pytest.importorskip("OCP")
+    from meshpipeline.engines import plate_carve as pc
+    from meshpipeline.engines import plate_fallback as pf
+
+    solid = _solid(_gusset())
+    was = gmsh.isInitialized()
+    assert pc.mesh_carved(solid, tmp_path / "a", size_mm=4.0) is not None
+    assert len(pf.mesh_tets(solid, tmp_path / "b", size_mm=8.0).xyz)
+    assert gmsh.isInitialized() == was
+    # a caller's own gmsh stays open
+    if not was:
+        gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        assert len(pf.mesh_tets(solid, tmp_path / "c", size_mm=8.0).xyz)
+        assert gmsh.isInitialized()
+    finally:
+        if not was:
+            gmsh.finalize()

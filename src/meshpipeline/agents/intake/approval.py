@@ -172,27 +172,24 @@ def engineer_payload(run: dict, *, domain: str = "") -> dict:
     """THE PAYLOAD OF OPUS'S PLAN, from the card's revision alone (`run`: application/card_part.run_of): the FEA solid, or CFD
     round a body (its direction, its far field, a typed reference length, the ground) or through a part (its openings and
     what the file is - never assumed: a payload without an inlet, an outlet or it raises). Routing only (clean-out R8, 20 Dec): it sends the run to the engineer's route
-    (engines/fea_engineer, engines/cfd_engineer), which builds the plan from Opus's own record of the conversation -
-    the mesher on the card (cfd_engineer.card_engine), its sizes and its element order. No mesh
-    choice of Opus's is made here: `mesh_engine` names the route's entry engine (pipeline/opus_run.owns reads the
-    purpose), and no engine parameter is set."""
+    (engines/fea_engineer, engines/cfd_engineer), which builds the plan from Opus's own record of the conversation: its
+    sizes, its element order. `mesh_engine` is the mesher on the card (card_part.mesher_of), the one place the run, the
+    Builds list, the files and every other screen have it from; no engine parameter is set."""
     base = {"domain": str(domain or "the uploaded part")[:120], "request_txt": ENGINEER_REQUEST,
-            "review_brief_txt": ENGINEER_BRIEF, "dimensionality": "3D", "mesh_fidelity": "standard",
-            "engine_source": "suggested_confirmed"}
+            "review_brief_txt": ENGINEER_BRIEF, "dimensionality": "3D", "mesh_fidelity": None,     # (no detail level: the card has none)
+            "engine_source": "suggested_confirmed", "mesh_engine": str(run["mesher"]), "engine_params": {}}
     analysis, patches, kind = str(run.get("analysis") or ""), list(run.get("patches") or []), str(run.get("input_kind") or "")
     if analysis == "internal_cfd":
         if not {"inlet", "outlet"} <= {str(p.get("type")) for p in patches} or not kind.strip():
             raise ValueError("flow through a part needs an inlet, an outlet and what the file is")
-        return {**base, "purpose": analysis, "input_kind": kind, "mesh_engine": "bodyfit", "engine_params": {},
-                "patches": patches, "requirements_strict": False}
+        return {**base, "purpose": analysis, "input_kind": kind, "patches": patches, "requirements_strict": False}
     if analysis == "external_cfd":
-        return {**base, "purpose": analysis, "input_kind": kind or "body-surface", "mesh_engine": "bodyfit",
-                "engine_params": {}, "patches": patches, "requirements_strict": False,
+        return {**base, "purpose": analysis, "input_kind": kind or "body-surface", "patches": patches,
+                "requirements_strict": False,
                 **{k: run[k] for k in ("flow_axis", "reference_length_m", "requested_extents") if run.get(k)}}
     if analysis != "fea":
         raise ValueError("the plan does not say what the part is meshed for")
-    return {**base, "purpose": "structural", "input_kind": "solid-body", "mesh_engine": "gmsh",
-            "engine_params": {}, "patches": []}
+    return {**base, "purpose": "structural", "input_kind": "solid-body", "patches": []}
 
 
 def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source_ref, revision: str,
@@ -619,12 +616,13 @@ def _build_dispatch_payload(*, job_id, owner_id: str, session_id, session, snaps
     # are some, so a run without notes dispatches exactly the payload it always did. Opus's plan carries none
     # (22 Dec): it read every message, what it took from them is on the card, and notes an older route or an earlier
     # run left on the session are no part of this one.
-    notes = _merge_notes(approved.get("user_notes"),
-                         None if snapshot.get("token_id") == ENGINEER_TOKEN else getattr(session, "user_notes", None))
+    from_the_card = snapshot.get("token_id") == ENGINEER_TOKEN
+    notes = _merge_notes(approved.get("user_notes"), None if from_the_card else getattr(session, "user_notes", None))
     # THE TEAM'S MESHING STANDARD (engines/meshing_standard), as it stands at approval. Carried only when the
-    # organisation has one, so a run without it dispatches exactly the payload it always did (STD-3).
+    # organisation has one, so a run without it dispatches exactly the payload it always did (STD-3). Never by Opus's
+    # plan: it is on no card row, so the run would hold what the user never saw (the approved pipeline, 22 Dec)
     extra = {**({"user_notes": notes} if notes else {}),
-             **({"meshing_standard": dict(meshing_standard)} if meshing_standard else {}),
+             **({"meshing_standard": dict(meshing_standard)} if meshing_standard and not from_the_card else {}),
              # THE CUSTOMER'S REPAIR CHOICE (CRS v5 beta, Decision 1): carried only when it is not
              # the default "Repair + mesh" or carries the review bypass, so a run without one
              # dispatches exactly the payload it always did

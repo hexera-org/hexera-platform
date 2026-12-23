@@ -39,8 +39,6 @@ SCALES = {"refine": 0.5, "coarsen": 2.0}
 #: an area whose CAD faces are only edges of a shell, or are not in it
 EDGE_KINDS = ("hole", "hole group", "bore", "notch")
 SOLID_KINDS = ("bosses",)
-#: SHMESH-52b: the areas whose CAD faces may be only edges of the shell (their triangles are kept for the mesher)
-EDGE_SHAPED = (*EDGE_KINDS, "picked")
 #: ... a mid-surface curve is on such a face when every point read along it lies within this share of the wall
 EDGE_TOL_WALL = 0.25
 #: ... the most CAD triangles kept per area (a larger face is told not applied as before)
@@ -58,9 +56,6 @@ EDGE_SCALED = True
 EDGE_MARGIN = 0.75
 #: a plan past this share of what a shell mesh is made of in the time allowed is stepped back (as SHMESH-24 does)
 FIT_SHARE = 0.95
-#: VER-shmark1: what a spot entry carries through (the ball [x, y, z, r] metres, the run the change was asked on, the
-#: size measured there on that run's mesh, the share of it asked)
-SPOT_KEYS = ("spot_m", "change_of", "at_mark_mm", "factor")
 SPOT_RULE = "VER-shmark1"
 #: a place whose typical element came out under this share of the size asked says why (its holes, bends and finer
 #: neighbours keep their own sizes, graded out: SHMESH-52)
@@ -85,43 +80,6 @@ def wanted(req: Mapping | None) -> bool:
     return bool((req or {}).get("local"))
 
 
-def from_reading(ps: Mapping | None) -> dict | None:
-    """The parts reading (cad/part_words' section) cut to what a shell can size: {"status", "note", "entries":
-    [{"quote", "ask", "min_mm", "max_mm", "targets": [{"id", "name", "area", "kind", "faces"}]}], "dropped",
-    "unsure"}. None with no reading at all; a reading that read nothing ("none": the AI step off, no parts measured)
-    is kept with its status, so each ask can say why it was not applied."""
-    if not ps or ps.get("status") is None:
-        return None
-    out: dict = {"status": str(ps.get("status")), "note": str(ps.get("note") or ""), "entries": [],
-                 "dropped": [str(d) for d in ps.get("dropped") or []],
-                 "unsure": [str(u.get("quote") or "") for u in ps.get("unsure") or [] if isinstance(u, Mapping)]}
-    if ps.get("status") != "used":
-        return out
-    rows = {str(r.get("id")): r for r in ps.get("parts") or [] if isinstance(r, Mapping)}
-    faces_of = {str(k): [str(f) for f in v] for k, v in (ps.get("features") or {}).items()}
-    for e in ps.get("entries") or []:
-        ask = str(e.get("ask") or "size")
-        if ask != "size" and ask not in SCALES:
-            continue
-        rest = [str(p) for p in e.get("rest_parts") or []]
-        targets = []
-        for p in [*(str(x) for x in e.get("parts") or []), *rest]:
-            row = rows.get(p) or {}
-            area = p in faces_of or bool(row.get("feature"))
-            targets.append({"id": p, "name": str(row.get("name") or ""), "area": area,
-                            "kind": str(row.get("kind") or ""), "rest": p in rest,
-                            **({"faces": faces_of.get(p, [])} if area else {}),
-                            # the words meant a piece of this part no row is: the whole part, the nearest there is
-                            **({"piece": True} if e.get("piece") and not area and p not in rest else {})})
-        if targets:
-            out["entries"].append({"quote": str(e.get("quote") or ""), "ask": ask,
-                                   **({"min_mm": float(e["min_mm"]), "max_mm": float(e["max_mm"])}
-                                      if ask == "size" else {}), "targets": targets,
-                                   # VER-shmark1: a spot marked by a click is sized in its ball, never on its faces
-                                   **({k: e[k] for k in SPOT_KEYS if e.get(k) is not None})})
-    return out
-
-
 def write(workspace, places: Mapping | None) -> None:
     """Keep the reading for the shell run; with none, no file (a carried one is removed)."""
     path = Path(workspace) / FILE
@@ -142,27 +100,6 @@ def read(workspace) -> dict | None:
 # #
 # SHMESH-52b: a face the shell collapses to an edge
 # #
-
-def with_shapes(places: Mapping | None, surface) -> Mapping | None:
-    """The reading with each hole-like or picked area's CAD triangles (`tris_mm`: [[x, y, z] x 3], mm) from the run's
-    own surface (metres, as cad/face_map.from_surface reads it), so the mesher can find the shell's curves on them.
-    Unchanged when there is nothing such or no surface; never raises."""
-    want = [t for e in (places or {}).get("entries") or [] for t in e.get("targets") or []
-            if t.get("area") and str(t.get("kind") or "") in EDGE_SHAPED and t.get("faces")]
-    if not want:
-        return places
-    try:
-        from meshpipeline.cad import face_map as FM
-        fm = FM.from_surface(surface, scale_to_m=1.0)
-    except Exception:  # noqa: BLE001 - no surface: such a place is told not applied, as before
-        return places
-    for t in want:
-        ids = [fm.names.index(str(f)) for f in t["faces"] if str(f) in fm.names]
-        tris = fm.xyz[fm.tris[np.isin(fm.label, ids)]].astype(float) * 1000.0
-        if 0 < len(tris) <= EDGE_TRIS_MAX:
-            t["tris_mm"] = np.round(tris, 4).tolist()
-    return places
-
 
 def _seg_dist(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """(n, m): each point's distance to each segment a-b."""
@@ -231,6 +168,8 @@ def _not_applied(applied: Mapping | None, j: int, why: str) -> None:
             a["not_applied"].append({"name": p["name"], "why": p["why"]})
 
 
+#: why a place took nothing: every face it means is already sized by an area or an earlier phrase
+SIZED_ALREADY_WHY = "another part of your notes already sets the size there"
 #: SHMESH-52c: why a "coarser" on an edge built nothing (each curve already at the most it can take)
 NO_COARSER_WHY = ("on a shell it is an edge of the plate round it, and the elements along it are already as coarse as "
                   "that plate and the roundness of the hole allow (at least 8 elements round a hole), so nothing was "
@@ -276,12 +215,24 @@ def _near_rim(xyz: np.ndarray, rims: list, tol: float) -> np.ndarray:
     return hit
 
 
+def _on_rim(mesh, rims: list, size_mm: float) -> np.ndarray:
+    """Which nodes are on the rim."""
+    return _near_rim(np.asarray(mesh.xyz, dtype=float), rims, max(0.25 * float(size_mm), 1e-3))
+
+
 def _edge_elements(mesh, rims: list, size_mm: float) -> np.ndarray:
     """Each element (quads then triangles, as shell_requirements._edge_stats) with a node on the rim."""
-    xyz = np.asarray(mesh.xyz, dtype=float)
-    on = _near_rim(xyz, rims, max(0.25 * float(size_mm), 1e-3))
+    on = _on_rim(mesh, rims, size_mm)
     parts = [on[np.asarray(c, dtype=int)].any(axis=1) for c in (mesh.quads, mesh.trias) if len(c)]
     return np.concatenate(parts) if parts else np.zeros(0, dtype=bool)
+
+
+def _two_ways(mesh, sel: np.ndarray, edge: np.ndarray | None) -> dict | None:
+    """The two sizes of a place's quads where one number is not true of both (engines/cell_ways); `sel`: quads then triangles."""
+    from meshpipeline.engines import cell_ways as CW
+    n = len(mesh.quads)
+    quads, trias = np.asarray(mesh.quads, np.int64).reshape(-1, 4), np.asarray(mesh.trias, np.int64).reshape(-1, 3)
+    return CW.of(np.asarray(mesh.xyz, dtype=float), quads[sel[:n]], trias[sel[n:]], edge=edge) if sel.any() else None
 
 
 # #
@@ -413,6 +364,7 @@ def plan(rows: list[dict], owners: list[str], record: Mapping, places: Mapping |
                    key=lambda it: (0 if it[2].get("area") else 1, 0 if entries[it[0]]["ask"] == "size" else 1))
     owner_of: dict[int, int] = {}
     found: list[dict] = []
+    on_shell: dict[int, list[int]] = {}             # (every sewn face a place means, whoever sizes it)
     spotted: set[int] = set()
     for i, ti, t in order:
         ks, on = _faces_of(t, owners, mids)
@@ -440,6 +392,7 @@ def plan(rows: list[dict], owners: list[str], record: Mapping, places: Mapping |
             p["cad_faces"] = [on, len(t.get("faces") or [])]
         for k in ks:
             owner_of.setdefault(k, len(found))
+        on_shell[len(found)] = ks
         found.append(p)
     before = {k: float(rows[k]["size_mm"]) for k in owner_of}
     for k, j in sorted(owner_of.items()):
@@ -452,6 +405,9 @@ def plan(rows: list[dict], owners: list[str], record: Mapping, places: Mapping |
             h = 0.5 * (lo + hi)
             if bend is not None and bend > 0:
                 h = min(h, SR.curved_size(float(bend), float(width), floor=lo, rule=h, chord=SR.CHORD_SHARE * h))
+            else:
+                # (handed over as the whole part's size is, so it builds at it: 2.5 mm asked had built 2.2, 22 Dec)
+                h *= SR.SET_OVER_TYPED
         elif p["ask"] == "refine":
             # VER-shmark1: the finer of half the plan's size and half the size the finished mesh had there
             h = SCALES["refine"] * min(h0, float(p.get("at_mark_mm") or h0))
@@ -483,12 +439,21 @@ def plan(rows: list[dict], owners: list[str], record: Mapping, places: Mapping |
         if ks:
             p["before_mm"] = _r(float(np.median([before[k] for k in ks])))
             p["set_mm"] = _r(float(np.median([rows[k]["size_mm"] for k in ks])))
+            if p["ask"] == "size" and not out["held"]:
+                p["set_mm"] = _r(min(p["set_mm"], 0.5 * (float(p["min_mm"]) + float(p["max_mm"]))))      # (what was asked of it)
             p["finer"] = any(rows[k]["size_mm"] < 0.5 * float(rows[k]["wall_mm"]) * (1 - 1e-6) for k in ks)
             p["coarser"] = any(rows[k]["size_mm"] > before[k] * (1 + 1e-6) for k in ks)
             p["held"] = bool(out["held"])
         elif not p["why"] and not p.get("edge") and not p.get("spot"):
-            # every face it means is sized by an area or an earlier phrase
-            p["why"] = "another part of your notes already sets the size there"
+            # every face it means is sized by an area or an earlier phrase: by the same size, that is its own (the outer side of a
+            # bend whose inner side was named first: one row of elements, one size), and told as it measures
+            its = on_shell[j]
+            by = [found[owner_of[k]] for k in its]
+            if p["ask"] == "size" and by and all((b["ask"], b.get("min_mm"), b.get("max_mm")) == ("size", p["min_mm"], p["max_mm"]) for b in by):
+                p.update({k: by[0][k] for k in ("before_mm", "set_mm", "finer", "coarser", "held") if k in by[0]}, faces=len(its),
+                         mids=sorted({owners[k] for k in its}, key=lambda m: (len(m), m)))
+            else:
+                p["why"] = SIZED_ALREADY_WHY
     for a, loc in zip(asks, local, strict=True):
         mine = [p for p in found if p["entry"] in a["entries"]]
         a["places"] = [j for j, p in enumerate(found) if p["entry"] in a["entries"]
@@ -496,13 +461,48 @@ def plan(rows: list[dict], owners: list[str], record: Mapping, places: Mapping |
         a["not_applied"] = [{"name": p["name"], "why": p["why"]} for p in mine
                             if not (p["faces"] or p.get("edge") or p.get("spot"))]
         a["why"] = "" if a["entries"] else _unread(loc, places)
-        del a["entries"]
     # (a "finer" / "coarser" edge's size is set by the mesher, SHMESH-52c: it lowers the mesh's floor itself)
     sized = [rows[k]["size_mm"] for k in owner_of] + [float(p["set_mm"]) for p in found
                                                        if (p.get("edge") or p.get("spot")) and p.get("set_mm") is not None]
     out.update(asks=asks, places=found, planned=int(round(planned)),
                applied=bool(owner_of) or any(p.get("edge") or p.get("spot") for p in found),
                finest_mm=_r(min(sized)) if sized else None)
+    return out
+
+
+def joined(plans: list[dict]) -> dict:
+    """The bodies' plans of one reading put together (gmsh/shell_bodies: each body is meshed alone). Every body plans
+    every place the notes name, in the same order, and finds only what lies on its own faces: a place is not applied
+    only when no body has it, and one with faces in two bodies is one place."""
+    out = {**plans[0], "applied": any(p.get("applied") for p in plans), "held": any(p.get("held") for p in plans)}
+    if out["held"]:
+        out["scale"] = max(float(p.get("scale") or 1.0) for p in plans)
+    if any("planned" in p for p in plans):
+        sizes = [float(p["finest_mm"]) for p in plans if p.get("finest_mm") is not None]
+        out.update(planned=sum(int(p.get("planned") or 0) for p in plans), finest_mm=min(sizes) if sizes else None)
+    rows: list[dict] = []
+    for same in zip(*(p["places"] for p in plans), strict=True):
+        on = sorted((p for p in same if p["faces"] or p.get("edge") or (p.get("spot") and p["mids"])),
+                    key=lambda p: -int(p["faces"]))
+        told = next((p for p in same if p["why"] in (SIZED_ALREADY_WHY, NO_COARSER_WHY)), same[0])
+        row = dict(on[0] if on else told)
+        if len(on) > 1:
+            row.update(faces=sum(int(p["faces"]) for p in on), mids=sorted({m for p in on for m in p["mids"]},
+                                                                          key=lambda m: (len(m), m)),
+                       **{k: any(p.get(k) for p in on) for k in ("finer", "coarser", "held") if k in row})
+            if row.get("cad_faces"):
+                row["cad_faces"] = [sum(int(p["cad_faces"][0]) for p in on if p.get("cad_faces")), row["cad_faces"][1]]
+            if row.get("edge"):
+                row.update(edges=sum(int(p.get("edges") or 0) for p in on),
+                           rim_mm=[pl for p in on for pl in p.get("rim_mm") or []])
+        rows.append(row)
+    out["places"] = rows
+    out["asks"] = []
+    for a in plans[0]["asks"]:
+        mine = [j for j, p in enumerate(rows) if p["entry"] in (a.get("entries") or ())]
+        on_shell = [j for j in mine if rows[j]["faces"] or rows[j].get("edge") or rows[j].get("spot")]
+        out["asks"].append({**a, "places": on_shell, "not_applied": [
+            {"name": rows[j]["name"], "why": rows[j]["why"]} for j in mine if j not in on_shell]})
     return out
 
 
@@ -533,9 +533,12 @@ def _unread(local: Mapping, places: Mapping | None) -> str:
 
 def row(local_id, applied: Mapping | None, mesh) -> dict | None:
     """SHMESH-52: the report row of one `local` row on the built shell: what each place it names came out at (the
-    typical element there: the median of each element's mean of its shortest and longest edge, as the global size's
-    row), met when inside the asked size or band read as "about" (shell_requirements.BAND); what could not be placed
+    typical element there, read as every size is, shell_requirements.sizes_of: half of the place's area finer), met by
+    the whole part's own yardstick (mesh_requirements.global_met; a miss is told with both sizes); what could not be placed
     told with why. None when nothing was planned for it (the caller keeps its own row)."""
+    from meshpipeline.engines import cell_size as CS
+    from meshpipeline.engines import cell_ways as CW
+    from meshpipeline.engines import mesh_requirements as MR
     from meshpipeline.engines import shell_requirements as SR
 
     ask = next((a for a in (applied or {}).get("asks") or [] if a.get("id") == local_id), None)
@@ -546,7 +549,7 @@ def row(local_id, applied: Mapping | None, mesh) -> dict | None:
         whys = [f"{n['name']}: {n['why']}" for n in ask.get("not_applied") or []]
         return {"applied": False, "met": None,
                 "delivered": "not applied - " + ("; ".join(whys) if whys else str(ask.get("why") or ""))}
-    lo_e, hi_e = SR._edge_stats(mesh)
+    size, area = SR.sizes_of(mesh)
     mid = np.asarray(mesh.mid, dtype=object)
     said, met, measured, nearest = [], True, None, False
     for j in ask["places"]:
@@ -564,13 +567,19 @@ def row(local_id, applied: Mapping | None, mesh) -> dict | None:
         else:
             sel = np.isin(mid, p["mids"]) if len(mid) else np.zeros(0, dtype=bool)
         n = int(sel.sum())
-        typical = float(np.median(0.5 * (lo_e[sel] + hi_e[sel]))) if n else 0.0
+        typical = CS.middle(size[sel], area[sel]) if n else 0.0
+        # (its quads' two sides where one number is not true of both: 2.08 mm was said of a bend with 1.31 mm round it and 2.86 along
+        # it, and "about 4 rows" read from it where 6 stand, 22 Dec)
+        two = _two_ways(mesh, sel, _on_rim(mesh, p.get("rim_mm") or [], float(p["set_mm"])) if p.get("edge") else None) if n else None
+        each = CW.held(two) if two else [typical]
+        size_said = CW.words(two) if two else f"{_g(typical)} mm"
+        count_said = ", ".join([f"{n:,} elements", *([CW.rows_said(two)] if two and CW.rows_said(two) else [])])
         measured = _r(typical) if measured is None else measured
         if p.get("edge") and p["ask"] != "size":
             # SHMESH-52c: "finer" / "coarser" on an edge, against the plate round it (its mid-faces' elements not on
             # the edge) and the size it would have had there
             plate_sel = (np.isin(mid, p.get("mids") or []) & ~sel) if len(mid) else np.zeros(0, dtype=bool)
-            plate = float(np.median(0.5 * (lo_e[plate_sel] + hi_e[plate_sel]))) if plate_sel.any() else None
+            plate = CS.middle(size[plate_sel], area[plate_sel]) if plate_sel.any() else None
             before = float(p.get("before_mm") or 0.0)
             ref = min(before, plate) if plate is not None else before
             if p["ask"] == "refine":
@@ -578,8 +587,8 @@ def row(local_id, applied: Mapping | None, mesh) -> dict | None:
             else:
                 ok = bool(n) and typical >= before / EDGE_MARGIN
             met = met and ok
-            line = (f"{p['name']}: on a shell it is an edge; elements along it are about {_g(typical)} mm "
-                    f"({n:,} elements)" + (f", the plate round it about {_g(plate)} mm" if plate is not None else "")
+            line = (f"{p['name']}: on a shell it is an edge; elements along it are about {size_said} "
+                    f"({count_said})" + (f", the plate round it about {_g(plate)} mm" if plate is not None else "")
                     + f"; the size it would have had there, {_g(before)} mm, "
                     + ("halved" if p["ask"] == "refine" else "doubled") + f" to {_g(p['set_mm'])} mm")
             if p["ask"] == "coarsen" and float(p["set_mm"]) < 2.0 * before * (1 - 1e-3):
@@ -594,20 +603,25 @@ def row(local_id, applied: Mapping | None, mesh) -> dict | None:
             continue
         if p["ask"] == "size":
             lo, hi = float(p["min_mm"]), float(p["max_mm"])
+            # (a size said for a place is that size, as it is for the whole part: 2.08 mm where 1.5 was asked read as met, 22 Dec)
+            def is_met(got: float, lo: float = lo, hi: float = hi) -> bool:
+                return lo <= got <= hi or any(MR.global_met(v, got) for v in (lo, hi))
+            ok = CW.met(two, 0.5 * (lo + hi), is_met) if two else is_met(typical)
         else:
-            lo = hi = float(p["set_mm"])
-        ok = bool(n) and SR.BAND[0] * lo <= typical <= SR.BAND[1] * hi and not p.get("held")
+            lo = hi = float(p["set_mm"])            # ("finer", "coarser": the number is ours, not asked)
+            ok = SR.BAND[0] * lo <= typical <= SR.BAND[1] * hi
+        ok = ok and bool(n) and not p.get("held")
         met = met and ok
-        line = f"{p['name']}: elements are about {_g(typical)} mm ({n:,} elements)"
+        line = f"{p['name']}: elements are about {size_said} ({count_said})"
         if p.get("edge"):
-            line = (f"{p['name']}: on a shell it is an edge; the elements along it are about {_g(typical)} mm "
-                    f"({n:,} elements)")
-            if n and typical < SMALLER_SHARE * lo:
+            line = f"{p['name']}: on a shell it is an edge; the elements {'there' if two else 'along it'} are about {size_said} ({count_said})"
+            if n and max(each) < SMALLER_SHARE * lo:
                 line += "; the plate round it is already finer, and keeps its own size"
+        if n and p["ask"] == "size" and not ok:
+            line += f", where {_g(lo)}{'' if lo == hi else f' to {_g(hi)}'} mm was asked"
         if p["ask"] != "size":
             line = (f"{p['name']}: its own size {'halved' if p['ask'] == 'refine' else 'doubled'}, from "
-                    f"{_g(p['before_mm'])} to {_g(p['set_mm'])} mm; elements are about {_g(typical)} mm "
-                    f"({n:,} elements)")
+                    f"{_g(p['before_mm'])} to {_g(p['set_mm'])} mm; elements are about {size_said} ({count_said})")
         if p.get("area") and p.get("cad_faces") and p["cad_faces"][0] < p["cad_faces"][1]:
             # VER-mark24: plain words, no semicolon inside the brackets (the row splits its sentences there)
             a, b = p["cad_faces"][0], p["cad_faces"][1]
@@ -615,14 +629,14 @@ def row(local_id, applied: Mapping | None, mesh) -> dict | None:
                      f"other{'' if b - a == 1 else 's'} only {'an edge' if b - a == 1 else 'edges'} of it)")
         if p.get("held"):
             line += "; that many elements would take longer than a shell mesh is given, so the nearest size that builds was used"
-        if n and p["ask"] == "size" and typical < SMALLER_SHARE * lo and not p.get("edge"):
+        if n and p["ask"] == "size" and max(each) < SMALLER_SHARE * lo and not p.get("edge"):
             # the holes, bends and finer faces beside it keep their own sizes (SHMESH-52): said, not hidden
             line += "; smaller near holes, bends and finer faces beside it, so shapes stay true and sizes change smoothly"
         if p.get("finer"):
             line += "; some are smaller than half the wall, finer than a shell usually needs"
         elif p.get("coarser") and p["ask"] != "refine" and n:
             # told from the built elements: the largest there against the size our rules gave those faces
-            big = float(np.percentile(0.5 * (lo_e[sel] + hi_e[sel]), 90))
+            big = float(np.percentile(size[sel], 90))
             if big > (1 + 1e-3) * float(p.get("before_mm") or 0.0):
                 line += (f"; its largest are about {_g(big)} mm, coarser than the {_g(p['before_mm'])} mm the "
                          "accuracy rules use there, so results may be less exact")
@@ -658,7 +672,8 @@ def _spot_line(p: Mapping, mesh) -> tuple[str, bool]:
     want = float(p["set_mm"])
     if got is None:
         return f"{p['name']}: the size there was not measured", False
-    ok = got >= 0.75 * want if p["ask"] == "coarsen" else got <= 1.3 * want
+    from meshpipeline.engines.mesh_requirements import global_met
+    ok = global_met(want, got) if p["ask"] == "size" else got >= 0.75 * want if p["ask"] == "coarsen" else got <= 1.3 * want
     line = f"{p['name']}: about {_g(got)} mm there now, {_g(want)} mm asked"
     if p.get("before_mm"):
         line += f" (about {_g(float(p['before_mm']))} mm in the finished mesh)"
@@ -680,5 +695,5 @@ def told(_lane: str, _key: str) -> dict:
     return {"applied": True, "met": None, "delivered": "measured on the built mesh, place by place"}
 
 
-__all__ = ["FILE", "RULE", "SCALES", "edge_curves", "edge_found", "edge_scaled", "from_reading", "matched", "name_of", "plan", "read",
-           "row", "same_words", "summary_words", "told", "tri_dist", "wanted", "with_shapes", "write"]
+__all__ = ["FILE", "RULE", "SCALES", "edge_curves", "edge_found", "edge_scaled", "joined", "matched", "name_of", "plan", "read",
+           "row", "same_words", "summary_words", "told", "tri_dist", "wanted", "write"]

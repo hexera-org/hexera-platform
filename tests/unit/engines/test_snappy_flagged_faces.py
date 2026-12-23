@@ -5,12 +5,11 @@
 from __future__ import annotations
 
 import json
-import struct
 
-import numpy as np
 import pytest
 
 from meshpipeline.engines.snappy import stages as ST
+from meshpipeline.engines.snappy.parallel_stages import REQUIRED_POLYMESH
 
 HEAD = b"FoamFile { version 2.0; format %s; class x; }\n"
 
@@ -46,7 +45,7 @@ def _tools(poly, left):
             _points(poly, [(0, 0, 0), (1, 0, 0), (1, 1 - 1e-3 * len(ran), 0)])
         if ran[-1] == "checkMesh":
             _set(poly, "skewFaces", left.pop(0))
-        return True
+        return ""                                                        # (why it stopped: it did its work)
     return sh, ran
 
 
@@ -77,7 +76,7 @@ def test_a_closing_that_leaves_no_fewer_is_undone(tmp_path):
 def test_a_finished_mesh_put_back_is_this_runs_own(tmp_path):
     import time
 
-    from meshpipeline.engines.snappy.parallel_stages import REQUIRED_POLYMESH, polymesh_complete
+    from meshpipeline.engines.snappy.parallel_stages import polymesh_complete
     old = _case(tmp_path / "b1")
     for n in REQUIRED_POLYMESH:
         (old / n).write_text("x")
@@ -107,6 +106,8 @@ def test_nothing_flagged_is_nothing_done(tmp_path):
 def test_the_stage_the_faults_came_from(tmp_path, said, fatal, skewed, want, packed):
     (tmp_path / "system").mkdir()
     (tmp_path / "processor0" / "constant" / "polyMesh").mkdir(parents=True)
+    for n in REQUIRED_POLYMESH:
+        (tmp_path / "processor0" / "constant" / "polyMesh" / n).write_text("x")
     ST.hold_current(tmp_path, "snapped")
     if packed:                                                           # (a run that went on from the snapped mesh)
         ST.pack(tmp_path, ranks=1)
@@ -115,36 +116,4 @@ def test_the_stage_the_faults_came_from(tmp_path, said, fatal, skewed, want, pac
         assert "checkMesh" in cmd
         (tmp_path / log).write_text(said)
         return True
-    assert ST.at_fault(tmp_path, sh, fatal=fatal, skewed=skewed) == want
-
-
-def test_where_the_layers_fell_short_is_read_from_snappys_own_count(tmp_path):
-    t = tmp_path / "3" / "polyMesh"
-    t.mkdir(parents=True)
-    pts = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [3, 0, 0], [3, 1, 0]], "<f8")
-    head = HEAD % b"binary"
-    (t / "points").write_bytes(head + b"6(" + pts.tobytes() + b")\n")
-    (t / "faces").write_bytes(head + b"3\n(" + struct.pack("<3i", 0, 4, 8) + b")\n8\n("
-                              + struct.pack("<8i", 0, 1, 2, 3, 1, 4, 5, 2) + b")\n")
-    (t / "boundary").write_text("FoamFile { class x; }\n2\n(\n wall\n {\n type wall;\n nFaces 2;\n startFace 0;\n }\n"
-                                " far\n {\n type patch;\n nFaces 0;\n startFace 2;\n }\n)\n")
-    (tmp_path / "3" / "nSurfaceLayers").write_bytes(
-        head + b"internalField uniform 0;\nboundaryField\n{\n    wall\n    {\n        type fixedValue;\n        value"
-               b"           nonuniform List<scalar> 2(" + np.array([3.0, 1.0]).tobytes() + b");\n    }\n}\n")
-    (tmp_path / "snappyHexMesh.log").write_text(
-        "patch faces    layers   overall thickness\n             target   mesh     [m]       [%]\n"
-        "wall 2     3        2        0.001   70\nLayer mesh : cells:1\n")
-    ST.layers_short(tmp_path, [tmp_path], "3")
-    with np.load(tmp_path / ST.SHORT) as z:
-        assert z["X"].tolist() == [[2, 0.5, 0]] and z["N"].tolist() == [1] and z["W"].tolist() == [3] and int(z["total"]) == 2
-
-
-def test_the_case_is_handed_over_as_it_was_written(tmp_path):
-    (tmp_path / "system").mkdir()
-    f = tmp_path / "system" / "snappyHexMeshDict"
-    f.write_text("castellatedMesh true;\n")
-    ST.write_fields(tmp_path, True)
-    ST.write_fields(tmp_path, True)
-    assert f.read_text().count("layerFields") == 1
-    ST.write_fields(tmp_path, False)
-    assert f.read_text() == "castellatedMesh true;\n"
+    assert ST.at_fault(tmp_path, sh, fatal=fatal, skewed=skewed, last="layered") == want

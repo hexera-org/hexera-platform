@@ -29,21 +29,24 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Any, TypeVar
 
 import numpy as np
 
-logger = logging.getLogger(__name__)
+from meshpipeline.engines.cell_size import of_cells
 
-#: the most cells measured cell by cell (beyond it the worst figures checkMesh reports are the measure, and said)
-MAX_CELLS = 8_000_000
+logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
 RULE_MEMORY = "RUN-17"
 #: the share of this process's memory the measure may hold (the 16 GB worker: 4 GB)
 MEMORY_SHARE = 0.25
 #: faces per block: the block's own temporaries are about 1.5 kB a face (~100 MB; measured, 1 M-cell grid)
 FACE_BLOCK = 1 << 16
-#: bytes read from a file at a time
-READ_BLOCK = 1 << 26
 #: face vertices per face assumed when a mesh's own count is not yet known (hex faces 4; cfMesh polyhedra 5-6)
 FACE_VERTS_EST = 6
 #: float64 arrays per cell held at once (centres, volumes, the figures, the aspect and determinant sums)
@@ -86,8 +89,13 @@ def _pm(case, region: str | None) -> Path:
 
 def counts(case, region: str | None = None) -> dict | None:
     """{"points", "cells", "faces", "internal"} from the owner file's note (OpenFOAM writes it), or None."""
+    return counts_of(_pm(case, region))
+
+
+def counts_of(pm: Path) -> dict | None:
+    """counts() of a polyMesh folder itself."""
     try:
-        with open(_pm(case, region) / "owner", "rb") as fh:
+        with open(pm / "owner", "rb") as fh:
             head = fh.read(4096)
     except OSError:
         return None
@@ -97,8 +105,8 @@ def counts(case, region: str | None = None) -> dict | None:
     # no note (cfMesh writes none): the lists' own counts, the cells taken as faces / FACES_PER_CELL_LOW (more cells
     # than any real mesh has for its faces, so the estimate errs high)
     try:
-        nf = _list_count(_pm(case, region) / "owner")
-        npts = _list_count(_pm(case, region) / "points")
+        nf = _list_count(pm / "owner")
+        npts = _list_count(pm / "points")
     except OSError:
         return None
     if not nf or not npts:
@@ -145,52 +153,6 @@ def _labels(a: np.ndarray) -> np.ndarray:
     return a.astype(np.int32) if len(a) and int(a.max()) < (1 << 31) - 1 else a
 
 
-def _ascii_array(path: Path, dtype) -> np.ndarray | None:
-    """The numbers of an ascii foam list, read in blocks of the file (never the whole file at once, never a Python
-    object per number), or None when the file is not ascii."""
-    with open(path, "rb") as fh:
-        head = fh.read(1 << 16)
-        if b"FoamFile" in head[:4096] and not _ASCII.search(head[:4096]):
-            return None
-        end = head.find(b"}", head.find(b"FoamFile")) + 1 if b"FoamFile" in head[:4096] else 0
-        m = re.compile(rb"\n\s*(\d+)\s*\n\s*\(").search(head, end)
-        if m is None:
-            return None
-        start = m.end()
-        fh.seek(0, 2)
-        size = fh.tell()
-        at = max(start, size - 4096)
-        fh.seek(at)
-        tail = fh.read()
-        close = tail.rfind(b")")
-        stop = at + close if close >= 0 else size
-        fh.seek(start)
-        parts, rest, pos = [], b"", start
-        while pos < stop:
-            chunk = fh.read(min(READ_BLOCK, stop - pos))
-            if not chunk:
-                break
-            pos += len(chunk)
-            buf = rest + chunk
-            if pos < stop:
-                cut = max(buf.rfind(b" "), buf.rfind(b"\n"))
-                buf, rest = (buf[:cut], buf[cut:]) if cut > 0 else (b"", buf)
-            else:
-                rest = b""
-            if buf.strip():
-                parts.append(np.fromstring(buf.translate(_TR), dtype=dtype, sep=" "))
-        return np.concatenate(parts) if parts else np.zeros(0, dtype=dtype)
-
-
-def _binary(path: Path):
-    """(header, raw bytes, end of header) of a binary foam file, or None when it is ascii (or not a foam file)."""
-    raw = path.read_bytes()
-    head = raw[:4096]
-    if b"FoamFile" not in head or _ASCII.search(head) or not re.search(rb"format\s+binary\s*;", head):
-        return None
-    return head, raw, raw.find(b"}", raw.find(b"FoamFile")) + 1
-
-
 def _is_binary(path: Path) -> bool:
     with open(path, "rb") as fh:
         head = fh.read(4096)
@@ -209,87 +171,231 @@ def _blist(raw: bytes, at: int, dtype, width: int = 1):
     return (a.reshape(-1, width) if width > 1 else a), s + nbytes
 
 
+def owners(pm: str | Path) -> np.ndarray | None:
+    """The cell each face of a polyMesh folder belongs to, ascii or binary; None when it cannot be read."""
+    try:
+        return _list_of(Path(pm), "owner")["owner"]
+    except (OSError, ValueError):
+        return None
+
+
 def _trim(nei: np.ndarray) -> np.ndarray:
     """The internal faces' neighbours: some writers (cfMesh) list every face with -1 for the boundary ones - the
-    first version's bincount then failed and the measure was silently skipped on every cfMesh mesh."""
-    if len(nei) and int(nei.min()) < 0:
-        return nei[: int(np.argmax(nei < 0))]
-    return nei
+    first version's bincount then failed and the measure was silently skipped on every cfMesh mesh. ValueError when the
+    -1s are not the list's end: a file nothing may be measured from."""
+    if not len(nei) or int(nei.min()) >= 0:
+        return nei
+    n = int(np.argmax(nei < 0))
+    if (nei[n:] >= 0).any():
+        raise ValueError("the boundary faces are not the end of the neighbour list")
+    return nei[:n]
 
 
-def _read_binary(pm: Path) -> dict | None:
-    """read() for a binary polyMesh (label size from the header's arch, faces as a compact list)."""
-    files = {k: _binary(pm / k) for k in ("points", "faces", "owner", "neighbour")}
-    if any(v is None for v in files.values()):
-        return None
-    head = files["faces"][0]
-    lab = "<i8" if re.search(rb"label\s*=\s*64", head) else "<i4"
-    _h, raw, at = files["points"]
-    pts, _ = _blist(raw, at, "<f8", 3)
-    _h, raw, at = files["faces"]
-    if b"faceCompactList" not in head:
-        return None
-    offs, end = _blist(raw, at, lab)
-    labels, _ = _blist(raw, end, lab)
-    files = {k: files[k] for k in ("owner", "neighbour")}
-    own = _blist(files["owner"][1], files["owner"][2], lab)[0]
-    nei = _trim(_blist(files["neighbour"][1], files["neighbour"][2], lab)[0])
-    size = np.diff(offs).astype(np.int32)
-    return {"points": pts, "verts": labels, "start": offs[:-1].astype(np.int64), "size": size, "owner": own,
-            "neighbour": nei, "n_cells": int(max(int(own.max()), int(nei.max()) if len(nei) else -1)) + 1}
-
-
-def _faces_of_tokens(tok: np.ndarray, n_faces: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(verts, first, size) of a faceList's tokens [k, v1..vk, k, ...]: each face's count is walked once."""
-    size = np.empty(n_faces, dtype=np.int32)
-    pos = 0
-    step = 1 << 16
-    for f0 in range(0, n_faces, step):
-        f1 = min(n_faces, f0 + step)
-        # a run of faces of one count (a hex mesh: all 4) is taken whole when the tokens say so
-        k = int(tok[pos])
-        span = tok[pos: pos + (f1 - f0) * (k + 1): k + 1]
-        if len(span) == f1 - f0 and bool(np.all(span == k)):
-            size[f0:f1] = k
-            pos += (f1 - f0) * (k + 1)
-            continue
-        for f in range(f0, f1):
-            k = int(tok[pos])
-            size[f] = k
-            pos += k + 1
-    heads = np.cumsum(size.astype(np.int64) + 1) - (size.astype(np.int64) + 1)
-    keep = np.ones(len(tok), dtype=bool)
-    keep[heads] = False
-    verts = tok[keep]
-    first = np.cumsum(size.astype(np.int64)) - size
-    return verts, first, size
+def _list_of(pm: Path, name: str) -> dict:
+    """One of a polyMesh's lists - "points", "faces" (its "verts", "start" and "size"), "owner" or "neighbour" - as
+    read() names it, from its own file, ascii or binary (label size from the header's arch, faces as a compact list).
+    ValueError when the file does not hold it."""
+    path = pm / name
+    if _is_binary(path):
+        raw = path.read_bytes()
+        head, at = raw[:4096], raw.find(b"}", raw.find(b"FoamFile")) + 1
+        lab = "<i8" if re.search(rb"label\s*=\s*64", head) else "<i4"
+        if name == "points":
+            return {name: _blist(raw, at, "<f8", 3)[0]}
+        if name != "faces":
+            got = _blist(raw, at, lab)[0]
+            return {name: _trim(got) if name == "neighbour" else got}
+        if b"faceCompactList" not in head:
+            raise ValueError("binary faces that are not a compact list")
+        offs, end = _blist(raw, at, lab)
+        return {"verts": _blist(raw, end, lab)[0], "start": offs[:-1].astype(np.int64),
+                "size": np.diff(offs).astype(np.int32)}
+    from meshpipeline.engines import foam_text as FT
+    if name == "faces":
+        faces = FT.faces(path)
+        if faces is None:
+            raise ValueError("no faces")
+        return dict(zip(("verts", "start", "size"), faces, strict=True))
+    v = FT.numbers(path, np.float64 if name == "points" else np.int32)
+    if v is None or (name == "points" and len(v) % 3):
+        raise ValueError(f"no {name}")
+    return {name: v.reshape(-1, 3) if name == "points" else _trim(v) if name == "neighbour" else v}
 
 
 def read(case, region: str | None = None) -> dict | None:
     """{"points", "verts" (every face's vertices end to end), "start" (each face's first), "size", "owner",
     "neighbour", "n_cells"} of the case's constant/polyMesh (a region's: constant/<region>/polyMesh), ascii or
     binary, or None when it cannot be read."""
-    pm = _pm(case, region)
+    return read_polymesh(_pm(case, region))
+
+
+def _read(pm: Path) -> dict | None:
     try:
-        if _is_binary(pm / "faces"):
-            return _read_binary(pm)
+        m: dict = {k: v for name in ("points", "owner", "neighbour", "faces") for k, v in _list_of(pm, name).items()}
     except (OSError, ValueError):
         return None
+    own, nei = m["owner"], m["neighbour"]
+    if not len(own) or len(m["size"]) != len(own):
+        return None
+    m["n_cells"] = int(max(int(own.max()), int(nei.max()) if len(nei) else -1)) + 1
+    return m
+
+
+# #
+# ONE READ OF A MESH (22 Dec). Checking, measuring and delivering one flow mesh read its polyMesh about ten times over
+# and worked out the same faces and cells as often. While read_once() is open, every reader in this process gets the one
+# read of it, and what was worked out from it (kept), for as long as its files are the ones read
+# #
+
+_FILES = ("points", "faces", "owner", "neighbour", "boundary")
+#: what read() gives
+_READ = ("points", "verts", "start", "size", "owner", "neighbour", "n_cells")
+_WORKED_OUT = "_kept"
+
+
+class _Once:
+    def __init__(self) -> None:
+        self.lock = threading.RLock()
+        self.opened = 0
+        self.stamps: tuple | None = None
+        self.mesh: dict | None = None
+
+
+_ONCE = _Once()
+
+
+@contextmanager
+def read_once() -> Iterator[None]:
+    """Until it is closed, a polyMesh is read once in this process, whoever asks: the last one read is held, with what
+    was worked out from it, within MEMORY_SHARE of the process's memory. Its arrays cannot be written to."""
+    with _ONCE.lock:
+        _ONCE.opened += 1
     try:
-        pts = _ascii_array(pm / "points", np.float64)
-        own = _ascii_array(pm / "owner", np.int32)
-        nei = _ascii_array(pm / "neighbour", np.int32)
-        tok = _ascii_array(pm / "faces", np.int32)
+        yield
+    finally:
+        with _ONCE.lock:
+            _ONCE.opened -= 1
+            if not _ONCE.opened:
+                _ONCE.stamps = _ONCE.mesh = None
+
+
+def holding() -> bool:
+    """Whether a read is held for the next reader (read_once is open)."""
+    return bool(_ONCE.opened)
+
+
+def hold(pm, m: dict) -> None:
+    """The mesh `m`, the one now in the polyMesh folder `pm`, given to the next reader while read_once() is open: a mesh
+    just written is not read back."""
+    with _ONCE.lock:
+        _ONCE.stamps = _ONCE.mesh = None
+        if not _ONCE.opened or _bytes_of({k: m[k] for k in _READ}) >= MEMORY_SHARE * _limit_bytes():
+            return
+        held = _sealed({k: m[k] for k in _READ})
+        held[_WORKED_OUT] = m.get(_WORKED_OUT, {})
+        _ONCE.stamps, _ONCE.mesh = _stamps(Path(pm)), held
+
+
+def let_go() -> None:
+    """What read_once() holds given back: before a mesher or an OpenFOAM tool, which needs the memory and changes the
+    mesh."""
+    with _ONCE.lock:
+        _ONCE.stamps = _ONCE.mesh = None
+
+
+def _stamps(pm: Path) -> tuple:
+    out: list = [str(pm.resolve())]
+    for name in _FILES:
+        try:
+            st = (pm / name).stat()
+            out.append((st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino))
+        except OSError:
+            out.append(None)
+    return tuple(out)
+
+
+def _bytes_of(v: Any) -> int:
+    if isinstance(v, np.ndarray):
+        return int(v.nbytes)
+    if isinstance(v, dict):
+        return sum(_bytes_of(x) for x in v.values())
+    return sum(_bytes_of(x) for x in v) if isinstance(v, tuple | list) else 0
+
+
+def _sealed(v: Any) -> Any:
+    """`v` with its arrays made read-only: what is held for every reader is changed by none."""
+    if isinstance(v, np.ndarray):
+        v.flags.writeable = False
+    elif isinstance(v, dict | tuple | list):
+        for x in v.values() if isinstance(v, dict) else v:
+            _sealed(x)
+    return v
+
+
+def read_polymesh(pm) -> dict | None:
+    """read() of a polyMesh folder itself."""
+    pm = Path(pm)
+    if not _ONCE.opened:
+        return _read(pm)
+    with _ONCE.lock:
+        now = _stamps(pm)
+        if _ONCE.mesh is not None and _ONCE.stamps == now:
+            return _ONCE.mesh
+        _ONCE.stamps = _ONCE.mesh = None                     # (let go before the next is read)
+        m = _read(pm)
+        if m is not None and _ONCE.opened and _bytes_of(m) < MEMORY_SHARE * _limit_bytes():
+            m = _sealed(m)
+            m[_WORKED_OUT] = {}
+            _ONCE.stamps, _ONCE.mesh = now, m
+        return m
+
+
+def lists_of(pm, *names: str) -> dict | None:
+    """Only these lists of a polyMesh folder ("points", "faces", "owner", "neighbour"), as read() names what is in them:
+    from the one read of the whole mesh while read_once() is open, else from their own files and no other. None when one
+    cannot be read."""
+    pm = Path(pm)
+    if _ONCE.opened and (m := read_polymesh(pm)) is not None:
+        return m
+    try:
+        return {k: v for name in names for k, v in _list_of(pm, name).items()}
     except (OSError, ValueError):
         return None
-    if pts is None or tok is None or own is None or nei is None or not len(own):
-        return None
-    pts = pts.reshape(-1, 3)
-    verts, first, size = _faces_of_tokens(tok, len(own))
-    del tok
-    nei = _trim(nei)
-    return {"points": pts, "verts": verts, "start": first, "size": size, "owner": own, "neighbour": nei,
-            "n_cells": int(max(int(own.max()), int(nei.max()) if len(nei) else -1)) + 1}
+
+
+def _held(m: dict) -> dict | None:
+    """What was worked out so far from the mesh read_once() holds. None for any other: a copy of it with other points
+    ({**m, "points": X}, a mend's) carries the same entry and is another mesh."""
+    return m.get(_WORKED_OUT) if m is _ONCE.mesh else None
+
+
+def kept(m: dict, name: str, make: Callable[[], T]) -> T:
+    """make(), worked out once for the mesh read_once() holds while there is room for it; for any other mesh, anew."""
+    held = _held(m)
+    if held is None:
+        return make()
+    if name not in held:
+        v = make()
+        if _bytes_of(m) + _bytes_of(v) >= MEMORY_SHARE * _limit_bytes():
+            return v
+        held[name] = _sealed(v)
+    return held[name]
+
+
+def cell_faces(m: dict) -> tuple[np.ndarray, np.ndarray]:
+    """(where each cell's faces start, the faces cell by cell): those it owns by their number, then those it is the
+    neighbour of - OpenFOAM's own order."""
+    return kept(m, "cell_faces", lambda: _cell_faces(m))
+
+
+def _cell_faces(m: dict) -> tuple[np.ndarray, np.ndarray]:
+    from scipy.sparse import csr_matrix
+    nf, cells = len(m["owner"]), np.concatenate([m["owner"], m["neighbour"]])
+    n = len(cells)
+    # one entry to a row, its cell the column: turned to columns, every cell lists its rows in their order
+    by = csr_matrix((np.ones(n, np.int8), cells, np.arange(n + 1)), shape=(n, m["n_cells"])).tocsc()
+    at = by.indices.astype(np.int32, copy=False)
+    return by.indptr.astype(np.int64), np.where(at < nf, at, at - nf)
 
 
 # #
@@ -353,14 +459,14 @@ def _faces(m: dict) -> tuple[np.ndarray, np.ndarray]:
 # #
 
 def measure(case) -> dict | None:
-    """Every cell's figures ({name: array over cells}, plus "n_cells"), or None when the mesh cannot be read, is
-    past MAX_CELLS or past the memory this process may give it (RUN-17: the worst figures are then the measure). A
+    """Every cell's figures ({name: array over cells}, plus "n_cells"), or None when the mesh cannot be read or is
+    past the memory this process may give it (RUN-17: the worst figures are then the measure). A
     multi-region case with no single polyMesh is measured region by region (constant/<region>/polyMesh) and the
     cells put together."""
     if not (Path(case) / "constant" / "polyMesh" / "owner").exists():
         regions = sorted(p.parent.parent.name for p in (Path(case) / "constant").glob("*/polyMesh/owner"))
         parts = [f for f in (_one(case, r) for r in regions) if f]
-        if not parts or len(parts) < len(regions) or sum(f["n_cells"] for f in parts) > MAX_CELLS:
+        if not parts or len(parts) < len(regions):
             return None
         return {"n_cells": sum(f["n_cells"] for f in parts),
                 **{k: np.concatenate([f[k] for f in parts]) for k in parts[0] if k != "n_cells"}}
@@ -368,9 +474,6 @@ def measure(case) -> dict | None:
 
 
 def _one(case, region: str | None) -> dict | None:
-    c = counts(case, region)
-    if c is not None and not c.get("estimated") and c["cells"] > MAX_CELLS:
-        return None
     ok, why = fits(case, region)
     if not ok:
         logger.warning("cell measures: %s", why)
@@ -380,41 +483,73 @@ def _one(case, region: str | None) -> dict | None:
     except Exception:  # noqa: BLE001 - a mesh that cannot be read is unmeasured, never a failed run
         logger.warning("cell measures: the polyMesh could not be read", exc_info=True)
         return None
-    if m is None or m["n_cells"] > MAX_CELLS:
-        return None
-    try:
-        return _measure(m)
-    except (MemoryError, ValueError, IndexError):
-        logger.warning("cell measures: not measured", exc_info=True)
-        return None
+    return measure_read(m)
 
 
-def _acc(out: np.ndarray, idx: np.ndarray, vals: np.ndarray) -> None:
-    """out[idx] += vals over the block's own range of cells (a block of faces touches a narrow band of them: owners
-    are sorted)."""
-    if not len(idx):
-        return
-    lo, hi = int(idx.min()), int(idx.max())
-    out[lo:hi + 1] += np.bincount(idx - lo, vals, hi - lo + 1)
+class _Side:
+    """The cells one side of a block's faces adds to. A block's sums are made on the core that has the block; only
+    putting them into the whole mesh's arrays waits its turn, so the figures are those of one block after another."""
+
+    def __init__(self, idx: np.ndarray) -> None:
+        self.order = np.argsort(idx, kind="stable")
+        s = idx[self.order]
+        new = np.ones(len(s), bool)
+        new[1:] = s[1:] != s[:-1]
+        self.first = np.flatnonzero(new)
+        self.cells = s[self.first]
+        self.place = np.empty(len(s), np.intp)
+        self.place[self.order] = np.cumsum(new) - 1
+
+    def sums(self, v: np.ndarray) -> np.ndarray:
+        """Each cell's sum of its faces' `v` (n,) or (n, k)."""
+        if v.ndim == 1:
+            return np.bincount(self.place, v, len(self.cells))
+        return np.stack([np.bincount(self.place, v[:, k], len(self.cells)) for k in range(v.shape[1])], axis=1)
+
+    def worst(self, v: np.ndarray, of: np.ufunc) -> np.ndarray:
+        """Each cell's largest (np.maximum) or smallest (np.minimum) of its faces' `v`."""
+        return of.reduceat(v[self.order], self.first) if len(self.first) else v[:0]
+
+
+def _geometry(m: dict) -> tuple[np.ndarray, np.ndarray] | None:
+    """_faces of a mesh read_once() holds, held with it where there is room for them; None for any other mesh."""
+    held = _held(m)
+    if held is None or ("faces" not in held
+                        and _bytes_of(m) + 6 * 8 * len(m["size"]) >= MEMORY_SHARE * _limit_bytes()):
+        return None
+    return kept(m, "faces", lambda: _faces(m))
 
 
 def volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
     """(every cell's volume, every cell's centre) of a mesh as read() reads it, a block of faces at a time - passes 1
     and 2 of measure(), shared with the measures that need only the volumes (engines/size_smoothness)."""
+    return kept(m, "volumes_and_centres", lambda: _volumes_and_centres(m))
+
+
+def _volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
     nc, own, nei = m["n_cells"], m["owner"], m["neighbour"]
     P, V, first, size = m["points"], m["verts"], m["start"], m["size"]
     ni = len(nei)
-    acc = _acc
+    known = _geometry(m)
+
+    def faces_of(f0: int, f1: int) -> tuple[np.ndarray, np.ndarray]:
+        return (known[0][f0:f1], known[1][f0:f1]) if known is not None else _face_block(P, V, first, size, f0, f1)[:2]
 
     # pass 1 - cells' estimated centres (the mean of their face centres)
     nfc = (np.bincount(own, minlength=nc) + np.bincount(nei, minlength=nc)).astype(np.float64)
     cEst = np.zeros((nc, 3))
-    for f0, f1, Cf in _each_block(lambda f0, f1: (f0, f1, _face_block(P, V, first, size, f0, f1)[0]), m):
-        o, i1 = own[f0:f1], min(f1, ni)
-        for k in range(3):
-            acc(cEst[:, k], o, Cf[:, k])
-            if i1 > f0:
-                acc(cEst[:, k], nei[f0:i1], Cf[:i1 - f0, k])
+
+    def centres(f0: int, f1: int) -> list[tuple[np.ndarray, np.ndarray]]:
+        Cf, i1 = faces_of(f0, f1)[0], min(f1, ni)
+        o = _Side(own[f0:f1])
+        out = [(o.cells, o.sums(Cf))]
+        if i1 > f0:
+            n_ = _Side(nei[f0:i1])
+            out.append((n_.cells, n_.sums(Cf[:i1 - f0])))
+        return out
+    for sides in _each_block(centres, m):
+        for cells, s in sides:
+            cEst[cells] += s
     cEst /= np.maximum(nfc, 1.0)[:, None]
     del nfc
 
@@ -423,20 +558,22 @@ def volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
     cc = np.zeros((nc, 3))
 
     def pyramids(f0: int, f1: int) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
-        Cf, Sf, _p, _f = _face_block(P, V, first, size, f0, f1)
+        Cf, Sf = faces_of(f0, f1)
         o, i1 = own[f0:f1], min(f1, ni)
+        side = _Side(o)
         pv_o = np.einsum("ij,ij->i", Sf, Cf - cEst[o]) / 3.0
-        out = [(o, pv_o, pv_o[:, None] * (0.75 * Cf + 0.25 * cEst[o]))]
+        out = [(side.cells, side.sums(pv_o), side.sums(pv_o[:, None] * (0.75 * Cf + 0.25 * cEst[o])))]
         if i1 > f0:
             n_ = nei[f0:i1]
+            side = _Side(n_)
             pv_n = np.einsum("ij,ij->i", Sf[:i1 - f0], cEst[n_] - Cf[:i1 - f0]) / 3.0
-            out.append((n_, pv_n, pv_n[:, None] * (0.75 * Cf[:i1 - f0] + 0.25 * cEst[n_])))
+            out.append((side.cells, side.sums(pv_n),
+                        side.sums(pv_n[:, None] * (0.75 * Cf[:i1 - f0] + 0.25 * cEst[n_]))))
         return out
     for sides in _each_block(pyramids, m):
         for cells, pv, pvc in sides:
-            acc(vol, cells, pv)
-            for k in range(3):
-                acc(cc[:, k], cells, pvc[:, k])
+            vol[cells] += pv
+            cc[cells] += pvc
     with np.errstate(divide="ignore", invalid="ignore"):
         cc = np.where(np.abs(vol)[:, None] > 0, cc / vol[:, None], cEst)
     return vol, cc
@@ -450,6 +587,10 @@ def volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
 
 def kind_of_cells(m: dict) -> np.ndarray:
     """Each cell's kind (an index into cell_census.KINDS) of a mesh as read() reads it, by its faces' count and sizes."""
+    return kept(m, "kinds", lambda: _kind_of_cells(m))
+
+
+def _kind_of_cells(m: dict) -> np.ndarray:
     nc, own, nei, size = m["n_cells"], m["owner"], m["neighbour"], m["size"].astype(np.int64)
     ni = len(nei)
     nfc = np.bincount(own, minlength=nc) + np.bincount(nei, minlength=nc)
@@ -466,17 +607,14 @@ def kind_of_cells(m: dict) -> np.ndarray:
 
 def kind_volume_shares(case) -> dict:
     """LAD-cfd-tmp11: {kind: % of the mesh's volume} (cell_census.KINDS) of the case's polyMesh, {} when it cannot be
-    read or is past MAX_CELLS."""
+    read or is past the memory this process may give it."""
     from meshpipeline.engines.cell_census import KINDS
-    c = counts(case)
-    if c is not None and not c.get("estimated") and c["cells"] > MAX_CELLS:
-        return {}
     ok, _why = fits(case)
     if not ok:
         return {}
     try:
         m = read(case)
-        if m is None or m["n_cells"] > MAX_CELLS:
+        if m is None:
             return {}
         vol, _cc = volumes_and_centres(m)
         kind = kind_of_cells(m)
@@ -491,14 +629,51 @@ def kind_volume_shares(case) -> dict:
     return {k: round(100.0 * float(by[i]) / tot, 1) for i, k in enumerate(KINDS) if by[i] > 0}
 
 
-def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None) -> dict:
-    """measure()'s figures of a mesh as read() reads it. `volumes`: its volumes_and_centres where they are known."""
+def _skewness(Cf, Sf, magS, Cpf, d, pts, fid, fb) -> np.ndarray:
+    """checkMesh's skewness of a block of faces (faceSkewness, boundaryFaceSkewness): `Cpf` from the owner's centre to the
+    face's, `d` between the two cells' centres of the block's inner faces (they come first), `fb` where each face's
+    points start in `pts`."""
+    k_in = len(d)
+    dd = np.empty_like(Cf)
+    dd[:k_in] = d
+    nb = Sf[k_in:] / np.maximum(magS[k_in:], 1e-300)[:, None]
+    dd[k_in:] = nb * np.einsum("ij,ij->i", nb, Cpf[k_in:])[:, None]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sv = Cpf - (np.einsum("ij,ij->i", Sf, Cpf) / (np.einsum("ij,ij->i", Sf, dd) + 1e-300))[:, None] * dd
+    msv = np.linalg.norm(sv, axis=1)
+    svHat = sv / (msv + 1e-300)[:, None]
+    reach = np.abs(np.einsum("ij,ij->i", svHat[fid], pts - Cf[fid]))
+    # (the least reach counted: a share of the centres' distance, OpenFOAM's 0.2 inside and 0.4 on a boundary face)
+    least = np.where(np.arange(len(dd)) < k_in, 0.2, 0.4)
+    return msv / (np.maximum(least * np.linalg.norm(dd, axis=1), np.maximum.reduceat(reach, fb)) + 1e-300)
+
+
+def face_skewness(m: dict, cc: np.ndarray) -> np.ndarray:
+    """checkMesh's skewness of every face of `m`, whose cells' centres are `cc`."""
+    own, nei, first = m["owner"], m["neighbour"], m["start"]
+    out = np.empty(len(own))
+
+    def of(f0: int, f1: int) -> None:
+        Cf, Sf, pts, fid = _face_block(m["points"], m["verts"], first, m["size"], f0, f1)
+        o, n = own[f0:f1], nei[f0:f1]
+        out[f0:f1] = _skewness(Cf, Sf, np.linalg.norm(Sf, axis=1), Cf - cc[o], cc[n] - cc[o[:len(n)]], pts, fid,
+                               (first[f0:f1] - int(first[f0])).astype(np.int64))
+    for _ in _each_block(of, m):
+        pass
+    return out
+
+
+def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None, *, only: tuple[str, ...] = ()) -> dict:
+    """measure()'s figures of a mesh as read() reads it. `volumes`: its volumes_and_centres where they are known; `only`:
+    the figures wanted, of the two read from one face at a time (non_orthogonality, skewness)."""
     nc, own, nei = m["n_cells"], m["owner"], m["neighbour"]
     P, V, first, size = m["points"], m["verts"], m["start"], m["size"]
     ni = len(nei)
-    acc = _acc
+    known = _geometry(m)
     vol, cc = volumes if volumes is not None else volumes_and_centres(m)
 
+    if set(only) - {"non_orthogonality", "skewness"}:
+        raise ValueError(f"not figures of a face: {only}")
     # pass 3 - the figures, face by face, kept as each cell's worst
     non_ortho = np.full(nc, -np.inf)
     skew = np.full(nc, -np.inf)
@@ -509,7 +684,12 @@ def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None) -> d
     pairs = ((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2))
 
     def figures(f0: int, f1: int) -> tuple:
-        Cf, Sf, pts, fid = _face_block(P, V, first, size, f0, f1)
+        if known is not None:
+            Cf, Sf = known[0][f0:f1], known[1][f0:f1]
+            pts = P[V[int(first[f0]): int(first[f1 - 1]) + int(size[f1 - 1])]]
+            fid = np.repeat(np.arange(f1 - f0), size[f0:f1])
+        else:
+            Cf, Sf, pts, fid = _face_block(P, V, first, size, f0, f1)
         o, i1 = own[f0:f1], min(f1, ni)
         k_in = i1 - f0 if i1 > f0 else 0
         n_ = nei[f0:i1] if k_in else nei[:0]
@@ -520,20 +700,16 @@ def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None) -> d
             cos = np.einsum("ij,ij->i", Sf[:k_in], d) / (magS[:k_in] * np.linalg.norm(d, axis=1))
         q_d = np.nan_to_num(cos, nan=1.0)
         ortho = np.degrees(np.arccos(np.clip(q_d, -1.0, 1.0)))
-        # skewness, every face (faceSkewness / boundaryFaceSkewness)
         Cpf = Cf - cc[o]
-        dd = np.empty_like(Cf)
-        dd[:k_in] = d
-        nb = Sf[k_in:] / np.maximum(magS[k_in:], 1e-300)[:, None]
-        dd[k_in:] = nb * np.einsum("ij,ij->i", nb, Cpf[k_in:])[:, None]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            sv = Cpf - (np.einsum("ij,ij->i", Sf, Cpf) / (np.einsum("ij,ij->i", Sf, dd) + 1e-300))[:, None] * dd
-        msv = np.linalg.norm(sv, axis=1)
-        svHat = sv / (msv + 1e-300)[:, None]
-        reach = np.abs(np.einsum("ij,ij->i", svHat[fid], pts - Cf[fid]))
-        fb = (first[f0:f1] - int(first[f0])).astype(np.int64)
-        fd = np.maximum(0.2 * np.linalg.norm(dd, axis=1), np.maximum.reduceat(reach, fb)) + 1e-300
-        sk = msv / fd
+        sk = _skewness(Cf, Sf, magS, Cpf, d, pts, fid, (first[f0:f1] - int(first[f0])).astype(np.int64))
+        inner = []
+        for idx in (o[:k_in], n_):
+            if len(idx):
+                s = _Side(idx)
+                inner.append((s.cells, s.worst(ortho, np.maximum)))
+        if only:
+            return [(s.cells, s.worst(v, np.maximum)) for s, v in
+                    ((_Side(idx), sk[:len(idx)]) for idx in (o, n_) if len(idx))], inner
         # aspect ratio and determinant sums (cellClosedness, cellDeterminant)
         absS = np.abs(Sf)
         w = 1.0 / np.maximum(magS, 1e-300)
@@ -543,50 +719,58 @@ def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None) -> d
             q_own = np.einsum("ij,ij->i", Sf, Cpf) / (magS * np.linalg.norm(Cpf, axis=1))
             fn = Cf[:k_in] - cc[n_]
             q_nei = np.einsum("ij,ij->i", -Sf[:k_in], fn) / (magS[:k_in] * np.linalg.norm(fn, axis=1))
-        return (o, n_, k_in, ortho, sk, absS, v6, magS,
-                np.minimum(np.nan_to_num(q_own, nan=1.0), np.r_[q_d, np.ones(len(o) - k_in)]),
-                np.minimum(np.nan_to_num(q_nei, nan=1.0), q_d))
-    for o, n_, k_in, ortho, sk, absS, v6, magS, q_o, q_n in _each_block(figures, m):
-        for cells, top in ((o, slice(None)), (n_, slice(k_in))):
-            np.maximum.at(skew, cells, sk[top])
-            for k in range(3):
-                acc(smc[:, k], cells, absS[top, k])
-            for j in range(len(pairs)):
-                acc(T6[:, j], cells, v6[top, j])
-            acc(sumA, cells, magS[top])
-        np.maximum.at(non_ortho, o[:k_in], ortho)
-        np.maximum.at(non_ortho, n_, ortho)
-        np.minimum.at(oq, o, q_o)
-        np.minimum.at(oq, n_, q_n)
+        q_o = np.minimum(np.nan_to_num(q_own, nan=1.0), np.r_[q_d, np.ones(len(o) - k_in)])
+        q_n = np.minimum(np.nan_to_num(q_nei, nan=1.0), q_d)
+        out = []
+        for idx, top, q in ((o, slice(None), q_o), (n_, slice(k_in), q_n)):
+            if len(idx):
+                s = _Side(idx)
+                out.append((s.cells, s.worst(sk[top], np.maximum), s.worst(q, np.minimum), s.sums(absS[top]),
+                            s.sums(v6[top]), s.sums(magS[top])))
+        return out, inner
+    for sides, inner in _each_block(figures, m):
+        for cells, sk, *sums in sides:
+            skew[cells] = np.maximum(skew[cells], sk)
+            if not sums:
+                continue
+            q, absS, v6, magS = sums
+            oq[cells] = np.minimum(oq[cells], q)
+            smc[cells] += absS
+            T6[cells] += v6
+            sumA[cells] += magS
+        for cells, ortho in inner:
+            non_ortho[cells] = np.maximum(non_ortho[cells], ortho)
     non_ortho[~np.isfinite(non_ortho)] = 0.0
+    if only:
+        return {"n_cells": nc, **{k: v for k, v in (("non_orthogonality", non_ortho), ("skewness", skew)) if k in only}}
     oq[~np.isfinite(oq)] = 1.0
     with np.errstate(divide="ignore", invalid="ignore"):
         ar = np.maximum(smc.max(1) / np.maximum(smc.min(1), 1e-300),
                         (smc.sum(1) / 6.0) / np.power(np.maximum(np.abs(vol), 1e-300), 2.0 / 3.0))
     del smc
-    T = np.empty((nc, 3, 3))
+    TT = np.empty((nc, 3, 3))
     for j, (a, b) in enumerate(pairs):
-        T[:, a, b] = T[:, b, a] = T6[:, j]
+        TT[:, a, b] = TT[:, b, a] = T6[:, j]
     del T6
     with np.errstate(divide="ignore", invalid="ignore"):
-        det = np.abs(np.linalg.det(T)) / (8.0 * np.power(np.maximum(sumA / 6.0, 1e-300), 3))
-    del T
+        det = np.abs(np.linalg.det(TT)) / (8.0 * np.power(np.maximum(sumA / 6.0, 1e-300), 3))
+    del TT
     return {"n_cells": nc, "non_orthogonality": non_ortho, "skewness": skew, "aspect_ratio": ar,
             "determinant": np.nan_to_num(det, nan=0.0), "min_volume": vol, "orthogonal_quality": oq,
-            "cell_size_m": np.cbrt(np.abs(vol))}
+            "cell_size_m": of_cells(m, vol, kind_of_cells(m))}
 
 
-def measure_read(m: dict) -> dict | None:
-    """measure() on a mesh already read (read()'s dict), for a caller that also needs the mesh itself; None past
-    MAX_CELLS or when it cannot be measured."""
-    if m is None or m["n_cells"] > MAX_CELLS:
+def measure_read(m: dict | None) -> dict | None:
+    """measure() on a mesh already read (read()'s dict), for a caller that also needs the mesh itself; None when it
+    cannot be measured."""
+    if m is None:
         return None
     try:
-        return _measure(m)
+        return dict(kept(m, "figures", lambda: _measure(m)))
     except (MemoryError, ValueError, IndexError):
         logger.warning("cell measures: not measured", exc_info=True)
         return None
 
 
-__all__ = ["FACE_BLOCK", "MAX_CELLS", "MEMORY_SHARE", "RULE_MEMORY", "counts", "fits", "measure", "measure_read", "read",
-           "volumes_and_centres", "working_set"]
+__all__ = ["FACE_BLOCK", "MEMORY_SHARE", "RULE_MEMORY", "cell_faces", "counts", "counts_of", "fits", "holding", "kept", "let_go", "measure",
+           "measure_read", "read", "read_once", "read_polymesh", "volumes_and_centres", "working_set"]

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import math
-import re
 from pathlib import Path
 
 #: The FoamFile header every case dictionary opens with.
@@ -58,52 +57,6 @@ relaxationFactors { equations { U 0.9; ".*" 0.7; } }
 """)
 
 
-_ADDED = re.compile(r"Added (\d+) out of (\d+) cells \(([\d.]+)%\)")
-#: snappy's per-iteration "Extruding N out of M faces (X%)": the last one is the stack the mesh kept
-_EXTRUDED = re.compile(r"Extruding (\d+) out of (\d+) faces \(([\d.]+)%\)")
-# final layer summary row (OpenFOAM v2412):
-#   <patch>  <faces>  <layers target>  <layers mesh>  <thickness[m]>  <thickness[%]>
-# the "layers mesh" column is an AVERAGE (e.g. 2.36), so it is a float, not an int.
-_LAYER_ROW = re.compile(
-    r"^\s*([A-Za-z_][\w]*)\s+(\d+)\s+(\d+)\s+([\d.]+)\s+([\d.eE+-]+)\s+([\d.]+)\s*$")
-
-
-def parse_layer_coverage(snappy_log: str) -> dict:
-    out: dict = {"overall_pct": None, "per_patch": {}}
-    if not snappy_log:
-        return out
-    # headline: the last 'Added N out of M cells (X%)' (after final relaxation)
-    added = _ADDED.findall(snappy_log)
-    if added:
-        n, m, pct = added[-1]
-        out["overall_pct"] = float(pct)
-        out["cells_with_layers"] = int(n)
-        out["cells_targeted"] = int(m)
-    # THE STACK CUT SHORT IS NOT A LAYER ON THE WALL (rulebook 75): the faces that kept any extrusion, beside the
-    # cells - a rotor extruded on 88% of its wall faces kept 5.4 of 19 layers, 28% of the layer cells
-    ext = _EXTRUDED.findall(snappy_log)
-    if ext:
-        n, m, pct = ext[-1]
-        out["faces_extruded"], out["faces_total"], out["faces_extruded_pct"] = int(n), int(m), float(pct)
-    # per-patch summary table: between the 'faces ... layers ... thickness' header and the
-    # 'Layer mesh' line. Sub-header / divider lines simply don't match the numeric row.
-    in_table = False
-    for ln in snappy_log.splitlines():
-        if "faces" in ln and "layers" in ln and "thickness" in ln:
-            in_table = True
-            continue
-        if in_table:
-            if "Layer mesh" in ln or "Cells per refinement" in ln:
-                break
-            mrow = _LAYER_ROW.match(ln)
-            if mrow:
-                name, faces, tgt, got, thick_m, cov = mrow.groups()
-                out["per_patch"][name] = {
-                    "faces": int(faces), "layers_target": int(tgt), "layers": round(float(got), 2),
-                    "thickness_m": float(thick_m), "coverage_pct": float(cov)}
-    return out
-
-
 #: The finest octree level either snappy engine refines to (snappy's own internal cases cap every
 #: level at 10): a point kept off every face of a level-10 cell is off every coarser one too.
 SEED_OFF_GRID_LEVEL = 10
@@ -129,5 +82,4 @@ def off_grid_point(point, lo, hi, div, levels: int = SEED_OFF_GRID_LEVEL) -> tup
     return tuple(out)
 
 
-__all__ = ["SEED_OFF_GRID_LEVEL", "_write_case_skeleton", "off_grid_point",
-           "parse_layer_coverage"]
+__all__ = ["SEED_OFF_GRID_LEVEL", "_write_case_skeleton", "off_grid_point"]

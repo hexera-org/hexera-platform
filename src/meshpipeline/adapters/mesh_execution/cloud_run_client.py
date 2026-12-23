@@ -19,7 +19,6 @@ from meshpipeline.adapters.mesh_execution.exchange_coordinates import (
     coordinates_for,
 )
 from meshpipeline.contracts.mesh_execution import (
-    CANCELLED_BY_OWNER,
     EXCHANGE_GZIP_LEVEL,
     MESH_CONTRACT_ENV,
     MESH_EXCHANGE_VERSION,
@@ -31,7 +30,9 @@ from meshpipeline.contracts.mesh_execution import (
     RUN_UNCOLLECTED_TAG,
     SubmissionIndeterminate,
     abandonment_reason,
+    ends_the_remote_run,
     vm_holder,
+    waited_build,
 )
 from meshpipeline.settings.env import ConfigurationError
 
@@ -66,6 +67,46 @@ class CloudRunMeshExecutor:
             return
         from meshpipeline.adapters.mesh_execution.gce_vm import release_job_vms
         release_job_vms(job_id)
+
+    def warm_session(self, session_id: str) -> str:
+        """A machine made ready for this conversation's flow mesh, or kept ready (RUN-20, gce_vm.warm_session_vm)."""
+        if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
+            return "none"
+        from meshpipeline.adapters.mesh_execution.gce_vm import warm_session_vm
+        from meshpipeline.contracts.mesh_machine import READY_MACHINES
+        return warm_session_vm(session_id, READY_MACHINES)
+
+    def adopt_session(self, job_id: str, session_id: str) -> str:
+        """The job takes over the machine made ready for its conversation (RUN-20, gce_vm.adopt_session_vm)."""
+        if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
+            return ""
+        from meshpipeline.adapters.mesh_execution.gce_vm import adopt_session_vm
+        return adopt_session_vm(job_id, session_id)
+
+    def machine_up_now(self, job_id: str) -> str:
+        """The machine the job holds, when a run would start on it now (gce_vm.up_now)."""
+        if not provcfg.GCP_MESH_BUCKET:
+            return ""
+        from meshpipeline.adapters.mesh_execution.gce_vm import up_now
+        return up_now(job_id)
+
+    def ready_machine(self, job_id: str) -> str:
+        if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
+            return ""
+        from meshpipeline.adapters.mesh_execution.gce_vm import ready_machine
+        return ready_machine(job_id)
+
+    def has_machines(self) -> bool:
+        return bool(provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET)
+
+    def run_aside(self, workspace, *, engine: str, timeout: int, session_id: str = "", only_there: bool = False) -> dict:
+        """A run of no job (contracts/mesh_execution.run_aside), under a key of its own."""
+        import secrets
+
+        from meshpipeline.adapters.mesh_execution.gce_vm import END_STOPPED
+        got = _exchange(workspace, engine=engine, timeout=timeout, operation_key=secrets.token_hex(32), submit=True,
+                        lender=session_id, only_lent=only_there)
+        return {**got, "given_way": (got.get("vm_ended") or {}).get("why") == END_STOPPED}
 
     def collect(self, workspace, *, engine: str, timeout: int, operation_key: str) -> dict:
         # A PREVIOUS worker's submission was durably accepted. Its exchange objects live under
@@ -174,6 +215,11 @@ def _relay_progress(bucket, progress_key: str, seen: dict) -> bool:
         if working is not None:
             seen["alive_at"] = working
         seen["stage"] = str(doc.get("key") or "")
+        child = doc.pop("build", None)
+        if isinstance(child, dict) and waited_build() is not None:
+            waited_build().heard(child)         # RUN-20: the engineer's build, its log as the machine writes it
+            if not doc.get("key"):
+                return alive
         from meshpipeline.contracts.mesh_progress import report
         steps = doc.pop("steps", None)
         if isinstance(steps, list):
@@ -201,6 +247,10 @@ def _relay_progress(bucket, progress_key: str, seen: dict) -> bool:
 #: never heard from (booting, or a runner that writes no beacon) is waited for to the deadline, as before.
 WAIT_STALL_S = 900 + 300
 
+#: How often the waiting worker looks for the result and the beacon: every run waits up to this long for nothing, so it
+#: is short (two small reads a look).
+POLL_S = 2.0
+
 #: How often a quiet remote stage is re-said as "Still ... · N min" on the run's live line.
 BEAT_S = 120
 
@@ -216,7 +266,7 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
     seen: dict = {}
     heard_at: float | None = None
     beat_at = start
-    from meshpipeline.contracts import mesh_progress
+    from meshpipeline.contracts import mesh_progress, progress_clock
     if progress_key:
         # until the remote's beacon speaks (a VM boots and pulls its image first), the user is told
         # what is happening now, not left on the last stage the worker reached
@@ -230,6 +280,9 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
                 _relay_progress(bucket, progress_key, seen)
                 mesh_progress.settle()
             return json.loads(blob.download_as_bytes())
+        if heard_at is None and time.time() - start < (NEVER_HEARD_VM_S if start_s is None else start_s):
+            # a machine still starting is the job going on, for as long as one is waited for at all
+            progress_clock.touch()
         if progress_key and _relay_progress(bucket, progress_key, seen):
             heard_at = time.time()
             if heard is not None:
@@ -256,7 +309,12 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
             return None
         if silent and now - start >= deadline_s:
             return None
-        time.sleep(10)
+        build = waited_build()
+        if build is not None and progress_key and build.stopping() and not seen.get("stop_said"):
+            from meshpipeline.artifact_keys import stop_key_beside
+            bucket.blob(stop_key_beside(progress_key)).upload_from_string("stop")
+            seen["stop_said"] = True
+        time.sleep(POLL_S)
 
 
 def remote_state(operation_key: str, *, bucket=None, now: float | None = None) -> str | None:
@@ -286,8 +344,8 @@ def remote_left_running(reason: str, heard: dict | None, bucket, out_key: str) -
     """Whether a remote run whose wait was given up is left to finish (RUN-4), and why: when it is
     already sending its result back, when its result is written, and whenever its job was not
     cancelled by its owner (taken over, its lease lapsed, the worker going away) - its result then
-    lands in the exchange for the job's next owner. Only an owner's cancel stops it."""
-    from meshpipeline.contracts.mesh_execution import CANCELLED_BY_OWNER
+    lands in the exchange for the job's next owner. Only an owner's cancel stops it, or the user
+    taking a mesh that is ready while this one was built (ends_the_remote_run)."""
     if (heard or {}).get("stage") == "returning":
         return True, "it is sending its result back"
     try:
@@ -295,7 +353,7 @@ def remote_left_running(reason: str, heard: dict | None, bucket, out_key: str) -
             return True, "its result is already written"
     except Exception:  # noqa: BLE001 - unknown: decided by the reason alone
         pass
-    if CANCELLED_BY_OWNER in str(reason):
+    if ends_the_remote_run(reason):
         return False, ""
     return True, "its job was handed on, not cancelled - whoever owns it next collects this run"
 
@@ -685,12 +743,25 @@ def _still_updating(engine: str, result: dict) -> dict:
 
 
 def _stop(operation, *, engine: str, why: str) -> None:
-    """Stop a run nobody will collect: cancel the Cloud Run execution, or delete the VM."""
-    from meshpipeline.adapters.mesh_execution.gce_vm import VmReference, delete_vm
-    if isinstance(operation, VmReference):
+    """Stop a run nobody will collect: cancel the Cloud Run execution, or delete the VM (one lent to the run is not its
+    to delete: a job may have it by now)."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import VmReference, delete_vm, stop_run
+    if isinstance(operation, VmReference) and operation.lent:
+        stop_run(operation)
+    elif isinstance(operation, VmReference):
         delete_vm(operation, why=why)
     elif operation is not None:
         cancel_execution(operation, engine=engine, why=why)
+
+
+def _run_stopped(operation, *, engine: str, why: str) -> bool:
+    """RUN-20: only the run is stopped where it was on its conversation's VM, which stays for the next Proceed."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import VmReference, stop_run
+    if not isinstance(operation, VmReference) or not stop_run(operation):
+        return False
+    logger.warning("the %s run on %s was stopped and the machine kept (%s)", engine,
+                   operation.instance_name.rsplit("/", 1)[-1], why)
+    return True
 
 
 def _start(on_vm: bool, bucket_name: str, in_key: str, out_key: str, *, engine: str, timeout: int,
@@ -704,6 +775,23 @@ def _start(on_vm: bool, bucket_name: str, in_key: str, out_key: str, *, engine: 
             holder=vm_holder())
     return _trigger_job(input_uri=f"gs://{bucket_name}/{in_key}",
                         output_uri=f"gs://{bucket_name}/{out_key}", engine=engine, timeout=timeout)
+
+
+def _lent(session_id: str, bucket_name: str, in_key: str, out_key: str, *, engine: str, timeout: int,
+          machine: dict | None):
+    """(the run on its conversation's own VM, the decision it then runs by), or None: it goes where it was to go."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import lend_session_vm
+    from meshpipeline.contracts import mesh_machine
+    try:
+        got = lend_session_vm(session_id, input_uri=f"gs://{bucket_name}/{in_key}",
+                              output_uri=f"gs://{bucket_name}/{out_key}", engine=engine, timeout=timeout,
+                              gib=float((machine or {}).get("process_gib") or 0.0))
+    except SubmissionIndeterminate:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a VM that is up is never needed
+        logger.warning("%s: its conversation's VM was not to be had (%s)", engine, type(exc).__name__)
+        return None
+    return (got[0], mesh_machine.held(got[1])) if got is not None else None
 
 
 def _start_or_fall_back(on_vm: bool, bucket_name: str, in_key: str, out_key: str, *, engine: str, timeout: int,
@@ -749,7 +837,8 @@ def collect_mesh_remote(workspace, *, engine: str, timeout: int, operation_key: 
 
 
 def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
-              submit: bool) -> dict:
+              submit: bool, lender: str = "", only_lent: bool = False) -> dict:
+    """`lender`: the conversation whose own VM the run is offered first, or only (a run of no job: run_aside)."""
     require_cloudrun_config()
     # DETERMINISTIC coordinates, derived from the operation identity. A replacement worker
     # re-derives exactly these, which is what lets it read an earlier submission's result
@@ -802,12 +891,21 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             reason = abandonment_reason()
             if reason:
                 raise _Abandoned(reason)
-            operation, fell, timeout = _start_or_fall_back(on_vm, bucket_name, in_key, out_key, engine=engine,
-                                                           timeout=timeout, operation_key=operation_key,
-                                                           machine=machine)
+            lent = _lent(lender, bucket_name, in_key, out_key, engine=engine, timeout=timeout,
+                         machine=machine) if lender else None
+            fell: dict | None = None
+            if lent is not None:
+                operation, fell = lent
+            elif only_lent:
+                in_blob.delete()
+                return _fail(engine, "its conversation has no machine up")
+            else:
+                operation, fell, timeout = _start_or_fall_back(on_vm, bucket_name, in_key, out_key, engine=engine,
+                                                               timeout=timeout, operation_key=operation_key,
+                                                               machine=machine)
             if fell is not None:
-                # RUN-10: on a rung below after all (the next fast VM, or the Cloud Run job) - waited for, stopped
-                # and told as a run there
+                # RUN-10: on a rung below after all (the next fast VM, or the Cloud Run job), or on the VM lent to it -
+                # waited for, stopped and told as a run there
                 on_vm, machine, ran_on = fell.get("where") == "gce", fell, fell
                 wait_s = timeout + 600 + (VM_START_S if on_vm else 0)
             # a run handed to its machine is the job moving on (contracts/progress_clock); from here
@@ -957,7 +1055,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             # or will - or that is already sending its result back, finishes: its result lands in the
             # exchange, where the job's owner collects it (application/native_submission adopts it).
             logger.warning("the remote mesh for %s is left to finish: %s", engine, why_kept)
-        else:
+        elif not _run_stopped(operation, engine=engine, why=str(stop)):
             _stop(operation, engine=engine, why=str(stop))
         return {"rc": RC_INFRASTRUCTURE, "timed_out": False,
                 "log_tail": f"{ABANDONED_MARKER} {engine}: {stop}"}
@@ -980,7 +1078,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             # (release_job); one whose hold goes stale (gce_vm.HOLD_STALE_S) ends itself, and the sweep deletes it.
             logger.info("mesh VM for %s kept for its job's next run (%s)", engine,
                         "its result was collected" if collection_complete else "its result was written")
-        elif on_vm and (collection_complete or isinstance(result, dict)):
+        elif on_vm and (collection_complete or isinstance(result, dict)) and not getattr(operation, "lent", False):
             # THE VM IS DONE once its result document is written - collected here or not (job 6cb2d606, 28 Oct:
             # a 107M-cell result too big to bring back was "not collected", and its 16-core VM was left billing
             # for hours): the result and its output stay in the exchange, the machine has nothing left to do.
@@ -999,7 +1097,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             # its copy
             try:
                 _why = abandonment_reason() or ""
-                handed_on = bool(_why) and CANCELLED_BY_OWNER not in _why
+                handed_on = bool(_why) and not ends_the_remote_run(_why)
             except Exception:  # noqa: BLE001
                 handed_on = False
             if handed_on:
@@ -1009,7 +1107,8 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             # EXACTLY the keys this operation owns, each deleted by name. Never a prefix delete:
             # the coordinates are derived per operation key, and a prefix sweep here could take
             # another job's or another generation's exchange with it.
-            for _k in (in_key, out_key, res_key):
+            from meshpipeline.artifact_keys import stop_key_beside
+            for _k in (in_key, out_key, res_key, *([stop_key_beside(out_key)] if waited_build() is not None else [])):
                 try:
                     bucket.blob(_k).delete()
                 except Exception as _exc:  # noqa: BLE001 - best-effort; the run already succeeded

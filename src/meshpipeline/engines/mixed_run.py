@@ -1,5 +1,5 @@
 # Responsibility: THE MIXED MESH OF AN FEA RUN (MIXED-4..6, placeholders): whether a part is recommended "Mixed"
-# (thin walls as shell, thick regions as solid, joined), and, when the stage settles Mixed, the run itself - the
+# (thin walls as shell, thick regions as solid, joined), and the run itself - the
 # part's mid-surface (cad/midsurface), the split (cad/mixed_split), the shell mesh of the trimmed mid-faces
 # (engines/gmsh/shell_adapter), the solid region meshed by the FEA path's own plan and adapter (engines/fea_driver,
 # engines/gmsh/fea_adapter), the join (engines/mixed_mesh) and every solver's file - with a short record of what was
@@ -8,8 +8,7 @@
 # Boundaries: deterministic, no model call, no store. Writes only into the workspace it is given, under mixed_*
 # names and its own folder. Never raises from run(): a mixed mesh that cannot be made says why, and the solid mesh
 # is delivered.
-# Collaborates with: application/shell_check.py and engines/shell_run.py (the stage's Auto / Shell / Solid, design
-# PR 4 #377, which adds Mixed by calling recommend() and run()), cad/mixed_split.py, engines/mixed_mesh.py.
+# Collaborates with: engines/shell_run.py (calls recommend() and run()), cad/mixed_split.py, engines/mixed_mesh.py.
 """MIXED: SHELL WHERE THIN, SOLID WHERE THICK.
 
 MIXED-4, AUTO RECOMMENDS MIXED when the part is one body the shell check calls mixed (thin walls and thick regions,
@@ -51,9 +50,9 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-#: SHMESH-139: a mixed run with a typed global size meshes its walls by today's route (the clean layout off for it)
-MIXED_SIZE_TODAY = True
 RECORD = "mixed_run.json"
+#: in a part's work folder: the mid-surface less its thick regions, and the faces the two were cut apart at (mm)
+TRIMMED, CUT = "shell_trimmed.brep", "cut_faces.brep"
 FOLDER = "_mixed"
 #: the files a mixed run leaves in the workspace, Nastran first
 FILES = ("mixed.bdf", "mixed.inp", "mixed_abaqus.inp", "mixed.cdb")
@@ -170,15 +169,18 @@ def words(rec: dict) -> str:
     return said
 
 
-def _solid_mesh(shape, ws: Path, requirements: dict | None = None):
+def _solid_mesh(shape, ws: Path, requirements: dict | None = None, threads: int | None = None):
     """The solid region through the FEA path's own measure, plan and adapter (no AI pass, no ladder): mesh.inp.
-    `requirements`: a size the user's notes ask for the whole mesh is held on the region too (PLAN-fea-33)."""
+    `requirements`: a size the user's notes ask for the whole mesh is held on the region too (PLAN-fea-33). `threads`: the
+    mesher's own (None: the machine's; 1: its faces are meshed one after another)."""
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import mixed_mesh as mm
     from meshpipeline.engines.gmsh import fea_adapter
 
     record, surface, diag_m = stage_region(shape, ws)
     plan = region_plan(record, surface, diag_m, requirements)
+    if threads:
+        plan["mesh"] = {**(plan.get("mesh") or {}), "threads": int(threads)}
     FD.write_plan(ws, plan)
     rc = fea_adapter.mesh(ws)
     if rc != 0 or not (ws / "mesh.inp").exists():
@@ -322,23 +324,12 @@ def build(step: Path | str, out: Path, *, mm_per_unit: float, rec: dict, require
     rec2 = copy.deepcopy(record)
     rec2["surface_faces"] = [record["surface_faces"][k] for k in split.shell_from]
     rec2["panel_walls"] = MIXED_PANEL_WALLS
-    BRepTools.Write_s(ms._compound(split.shell_faces), str(out / "shell_trimmed.brep"))
+    BRepTools.Write_s(ms._compound(split.shell_faces), str(out / TRIMMED))
     t1 = time.time()
     # MIXED-13: the walls are meshed by the shell-only run's own path (sa.mesh_run: its count set aside beside a typed
-    # global size, its count aimed again, its whole-face retry, its plan), not by the bare mesher
-    # SHMESH-139: a typed global size is not yet held by the clean layout on a mixed run's walls (a plate asked 6 mm
-    # came out 10 mm): with one typed, the walls keep today's mesh, told in the record
-    from meshpipeline.engines.gmsh import shell_quadqs as sqq
-
-    clean_was = sqq.CLEAN_FREE
-    if clean_was and MIXED_SIZE_TODAY and ((requirements or {}).get("sizes") or {}).get("global_mm") is not None:
-        sqq.CLEAN_FREE = False
-        rec["shell_route"] = "today's mesh: the clean layout does not hold a typed size on a mixed run yet (SHMESH-139)"
-    try:
-        shell, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, requirements=requirements, target=target,
-                                     surface=out / "shell_trimmed.brep", record=rec2)
-    finally:
-        sqq.CLEAN_FREE = clean_was
+    # global size, its whole-face retry, its plan), not by the bare mesher
+    shell, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, requirements=requirements, target=target,
+                                 surface=out / TRIMMED, record=rec2)
     if isinstance(applied, dict):
         rec["shell_plan"] = {k: applied[k] for k in ("target", "sizing", "count_set_aside", "places")
                              if applied.get(k)}
@@ -363,6 +354,9 @@ def build(step: Path | str, out: Path, *, mm_per_unit: float, rec: dict, require
         cut = list(split.cut_faces)
     solid, sq = _solid_mesh(solid_shape, out / "solid", requirements)
     rec["solid_mesh_s"] = round(time.time() - t1, 1)
+    from meshpipeline.engines import mix_mark as MIX
+    BRepTools.Write_s(ms._compound(cut), str(out / CUT))
+    MIX.keep(out, shell, solid)                 # (as they are, before they are joined: what a later change starts from)
     joined = mm.join(shell, solid, cut, part=str(bodies[0]["body"]))
     if joined.notes:
         raise _Stop("; ".join(joined.notes))
@@ -390,6 +384,30 @@ def build(step: Path | str, out: Path, *, mm_per_unit: float, rec: dict, require
     rec.update(reach_s=round(time.time() - t1, 1), recommended=ok, recommend_why=why,
                too_thick=too_thick(record, reach), reach_mm={o: round(r, 4) for o, r in reach.items()})
     return joined
+
+
+def joined_again(shell, solid, out: Path, record: dict, requirements: dict | None) -> dict:
+    """The sheet and the thick regions of a finished part, one of them changed at a place, joined on the same cut faces:
+    {"joined", "shell_quality", "shell_plan", "requirements"}. Raises _Stop with the reason where they no longer join."""
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepTools import BRepTools
+    from OCP.TopoDS import TopoDS_Shape
+
+    from meshpipeline.cad import midsurface as ms
+    from meshpipeline.engines import mixed_mesh as mm
+    from meshpipeline.engines import shell_quality
+
+    cut = TopoDS_Shape()
+    BRepTools.Read_s(cut, str(out / CUT), BRep_Builder())
+    joined = mm.join(shell, solid, ms._faces(cut), part=str(record["bodies"][0]["body"]))
+    if joined.notes:
+        raise _Stop("; ".join(joined.notes))
+    mm.split_past_overlap(joined)
+    q = shell_quality.measure(joined.shell)
+    if q.get("valid") is False:
+        raise _Stop("the shell elements at the join are not valid")
+    return {"joined": joined, "shell_quality": q, "shell_plan": {},
+            "requirements": joined_requirements(joined.shell, requirements, {}, None)}
 
 
 def joined_requirements(shell, requirements: dict | None, applied, before: dict | None) -> dict | None:

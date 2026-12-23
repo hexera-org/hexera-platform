@@ -53,8 +53,8 @@ RUN_UNCOLLECTED_TAG = "[CLOUD_RUN_RESULT_UNCOLLECTED]"
 #: (application/platform_contract has the API <-> worker half, 25 Oct).
 MESH_EXCHANGE_VERSION = 2
 MESH_CONTRACT_ENV = "HEXERA_MESH_CONTRACT"
-#: The gzip level of both exchange archives (the payload and the returned workspace). Not the
-#: tarfile default of 9: on a 3.5 M-cell car's ASCII polyMesh + volume VTK (1.08 GB), level 9 took
+#: The gzip level of the payload's archive (the returned workspace is packed on every core of the
+#: mesher, engines/bucket_files.bundle_chunks). Not the tarfile default of 9: on a 3.5 M-cell car's ASCII polyMesh + volume VTK (1.08 GB), level 9 took
 #: 417 s on one core for 332 MB and level 6 took 82 s for 333 MB; the small files the returned
 #: archive carries once the big ones left on their own (engines/bucket_files) took 14.1 s at 9 and
 #: 3.7 s at 6 for the same 20.7 MB. Any level reads back the same, so this is not a shape change.
@@ -342,8 +342,154 @@ def release_job_machines(job_id: Any) -> None:
         logger.warning("the machines held for job %s were not released (%s)", job_id, type(exc).__name__)
 
 
-#: WHY A WAIT WAS GIVEN UP, as the watch says it (application/native_submission). Only the first
-#: stops the remote run: a cancelled job's mesh is read by nobody. The second - the job taken over,
+def _asked(what: str, *args: str) -> str:
+    """One question to the executor about the machine made ready before Proceed (RUN-20). "" with no executor, one that
+    has no such machine, or any failure: the run then goes where it always went."""
+    fn = getattr(_executor, what, None)
+    if fn is None or not all(args):
+        return ""
+    try:
+        return str(fn(*args) or "")
+    except Exception as exc:  # noqa: BLE001 - a machine made ready is never needed
+        logger.warning("the machine made ready before Proceed: %s failed (%s)", what, type(exc).__name__)
+        return ""
+
+
+#: the conversations whose machine is being asked for now, by this process: one question at a time each
+_WARMING: set[str] = set()
+
+
+def warm_for_session(session_id: Any) -> None:
+    """RUN-20: A MESH IS COMING IN THIS CONVERSATION. Its machine is started, or kept, on a thread of its own: the
+    turn never waits for it. Called at every turn of the conversation, which is what keeps the machine."""
+    import threading
+    sid = str(session_id or "")
+    if not sid or getattr(_executor, "warm_session", None) is None or sid in _WARMING:
+        return
+    _WARMING.add(sid)
+
+    def go() -> None:
+        try:
+            _asked("warm_session", sid)
+        finally:
+            _WARMING.discard(sid)
+    threading.Thread(target=go, name=f"vm-warm-{sid}", daemon=True).start()
+
+
+#: how the app asks for a conversation's machine (runtime/composition: a task of the chat's worker, whose identity may
+#: start one). None: nothing asks
+_asker: Callable[[str], Any] | None = None
+
+
+def set_machine_asker(asker: Callable[[str], Any] | None) -> None:
+    global _asker
+    _asker = asker
+
+
+def user_at_work(session_id: Any) -> None:
+    """RUN-20: THE USER UPLOADED A PART, OR CHANGED SOMETHING OF ITS PLAN (Areen, 22 Dec): its machine is started, or its
+    ten minutes begin again. Called once the action is accepted; asked on a thread, so no request waits for it or
+    fails by it."""
+    import threading
+    sid, asker = str(session_id or ""), _asker
+    if not sid or asker is None:
+        return
+
+    def go() -> None:
+        try:
+            asker(sid)
+        except Exception as exc:  # noqa: BLE001 - a machine made ready is never needed
+            logger.warning("the machine of session %s was not asked for (%s)", sid, type(exc).__name__)
+    threading.Thread(target=go, name=f"vm-ask-{sid}", daemon=True).start()
+
+
+def has_machines() -> bool:
+    """Whether a run of no job can be sent to a mesh machine from here (run_aside)."""
+    fn = getattr(_executor, "has_machines", None)
+    return fn is not None and bool(fn())
+
+
+def run_aside(workspace: Any, *, engine: str, timeout: int, session_id: str = "", only_there: bool = False) -> dict:
+    """A RUN OF NO JOB (the inside of a mesh that is delivered): on the machine of its conversation while that is up and no
+    job has it, else, unless `only_there`, on one of its own, as the workspace's machine decision says. The conversation's
+    next Proceed takes its machine back at once: the result then says `given_way`."""
+    from meshpipeline.contracts import progress_clock
+    assert _executor is not None
+    with progress_clock.aside():
+        return _executor.run_aside(workspace, engine=engine, timeout=timeout,  # type: ignore[attr-defined]
+                                   session_id=session_id, only_there=only_there)
+
+
+def adopt_for_job(job_id: Any, session_id: Any) -> str:
+    """The job Proceed started takes the machine made ready for its conversation; its type, "" with none."""
+    return _asked("adopt_session", str(job_id or ""), str(session_id or ""))
+
+
+#: the job's take-over of its conversation's machine, while it goes on (taking_over)
+_takeover: ContextVar[Any] = ContextVar("mesh_takeover", default=None)
+
+
+@contextmanager
+def taking_over(job_id: Any, session_id: Any) -> Iterator[None]:
+    """RUN-22: THE TAKE-OVER BESIDE THE RUN'S FIRST STEPS (3 to 4 s of every Proceed, 22 Dec). Whatever asks for the job's
+    machine waits for it (_taken_over), and so does the run's end: a job never releases a machine it is still taking."""
+    import threading
+    taker = threading.Thread(target=adopt_for_job, args=(job_id, session_id), name=f"vm-take-{job_id}", daemon=True)
+    taker.start()
+    token = _takeover.set(taker)
+    try:
+        yield
+    finally:
+        _takeover.reset(token)
+        taker.join()
+
+
+def _taken_over() -> None:
+    taker = _takeover.get()
+    if taker is not None:
+        taker.join()
+
+
+def machine_up_now() -> str:
+    """The machine the job of this run holds, when it is up with its image now; "" with none, and never waited for."""
+    _taken_over()
+    fn = getattr(_executor, "machine_up_now", None)
+    if fn is None:
+        return ""
+    try:
+        return str(fn() or "")
+    except Exception as exc:  # noqa: BLE001 - then the build runs here
+        logger.warning("the job's machine could not be asked for (%s)", type(exc).__name__)
+        return ""
+
+
+#: THE BUILD CHILD WAITED FOR (RUN-20, engines/build_machine.MachineChild): what its machine says of it goes to `heard`,
+#: and it is stopped there when `stopping` says so. None for every other run.
+_build_child: ContextVar[Any] = ContextVar("mesh_build_child", default=None)
+
+
+@contextmanager
+def build_child(child: Any) -> Iterator[None]:
+    token = _build_child.set(child)
+    try:
+        yield
+    finally:
+        _build_child.reset(token)
+
+
+def waited_build() -> Any:
+    return _build_child.get()
+
+
+def ready_machine(job_id: Any) -> str:
+    """The machine of `job_id` that would start a run at once, "" with none."""
+    _taken_over()
+    return _asked("ready_machine", str(job_id or ""))
+
+
+#: WHY A WAIT WAS GIVEN UP, as the watch says it (application/native_submission). The first stops the
+#: remote run: a cancelled job's mesh is read by nobody. So does a build the user stopped by taking a
+#: mesh that is ready (contracts/build_stop.STOPPED_BY_USER). The second - the job taken over,
 #: or its lease lapsed - leaves the remote to finish, its result landing in the exchange for whoever
 #: owns the job next (RUN-4, 28 Oct: the cyclone's 7 hours were deleted while being sent back).
 CANCELLED_BY_OWNER = "the job was cancelled by its owner"
@@ -351,15 +497,21 @@ HANDED_ON = ("the job is no longer this worker's to run (taken over, or its leas
              "remote run is left to finish for the job's next owner to collect")
 
 
+def ends_the_remote_run(reason: object) -> bool:
+    """Whether a wait given up for `reason` leaves nobody to collect the remote's mesh."""
+    from meshpipeline.contracts.build_stop import STOPPED_BY_USER
+    return CANCELLED_BY_OWNER in str(reason) or STOPPED_BY_USER in str(reason)
+
+
 def watched() -> bool:
     """Whether a give-up watch is bound here: a job's own run has one, a chat answer has none."""
     return _abandon_watch.get() is not None
 
 
-def abandonment_reason(*, fresh: bool = False) -> str | None:
-    """Why the job's run should give up now - None to keep going. Asked by everything that spends on the
-    job: the wait on a remote mesh, every program run on the worker, every model call and every build.
-    `fresh`: ask again now, not at most once per recheck period (before something new is started).
+def job_given_up(*, fresh: bool = False) -> str | None:
+    """Why the job's whole run should end now - its owner cancelled it, another worker has it, its worker is shutting
+    down - None to keep going. Asked before every model call and every build. `fresh`: ask again now, not at most
+    once per recheck period (before something new is started).
 
     Never raises. A watch that cannot answer reads as "keep waiting": a wrong "keep waiting" costs
     what it always did (the run waits out its deadline and the fence refuses the result), while a
@@ -374,6 +526,14 @@ def abandonment_reason(*, fresh: bool = False) -> str | None:
                        type(exc).__name__)
         return None
     return str(reason) if reason else None
+
+
+def abandonment_reason() -> str | None:
+    """Why what runs for this build should stop now, here or on another machine - None to keep going: the user took a
+    mesh that is ready (contracts/build_stop: this build alone ends, the run goes on), or the whole job is given up
+    (job_given_up). Asked by the wait on a remote mesh and by every program run on the worker. Never raises."""
+    from meshpipeline.contracts import build_stop
+    return build_stop.STOPPED_BY_USER if build_stop.asked() else job_given_up()
 
 
 #: EVERY NATIVE RUN'S LOGS, KEPT (every engine: snappy, cfMesh, gmsh, VMTK, the FEA driver): a retry
@@ -415,15 +575,13 @@ def run_mesh(workspace: Any, *, engine: str, timeout: int) -> dict:
         raise MeshExecutionError(
             "no MeshExecutor configured - the runtime composition root must call "
             "set_mesh_executor() before meshing")
-    from meshpipeline.contracts.native_time import handback_passed
-    if handback_passed(workspace):
-        # TIME-27: the kept mesh's hand-back time has come - no native run of this attempt starts any more (a thread
-        # of a stopped attempt that is still staging or measuring would otherwise start one)
-        held_stop: dict = {"rc": RC_TIMED_OUT, "timed_out": True, "handback_passed": True,
-                           "log_tail": "[HANDBACK_TIME] not started: the run already holds a mesh to deliver and "
-                                       "its time to hand it back has come"}
-        _note_native_run(workspace, held_stop, refused=True)
-        return held_stop
+    from meshpipeline.contracts import build_stop
+    if build_stop.asked():
+        # the user took a mesh that is ready while this build was still getting to its mesher: nothing is started
+        stopped: dict = {"rc": RC_INFRASTRUCTURE, "timed_out": False, "stopped": True,
+                         "log_tail": f"[BUILD_STOPPED] not started: {build_stop.STOPPED_BY_USER}"}
+        _note_native_run(workspace, stopped, refused=True)
+        return stopped
     if _launch_check is not None:
         refusal = _launch_check(workspace, engine)
         if refusal is not None:
@@ -439,6 +597,7 @@ def run_mesh(workspace: Any, *, engine: str, timeout: int) -> dict:
         # NATIVE TIME, not model time: the builder loops' budgets stand still while this runs
         from meshpipeline.contracts import progress_clock
         with progress_clock.native_run():
+            _taken_over()
             result = _executor.run(workspace, engine=engine, timeout=timeout)
     except BaseException as exc:
         # the run did not come back with a verdict: told as the infrastructure it is, never a

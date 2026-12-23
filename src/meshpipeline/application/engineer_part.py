@@ -44,16 +44,23 @@ class TalkPart:
     reading: dict[str, Any] = field(default_factory=lambda: {"state": "done"})
 
 
-def _facts_now(session_id: str) -> tuple[dict | None, dict[str, Any]]:
-    """The stored check, and its facts read in the unit in force now ({} while it has none)."""
-    from meshpipeline.engineer import part_input as PI
-
+def check_facts(session_id: str) -> tuple[dict | None, dict[str, Any]]:
+    """The stored check, and its facts as it measured them, with its guess of the unit of a file that states none ({}
+    while it has none)."""
     stored = _stored_check(session_id)
     facts = dict(stored.get("facts") or {}) if stored else {}
     # (the check's unit guess for a file that states none rides with its facts: part_input.unit_reading)
     guess = ((stored or {}).get("proposal") or {}).get("unit_inference")
     if guess and "unit_inference" not in facts:
         facts["unit_inference"] = guess
+    return stored, facts
+
+
+def _facts_now(session_id: str) -> tuple[dict | None, dict[str, Any]]:
+    """The stored check, and its facts read in the unit in force now ({} while it has none)."""
+    from meshpipeline.engineer import part_input as PI
+
+    stored, facts = check_facts(session_id)
     # THE UNIT IN FORCE NOW: the one bound to the session (the user's, once set in the chat), never only the check's
     return stored, PI.in_unit(facts, bound_unit(session_id))
 

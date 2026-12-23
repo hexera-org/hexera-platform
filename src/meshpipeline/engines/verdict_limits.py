@@ -92,10 +92,14 @@ PRODUCTION_LIMITS: tuple[Limit, ...] = (
           source="checkMesh's skewness bars (maxInternalSkewness 4, maxBoundarySkewness 20) as a "
                  "share of all faces (engines/snappy/criteria.py): a production limit on a sound "
                  "mesh, never a validity bar (LAD-cfd-3); cfMesh often does not report it"),
-    Limit("layer_coverage_pct", "Wall covered by prism layers (percent)", ">=", 80.0,
+    Limit("layer_coverage_pct", "Wall layers built, of those asked, by the wall's area (percent)", ">=", 80.0,
           ("snappy", "cfmesh", "snappy_multiregion", "vmtk", "netgen"), needs_layers=True,
           source="Hexera lab history: under 80% coverage, wall shear and y+ are unreliable on a "
                  "material share of the wall"),
+    Limit("layer_coverage_at_plan_pct", "Wall layers built on a first layer as thin as planned (percent)", ">=", 80.0,
+          ("cfmesh",), needs_layers=True,
+          source="CFDREQ-14: a stack whose first cell is far taller than planned does not give the y+ it was planned for "
+                 "(engines/layer_census.PLAN_FIRST_TOL)"),
     Limit("layers_short", "Prism layers built short of the layers asked for", "<=", 0,
           ("cfmesh",), needs_layers=True,
           source="engines/layer_census.py (layers in the meshDict vs the layers the request asked)"),
@@ -230,9 +234,6 @@ def coverage_words(quality: Mapping, measured: Any, limit: Any) -> str:
                     f"(the target is at least {lim:.0f}%) - " + said)
     if got >= lim:
         return ""
-    tall = _by_height(quality, got, lim)
-    if tall:
-        return tall
     cut = _cut_stacks(quality, got)
     if cut:
         return cut
@@ -243,17 +244,19 @@ def coverage_words(quality: Mapping, measured: Any, limit: Any) -> str:
     cell = _num(sd.get("cell_size_m")) if isinstance(sd, Mapping) else None
     where = (f"; elsewhere the first cell is the wall's own cell, about {cell * 1e3:.3g} mm"
              if cell else "; elsewhere the first cell is the wall's own cell")
+    some = _num(quality.get("layer_area_any_pct"))
+    on = got if some is None else some
     if kind == "resolved":
-        return (f"The resolved wall (y+ estimate of about 1) has its layers on {got:.0f}% of the wall{where}, so y+ "
-                f"there is well above 1 (the target is layers on at least {lim:.0f}%)")
-    return (f"The wall-function layers are on {got:.0f}% of the wall{where}, where y+ is set by that cell "
-            f"instead (the target is layers on at least {lim:.0f}%)")
+        return (f"The resolved wall (y+ estimate of about 1) has its layers on {on:.0f}% of the wall{where}, so y+ "
+                f"there is well above 1 (the target is at least {lim:.0f}% of the layers asked)")
+    return (f"The wall-function layers are on {on:.0f}% of the wall{where}, where y+ is set by that cell "
+            f"instead (the target is at least {lim:.0f}% of the layers asked)")
 
 
-def _by_height(quality: Mapping, got: float, lim: float) -> str:
-    """CFDREQ-14, SAID: the coverage counted at the planned first layer height (engines/layer_census), with the
-    wall's first cell as built. "" when the coverage was not counted by height."""
-    if quality.get("layer_coverage_basis") != "height":
+def height_words(quality: Mapping, got: float, lim: float) -> str:
+    """CFDREQ-14, SAID: the layers that stand on a first layer as thin as planned (engines/layer_census), with the wall's
+    first cell as built. "" where that meets the limit or no height was planned."""
+    if got >= lim:
         return ""
     plan, first = _num(quality.get("layer_first_planned_m")), _num(quality.get("layer_first_cell_m"))
     if not plan:
@@ -263,9 +266,9 @@ def _by_height(quality: Mapping, got: float, lim: float) -> str:
             "The wall-function layers" if kind else "The wall's layers")
     said = f"{what} were planned with a first layer {plan * 1e3:.3g} mm high; layers that thin stand on {got:.0f}% " \
            "of the wall"
-    shape = _num(quality.get("layer_coverage_shape_pct"))
-    if shape is not None and shape >= got + 10.0:
-        said += f" (cells shaped like layers line {shape:.0f}%, but thicker than planned)"
+    every = _num(quality.get("layer_coverage_pct"))
+    if every is not None and every >= got + 10.0:
+        said += f" ({every:.0f}% of the layers asked are there, but thicker than planned)"
     if first:
         said += f", and the wall's first cell is {first * 1e3:.3g} mm (median)"
         if first > 1.5 * plan:
@@ -273,30 +276,22 @@ def _by_height(quality: Mapping, got: float, lim: float) -> str:
     return said + f" (the target is layers on at least {lim:.0f}%)"
 
 
-#: Faces that kept an extrusion this many points past the layer cells kept read as stacks cut short, not as walls
-#: without layers
+#: A wall with a layer on this many points more of it than the layers asked that are there has its stacks cut short, not
+#: bare places
 CUT_STACK_GAP = 20.0
 
 
-def _cut_stacks(quality: Mapping, cells_pct: float) -> str:
-    """THE STACK CUT SHORT, SAID AS THAT (rulebook 75): snappyHexMesh kept an extrusion on most wall faces but
-    only a few of the layers asked - a rotor extruded on 88% of its faces kept 5.4 of 19 layers (28% of the layer
-    cells), so its first cell was about 12 times the planned height. "" when the faces and the cells agree."""
-    faces = _num(quality.get("layer_faces_extruded_pct"))
-    if faces is None or faces < cells_pct + CUT_STACK_GAP:
+def _cut_stacks(quality: Mapping, cover: float) -> str:
+    """THE STACK CUT SHORT, SAID AS THAT (rulebook 75): most of the wall has a layer, but fewer of them than asked - a rotor
+    with layers on 88% of its wall kept 5.4 of 19. "" when the wall with a layer and the layers built agree."""
+    some = _num(quality.get("layer_area_any_pct"))
+    if some is None or some < cover + CUT_STACK_GAP:
         return ""
-    per = quality.get("per_patch_layers")
-    rows = [v for v in per.values() if isinstance(v, Mapping)] if isinstance(per, Mapping) else []
-    kept: list[tuple[float, float]] = []
-    for v in rows:
-        k, t = _num(v.get("layers")), _num(v.get("target"))
-        if k is not None and t:
-            kept.append((k, t))
-    count = (f", but only {min(k for k, _ in kept):.1f} of the {max(t for _, t in kept):.0f} layers asked on "
-             "average" if kept else ", but only part of the layers asked")
-    return (f"The layers grew on {faces:.0f}% of the wall faces{count} ({cells_pct:.0f}% of the layer cells): "
-            "the stacks were cut short, and the mesher thickened the layers it kept, so the first cell is thicker "
-            "than planned there")
+    mean, asked = _num(quality.get("layers_mean")), _num(quality.get("layers_requested"))
+    count = (f"{mean:.1f} of the {asked:.0f} layers asked on average" if mean is not None and asked else
+             "only part of the layers asked")
+    return (f"There are layers on {some:.0f}% of the wall, but {count}: the stacks were cut short "
+            f"({cover:.0f}% of the layers asked were built)")
 
 
 #: VER-13: separate passages side by side are held to their own count of regions; openings left unmeshed are told
@@ -417,14 +412,6 @@ def limits_for(engine: str, topology: str, *, layers_planned: bool) -> tuple[Lim
     return tuple(rows)
 
 
-def production_limit(key: str, engine: str, topology: str = "", *, layers_planned: bool = False) -> Any:
-    """The number the verdict holds `engine`'s mesh to on `key` (the first PRODUCTION_LIMITS row that applies), or
-    None when no row does. The one place a mesher reads the verdict's own bar from, so the two never part
-    (LAD-cfd-15: the cfMesh rescue fires at the verdict's max_non_ortho)."""
-    return next((lim.limit for lim in limits_for(engine, topology, layers_planned=layers_planned)
-                 if lim.key == key), None)
-
-
 def _declared_advisory(engine: str) -> list[dict]:
     """The advisory rows an engine's own criteria declare as lists that must be empty (the
     snap-grid engine's thin-layer and resolution shortfalls): production limits as declared. The
@@ -467,13 +454,7 @@ def gating_rows(engine: str, manifest: Mapping) -> list[dict]:
         elif c.key in SIGNED_ROWS:
             rows.append({"key": c.key, "label": f"{c.label} above zero (no inverted element)", "op": ">",
                          "limit": 0.0, "measured": measured.get(c.key)})
-    from meshpipeline.contracts.mesh_purpose import is_fea_mesh
-    if not is_fea_mesh(manifest.get("quality")) and measured.get("max_non_ortho") is not None:
-        # LAD-cfd-11: on a flow mesh, non-orthogonality the solver will not run is validity (solver-unsafe); the
-        # engine's own lower bar stays a note (demoted_rows)
-        from meshpipeline.pipeline.engine_fallback import SOLVER_HARD_NON_ORTHO
-        rows.append({"key": "solver_safe_non_ortho", "label": "worst face non-orthogonality the solver can run",
-                     "op": "<=", "limit": SOLVER_HARD_NON_ORTHO, "measured": measured.get("max_non_ortho")})
+    # (LAD-cfd-11, 22 Dec: non-orthogonality past the solver's ceiling is a note, said by non_ortho_words - a solver reads it)
     return rows
 
 
@@ -500,12 +481,21 @@ VALIDITY_ROWS = frozenset({"fatal", "inverted", "fea_inverted", "wall_faces", "r
 SIGNED_ROWS = frozenset({"min_sicn", "sicn", "min_quality", "min_scaled_jacobian"})
 
 
+#: VER-32: what a mesh Opus delivers is held to beside the user's own requirements (their rows, "asked_..."): that it is whole
+#: and is the part. A wall, an opening, a flow volume or a joint that is not there is a broken mesh, whoever built it
+WHOLE_ROWS = frozenset({"openings_reached", "openings_not_meshed", "region_is_inside", "wall_matches_part", "regions",
+                        "fea_open_bonded_pairs"})
+
+
 def inputs_for(*, engine: str, topology: str, manifest: Mapping | None, valid: bool,
                failed_gate: str = "", layers_planned: bool = False,
                requirement_near_misses: int = 0, size_concerns: int = 0,
-               notes: Sequence[Any] = ()) -> dict:
+               notes: Sequence[Any] = (), opus: bool = False) -> dict:
     """The verdict rule's inputs (contracts/decision_record.verdict) for one delivered mesh: every
-    row with its measured number, its limit and its source. Same numbers in, same inputs out."""
+    row with its measured number, its limit and its source. Same numbers in, same inputs out.
+    `opus` (VER-32): Opus judged this mesh and delivered it. The platform's own limits (an angle of 70, a coverage of 80 % ...)
+    do not judge it a second time: they are its `figures`, measured and kept, and only what the user asked for and what
+    makes a mesh whole can miss."""
     mf = manifest if isinstance(manifest, Mapping) else {}
     raw = mf.get("quality")
     quality: Mapping = raw if isinstance(raw, Mapping) else {}
@@ -519,6 +509,8 @@ def inputs_for(*, engine: str, topology: str, manifest: Mapping | None, valid: b
             limit: Any = floor
         else:
             measured, limit = _measured(lim.key, quality, facts), lim.limit
+        if lim.key == "layer_coverage_at_plan_pct" and (measured is None or str(quality.get("layer_coverage_basis")).startswith("first_cell")):
+            continue        # (no height was planned, or the wall is judged on its first cell already)
         side = _side_by_side(quality) if lim.key == "regions" else 1
         if side > 1:
             # VER-13: separate passages meshed side by side are separate flow volumes by the CAD's own truth (INS-39
@@ -543,6 +535,9 @@ def inputs_for(*, engine: str, topology: str, manifest: Mapping | None, valid: b
             said = coverage_words(quality, measured, limit)
             if said:
                 row["said"] = said
+        if lim.key == "layer_coverage_at_plan_pct" and _got is not None and _lim is not None \
+                and (said := height_words(quality, _got, _lim)):
+            row["said"] = said
         if side > 1 and _num(measured) is not None and _num(measured) == side:
             row["said"] = (f"The part has {side} separate flow volumes that do not connect in the CAD; each is "
                            f"meshed, side by side, one cell region per volume ({side} regions)")
@@ -594,10 +589,14 @@ def inputs_for(*, engine: str, topology: str, manifest: Mapping | None, valid: b
         # other row here - a missed one is "delivered with notes", never a blocker; none with no requirement
         from meshpipeline.engines.mesh_requirements import asked_rows
         limits.extend(asked_rows(quality, source="your notes (engines/cfd_requirements.py)"))
+    figures: list[dict] = []
+    if opus:
+        figures = [r for r in limits if not (str(r["key"]).startswith("asked_") or r["key"] in WHOLE_ROWS)]
+        limits = [r for r in limits if r not in figures]
     return {"engine": engine, "topology": topology, "valid": bool(valid),
             "failed_gate": str(failed_gate or ""), "layers_planned": bool(layers_planned),
             "gating": gating_rows(engine, mf) if valid else [],
-            "limits": limits,
+            "limits": limits, **({"figures": figures} if opus else {}),
             # what the AI reviewer wrote, for the record only: never read by the verdict
             "review_notes": len(list(notes or ()))}
 
@@ -817,7 +816,7 @@ def miss_name(row: Mapping) -> str:
     3 mm", the "You asked: " lead dropped), else the row's label."""
     label = str(row.get("label") or row.get("key") or "").strip()
     head, sep, tail = label.partition(": ")
-    if sep and (head == "You asked" or head.startswith("Your ") or head == "Chosen on the stage"):
+    if sep and (head == "You asked" or head.startswith("Your ")):
         return tail.strip()
     return label
 
@@ -862,5 +861,5 @@ def words(row: Mapping) -> str:
 
 __all__ = ["CAD_FLUID_ENGINES", "FEA_RULES_ROW", "OPENINGS_MESHED_RULE", "PRODUCTION_LIMITS", "REGION_INSIDE_RULE",
            "STAGED_FLUID_BAND", "WALL_MATCHES_PART_RULE", "Limit", "coverage_words", "fea_limits", "gating_rows",
-           "inputs_for", "limit_num", "limits_for", "miss_name", "missed_headline", "openings_not_reached", "production_limit",
+           "inputs_for", "limit_num", "limits_for", "miss_name", "missed_headline", "openings_not_reached",
            "region_inside_row", "staged_fluid_off", "wall_matches_row", "wall_treatment", "words"]

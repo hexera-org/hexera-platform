@@ -61,7 +61,6 @@ def test_run_snappy_rejects_before_any_subprocess(tmp_path, monkeypatch):
     (ws / "system" / "snappyHexMeshDict").write_text('#system "id";\n')
     result = snappy_runner.run_snappy(ws, timeout=5)
     assert result["rc"] == -2 and "REJECTED" in result["log_tail"]
-    assert result["layer_coverage"] == 0.0
 
 
 def test_foam_env_strips_secrets_keeps_runtime_vars(monkeypatch):

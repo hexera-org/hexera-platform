@@ -1,5 +1,5 @@
 # Responsibility: Verify LOOSE-1 - a CAD file of solids with surfaces beside them that belong to no solid (the yacht
-# of 11 Dec: 28 fittings meshed, 20,437 loose faces - 98.8% of its surface - left out, "Passed with notes"): the check
+# of 11 Dec: 28 fittings meshed, 20,437 loose faces - 98.8% of its surface - left out, "Delivered with notes"): the check
 # counts the faces in no solid and their share of the surface area, takes its thinnest wall and hot spots from the
 # solids it meshes, the stage and the chat say it, and the result is never a pass above LEFT_OUT_SHARE - with the
 # share by area and the way out - while a stray loose face beside a clean solid stays a note; the size line says

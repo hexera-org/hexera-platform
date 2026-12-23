@@ -1,7 +1,7 @@
 # Responsibility: Verify the engineer's review of a parked repair run in a real browser - the
 #                 first group's sample one defect per screen with the part pinned and framed,
 #                 apply-all only after the sample and never for paired defects, a redirect played
-#                 back before the engineer moves on, "Run it" posting and saying what stays
+#                 back before the engineer moves on, "Put it on the card" posting and what stays
 #                 unanswered, and proposal-less defects offering only leave and redirect.
 # Boundaries: the skin is the one the worker stores; only the network is stood in for.
 from __future__ import annotations
@@ -57,7 +57,7 @@ PRELUDE = """
 const REVIEW = __REVIEW__, SKIN = __SKIN__;
 window.__calls = [];
 window.__script = {redirect: {kind: 'directive', playback: 'i will leave the fillet alone'},
-                   run: {status: 202, body: {job_id: 'j', status: 'pending', directives: 1}}};
+                   card: {status: 200, body: {job_id: 'j', status: 'on_card'}}};
 const real = window.fetch.bind(window);
 const json = (b, status = 200) => new Response(JSON.stringify(b),
   {status, headers: {'Content-Type': 'application/json'}});
@@ -72,9 +72,9 @@ window.fetch = (u, o) => {
     if (body.action === 'apply_all') return Promise.resolve(json({kind: 'applied', changed: 2}));
     return Promise.resolve(json({kind: body.action === 'accept' ? 'accepted' : 'left'}));
   }
-  if (s.endsWith('/review/run')) {
+  if (s.endsWith('/review/card')) {
     window.__calls.push({url: s, method: m, body: null});
-    return Promise.resolve(json(window.__script.run.body, window.__script.run.status));
+    return Promise.resolve(json(window.__script.card.body, window.__script.card.status));
   }
   if (s.endsWith('/review')) return Promise.resolve(json(REVIEW));
   return real(u, o);
@@ -91,7 +91,7 @@ def _open(live, review=None, extra: str = "") -> None:
     live.evaluate("(async () => {" + _prelude(review) + """
       const { openReview } = await import('/static/js/review/review.js');
       window.__done = [];
-      window.__rv = await openReview('""" + JOB + """', {onRun: (r) => window.__done.push(r)});
+      window.__rv = await openReview('""" + JOB + """', {onCard: () => window.__done.push(1)});
       """ + extra + "})()")
     live.wait_for("!!document.querySelector('.rv .rv-item')", what="the first defect screen")
 
@@ -205,22 +205,21 @@ def test_a_refused_redirect_says_why_and_leaves_the_defect_open(live):
     assert "defect 1 message" in _text(live, ".rv-item")
 
 
-def test_run_it_posts_and_the_unanswered_count_is_said_out_loud(live):
+def test_the_button_puts_the_answers_on_the_card_and_the_unanswered_count_is_on_screen(live):
     _open(live)
     _click(live, ".rv-do")
     assert "7" in _text(live, ".rv-unanswered"), _text(live, ".rv-unanswered")
+    assert "left as they are" in _text(live, ".rv-unanswered")
+    assert _text(live, ".rv-run") == "Put it on the card"
     _click(live, ".rv-run")
-    live.wait_for("window.__done.length === 1", what="the run to be posted")
-    post = live.evaluate("window.__calls.filter(c => c.url.endsWith('/review/run'))")
-    assert len(post) == 1 and post[0]["method"] == "POST"
-    done = live.evaluate("window.__done[0]")
-    assert done["unanswered"] == 7 and done["ok"] is True
-    assert "7" in done["said"] and "unanswered" in done["said"]
-    assert live.evaluate("!document.querySelector('.rv')"), "the review stayed up after Run it"
+    live.wait_for("window.__done.length === 1", what="the answers to be on the card")
+    post = live.evaluate("window.__calls.filter(c => !c.url.endsWith('/review/decision'))")
+    assert [(c["method"], c["url"].rsplit("/", 2)[-2:]) for c in post] == [("POST", ["review", "card"])]
+    assert live.evaluate("!document.querySelector('.rv')"), "the review stayed up after its answers went on the card"
 
 
-def test_run_it_that_could_not_resume_says_try_again_and_stays(live):
-    _open(live, extra="window.__script.run = {status: 503, body: {detail: 'nope'}};")
+def test_answers_that_did_not_go_on_the_card_say_try_again_and_stay(live):
+    _open(live, extra="window.__script.card = {status: 503, body: {detail: 'nope'}};")
     _click(live, ".rv-run")
     assert "try again" in _text(live, ".rv-note").lower()
     assert live.evaluate("!!document.querySelector('.rv') && window.__done.length === 0")
@@ -243,6 +242,31 @@ def test_the_parked_run_page_states_the_count_and_the_promise(live):
     })()""")
     assert "CAD Repair System is waiting on you" in out, out
     assert "8" in out and "nothing was changed without you" in out.lower(), out
+
+
+def test_answers_on_the_card_say_so_and_open_again_to_be_changed(live):
+    """The run waits on the card's Proceed: its page says that, and the way back shows every answer, each to be changed."""
+    review = {**_review(), "on_card": True}
+    review["groups"] = [review["groups"][0]]
+    for it in review["groups"][0]["items"]:
+        it["state"] = "accepted"
+    live.evaluate("(async () => {" + _prelude(review) + """
+      const { openParked } = await import('/static/js/review/review.js');
+      window.__done = [];
+      const at = document.createElement('div'); at.id = 'parked-at'; document.body.appendChild(at);
+      await openParked('""" + JOB + """', at, {onCard: () => window.__done.push(1)});
+    })()""")
+    live.wait_for("!!document.querySelector('.rv-parked')", what="the parked run's line")
+    assert _text(live, ".rv-parked p") == "Your answers are on the card. Press Proceed there to go on."
+    assert _text(live, ".rv-parked button") == "Change my answers"
+    assert live.evaluate("'onCard' in document.querySelector('.rv-parked').dataset && !document.querySelector('.rv')")
+    _click(live, ".rv-parked button")
+    live.wait_for("!!document.querySelector('.rv .rv-item')", what="an answered defect shown again")
+    assert "you said to do that" in _text(live, ".rv-item") and _text(live, ".rv-step") == "1 of 4"
+    _click(live, ".rv-leave")
+    live.wait_for("/2 of 4/.test(document.querySelector('.rv-step').textContent)", what="the next answered defect")
+    calls = live.evaluate("window.__calls")
+    assert [c["body"]["action"] for c in calls] == ["leave"]
 
 
 def test_change_it_keeps_a_line_saying_the_earlier_answer_stands(live):

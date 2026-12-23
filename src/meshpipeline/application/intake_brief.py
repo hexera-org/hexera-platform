@@ -102,15 +102,12 @@ def build_checks(brief: dict[str, Any]) -> list[dict[str, Any]]:
                 # a supported engine needs no explanation on the card (the admission's message is
                 # about what is still open, which the intake settles - FEA sets its element order)
                 # in words, never the registry's keys ("snappy", "external_cfd", "solid-body")
-                from meshpipeline.engines.cell_census import planned_engine_words
                 from meshpipeline.engines.purposes import purpose_label
                 from meshpipeline.engines.registry import engine_label
-                # LAD-cfd-tmp3: no "hex core" on a flow the CAD-fitted mesher builds no cube core for
                 label = engine_label(str(engine), start=True)
-                who = planned_engine_words(str(engine), str(purpose), label)
                 # NOTE-spec20: a model with hex or mixed parts is named by what will be built
                 from meshpipeline.application.model_spec import plan_engine_words
-                who = plan_engine_words(brief.get("model_kinds")) or who
+                who = plan_engine_words(brief.get("model_kinds")) or label
                 if who != label:
                     who = who[:1].upper() + who[1:]
                 said = f"{who} can mesh this part for {purpose_label(str(purpose))}"
@@ -249,11 +246,9 @@ def _is_fea(purpose: Any) -> bool:
     return bool(fea_review.is_fea(purpose))
 
 
-#: NOTE-xx: the plan card's element words - the solid's tetrahedra by order, a shell's plates (application/shell_check
-#: SHELL_ELEMENTS / TRIA_ELEMENTS), a flow mesh's cells by engine (snappyHexMesh / cfMesh: hex-dominant)
+#: NOTE-xx: the plan card's element words - the solid's tetrahedra by order, a shell's plates, a flow mesh's cells by engine (snappyHexMesh / cfMesh: hex-dominant)
 _TET_WORDS: Final = {1: "4-node tets", 2: "10-node tets"}
 _SHELL_WORDS: Final = "4-node quads, a few triangles"
-_TRIA_WORDS: Final = "3-node triangles"
 _FLOW_WORDS: Final = {"snappy": "hex-dominant cells", "snappyhexmesh": "hex-dominant cells",
                       "cfmesh": "hex-dominant cells"}
 
@@ -266,22 +261,6 @@ def _mm(v: Any) -> float | None:
     return float(f"{f:.3g}") if f > 0 else None
 
 
-def _shell_numbers(facts: Any, stage_plan: dict | None) -> dict[str, Any]:
-    """A shell's count and size for the plan card: the shell plan's own (application/plan_cost.shell_planned - the one
-    function the check card and the shell mesh count with), costed with the typed asks (`facts`: plan_cost.shell_facts
-    on the checklist's cost) or with nothing typed (`stage_plan["shell"]`); {} when no shell count is held."""
-    if isinstance(facts, dict) and facts.get("shell") and int(facts.get("elements") or 0) > 0:
-        out: dict[str, Any] = {"planned": int(facts["elements"])}
-        if _mm(facts.get("base_mm")):
-            out["base_size_mm"] = _mm(facts.get("base_mm"))
-            out["base_size_why"] = "from you" if set(facts.get("from_you") or ()) & {"count", "sizes"} else FC.DEFAULT_WORDS
-        return out
-    held = (stage_plan or {}).get("shell") if isinstance(stage_plan, dict) else None
-    if isinstance(held, dict) and int(held.get("elements") or 0) > 0:
-        return {"planned": int(held["elements"])}
-    return {}
-
-
 def _whole_ask_mm(part_matches: dict | None) -> float | None:
     """NOTE-spec27: the element size the user's notes set for the whole mesh, as the checklist's reading holds it
     (application/part_matches.reader_asks: the "global" ask, applied as a setting), in mm; None with none. Pure."""
@@ -292,14 +271,14 @@ def _whole_ask_mm(part_matches: dict | None) -> float | None:
 
 
 def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict | None = None, *,
-                 triangles: bool = False, costing: bool = False) -> dict | None:
+                 costing: bool = False) -> dict | None:
     """NOTE-xx: THE PLAN CARD'S MESH ROWS before Proceed - {"elements" (plain words), "base_size_mm", "base_size_why"
     ("from you" when the user's count or sizes set it, else "the default", contracts/flow_conditions.DEFAULT_WORDS), "finest_size_mm", "planned" (the count),
     "noun" ("elements" / "shell elements" / "cells")}, each only when the product holds it; None when it holds none.
     An FEA solid: the plan the user's typed asks cost (application/plan_cost.plan_facts, kept with the checklist's
     reading as `part_matches["cost"]["after"]["plan"]`) - so it changes with every typed ask - else the stage's own
-    sizing (fea_check.planned_sizes, `stage_plan`). A shell: the plates (`triangles`: an all-triangle shell settled,
-    shell_check.card_elements) and the shell plan's own count (`_shell_numbers`), never the solid plan's. A flow mesh:
+    sizing (fea_check.planned_sizes, `stage_plan`). The user's own mix
+    of parts: what each kind is built of. A flow mesh:
     the cells, and no number (none is planned before the run). Every number from state, never made up. Pure."""
     purpose = brief.get("purpose")
     if not _is_fea(purpose):
@@ -314,22 +293,13 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
     after: dict = got if isinstance(got, dict) else {}
     facts = after.get("plan")
     if mesh_as:
-        from meshpipeline.application import purpose_map as pm
-        from meshpipeline.application.shell_check import CARD_LABELS
-        plates = _TRIA_WORDS if triangles else _SHELL_WORDS
-        if mesh_as == CARD_LABELS.get(pm.MESH_MIXED):
-            return {"elements": f"{plates}; tets where it is thick", "noun": "elements"}
-        if mesh_as not in CARD_LABELS.values():
-            # NOTE-spec17: the user's own mix of parts (application/model_spec.mix_words)
-            kinds = set(brief.get("model_kinds") or ())
-            if kinds:
-                # NOTE-spec20: each kind of part by what it is built of (a hex part is not "tets")
-                solid = ("; hexahedra on the hex parts" if "solid_hex" in kinds else "") + (
-                    "; tets on the solid parts" if "solid" in kinds else "")
-            else:
-                solid = "; tets on the solid parts" if "solid" in mesh_as.lower() else ""
-            return {"elements": f"{plates} on the shell parts{solid}", "noun": "elements"}
-        return {"elements": plates, "noun": "shell elements", **_shell_numbers(facts, stage_plan)}
+        # NOTE-spec17: the user's own mix of parts (application/model_spec.mix_words)
+        kinds = set(brief.get("model_kinds") or ())
+        # NOTE-spec20: each kind of part by what it is built of (a hex part is not "tets")
+        solid = (("; hexahedra on the hex parts" if "solid_hex" in kinds else "") + (
+            "; tets on the solid parts" if "solid" in kinds else "") if kinds else
+            "; tets on the solid parts" if "solid" in mesh_as.lower() else "")
+        return {"elements": f"{_SHELL_WORDS} on the shell parts{solid}", "noun": "elements"}
     out: dict[str, Any] = {"noun": "elements"}
     if isinstance(facts, dict) and facts.get("base_mm"):
         order = 1 if str(facts.get("element") or "").startswith("4-node") else 2
@@ -449,7 +419,6 @@ def build_brief(session: Any, *, part_matches: dict | None = None,
     # A WHOLE THERMAL MODEL'S JOB SHEET: the job in an electronics-cooling engineer's words, from
     # the file's own numbers and the detail level - what the user approves
     view = _thermal_view(session)
-    triangles = False
     if view is not None:
         from meshpipeline.application.thermal_wording import job_sheet
         brief["check_mode"] = "thermal"
@@ -459,20 +428,10 @@ def build_brief(session: Any, *, part_matches: dict | None = None,
     if _is_fea(brief.get("purpose")):
         # an FEA mesh has no detail level (one rules-based plan, PLAN-fea-14): no row for it
         brief["mesh_fidelity"] = None
-        # SHSTAGE-5: a part settled as a shell, or as shell + solid, says so on the card (a solid is the default)
-        from meshpipeline.application.shell_check import card_elements, card_engine_settings, card_mesh_as
-        _declared = _fea_declaration(getattr(session, "messages", None) or [])
-        brief["mesh_as"] = _clean(card_mesh_as(_declared))
-        triangles = card_elements(_declared) == "triangles"
-        # ...and its engine settings true to it: the plates are linear (3-node triangles when SHSTAGE-8 settled
-        # them); the element order is the solid's beside them
-        if brief["mesh_as"] and brief.get("engine_params"):
-            brief["engine_params_label"] = _clean(card_engine_settings(brief["mesh_as"], brief["engine_params"],
-                                                                       elements=card_elements(_declared)))
         # NOTE-spec17: parts the user said to mesh differently ("this one solid, everything else a shell") - the
         # plan says which, the same as the "Your model" card beside it
         from meshpipeline.application.model_spec import plan_kinds, plan_mix, plan_sizes
-        brief["mesh_as"] = _clean(plan_mix(session)) or brief["mesh_as"]
+        brief["mesh_as"] = _clean(plan_mix(session))
         # NOTE-spec20: the treatments the model sets, so the card names the engine and the elements truly
         brief["model_kinds"] = plan_kinds(session)
         # NOTE-spec23: ...and the sizes it sets, so the card's base size is the one the bricks are built at
@@ -508,7 +467,7 @@ def build_brief(session: Any, *, part_matches: dict | None = None,
         brief["part_matches"] = part_matches
     # NOTE-xx: THE PLAN CARD'S MESH ROWS, before Proceed and again after every typed ask (its cost rides on the checklist)
     if goal != "standalone":
-        plan = mesh_plan_of(brief, part_matches, stage_plan, triangles=triangles,
+        plan = mesh_plan_of(brief, part_matches, stage_plan,
                             costing=costing_now(part_matches, bool(brief.get("user_notes"))))
         if plan:
             brief["mesh_plan"] = plan
@@ -536,15 +495,6 @@ def _params_words(params: Any) -> str | None:
         else:
             out.append(f"{str(k).replace('_', ' ')}: {v}")
     return ", ".join(out)
-
-
-def _fea_declaration(messages: list) -> str:
-    """The conversation's latest geometry declaration, "" when there is none."""
-    from meshpipeline.application.geometry_confirmation import _is_declaration
-    for m in reversed(list(messages)):
-        if isinstance(m, dict) and _is_declaration(m):
-            return str(m.get("content") or "")
-    return ""
 
 
 def _thermal_view(session: Any) -> dict | None:

@@ -20,7 +20,6 @@ from tests.unit.engines.test_surface_run import _stage  # noqa: E402
 from meshpipeline.cad import midsurface as ms  # noqa: E402
 from meshpipeline.contracts.decision_record import RULES_VERSION  # noqa: E402
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
-from meshpipeline.engines import surface_run  # noqa: E402
 
 
 def test_the_volume_maker_beside_the_run_makes_the_same_volumes_as_here():
@@ -47,47 +46,6 @@ def test_a_volume_maker_past_its_limit_stops_the_second_reading(monkeypatch):
     with pytest.raises(ms.VolumesStopped):
         ms.solidify(sx.bracket(), 1.0, volumes_limit_s=FD.SOLIDIFY_LIMIT_S)
     assert calls == [(ms.VOLUMES_ENTRY, FD.SOLIDIFY_LIMIT_S)] and FD.SOLIDIFY_LIMIT_S == 300.0
-
-
-def test_a_stopped_second_reading_leaves_the_plain_stitch_and_is_told(tmp_path, monkeypatch):
-    def stopped(shape, mm, *, volumes_limit_s=None):
-        assert volumes_limit_s == FD.SOLIDIFY_LIMIT_S
-        raise ms.VolumesStopped("stopped")
-
-    monkeypatch.setattr(ms, "solidify", stopped)
-    ws = _stage(sx.closed_skin(40.0, 40.0, 40.0), tmp_path / "ws")
-    seen: dict = {}
-    assert FD.solids_from_shells(ws, seen) == 1                    # the plain stitch's solid stands
-    assert seen == {"closed": 1, "solidify_unfinished": FD.SOLIDIFY_LIMIT_S}
-    words = FD.solidify_unfinished_words()
-    assert "did not finish in 5 minutes" in words and "plain stitching" in words and "goes ahead" in words
-
-
-def test_the_closed_skin_check_stops_at_its_limit_and_is_not_a_skin(tmp_path, monkeypatch):
-    ws = _stage(sx.closed_skin(40.0, 40.0, 40.0), tmp_path / "ws")
-    assert FD.solids_from_shells(ws, {}) == 1
-    asked = []
-
-    def stopped(path, out_dir=None, *, mm_per_unit, deadline_s=None, **_k):
-        asked.append(deadline_s)
-        why = f"the mid-surface extraction ran past {deadline_s:.0f} s and was stopped"
-        return {"bodies": [{"body": "Part_1", "verdict": "solid", "why": why}]}
-
-    monkeypatch.setattr(ms, "extract_file", stopped)
-    told: dict = {}
-    assert surface_run.closed_skin_check(ws, told) is False
-    assert asked == [surface_run.CLOSED_SKIN_LIMIT_S] and surface_run.CLOSED_SKIN_LIMIT_S == 300.0
-    assert told == {"unfinished": surface_run.CLOSED_SKIN_LIMIT_S}
-    assert "did not finish in 5 minutes" in surface_run.CLOSED_SKIN_UNFINISHED
-
-
-def test_a_finished_closed_skin_check_is_not_told(tmp_path, monkeypatch):
-    ws = _stage(sx.closed_skin(40.0, 40.0, 40.0), tmp_path / "ws")
-    assert FD.solids_from_shells(ws, {}) == 1
-    no_plate = {"bodies": [{"body": "Part_1", "verdict": "solid", "why": surface_run.CLOSED_SKIN_NO_PLATE}]}
-    monkeypatch.setattr(ms, "extract_file", lambda *a, **k: no_plate)
-    told: dict = {}
-    assert surface_run.closed_skin_check(ws, told) is True and told == {}
 
 
 def test_a_nearly_closed_file_meshed_as_a_shell_is_told_it_has_gaps():

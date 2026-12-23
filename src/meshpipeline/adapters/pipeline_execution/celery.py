@@ -7,6 +7,7 @@ import logging
 import uuid
 
 from meshpipeline.adapters.pipeline_execution.celery_app import celery_app
+from meshpipeline.application import flow_inside
 from meshpipeline.application.geometry_check import (
     NAMING_HARD_LIMIT_S,
     NAMING_SOFT_LIMIT_S,
@@ -14,7 +15,6 @@ from meshpipeline.application.geometry_check import (
     SCOUT_SOFT_LIMIT_S,
 )
 from meshpipeline.application.pipeline_run import run_pipeline
-from meshpipeline.application.shell_check import SHELL_CHECK_LIMIT_S
 from meshpipeline.settings import study as study_cfg
 
 logger = logging.getLogger(__name__)
@@ -58,7 +58,10 @@ def run_simulation(**kwargs) -> dict:
     held = held_for_update(getattr(run_simulation, "request", None), kwargs)
     if held is not None:
         return held
-    return _logged_run(getattr(run_simulation, "request", None), kwargs, lambda: run_pipeline(**kwargs))
+    try:
+        return _logged_run(getattr(run_simulation, "request", None), kwargs, lambda: run_pipeline(**kwargs))
+    finally:
+        flow_inside.task_over()     # (a flow mesh's inside may still be on its way to the store: the next job starts)
 
 
 def _logged_run(request, kwargs: dict, run) -> dict:
@@ -196,15 +199,14 @@ def read_part_words(**kwargs) -> dict:
     bind=False,
     max_retries=0,
     acks_late=True,
-    # (no time limit here: the chat's worker runs its turns as threads, which celery cannot stop - the turn keeps its own
-    # clock, application/engineer_chat.TURN_STOP_S)
+    # (no time limit: a turn ends on silence or Stop, application/engineer_chat.QUIET_S)
 )
 def engineer_talk(**kwargs) -> dict:
     # THE AI MESH ENGINEER ANSWERS ONE MESSAGE (addendum 1): an FEA solid's chat at the plan step and after a run,
     # from the job record. A queue of its own (celery_app.task_routes), counted while it runs as a chat turn.
     # One conversation's turns go one after the other (talk_order); no other conversation is waited on.
-    # A TURN LOST WITH ITS MACHINE IS ASKED AGAIN, once, from the start (lost_talk): recorded while it runs, inside its
-    # running mark; an attempt a later one has replaced is refused.
+    # A TURN LOST WITH ITS MACHINE IS ASKED AGAIN from the start (lost_talk): recorded while it runs, inside its running
+    # mark; an attempt a later one has replaced is refused.
     from meshpipeline.adapters.pipeline_execution import lost_talk
     from meshpipeline.adapters.pipeline_execution.geometry_running import RUNNING_TALK_KEY_TEMPLATE, running
     from meshpipeline.adapters.pipeline_execution.talk_order import in_order, talk_task_id
@@ -219,32 +221,37 @@ def engineer_talk(**kwargs) -> dict:
         return run_talk(**kwargs, behind_own_s=behind_own_s)
 
 
+@celery_app.task(name="worker.tasks.keep_machine", bind=False, max_retries=0, ignore_result=True)
+def keep_machine(session_id: str) -> None:
+    # THE CONVERSATION'S MESH MACHINE, STARTED OR KEPT (RUN-20): asked by the app at an upload and at every change the
+    # user makes before a build. On the chat's worker: it has a slot at once, and its identity starts machines.
+    from meshpipeline.contracts.mesh_execution import warm_for_session
+    warm_for_session(session_id)
+
+
 def ask_talk_again(kwargs: dict, attempt: int, task_id: str) -> None:
     """The lost-turn sweep's enqueue (lost_talk.sweep): the same turn, as its next attempt, under its own task id. Its
     place in the conversation's line is the one it already holds (talk_order: not joined again; a later turn waiting
     there keeps it, lost_talk.holds_place). The page is told in one plain line while it waits for a worker."""
     from meshpipeline.adapters.pipeline_execution import lost_talk
-    engineer_talk.apply_async(kwargs={**kwargs, lost_talk.ATTEMPT_ARG: int(attempt)},
-                              task_id=f"{task_id}-a{int(attempt)}")
     from meshpipeline.application.engineer_chat import tell_lost
     tell_lost(str(kwargs.get("session_id") or ""), str(kwargs.get("key") or ""))
+    engineer_talk.apply_async(kwargs={**kwargs, lost_talk.ATTEMPT_ARG: int(attempt)},
+                              task_id=f"{task_id}-a{int(attempt)}")
 
 
 def sweep_lost_work() -> dict:
     """THE LOST-MACHINE SWEEP every worker runs (runtime/celery_worker): study builds whose heartbeat stopped
     (application/study_service.sweep_lost) and talk turns whose running mark stopped (lost_talk.sweep), each picked up
-    again from the start, once. Never raises."""
+    again from the start. Never raises."""
     from meshpipeline.adapters.pipeline_execution import lost_talk
     from meshpipeline.application import study_service
-    from meshpipeline.application.engineer_chat import lost_twice
     out: dict = {}
     try:
         out["studies"] = study_service.sweep_lost()
     except Exception:  # noqa: BLE001 - the next sweep tries again
         logger.warning("lost work: the study sweep failed", exc_info=True)
-    out["talk"] = lost_talk.sweep(
-        enqueue=ask_talk_again,
-        give_up=lambda kw: lost_twice(str(kw.get("session_id") or ""), str(kw.get("key") or "")))
+    out["talk"] = lost_talk.sweep(enqueue=ask_talk_again)
     return out
 
 
@@ -266,8 +273,11 @@ def study_worker_turn(**kwargs) -> dict:
     # with its own record, on the study queue so studies never slow another user's chat (application/study_workers).
     # (not marked as a running geometry check: the study queue's fleet is sized apart, deploy/gcp/worker/study_workers)
     from meshpipeline.application.study_workers import run_worker
-    return run_worker(str(kwargs.get("study_id") or ""), int(kwargs.get("build") or 0),
-                      int(kwargs.get("attempt") or 1))
+    try:
+        return run_worker(str(kwargs.get("study_id") or ""), int(kwargs.get("build") or 0),
+                          int(kwargs.get("attempt") or 1))
+    finally:
+        flow_inside.task_over()
 
 
 def start_study_worker(*, study_id: str, build: int, attempt: int = 1) -> None:
@@ -297,13 +307,21 @@ def ask_study_build_view(*, study_id: str, build: int) -> None:
                                  task_id=f"study-view-{study_id}-b{int(build)}-{uuid.uuid4().hex[:6]}")
 
 
+@celery_app.task(name="worker.tasks.build_inside", bind=False, max_retries=0)
+def build_inside(**kwargs) -> dict:
+    # A SOLID'S INSIDE FOR SECTION, for a build that kept none: made from the build's stored mesh the first time Section
+    # is asked for (application/build_inside), about 20 s for 1.5 million elements. And a flow mesh's, when the worker
+    # that was making it went away.
+    from meshpipeline.application.build_inside import make_inside
+    return make_inside(job_id=str(kwargs.get("job_id") or ""), study_id=str(kwargs.get("study_id") or ""),
+                       build=int(kwargs.get("build") or 0))
+
+
 def _install_study_starter() -> None:
     # (the queue's own adapter fills the study engine's port, as the composition root does for the launcher: the
     # application never imports this module)
-    from meshpipeline.application import family_probe, study_service, version_service
+    from meshpipeline.application import study_service
     study_service.configure(starter=start_study_worker)
-    # (a family's count test meshes the part where the lead's turn runs: the chat's worker has the meshers)
-    version_service.use_count_probe(family_probe.probe)
 
 
 _install_study_starter()
@@ -345,32 +363,6 @@ def measure_walls(**kwargs) -> dict:
         return {"measured": measure_if_missing(str(kwargs.get("session_id") or ""), str(kwargs.get("owner_id") or ""))}
 
 
-def _sizing_limits() -> tuple[int, int]:
-    from meshpipeline.application.geometry_check import SIZING_MARGIN_S
-    from meshpipeline.engines.fea_plan_options import BUDGET_S
-    return int(BUDGET_S + SIZING_MARGIN_S), int(BUDGET_S + SIZING_MARGIN_S + 60)
-
-
-@celery_app.task(
-    name="worker.tasks.watch_fea_sizing",
-    bind=False,
-    max_retries=0,
-    acks_late=True,
-    # a look takes a moment; the limits are for the sizing it runs here when the VM failed it (TIME-21)
-    soft_time_limit=_sizing_limits()[0],
-    time_limit=_sizing_limits()[1],
-)
-def watch_fea_sizing(**kwargs) -> dict:
-    # TIME-21: ONE LOOK AT A BIG FEA SIZING ON A VM OF ITS OWN (application/big_sizing.watch). The naming task gave
-    # its slot back when it sent the sizing away; this look takes a slot for a moment, queues the next one, and stores
-    # the result when it lands - or sizes it here, as before, when the VM failed it.
-    from meshpipeline.adapters.pipeline_execution.geometry_running import running
-    from meshpipeline.application.big_sizing import watch
-    with running(_task_id(watch_fea_sizing, f"fea-sizing-{kwargs.get('session_id', '')}")):
-        return {"status": watch(str(kwargs.get("session_id") or ""), str(kwargs.get("token") or ""),
-                                dict(kwargs.get("handle") or {}), kwargs.get("interpretation"))}
-
-
 #: the naming's yields so far (a task argument the naming body never sees), and how many it may make: each
 #: one lets a waiting task run first, so a busy queue can never keep a naming from its turn for long
 NAMING_YIELDED = "naming_yielded"
@@ -388,19 +380,6 @@ def _task_id(task, fallback: str) -> str:
     return str(getattr(request, "id", None) or fallback)
 
 
-@celery_app.task(
-    name="worker.tasks.shell_check_geometry",
-    bind=False,
-    max_retries=0,
-    soft_time_limit=SHELL_CHECK_LIMIT_S + 120,
-    time_limit=SHELL_CHECK_LIMIT_S + 180,
-)
-def shell_check_geometry(**kwargs) -> dict:
-    # SHSTAGE-2: AN FEA PART'S SHELL CHECK, started once the part is measured: its mid-surface found and
-    # drawn for the stage's "Mesh as" choice. Same queue as the scout and the naming (the user is on the
-    # stage); the extraction runs in a child process with its own time limit (application/shell_check).
-    from meshpipeline.application.shell_check import run_shell_check
-    return run_shell_check(**kwargs)
 
 
 async def launch(db, job_id: str, payload: dict) -> None:

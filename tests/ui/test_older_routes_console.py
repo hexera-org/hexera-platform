@@ -224,13 +224,14 @@ def test_the_flow_panel_shows_what_opus_sets_and_takes_none_of_it_on_its_part(li
     assert got["said"] >= 9 and got["saidOff"] == got["said"], got
     assert got["titles"] == ["Opus sets this from the chat."], got
     assert got["axis"] == "+x", got                       # still held, as the check measured it
-    # A FACT IS TEXT (Areen, 22 Dec): no box or list is seen, and the flow's set-up is the plan card's, not said twice
+    # A FACT IS TEXT, AND NO PANEL BESIDE THE PART (Areen, 22 Dec): nothing of it is on the screen - the flow's set-up
+    # is the plan card's - and what it keeps to send on is words, never a box
     seen = live.evaluate("""(() => { const f = document.querySelector('#gstage-or-panel-opus .gc-form');
+      const panel = f.closest('.gc-panel');
       return {boxes: [...f.querySelectorAll('input, select, button')].filter((e) => e.offsetParent).length,
-              said: [...f.querySelectorAll('.gc-said')].filter((e) => e.offsetParent).map((e) => e.textContent),
-              text: f.innerText}; })()""")
-    assert seen["boxes"] == 0 and "around the part" in seen["said"], seen
-    assert "Far field" not in seen["text"] and "Flow along" not in seen["text"], seen
+              panel: panel.hidden && !panel.offsetParent,
+              said: [...f.querySelectorAll('.gc-said')].map((e) => e.textContent)}; })()""")
+    assert seen["boxes"] == 0 and seen["panel"] is True and "around the part" in seen["said"], seen
     assert got["kept"] == 3 and got["keptOff"] == 3 and got["addHint"] is False, got
     assert_clean(live, "the flow panel on Opus's part")
 
@@ -448,12 +449,12 @@ def test_a_chat_reply_naming_a_run_or_a_change_attaches_nothing_on_opus_part(liv
 def test_nothing_is_shown_as_reviewed_when_the_review_was_inconclusive(live, outcome):
     """R8: a run delivered with its review inconclusive - or that nobody reviewed (application/final_result
     "delivered_not_reviewed": a safety mesh, another mesher's build on Opus's run), or with no review outcome at all
-    (review_outcome_of None: no verdict was given; wave 5, console R2) - is never "Passed." (nor a tick),
+    (review_outcome_of None: no verdict was given; wave 5, console R2) - is never "Passed.",
     and a run the review found for the wrong problem is a fail - on the result panel, the review row, its verdict word
     and the run box."""
     out = live.evaluate("""(async () => {
       const { verdictOf } = await import('/static/js/viewer/result_panel.js');
-      const { reviewEnd, reviewMark } = await import('/static/js/render/review_row.js');
+      const { reviewEnd } = await import('/static/js/render/review_row.js');
       const { verdictWords } = await import('/static/js/core/run_format.js');
       const { createRunProgress } = await import('/static/js/render/run_progress.js');
       const data = {pass: true, reviewOutcome: '__O__', concerns: [], notes: [], findings: []};
@@ -462,12 +463,12 @@ def test_nothing_is_shown_as_reviewed_when_the_review_was_inconclusive(live, out
       m.final({pass: true, unreviewed: true, totalMs: 60000}, 0);
       return {panel: verdictOf({outcome: '__O__', withNotes: []}),
               wrong: verdictOf({outcome: 'wrong_problem'}),
-              row: end.verdict, mark: reviewMark(end, {checks: {bad: []}}), word: verdictWords(data),
+              row: end.verdict, word: verdictWords(data),
               box: m.view().current};
     })()""".replace("__O__", outcome))
-    assert out["panel"]["cls"] == "warn" and out["panel"]["head"] == "Delivered, not reviewed.", out
+    assert out["panel"]["cls"] == "pass" and out["panel"]["head"] == "Delivered, not reviewed.", out
     assert out["wrong"]["cls"] == "fail" and "Passed" not in out["wrong"]["head"], out
-    assert out["row"] == "Delivered, not reviewed." and out["mark"] == "warn", out
+    assert out["row"] == "Delivered, not reviewed.", out
     assert out["word"] == "Not reviewed" and out["box"].startswith("Mesh ready, not reviewed"), out
     assert_clean(live, "an inconclusive review")
 
@@ -620,8 +621,8 @@ def test_a_reloaded_run_page_reads_the_owner_from_the_history(page, base_url, op
 
 def test_a_build_nobody_reviewed_is_never_said_to_have_passed(live):
     """R2: a build delivered that no review passed (status "not_reviewed", build_ledger_record.status_of) reads "Not
-    reviewed" in the build list, its header, the study rows and the pipeline's words - never "Passed", never the ok
-    colour - and a server's own status words still win."""
+    reviewed" in the build list, its header, the study rows and the pipeline's words - never "Passed" - and a server's
+    own status words still win. Its mark is green: a mesh was delivered (Areen, 22 Dec)."""
     got = live.evaluate("""(async () => {
       const F = await import('/static/js/workspace/frame/format.js');
       const { statusWords } = await import('/static/js/workspace/studies/words.js');
@@ -637,8 +638,8 @@ def test_a_build_nobody_reviewed_is_never_said_to_have_passed(live):
       host.remove();
       return out;
     })()""")
-    assert got["role"] == "warn" and got["word"] == "Not reviewed" and got["mesh"], got
-    assert got["study"] == ["Not reviewed", "warn"] and got["list"] == "Not reviewed", got
+    assert got["role"] == "ok" and got["word"] == "Not reviewed" and got["mesh"], got
+    assert got["study"] == ["Not reviewed", "ok"] and got["list"] == "Not reviewed", got
     assert "Not reviewed" in got["header"] and "Passed" not in got["header"], got
     assert got["said"] == "Delivered, not reviewed", got
 
@@ -646,7 +647,7 @@ def test_a_build_nobody_reviewed_is_never_said_to_have_passed(live):
 def test_a_build_delivered_with_concerns_is_never_said_to_have_passed_with_notes(live):
     """Wave-6 A1: a build delivered with a check or an ask left open (status "concerns", build_ledger_record.status_of)
     reads "Delivered with concerns" in the build list, the study rows and its header, has a mesh, and its viewer
-    verdict is "Delivered with concerns." - never "Passed with notes"."""
+    verdict is "Delivered with concerns." - never "Delivered with notes"."""
     got = live.evaluate("""(async () => {
       const F = await import('/static/js/workspace/frame/format.js');
       const { statusWords } = await import('/static/js/workspace/studies/words.js');
@@ -657,8 +658,8 @@ def test_a_build_delivered_with_concerns_is_never_said_to_have_passed_with_notes
               study: statusWords('concerns'), header: buildHeaderHtml(b),
               verdict: verdictOf({metrics: {pass: true}, outcome: 'delivered_with_concerns'}).head};
     })()""")
-    assert got["role"] == "warn" and got["word"] == "Delivered with concerns" and got["mesh"], got
-    assert got["study"] == ["Delivered with concerns", "warn"], got
+    assert got["role"] == "ok" and got["word"] == "Delivered with concerns" and got["mesh"], got
+    assert got["study"] == ["Delivered with concerns", "ok"], got
     assert "Delivered with concerns" in got["header"] and "Passed" not in got["header"], got
     assert got["verdict"] == "Delivered with concerns.", got
 
@@ -714,14 +715,39 @@ def test_a_refused_stop_is_said_in_its_dialog_never_as_the_assistant(live):
     assert got["err"] == got["want"] and got["bubbles"] == 0, got
 
 
+def test_a_stop_hands_a_ready_mesh_over_and_pressed_again_ends_the_run(live):
+    """Areen, 22 Dec: at every end the best valid mesh is delivered. The first Stop leaves the choice to the server and
+    says so; a run that is handing its mesh over is ended at once by the next one, and the dialog says what that costs."""
+    got = live.evaluate("""(async () => {
+      const real = window.fetch.bind(window), sent = [];
+      window.fetch = (u, o) => String(u).includes('/cancel')
+        ? (sent.push(JSON.parse(o.body)), Promise.resolve(new Response(JSON.stringify({job_id: 'x', status: 'running', finishing: true}),
+            {status: 200, headers: {'Content-Type': 'application/json'}})))
+        : real(u, o);
+      const { confirmCancel } = await import('/static/js/shell/cancel.js');
+      const said = [];
+      for (let k = 0; k < 2; k++) {
+        confirmCancel('or-stop-ready');
+        said.push(document.querySelector('.v-modal .box').textContent);
+        document.getElementById('c-go').click();
+        for (let i = 0; i < 50 && document.querySelector('.v-modal'); i++) await new Promise((r) => setTimeout(r, 50));
+      }
+      window.fetch = real;
+      return {said, sent, open: !!document.querySelector('.v-modal')};
+    })()""", timeout=30)
+    assert [s["at_once"] for s in got["sent"]] == [False, True] and not got["open"], got
+    assert "If one of its meshes is ready, you get that one" in got["said"][0], got
+    assert "you get no mesh from this run" in got["said"][1], got
+
+
 @pytest.mark.parametrize("outcome,word", [
     ("delivered_with_concerns", "Delivered with concerns"),
     ("asks_not_met", "Delivered, but 1 of the 3 things you asked for was not met"),
-    ("passed_with_notes", "Passed with notes"),
+    ("passed_with_notes", "Delivered with notes"),
     ("passed", "Passed"),
 ])
 def test_the_review_rows_heading_says_the_servers_status_words(live, outcome, word):
-    """Wave 7 A2 (console D1): the review row's heading (core/run_format.verdictWords) is never "Passed with notes"
+    """Wave 7 A2 (console D1): the review row's heading (core/run_format.verdictWords) is never "Delivered with notes"
     over a mesh delivered with concerns or with an ask missed - the same words as the result panel and the ledger."""
     got = live.evaluate("""(async () => {
       const { verdictWords } = await import('/static/js/core/run_format.js');
@@ -731,8 +757,8 @@ def test_the_review_rows_heading_says_the_servers_status_words(live, outcome, wo
 
 
 def test_an_fea_check_that_measured_nothing_is_never_passed_and_opus_floor_note_is_a_note(live):
-    """Wave 7 A2 (console D2, decision 2): the FEA block's "unmeasured" check reads "Not fully checked." with a
-    warning, never "Passed with notes."; Opus's own FEA "note" (its element floor not met) on a reviewed mesh is a pass
+    """Wave 7 A2 (console D2, decision 2): the FEA block's "unmeasured" check reads "Not fully checked.",
+    never "Delivered with notes."; Opus's own FEA "note" (its element floor not met) on a reviewed mesh is a pass
     with notes, never a plain "Passed."; and Opus's FEA block saying nobody reviewed it is "Delivered, not reviewed."."""
     got = live.evaluate("""(async () => {
       const { verdictOf } = await import('/static/js/viewer/result_panel.js');
@@ -742,9 +768,9 @@ def test_an_fea_check_that_measured_nothing_is_never_passed_and_opus_floor_note_
               unreviewed: verdictOf(o, {check: {outcome: 'note'}, reviewed: false}),
               pass: verdictOf(o, {check: {outcome: 'pass'}, reviewed: true})};
     })()""")
-    assert got["unmeasured"]["cls"] == "warn" and got["unmeasured"]["head"] == "Not fully checked.", got
-    assert got["note"]["cls"] == "notes" and got["note"]["head"] == "Passed with notes.", got
-    assert got["unreviewed"]["cls"] == "warn" and got["unreviewed"]["head"] == "Delivered, not reviewed.", got
+    assert got["unmeasured"]["cls"] == "pass" and got["unmeasured"]["head"] == "Not fully checked.", got
+    assert got["note"]["cls"] == "pass" and got["note"]["head"] == "Delivered with notes.", got
+    assert got["unreviewed"]["cls"] == "pass" and got["unreviewed"]["head"] == "Delivered, not reviewed.", got
     assert got["pass"]["head"] == "Passed.", got
 
 

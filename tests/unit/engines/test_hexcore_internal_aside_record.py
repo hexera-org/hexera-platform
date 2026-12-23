@@ -28,3 +28,12 @@ def test_a_stop_on_the_engineers_route_never_promises_another_mesher():
     # the step-aside's own sentence closes on its reason: it promises no other mesher
     assert FS.aside_words("too_few_ports").endswith(".") and "mesher" not in FS.aside_words("too_few_ports").lower()
     assert not hasattr(FS, "ASIDE_TAIL") and not hasattr(FS, "PINNED_TAIL")
+
+
+def test_the_step_aside_record_carries_no_fixed_way_forward(tmp_path) -> None:
+    from meshpipeline.engines.preflight import read_refusal
+    I.write_aside_record(tmp_path, "two_fluids", "Hex core stepped aside: the inlet does not reach the outlet.")
+    ref = read_refusal(tmp_path)
+    assert ref is not None and ref.facts["stepped_aside"] is True and "way_forward" not in ref.facts
+    I.write_aside_record(tmp_path, "not_cad", "Hex core stepped aside: no CAD.")
+    assert "way_forward" not in read_refusal(tmp_path).facts             # type: ignore[union-attr]

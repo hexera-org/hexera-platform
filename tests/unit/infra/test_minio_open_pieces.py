@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from meshpipeline.adapters.object_storage.minio import MinioStore
-from meshpipeline.contracts.object_storage import ObjectNotFound, StorageError
+from meshpipeline.contracts.object_storage import ObjectNotFound, OutsideObject, StorageError
 
 pytest.importorskip("minio")
 from minio.error import S3Error  # noqa: E402
@@ -34,8 +34,10 @@ class _Reply:
         self.ended.append("release")
 
 
-def _store(reply=None, error: str = ""):
-    def get_object(_bucket, _key):
+def _store(reply=None, error: str = "", asked=None):
+    def get_object(_bucket, _key, **part):
+        if asked is not None:
+            asked.append(part)
         if error:
             raise S3Error(response=None, code=error, message="m", resource="r", request_id="q", host_id="h")
         return reply
@@ -57,6 +59,20 @@ def test_an_object_comes_in_pieces_and_its_connection_goes_back():
 def test_what_cannot_be_read_is_known_before_the_first_piece(code, says):
     with pytest.raises(says):
         _store(error=code).open_pieces(object_key="jobs/a/x.bin")
+
+
+def test_a_part_of_an_object_is_asked_for_alone_and_is_all_there_or_refused():
+    r, asked = _Reply(b"12345"), []
+    r.headers = {"Content-Length": "5"}
+    assert b"".join(_store(r, asked=asked).open_pieces(object_key="jobs/a/x.bin", start=7, size=5)) == b"12345"
+    assert asked == [{"offset": 7, "length": 5}] and r.ended == ["close", "release"]
+    short = _Reply(b"123")                      # (a range that ends past the object: a store sends what there is)
+    short.headers = {"Content-Length": "3"}
+    with pytest.raises(OutsideObject):
+        _store(short).open_pieces(object_key="jobs/a/x.bin", start=7, size=5)
+    assert short.ended == ["close", "release"] and short.asked == []
+    with pytest.raises(OutsideObject):
+        _store(error="InvalidRange").open_pieces(object_key="jobs/a/x.bin", start=70, size=5)
 
 
 def test_a_read_that_breaks_is_raised_and_one_given_up_is_let_go():

@@ -110,6 +110,33 @@ def test_twin_triangles_go_in_pairs_with_the_segments_they_leave_bare(model):
     assert sum(len(e) for s in f for e in gmsh.model.mesh.getElements(2, s)[1]) == n0
 
 
+def test_surface_with_no_element_under_it_is_taken_out_after_the_fill(model):
+    # (22 Dec: films of 0.2 mm between a tube and its blades were left empty; 232 triangles stood in the delivery with
+    # nothing under them, and writing it stopped on the first)
+    o = gmsh.model.occ
+    o.addBox(0, 0, 0, 10, 10, 10)
+    o.synchronize()
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 3.0)
+    gmsh.model.mesh.generate(3)
+    assert CROSS.drop_bare(gmsh) == (0, 0.0, [])
+    els, nodes = gmsh.model.mesh.getElementsByType(4)
+    tets = np.asarray(nodes, dtype=np.int64).reshape(-1, 4)
+    f = 1
+    tri_tags, tri = gmsh.model.mesh.getElementsByType(2, f)
+    tri = np.asarray(tri, dtype=np.int64).reshape(-1, 3)
+    gone = {tuple(t) for t in np.sort(tri[:2], axis=1).tolist()}
+    behind = [int(e) for e, t in zip(els, tets.tolist(), strict=True)
+              if any(tuple(sorted(t[:k] + t[k + 1:])) in gone for k in range(4))]
+    gmsh.model.mesh.removeElements(3, 1, behind)
+    total = len(gmsh.model.mesh.getElementsByType(2)[0])
+    n, area, faces = CROSS.drop_bare(gmsh)
+    assert n >= 2 and f in faces and area > 0
+    assert len(gmsh.model.mesh.getElementsByType(2)[0]) == total - n
+    kept = {int(e) for e in gmsh.model.mesh.getElementsByType(2, f)[0]}
+    assert not kept & {int(e) for e in tri_tags[:2]}
+    assert CROSS.drop_bare(gmsh) == (0, 0.0, [])
+
+
 def test_faces_that_no_size_separates_are_said_with_the_place_and_the_rounds_are_bounded(model):
     # two boxes that overlap in the CAD, never fragmented: they cross at any size
     gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
@@ -152,87 +179,8 @@ def test_the_volume_step_keeps_the_surface_it_was_given(model):
     assert len(gmsh.model.mesh.getElementsByType(4)[0]) > 0
 
 
-HXT_FAILED = """Info    : Done meshing 2D (Wall 0.9s, CPU 1.1s)
-surface_cross: 285 crossing(s) -> {left} in 1 round(s)
-Info    : Meshing 3D...
-Info    : Creating an empty mesh with 3962 vertices
-Error   : HXT 3D mesh failed
-"""
-
-
-@pytest.mark.parametrize(("text", "again"), [
-    (HXT_FAILED.format(left=0), True),
-    (HXT_FAILED.format(left=17), False),                                  # the surface still crosses: no mesher fills it
-    (HXT_FAILED.format(left=0).rsplit("Error", 1)[0], True),              # died there with no words
-    ("Info    : Meshing 2D...\nInfo    : [100%] Splitting those edges\n", False),     # the surface mesher failed
-    (HXT_FAILED.format(left=0) + "Info    : Done meshing 3D (Wall 3s)\n", False),
-])
-def test_delaunay_is_tried_only_when_hxt_failed_on_a_sound_surface(tmp_path, text, again):
-    from meshpipeline.engineer.routes.gmsh_fea import hxt_fell
-
-    (tmp_path / "build.log").write_text(text)
-    assert hxt_fell(tmp_path / "build.log") is again
-
-
-def test_the_volume_is_filled_once_more_by_delaunay_and_it_is_said(tmp_path, monkeypatch):
-    from meshpipeline.engineer.routes import gmsh_fea as FEA
-    from meshpipeline.engineer.routes.base import BuildResult
-
-    route = FEA.GmshFea(tmp_path / "part.step")
-    out = tmp_path / "builds" / "b1"
-    out.mkdir(parents=True)
-    asked = []
-
-    def once(run_dir, build_id, controls, *, stall_s, each_part=False, volume_mesher=""):
-        asked.append(volume_mesher)
-        (out / "build.log").write_text(HXT_FAILED.format(left=0))
-        ok = volume_mesher == "delaunay"
-        return BuildResult(build_id=build_id, ok=ok, seconds=1.0, engine="gmsh", applied=[], notes=[],
-                           error="" if ok else "Exception: HXT 3D mesh failed")
-
-    monkeypatch.setattr(route, "_build_once", once)
-    got = route.build(tmp_path, "b1", [])
-    assert got.ok and asked == ["", "delaunay"]
-    assert "Delaunay filled it instead" in got.notes[-1]
-
-
 SPLIT = ("Info    : Meshing 2D...\nInfo    : [100%] :-( There are 4 intersections in the 1D mesh (curves 7 15)\n"
          "Info    : [100%] 8-| Splitting those edges and trying again - level 6\n")
-
-
-def _ladder(tmp_path, monkeypatch, logs, ok_when, parts=1):
-    """The route with builds that write the log `logs(how)` gives and pass when `ok_when(how)`; (result, the hows)."""
-    from meshpipeline.engineer.routes import gmsh_fea as FEA
-    from meshpipeline.engineer.routes.base import BuildResult
-
-    route = FEA.GmshFea(tmp_path / "part.step")
-    out = tmp_path / "builds" / "b1"
-    out.mkdir(parents=True)
-    asked = []
-
-    def once(run_dir, build_id, controls, *, stall_s, **how):
-        asked.append(how)
-        (out / "build.log").write_text(logs(how))
-        ok = ok_when(how)
-        return BuildResult(build_id=build_id, ok=ok, seconds=1.0, engine="gmsh", applied=[], notes=[],
-                           error="" if ok else "Exception: HXT 3D mesh failed")
-
-    monkeypatch.setattr(route, "_build_once", once)
-    monkeypatch.setattr(FEA.GmshFea, "_parts", staticmethod(lambda _run: parts))
-    return route.build(tmp_path, "b1", []), asked
-
-
-def test_parts_on_their_own_get_delaunay_too_when_hxt_fails_there(tmp_path, monkeypatch):
-    got, asked = _ladder(tmp_path, monkeypatch, lambda how: HXT_FAILED.format(left=0),
-                         lambda how: bool(how.get("each_part") and how.get("volume_mesher")), parts=3)
-    assert got.ok and asked == [{}, {"volume_mesher": "delaunay"}, {"each_part": True},
-                                {"volume_mesher": "delaunay", "each_part": True}]
-    assert any("on its own" in n for n in got.notes) and "Delaunay" in got.notes[-1]
-
-
-def test_the_ladder_ends(tmp_path, monkeypatch):
-    got, asked = _ladder(tmp_path, monkeypatch, lambda how: HXT_FAILED.format(left=0), lambda how: False, parts=2)
-    assert not got.ok and len(asked) == 4
 
 
 def test_a_mend_that_made_more_crossings_is_undone(model):
@@ -249,22 +197,6 @@ def test_a_mend_that_made_more_crossings_is_undone(model):
     got = CROSS.mend(gmsh, _remesh, base)
     assert got["left"] <= first
     assert len(gmsh.model.mesh.getNodes()[0]) == before
-
-
-def test_a_build_that_died_splitting_shared_edges_is_made_again_one_face_at_a_time(tmp_path, monkeypatch):
-    got, asked = _ladder(tmp_path, monkeypatch, lambda how: "" if how else SPLIT, lambda how: bool(how.get("one_thread")))
-    assert got.ok and asked == [{}, {"one_thread": True}]
-    assert "one face at a time" in got.notes[-1] and got.seconds == 2.0
-
-
-def test_one_thread_is_kept_only_when_it_got_the_surface_through(tmp_path, monkeypatch):
-    (tmp_path / "a").mkdir()
-    (tmp_path / "b").mkdir()
-    _got, asked = _ladder(tmp_path / "a", monkeypatch, lambda how: HXT_FAILED.format(left=0) if how else SPLIT,
-                          lambda how: False, parts=2)
-    assert len(asked) == 5 and all(a.get("one_thread") for a in asked[1:])
-    _got, asked = _ladder(tmp_path / "b", monkeypatch, lambda how: SPLIT, lambda how: False, parts=2)
-    assert asked == [{}, {"one_thread": True}, {"each_part": True}]
 
 
 def test_a_finished_surface_is_not_a_split_race(tmp_path):
@@ -321,11 +253,6 @@ def test_crossings_that_multiply_end_the_mend_and_it_is_undone(model, monkeypatc
     assert len(calls) == 2 and got["left"] == 10 and got["rounds"] == 0     # one finer round, then as it was
 
 
-def test_a_mend_that_did_not_work_is_not_tried_again_for_the_parts_on_their_own(tmp_path, monkeypatch):
-    _got, asked = _ladder(tmp_path, monkeypatch, lambda how: HXT_FAILED.format(left=12), lambda how: False, parts=2)
-    assert asked == [{}, {"each_part": True, "mend": False}]
-
-
 def test_no_finer_round_when_told_so(model):
     gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
     gmsh.model.occ.addBox(5, 5, 5, 10, 10, 10)
@@ -334,6 +261,26 @@ def test_no_finer_round_when_told_so(model):
     calls = []
     got = CROSS.mend(gmsh, lambda _what: calls.append(1), finer=False)
     assert not calls and got["left"] > 0
+
+
+def test_a_sharp_tip_meshed_flat_is_not_cut_off(model):
+    from meshpipeline.engineer.surface_tips import make_tips
+
+    gmsh.model.occ.addCone(0, 0, 0, 0, 0, 100, 5, 0)
+    gmsh.model.occ.synchronize()
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 12)
+    gmsh.model.mesh.generate(2)
+    X, T, _own = CROSS.surface(gmsh)
+    pairs = CROSS.folded(X, T)
+    if not len(pairs):
+        pytest.skip("this gmsh does not mesh the tip flat")
+    # (as the route does it: the tip first, then whatever still crosses; finer sizes alone lost 2 to 7 mm of it)
+    assert make_tips(gmsh) == 1
+    got = CROSS.mend(gmsh, _remesh)
+    X, T, _own = CROSS.surface(gmsh)
+    assert (got is None or got["left"] == 0) and X[np.unique(T)][:, 2].max() > 99.99
+    gmsh.model.mesh.generate(3)
+    assert len(gmsh.model.mesh.getElementsByType(4)[0]) > 0
 
 
 def test_a_sharp_tip_meshed_flat_is_meshed_finer_not_cut_off(model, monkeypatch):
@@ -387,17 +334,6 @@ def test_bodies_that_overlap_are_not_mended_when_each_is_meshed_on_its_own(model
         assert len(gmsh.model.mesh.getElementsByType(4, v)[0]) > 0
 
 
-def test_a_failed_mend_is_tried_again_part_by_part_only_when_bodies_crossed_each_other(tmp_path):
-    from meshpipeline.engineer.routes.gmsh_fea import mend_failed
-
-    log = tmp_path / "build.log"
-    for line, failed in (("9 crossing(s) -> 9 in 0 round(s), 0 of them between two bodies", True),
-                         ("9 crossing(s) -> 9 in 0 round(s), 4 of them between two bodies", False),
-                         ("9 crossing(s) -> 0 in 2 round(s), 0 of them between two bodies", False)):
-        log.write_text(f"surface_cross: {line}\n")
-        assert mend_failed(log) is failed
-
-
 def test_a_pipe_wall_is_sized_from_its_thickness_and_bend(model):
     outer = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 400, 10)
     inner = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 400, 9.8)
@@ -415,7 +351,104 @@ def test_a_pipe_wall_is_sized_from_its_thickness_and_bend(model):
     assert done["left"] == 0 and done["rounds"] == 1
 
 
+def test_a_spot_one_body_still_crosses_is_cut_out_and_closed_and_the_volume_fills():
+    import gmsh as G
+
+    from meshpipeline.engineer import surface_cross as CROSS
+
+    G.initialize(interruptible=False)
+    try:
+        G.option.setNumber("General.Terminal", 0)
+        G.model.add("plate")
+        G.model.occ.addBox(0, 0, 0, 60, 40, 2)
+        G.model.occ.synchronize()
+        G.option.setNumber("Mesh.MeshSizeMax", 3)
+        G.option.setNumber("Mesh.MeshSizeMin", 3)
+        G.model.mesh.generate(2)
+        top = max((t for _d, t in G.model.getEntities(2)), key=lambda t: G.model.occ.getCenterOfMass(2, t)[2])
+        tags, xyz, _uv = G.model.mesh.getNodes(2, top)
+        k = int(np.argmin(np.linalg.norm(np.reshape(xyz, (-1, 3)) - [30, 20, 2], axis=1)))
+        x, y, _z = np.reshape(xyz, (-1, 3))[k]
+        G.model.mesh.setNode(int(tags[k]), [x, y, -1.0], [])          # one point of the top, through the bottom
+        assert CROSS.find(G)["count"] > 0
+        did = CROSS.refill(G)
+        assert did["bodies"] == 1 and did["spots"] >= 1
+        assert CROSS.find(G)["count"] == 0
+        G.option.setNumber("Mesh.Algorithm3D", 10)
+        G.model.mesh.generate(3)
+        assert len(G.model.mesh.getElementsByType(4)[0]) > 100
+    finally:
+        G.finalize()
+
+
 def test_a_spot_grows_at_the_builds_own_growth(model):
     assert CROSS.growth_rate(gmsh) == pytest.approx(SIZES.DEFAULT_GROWTH - 1.0)
     gmsh.model.setAttribute(CROSS.GROWTH_ATTRIBUTE, ["1.12"])
     assert CROSS.growth_rate(gmsh) == pytest.approx(0.12)
+
+
+def test_a_part_whose_face_lost_its_mesh_is_told_with_that_face(model):
+    # (22 Dec: four parts of an assembly came out empty after a mend, and nothing said so)
+    from meshpipeline.engineer import gmsh_prep as PREP
+    from meshpipeline.engineer import spot as SPOT
+    from meshpipeline.engineer.routes import gmsh_fea as FEA
+    gmsh.model.occ.addBox(0, 0, 0, 1, 1, 1)
+    gmsh.model.occ.addBox(5, 0, 0, 1, 1, 1)
+    gmsh.model.occ.synchronize()
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 0.6)
+    gmsh.model.mesh.generate(3)
+    assert PREP.unfilled(gmsh) == []
+    gmsh.model.mesh.clear([(3, 2)])
+    assert PREP.unfilled(gmsh) == [(2, [])]
+    lost = abs(gmsh.model.getBoundary([(3, 2)], oriented=False)[0][1])
+    gmsh.model.mesh.clear([(2, lost)])
+    assert PREP.unfilled(gmsh) == [(2, [lost])]
+    held = [len(e) for _t, e in ((f, gmsh.model.mesh.getElementsByType(2, abs(f))[0]) for _d, f in gmsh.model.getBoundary([(3, 2)]))]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PREP, "generate_volumes", lambda _g: None)     # (the fill leaves it so)
+        patch.setattr(PREP, "surface_once", lambda _g: None)
+        with pytest.raises(SPOT.Stopped, match="P2 was left empty"):
+            FEA._volume(gmsh, 1.0, [], as_is=True)
+    assert held == [len(gmsh.model.mesh.getElementsByType(2, abs(f))[0]) for _d, f in gmsh.model.getBoundary([(3, 2)])], "its surface is still there to mend"
+
+
+def test_a_finer_size_opus_asked_for_cuts_nothing_out(model, monkeypatch):
+    """Cutting a crossing out is a way of its own (engineer/spot, cut_out): never added to the one Opus chose."""
+    gmsh.model.occ.addBox(0, 0, 0, 1, 1, 1)
+    gmsh.model.occ.synchronize()
+    pairs = {(1, 1): (3, [0.0, 0.0, 0.0])}
+    monkeypatch.setattr(CROSS, "find", lambda g, leave=frozenset(): {
+        "count": 3, "pairs": pairs, "between": 0, "edge": np.array([1.0]), "at": np.zeros((3, 3))})
+    monkeypatch.setattr(CROSS, "drop_twins", lambda g, tips=True: 0)
+    monkeypatch.setattr(CROSS, "words", lambda *a: "")
+    cut = []
+    monkeypatch.setattr(CROSS, "refill", lambda g: cut.append(1))
+    CROSS.mend(model, lambda what: None, finer=False, undo=lambda: None)
+    assert not cut
+    CROSS.mend(model, lambda what: None, finer=False)
+    assert cut
+
+
+def test_a_kept_face_gmsh_empties_while_it_makes_another_is_made_again(model, monkeypatch):
+    """gmsh refines the edges of a face it cannot mesh, and takes the mesh of every face on them, the hidden ones too."""
+    gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
+    gmsh.model.occ.synchronize()
+    gmsh.option.setNumber("Mesh.MeshSizeMax", 3)
+    gmsh.model.mesh.generate(2)
+    real, runs = gmsh.model.mesh.generate, []
+
+    def as_gmsh_does(dim=3):
+        real(dim)
+        if dim == 2:
+            runs.append(1)
+            if len(runs) == 1:                      # (what its "refining all its bounding edges" leaves)
+                gmsh.model.mesh.clear([(2, 3), (2, 5)])
+    monkeypatch.setattr(gmsh.model.mesh, "generate", as_gmsh_does)
+    CROSS.again(gmsh, [(2, 1)])
+    monkeypatch.undo()
+    assert len(runs) == 2 and all(n for n in CROSS._faces_now(gmsh).values())
+    X, T, _own = CROSS.surface(gmsh)
+    e = np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1)
+    assert (np.unique(e, axis=0, return_counts=True)[1] == 2).all()
+    gmsh.model.mesh.generate(3)
+    assert len(gmsh.model.mesh.getElementsByType(4)[0]) > 0

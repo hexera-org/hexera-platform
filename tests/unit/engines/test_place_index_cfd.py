@@ -98,7 +98,7 @@ def test_each_wall_face_carries_its_layers_against_the_count_asked_onto_the_brow
         assert set(_states(resp["quality_fields"]).tolist()) == {want}, kind
         assert lay["asked"] == asked and lay["faces"][kind] == 36 and sum(lay["faces"].values()) == 36
         assert lay["area_pct"][kind] == 100.0 and lay["coverage_pct"] == 96.4
-        assert lay["coverage_words"] == "Wall layers on 96% of the walls"   # the run box's words (no snappy source)
+        assert lay["coverage_words"] == "96.4% of the wall layers asked were built"        # the run box's words
         assert "_wall_layers" not in resp["place_index"] and list(lay["patches"]) == ["wall"]
     # a patch the viewer does not draw face for face (its count differs) is left out, not misaligned
     ws = tmp_path / "all"
@@ -130,12 +130,12 @@ def test_openings_placed_and_not_meshed_come_with_the_users_own_point_or_none(tm
     else the place its sentence names - in the mesh's units; never guessed."""
     import json
 
-    from meshpipeline.cad.internal_surface import LEFT_AS_WALL_FILE
+    from meshpipeline.cad.fluid_passages import PASSAGES_READ_FILE
     (tmp_path / "port_declaration.json").write_text(json.dumps([
         {"name": "outlet_2", "type": "outlet", "near_mm": [10, 20, 30], "diameter_mm": 8}]))
-    (tmp_path / LEFT_AS_WALL_FILE).write_text(json.dumps({"openings": {
-        "outlet_2": "outlet_2 was left as wall: no opening of the part is there",
-        "vent": "vent was left as wall at (1.5, -2, 4) mm"}}))
+    (tmp_path / PASSAGES_READ_FILE).write_text(json.dumps({"read": True, "not_meshed": {
+        "outlet_2": "outlet_2 sits in a separate cavity that no inlet opens into",
+        "vent": "vent sits in a separate cavity at (1.5, -2, 4) mm"}}))
     got = PC.openings_missed(tmp_path, {"quality": {"openings_not_meshed": ["outlet_2", "vent", "drain"]}}, "m")
     by = {o["name"]: o for o in got}
     assert by["outlet_2"]["at"] == pytest.approx([0.01, 0.02, 0.03]) and by["outlet_2"]["radius"] == pytest.approx(0.004)

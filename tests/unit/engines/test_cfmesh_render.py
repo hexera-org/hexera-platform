@@ -30,7 +30,8 @@ def test_render_is_valid_and_complete():
                   "boundaryLayers", "renameBoundary"):
         assert block in md
     assert 'surfaceFile "geom.fms";' in md
-    assert "airfoil { cellSize 0.05; }" in md
+    # (a hair over the level: cfMesh halves a cell while it is larger than the size asked)
+    assert "airfoil { cellSize 0.05005; }" in md
     assert "nLayers 4;" in md and "maxFirstLayerThickness 0.001;" in md
 
 

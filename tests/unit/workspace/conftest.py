@@ -127,6 +127,9 @@ def fixtures_dir() -> Path:
 def registry_snapshot():
     """Whatever a test registers in engineer/ws_registry is undone after it (the packages' own tools stay)."""
     from meshpipeline.engineer import ws_registry as R
+    # (loaded before the picture is taken: a module registers its tools when it is first imported and only then, so what
+    # a test loaded for the first time would be undone with it and missing from every later test of the process)
+    R.load_all()
     held = (dict(R._tools), list(R._prompts), {k: list(v) for k, v in R._hooks.items()}, set(R._loaded))
     yield R
     R._tools.clear()

@@ -95,6 +95,7 @@ async def start_change(db, parent, notes: list[dict[str, Any]]) -> str:
     from meshpipeline.application import spend_gate
     from meshpipeline.application.job_service import JobService
     from meshpipeline.application.pipeline_run import dispatch
+    from meshpipeline.application.run_facts import mesher_of_job
     from meshpipeline.contracts import user_notes as UN
     from meshpipeline.persistence.repositories.job_repository import JobRepository
 
@@ -115,7 +116,7 @@ async def start_change(db, parent, notes: list[dict[str, Any]]) -> str:
     made = [UN.make(_typed(n), source=UN.SOURCE_CONSOLE, change_of=str(parent.id)) for n in notes if _typed(n)]
     new_payload = CR.change_payload(payload, job_id=str(new.id), notes=made,
                                     brief=CR.brief_line(words, [], of_job_id=str(parent.id)),
-                                    engine=CR.delivered_engine(parent))
+                                    engine=mesher_of_job(parent))
     await db.commit()
     try:
         await dispatch(db, str(new.id), new_payload)

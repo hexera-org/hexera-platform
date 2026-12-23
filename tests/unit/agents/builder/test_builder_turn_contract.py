@@ -6,6 +6,7 @@ import asyncio
 import types
 
 import pytest
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.builder.agent as agent
 import meshpipeline.agents.builder.attempt as attempt_mod
@@ -18,12 +19,10 @@ from meshpipeline.engines.registry import engine_names, get_spec
 ENGINES = sorted(engine_names())
 #: THE KEPT ROUTES THE BUILDER MODEL STILL BUILDS (lead decision 10, 20 Dec): a run Opus owns (every 3D CFD run and
 #: every FEA solid, pipeline/opus_run.owns) never reaches the builder model loop, so the node's turn is driven on real
-#: kept states - the 2D flow route (gmsh, cfMesh: the only 2D-capable engines) and the FEA shell on gmsh - never on a
+#: kept states - a whole thermal model's run on each engine that can be typed for it - never on a
 #: 3D flow with the ownership check patched off
-KEPT = {"gmsh-2d": {"engine": "gmsh", "dimensionality": "2D"},
-        "cfmesh-2d": {"engine": "cfmesh", "dimensionality": "2D"},
-        "gmsh-shell": {"engine": "gmsh", "purpose": "structural", "fea_mesh_as": "shell",
-                       "intake_patches": []},
+KEPT = {"gmsh-ecxml": {"engine": "gmsh", **KEPT_UPLOAD},
+        "cfmesh-ecxml": {"engine": "cfmesh", **KEPT_UPLOAD},
         "snappy_multiregion-ecxml": {"engine": "snappy_multiregion", "purpose": "conjugate_heat_transfer",
                                      "input_kind": "solid-assembly", "dimensionality": "3D"}}
 #: a kept route whose engine has no rules plan (engines/rules_plan.ENGINES): an ECXML thermal model typed on snapgrid
@@ -51,18 +50,18 @@ def _no_capture_writes(monkeypatch):
 def _state(tmp_path, **over):
     st = {
         "job_id": "job-6f", "engine": "cfmesh", "retry_count": 0, "builder_mode": "initial",
-        "geometry": {}, "request_txt": "author a mesh", "review_brief_txt": "criteria",
+        "request_txt": "author a mesh", "review_brief_txt": "criteria",
         "intake_patches": [{"name": "wall", "type": "wall"}], "openfoam_workspace": str(tmp_path),
-        "dimensionality": "2D", "purpose": "external_cfd", "engine_params": {},
+        "dimensionality": "2D", **KEPT_UPLOAD, "engine_params": {},
     }
     st.update(over)
     return st
 
 
 def _kept(tmp_path, **over):
-    # a KEPT route the builder model still authors on (the 2D flow route; engines/cfd_engineer.applies is 3D only): the
+    # a KEPT run the builder model still authors on (a whole thermal model's): the
     # old builder's prompt is written only where a model may read it (reviewer_render R3)
-    return _state(tmp_path, **{"dimensionality": "2D", **over})
+    return _state(tmp_path, **{"dimensionality": "2D", **KEPT_UPLOAD, **over})
 
 
 class _Probe:
@@ -145,9 +144,8 @@ def test_the_engine_matrix_covers_every_registered_engine():
 
 # prompts and tools
 
-#: the engines a builder model authors on the kept 2D route (the others' deterministic driver takes every attempt)
-MODEL_ENGINES = [e for e in ENGINES if attempt_mod.takes_model_loop({"engine": e, "dimensionality": "2D",
-                                                                     "purpose": "external_cfd"}, e)]
+#: the engines a builder model authors on a kept run (the others' deterministic driver takes every attempt)
+MODEL_ENGINES = [e for e in ENGINES if attempt_mod.takes_model_loop({"engine": e, **KEPT_UPLOAD}, e)]
 
 
 @pytest.mark.parametrize("engine", ENGINES)
@@ -249,7 +247,7 @@ def test_5_a_turn_executes_real_tools_through_the_real_shared_loop(tmp_path, mon
     monkeypatch.setattr(invoke, "get_spec",
                         lambda *_a, **_k: types.SimpleNamespace(build_driver=None), raising=False)
     import meshpipeline.pipeline.opus_run as opus_run
-    state = _state(tmp_path, engine="cfmesh")                         # the 2D flow route: the builder model builds
+    state = _state(tmp_path, engine="cfmesh")                         # a kept run: the builder model builds
     assert not opus_run.owns(state)
 
     out = asyncio.run(agent.node_builder(state))
@@ -359,8 +357,8 @@ def test_no_builder_prompt_is_written_on_a_run_opus_owns(mode, tmp_path):
     # or a dispute's words are never written into one; the context files the executor reads are still written
     from meshpipeline.pipeline import opus_run
     for engine in ENGINES:
-        # (a 3D flow run: _state defaults to the kept 2D route)
-        st = _state(tmp_path / engine, engine=engine, dimensionality="3D", builder_mode=mode,
+        # (a flow run: _state defaults to a kept run)
+        st = _state(tmp_path / engine, engine=engine, dimensionality="3D", purpose="external_cfd", builder_mode=mode,
                     retry_count=1 if mode == "retry" else 0,
                     reviewer_feedback="SECRET-FEEDBACK-TOKEN", user_notes=["SECRET-NOTE-TOKEN"])
         assert opus_run.owns(st)
@@ -497,7 +495,7 @@ def test_the_node_owns_no_policy_it_delegates():
     called |= {n.func.id for n in ast.walk(tree)
                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
     for policy in ("_setup_workspace", "_build_initial_messages", "_active_tools",
-                   "prepare_surface", "_run_tool_loop", "get_spec", "cap_child_deadline_epoch",
+                   "prepare_surface", "_run_tool_loop", "get_spec",
                    "advisory_block", "TrainingLogger", "copy2"):
         assert policy not in called, f"the node still owns {policy}"
     for delegated in ("prepare", "settle", "run_attempt", "assess", "record_attempt"):

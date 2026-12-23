@@ -60,11 +60,15 @@ def test_the_old_shape_words_still_lead_when_non_ortho_was_measured():
     assert c is not None and "78 degrees" in c["words"]
 
 
-def test_a_flow_mesh_past_the_hard_non_ortho_bar_is_refused_on_any_row():
-    # LAD-cfd-11: solver-unsafe is not valid for flow, whatever row the gate refused on
+def test_a_flow_mesh_past_the_hard_non_ortho_bar_is_kept_and_a_broken_one_is_not():
+    # LAD-cfd-11 (two steep cells cost the user the whole mesh): a solver reads it, so it is said
     facts = {"checks": [{"key": "min_quality", "label": "tetrahedron quality", "measured": 0.003, "op": ">=",
                          "threshold": 0.01}]}
-    assert lad.deliverable_refusal("quality_floor", {**SOUND, "max_non_ortho": 88.0}, facts) is None
+    assert lad.deliverable_refusal("quality_floor", {**SOUND, "max_non_ortho": 88.0}, facts) is not None
+    past = {"checks": [{"key": "max_non_ortho", "label": "non-orthogonality", "measured": 88.0, "op": "<=", "threshold": 85.0}]}
+    said = lad.deliverable_refusal("quality_floor", {**SOUND, "max_non_ortho": 88.0}, past)
+    assert said is not None and "88 degrees" in said["words"]
+    assert lad.deliverable_refusal("quality_floor", {**SOUND, "fatal": ["negative volume cells"]}, facts) is None
 
 
 def test_a_boundary_type_refusal_is_said_in_what_the_check_proves():
@@ -118,3 +122,23 @@ def test_the_engineer_built_marker_is_read_from_the_case(tmp_path):
 
 def test_a_group_check_that_does_not_list_what_is_missing_still_refuses():
     assert lad.deliverable_refusal("patch_contract", SOUND, {}) is None
+
+
+@pytest.mark.parametrize("gate,facts,said", [
+    ("manifest_valid", {"patches": ["seam_1"]}, "no faces in it for seam_1"),
+    ("manifest_valid", {"missing_roles": ["inflow or outflow"]}, "no inflow or outflow group"),
+    ("patch_contract", {"missing": ["outlet 2"], "extra": [], "mistyped": []}, "no faces in it for outlet 2")])
+def test_opus_mesh_with_sound_cells_and_an_empty_group_goes_out_with_that_said(gate, facts, said):
+    # (a sound mesh was lost over an empty group our own fix had left behind)
+    c = lad.deliverable_refusal(gate, SOUND, facts, opus=True)
+    assert said in c["words"] and "no broken cells" in c["words"]
+    # a route of rules keeps its own rail; broken cells, cells nobody measured and a mesh with no wall never go out
+    assert lad.deliverable_refusal(gate, SOUND, facts) is None
+    assert lad.deliverable_refusal(gate, {**SOUND, "fatal": ["3 open cells"]}, facts, opus=True) is None
+    assert lad.deliverable_refusal(gate, {"cells": 5}, facts, opus=True) is None
+    assert lad.deliverable_refusal("manifest_valid", SOUND, {"missing_roles": ["wall"]}, opus=True) is None
+
+
+@pytest.mark.parametrize("gate", sorted(lad.VALIDITY_GATES))
+def test_opus_mesh_with_nothing_measured_is_still_refused_on_a_validity_rail(gate):
+    assert lad.deliverable_refusal(gate, SOUND, {}, opus=True) is None

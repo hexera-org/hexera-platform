@@ -105,7 +105,11 @@ def _tet_shape_factor(p: np.ndarray) -> np.ndarray:
 
 
 def _solid_figures(P: np.ndarray, conn: np.ndarray, element: str) -> dict[str, np.ndarray]:
-    from meshpipeline.engines.solid_shape import element_measures
+    from meshpipeline.engines.in_order import BLOCK, in_blocks
+    from meshpipeline.engines.solid_shape import HELD_BYTES, element_measures
+    if len(conn) > BLOCK:
+        parts = list(in_blocks(lambda rows: _solid_figures(P, conn[rows], element), len(conn), row_bytes=HELD_BYTES))
+        return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     m = element_measures(P, conn, _KINDS[element])
     with np.errstate(invalid="ignore"):
         if element == "tet":

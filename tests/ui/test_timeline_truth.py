@@ -102,16 +102,19 @@ def test_a_review_that_sends_the_mesh_back_reads_sent_back_never_a_tick(live):
     # while the rebuild runs, the review that sent it back says so - never a tick
     review = out["sent"]["lanes"][4]
     assert review["mark"] == "back" and review["title"] == "sent back for a rebuild", review
-    # the new attempt says why in one line, under its own heading "Attempt N of M"
+    # the new attempt says why in one line, under its own heading "Try N": never a total, which the events of older runs
+    # still carry (a build has no fixed number of tries)
     assert "The last try stopped: the review asked for changes · building it again" in out["sent"]["lanes"][3]["said"]
-    assert out["sent"]["lanes"][3]["said"].endswith("Attempt 3 of 3"), out["sent"]["lanes"][3]["said"]
+    assert out["sent"]["lanes"][3]["said"].endswith("Try 3"), out["sent"]["lanes"][3]["said"]
+    assert not re.search(r"attempt|try \d of", " ".join(r["said"] for r in out["sent"]["lanes"]), re.I), out["sent"]["lanes"]
+    # delivered: green, and the words say with concerns (Areen, 22 Dec: "I only want it to be green or red")
     end = out["end"]
     assert marks(end) == [(ROWS[0], "skip"), (ROWS[1], "done"), (ROWS[2], "skip"),
-                        (ROWS[3], "done"), (ROWS[4], "warn")], marks(end)
-    assert end["attempts"].count("Attempt 2") == 3, "each row's steps set the second attempt apart"
-    assert "Took 2 attempts." in end["lanes"][3]["said"]
-    assert end["title"] == "Mesh ready, with concerns" and end["count"] == "2 attempts"
-    assert "r-concerns" in end["head"], "the header's mark did not take the verdict's colour"
+                        (ROWS[3], "done"), (ROWS[4], "done")], marks(end)
+    assert end["attempts"].count("Try 2") == 3, "each row's steps set the second try apart"
+    assert "Took 2 tries." in end["lanes"][3]["said"]
+    assert end["title"] == "Mesh ready, with concerns" and end["count"] == "2 tries"
+    assert "r-pass" in end["head"], end["head"]
 
 
 def test_a_failed_run_never_wears_a_tick_on_its_review_or_its_header(live):
@@ -143,7 +146,7 @@ def test_only_the_attempts_that_ran_a_mesher_are_counted(live):
             {attempt(2, built=False)}]);
       Stage.final({{pass:false, attempts:2, text:''}});
       return read();""")
-    assert out["count"] == "1 attempt", out["count"]
+    assert out["count"] == "1 try", out["count"]
 
 
 def test_the_attempt_count_says_what_was_built(live):
@@ -152,7 +155,7 @@ def test_the_attempt_count_says_what_was_built(live):
       return [attemptsLabel(true, 0, 2), attemptsLabel(true, 1, 2), attemptsLabel(true, 3, 3),
               attemptsLabel(false, 0, 2), attemptsLabel(false, 0, 0)];
     })()""")
-    assert out == ["no mesh was built", "1 attempt", "3 attempts", "2 attempts", ""], \
+    assert out == ["no mesh was built", "1 try", "3 tries", "2 tries", ""], \
         "a run the timeline never saw keeps the server's count; one it saw counts what it built"
 
 
@@ -211,7 +214,7 @@ def test_a_new_run_on_the_same_page_starts_clean(live):
             {type:'attempt', stage:'builder', n:2, of:3}]);
       return {...read(), boxes: document.querySelectorAll('.proc').length};""")
     assert out["boxes"] == 1 and len(out["lanes"]) == len(ROWS)
-    assert out["attempts"] == ["Attempt 2"] * 3, out["attempts"]
+    assert out["attempts"] == ["Try 2"] * 3, out["attempts"]
 
 
 def test_a_re_review_says_it_started(live):

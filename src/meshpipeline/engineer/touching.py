@@ -1,7 +1,6 @@
-# Responsibility: A CAD edge that lies on a face without that face being split along it is given to the face, so both
-#   sides are meshed with the same nodes there.
-# Boundaries: runs inside a gmsh child, after the load and before the surface mesh. It never changes the CAD or a number:
-#   gmsh only embeds the edge in the face's mesh. A part with no such edge is left exactly as it was.
+# Responsibility: Where a CAD edge lies on a face that is not split along it: told at a stop of the volume, which the volume
+#   mesher gives no place for.
+# Boundaries: runs inside a gmsh child, once the volume has failed. It measures; it changes neither the CAD nor the mesh.
 # Collaborates with: engineer/gmsh_prep (which bodies are filled together), engineer/routes/gmsh_fea (the build).
 """Why: a notch whose corner just reaches the outside wall, a pipe's end on the bend beside it, a blade root on its hub.
 The edge lies exactly on the other face, the CAD has no split there, and the two are meshed as if they never met: the
@@ -65,20 +64,17 @@ def find(gmsh) -> list[tuple[int, int]]:
     return out
 
 
-def share(gmsh) -> dict[str, Any] | None:
-    """Every such edge embedded in the face it lies on. None when there is none; else {"edges", "faces", "words"}. Never
-    raises: an edge that could not be looked at is left as drawn."""
+def told(gmsh, parts: list[int]) -> list[dict[str, Any]]:
+    """Every such edge on a face of these parts: {"edge", "face", "faces" (it and the ones the edge bounds), "at_mm" the edge's
+    middle}. Never raises."""
+    model, out = gmsh.model, []
     try:
-        pairs = find(gmsh)
-        for c, f in pairs:
-            gmsh.model.mesh.embed(1, [c], 2, f)
-    except Exception as exc:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: meshed as drawn
-        print(f"touching edges not looked for: {exc}")
-        return None
-    if not pairs:
-        return None
-    n, faces = len({c for c, _f in pairs}), sorted({f for _c, f in pairs})
-    named = ", ".join(f"F{f}" for f in faces[:4]) + (f" and {len(faces) - 4} more" if len(faces) > 4 else "")
-    return {"edges": n, "faces": faces, "words": (
-        f"{n} edge{'s' if n != 1 else ''} of this part lie{'' if n != 1 else 's'} on a face that the CAD does not split "
-        f"there ({named}): the mesh shares its nodes along {'them' if n != 1 else 'it'}, so the two sides meet")}
+        for c, f in find(gmsh):
+            if parts and not {int(v) for v in model.getAdjacencies(2, f)[0]} & set(parts):
+                continue
+            lo, hi = model.getParametrizationBounds(1, c)
+            out.append({"edge": f"E{c}", "face": f"F{f}", "faces": sorted({f, *(int(x) for x in model.getAdjacencies(1, c)[0])}),
+                        "at_mm": [round(float(x), 4) for x in model.getValue(1, c, [(lo[0] + hi[0]) / 2])]})
+    except Exception as exc:  # noqa: BLE001 - a fact, never the stop itself
+        print(f"edges lying on faces not looked for: {exc}")
+    return out

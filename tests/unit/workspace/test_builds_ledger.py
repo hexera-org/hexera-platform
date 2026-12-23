@@ -237,7 +237,7 @@ def test_a_row_serves_as_the_contract_build():
                tries=[{"id": "b1", "kept": True, "why": "kept"}], summary="x")
     full = DB.to_build(row, numbers={})
     W.Build.model_validate(full)
-    assert full["fails"] == 1 and full["seconds"] == 689 and full["status_words"] == "Passed with notes"
+    assert full["fails"] == 1 and full["seconds"] == 689 and full["status_words"] == "Delivered with notes"
     assert full["started_at"] == "2026-12-17T14:00:00Z" and full["version"] == "Wing v1.2"
     assert "nodes" not in full["facts"]
 

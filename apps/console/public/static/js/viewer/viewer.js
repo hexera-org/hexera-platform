@@ -21,9 +21,14 @@ import { buildQuality } from "../api/workspace.js";
 // THE ONE SHAPE RAMP, shared with Compare (approved 21 Dec: amber up to the limit, red only past it)
 import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";
 import { headers, loadMesh, whyNot } from "../api/client.js";
+import { arriving } from "../api/mesh_wire.js";
 import { acceptMesh } from "./dispute.js";
-import { bindMeshPick } from "./mesh_pick.js";
+import { viewWidth } from "./face_pick.js";
+import { bindMeshPick, meets } from "./mesh_pick.js";
 import { crinkle, polysOf, readSection } from "./section_volume.js";
+import { openInside } from "./flow_section.js";
+import { flowCut } from "./flow_cut.js";
+import { strongWhereSeen } from "./edge_strength.js";
 
 /** Where a boundary is, in plain words, from what the delivered surface RECORDS of it - its boundary type and
  *  whether it wraps the domain (each engine's polymesh_surface, snapgrid/viewer) - never from words in its name and
@@ -99,7 +104,7 @@ function viewerToolsHtml(job,upAxis){
     ${optRow('Camera',segHtml('camera',[['persp','Perspective'],['flat','Flat']],'persp','Camera'))}
     ${optRow('Axes',segHtml('axes',[['on','On'],['off','Off']],'on','Axes'))}`;
   const section=`${optRow('Cut across',segHtml('cut-axis',[['x','X'],['y','Y'],['z','Z']],'x','Cut across'))}
-    ${optRow('Where',`<input type="range" class="vo-range" id="v-cut-at-${job}" min="0" max="100" value="50" aria-label="Where the cut is">`)}
+    ${optRow('Where',`<input type="range" class="vo-range" id="v-cut-at-${job}" min="0" max="100" step="any" value="50" aria-label="Where the cut is">`)}
     <p class="vo-note" id="v-cut-note-${job}" role="status" hidden></p>
     <div class="vo-foot"><button type="button" class="vo-pill" id="v-cut-on-${job}" aria-pressed="false">Section off</button>
       <button type="button" class="vo-pill" id="v-cut-flip-${job}">Flip</button></div>`;
@@ -276,7 +281,7 @@ export async function openViewer(job,anchorEl,opts){
     drawChoice();
     if(!fea){
       // a CFD figure past its limit is a note, as the Mesh report says (dev-areen 2026-10-30: the
-      // screen said "Passed." with the non-orthogonality in orange, the report "Passed with notes")
+      // screen said "Passed." with the non-orthogonality in orange, the report "Delivered with notes")
       const past=pastRows(surf||{},said0);
       drawNotes();
       if(!past.length)return;
@@ -291,10 +296,10 @@ export async function openViewer(job,anchorEl,opts){
     // "Needs review", with how many and in how many areas - the same figures as the card under it
     let v=verdictOf(opts,fea);
     const sh=((window._vdbg||{})[job+':heat']||{}).shape;const s=sh?sh():null;
-    if(s&&s.n>0&&(v.cls==='pass'||v.cls==='notes'))
-      v={cls:'warn',review:true,head:'Needs review',
+    if(s&&s.n>0&&v.cls==='pass'&&!v.short)
+      v={cls:'pass',head:'Needs review',
          sub:`${s.n.toLocaleString('en-US')} ${s.noun}${s.n===1?' is':'s are'} past the shape limit, in ${s.areas} area${s.areas===1?'':'s'}.`};
-    if(head)head.outerHTML=verdictHtml(v).replace('class="rp-verdict warn"',v.review?'class="rp-verdict warn rp-review"':'class="rp-verdict warn"');
+    if(head)head.outerHTML=verdictHtml(v);
     const host=document.getElementById('v-spots-'+job),spots=fea.hot_spots||[];
     if(!host||!spots.length)return;
     host.innerHTML=hotSpotsHtml(spots);
@@ -328,6 +333,7 @@ export async function openViewer(job,anchorEl,opts){
 
   // lazy: fetch + init only once the panel is actually on screen - until
   // then (and while fetching) the viewport shows the loading screen
+  const wait=document.getElementById('v-load-'+job),waitWords=wait.innerHTML;
   const start=async()=>{
     // A BUILD WITH NO MESH TO SHOW (still building, or not delivered: its mesh was not kept): the canvas says so in
     // words, and the head has no verdict (it read "Passed." over a build still building). A build still building
@@ -343,7 +349,7 @@ export async function openViewer(job,anchorEl,opts){
         if(cr&&cr.ok)Object.assign(uiCfg,(await cr.json()).viewer||{});
         const skin=await opts.cadSkin();
         if(!skin||!box.isConnected)return;
-        initViewer(job,skin,uiCfg);
+        await initViewer(job,skin,uiCfg);
         document.getElementById('v-load-'+job)?.remove();
         // the badge counted the CAD skin's faces as if they were the build's: under a build with no mesh it names the part
         const cnt=document.getElementById('v-count-'+job);if(cnt)cnt.textContent='Your part (CAD)';
@@ -358,13 +364,19 @@ export async function openViewer(job,anchorEl,opts){
       const uiCfg={...VIEWER_FALLBACK};
       const cr=await fetch('/api/v1/client-config',{headers:headers()}).catch(()=>null);
       if(cr&&cr.ok)Object.assign(uiCfg,(await cr.json()).viewer||{});
+      // how much has come, once it takes long enough to be read: of the part, then (the part is on the screen) of its
+      // measures, where the count will stand
+      const t0=performance.now(),share=(f,here)=>{if(performance.now()-t0<500)return;
+        const at=here?document.getElementById('v-count-'+job):wait.querySelector('div');
+        if(at)at.textContent=`${here?'Loading its colours':'Loading mesh'}… ${Math.floor(100*f)}%`;};
       // a build of the workspace reads its own surface through api/workspace.js (opts.loadSurface: buildSurface)
-      const surf=opts.loadSurface?await opts.loadSurface():await getSurface(job);
+      const surf=opts.loadSurface?await opts.loadSurface(share):await getSurface(job,share);
       if(!surf)throw new Error('surface 404');
       // another result took this one's place while it loaded (a build picked from the list): nothing left to draw into
       if(!box.isConnected)return;
-      _wsOpts[job]={sid:opts.sid||null,build:opts.build==null?null:opts.build};
-      initViewer(job,surf,uiCfg);
+      _wsOpts[job]={sid:opts.sid||null,build:opts.build==null?null:opts.build,loadSection:opts.loadSection||null};
+      await initViewer(job,surf,uiCfg);
+      if(!box.isConnected)return;
       fillResult(surf);
       document.getElementById('v-load-'+job)?.remove();
     }catch(e){
@@ -376,10 +388,12 @@ export async function openViewer(job,anchorEl,opts){
       // has always been.
       if(!box.isConnected)return;
       console.warn('the 3D view did not load',e);
-      const l=document.getElementById('v-load-'+job),gone=e.status===404&&!opts.loadSurface;
-      if(l){const wait=l.innerHTML;
-        l.innerHTML=`<div>The 3D view could not load</div>${whyNot(e)&&!gone?`<div>${esc(whyNot(e))}</div>`:''}<button type="button" class="vo-pill">Try again</button>`;
-        l.querySelector('button').onclick=()=>{l.innerHTML=wait;start();};}
+      const gone=e.status===404&&!opts.loadSurface;
+      // (the part may have been drawn already, and its measures not come: the words take the canvas back)
+      document.getElementById('v-count-'+job).textContent='';
+      document.getElementById('v-canvas-'+job).prepend(wait);
+      wait.innerHTML=`<div>The 3D view could not load</div>${whyNot(e)&&!gone?`<div>${esc(whyNot(e))}</div>`:''}<button type="button" class="vo-pill">Try again</button>`;
+      wait.querySelector('button').onclick=()=>{wait.innerHTML=waitWords;start();};
       // PLAIN WORDS, never a status code; and with no view there is nothing to mark or pick on
       const vst=document.getElementById('v-status-'+job);
       if(vst)vst.textContent=gone
@@ -390,7 +404,9 @@ export async function openViewer(job,anchorEl,opts){
   io.observe(box);
 }
 
-function initViewer(job,surf,uiCfg){
+/** Draw a mesh and everything on its canvas. It ends once all of the payload is here (api/mesh_wire.js): until then the
+ *  part is on the screen, and can be turned, without its measures. */
+async function initViewer(job,surf,uiCfg){
   const host=document.getElementById('v-canvas-'+job);
   // the scene: a vertical gradient, near-black at the top to warm charcoal at the foot (--viewer-canvas-top / --viewer-canvas)
   // (re-read when Settings changes the theme or the viewport: the snapshot paints them under the part, a selection dims toward them)
@@ -431,6 +447,7 @@ function initViewer(job,surf,uiCfg){
     pd.getPolys().setData(polys);
     const mapper=vtk.Rendering.Core.vtkMapper.newInstance();
     mapper.setInputData(pd);
+    strongWhereSeen(mapper,apiRW)(pts,polys);
     const actor=vtk.Rendering.Core.vtkActor.newInstance();
     actor.setMapper(mapper);
     const base=_PATCH_COLS[colourSlot(p.name,i)%_PATCH_COLS.length];
@@ -557,6 +574,11 @@ function initViewer(job,surf,uiCfg){
     finally{_clamping=was;}
     ren.resetCameraClippingRange();}
   frameCam();rw.render();
+  const rest=arriving(surf);
+  if(rest){document.getElementById('v-load-'+job)?.remove();
+    const away=()=>{overlay.stop();canvas.dispose();};
+    try{await rest;}catch(e){away();throw e;}
+    if(!host.isConnected){away();return;}}
   const diag=Math.max(Math.hypot(_bs[1]-_bs[0],_bs[3]-_bs[2],_bs[5]-_bs[4]),1e-9);
   // The viewer renders the BOUNDARY surface, so `totalFaces` is boundary faces - not
   // cells. Say the real cell count when the backend knows it, and name what we counted
@@ -647,7 +669,7 @@ function initViewer(job,surf,uiCfg){
   const hintEl=document.getElementById('v-hint-'+job);
   const units=surf.mesh_units||'m';
   // picking faces for the chat (viewer/mesh_pick.js): bound once the scene helpers exist; no pointing mode of its own
-  let chg=null,downXY=null;
+  let chg=null,downXY=null,pointUnder=null,cutHit=null;
   const pointing=()=>false;
   // THE TOOLBAR'S STATE, declared before the frame loop below reads it: the toolbar itself, the
   // two-point measurement, the axes in the corner, and the colour bar a snapshot can carry
@@ -757,7 +779,7 @@ function initViewer(job,surf,uiCfg){
         const p=parts.find(x=>x.renderable&&x.entity===en.patch);
         const s=p?st[p.id]:null;if(!s)return;
         const pr=en.actor.getProperty(),isSel=!!(selPart&&selPart.entity===en.patch);
-        en.actor.setVisibility(!sliceOn&&!volCut&&!s.hidden&&(!isolated||isSel));
+        en.actor.setVisibility(!sliceOn&&(!volCut||!!en.clips)&&!s.hidden&&(!isolated||isSel));
         pr.setOpacity(s.opacity);
         // Solid, Solid + edges, or Wire (Parts > Show > Surface)
         pr.setEdgeVisibility(surfaceMode!=='solid');
@@ -893,8 +915,11 @@ function initViewer(job,surf,uiCfg){
     pd.getPoints().setData(Float32Array.from(pts),3);
     pd.getPolys().setData(Uint32Array.from(polys));
     return pd;}
-
-
+  function pointMark(p,rgb){         // a point's mark on the part
+    const mp=vtk.Rendering.Core.vtkMapper.newInstance();mp.setInputData(spherePd(p[0],p[1],p[2],0.004*diag));
+    const ac=vtk.Rendering.Core.vtkActor.newInstance();ac.setMapper(mp);ac.setPickable(false);
+    ac.getProperty().setColor(...rgb);ac.getProperty().setLighting(false);
+    return ac;}
 
   function pickCell(e,cb){
     const rect=host.getBoundingClientRect(),size=apiRW.getSize();
@@ -950,7 +975,8 @@ function initViewer(job,surf,uiCfg){
   /* PICKING FOR THE CHAT (addendum 2: the main chat is the only place to ask): a plain click on a face lights it and
      puts it in the chat box as a chip; the words sent with it say what to do. Nothing is drawn in the result panel. */
   chg=bindMeshPick({job,host,ren,rw,entries,pickCell,cellCenter,cellNormal,units,maxFlags:MAX_FLAGS,
-    ignore:ON_CANVAS_UI,noFaces:!!surf.thermal,
+    ignore:ON_CANVAS_UI,noFaces:!!surf.thermal,pointMark,viewWidth:p=>viewWidth(host,cam,p),
+    pointUnder:(en,cid,x,y)=>pointUnder?pointUnder(en,cid,x,y):cellCenter(en,cid),cutHit:(x,y)=>cutHit?cutHit(x,y):null,
     // a plain click picks a face only when no other tool has the click
     clickFree:()=>!measuring&&!activeMetric,
     hint:t=>{hintEl.textContent=t||(activeMetric?HEAT_HINT:MOUSE_HINT);}});
@@ -999,7 +1025,7 @@ function initViewer(job,surf,uiCfg){
   if(surf.is_mesh){statusEl.closest('.v-row')?.classList.add('rp-quiet');
     const head=document.querySelector('#viewer-'+job+' .rp-head');
     if(head)head.title=statusEl.textContent.charAt(0).toUpperCase()+statusEl.textContent.slice(1)
-      +(surf.quality&&surf.quality.engine?` · ${surf.quality.engine}`:'')+(surf.quality&&surf.quality.units?` · ${surf.quality.units}`:'');}
+      +(surf.quality&&surf.quality.engine_words?` · ${surf.quality.engine_words}`:'')+(surf.quality&&surf.quality.units?` · ${surf.quality.units}`:'');}
 
   /* A DELIVERED THERMAL MODEL - its parts table, its quality in words, its ready-made slices
      and its own files (viewer/thermal_results.js). A slice is the delivered mesh cut by a plane,
@@ -1119,7 +1145,9 @@ function initViewer(job,surf,uiCfg){
     view:()=>({focal:cam.getFocalPoint().slice(),position:cam.getPosition().slice(),
                dir:cam.getDirectionOfProjection().slice()}),
     scene:()=>({top:sceneTop.slice(),foot:sceneBg.slice(),reads:themeReads}),
-    render:()=>rw.render()};
+    render:()=>rw.render(),
+    closer:(share,flat)=>{cam.setParallelProjection(!!flat);const f=cam.getFocalPoint(),q=cam.getPosition();if(share)cam.setPosition(...q.map((v,i)=>f[i]+(v-f[i])*(1-share)));
+      if(flat)cam.setParallelScale(cam.getDistance()*Math.tan(cam.getViewAngle()*Math.PI/360));ren.resetCameraClippingRange();rw.render();}};
 
   /* PARAVIEW EXPORT - the same boundary and the same per-face numbers as a legacy VTK file,
      built by the API from the stored payload. Fetched with the API headers (a plain link would
@@ -1173,8 +1201,7 @@ function initViewer(job,surf,uiCfg){
       if(lp&&lp.state_b64){const a=b64u8(lp.state_b64);if(a.length===en.nCells)en.lay=a;}
       if(!p)return;
       avail.forEach(m=>{const k=m+'_b64';if(!p[k])return;const a=b64f32(p[k]);
-        if(M[m].low)for(let i=0;i<a.length;i++)a[i]=M[m].best-a[i];
-        if(a.length===en.nCells)en.q[m]=a;});
+        if(a.length===en.nCells)en.q[m]=M[m].low?a.map(v=>M[m].best-v):a;});
       if(p.cell_faces_b64){const cf=b64u8(p.cell_faces_b64);if(cf.length===en.nCells)en.cellFaces=cf;}});
     if(!entries.some(en=>Object.keys(en.q).length))return;
 
@@ -1294,7 +1321,7 @@ function initViewer(job,surf,uiCfg){
       const el=qf.element_size;
       if(el&&isFinite(el.min)&&isFinite(el.max)&&el.max>el.min){
         entries.forEach(en=>{const p=qf.patches[en.patch];if(!p||!p.size_b64)return;const a=b64f32(p.size_b64);
-          if(a.length!==en.nCells)return;for(let i=0;i<a.length;i++)a[i]*=k;en.q.size=a;got=true;});
+          if(a.length!==en.nCells)return;en.q.size=k===1?a:a.map(v=>v*k);got=true;});
         if(got){lo=el.min*k;hi=el.max*k;
           M.size={label:'size',unit:' mm',sizeOnly:true,limit:Infinity,floor:lo,scale_to:hi,max:hi};
           avail.push('size');return;}}
@@ -2145,7 +2172,9 @@ function initViewer(job,surf,uiCfg){
                        centre:a.centre.slice(),radius:a.radius,cellSize:a.size});
     // the section's elements in the same colours: an element's own figure on the same ramp (turned over as the skin's)
     heatTet=()=>{if(!activeMetric||!curRp)return null;const m=activeMetric,md=M[m],rp=curRp;
-      return {key:m,color:(v,out,o)=>rp.color(md.low?md.best-v:v,out,o)};};
+      return {key:m,ramp:rp,color:(v,out,o)=>rp.color(md.low?md.best-v:v,out,o),
+        // a drawn face's own figure is turned over already
+        skin:rp.color,of:en=>en.q[m]||null};};
     window._vdbg[job+':heat']={metrics:avail,set:setMetric,active:()=>activeMetric,
       // the measure picker on the card's heading: open() it, choose(key) as a click on its row does (null: part colours),
       // menu(): its rows on screen [{key, label, worst, on}] or null when shut; cardMeasure(): the card's measure now
@@ -2232,42 +2261,104 @@ function initViewer(job,surf,uiCfg){
        on the kept side stays whole, and the faces where kept elements meet cut-away ones fill the plane with real
        element shapes (edges drawn), so the elements across a wall can be counted; "Colour by" colours them. The
        elements are read once, the first time Section is turned on; until they are here, and for a surface-only
-       mesh (a shell, a surface), the surface is clipped as before - and of a solid, which then looks hollow, the
-       overlay says why. */
+       mesh (a shell, a surface), the surface is clipped as before - and of a solid or a flow mesh, which then looks
+       hollow, the overlay says why. A solid that kept no inside has it made from its stored mesh then
+       (application/build_inside), asked after every ASK_AGAIN ms while Section is on.
+       A FLOW MESH (Areen, 22 Dec) is cut the same way through its own cells, boundary layers and all, around a part or
+       inside it; its inside is fetched a slab at a time (viewer/flow_section.js) and drawn by viewer/flow_cut.js. */
+    const ASK_AGAIN=3000;
     const cut={on:false,axis:'x',at:0.5,flip:false,lines:[]};
     const cutOn=document.getElementById('v-cut-on-'+job),cutAt=document.getElementById('v-cut-at-'+job);
     const cutNote=document.getElementById('v-cut-note-'+job);
     const CUT_LINE=themeRgb('--part-cut',[0.886,0.878,0.831]);
+    // a flow mesh's cut cells: the fluid's, and those of the layers on its walls
+    const CELL_BODY=themeRgb('--cells-body',[0.247,0.239,0.22]),CELL_LAYER=themeRgb('--cells-layer',[0.361,0.349,0.298]);
     let cutQueued=false;
-    const VOL=!!(surf.section&&surf.section.volume);
-    const HOLLOW=!VOL&&!!surf.fea&&!surf.fea.shell&&surf.is_mesh===true;      // a solid's skin with nothing in it to show
-    const vs={state:VOL?'idle':'none',why:'',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0};
-    function loadVol(){if(vs.state!=='idle')return;vs.state='loading';
-      getSection(job).then(b=>{vs.vol=readSection(b);
-          // the elements' sizes come in the mesh's own unit: the colours and the legend are in mm
-          const sz=vs.vol.values.size;if(sz&&units==='m')for(let i=0;i<sz.length;i++)sz[i]*=1000;
+    const SOLID=surf.is_mesh===true&&(surf.fea?!surf.fea.shell:!!(surf.section&&surf.section.tets));
+    const FLOW=surf.is_mesh===true&&!surf.fea&&!SOLID&&!surf.thermal,CELLS=FLOW?'cells':'elements';
+    const INSIDE=surf.section?!!surf.section.volume:SOLID;                    // its elements are to be had
+    const loadInside=(_wsOpts[job]||{}).loadSection||((read,piece)=>getSection(job,read,piece));
+    // the slider runs over the part, not over the far field round it (the stored inside says the same box)
+    const cutBox=(FLOW&&partBounds())||_bs,cutSpan=k=>vs.inside?vs.inside.range(k):[cutBox[2*k],cutBox[2*k+1]];
+    // `colours`: whether the elements' figures are here too (they follow the elements)
+    const vs={state:INSIDE?'idle':'none',colours:'loading',come:'',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0,
+      why:SOLID&&!INSIDE?'Only a mesh of tetrahedra can be shown from the inside so far.'
+        :FLOW&&surf.section&&!INSIDE?'There is no inside stored for this mesh.'
+        :FLOW&&!surf.section&&surf.kind==='polymesh'?'This mesh was stored without its inside. A new build has it.':'',inside:null,flow:null,late:0};
+    function loadFlow(){
+      vs.state='loading';vs.late=0;
+      openInside((at,bytes)=>loadInside('bin',bytes==null?null:{at,bytes}),err=>{
+          if(err){vs.state='failed';vs.why=whyNot(err);applyCut();}else queueCut();})
+        .then(inside=>{
+          if(!inside){vs.state='making';sayCut();setTimeout(()=>{if(vs.state!=='making')return;vs.state='idle';if(cut.on&&host.isConnected)applyCut();},ASK_AGAIN);return;}
+          vs.inside=inside;
+          vs.flow=flowCut({vtk,inside,entries,surface:()=>volActor(true)});
+          vs.flow.others.forEach(en=>{en.clips=true;});
           vs.state='ready';applyCut();})
-        .catch(err=>{console.warn('section view: the elements could not be read',err);
-          vs.state='failed';vs.why=whyNot(err);applyCut();});}
+        .catch(err=>{console.warn('section view: the cells could not be read',err);vs.why=whyNot(err);
+          vs.state=err.status===404?'none':'failed';applyCut();});}
+    /* A CLOSE LOOK AT THE CUT. It reaches to the far field, and vtk draws nothing nearer to the eye than a hundredth of
+       the furthest thing shown: a boundary layer looked at from close by was gone. The nearest it draws follows the
+       eye's own distance while a cut is on. */
+    const NEAREST=0.01;let reach=0;
+    const nearBy=()=>{if(!volCut||!FLOW)return;
+      reach=reach||Math.hypot(...[0,1,2].map(k=>Math.max(...entries.map(en=>en.pd.getBounds()[2*k+1]))-Math.min(...entries.map(en=>en.pd.getBounds()[2*k]))));
+      ren.setNearClippingPlaneTolerance(Math.min(NEAREST,0.05*cam.getDistance()/reach));};
+    cam.onModified(nearBy);
+    // the cut at the plane's place; until its cells are here, what is drawn stays (and after a moment the page says so)
+    function drawFlow(){
+      const ht=heatTet?heatTet():null,k={x:0,y:1,z:2}[cut.axis],mm=units==='m'?1000:1;
+      if(ht)ht.size=(P,polys,o)=>{const n=polys[o];let sum=0;
+        for(let j=1;j<=n;j++){const a=3*polys[o+j],b=3*polys[o+(j%n)+1];sum+=Math.hypot(P[a]-P[b],P[a+1]-P[b+1],P[a+2]-P[b+2]);}
+        return mm*sum/n;};
+      const got=vs.flow.draw({k,f:cut.at,flip:cut.flip,shown:name=>patchShown?patchShown(name):true,heat:ht,
+        cells:CELL_BODY,layers:CELL_LAYER,edges:surfaceMode!=='solid'});
+      if(!got){if(!vs.late)vs.late=setTimeout(()=>{if(vs.late)sayCut();},400);return false;}
+      clearTimeout(vs.late);vs.late=0;
+      vs.colours=got.coloured?'here':'loading';vs.nCut=got.cutFaces;vs.nSkin=got.wallFaces;vs.ms=got.ms;
+      return true;}
+    function loadVol(){if(vs.state!=='idle'&&vs.state!=='making')return;
+      if(vs.state==='idle')vs.state='loading';
+      vs.colours='loading';vs.come='';
+      const t0=performance.now(),share=f=>{if(vs.state==='making')vs.state='loading';
+        if(performance.now()-t0<500)return;vs.come=` ${Math.floor(100*f)}%`;sayCut();};
+      loadInside(src=>readSection(src,share)).then(v=>{
+          if(!v){vs.state='making';sayCut();setTimeout(()=>{if(cut.on&&host.isConnected)loadVol();else vs.state='idle';},ASK_AGAIN);return null;}
+          vs.vol=v;vs.state='ready';applyCut();
+          return Promise.resolve(v.more).then(()=>{
+            // the elements' sizes come in the mesh's own unit: the colours and the legend are in mm
+            const sz=v.values.size;if(sz&&units==='m')for(let i=0;i<sz.length;i++)sz[i]*=1000;
+            vs.colours='here';if(activeMetric&&sectionRepaint){sectionRepaint();rw.render();}});})
+        .catch(err=>{console.warn('section view: the elements could not be read',err);vs.why=whyNot(err);
+          if(vs.state==='ready'){vs.colours='failed';sayCut();return;}
+          vs.state=err.status===404?'none':'failed';applyCut();});}
     function sayCut(){
-      const words=!cut.on?'':vs.state==='loading'?'Loading the elements inside…'
-        :vs.state==='failed'?`The elements inside could not be loaded, so only the surface is cut. ${vs.why}`.trim()
-        :HOLLOW?'This mesh was stored without the elements inside, so only the surface is cut.':'';
+      const coloured=vs.state==='ready'&&!!activeMetric;
+      const words=!cut.on?'':vs.state==='loading'||(vs.state==='ready'&&vs.late)?`Loading the ${CELLS} inside…`+vs.come
+        :vs.state==='making'?(FLOW?'The inside is on its way. Until it is here, only the surface is cut.'
+          :'Making the view of the inside from the stored mesh. Until it is ready, only the surface is cut.')
+        :vs.state==='failed'?`The ${CELLS} inside could not be loaded, so only the surface is cut. ${vs.why}`.trim()
+        :coloured&&vs.colours==='loading'?`Loading the colours of the ${CELLS} inside…`
+        :coloured&&vs.colours==='failed'?`The colours of the ${CELLS} inside could not be loaded. ${vs.why}`.trim()
+        :vs.state==='none'&&vs.why?`${vs.why} Only the surface is cut.`:'';
       cutNote.hidden=!words;
       if(cutNote.dataset.said===words)return;
       cutNote.dataset.said=words;cutNote.textContent=words;
-      if(vs.state!=='failed'||!words)return;
+      if(!words||(vs.state!=='failed'&&vs.colours!=='failed'))return;
       const b=document.createElement('button');b.type='button';b.className='vo-link';b.textContent='Try again';
       b.onclick=()=>{vs.state='idle';applyCut();};
       cutNote.append(' ',b);}
     function volActor(edges){const pd=vtk.Common.DataModel.vtkPolyData.newInstance();
-      pd.getPoints().setData(vs.vol.pts,3);
+      if(vs.vol)pd.getPoints().setData(vs.vol.pts,3);
       const mp=vtk.Rendering.Core.vtkMapper.newInstance();mp.setInputData(pd);
+      // (a colour of its own for every face)
+      mp.setScalarModeToUseCellData();mp.setColorModeToDirectScalars();mp.setScalarVisibility(true);
+      const laid=strongWhereSeen(mp,apiRW);
       const ac=vtk.Rendering.Core.vtkActor.newInstance();ac.setMapper(mp);ac.setPickable(false);
       const pr=ac.getProperty();pr.setEdgeVisibility(edges);pr.setEdgeColor(edgeCol[0],edgeCol[1],edgeCol[2]);
       pr.setLineWidth(1);pr.setAmbient(_AMB);pr.setDiffuse(_DIF);pr.setSpecular(_SPEC);pr.setSpecularPower(28);
       if(pr.setBackfaceCulling)pr.setBackfaceCulling(false);
-      return {ac,pd};}
+      return {ac,pd,laid,mapper:mp};}
     function colourVol(a,n,tetOf,patchOf,ht,vals,cutRgb){const rgb=new Uint8Array(Math.max(3,n*3));
       const byName={};entries.forEach(en=>{byName[en.patch]=en;});
       const pc=vs.vol.patches.map(nm=>{const en=byName[nm];const c=en?en.actor.getProperty().getColor():cutRgb;
@@ -2276,8 +2367,7 @@ function initViewer(job,surf,uiCfg){
         if(vals){ht.color(vals[tetOf[i]],rgb,i*3);continue;}
         const c=patchOf&&patchOf[i]>=0&&pc[patchOf[i]]?pc[patchOf[i]]:[cutRgb[0]*255,cutRgb[1]*255,cutRgb[2]*255];
         rgb[i*3]=c[0];rgb[i*3+1]=c[1];rgb[i*3+2]=c[2];}
-      a.pd.getCellData().setScalars(vtk.Common.Core.vtkDataArray.newInstance({name:'section',values:rgb,numberOfComponents:3}));
-      const mp=a.ac.getMapper();mp.setScalarModeToUseCellData();mp.setColorModeToDirectScalars();mp.setScalarVisibility(true);}
+      a.pd.getCellData().setScalars(vtk.Common.Core.vtkDataArray.newInstance({name:'section',values:rgb,numberOfComponents:3}));}
     function drawVol(){
       const t0=performance.now(),v=vs.vol,k={x:0,y:1,z:2}[cut.axis],lo=_bs[2*k],hi=_bs[2*k+1],at=lo+(hi-lo)*cut.at;
       const shownArr=v.patches.map(nm=>patchShown?patchShown(nm):true);
@@ -2285,7 +2375,8 @@ function initViewer(job,surf,uiCfg){
       vs.polysS=polysOf(out.skinTri,out.nSkin,vs.polysS);vs.polysC=polysOf(out.cutTri,out.nCut,vs.polysC);
       vs.skin.pd.getPolys().setData(vs.polysS.subarray(0,out.nSkin*4));
       vs.inner.pd.getPolys().setData(vs.polysC.subarray(0,out.nCut*4));
-      const ht=heatTet?heatTet():null,vals=ht?v.values[ht.key]||null:null;
+      vs.skin.laid(vs.vol.pts,vs.polysS,out.nSkin*4);vs.inner.laid(vs.vol.pts,vs.polysC,out.nCut*4);
+      const ht=heatTet?heatTet():null,vals=ht&&vs.colours==='here'?v.values[ht.key]||null:null;
       // the plane's own faces a step lighter than the part, so the cut reads as a cut
       const base=entries.length?entries[0].actor.getProperty().getColor():[0.6,0.6,0.6];
       const cutRgb=base.map(c=>c*0.72+0.28);
@@ -2294,24 +2385,27 @@ function initViewer(job,surf,uiCfg){
       vs.skin.ac.getProperty().setEdgeVisibility(surfaceMode!=='solid');
       [vs.skin,vs.inner].forEach(a=>{a.ac.getProperty().setEdgeColor(edgeCol[0],edgeCol[1],edgeCol[2]);a.pd.modified();});
       vs.nSkin=out.nSkin;vs.nCut=out.nCut;vs.ms=performance.now()-t0;}
-    sectionRepaint=()=>{if(volCut&&vs.vol)drawVol();};
+    sectionRepaint=()=>{if(volCut&&(vs.vol||vs.flow)){if(vs.flow)drawFlow();else drawVol();sayCut();}};
     function applyCut(){
       cutQueued=false;
-      if(cut.on&&vs.state==='idle'&&window.vtk)loadVol();
-      const vol=cut.on&&vs.state==='ready';
-      if(vol&&!vs.skin){vs.skin=volActor(true);vs.inner=volActor(true);}
-      if(vs.skin){[vs.skin.ac,vs.inner.ac].forEach(a=>{if(vol)ren.addActor(a);else ren.removeActor(a);});}
+      if(cut.on&&vs.state==='idle'&&window.vtk)(FLOW?loadFlow:loadVol)();
+      const ready=cut.on&&vs.state==='ready',vol=ready&&(!FLOW||drawFlow()||volCut);
+      if(vol&&!FLOW&&!vs.skin){vs.skin=volActor(true);vs.inner=volActor(true);}
+      const whole=vs.flow?vs.flow.actors:vs.skin?[vs.skin.ac,vs.inner.ac]:[];
+      whole.forEach(a=>{if(vol)ren.addActor(a);else ren.removeActor(a);});
       if(vol!==volCut){volCut=vol;
-        if(repaintParts)repaintParts();else entries.forEach(en=>en.actor.setVisibility(!vol));}
+        if(repaintParts)repaintParts();else entries.forEach(en=>en.actor.setVisibility(!vol||!!en.clips));
+        ren.setNearClippingPlaneTolerance(NEAREST);nearBy();ren.resetCameraClippingRange();}
       entries.forEach(en=>en.actor.getMapper().removeAllClippingPlanes());
       cut.lines.forEach(a=>ren.removeActor(a));cut.lines=[];
-      if(vol)drawVol();
-      else if(cut.on){
-        const k={x:0,y:1,z:2}[cut.axis],lo=_bs[2*k],hi=_bs[2*k+1];
+      if(vol&&!FLOW)drawVol();
+      const clipped=!cut.on?[]:vol?entries.filter(en=>en.clips):entries;
+      if(clipped.length){
+        const k={x:0,y:1,z:2}[cut.axis],[lo,hi]=cutSpan(k);
         const o=[(_bs[0]+_bs[1])/2,(_bs[2]+_bs[3])/2,(_bs[4]+_bs[5])/2];o[k]=lo+(hi-lo)*cut.at;
         // the part on the low side stays; Flip keeps the other side
         const n=[0,0,0];n[k]=cut.flip?1:-1;
-        entries.forEach(en=>{
+        clipped.forEach(en=>{
           const plane=vtk.Common.DataModel.vtkPlane.newInstance({origin:o,normal:n});
           en.actor.getMapper().addClippingPlane(plane);
           if(!en.actor.getVisibility())return;
@@ -2402,10 +2496,7 @@ function initViewer(job,surf,uiCfg){
     function addMeasurePoint(pt){
       if(measurePts.length>=2)clearMeasure();
       measurePts.push(pt);
-      const mp=vtk.Rendering.Core.vtkMapper.newInstance();mp.setInputData(spherePd(pt[0],pt[1],pt[2],0.004*diag));
-      const ac=vtk.Rendering.Core.vtkActor.newInstance();ac.setMapper(mp);ac.setPickable(false);
-      ac.getProperty().setColor(...MEASURE_COL);ac.getProperty().setLighting(false);
-      ren.addActor(ac);measureActors.push(ac);
+      const ac=pointMark(pt,MEASURE_COL);ren.addActor(ac);measureActors.push(ac);
       if(measurePts.length===2){
         const pd=vtk.Common.DataModel.vtkPolyData.newInstance();
         pd.getPoints().setData(Float32Array.from([...measurePts[0],...measurePts[1]]),3);
@@ -2421,14 +2512,17 @@ function initViewer(job,surf,uiCfg){
       else measNote.textContent='Now click the second point.';
       rw.render();
       return measuredNow();}
+    // the line of sight through a point of the page: from the nearest thing drawn to the furthest
+    function sightThrough(clientX,clientY){
+      const rect=host.getBoundingClientRect(),size=apiRW.getSize();
+      const x=(clientX-rect.left)*(size[0]/rect.width),y=(rect.height-(clientY-rect.top))*(size[1]/rect.height);
+      const a=apiRW.displayToWorld(x,y,0,ren),b=apiRW.displayToWorld(x,y,1,ren);
+      return [a,[b[0]-a[0],b[1]-a[1],b[2]-a[2]]];}
     // the point under the click: on the picked face, where the line of sight meets it
     function surfacePoint(en,cid,clientX,clientY){
       const c=cellCenter(en,cid);
       try{
-        const rect=host.getBoundingClientRect(),size=apiRW.getSize();
-        const x=(clientX-rect.left)*(size[0]/rect.width),y=(rect.height-(clientY-rect.top))*(size[1]/rect.height);
-        const a=apiRW.displayToWorld(x,y,0,ren),b=apiRW.displayToWorld(x,y,1,ren);
-        const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],n=newell(en,cid),q=en.polys[cellOffsets(en)[cid]+1]*3;
+        const [a,d]=sightThrough(clientX,clientY),n=newell(en,cid),q=en.polys[cellOffsets(en)[cid]+1]*3;
         const den=n[0]*d[0]+n[1]*d[1]+n[2]*d[2];
         if(!(Math.abs(den)>1e-30))return c;
         const t=(n[0]*(en.pts[q]-a[0])+n[1]*(en.pts[q+1]-a[1])+n[2]*(en.pts[q+2]-a[2]))/den;
@@ -2439,6 +2533,15 @@ function initViewer(job,surf,uiCfg){
           reach=Math.max(reach,Math.hypot(en.pts[v]-c[0],en.pts[v+1]-c[1],en.pts[v+2]-c[2]));}
         return Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])<=reach*1.05?p:c;
       }catch(err){return c;}}
+    pointUnder=surfacePoint;
+    // a click on the section's whole elements, which are drawn in the surface's place: the nearest of them it meets
+    cutHit=(clientX,clientY)=>{
+      if(!volCut)return null;
+      const [a,d]=sightThrough(clientX,clientY);let near=null;
+      for(const [pd,n,inside] of vs.flow?vs.flow.seen():[[vs.skin.pd,vs.nSkin,false],[vs.inner.pd,vs.nCut,true]]){
+        const h=n?meets(pd.getPoints().getData(),pd.getPolys().getData(),n,a,d):null;
+        if(h&&(!near||h.t<near.t))near={...h,inside};}
+      return near;};
     function measureAt(clientX,clientY){
       return new Promise(res=>{let done=false;
         pickCell({clientX,clientY},(en,cid)=>{done=true;res(addMeasurePoint(surfacePoint(en,cid,clientX,clientY)));});

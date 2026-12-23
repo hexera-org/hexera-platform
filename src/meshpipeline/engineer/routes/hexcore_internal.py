@@ -1,7 +1,7 @@
 # Responsibility: The hex core inside a part (internal CFD) for the engineer: the fluid region the run found once (engines/bodyfit/internal.stage_fluid), planned for each build by the hex core's internal planner with the engineer's commands as its inputs, built where OpenFOAM is, and measured the same way as the hex core round a body.
-# Owns: the child program (`python -m meshpipeline.engineer.routes.hexcore_internal plan|measure <job.json>`): the command-to-plan mapping inside a part (sizes on the wall, on faces and edges, in regions of the fluid; the layer stack; the count; the growth), the openings as the run's names, and the one inside-wrap try of a build whose CAD fluid faces could not be meshed.
+# Owns: the child program (`python -m meshpipeline.engineer.routes.hexcore_internal plan|measure <job.json>`): the command-to-plan mapping inside a part (sizes on the wall, on faces and edges, in regions of the fluid; the layer stack; the count; the growth), the openings as the run's names, and which fluid a build starts from (the run's own, or the one Opus's script or chosen way makes).
 # Boundaries: the hex core decides nothing new here - its planner fills what the engineer did not command and its runner builds as always. What it has no setting for inside a part (a far-field box, a ground, layers on chosen faces) comes back as not done, in plain words, so the engineer tells the user and does the closest.
-# Collaborates with: engineer/routes/hexcore.py (the build, the reworks, the measures), engines/bodyfit/internal.py (stage_fluid, plan_case, rewrap_wall), engines/cfd_engineer.InternalCfdJob.
+# Collaborates with: engineer/routes/hexcore.py (the build, the reworks, the measures), engines/bodyfit/internal.py (stage_fluid, plan_case), engineer/fluid_way.py, engines/cfd_engineer.InternalCfdJob.
 from __future__ import annotations
 
 import asyncio
@@ -12,24 +12,29 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer import cfd_wall as CW
+from meshpipeline.engineer import fluid_way as WAY
 from meshpipeline.engineer.routes.base import write_json
+from meshpipeline.engineer.routes.built_sizes import BY_NAME, WALL_OR_FLUID, over_the_rule
 from meshpipeline.engineer.routes.hexcore import (
+    BUILDER_WORDS,
     LAYER_BUILDERS,
     NOT_INPUTS,
     HexCore,
     _faces_of,
     _result,
     _wall_place,
+    _write_marks,
     commands_only,
+    named_over_the_rule,
 )
 from meshpipeline.engines import cfd_engineer as CE
+from meshpipeline.engines import count_aim as CA
+from meshpipeline.engines.bodyfit import count_again as CNT
+from meshpipeline.engines.bodyfit import wall_told as WT
 
 MODULE = "meshpipeline.engineer.routes.hexcore_internal"
 #: where a route with no staged run (a study worker's, a lab's) finds the fluid itself, under its run folder
 STAGED_HERE = "staged_fluid"
-#: a region's sample points are at most this many along its longest side (the size file's points; each is held across
-#: its own spacing, so the region's cells are the size asked right through it)
-REGION_SAMPLES = 40
 #: what a hexahedra command does inside a part (INT-tmp22 + 23, engines/bodyfit/hexcore.choose_inside)
 CUBES_WORDS = ("hexahedra fill the middle of each passage wide enough to hold them (the layers and a band of tetrahedra "
                "on both walls and at least 4 hexahedra across); tetrahedra fill the narrower ones")
@@ -40,7 +45,7 @@ NO_BOX = ("inside a part there is no far-field box: the fluid is the part's insi
 
 class HexCoreInternal(HexCore):
     """Internal CFD on the hex core: prism layers on the part's wetted wall, hexahedra in the passages with
-    room for them and tetrahedra round them (throughout, when the engineer sets tetrahedra), the openings as named patches - an OpenFOAM case. `base` is the run's staged
+    room for them and tetrahedra round them, the openings as named patches - an OpenFOAM case. `base` is the run's staged
     workspace with its fluid found (engines/bodyfit/internal.STAGED_FLUID); a route with no such base finds the fluid
     itself once, under its run folder, from its CAD and the openings in its state."""
 
@@ -55,8 +60,9 @@ class HexCoreInternal(HexCore):
         """The header's line for this job: what kind of CFD it is (engineer/session's header)."""
         return ("This is INTERNAL flow: the fluid fills the part's inside and flows between its openings (the named "
                 "inlets and outlets below). There is no far-field box, no ground and no flow axis to set. The fill is "
-                "prisms on the wall, then " + CUBES_WORDS + " (a few polyhedra where they join). Set elements kind "
-                "tetrahedra for a fluid with no hexahedra.")
+                "prisms on the wall, then " + CUBES_WORDS + " (a few polyhedra where they join): always, nothing to "
+                "set. The mesh report says how much of the volume is hexahedra. A fluid with no hexahedra at all is "
+                "another engine's mesh (look_engines).")
 
     def defaults(self, scene) -> dict[str, Any]:
         return internal_defaults()
@@ -90,8 +96,8 @@ class HexCoreInternal(HexCore):
                                                     "the run starts, before the first build"})
         else:
             out.append({"name": "(the fluid)", "is": staged.get("fluid_built_as"),
-                        **{k: staged[k] for k in ("fluid_volume_cm3", "separate_spaces", "spaces_left_out",
-                                                  "region_check", "inside_wrap") if staged.get(k)}})
+                        **{k: staged[k] for k in ("fluid_volume_cm3", "separate_spaces", "region_check", "inside_wrap")
+                           if staged.get(k)}})
         return out
 
     def _staged_base(self, run_dir: Path) -> tuple[str, str]:
@@ -110,63 +116,105 @@ class HexCoreInternal(HexCore):
             return str(here), ""
         shutil.rmtree(here, ignore_errors=True)
         here.mkdir(parents=True, exist_ok=True)
-        if self.base and Path(self.base).is_dir():
-            for f in Path(self.base).iterdir():
-                if f.is_file() and f.name not in NOT_INPUTS:
-                    shutil.copy2(f, here / f.name)
-        if not any(here.iterdir()):
-            _stage_cad(Path(self.cad), here, self.k)
+        run_inputs(Path(self.base) if self.base else None, here, self.cad, self.k)
         got = asyncio.run(stage_fluid(here, self.state, job_id=self.job_id, publish=None,
                                       source_path=_source(here)))
         return (str(here), "") if got.get("ok") else ("", str(got.get("words") or "no fluid was found to mesh"))
 
-    def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], **kw):
-        from meshpipeline.engineer.routes.base import BuildResult
-        base, why = self._staged_base(Path(run_dir))
+    def plan_early(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], **kw) -> None:
+        from meshpipeline.engines.bodyfit.internal import read_staged
+        # (only on the fluid the run has staged: finding it is no part of a plan, and Opus's first call waits for this)
+        if not _own_fluid(controls) and self.base and read_staged(Path(self.base)) is not None:
+            super().plan_early(run_dir, build_id, controls, **kw)
+
+    def before(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], **kw) -> str:
+        if _own_fluid(controls):
+            return ""                             # (the fluid the layers are weighed in is made by the build itself)
+        base, _why = self._staged_base(Path(run_dir))
         if not base:
-            stop = no_fluid_stop([Path(self.base)] if self.base else [Path(run_dir) / STAGED_HERE]) if self.spots else None
-            if stop:
-                out = Path(run_dir) / "builds" / build_id
-                out.mkdir(parents=True, exist_ok=True)
-                why = f"stopped at the wall surface: {CW.tell(Path(run_dir), out, stop)['why']}"
-            return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
-                               error=why)
+            return ""
         self.base = base
+        return super().before(run_dir, build_id, controls, **kw)
+
+    def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], **kw):
+        return on_fluid(self, Path(run_dir), build_id, controls, self._built, **kw)
+
+    def _built(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], **kw):
+        """One build on the fluid in `base`; a wall that could not be meshed or filled is a stop with its place."""
         from meshpipeline.engineer.routes import hexcore_spot as SC
         out = Path(run_dir) / "builds" / build_id
-        if self.spots:
-            # OPUS DRIVES: the wall is wrapped from the part's inside when Opus chose it, never by code
-            chose = CW.wrap_choice(controls)
-            self._rewrap = chose is not None
-            try:
-                got = super().build(run_dir, build_id, controls, **kw)
-            finally:
-                self._rewrap = False
-            if not got.ok and chose is None and SC.read(out) is None and wall_not_meshed(out):
-                told = CW.tell(Path(run_dir), out, _wall_stop(out, got.error))
-                got.error = f"stopped at the wall surface: {told['why']}"
-            return got
         got = super().build(run_dir, build_id, controls, **kw)
-        if got.ok or SC.read(out) or not wall_not_meshed(out):
-            return got
-        # INS-54, ONE TRY INSIDE THIS BUILD: the fluid's CAD faces could not be meshed - the wall wrapped from the
-        # part's inside is built instead, with the same commands, and said on the build
-        self._rewrap = True
-        try:
-            again = super().build(run_dir, build_id, controls, **kw)
-        finally:
-            self._rewrap = False
-        if again.ok:
-            again.notes = [*again.notes, "The fluid's own CAD faces could not be meshed, so this build meshed the wall "
-                                         "wrapped from the part's inside instead."]
-            return again
+        if not got.ok and not got.ours and SC.read(out) is None and wall_not_meshed(out):
+            told = CW.tell(Path(run_dir), out, _wall_stop(out, got.error))
+            got.error = f"stopped at the wall surface: {told['why']}"
         return got
 
-    #: the internal mesher's local fixes stay beside the build too (local_fixes reads them)
-    native_keys = (*HexCore.native_keys, "surface", "spaces", "spaces_not_meshed", "routes")
 
-    def job_extra(self) -> dict[str, Any]:
-        return {"rewrap": True} if getattr(self, "_rewrap", False) else {}
+def _own_fluid(controls: list[dict[str, Any]]) -> bool:
+    """Whether Opus chose a fluid of its own for this build: his script's, or another way of finding it."""
+    return CW.SCRIPT_FLUID.of(controls) is not None or WAY.of(controls) is not None
+
+
+def on_fluid(route: Any, run_dir: Path, build_id: str, controls: list[dict[str, Any]], built: Any, **kw: Any) -> Any:
+    """One build (`built`) of any mesher that starts from the staged fluid: on the run's own, or on the one Opus's script
+    or the way he chose makes, whichever he asked for last. Where none could be made the build stops there for Opus, and a
+    fix whose fluid is not taken leaves that stop standing, with why."""
+    from meshpipeline.engineer.routes.base import BuildResult
+    out, own = run_dir / "builds" / build_id, route.base
+
+    def failed(error: str) -> Any:
+        return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=route.name, applied=[], notes=[], error=error)
+    script, way = CW.SCRIPT_FLUID.of(controls), WAY.of(controls)
+    fix = max((c for c in (script, way) if c is not None), key=controls.index, default=None)
+    if fix is not None:
+        try:
+            route.base = (_scripted_base if fix is script else _way_base)(route, run_dir, fix)
+        except Exception as exc:  # noqa: BLE001 - whatever stopped it: the stop it was for still stands, with that said
+            error = str(exc) if isinstance(exc, RuntimeError) else f"the fluid was not taken: {type(exc).__name__}: {exc}"
+            out.mkdir(parents=True, exist_ok=True)
+            CW.fix_stopped(out, controls, error, how="script" if fix is script else str(fix["how"]))
+            return failed(error)
+        try:
+            return built(run_dir, build_id, controls, **kw)
+        finally:
+            route.base = own                  # (a build without that fix plans from the run's own again)
+    base, why = route._staged_base(run_dir)
+    if not base:
+        stop = no_fluid_stop([*([Path(own)] if own else []), run_dir / STAGED_HERE], why)
+        out.mkdir(parents=True, exist_ok=True)
+        return failed(f"stopped at the wall surface: {CW.tell(run_dir, out, stop)['why']}")
+    route.base = base
+    return built(run_dir, build_id, controls, **kw)
+
+
+def _scripted_base(route: Any, run_dir: Path, c: dict[str, Any]) -> str:
+    """The staged workspace whose fluid is what this script of Opus's leaves; RuntimeError with why it is not taken."""
+    at = CW.SCRIPT_FLUID.folder(run_dir, c)
+    base = Path(route.base) if route.base and Path(route.base) != at else None
+    return CW.SCRIPT_FLUID.based(
+        run_dir, base, c, inputs=lambda was, to: run_inputs(was, to, route.cad, route.k),
+        scene_npz=run_dir / "scene" / "scene.npz", state=dict(route.state or {}),
+        stop=CW.read(run_dir / "builds" / str(c.get("base") or "-")) or {}, cad=Path(route.cad) if route.cad else None,
+        to_mm=float(route.k or 1.0), cores=int(route.threads or 1))
+
+
+def _way_base(route: Any, run_dir: Path, c: dict[str, Any]) -> str:
+    """The staged workspace whose fluid is found the way Opus chose; RuntimeError with why there is none."""
+    return WAY.based(run_dir, Path(route.base) if route.base else None, c, state=dict(route.state or {}),
+                     job_id=str(getattr(route, "job_id", "") or ""), source=_source,
+                     inputs=lambda was, to: run_inputs(was, to, route.cad, route.k))
+
+
+def run_inputs(base: Path | None, to: Path, cad: Any, unit_to_mm: float) -> None:
+    """The run's own inputs in a folder a fluid is staged in, and nothing an earlier staging left."""
+    from meshpipeline.engines.openings_set import earlier
+    if base is not None and base.is_dir():
+        gone = earlier(base)
+        for f in base.iterdir():
+            if f.is_file() and f.name not in gone and not f.name.endswith(".log"):
+                shutil.copy2(f, to / f.name)
+    if not any(to.iterdir()):
+        _stage_cad(Path(cad), to, unit_to_mm)
 
 
 def _source(here: Path) -> str:
@@ -177,39 +225,56 @@ def _source(here: Path) -> str:
         return str(here / "input.stl")
 
 
-def no_fluid_stop(at: list[Path]) -> dict[str, Any] | None:
-    """The stop of an inside whose fluid our own steps could not make, at its openings; None when what is in the way is
-    the user's to settle (an opening on nothing, a leak, no way through), which is told as it is."""
+def no_fluid_stop(at: list[Path], why: str = "") -> dict[str, Any]:
+    """The stop of an inside no fluid was found in, WHATEVER stood in the way (a leak, an opening on nothing, no way
+    through, a step of ours that broke or ran out of memory): where it was, and what was measured there. Opus settles every
+    one of them, with the openings' tools, a way of the stop, its script, or a word to the user. `why`: what the build said,
+    for a staging that left no record."""
     from meshpipeline.engines.bodyfit import fluid_solid as FS
     from meshpipeline.engines.bodyfit import wall_spot as WS
-    from meshpipeline.engines.bodyfit.internal import STAGING_FACT, staging_stop
+    from meshpipeline.engines.bodyfit.internal import staging_stop
+    lead = "no fluid could be made inside the part: "
     for ws in at:
         stop = staging_stop(ws)
         if stop is None:
             continue
-        problem = stop.get("problem") or {}
-        kind = str(problem.get("kind") or FS.PROBLEM_KIND.get(str(stop["why"]), "ours"))
-        if stop["why"] in USERS or kind in USER_KINDS:
-            return None
-        try:
-            rec = json.loads((ws / STAGING_FACT).read_text())
-        except (OSError, ValueError):
-            rec = {}
-        places = [{"at_mm": [round(1000.0 * float(x), 3) for x in at_], "opening": name}
-                  for name, o in (rec.get("openings") or {}).items()
-                  if (at_ := ((o or {}).get("opening") or {}).get("centroid") or (o or {}).get("centroid"))]
-        if len(problem.get("at_mm") or ()) == 3:            # (the very place, when the step knew it)
-            places.insert(0, {"at_mm": [round(float(x), 3) for x in problem["at_mm"]]})
-        words = str(stop.get("words") or FS.aside_words(str(stop["why"]))).removesuffix(" Nothing was meshed.")
-        return WS.spot("no_fluid", f"no fluid could be made inside the part: {words}", places)
-    return None
+        problem = dict(stop.get("problem") or {})
+        at_mm: list[Any] = next((problem[k] for k in ("at_mm", "inlet_space_at_mm") if problem.get(k)), [])
+        known = [*([at_mm] if at_mm and not isinstance(at_mm[0], list) else at_mm), *(problem.get("places_mm") or [])]
+        places = [{"at_mm": [round(float(x), 3) for x in p]} for p in known] or _openings_at(ws, problem.get("openings"))
+        reason = str(stop.get("words") or FS.aside_words(str(stop["why"]))).removesuffix(" Nothing was meshed.")
+        measured = {k: v for k, v in problem.items() if k not in NOT_MEASURED and v not in (None, "", [], {})}
+        return WS.spot(WS.NO_FLUID, lead + reason, places, stopped_by=str(stop["why"]), **({"measured": measured} if measured else {}))
+    return WS.spot(WS.NO_FLUID, lead + (why or "the step that looks for it gave no reason"),
+                   next((got for ws in at if (got := _openings_at(ws))), []))
 
 
-#: the staging's stops only the user can settle, by code and by fluid_solid.PROBLEM_KIND: what the openings are and
-#: whether the inside is meant to be shut. Any other one (bodies that overlap, a mouth no lid spans, a kind never seen
-#: before) goes to Opus with its place
-USERS = ("leak", "staging", "part_closed", "not_cad")
-USER_KINDS = ("one_opening", "leak", "not_connected", "openings")
+#: what of a staging's problem is told elsewhere in the stop, or is its own bookkeeping
+NOT_MEASURED = ("at_mm", "inlet_space_at_mm", "places_mm", "words", "kind", "code", "rule", "users_to_settle")
+
+
+def _json(p: Path) -> dict[str, Any]:
+    try:
+        got = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _openings_at(ws: Path, only: Any = None) -> list[dict[str, Any]]:
+    """The openings (`only` these, by name) as places: the whole fluid lies between them. As they were staged, else as the
+    card has them."""
+    from meshpipeline.engines.bodyfit.internal import STAGING_FACT
+    names = {str(n) for n in only or []}
+    staged = {str(n): [1000.0 * float(x) for x in p] for n, o in (_json(ws / STAGING_FACT).get("openings") or {}).items()
+              if (p := ((o or {}).get("opening") or {}).get("centroid") or (o or {}).get("centroid"))}
+    try:
+        card = json.loads((ws / "port_declaration.json").read_text(encoding="utf-8")) if not staged else []
+    except (OSError, ValueError):
+        card = []
+    at = staged or {str(p.get("name")): [float(x) for x in p["near_mm"]] for p in card if isinstance(p, dict) and p.get("near_mm")
+                    and str(p.get("type") or "") != "wall"}
+    return [{"at_mm": [round(x, 3) for x in p], "opening": n} for n, p in at.items() if not names & set(at) or n in names]
 
 
 def _wall_stop(out: Path, error: str) -> dict[str, Any]:
@@ -220,16 +285,16 @@ def _wall_stop(out: Path, error: str) -> dict[str, Any]:
     except (OSError, ValueError):
         surf = {}
     if isinstance(surf.get("spot"), dict):
-        return surf["spot"]
+        return dict(surf["spot"])
     if surf.get("ok"):
-        return {**WS.spot("open_edges", "the wall inside the part was meshed, but no filler made cells from it", []),
-                "kind": "unfilled", "ways": ["repair", "wrap"]}
+        where = f" (space {surf['space']}: {', '.join(surf.get('openings') or [])})" if surf.get("space") else ""
+        return {**WS.spot("open_edges", f"the wall inside the part was meshed, but no filler made cells from it{where}", []),
+                "kind": "unfilled"}
     return WS.spot("died", str(surf.get("why") or error), [])
 
 
 def wall_not_meshed(out: Path) -> bool:
-    """Whether a failed build stopped at the wall of a CAD fluid (its faces not meshed, or no filler made a cell of
-    them) - the one failure the inside wrap's wall can mend."""
+    """Whether a failed build stopped at the wall of the fluid (its faces not meshed, or no filler made a cell of them)."""
     try:
         nat = json.loads((out / "native.json").read_text())
     except (OSError, ValueError):
@@ -238,15 +303,11 @@ def wall_not_meshed(out: Path) -> bool:
     surf = rec.get("surface") or {}
     tried = [r for r in rec.get("routes") or [] if isinstance(r, dict)]
     # 19 Dec, lab (Y manifold): the routes tried were not kept beside the build, so "no filler made a cell" was never
-    # seen and the wrap never tried - the pick's own "no method gave a mesh" says it too
+    # seen - the pick's own "no method gave a mesh" says it too
     picked_none = "pick" in rec and not (rec.get("pick") or {}).get("route")
     unfilled = bool(surf.get("ok")) and ((bool(tried) and not any(int(r.get("cells") or 0) for r in tried))
                                          or picked_none)
-    try:
-        staged = json.loads((out / "case" / "bodyfit_staging.json").read_text())
-    except (OSError, ValueError):
-        staged = {}
-    return staged.get("source") != "inside_wrap" and bool(surf) and (not surf.get("ok") or unfilled)
+    return bool(surf) and (not surf.get("ok") or unfilled)
 
 
 def _stage_cad(cad: Path, ws: Path, unit_to_mm: float) -> None:
@@ -266,8 +327,10 @@ def _stage_cad(cad: Path, ws: Path, unit_to_mm: float) -> None:
 def internal_defaults() -> dict[str, Any]:
     """What the hex core does inside a part with anything the engineer leaves unset (engines/bodyfit/internal_plan),
     told to the engineer BEFORE it decides (look_engines)."""
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
     from meshpipeline.engines.bodyfit import internal_plan as IP
     from meshpipeline.engines.bodyfit import plan as P
+    from meshpipeline.engines.bodyfit.prism_layers import CONVERGE_SHARE
     return {
         "wall_cells": {"rule": f"from the passages: about {IP.CELLS_ACROSS:g} cells across each passage at the wall, "
                        "finer at sharp edges and narrow places, never under the floor the budget allows"},
@@ -279,78 +342,53 @@ def internal_defaults() -> dict[str, Any]:
                                   "from the wall in to the middle of the passages"},
         "layers": {"count": P.DEFAULT_LAYERS, "growth": P.DEFAULT_GROWTH,
                    "rule": f"{P.DEFAULT_LAYERS} layers growing {P.DEFAULT_GROWTH:g}, the last "
-                           f"{P.LAST_LAYER_REL:g} of the wall cell, on the whole wetted wall"},
+                           f"{P.LAST_LAYER_REL:g} of the wall cell, the whole stack at most {CONVERGE_SHARE:g} of the "
+                           "passage's radius, on the whole wetted wall"},
         "openings": "each opening is its own patch, meshed flat across its mouth",
         "cells_without_asking": P.cell_aim(),
-        "layer_routes": "the layer builders inside a part run in their own order (cell by cell, then grown on the "
-                        "wall); the best mesh is kept. The layers command's builder (grown_on_wall, cell_by_cell) "
-                        "runs that one first",
+        "layer_builders": "the layers are built cell by cell, or grown on the wall when your layers command names that "
+                          "builder (grown_on_wall); one of them, once. Grown on the wall, the part is filled with "
+                          "tetrahedra, no hexahedra",
         "shape_mend": "a few badly shaped cells are mended in place after the fill (always on)",
+        "sharp_edges": ES.told(),
         "curved_faces": {"cells_a_turn": _curvature_points(),
-                         "rule": f"a curved wall gets at least {_curvature_points()} cells round a full turn whatever "
-                                 "size is set, so no wall cell there is coarser than the turn's length over that "
-                                 "count; auto_refinement off with what curvature makes the set size the wall's, "
-                                 "points_per_circle changes the count"},
+                         "rule": f"with no wall size set, a curved wall gets at least {_curvature_points()} cells round a full "
+                                 "turn. A wall size that is set is the curves' too: auto_refinement on (what curvature) puts "
+                                 "that count back there, points_per_circle another"},
+        "faces_sized_by_name": BY_NAME,
+        "wall_or_fluid": WALL_OR_FLUID,
         "not_inside_a_part": "a far-field box, a ground, a flow axis, layers on chosen faces only (layers grow on the "
                              "whole wetted wall: count 0 for none), formula sizes",
     }
 
 
 # ------------------------------------------------------------------------------------------------- the commands
-def _points_of_faces(faces: list[str], scene_npz: Path):
+def _on_faces(faces: list[str], scene_npz: Path, size_m: float) -> dict[str, Any] | None:
+    """The faces as a place of the size law (engines/region_size), in metres; None when the part has none of them."""
     import numpy as np
+
+    from meshpipeline.engines import region_size as RS
     a = np.load(scene_npz)
-    tags = [int(str(f)[1:]) for f in faces]
-    sel = np.isin(a["F"], tags)
-    return (a["X"][np.unique(a["T"][sel])] * 1e-3) if sel.any() else np.zeros((0, 3))
+    sel = np.isin(a["F"], [int(str(f)[1:]) for f in faces])
+    if not sel.any():
+        return None
+    pts, hold = RS.over(a["X"][a["T"][sel]] * 1e-3, size_m)
+    return {"points": pts, "m": size_m, "hold_m": hold}
 
 
-def _points_of_edges(edges: list[str], scene_npz: Path):
+def _on_edges(edges: list[str], scene_npz: Path, size_m: float) -> dict[str, Any] | None:
+    """The edges as a place of the size law, in metres; None when the part has none of them."""
     import numpy as np
+
+    from meshpipeline.engines import region_size as RS
     a = np.load(scene_npz)
     if "L" not in a.files:
-        return np.zeros((0, 3))
-    tags = [int(str(e)[1:]) for e in edges]
-    return a["L"][np.isin(a["Lc"], tags)] * 1e-3
-
-
-def region_points(r: dict[str, Any], size_m: float):
-    """Sample points over a region (its numbers in mm, the points in metres), each held across its own spacing:
-    (points, hold in metres), or None for no region."""
-    import numpy as np
-    if r.get("box"):
-        b = np.asarray(r["box"], float) * 1e-3
-        lo, hi = b[:3], b[3:]
-        ref = {"box": list(map(float, r["box"]))}
-    elif r.get("sphere"):
-        s = np.asarray(r["sphere"], float) * 1e-3
-        lo, hi = s[:3] - s[3], s[:3] + s[3]
-        ref = {"sphere": list(map(float, r["sphere"]))}
-    elif r.get("point") and r.get("radius_mm"):
-        c, rad = np.asarray(r["point"], float) * 1e-3, float(r["radius_mm"]) * 1e-3
-        lo, hi = c - rad, c + rad
-        ref = {"sphere": [*map(float, r["point"]), float(r["radius_mm"])]}
-    elif r.get("cylinder") or r.get("cone"):
-        key = "cylinder" if r.get("cylinder") else "cone"
-        c = np.asarray(r[key], float)
-        ends = c[:6].reshape(2, 3) * 1e-3
-        rad = float(max(c[6:])) * 1e-3
-        lo, hi = ends.min(axis=0) - rad, ends.max(axis=0) + rad
-        ref = {key: list(map(float, r[key]))}
-    else:
         return None
-    span = float((hi - lo).max())
-    step = max(2.0 * size_m, span / REGION_SAMPLES)
-    axes = [np.arange(lo[i] + 0.5 * step, hi[i], step) if hi[i] - lo[i] > step else np.array([(lo[i] + hi[i]) / 2])
-            for i in range(3)]
-    P = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
-    try:
-        from meshpipeline.engineer.mesh_facts import MeshFacts
-        probe = MeshFacts.__new__(MeshFacts)
-        P = P[probe._inside(ref, P * 1e3)]
-    except Exception:  # noqa: BLE001 - the region's box then
-        pass
-    return P, 0.87 * step
+    sel = np.isin(a["Lc"], [int(str(e)[1:]) for e in edges])
+    if not sel.any():
+        return None
+    pts, hold = RS.along(a["L"][sel] * 1e-3, a["Lc"][sel], size_m)
+    return {"points": pts, "m": size_m, "hold_m": hold}
 
 
 def _curvature_points() -> int:
@@ -367,7 +405,7 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
     cmd: dict[str, Any] = {}
     limits: list[dict[str, Any]] = []
     m = 1e-3
-    sized = edges_on = False
+    edges_on = False
     for c in controls:
         op, cid = c.get("op"), c.get("id")
 
@@ -378,24 +416,25 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
             place = _wall_place(c.get("where") or [], scene)
             size = float(c["size_mm"])
             if place == "wall":
-                cmd["wall_m"], sized = size * m, True
+                # (no cell in the part is coarser than the size asked: a size that grows inward is a graded size, below)
+                cmd["wall_m"], cmd["max_m"] = size * m, size * m
                 cmd["min_m"] = min(float(cmd.get("min_m") or size * m), size * m)
-                done(f"wall cells {size:g} mm on the whole wetted wall, its sharp edges too: finer only where an edge is "
-                     "thin, a face curves or a passage is narrow")
+                done(f"cells of {size:g} mm through the part, in the middle as on the wall, its sharp edges, curves and narrow passages: "
+                     "finer only where a finer size, points_per_circle or refinement at the curves is asked")
             elif place == "region":
+                from meshpipeline.engineer.routes.hexcore import _region_m
                 said = []
                 for r in (x for x in c["where"] if isinstance(x, dict)):
-                    got = region_points(r, size * m)
-                    if got is None or not len(got[0]):
+                    reg = _region_m(r)
+                    if reg is None:
                         continue
-                    cmd.setdefault("spots", []).append({"points": got[0].tolist(), "m": size * m, "hold_m": got[1],
-                                                        "id": cid})
+                    cmd.setdefault("regions", []).append({**reg, "m": size * m, "id": cid})
                     # 19 Dec, lab: the plan's floor stayed the wall's 3 mm and gmsh clamped the region's 1.5 mm to it
-                    cmd["min_m"] = min(float(cmd.get("min_m") or size * m), size * m)
+                    cmd["finest_m"] = min(float(cmd.get("finest_m") or size * m), size * m)
                     said.append(", ".join(f"{k} {v}" for k, v in r.items()))
                 if said:
-                    done(f"cells of {size:g} mm in " + "; ".join(said) + ", the wall inside it too (growing back at "
-                         "the fill's own rate)")
+                    done(f"cells of {size:g} mm in " + "; ".join(said) + ", the wall inside it too, growing "
+                         "back evenly with the distance from it, on the wall and in the fluid")
                 else:
                     done("no region inside the fluid was given (a box, sphere, cylinder, cone or point with a radius)",
                          ok=False)
@@ -405,20 +444,21 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                 faces = _faces_of([r for r in where if str(r) not in edges], scene)
                 said = []
                 if faces:
-                    pts = _points_of_faces(faces, scene_npz)
-                    if len(pts):
-                        cmd.setdefault("spots", []).append({"points": pts.tolist(), "m": size * m, "on_wall": True,
-                                                            "id": cid})
-                        cmd["min_m"] = min(float(cmd.get("min_m") or size * m), size * m)
-                        said.append(f"cells of {size:g} mm on {', '.join(faces)}, growing back to the wall's own "
-                                    "cells around them")
+                    got = _on_faces(faces, scene_npz, size * m)
+                    if got is not None:
+                        # (the wall holds the size there by name, finer or coarser than the rules - bodyfit/mark_sizing - and the
+                        # fluid's law grows back from it)
+                        cmd.setdefault("spots", []).append({**got, "on_wall": True, "id": cid})
+                        cmd.setdefault("_face_sizes", []).append({"id": cid, "faces": faces, "mm": size})
+                        said.append(f"cells of {size:g} mm on {', '.join(faces)}, growing back evenly with the "
+                                    "distance from them")
                 if edges:
-                    pts = _points_of_edges(edges, scene_npz)
-                    if len(pts):
-                        cmd.setdefault("spots", []).append({"points": pts.tolist(), "m": size * m, "on_wall": True,
-                                                            "id": cid})
-                        cmd["min_m"] = min(float(cmd.get("min_m") or size * m), size * m)
-                        said.append(f"a band of {size:g} mm cells along {', '.join(edges)}")
+                    got = _on_edges(edges, scene_npz, size * m)
+                    if got is not None:
+                        cmd.setdefault("spots", []).append({**got, "on_wall": True, "id": cid})
+                        cmd.setdefault("_edge_sizes", []).append({"id": cid, "edges": edges, "mm": size})
+                        said.append(f"cells of {size:g} mm along {', '.join(edges)}, growing back evenly with the "
+                                    "distance from it" + ("" if len(edges) == 1 else " (each edge)"))
                 if not said:
                     done("no face or edge of the part's wetted wall was named", ok=False)
                     continue
@@ -436,8 +476,7 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
             cmd["layers"] = stack
             builder = str(c.get("builder") or "")
             if builder in LAYER_BUILDERS and stack["count"] != 0:
-                # the layer builder the engineer named runs first (internal_run: iA for grown_on_wall, the planned
-                # iP / iP1 for cell_by_cell); the others follow only when it gives no clean mesh
+                # the layer builder the engineer named, the only one that runs (spot_fill._way)
                 cmd["layer_route"] = LAYER_BUILDERS[builder]
             if stack["count"] == 0:
                 done("no layers on the wall")
@@ -452,19 +491,21 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                 else:
                     said.append("the first layer from the wall cell (the last layer 0.4 of it)")
                 done(" ".join([said[0], "on the whole wetted wall,", ", ".join(said[1:])])
-                     + (f"; {builder.replace('_', ' ')} first" if builder in LAYER_BUILDERS else ""))
+                     + (f"; {BUILDER_WORDS[builder]}" if builder in LAYER_BUILDERS else ""))
         elif op == "growth":
             rate = float(c["rate"])
             cmd["size_growth"] = max(rate, 1.01)
             done(f"cells grow {rate:g}x from one to the next, from the wall in")
         elif op == "count_target":
-            cmd["target"] = int(float(c["elements"]))
-            done(f"sized for about {int(float(c['elements'])):,} cells (the count is approximate)")
+            cmd["target"], cmd["_count"] = int(float(c["elements"])), c
+            done(f"sized for about {int(float(c['elements'])):,} cells")      # (_count_part says the size it came to)
         elif op == "graded_size":
             near, far, over = float(c["near_mm"]), float(c["far_mm"]), float(c["over_mm"])
             if _wall_place(c.get("from") or [], scene) == "wall" and over > 0 and far >= near:
-                cmd["wall_m"], cmd["max_m"], sized = near * m, far * m, True
+                cmd["wall_m"], cmd["max_m"] = near * m, far * m
                 cmd["size_growth"] = 1.0 + max((far - near) / over, 0.01)
+                # (22 Dec, lab: 1.1 mm at the wall was built 3.7 mm: the 6 mm wall set before it stayed the smallest cell)
+                cmd["min_m"] = min(float(cmd.get("min_m") or near * m), near * m)
                 done(f"{near:g} mm at the wall, growing to {far:g} mm {over:g} mm in")
             else:
                 done("inside a part the size grades from the whole wetted wall only", ok=False)
@@ -493,40 +534,45 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                     done("inside a part only the finer cells on curved faces and sharp edges switch off; the cells "
                          "across narrow passages are the plan's own (set a size there instead)", ok=False)
             else:
-                edges_on = "sharp_edges" in (c.get("what") or ("sharp_edges",))
+                on = {str(k) for k in c.get("what") or ("curvature", "sharp_edges")}      # (what it leaves out is off)
+                edges_on = "sharp_edges" in on
                 ppc = c.get("points_per_circle")
                 through = c.get("elements_through_thickness")
-                if ppc:
-                    cmd["curvature_points"] = max(int(ppc), 0)
+                cmd["curvature_points"] = max(int(ppc or _curvature_points()), 0) if ppc or "curvature" in on else 0
+                cmd.pop("sharp", None)
                 if through and not ppc:
                     done("the cells across a narrow passage are the hex core's own, not a setting (set a size there)",
                          ok=False)
                     continue
-                done(f"curved faces get {int(ppc)} cells round a full circle" if ppc else
-                     f"the hex core refines curved faces ({_curvature_points()} cells a turn), sharp edges and narrow "
-                     "passages on its own inside a part")
+                kinds = [*([f"curved faces ({_curvature_points()} cells a turn)"] if "curvature" in on else []),
+                         *(["sharp edges"] if edges_on else []), "narrow passages"]
+                left = [w for w, there in (("curved faces", ppc or "curvature" in on), ("sharp edges", edges_on)) if not there]
+                done((f"curved faces get {int(ppc)} cells round a full circle" if ppc else
+                      f"the hex core refines {', '.join(kinds[:-1]) + ' and ' if kinds[:-1] else ''}{kinds[-1]} on its own inside "
+                      "a part") + (f"; no finer cells on {' and '.join(left)}" if left else ""))
         elif op == "elements":
             kind = str(c.get("kind") or "")
-            if kind in ("hexahedra", "hex_core", "hexahedra_core", "hex_dominant"):
-                cmd["cubes"] = True
-                done(CUBES_WORDS)
-            elif kind in ("tetrahedra", ""):
-                if kind:
-                    cmd["cubes"] = False
-                done("prisms on the wall and tetrahedra filling the fluid" if kind else CUBES_WORDS)
-            else:
-                done(f"inside a part the hex core makes prisms on the wall and tetrahedra filling the fluid, with "
-                     f"hexahedra in the wide passages (kind hexahedra), not {kind}", ok=False)
+            own = kind in ("", "hexahedra", "hex_core", "hexahedra_core", "hex_dominant")
+            done(CUBES_WORDS if own else f"not {kind} throughout: with the hex core {CUBES_WORDS}. Another engine makes "
+                 "a fluid with no hexahedra (look_engines)", ok=own)
         elif op in ("flow", "domain", "ground"):
             done(NO_BOX, ok=False)
+    if cmd.get("curvature_points") and cmd.get("min_m"):
+        # (the smallest cell a set wall size leaves was that size itself, and the finer cells asked at the curves were held
+        # to it: 47 points round a 20 mm bore built the 8 mm wall again, its row done - lab, 22 Dec)
+        import math
+        round_ = [float(f["radius_mm"]) for f in scene.get("faces") or [] if f.get("radius_mm") and f.get("kind") != "Plane"]
+        cmd["min_m"] = min([cmd["min_m"], *(2.0 * math.pi * r * m / cmd["curvature_points"] for r in round_)])
     if limits:
         cmd["_limits"] = {k: float(lc[k]) for lc in limits for k in ("max_non_ortho", "max_skewness",
                                                                      "max_aspect_ratio", "min_quality", "max_growth")
                           if lc.get(k) is not None}
         cmd["_limits_id"] = limits[-1].get("id")
-    if sized and not edges_on:
+    if not edges_on:
         from meshpipeline.engines.bodyfit.edge_sizing import AS_THE_WALL
         cmd["edge_scale"] = AS_THE_WALL             # (the size asked holds at the wall's edges: routes/hexcore)
+    named_over_the_rule(cmd.get("_face_sizes"), scene, _curvature_points() if cmd.get("curvature_points") is None else
+                        cmd["curvature_points"], applied)
     rowed = {r.get("id") for r in applied}
     for c in controls:
         if c.get("id") not in rowed and c.get("op") not in ("engine", "rework", "fix_wall"):
@@ -555,6 +601,24 @@ def copy_staged(base: Path, ws: Path) -> bool:
     return True
 
 
+def _count_part(plan: dict[str, Any], c: dict[str, Any], known: dict[str, Any], applied: list[dict[str, Any]]) -> str:
+    """The count's part of the plan (engines/bodyfit/count_again), and its row; why no size here comes to it, or ""."""
+    asked, quote, ratio = int(float(c["elements"])), CA.quote_of(c), float(known.get("ratio") or 1.0)
+    raw, wall = float(plan["estimated_cells"]), float(plan["wall_m"])
+    plan[CNT.KEY] = {"asked": asked, "quote": quote, "id": c.get("id"), "ratio": ratio, "scale": plan["count_scale"],
+                     "hold": bool(known.get("hold")), "curve": [[wall, raw]]}
+    plan["estimated_cells"] = est = int(ratio * raw)
+    for r in applied:
+        if r.get("id") == c.get("id") and r.get("op") == "count_target":
+            r["note"] = CNT.words(plan[CNT.KEY], wall)
+    if known.get("hold") or not CNT.too_far(est, asked, quote, sure=bool(known)):
+        return ""
+    end = "coarsest" if est > asked else "finest"
+    return (f"about {asked:,} cells were asked, and with the {end} sizes tried inside this part (wall cells of {wall * 1e3:.3g} mm, "
+            f"about {plan['cells_across']:g} across each passage) the mesh comes to about {est:,}. Ask for that many or "
+            + ("more" if est > asked else "fewer") + (", or make the sizes set on places coarser" if est > asked else ""))
+
+
 def _plan(job: dict[str, Any]) -> None:
     from meshpipeline.engines.bodyfit import internal as I
     from meshpipeline.engines.bodyfit import internal_plan as IP
@@ -576,20 +640,27 @@ def _plan(job: dict[str, Any]) -> None:
         state = commands_only(ws, job.get("state"))
         staged = I.read_staged(ws) or {}
         rec, fluid = dict(staged["rec"]), dict(staged.get("fluid") or {})
+        CW.SCRIPT_FLUID.row(Path(str(job.get("base") or "")), controls, result["applied"])
         if CW.on_triangles(job, controls, ws / I.FLUID_BOUNDARY, result["applied"]):
             fluid["triangle_wall"] = True       # (the wall is now those triangles, not the fluid's CAD faces)
             (ws / "bodyfit_fluid.brep").unlink(missing_ok=True)
-        if job.get("rewrap"):
-            got = I.rewrap_wall(ws, state, unfilled=False)
-            if got is None:
-                result["error"] = "the wall wrapped from the part's inside could not be built either"
-                return
-            rec, fluid = got
         cmd = commands(controls, scene, scene_path.with_suffix(".npz"), result["applied"])
+        known = dict(job.get("count_known") or {})
+        if cmd.get("_count") is not None:
+            asked = int(cmd["target"])
+            cmd["target"] = max(int(asked / float(known.get("ratio") or 1.0)), 1)
+            if known.get("scale") and CNT.keeps(known, asked, CA.quote_of(cmd["_count"])):
+                cmd["count_scale"] = known["scale"]
         plan = I.plan_case(ws, state, rec, fluid, commands={k: v for k, v in cmd.items() if not k.startswith("_")})
         if plan is None:
             result["error"] = "the hex core found no wall inside the part to plan on"
             return
+        if cmd.get("_count") is not None and not cmd.get("wall_m") and (why := _count_part(plan, cmd["_count"], known, result["applied"])):
+            result["error"] = CA.CLASH + why
+            return
+        plan.update({k: cmd[k] for k in ("_face_sizes", "_edge_sizes") if cmd.get(k)})
+        if plan.get("_face_sizes") or plan.get("_edge_sizes"):
+            _write_marks(plan, scene_path.with_suffix(".npz"), scene)
         CW.carry_inside(job, plan, controls, scene_path.with_suffix(".npz"), result["applied"])
         if cmd.get("_limits"):
             plan["_limits"], plan["_limits_id"] = cmd["_limits"], cmd.get("_limits_id")
@@ -598,6 +669,9 @@ def _plan(job: dict[str, Any]) -> None:
         P.write_spec(ws, {**plan, SR.BEFORE: SR.finished(out, plan, controls)})
         result["notes"].append(IP.plan_words(plan))
         result["estimated_cells"] = int(plan.get("estimated_cells") or 0)
+        from meshpipeline.engineer.routes import layer_fit as LF
+        result["layer_fit"] = LF.of(plan)
+        result["notes"] += [r["note"] for r in result["layer_fit"] if r.get("note")]
         result["planned"] = True
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
         result["error"] = f"{type(exc).__name__}: {exc}"
@@ -627,30 +701,29 @@ def opening_facts(ws: Path, plan: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def local_fixes(out: Path) -> list[str]:
-    """INT-tmp17: what the mesher fixed in one place on this build, as its record words it (Opus tells the user) - small closed pieces dropped off
-    a triangle wall, a wall meshed as the remesher laid it, separate spaces left without a mesh while the others were
-    meshed. The openings of a space left out are recorded as left as wall (the INT-tmp9 way) in the build's case, so
-    the gates and the verdict hold the mesh to the spaces meshed."""
+    """INT-tmp17: what the mesher did to the wall by itself on this build (engines/bodyfit/wall_told; Opus tells the user)."""
     try:
         rep = (json.loads((out / "native.json").read_text()).get("bodyfit") or {})
     except (OSError, ValueError):
         return []
     lines: list[str] = []
     for s in [rep.get("surface") or {}, *[(sp or {}).get("surface") or {} for sp in rep.get("spaces") or []]]:
-        for key in ("pieces_dropped", "put_back_skipped"):
-            said = str(((s or {}).get(key) or {}).get("words") or "")
-            if said:
-                lines.append(said)
-    told: dict[str, str] = {}
-    for sp in rep.get("spaces_not_meshed") or []:
-        said = str((sp or {}).get("words") or "")
-        if said:
-            lines.append(said)
-            told.update({str(n): said for n in sp.get("openings") or []})
-    if told:
-        from meshpipeline.cad.internal_surface import leave_as_wall
-        leave_as_wall(out / "case", told)
+        lines += [said for said in WT.lines(s) if said not in lines]
     return lines
+
+
+def curves_told(applied: list[dict[str, Any]], job: dict[str, Any], plan: dict[str, Any], wall: Any) -> bool:
+    """A wall size that was set is the curves' too: what the cells round a turn would have been, said on its row. `wall`: the
+    faces the built wall is made of (the fluid's own, never the part's outside). Whether anything was said."""
+    asks = [c for c in job.get("controls") or [] if c.get("op") == "size" and "all" in (c.get("where") or [])]
+    row = next((r for r in applied if asks and r.get("id") == asks[-1].get("id") and r.get("done")), None)
+    if row is None or plan.get("curvature_points") is not None:
+        return False
+    named = {str(w) for c in job["controls"] if c.get("op") == "size" for w in c.get("where") or [] if not isinstance(w, dict)}
+    scene = json.loads(Path(job["scene"]).read_text(encoding="utf-8"))
+    said = over_the_rule([f for f in wall if f not in named], scene, float(asks[-1]["size_mm"]), _curvature_points())
+    row["note"] = str(row.get("note") or "") + said
+    return bool(said)
 
 
 def _measure(job: dict[str, Any]) -> None:
@@ -666,12 +739,15 @@ def _measure(job: dict[str, Any]) -> None:
         facts.setdefault("cfd", {}).pop("far_cell_mm", None)
         facts["cfd"]["flow"] = "internal"
         facts["cfd"]["openings"] = opening_facts(out / "case", plan)
+        from meshpipeline.engineer import fluid_fit as FLUID_FIT
         from meshpipeline.engines.bodyfit.internal import staged_facts
         fixes = local_fixes(out)
         facts["cfd"]["fluid"] = staged_facts(out / "case")
+        FLUID_FIT.onto(facts, out / "case")
         if fixes:
             facts["cfd"]["fixed_in_one_place"] = fixes
             res.setdefault("notes", []).extend(fixes)
+        if curves_told(res.get("applied") or [], job, plan, facts.get("faces") or {}) or fixes:
             write_json(out / "result.json", res)
         (facts.get("air") or {}).pop("far_out", None)
         write_json(Path(res["facts_path"]), facts)
@@ -698,4 +774,4 @@ if __name__ == "__main__":
 
 
 __all__ = ["HexCoreInternal", "MODULE", "commands", "copy_staged", "internal_defaults", "opening_facts",
-           "region_points", "wall_not_meshed"]
+           "wall_not_meshed"]

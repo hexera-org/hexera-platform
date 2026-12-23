@@ -167,7 +167,7 @@ def test_every_kind_draws_its_own_real_fields(live):
 
     lay = mount(live, "build_graph_cfd", "layers")
     r = rows(lay)
-    assert lay["facts"]["Wall with layers"] == "94.1 %", lay["facts"]
+    assert [lay["facts"][k] for k in ("Wall with every layer", "With fewer", "With none")] == ["91.2 %", "4.3 %", "4.5 %"], lay["facts"]
     assert r["Layers, on average"] == "4.7" and r["Top layer jump"] == "1.6 median \u00b7 warns above 2.5", r
     assert r["Wall"] == "94.1 % 4 faces \u00b7 5 asked", r
     assert r["Layers"] == "5, first 0.05 mm, growth 1.2 on 4 faces", r

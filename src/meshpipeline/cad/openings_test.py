@@ -80,10 +80,10 @@ def test(tris, patches: list[dict[str, Any]], *, input_kind: str = "", close_lea
         st = stage_triangles(tris, intake_patches=patches, input_kind=input_kind, close_leaks=close_leaks)
     except BindError as exc:
         return {"ok": False, "sealed": None, "connected": None, "problem": "an opening is not on the part",
-                "why": str(exc)}
+                "why": str(exc), **({"at_mm": exc.at_mm[0]} if exc.at_mm else {})}
     except InternalSurfaceError as exc:
         leak = getattr(exc, "leak", None) or {}
-        at = leak.get("at_mm") or getattr(exc, "at_mm", None)
+        at = leak.get("at_mm") or (exc.at_mm[0] if exc.at_mm else None)
         gap = leak.get("width_mm") or getattr(exc, "gap_mm", None)
         lids = getattr(exc, "lids", None) or []
         ports = [(o, t) for o, t in lids if o.role in ("inlet", "outlet") and len(t)]
@@ -114,7 +114,6 @@ def test(tris, patches: list[dict[str, Any]], *, input_kind: str = "", close_lea
         is_lid = np.asarray(st.is_lid)
         out = _flooded(part, T[is_lid], [(st.ports[n], T[is_lid & (L == n)])
                                         for n in (max(s["openings"], key=lambda n: st.ports[n].area) for s in spaces)])
-    left = dict(st.facts.get("left_as_wall") or {})
     fed = bool(spaces) and all(s["inlet_to_outlet"] for s in spaces)
     leak = st.facts.get("leak_test") or {}
     area = [float(o.area) for o in st.ports.values()]
@@ -125,14 +124,12 @@ def test(tris, patches: list[dict[str, Any]], *, input_kind: str = "", close_lea
         return {"ok": False, "sealed": False, "connected": None, "problem": "the fluid gets out", **out,
                 "why": f"with a lid on every opening the space inside still reaches the open air, by a gap about "
                        f"{out['gap_mm']:.3g} mm wide near ({x:.1f}, {y:.1f}, {z:.1f}) mm"}
-    why = [*left.values()]
     wide = [s for s in named if float(s["area"]) >= 0.5 * min(area, default=0.0)]
-    why += [f"{', '.join(s['openings'])} open(s) a space with no way from an inlet to an outlet" for s in spaces
+    why = [f"{', '.join(s['openings'])} open(s) a space with no way from an inlet to an outlet" for s in spaces
             if not s["inlet_to_outlet"]]
     return {
-        "ok": fed and not left, "sealed": True, "connected": fed,
-        **({"problem": "an opening is not on the part" if left else "no way from an inlet to an outlet",
-            "why": "; ".join(why)} if why else {}),
+        "ok": fed, "sealed": True, "connected": fed,
+        **({"problem": "no way from an inlet to an outlet", "why": "; ".join(why)} if why else {}),
         "openings": [{"name": n, "role": o.role, "at_mm": _mm(o.centroid), "flow_area_mm2": round(o.area * 1e6, 3)}
                      for n, o in sorted(st.ports.items())],
         "spaces": spaces, "volume_cm3": round(abs(float(tet.sum())) * 1e6, 4),

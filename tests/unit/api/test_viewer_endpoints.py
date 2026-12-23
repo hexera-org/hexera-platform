@@ -41,7 +41,7 @@ class _Store:
             raise FileNotFoundError(key)
         return self.blobs[key]
 
-    def open_pieces(self, *, object_key: str):
+    def open_pieces(self, *, object_key: str, start: int = 0, size: int | None = None):
         return iter([self.get_bytes(object_key=object_key)])
 
 

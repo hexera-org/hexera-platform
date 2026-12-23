@@ -1,6 +1,5 @@
 # Responsibility: Verify THE CFD ENGINES' OWN FIXED RULES ARE TOLD TO OPUS (clean-out wave 3 G2, cfd R8 / R9, lead
-#   decision 4): before Opus decides, the hex core's defaults name the rooms behind narrow openings it takes out
-#   (enclosed_air.OPENING_CELLS), the wall re-meshed coarser (bodyfit_mesh.WALL_REFITS / REFIT_AT) and the default wall
+#   decision 4): before Opus decides, the hex core's defaults name the wall re-meshed coarser (bodyfit_mesh.WALL_REFITS / REFIT_AT) and the default wall
 #   cell's coarsening (plan.MAX_COARSEN), with their numbers read from the engine; after the build its facts say a
 #   wall refit happened; the plan line says the planner's coarsening while it stands; Netgen's plan line gives its sizes
 #   as built (EDGE_PER_H) and its shortest edge; a VMTK wall size under its finest share of the radius is said clamped.
@@ -12,7 +11,6 @@ import json
 from meshpipeline.engineer.routes import hexcore as HC
 from meshpipeline.engineer.routes.vmtk_cfd import VmtkCfd
 from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-from meshpipeline.engines.bodyfit import enclosed_air as EA
 from meshpipeline.engines.bodyfit import plan as BP
 from meshpipeline.engines.netgen import plan as NP
 
@@ -22,13 +20,26 @@ SCENE = {"parts": [{"id": "P1"}], "faces": [{"id": "F1", "parts": ["P1"]}]}
 # ------------------------------------------------------------------- before the plan step: what Opus is told up front
 def test_the_hex_core_defaults_name_its_fixed_rules_with_the_engines_own_numbers():
     d = HC.mesher_defaults([0, 0, 0, 1000, 400, 300])
-    assert d["enclosed_rooms"]["opening_cells"] == EA.OPENING_CELLS
     assert d["wall_refits"]["max"] == BM.WALL_REFITS and d["wall_refits"]["cells_at"] == BM.REFIT_AT
     assert d["default_wall_coarsening"]["max_factor"] == BP.MAX_COARSEN
-    for k in ("enclosed_rooms", "wall_refits", "default_wall_coarsening"):
+    for k in ("wall_refits", "default_wall_coarsening"):
         assert d[k]["rule"], k
     # no box yet (before the part is read): the same rules, still told
-    assert HC.mesher_defaults(None)["enclosed_rooms"]["opening_cells"] == EA.OPENING_CELLS
+    assert HC.mesher_defaults(None)["wall_refits"]["max"] == BM.WALL_REFITS
+
+
+def test_opus_is_told_the_wall_size_holds_at_the_edges_and_how_to_ask_finer_ones():
+    """A wall size went on the card from the default, and most of the wall was built at a quarter of it by the edge rule, which
+    no word before the build named."""
+    from meshpipeline.engineer.routes import hexcore_internal as HI
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
+    d = HC.mesher_defaults([0, 0, 0, 60, 250, 310])
+    wall, edge = d["wall_cell_mm"]["value"], d["sharp_edges"]
+    # the wall's own cell, set or not, which the build keeps (engines/test_bodyfit_size_rules)
+    assert edge["of_the_wall_cell"] == 1.0 and ES.edge_size(wall, None, 0.0, ES.AS_THE_WALL) == wall
+    # ...and what the finer ones cost when it asks for them, in this part's own numbers
+    assert f"{ES.edge_size(wall, None, 0.0):.4g} mm" in edge["rule"] and "set_automatic_refinement" in edge["rule"]
+    assert HI.internal_defaults()["sharp_edges"] == HC.mesher_defaults(None)["sharp_edges"]
 
 
 # ------------------------------------------------------------------------------------- after the build: its facts
@@ -62,8 +73,9 @@ def test_the_plan_line_says_the_planners_coarsening_while_it_stands():
 
 
 def test_netgens_plan_line_gives_the_sizes_as_built_and_its_shortest_edge():
-    said = NP.plan_words({"cells_across": 16.0, "h_narrow_m": 0.002, "maxh_m": 0.003, "layers": 0,
-                          "estimated_cells": 650_000})
+    plan = {"cells_across": 16.0, "h_narrow_m": 0.002, "maxh_m": 0.003, "layers": 0, "estimated_cells": 650_000, "edge_per_h": NP.EDGE_PER_H}
+    said = NP.plan_words(plan)
+    assert "every cell about 3 mm, as it was set" in NP.plan_words({**plan, "edge_per_h": 1.0})
     assert f"{0.002 * NP.EDGE_PER_H * 1e3:.3g}-{0.003 * NP.EDGE_PER_H * 1e3:.3g} mm as built" in said
     assert f"{NP.EDGE_PER_H:g} times smaller" in said and f"{NP.MIN_EDGE_SHARE:g} of the smallest" in said
 

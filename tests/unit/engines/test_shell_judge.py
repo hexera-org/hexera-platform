@@ -3,6 +3,7 @@ first - never by a proxy before the quality passes."""
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from meshpipeline.engines.gmsh import shell_adapter as SA
 from meshpipeline.engines.gmsh import shell_features as SF
@@ -148,3 +149,52 @@ def test_a_spot_on_another_face_or_with_nothing_better_stays():
     Q, T, _qf, _tf, _src, spots = REP.mend_spots(xyz, [[0, 2, 3, 4]], [[0, 1, 2]], ["Mid_2"], ["Mid_3"],
                                                  _sliver_lim())
     assert not spots and T.tolist() == [[0, 1, 2]]
+
+
+def _asked(met: dict, faces=("Face_1", "Face_2"), hard=()) -> tuple:
+    """A finished candidate with the report rows `met` (field: met) and elements on `faces`."""
+    import types
+
+    mesh = types.SimpleNamespace(groups={f: [0] for f in faces})
+    return mesh, {"requirements": {"rows": [{"id": f, "field": f, "asked": f, "met": m,
+                                             **({"strictness": "hard"} if f in hard else {})} for f, m in met.items()]}}
+
+
+def _judged_by_asks(a, b, **fig):
+    """Whether `a` beats `b`, which reads far better in every way the eye sees."""
+    sa, sb = SA._asks_short([a, b])
+    fa = {**_fig(trias=40, knots=5, irregular_per100=20.0), "asks_short": sa, **fig}
+    fb = {**_fig(trias=0), "asks_short": sb}
+    return SA._judge_better(fa, fb), SA._judge_better(fb, fa)
+
+
+@pytest.mark.parametrize("field", ["global", "local", "quads_only", "max_triangle_percent", "cells:elements", "min_edge",
+                                   "max_edge", "limit:aspect", "limit:warpage"])
+def test_a_mesh_that_misses_a_request_never_beats_one_that_meets_it(field):
+    why, back = _judged_by_asks(_asked({field: True}), _asked({field: False}))
+    assert why and back is None
+    # an aim missed is told as no yes and no no (met None): it is missed all the same
+    why, back = _judged_by_asks(_asked({field: True}), _asked({field: None}))
+    assert why and back is None
+    # both miss it, or neither can be measured against it: the eye decides
+    why, back = _judged_by_asks(_asked({field: False}), _asked({field: None}))
+    assert why is None and back
+
+
+def test_a_mesh_with_no_element_on_a_face_never_beats_one_that_has_them():
+    why, back = _judged_by_asks(_asked({}), _asked({}, faces=("Face_1",)))
+    assert why == "every face of the part has its elements" and back is None
+
+
+def test_what_must_hold_comes_first_then_bolt_rings_then_the_sizes():
+    size, bare = _asked({"global": True}), _asked({"global": False})
+    assert _judged_by_asks(size, bare, bolts_short=1)[0] is None, "rings come before a length that is not hard"
+    size, bare = _asked({"global": True}, hard=("global",)), _asked({"global": False}, hard=("global",))
+    assert _judged_by_asks(size, bare, bolts_short=1)[0] == "meets what you said must hold"
+
+
+def test_a_few_elements_past_a_shape_limit_never_cost_bolt_rings_or_the_size():
+    # (a plate with a boss, 10 mm asked: 2 triangles of 790 under 20 degrees lost it the rings of its 10 bolt holes)
+    ringed, bare = _fig(outer_past=2, bolts_short=0), _fig(outer_past=0, bolts_short=10)
+    assert SA._judge_better(ringed, bare) and SA._judge_better(bare, ringed) is None
+    assert SA._judge_better(_fig(outer_past=0), _fig(outer_past=2)) == "nothing past your outer limits"

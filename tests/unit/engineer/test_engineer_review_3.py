@@ -20,6 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 from tests.unit.engineer.recorded import Recorded, reply
+from tests.unit.said_route import said_route
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 SID = "00000000-0000-0000-0000-0000000000c3"
@@ -141,24 +142,24 @@ def test_a_slot_the_record_does_not_hold_is_never_emptied(tmp_path):
 
 # ------------------------------------------------------------- 2. the job's end: hand over, then the change run
 def _job(status, owner="u1"):
-    """The job as its row holds it: the kept FEA shell route's run (its upload, the shell the route meshes)."""
+    """The job as its row holds it: the kept thermal route's run, with its upload."""
     from tests.unit.agents.intake import kept_part as KP
 
     from meshpipeline.persistence.models import JobStatus
     return SimpleNamespace(id="jobA", status=getattr(JobStatus, status), owner_id=owner,
                            dispatch_payload={"session_id": SID, "job_id": "jobA", "owner_id": owner,
-                                             "purpose": "structural", "fea_mesh_as": "shell",
-                                             "geometry": {"ref": KP.upload_ref("bracket.step", owner_id=owner)}})
+                                             "purpose": "conjugate_heat_transfer",
+                                             "geometry": {"ref": KP.upload_ref("board.ecxml", owner_id=owner)}})
 
 
 def _kept_row(owner="u1"):
-    """The job's session: its upload, and Opus's set_route kept the bracket off Opus (a shell model): the real
-    engineer_chat.owns says not Opus's, so the kept card holds the messages as sent."""
+    """The job's session: a whole thermal model - the real engineer_chat.owns says not Opus's, so the kept card holds
+    the messages as sent."""
     import uuid
 
     from tests.unit.agents.intake import kept_part as KP
-    row = KP.session(sid=uuid.UUID(SID), owner_id=owner, job_id="jobA", purpose="structural",
-                     messages=KP.opus_off([{"role": "user", "content": "a shell model of this bracket"}]))
+    row = KP.session(sid=uuid.UUID(SID), owner_id=owner, job_id="jobA", purpose="conjugate_heat_transfer",
+                     messages=[{"role": "user", "content": "how hot does this board get"}])
     KP.assert_kept(row)
     return row
 
@@ -171,15 +172,14 @@ def _opus_row(owner="u1"):
     from tests.unit.agents.intake import kept_part as KP
 
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import purpose_map as pm
-    row = KP.session(sid=uuid.UUID(SID), owner_id=owner, job_id="jobA", purpose="structural", dimensionality="3D",
-                     messages=pm.with_route_set([{"role": "user", "content": "Mesh it at 4 mm everywhere."}], "fea"))
+    row = KP.opus_session(sid=uuid.UUID(SID), owner_id=owner, job_id="jobA", purpose="structural", dimensionality="3D",
+                     messages=said_route([{"role": "user", "content": "Mesh it at 4 mm everywhere."}], "fea"))
     assert EC.owns(row)
     return row
 
 
 def _wired(monkeypatch, job, *, row=None, keys=()):
-    """The job's end wired to stand-ins: the job's row, its session row (`row`; the kept shell route's by default) read
+    """The job's end wired to stand-ins: the job's row, its session row (`row`; the kept thermal route's by default) read
     by the real engineer_followup._opus_session / _session_row, and Opus's queue (`keys`: the turns it queues)."""
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import engineer_followup as EF
@@ -369,7 +369,7 @@ def test_a_late_message_hands_the_first_mesh_over_then_the_pressed_change_run_bu
     from meshpipeline.application import engineer_followup as EF
     from meshpipeline.pipeline import opus_run
     job = _job("succeeded")
-    job.dispatch_payload = {**job.dispatch_payload, "fea_mesh_as": "", "dimensionality": "3D"}
+    job.dispatch_payload = {**job.dispatch_payload, "purpose": "structural", "dimensionality": "3D"}
     assert opus_run.owns(job.dispatch_payload)
     _EF, db, keep, kept, asked = _wired(monkeypatch, job, row=_opus_row(), keys=["kOpus"])
     assert asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep)) == {"asked": "kOpus"}

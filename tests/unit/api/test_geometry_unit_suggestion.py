@@ -85,7 +85,7 @@ def served(monkeypatch):
 async def test_a_117_mm_blade_is_served_with_the_117_m_reading_once_the_user_has_said_what_it_is(served):
     # the kept 2D flow (a section of the blade Opus handed to the kept 2D route): its words name the part. On Opus's
     # part no word is read for the unit (test_older_routes_part_check: the unit box)
-    session, _ = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, messages=kept_part.opus_off_2d(
+    session, _ = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, messages=kept_part.opus_off(
         [{"role": "user", "content": "External flow around a 2D section of the IEA 15 MW wind turbine blade"}],
         "external_cfd"))
     kept_part.assert_kept(session)
@@ -107,7 +107,7 @@ async def test_the_naming_models_estimate_is_enough_on_its_own(served):
 
 async def test_nothing_is_suggested_for_a_believable_part_or_once_the_user_named_the_unit(served):
     session, _ = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM,           # a kept 2D plane-stress case
-                        messages=kept_part.opus_off_2d([{"role": "user", "content": "a small pin, plane stress"}], "fea"))
+                        messages=kept_part.opus_off([{"role": "user", "content": "a small pin, plane stress"}], "fea"))
     kept_part.assert_kept(session)
     assert "unit_suggestion" not in (await route.get_check(SID, "alice", "org-1"))["proposal"]
     confirmed = {**DECLARED_MM, "basis": "user_confirmed"}
@@ -120,7 +120,7 @@ async def test_a_triangle_file_that_reads_as_a_1_mm_car_is_served_the_metre_read
     """The Ahmed body STL is 1.044 units long: no unit, read as millimetres until the user says -
     and a 1 mm car is not a car. The stage offers 1.04 m beside it."""
     served(_scouted([1.044, 0.389, 0.338]), None, geometry_interpretation_id=None,
-           geometry_source=kept_part.step_upload("ahmed.stl"), messages=[{"role": "user", "content": "flow around this"}])
+           geometry_source=kept_part.step_upload("ahmed.ecxml"), messages=[{"role": "user", "content": "flow around this"}])
     d = await route.get_check(SID, "alice", "org-1")
     s = d["proposal"]["unit_suggestion"]
     assert d["unit_needed"] is True and d["proposal"]["unit"] == "mm" and d["proposal"]["unit_basis"] == "assumed"
@@ -175,8 +175,8 @@ async def test_a_unit_changed_on_the_stage_withdraws_a_live_proposal_in_the_same
     from meshpipeline.persistence.repositories import session_repository as srmod
 
     live = {"id": "snap", "status": ap.AWAITING, "expires_at": time.time() + 600}
-    session, store = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, messages=kept_part.opus_off_2d(
-        [{"role": "user", "content": "air around it, a 2D section"}], "external_cfd"), intake_gate={"approval": live})
+    session, store = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, geometry_source=kept_part.step_upload(),
+        messages=[{"role": "user", "content": "cool this box"}], intake_gate={"approval": live})
     written: list = []
 
     class _Interps:

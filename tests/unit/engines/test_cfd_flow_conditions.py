@@ -312,11 +312,25 @@ def test_the_first_cell_and_the_cells_across_are_measured_on_the_body_not_the_gr
 
 
 def test_the_coverage_line_says_the_height_the_layers_stand_at():
-    """CFDREQ-14: the coverage limit's own line, when the census counted by height."""
-    from meshpipeline.engines.verdict_limits import coverage_words
-    q = {"layer_coverage_basis": "height", "layer_first_planned_m": 2.1e-05, "layer_first_cell_m": 3.2e-03,
-         "layer_coverage_shape_pct": 54.0, "layer_area_at_plan_pct": 0.0}
-    said = coverage_words(q, 0.0, 80.0)
+    """CFDREQ-14: the planned height's own line, beside the count's."""
+    from meshpipeline.engines.verdict_limits import coverage_words, height_words
+    q = {"layer_first_planned_m": 2.1e-05, "layer_first_cell_m": 3.2e-03, "layer_coverage_pct": 54.0, "layer_area_at_plan_pct": 0.0}
+    assert "planned" not in coverage_words(q, 54.0, 80.0) and height_words(q, 81.0, 80.0) == ""
+    said = height_words(q, 0.0, 80.0)
     assert said.startswith("The wall's layers were planned with a first layer 0.021 mm high; layers that thin stand "
-                           "on 0% of the wall (cells shaped like layers line 54%, but thicker than planned)")
+                           "on 0% of the wall (54% of the layers asked are there, but thicker than planned)")
     assert "the wall's first cell is 3.2 mm (median), 152 times the plan" in said
+
+
+def test_the_planned_height_has_its_own_limit_on_cfmesh_and_never_twice():
+    """CFDREQ-14, 22 Dec: every layer there, on a first cell far too thick, is not met; a wall-function wall is judged on
+    its first cell once."""
+    from meshpipeline.engines import verdict_limits as VL
+
+    def row(**q):
+        rows = VL.inputs_for(engine="cfmesh", topology="external", manifest={"quality": {"layer_coverage_pct": 100.0, **q}},
+                             valid=True, layers_planned=True)["limits"]
+        return next((r for r in rows if r["key"] == "layer_coverage_at_plan_pct"), None)
+    thick = row(layer_coverage_at_plan_pct=40.0, layer_area_at_plan_pct=40.0, layer_first_planned_m=2e-5, layer_first_cell_m=3e-3)
+    assert thick["measured"] == 40.0 and "planned with a first layer 0.02 mm high" in thick["said"]
+    assert row() is None and row(layer_coverage_at_plan_pct=40.0, layer_coverage_basis="first_cell") is None

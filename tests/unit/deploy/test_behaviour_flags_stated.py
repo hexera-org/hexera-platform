@@ -1,7 +1,6 @@
 # Responsibility: Pin NODE-5 (no hidden off-switch): every behaviour flag in deploy/gcp/behaviour_flags.txt is a key of
 # the provision job's env, no flag can evaluate to '' on any environment (a slug, shared dev, prod), and the deploy's own
-# check fails any deploy that leaves one empty (D20). Pins the owner's values: SHELL_AI_FIX 'on' (a slug variable may
-# override), the trace 'safe' / 'false' (D21).
+# check fails any deploy that leaves one empty (D20). Pins the owner's values: the trace 'safe' / 'false' (D21).
 # Dev-areen, 18 Dec: CAD repair was off because no input stated it, and runs said "repair is off here" with nobody
 # having chosen that.
 # Boundaries: static reads of the deploy workflow and deploy scripts, plus the check script run in bash; nothing in the
@@ -23,9 +22,8 @@ API = (SCRIPTS / "create-api-service.sh").read_text(encoding="utf-8")
 FLEET = (SCRIPTS / "create-worker-fleet.sh").read_text(encoding="utf-8")
 STARTUP = (ROOT / "deploy" / "gcp" / "worker" / "startup.sh").read_text(encoding="utf-8")
 
-#: flags the API never reads (grep under src/): the worker alone runs the shell AI fix loop and the chat's turns
-#: (Opus's pictures)
-WORKER_ONLY = {"SHELL_AI_FIX", "OPUS_PICTURES"}
+#: flags the API never reads (grep under src/): the worker alone runs the chat's turns (Opus's pictures)
+WORKER_ONLY = {"OPUS_PICTURES"}
 
 
 def _flags() -> list[str]:
@@ -69,12 +67,6 @@ def test_no_flag_can_be_empty_on_any_environment(name):
     # A quoted literal, or an expression whose last fallback is a non-empty literal: `a && b || 'x'` is never ''.
     v = _value(name)
     assert re.fullmatch(r'"[^"]+"', v) or re.search(r"\|\| '[^']+'$", v), f"{name} may evaluate to '': {v}"
-
-
-@pytest.mark.parametrize("name", ["SHELL_AI_FIX"])
-def test_the_shell_ai_fix_is_on_everywhere_and_a_slug_may_override(name):
-    assert _value(name) == (f"github.event.inputs.slug != '' && vars[format('{name}_{{0}}', github.event.inputs.slug)]"
-                            " || 'on'")
 
 
 def test_the_trace_is_safe_and_raw_is_not_acknowledged_everywhere():
@@ -124,7 +116,7 @@ def test_the_check_runs_in_the_provision_job_before_the_deploy_on_every_environm
     assert "check-behaviour-flags.sh \"" not in WF, "the check still takes a personal/shared argument"
 
 
-@pytest.mark.parametrize("missing", ["SHELL_AI_FIX", "PUBLIC_TRACE_MODE", "CAD_REPAIR_ENABLED"])
+@pytest.mark.parametrize("missing", ["OPUS_PICTURES", "PUBLIC_TRACE_MODE", "CAD_REPAIR_ENABLED"])
 def test_a_deploy_with_an_unstated_flag_fails_naming_it(missing):
     env = dict.fromkeys(_flags(), "x")
     env.pop(missing)

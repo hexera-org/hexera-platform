@@ -139,7 +139,7 @@ def test_on_an_opus_cfd_run_the_older_steps_notes_line_is_not_said(tmp_path):
     """Wave 6 F1 (application R7), proved: an Opus CFD run with typed notes reaches the no-remark branch (cfd_engineer
     leaves no remark), and it said "From your notes: they went to every attempt of this run (...)" - the older rule
     steps' account of the notes. On Opus's run Opus reads them and says in the chat what it did, so no such line; a
-    step's own remark still shows, and a kept 2D CFD run keeps the line."""
+    step's own remark still shows, and a run the older path started keeps the line."""
     from meshpipeline.application.pipeline_run import _notes_remarks
     ladder = {"attempts": [{"attempt": 1, "engine": "cfmesh", "kind": "engine"},
                            {"attempt": 2, "engine": "snappy", "kind": "passed"}]}
@@ -147,7 +147,7 @@ def test_on_an_opus_cfd_run_the_older_steps_notes_line_is_not_said(tmp_path):
             "dimensionality": "3D", "engine_ladder": ladder}
     assert _notes_remarks(opus) == []
     assert _notes_remarks({**opus, "run_owner": "opus"}) == []
-    kept = {**opus, "dimensionality": "2D"}
+    kept = {**opus, "run_owner": "kept"}
     (line,) = _notes_remarks(kept)
     assert line.startswith("they went to every attempt of this run")
     un.record_remark(tmp_path, "refined the merge region", by="cfd_requirements_plan")

@@ -124,21 +124,18 @@ def _after_guard_trip(state: PipelineState) -> str:
     from meshpipeline.contracts import decision_record as dr
     from meshpipeline.contracts.work_limits import (
         GUARD_REPLAYS,
-        TIME_SAME_ON_REPLAY,
         after_trip,
         trip_words,
     )
     trip = guard_trip_of(state)
     inputs = {"replays": int(state.get("guard_replay_count", 0) or 0), "allowed": GUARD_REPLAYS,
-              "where": str(trip.get("where") or ""), "same_on_replay": trip.get("same_on_replay") is True}
+              "where": str(trip.get("where") or "")}
     outcome, rule = after_trip(inputs)
     dr.cite(str(state.get("job_id") or ""), stage=dr.STAGE_GUARD, decided="after_trip",
             value=outcome, rule=rule, inputs=inputs, source=dr.SOURCE_GUARD_CLOCK,
             words=(f"{trip_words(trip)}: "
                    + ("the attempt is run again as it was (an infrastructure stop)."
                       if outcome == "replay" else
-                      "that step does the same planned work on the same mesh when run again, so it is not "
-                      "run again and the run ends as ran out of time." if rule == TIME_SAME_ON_REPLAY else
                       "it already had its replay, so the run ends as ran out of time.")))
     return outcome
 
@@ -164,20 +161,18 @@ async def node_guard_replay(state: PipelineState) -> dict:
                    replay, job_id)
     try:
         from meshpipeline.application.execution_publisher import execution_publisher
+        from meshpipeline.contracts.job_silence import quiet_words
+        why = f"This attempt was ended because {quiet_words(trip['quiet_s'])}" if trip.get("quiet_s") \
+            else "This attempt ran past its guard clock"
         await execution_publisher(job_id, agent="builder").anote(
-            "This attempt ran past its guard clock - an infrastructure stop, not a result about "
-            "your part. Running the same attempt again, unchanged.", op_id=f"guard-replay:{replay}")
+            f"{why} - an infrastructure stop, not a result about your part. Running the same attempt again, "
+            "unchanged.", op_id=f"guard-replay:{replay}")
     except Exception:  # noqa: BLE001 - narration never costs the replay
         pass
     return {"guard_replay_count": replay,
             "retry_count": max(0, int(state.get("retry_count", 1) or 1) - 1),
             "executor_success": False, "executor_failed_gate": "",
             "executor_failure_cause": "", "executor_failure_facts": {}}
-
-
-#: The least time a rerun review is started with. A review that opens its renderer and makes a
-#: few model rounds needs minutes, not seconds; below this the run's own timeout is the truthful end.
-REVIEW_RERUN_MIN_WINDOW_S = 300
 
 
 async def node_review_retry(state: PipelineState) -> dict:
@@ -194,13 +189,6 @@ async def node_review_retry(state: PipelineState) -> dict:
     marker = str(state.get("api_failure") or "")
     rerun = int(state.get("review_rerun_count", 0) or 0) + 1
     wait = rcfg.REVIEWER_RERUN_BACKOFF_S if classify_api_failure(marker).is_retryable else 0
-    deadline = state.get("pipeline_deadline_epoch")
-    if deadline and wait > 0:
-        # never sleep into the window the rerun review needs (admission already checked it fits;
-        # this holds it if time passed between the route and here)
-        from meshpipeline.application.pipeline_budget import remaining_seconds
-        wait = int(max(0.0, min(float(wait), remaining_seconds(float(deadline))
-                                - REVIEW_RERUN_MIN_WINDOW_S)))
     logger.warning(
         "node_review_retry: review ended without a verdict ('%s') - rerun %d/%d on the same "
         "mesh after %ds - job_id=%s", marker, rerun, rcfg.REVIEWER_RERUN_MAX, wait, job_id)
@@ -326,8 +314,8 @@ def route_after_handback(
     mesh again for the same answer: the run ends exactly where `route_after_executor` would have
     ended it, with the handback's own record attached (`_sound_or_end`, so an earlier sound mesh
     is still delivered). On Opus's run the re-mesh is Opus's next build, which its own session reviews; with nothing
-    committed, the mesher's refusal goes to Opus while it has attempts left (R3: Opus is told what the mesher refused
-    and decides), else Opus's own end stands.
+    committed, the mesher's refusal goes to Opus (R3: Opus is told what the mesher refused and decides), unless it
+    delivered the very mesh a check already refused (opus_run.goes_back): then Opus's own end stands.
     """
     record = state.get("repair_handback") or {}
     if record.get("committed"):
@@ -337,7 +325,7 @@ def route_after_handback(
     logger.warning("route_after_handback: the scoped repair committed nothing (%s) -> the mesher's "
                    "own refusal stands - job_id=%s", record.get("outcome"), state.get("job_id"))
     if opus_run.owns(state):
-        if opus_run.builds(state) and opus_run.attempts_left(state):
+        if opus_run.builds(state) and opus_run.goes_back(state):
             logger.warning("route_after_handback: nothing committed on Opus's run -> the refusal goes back to Opus "
                            "with what it measured - job_id=%s", state.get("job_id"))
             return "node_engineer_refused"
@@ -382,14 +370,14 @@ def _opus_after_failure(
     """OPUS'S RUN DID NOT END ON A PASSED MESH: it goes back to Opus, never to the rule ladder, another engine or an
     earlier attempt's mesh. A guard clock's stop (an infrastructure stop) replays the same attempt once, so Opus runs
     again; a mesher refusal at faces a check flagged gets its one scoped repair, and the re-mesh is Opus's next build; a
-    check that refused the mesh Opus delivered hands the refusal, as measured, to Opus's next turn while attempts are
-    left (node_engineer_refused) - Opus fixes it, or delivers its best mesh and says plainly what the check found. A
+    check that refused the mesh Opus delivered hands the refusal, as measured, to Opus's next turn, however often one did
+    before (node_engineer_refused, opus_run.goes_back) - Opus fixes it, or delivers its best mesh and says plainly what
+    the check found. A
     run where Opus built nothing ended on Opus's own words (engines/fea_engineer.drive_with), and ends there - on
     Opus's earlier mesh a check refused, when the run holds one (_opus_end)."""
     job_id = state.get("job_id")
     if guard_trip_of(state):
-        from meshpipeline.contracts import run_clock as _clock
-        if guard_trip_of(state).get("rule") != _clock.RULE and _after_guard_trip(state) == "replay":
+        if _after_guard_trip(state) == "replay":
             return "node_guard_replay"
         logger.warning("route_after_executor: a guard clock stopped Opus's attempt and no replay is left (ran out of "
                        "time) - job_id=%s", job_id)
@@ -399,7 +387,7 @@ def _opus_after_failure(
         logger.warning("route_after_executor: Opus's mesh failed at the faces a check flagged (MESH-2) -> "
                        "node_repair_handback, once; the re-mesh is Opus's - job_id=%s", job_id)
         return "node_repair_handback"
-    if opus_run.builds(state) and opus_run.attempts_left(state):
+    if opus_run.builds(state) and opus_run.goes_back(state):
         logger.warning("route_after_executor: %s refused the mesh Opus delivered → back to Opus with what it "
                        "measured - job_id=%s", state.get("executor_failed_gate"), job_id)
         return "node_engineer_refused"
@@ -511,18 +499,11 @@ def route_after_executor(
                            "sound mesh → node_deliver_sound (%s) - job_id=%s", _rp.ENGINE_BETTER_OF_TWO,
                            state.get("job_id"))
             return "node_deliver_sound"
-        from meshpipeline.contracts import run_clock as _clock
-        if guard_trip_of(state).get("rule") == _clock.RULE:
-            # TIME-tmp1: the run's one clock stopped it - replaying the same work would spend time the run no longer
-            # has; the run ends on what it holds (an earlier sound mesh)
-            logger.warning("route_after_executor: the run's clock stopped the attempt (%s) → no replay - job_id=%s",
-                           _clock.RULE, state.get("job_id"))
-            return _sound_or_end(state)
         if (not state.get("user_dispute") and int(state.get("retry_count", 0) or 0) <= bcfg.MAX_BUILDER_RETRIES
                 and another_engine_takes_over(state)):
             # TIME-tmp2: NO UNCHANGED REPLAY WHILE ANOTHER ENGINE CAN TAKE THE RUN. A replay does the same planned work
             # on the same plan (owner part B, 4 Dec: snappyHexMesh ran 36 min at 4 M cells and was cut); the ladder
-            # hands the run to the next engine instead, with the time the run has left
+            # hands the run to the next engine instead
             logger.warning("route_after_executor: a guard clock stopped the attempt on %s - another engine takes "
                            "over instead of an unchanged replay (%s) → classifier - job_id=%s",
                            state.get("engine"), RULE_NO_UNCHANGED_REPLAY, state.get("job_id"))
@@ -652,8 +633,11 @@ def opus_earlier_mesh_line(state: PipelineState, best) -> str:
     changed that" (Opus did try again)."""
     from meshpipeline.pipeline import engine_fallback as _lad
     best = best if isinstance(best, dict) else {}
-    line = (f"Opus's last attempt (attempt {state.get('retry_count')}) did not deliver a mesh, so the run delivers "
-            f"Opus's earlier mesh from attempt {best.get('attempt')}")
+    from meshpipeline.contracts.job_silence import quiet_words
+    quiet = guard_trip_of(state).get("quiet_s")
+    line = (f"Opus's last attempt (attempt {state.get('retry_count')}) "
+            + (f"was ended because {quiet_words(quiet)}" if quiet else "did not deliver a mesh")
+            + f", so the run delivers Opus's earlier mesh from attempt {best.get('attempt')}")
     if best.get("refused"):
         line += f"; {_lad.check_words(str(best.get('refused')))} did not pass on that mesh"
     return line
@@ -672,6 +656,8 @@ async def node_deliver_sound(state: PipelineState) -> dict:
     if best is None:                    # the route asked first; a vanished mesh ends as it was
         return {}
     _last_sound = bool(state.get("executor_success"))
+    from meshpipeline.contracts.job_silence import quiet_words
+    _quiet = quiet_words(q) if (q := guard_trip_of(state).get("quiet_s")) else ""
     ladder = (dict(state.get("engine_ladder") or {}) if _last_sound
               else _lad.with_attempt(state, _lad.classify(state)))
     ladder["delivered_from"] = {
@@ -683,6 +669,8 @@ async def node_deliver_sound(state: PipelineState) -> dict:
                  f"attempt {best.get('attempt')}") if _last_sound else
                 (f"{_lad.check_words(str(best.get('refused')))} did not pass on it, and another try with the "
                  "same settings would not have changed that") if best.get("refused") else
+                (f"attempt {state.get('retry_count')} was ended because {_quiet}, and "
+                 f"attempt {best.get('attempt')} built a sound mesh") if _quiet else
                 (f"attempt {state.get('retry_count')} did not pass the automatic checks, and "
                  f"attempt {best.get('attempt')} built a sound mesh")),
         "refused": str(best.get("refused") or ""),

@@ -10,6 +10,8 @@ from typing import Any
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer.acceptance import MEASURES as _MEASURES
 from meshpipeline.engineer.controls import EXPORTS_BUILT, REWORK_TOOLS, VOLUME_MESHERS
+from meshpipeline.engineer.mesh_as import FLOW_2D
+from meshpipeline.engineer.mesh_as import KINDS as MESH_AS
 
 #: the longest run-box line decide's `status` may be (engineer/session holds Opus to it)
 STATUS_MAX = 110
@@ -90,6 +92,8 @@ REWORK_ARGS = {"type": "object", "description": "the tool's own settings, only t
                "properties": {"size_mm": {"type": "number"}, "factor": {"type": "number"},
                               "n": {"type": "integer"}, "sizes": {"type": "boolean"},
                               "first_mm": {"type": "number"}, "growth": {"type": "number"},
+                              "height": {"type": "number"}, "room": {"type": "string"}, "band": {"type": "string"}, "cells": {"type": "string"},
+                              "refill": {"type": "boolean"}, "filler": {"type": "string"}, "grading": {"type": "number"},
                               "reach_mm": {"type": "number", "description": "how far off the faces the area goes"},
                               "typed": {"type": "boolean", "description": "true when size_mm is the user's own"},
                               "faces": {"type": "array", "items": {"type": "string"},
@@ -198,15 +202,35 @@ LOOK = [
 ]
 
 ACT = [
+    _tool("set_mesh_as", "What the part is meshed as, a setting of the card. FEA, per part: 'solid' (the default): the volume, filled. 'thin_sheet': "
+          "plate elements on the middle of the wall, each carrying the wall's thickness (a shell or mid-surface model); "
+          "thick regions have no elements. 'mix': thin walls as sheet and the thick regions of the same part solid, "
+          "joined. 'plane_stress' / 'plane_strain': a flat 2D model of the part's own section (the flat face it is pulled "
+          "straight from), one layer of plane elements, for the whole part. 'leave_out': not meshed (only beside a thin or "
+          "2D part). A FLOW, where ['all']: 'solid' is 3D (the default); 'flow_2d' is a 2D flow round the part's section, "
+          "one cell deep: cfMesh makes it (set_engine cfmesh first), round a part only, the part one section pulled along x, y or z. `where`: parts, or 'all'; in an assembly each part "
+          "can differ. thickness_mm: only when the user gives one or the CAD has none; left out, every wall keeps the "
+          "CAD's own. Everything else set stays as it is. look_parts gives each part's wall_mm and how many times wider "
+          "than its wall it is: a part 20 or more times wider suits a thin sheet - propose it and say why; the user's "
+          "word wins.",
+          {"where": {"type": "array", "items": {"type": "string"}, "description": "['all'] or parts ['P1', 'P3']"},
+           "as": {"type": "string", "enum": [*MESH_AS, FLOW_2D]}, "thickness_mm": {"type": "number"},
+           "sources": {"type": "object", "properties": {"thickness_mm": _SOURCE}}},
+          ["where", "as"], {"where": ["all"], "as": "thin_sheet"}),
     _tool("set_size", "Element size on places (a part's size holds through its volume; a face, edge or region "
-          "gets its size and grows back at the growth rate). 'all' sets every part. A later command on the same "
-          "place wins.",
+          "gets its size and grows back at the growth rate: the answer says how far that takes). 'all' sets every "
+          "part. In a flow, 'all' is the same on every mesher: through a part it is the size of the cells everywhere in "
+          "the fluid, the middle too (finer only where a passage, an edge or a size on a place needs it); round a body it "
+          "is the size on the body, and the cells grow from there to set_domain's far_cell_mm. On the hex core, cells that grow from "
+          "the wall inside a part are set_graded_size. A size said for a pipe, a branch or a zone of a flow, with no more words, is for "
+          "its wall and its fluid alike: a region over it sizes both, its faces alone only the wall. A later command on the same place wins.",
           {"where": _PLACES, "size_mm": {"type": "number"}, "sources": _sources("size_mm")},
           ["where", "size_mm", "sources"],
           {"where": ["all"], "size_mm": 2.5, "sources": {"size_mm": {"from": "user", "quote": "2.5 mm elements"}}}),
-    _tool("set_graded_size", "A size that changes with distance from places: near_mm at them, far_mm at over_mm "
-          "away (linear between). With `within` (parts), it is THE size through those parts; without, it only "
-          "refines near the places.",
+    _tool("set_graded_size", "A size that changes with distance from places (faces, edges, parts, points or regions "
+          "in space): near_mm at them, far_mm at over_mm away (linear between). With `within` (parts), it is THE size "
+          "through those parts; without, it only refines near the places, and past over_mm it grows on to the size "
+          "around it at the growth rate.",
           {"from": _PLACES, "near_mm": {"type": "number"}, "far_mm": {"type": "number"},
            "over_mm": {"type": "number"}, "within": {"type": "array", "items": {"type": "string"}},
            "sources": _sources("near_mm", "far_mm", "over_mm")},
@@ -215,8 +239,10 @@ ACT = [
            "sources": {"near_mm": {"from": "user", "quote": "0.5 mm at the hole"},
                        "far_mm": {"from": "derived", "how": "the part's base size 3 mm"},
                        "over_mm": {"from": "derived", "how": "about the hole's diameter, 20 mm (L3)"}}}),
-    _tool("set_expression_size", "A size given by a gmsh expression of x, y, z in mm (for example "
-          "'0.5 + 2.5*Fabs(y-100)/100'), through `within` parts or everywhere it is finer.",
+    _tool("set_expression_size", "A size given by a formula of x, y, z in mm (for example "
+          "'0.5 + 2.5*Fabs(y-100)/100'; + - * / ^ %, min, max, sqrt, exp, log, sin, cos, atan2, mod, floor, step ...), "
+          "through `within` parts or everywhere it is finer. The answer says what it asks on this part: the finest and "
+          "coarsest size and where, and the most it changes from one element to the next.",
           {"expression": {"type": "string"}, "within": {"type": "array", "items": {"type": "string"}},
            "sources": _sources("expression")}, ["expression", "sources"],
           {"expression": "0.5 + 2.5*Fabs(y-100)/100",
@@ -226,22 +252,22 @@ ACT = [
           "elements_through_thickness - each the engine's own default unless set (look_engines: "
           "defaults_when_unset).",
           {"on": {"type": "boolean"}, "where": _PLACES, "points_per_circle": {"type": "integer"},
-           "what": {"type": "array", "description": "which refinement: curvature (curved faces), sharp_edges (on "
+           "what": {"type": "array", "description": "which refinement this switches: curvature (curved faces), sharp_edges (on "
                     "the hex core they take the wall size you set, a quarter of it with this on), thin (thin edges and "
-                    "walls); all three when left out",
+                    "walls); all three when left out. With on true the list is what is on: a kind not in it is off",
                     "items": {"type": "string", "enum": ["curvature", "sharp_edges", "thin"]}},
            "elements_through_thickness": {"type": "integer"},
            "sources": {"type": "object", "properties": {"points_per_circle": _SOURCE,
                                                          "elements_through_thickness": _SOURCE}}},
-          ["on"], {"on": True, "where": ["all"], "what": ["curvature"], "points_per_circle": 24}),
+          ["on"], {"on": True, "where": ["all"], "what": ["curvature", "thin"], "points_per_circle": 24}),
     _tool("set_layers", "Boundary layers (CFD) on wall places: count, first layer height, growth, total height. "
           "count 0 removes them. On the hex core: 'all' for the whole wall, or chosen faces - one call per group, "
           "each with its own count and first height; faces no group names get the whole-wall layers, else none.",
           {"where": _PLACES, "count": {"type": "integer"}, "first_mm": {"type": "number"},
            "growth": {"type": "number"}, "total_mm": {"type": "number"},
            "builder": {"type": "string", "enum": ["auto", "grown_on_wall", "cell_by_cell"],
-                       "description": "hex core, whole wall: which layer builder starts (look_engines: "
-                                      "layer_routes); the others follow if it gives no clean mesh"},
+                       "description": "hex core, whole wall: the layer builder, the only one that runs "
+                                      "(look_engines: layer_builders). auto is cell_by_cell"},
            "sources": {"type": "object", "properties": dict.fromkeys(("count", "first_mm", "growth", "total_mm"),
                                                                        _SOURCE)}},
           ["where", "count"], {"where": ["all"], "count": 5, "first_mm": 0.02, "growth": 1.2,
@@ -250,10 +276,17 @@ ACT = [
           {"rate": {"type": "number"}, "sources": _sources("rate")}, ["rate", "sources"],
           {"rate": 1.3, "sources": {"rate": {"from": "derived", "how": "the usual 1.3 for a smooth grading"}}}),
     _tool("set_elements", "Element shape and order. FEA on gmsh: 'tetrahedra', 'hexahedra' (block-shaped parts), "
-          "'hexahedra_by_splitting'; order 1 or 2. CFD shapes come with the engine.",
+          "'hexahedra_by_splitting'; order 1 or 2. On a thin sheet: 'quads' (a triangle where it fits better) or "
+          "'triangles', first order. CFD shapes come with the engine.",
           {"kind": {"type": "string", "description": "the shape name, e.g. 'tetrahedra' (look_engines says which "
                                                      "an engine makes)"},
-           "order": {"type": "integer", "enum": [1, 2]}}, ["kind"], {"kind": "tetrahedra", "order": 2}),
+           "order": {"type": "integer", "enum": [1, 2]},
+           "folded": {"type": "string", "enum": ["straight", "stop"],
+                      "description": "FEA solids of order 2: what happens to an element that folds when its middle nodes go onto the "
+                                     "part's faces. straight (when nothing is said): it alone keeps straight edges, so the mesh leaves "
+                                     "the CAD's curve there; the build says how many, where and by how many mm when that is more than a quarter of their size or than the user's tolerance. stop: the build stops "
+                                     "there with every one of them, the filled mesh is kept, and it needs an answer and a build more"}},
+          ["kind"], {"kind": "tetrahedra", "order": 2}),
     _tool("set_quality_limits", "Limits the finished mesh must keep (any of them): max_non_ortho (degrees), "
           "max_skewness, max_aspect_ratio, min_quality (tetrahedra shape value, 1 ideal), max_growth (neighbour "
           "size ratio). The route sets what its mesher can and says the nearest option for the rest; each limit is "
@@ -273,24 +306,26 @@ ACT = [
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"],
           {"elements": 500000, "sources": {"elements": {"from": "user", "quote": "about half a million cells"}}}),
     _tool("set_flow", "CFD: the way the air or water flows past the body, as an axis and sign. The far-field box "
-          "is laid along it (inlet upstream, outlet downstream). Without it the route lays the flow along the "
-          "body's longest side and says so - a wing's flow is along its chord, not its span.",
+          "is laid along it (inlet upstream, outlet downstream). Without it the run takes the direction the card shows, "
+          "read from the shape or the pictures (THE PART AS MEASURED says which one and from what): set it when the part "
+          "reads otherwise to you - a wing's flow is along its chord, not its span.",
           {"direction": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z"]},
            "sources": _sources("direction")}, ["direction", "sources"],
           {"direction": "+x", "sources": {"direction": {"from": "user", "quote": "air comes from the front, along x"}}}),
     _tool("set_domain", "CFD external: the far-field box round the body - how far it reaches upstream, downstream, "
           "to the sides, above and below the body (in mm, or in body lengths along the flow with unit 'lengths'), "
-          "the cell size far out (far_cell_mm), and split_box: true for its own inlet and outlet faces (with a "
+          "the largest cell, far out (far_cell_mm), the cell size in the box behind the body (wake_cell_mm: every mesher "
+          "makes one there by itself; set it to change its cells), and split_box: true for its own inlet and outlet faces (with a "
           "ground: inlet, outlet, sides and top) instead of one far-field face. Leave a side out to keep the "
           "route's own. In free air the box reaches the same distance above and below (top is used for both), and on "
           "a ground its floor is the ground: bottom sets nothing of its own.",
           {"upstream": {"type": "number"}, "downstream": {"type": "number"}, "sides": {"type": "number"},
            "top": {"type": "number"}, "bottom": {"type": "number"},
            "unit": {"type": "string", "enum": ["mm", "lengths"]}, "far_cell_mm": {"type": "number"},
-           "split_box": {"type": "boolean"},
+           "wake_cell_mm": {"type": "number"}, "split_box": {"type": "boolean"},
            "sources": {"type": "object", "description": "one source per number you set",
                        "properties": dict.fromkeys(("upstream", "downstream", "sides", "top", "bottom",
-                                                    "far_cell_mm"), _SOURCE)}}, [],
+                                                    "far_cell_mm", "wake_cell_mm"), _SOURCE)}}, [],
           {"upstream": 3, "downstream": 8, "sides": 3, "top": 3, "bottom": 3, "unit": "lengths"}),
     _tool("set_ground", "CFD external: the body stands on the ground (a road, a floor, a runway): the box's floor is "
           "laid under it, across the up axis, where the body meets it. `up` is which way is up in the file. "
@@ -313,22 +348,34 @@ ACT = [
                                                  "mmg", "mend"]},
            "passes": {"type": "integer"}}, ["method"], {"method": "netgen", "passes": 2}),
     _tool("set_unit", "The unit the file's numbers are in, when the user says it in any words (\"it's in inches\", "
-          "\"that's imperial\") or confirms your reading of a file that states none: recorded as theirs, so the "
+          "\"that's imperial\"), confirms your reading of a file that states none, or leaves it to you: recorded as theirs, so the "
           "geometry check, the part you look at, a proposed run and every build read the file in it; the part is read "
-          "again and its new size returned. Never your own guess, and never convert numbers yourself.",
+          "again and its new size returned. Never your own guess while nobody has answered it (the card carries the "
+          "geometry check's as assumed when it is sure enough), and never convert numbers yourself.",
           {"unit": {"type": "string", "enum": ["mm", "cm", "m", "in"]}, "sources": _sources("unit")},
           ["unit", "sources"], {"unit": "in", "sources": {"unit": {"from": "user", "quote": "it's in inches"}}}),
-    _tool("read_cad_again", "FEA on gmsh, ONLY AFTER A BUILD FAILED, or left inverted elements a rework there did not free: read the same CAD file another way, when the "
-          "failure looks like how it was read and no size or mesher setting reaches it (an edge loop that does not "
-          "close, a surface the mesher cannot parametrise, parts that break when joined, the same error whatever you "
-          "set). scaling: exact (the default) or gmsh (gmsh's own unit scaling). prepare: false meshes the part as "
-          "drawn, without merging its shortest edges or leaving out zero-thickness skins. bond: false meshes every "
-          "part on its own and ties them with joints. heal: true runs OpenCascade's shape healing (undone when it "
-          "changes the part). The CAD file is never changed. Faces and edges are numbered afresh: your commands are "
-          "moved to the new numbers by where each face is, and the reply says any that could not be. Then build.",
+    _tool("read_cad_again", "FEA on gmsh, at any time: the same file read another way, in place of how it is read now; what you "
+          "leave out stays as it is. A CAD file: scaling: exact (the default) or gmsh (gmsh's own unit scaling). prepare: false "
+          "meshes the part as drawn, without merging its shortest edges or leaving out zero-thickness skins. bond: false meshes "
+          "every part on its own and ties them with joints. apart: only these parts are left out of the one conformal mesh and "
+          "tied where they touch, the others joined ([] for none). join_within_mm: faces and edges this far apart are "
+          "joined as one (0: the CAD's own tolerance). heal: true runs OpenCascade's shape healing (undone when it "
+          "changes the part). surface: exact (its faces as drawn) or triangles (the CAD kernel's own triangles of them: no exact "
+          "radii, the mesh stands on the triangles). A file of triangles that does not close (does_not_close says where): "
+          "close: fill (a flat hole in its own plane whatever its width, any other across its own edge points), wrap (one closed "
+          "skin round it, distance_mm outside the triangles; it bridges openings narrower than about twice that, and rounds "
+          "inner corners) or none (as drawn). leave_out_open: with fill, pieces that still do not close are left out. What was "
+          "done to their file is told to the user with its numbers, and it holds for the run after a talk. The upload is never "
+          "changed. Faces and edges are numbered afresh: your commands are moved to the new numbers by where each face is, "
+          "and the reply says any that could not be. A reading that fails changes nothing and says why.",
           {"scaling": {"type": "string", "enum": ["exact", "gmsh"]}, "prepare": {"type": "boolean"},
            "bond": {"type": "boolean"}, "heal": {"type": "boolean"},
-           "why": {"type": "string", "description": "what in the failure points here"}}, ["why"],
+           "apart": {"type": "array", "items": {"type": "string"}, "description": "P3... - parts of the file as it was read"},
+           "join_within_mm": {"type": "number"},
+           "surface": {"type": "string", "enum": ["exact", "triangles"]},
+           "close": {"type": "string", "enum": ["fill", "wrap", "none"]}, "distance_mm": {"type": "number"},
+           "leave_out_open": {"type": "boolean"},
+           "why": {"type": "string", "description": "for the user: what this is for"}}, ["why"],
           {"prepare": False, "why": "the loop on F130 does not close, and F130 is where short edges were merged"}),
     _tool(FX.OP, FX.SAYS, FX.PROPERTIES, FX.REQUIRED, FX.EXAMPLE),
     _tool("set_small_features", "FEA on gmsh: CAD features far smaller than the elements there. merge: a face far "
@@ -339,7 +386,7 @@ ACT = [
           "every face narrower than it (and edge shorter) is merged with a smooth neighbour, in place of the half "
           "percent; the row names each face merged and each kept as drawn and why (a hot spot, between two parts, no "
           "single neighbour). A face that only narrows to a point at one end (a seam running tangent into another "
-          "edge) is not narrow: the build meshes through that point on its own (CUSP-1) and says so in its notes.",
+          "edge) is not narrow.",
           {"merge": {"type": "boolean"}, "size": {"type": "boolean"}, "width_mm": {"type": "number"}}, [],
           {"merge": True, "size": True, "width_mm": 0.3}),
     _tool("set_structured", "FEA on gmsh: mesh chosen faces (F12...) as structured quadrilaterals, or chosen parts "
@@ -355,13 +402,25 @@ ACT = [
           "improve_quality (better shapes at the size it has), move_nodes (shapes, or sizes more alike with "
           "sizes: true, nothing reconnected), smooth_sizes (sizes graded smoothly from the mesh round it), "
           "n_through_wall (n elements through the wall there), edge_band (bands along an edge: n or size_mm at the "
-          "edge). Hex core CFD, tool: remesh_size (the cells there cut out and filled again at size_mm, or factor x "
-          "what they have; the wall layers there stay), improve_quality (better cell shapes at the size it has: "
-          "points moved, else filled again), layers (the wall layers there grown again: n, first_mm, growth - one "
-          "left out keeps what the area has; the stacks at the area's edge stay as they are and the new stack eases "
-          "into them, so the layers run on unbroken). The next build runs the reworks on the base; each is kept "
+          "edge). On a thin sheet, a surface file, a mix (the sheet or the solid part the place lies on) or a 2D model: "
+          "remesh_size or improve_quality; a picked side wall is that edge of the sheet, a hole's wall that hole. Hex core CFD and every other flow mesh, tool: remesh_size (the cells there cut out and filled again at size_mm, or factor x "
+          "what they have; the wall layers there stay; finer: the hexahedra cut into eight, or with cells: fill everything there but the "
+          "layers taken out and filled with tetrahedra; where they are cut, band: fill, the default, takes the "
+          "cells between them and the layers out and fills them again, keep leaves them), improve_quality (better cell shapes at the "
+          "size it has: points moved, the top of the wall layers too where nothing else can; refill: true cuts the cells round its "
+          "steep faces out and fills them again instead), layers (the wall layers there grown again: n, first_mm, growth - one "
+          "left out keeps what the area has; height: the share of that stack's height, default 1; room: which cells over the layers "
+          "are filled again, band the default (neither layer nor hexahedron), ring (the hexahedra touching them too) or reach (every "
+          "hexahedron within the new layers' reach); the stacks at the area's edge stay as they are and the new stack eases "
+          "into them, so the layers run on unbroken). What is filled takes filler (delaunay, the default, or hxt) and grading (the "
+          "size's change from cell to cell, default 0.25). Each does what is asked once, tried at once on a copy of the base: the "
+          "answer says what it changes there, or the first thing that failed: its places, what meets there, and for layers the "
+          "height that fits. A 2D flow (cfMesh), tool: remesh_size (each cell there halved or "
+          "doubled to come nearest size_mm, or factor x its own size; the wall layers keep their count and heights and are only "
+          "halved along the wall under finer cells) or improve_quality (its points moved, kept only when measured better). The next "
+          "build runs the reworks on the base; each is kept "
           "only when checkMesh finds no new error and the area is no worse past the quality limit, and its row says "
-          "so with the numbers; a rework that does not go through says what could get there instead. Each row "
+          "so with the numbers. Each row "
           "gives the rework's seconds and every build its time: weigh them against the base build's time when "
           "choosing between a local fix and building the part again. Other commands changed since the base: the "
           "rework is refused with the reason and nothing is built; rebuild the whole part, or remove the new "
@@ -471,10 +530,21 @@ def command_example(op: str) -> dict[str, Any]:
 ACCEPTANCE_LINE = {"type": "object", "required": ["id", "says", "measure"], "properties": {
     "id": {"type": "string", "description": "A1, A2 ... for asked lines, Q1 ... for quality lines"},
     "says": {"type": "string", "description": "the line in the user's terms"},
-    "kind": {"type": "string", "enum": ["asked", "quality"]},
+    "kind": {"type": "string", "enum": ["asked", "needed", "quality"],
+             "description": "asked: the user's words, or a number on the card; needed / quality: a working target or a limit you set "
+                            "yourself, a reason to build again when you want one. Code finds whose an asked line is: only what the "
+                            "user said or set on the card themselves is ever told as asked and not met"},
+    "quote": {"type": "string", "description": "on an asked line whose number is not itself in the user's words or on the card ('coarse "
+                                               "in the middle'): their words it comes from, copied exactly"},
+    "bar_is": {"type": "string", "enum": ["theirs", "yours"],
+               "description": "on an asked line, whose number the bar is. theirs: said by the user, on the card, or worked out from "
+                              "such a number ('twice as coarse'). yours: their words had none and you put one on them ('hexahedra "
+                              "in the middle': at least 50%): then the review judges the words by looking, and the number is only told"},
     "measure": {"type": "object", "required": ["what"], "description": "how code measures it (acceptance.py)",
                 "properties": {"what": {"type": "string", "enum": list(_MEASURES)},
-                               "where": _PLACES, "to": _PLACES,
+                               "where": {**_PLACES, "description": "the places; on a flow mesh 'wall' (its faces) or 'fluid' (its "
+                                         "cells), never 'all', beside a part, a face, an edge or a region (its cells and the wall in it, both measured)"},
+                               "to": _PLACES,
                                "stat": {"type": "string", "description": "median, mean, min, max, p10, p90, p95, p99"},
                                "point": {**_NUMBERS, "description": "[x, y, z] in mm"},
                                "kind": {"type": "string", "description": "tetrahedra, hexahedra, prisms, pyramids"},
@@ -484,14 +554,24 @@ ACCEPTANCE_LINE = {"type": "object", "required": ["id", "says", "measure"], "pro
     "equals": {"anyOf": [{"type": "number"}, {"type": "string"}], "description": "a count or a word (an engine)"}},
     "description": "the bar is ONE of: target with tolerance_pct (or tolerance_abs); at_most; at_least; equals"}
 
-#: HOW A RUN'S LAST MESSAGE READS (Areen, 22 Dec: "short, what differs from the card first")
-REPORT_HOW = ("A few plain sentences. FIRST what the mesh has otherwise than the card (`delivering`: not_met, its asked rows), each "
-              "with the asked and the built number and why in a few words; then anything else not met; then what was met, with "
-              "its numbers (before -> after on a change). Nothing differs: say first that it is as asked. A count of things not "
-              "met is not_met's own. Leave out how you got there unless it is a reason.")
+#: HOW A RUN'S LAST MESSAGE READS (Areen, 22 Dec: "short, what differs from the card first"; round 27 the same day: true and
+#: Opus's own, but 95 to 175 words, most of them numbers the panel beside the chat has, and one place that was a guess)
+REPORT_HOW = ("SHORT: two to five short sentences, some 30 to 60 words in all, when the mesh is as on the card. A thing that differs or "
+              "needs a look adds one sentence; misses of one kind share one. In this order, each said once: 1) what was built and how "
+              "big it is, in one sentence (a change: what changed, before -> after); 2) what it has otherwise than the card "
+              "(`delivering`: not_met, card_off, then not_everywhere), each with the card's and the built number and why in a few words; neither: say it is "
+              "as on the card; 3) whether it is good, in one plain sentence, and what is broken (found_broken); 4) what needs "
+              "a look, and where (worth_a_look: plain facts nobody asked about, never said as not met or not as asked); nothing does: leave it out. LEAVE OUT THE REST, it is under Details beside your message with every "
+              "number: what came out as set, node counts, growth, volume, layers, the mesh check's figures, how you got there - "
+              "unless it is the reason for something you say. Leave out what they already know: their request, your plan, a choice "
+              "you told them before. Where something is not met and you know the way, one short offer; else none. A count of things "
+              "not met is not_met's own. WHERE something is comes from the measured record only: the `place` given with its number "
+              "(`worst`: the worst angle, the worst shape, the largest miss), said the way the user knows the part (\"at the closed "
+              "end of the main pipe\"); a number given no place is said without one. NO MESH TO GIVE, as short: say that first, then "
+              "what stopped and where (each try's `stopped`), what you tried, and the one thing you would do next.")
 #: A NUMBER OPUS WORKED OUT ITSELF HAS ITS ARITHMETIC (live fan, 22 Dec: "8.9 mm", a true sum of five layers, was refused)
 WORKED_OUT = {"type": "array", "description": "a number in the message that no result gave you, worked out from ones that did: "
-              "the number as you write it and its arithmetic in recorded numbers",
+              "the number as you write it and how you got it from recorded numbers (its arithmetic; a rounding or a change of unit in words)",
               "items": {"type": "object", "properties": {"number": {"type": "string"}, "how": {
                   "type": "string", "description": "for example 1.2*(1.2^5-1)/(1.2-1)"}}, "required": ["number", "how"]}}
 
@@ -500,7 +580,7 @@ FLOW = [
           "numbers; the engine only when the user asked about it or it is not the usual one; no element count: it is "
           "known after the build) and the acceptance list that becomes the bar: a line for every number on the card (each "
           "size, the layer count, the first layer's height ...), so each is measured and none is missed. "
-          "The list locks at the first build of this turn.",
+          "From the first build on it is changed only with correct_checklist.",
           {"message": {"type": "string"},
            "acceptance": {"type": "array", "items": ACCEPTANCE_LINE}, "worked_out": WORKED_OUT},
           ["message", "acceptance"],
@@ -511,11 +591,12 @@ FLOW = [
                           {"id": "Q1", "says": "no element worse than 0.2", "kind": "quality",
                            "measure": {"what": "min_quality"}, "at_least": 0.2}]}),
     _tool("build", "Build the mesh with the commands set now. Returns its measured numbers against the "
-          "acceptance list. After 2 whole-part rebuilds in a row that did not beat the best, a build is sent back once "
-          "with the numbers unless it reworks spots on the best build; `even_so` (why) builds anyway.",
+          "acceptance list. A build whose layers and wall size cannot go "
+          "together is sent back before it starts, with the numbers and what closes it: you choose. `even_so` (why) "
+          "builds anyway.",
           {"note": {"type": "string", "description": "what changed since the last build"},
-           "even_so": {"type": "string", "description": "why you build anyway after the warning that whole-part "
-                                                        "rebuilds have not gained"}}, [],
+           "even_so": {"type": "string", "description": "why you build anyway after the numbers you were sent "
+                                                        "back with"}}, [],
           {"note": "0.8 mm at the holes"}),
     _tool("decide", "After a build, reason out loud and decide: rebuild (change commands, then build) or deliver "
           "(the best mesh so far, or the build you name, goes to the checker). A mesh is REVIEWED only when you "
@@ -535,11 +616,22 @@ FLOW = [
           {"action": "deliver", "how_far_off": "every line met; worst shape 0.31 against 0.2",
            "likely_gain": "none worth a rebuild", "build_time": "42 s", "user_waited": "1 min 10 s",
            "same_fix_failed_before": "no", "why": "the mesh meets the list"}),
+    _tool("correct_checklist", "Put the acceptance list right at any time, also after a build or the review: a line you wrote wrongly "
+          "(it measures something other than its words, or its number is not the one they gave) is written anew, one that should "
+          "not be there is dropped. The list is yours: a mistake in it is never told to the user as something they did not get. "
+          "The builds are measured anew at once. Not for easing what they asked: a line of theirs that you change is read by the "
+          "review beside their words, and what the card or their words set is checked with or without a line.",
+          {"changes": {"type": "array", "items": {"type": "object", "properties": {
+              "id": {"type": "string"}, "line": ACCEPTANCE_LINE, "drop": {"type": "boolean"},
+              "why": {"type": "string", "description": "what was wrong with the line"}}, "required": ["id", "why"]}}}, ["changes"],
+          {"changes": [{"id": "A4", "why": "it measured the height of the whole stack, not the growth",
+                        "line": {"id": "A4", "says": "layers grow 1.25", "kind": "asked", "measure": {"what": "layer_growth"},
+                                 "target": 1.25, "tolerance_pct": 10}}]}),
     _tool("report", "Deliver: the ONE short chat message the user reads with the mesh. " + REPORT_HOW,
           {"message": {"type": "string"}, "worked_out": WORKED_OUT}, ["message"],
-          {"message": "The mesh is done, with one thing not as on the card: the first layer came out 0.36 mm, not 1.2 mm, "
-                      "because the wall cells came out at 1.6 mm. The rest is as asked: 5 layers over the whole wall, "
-                      "912,044 cells."}),
+          {"message": "Mesh 1 is built, 640,000 cells. One thing is not as on the card: the first layer is 0.3 mm, not 1 mm, "
+                      "because the wall cells came out at 1.5 mm. The rest is as you set it and the mesh is sound. Have a look at "
+                      "the tip of the blade, where the worst angle is, 71.5 degrees."}),
     _tool("ask_user", "Only when two readings are equally likely: ask one short question showing both readings "
           "(pictures with highlights help). Ends this turn.",
           {"question": {"type": "string"}, "readings": {"type": "array", "items": {"type": "string"}},
@@ -560,15 +652,15 @@ ABOUT_RUN = ("fits_plan", "changes_plan", "question")
 REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you will do with the numbers as "
               "targets, or the answer to their question with real numbers from the record. Ends this turn. "
               "`plan`: the plan in one line of targets - it goes on the part's card, which only its Proceed button starts. Give "
-              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). Its "
-              "numbers are the ones your commands set: the card shows both. "
-              "`about_run`: only while a run is going.",
+              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). It "
+              "says only what your commands set: the card has a row for each, and a number no command sets is sent back. "
+              "`about_run`: only while a run is going; the app reads it and the user never does.",
               {"message": {"type": "string"}, "plan": {"type": "string"},
                "about_run": {"type": "string", "enum": list(ABOUT_RUN), "description":
-                "while a run is going, what their message is. fits_plan: it can be done inside the plan they approved (a "
-                "bad spot to look at, how to do what the card already says). changes_plan: it asks for anything the "
-                "approved card did not say (another size, count, mesher, analysis, a feature to change). question: it "
-                "asks for nothing to be built"}, "worked_out": WORKED_OUT},
+                "for the app, never said in the message: what theirs is, while a run is going. fits_plan: it can be done "
+                "inside the plan they approved (a bad spot to look at, how to do what the card already says). changes_plan: "
+                "it asks for anything the approved card did not say (another size, count, mesher, analysis, a feature to "
+                "change). question: they ask or say something, and the message is your answer to it"}, "worked_out": WORKED_OUT},
               ["message"],
               {"message": "I'll mesh it at 2.5 mm with 0.8 mm round the holes.",
                "plan": "2.5 mm tetrahedra, 0.8 mm at the holes"})
@@ -598,21 +690,29 @@ CHECKER_LOOK = _tool("look_views", "Look at the mesh under review: the views you
                      {"show": {"type": "array", "items": _VIEW}}, ["show"], {"show": ["S1", "F12", "iso"]})
 
 CHECKER = [_tool("verdict", "Your verdict on each locked line: pass or fail with the measured number you judged "
-                 "by; and anything clearly broken the list missed, each with where it is and a number. No wishes.",
+                 "by; anything clearly broken the list missed, and what is worth a look, each with where it is and a number. No wishes.",
                  {"lines": {"type": "array", "items": {"type": "object", "properties": {
                      "id": {"type": "string"}, "pass": {"type": "boolean"},
                      "measured": {"anyOf": [{"type": "number"}, {"type": "string"}],
                                   "description": "the number you judged by (a word for an engine or by-eye line)"},
-                     "note": {"type": "string"}}, "required": ["id", "pass"]}},
+                     "note": {"type": "string"},
+                     "line_is_wrong": {"type": "string", "description": "only when the line does not measure what its own words "
+                                       "say (its words: the layers' growth; its measure: the height of the stack): what it "
+                                       "measures instead. It is then neither passed nor failed, and the engineer writes it anew"}},
+                     "required": ["id", "pass"]}},
                   "broken": {"type": "array", "items": {"type": "object", "properties": {
                       "what": {"type": "string", "description": "what is broken, in one plain sentence"},
                       "where": {"type": "string", "description": "the face / edge / part ids or coordinates"},
                       "number": {"type": "number", "description": "the measured number that shows it"},
-                      "unit": {"type": "string"},
-                      "was_asked": {"type": "boolean", "description": "the user, the card or the plan set this (a layer "
-                                    "height, a size, a place) and the mesh has it otherwise"},
-                      "asked": {"type": "string", "description": "then what was set, with its number (\"first layer 1.2 mm\")"}},
-                      "required": ["what", "where", "number", "was_asked"]}},
+                      "unit": {"type": "string"}},
+                      "required": ["what", "where", "number"]}},
+                  "worth_a_look": {"type": "array", "description": "true of a sound mesh and worth knowing before it is used: the "
+                                   "layers thinner along one ridge, one spot coarser than the rest",
+                                   "items": {"type": "object", "properties": {
+                      "what": {"type": "string", "description": "what it is, in one plain sentence"},
+                      "where": {"type": "string", "description": "the face / edge / part ids or coordinates"},
+                      "number": {"type": "number", "description": "the measured number that shows it"},
+                      "unit": {"type": "string"}}, "required": ["what", "where", "number"]}},
                   "summary": {"type": "string"}}, ["lines"],
                  {"lines": [{"id": "A1", "pass": True, "measured": 0.79}, {"id": "Q1", "pass": False, "measured": 0.12,
                                                                           "note": "three slivers at E7"}],

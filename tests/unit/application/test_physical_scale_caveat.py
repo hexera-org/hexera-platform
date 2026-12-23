@@ -67,8 +67,8 @@ def test_the_size_comes_from_the_body_box_or_an_internal_meshs_own_bounds():
 
 
 def test_the_graph_state_carries_the_facts_the_note_needs():
-    # a kept route's run (2D flow: application R3 keeps the words off Opus's run - test_older_routes_reviewed_honesty)
-    state = {"executor_success": True, "flow_topology": "external", "dimensionality": "2D", "domain": "car aero",
+    # a run the older path started (application R3 keeps the words off Opus's run - test_older_routes_reviewed_honesty)
+    state = {"run_owner": "kept", "executor_success": True, "flow_topology": "external", "domain": "car aero",
              "request_txt": "External aerodynamics around the car", "mesh_manifest": _manifest((0.0047, 0.002, 0.0014)),
              "geometry": {"ref": {}, "interpretation": {"unit": "mm"}},
              "intake_patches": [{"name": "body", "type": "wall"}, {"name": "ground", "type": "wall"}]}

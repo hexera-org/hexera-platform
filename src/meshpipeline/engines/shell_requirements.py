@@ -17,15 +17,21 @@ Percentages are of all the elements of the mesh.
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
 from collections.abc import Mapping
 
 import numpy as np
 
+from meshpipeline.engines import cell_size as CS
 from meshpipeline.engines import mesh_requirements as MR
+from meshpipeline.engines import shell_plan as SPL
 from meshpipeline.engines import shell_quality as SQ
 from meshpipeline.engines.mesh_requirements import HARD_TAIL, MEASURES, _g
+from meshpipeline.engines.shell_mesh import ShellMesh
+
+logger = logging.getLogger(__name__)
 
 RULE_SIZES = "SHMESH-24"
 
@@ -217,6 +223,33 @@ def curved_size(radius: float, width: float, *, floor: float, rule: float, per_t
     return min(max(rule, floor), 2.0 * math.pi * radius / per_turn, held)
 
 
+#: the requirements' own note to size_plan: what the size typed is multiplied by for the plan, once a finished first mesh of
+#: it was measured coarser or finer than asked (shell_adapter._once_more); what was asked, and is reported against, stays
+SIZE_AIM = "size_aim"
+#: the mesh made once more because the first missed the size or the count asked: its own count is aimed at more closely
+AGAIN = "made_again"
+
+
+def _edge_cap(req: Mapping | None) -> float | None:
+    """FEAREQ-new1: a longest edge typed (not said flexible) is a hard cap, with a global size too: no face is given a
+    size its edges could come out over it at (gmsh's edges come out round the size given, MAX_MARGIN)."""
+    s = (req or {}).get("sizes") or {}
+    flexible = any(r.get("field") == "max_edge" and r.get("strictness") == "flexible" for r in (req or {}).get("rows") or [])
+    return None if s.get("max_edge_mm") is None or s.get("global_mm") is None or flexible else float(s["max_edge_mm"]) / MAX_MARGIN
+
+
+def typed_size(req: Mapping | None) -> float | None:
+    """The size the faces are planned at for the size typed, its aim on what was measured and the longest edge typed taken
+    in; None with no size typed."""
+    G = ((req or {}).get("sizes") or {}).get("global_mm")
+    if G is None:
+        return None
+    # FEAREQ-new2 (shell): a size typed is handed over SET_OVER_TYPED times, so the flats build at it
+    size = float(G) * float((req or {}).get(SIZE_AIM) or 1.0) * SET_OVER_TYPED
+    cap = _edge_cap(req)
+    return size if cap is None else min(size, cap)
+
+
 def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, planned_max: float,
               curved: list[tuple[float | None, float]] | None = None) -> dict | None:
     """SHMESH-24: the plan's rows sized in place to the user's sizes; None (rows untouched) when the notes ask for no
@@ -235,14 +268,11 @@ def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, 
                   if lim.get("measure") == "aspect_ratio" and "quad" in _shapes(lim)], default=None)
     if G is None and lo is None and hi is None and growth is None and aspect is None:
         return None
-    # FEAREQ-new1: a longest edge typed (not said flexible) is a hard cap, with a global size too: no face is given a
-    # size its edges could come out over it at (gmsh's edges come out round the size given, MAX_MARGIN)
-    flexible_hi = any(r.get("field") == "max_edge" and r.get("strictness") == "flexible"
-                      for r in (req or {}).get("rows") or [])
-    hi_cap = float(hi) / MAX_MARGIN if hi is not None and G is not None and not flexible_hi else None
+    typed = typed_size(req)
     if G is not None:
         lo = BAND[0] * G if lo is None else lo
         hi = BAND[1] * G if hi is None else hi
+        G = float(G) * float((req or {}).get(SIZE_AIM) or 1.0)
     fd = feature_detail(req)
     if fd is not None and G is not None and fd["fraction"] * G < lo * (1 - 1e-9):
         # SHMESH-149: features may go finer than the band's shortest edge, down to the level's share of G
@@ -251,7 +281,7 @@ def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, 
     if floor is not None and G is not None:
         floor = min(floor, G)
     rules_planned = sum(a / r["size_mm"] ** 2 for a, r in zip(areas_mm2, rows, strict=True))
-    out: dict = {"global_mm": G, "low_mm": lo, "high_mm": hi, "floor_mm": _r(floor) if floor is not None else None,
+    out: dict = {"global_mm": s.get("global_mm"), "low_mm": lo, "high_mm": hi, "floor_mm": _r(floor) if floor is not None else None,
                  "growth": growth, "stretch": ASPECT_SHARE * aspect if aspect is not None else None,
                  "rules_planned": int(round(rules_planned)), "held": False, "low_typed": lo_typed,
                  **({"feature_detail": fd} if fd is not None else {})}
@@ -263,12 +293,9 @@ def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, 
         planned, coarser, finer = 0.0, False, False
         for k, (a, r) in enumerate(zip(areas_mm2, rows, strict=True)):
             rule = float(r["_rule_size"])
-            # FEAREQ-new2 (shell): a size typed is handed over SET_OVER_TYPED times, so the flats build at it
-            size = G * SET_OVER_TYPED if G is not None else rule
+            size = typed if typed is not None else rule
             if G is None and hi is not None:
                 size = min(size, hi / MAX_MARGIN)
-            if hi_cap is not None:
-                size = min(size, hi_cap)
             if G is None and floor is not None:
                 size = max(size, floor)
             bend, width = curved[k] if curved else (None, 0.0)
@@ -334,8 +361,12 @@ FLAT_DEG = 5.0
 FLAT_MIN_SHARE = 0.25
 
 
-def flat_elements(mesh) -> np.ndarray:
-    """NOTE-new4: per element (quads then triangles), whether it sits on a flat area away from bends and holes."""
+def flat_elements(mesh, size_mm: float | None = None, growth: float | None = None,
+                  own: Mapping[int, float] | None = None) -> np.ndarray:
+    """NOTE-new4: per element (quads then triangles), whether it sits on a flat area away from bends and holes. With the
+    `size_mm` asked for the whole part and the `growth` in force: and whether that size is the one asked there, no finer one
+    of a rim, a bend or a place still growing to it (sizes grow by one share per element: the mesher's own law). `own`: the
+    elements in a place asked a size of its own, and that size (own_sizes)."""
     els = [*np.asarray(mesh.quads, dtype=np.int64).reshape(-1, 4).tolist(),
            *np.asarray(mesh.trias, dtype=np.int64).reshape(-1, 3).tolist()]
     if not els:
@@ -367,7 +398,61 @@ def flat_elements(mesh) -> np.ndarray:
     for i in np.flatnonzero(ok):
         if not all(ok[j] for j in nb[i]):
             keep[i] = False
+    if size_mm and (own or not ok.all()):
+        keep &= _wanted(els, xyz, users, ok, float(size_mm), float(growth or SPL.GROWTH), own) >= float(size_mm) * (1.0 - AT_LIMIT)
+        keep[list(own or ())] = False
     return keep
+
+
+def own_sizes(mesh, places: Mapping | None) -> dict[int, float]:
+    """The elements in a place asked a size of its own, as the mesher sized them (engines/shell_places.plan: the mid-faces of
+    a place, or its ball), and that size in mm: {element: size}."""
+    out: dict[int, float] = {}
+    got = [p for p in (places or {}).get("places") or [] if p.get("set_mm")]
+    if not got:
+        return out
+    mid = np.asarray(mesh.mid, dtype=object)
+    at = np.array([mesh.xyz[mesh.element_nodes(e)].mean(axis=0) for e in range(mesh.n_elements)]).reshape(-1, 3)
+    for p in got:
+        on = np.isin(mid, list(p.get("mids") or ())) if len(mid) == len(at) else np.zeros(len(at), dtype=bool)
+        if p.get("spot") and p.get("centre_mm") and p.get("radius_mm"):
+            on = np.linalg.norm(at - np.asarray(p["centre_mm"], dtype=float), axis=1) <= float(p["radius_mm"])
+        for e in np.flatnonzero(on).tolist():
+            out[e] = min(out.get(e, math.inf), float(p["set_mm"]))
+    return out
+
+
+def _wanted(els: list, xyz: np.ndarray, users: Mapping, ok: np.ndarray, size: float, growth: float,
+            own: Mapping[int, float] | None = None) -> np.ndarray:
+    """The size asked at each element (mm, `size` at the most): that of the nearest rim (its own edge there), bend (across
+    it, its shortest edge) or place asked its own size, and what sizes grow by from there, along the mesh."""
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.csgraph import dijkstra
+
+    n, mid = len(els), np.array([xyz[e].mean(axis=0) for e in els])
+    long = {k: float(np.linalg.norm(xyz[k[0]] - xyz[k[1]])) for k in users}
+    start = np.full(n, np.inf)
+    for i in np.flatnonzero(~ok):
+        e = els[i]
+        sides = [(min(a, b), max(a, b)) for a, b in zip(e, [*e[1:], e[0]], strict=True)]
+        start[i] = min([long[k] for k in sides if len(users[k]) == 1] or [long[k] for k in sides])
+    for i, there in (own or {}).items():
+        start[i] = min(start[i], there)
+    a, b = np.array(sorted({(u[p], u[q]) for u in users.values() for p in range(len(u)) for q in range(p + 1, len(u))}),
+                    dtype=np.int64).reshape(-1, 2).T
+    # (one node more, from which every rim and bend starts at its own size)
+    at = np.flatnonzero(np.isfinite(start))
+    step = np.maximum((growth - 1.0) * np.linalg.norm(mid[a] - mid[b], axis=1), 1e-12)
+    graph = csr_matrix((np.r_[step, start[at]], (np.r_[a, np.full(len(at), n)], np.r_[b, at])), shape=(n + 1, n + 1))
+    return np.minimum(dijkstra(graph, directed=False, indices=n, limit=size)[:n], size)
+
+
+def sizes_of(mesh) -> tuple[np.ndarray, np.ndarray]:
+    """(each element's size, its area), quads then triangles, as every size of the product is read (engines/cell_size)."""
+    X, conn = np.asarray(mesh.xyz, dtype=float), [c for c in (mesh.quads, mesh.trias) if len(c)]
+    if not conn:
+        return np.zeros(0), np.zeros(0)
+    return tuple(np.concatenate([of(X, c) for c in conn]) for of in (CS.of_plane, CS.plane_area))
 
 
 def flat_width(mesh) -> float:
@@ -433,21 +518,38 @@ def flat_width(mesh) -> float:
 FLAT_NARROW = 4.0
 
 
-def flat_size(mesh, lo: np.ndarray | None = None, hi: np.ndarray | None = None) -> tuple[float, float, bool]:
-    """NOTE-new4: the mesh's element size where the size is the size - (median on the flat areas, median in the bends
-    and round the holes, whether the flats were the measure). Under FLAT_MIN_SHARE on flats: every element, (m, 0, False).
-    `lo`, `hi`: each element's shortest and longest edge (_edge_stats), when already read."""
-    if lo is None or hi is None:
-        lo, hi = _edge_stats(mesh)
-    size = 0.5 * (np.asarray(lo, dtype=float) + np.asarray(hi, dtype=float))
-    n = len(size)
-    if not n:
-        return 0.0, 0.0, False
-    flat = flat_elements(mesh)
-    if len(flat) != n or int(flat.sum()) < FLAT_MIN_SHARE * n:
-        return float(np.median(size)), 0.0, False
-    rest = float(np.median(size[~flat])) if int((~flat).sum()) else 0.0
-    return float(np.median(size[flat])), rest, True
+def flat_size(mesh, *, size_mm: float | None = None, growth: float | None = None,
+              own: Mapping[int, float] | None = None) -> tuple[float, float, bool]:
+    """NOTE-new4: the mesh's element size where the size is the size - (on the flat areas, in the bends and round the holes,
+    whether the flats were the measure). Under FLAT_MIN_SHARE on flats: every element, (m, 0, False). Read as every other size
+    of the product is (cell_size: the mean of an element's sides, and the size half of the place is finer than, by area).
+    `size_mm`, `growth`: the size asked, and the growth in force: what is still growing to it from a finer rim, bend or place
+    (`own`) is not measured by it."""
+    size, area = sizes_of(mesh)
+    flat = _flat_areas(mesh, size_mm, growth, own)
+    if flat is None:
+        return CS.middle(size, area) if len(size) else 0.0, 0.0, False
+    rest = CS.middle(size[~flat], area[~flat]) if int((~flat).sum()) else 0.0
+    return CS.middle(size[flat], area[flat]), rest, True
+
+
+def _flat_areas(mesh, size_mm, growth, own) -> np.ndarray | None:
+    """The elements a whole shell's size is measured on (flat_size), None when that is all of them."""
+    n = mesh.n_elements
+    flat = flat_elements(mesh) if n else np.zeros(0, bool)
+    if not n or len(flat) != n or int(flat.sum()) < FLAT_MIN_SHARE * n:
+        return None
+    there = flat_elements(mesh, size_mm, growth, own) if size_mm else flat
+    return there if there.any() else flat
+
+
+def _said_there(mesh, on: np.ndarray, one: float) -> str:
+    """The size of these elements (quads then triangles) in words: `one`, or their quads' two where it is true of neither."""
+    from meshpipeline.engines import cell_ways as CW
+    n = len(mesh.quads)
+    quads, trias = np.asarray(mesh.quads, np.int64).reshape(-1, 4), np.asarray(mesh.trias, np.int64).reshape(-1, 3)
+    two = CW.of(np.asarray(mesh.xyz, dtype=float), quads[on[:n]], trias[on[n:]])
+    return CW.words(two) if two else f"{_g(one)} mm"
 
 
 #: SHMESH-85: a figure within this share of a line is AT the line (inside it), as the delivered deck reads it: the
@@ -467,26 +569,28 @@ def _at(values: np.ndarray, *lines) -> np.ndarray:
     return out
 
 
-def _size_row(row: Mapping, field: str, mesh, sizing: Mapping | None, req: Mapping) -> dict:
+def _size_row(row: Mapping, field: str, mesh, sizing: Mapping | None, req: Mapping, places: Mapping | None = None) -> dict:
     s = req.get("sizes") or {}
     sizing = sizing or {}
     n = mesh.n_elements
     lo, hi = _edge_stats(mesh)
     out: dict = {"applied": True}
     if field == "global":
-        typical, rest, on_flats = flat_size(mesh, lo, hi)
+        typical, rest, on_flats = flat_size(mesh, size_mm=float(s["global_mm"]), growth=sizing.get("growth") or s.get("growth"),
+                                            own=own_sizes(mesh, places))
         if on_flats:
             out["measured_on"] = "flat areas"
         out.update(measured=_r(typical), met=bool(n) and MR.global_met(float(s["global_mm"]), typical))
         said = f"elements are about {_g(typical)} mm" + (" on the flat areas" if on_flats else "")
         if on_flats and 0.0 < rest < typical / 1.2:
-            said += f"; finer by design in the bends and round the holes (about {_g(rest)} mm)"
+            on = _flat_areas(mesh, float(s["global_mm"]), sizing.get("growth") or s.get("growth"), own_sizes(mesh, places))
+            said += "; finer by design in the bends and round the holes" + (f" (about {_said_there(mesh, ~on, rest)})" if on is not None else "")
         if sizing.get("held"):
             out["met"] = False
             said += (f"; {_g(s['global_mm'])} mm would make more elements than a shell mesh is made of in the time "
                      f"allowed, so the nearest size that builds was used ({_g(s['global_mm'] * sizing['scale'])} mm)")
-        elif sizing.get("coarser") and typical >= BAND[0] * s["global_mm"]:
-            # (only when the built elements are near the size asked: built far finer, they are not coarser than ours)
+        elif sizing.get("coarser") and out["met"]:
+            # (only when the size asked was met: beside a miss it read as the reason for it)
             # WORD-tmp8 (S-06): a sentence of its own after the figure, so "met" and the warning do not read as one claim
             said += ". On some faces the accuracy rules would pick smaller elements, so results there may be less exact"
         if sizing.get("finer"):
@@ -550,8 +654,8 @@ def _away_met(mesh, asked_mm: float) -> bool:
     flat = flat_elements(mesh)
     if not flat.any():
         return True
-    lo, hi = _edge_stats(mesh)
-    return MR.global_met(asked_mm, float(np.median(0.5 * (np.asarray(lo) + np.asarray(hi))[flat])))
+    size, area = sizes_of(mesh)
+    return MR.global_met(asked_mm, CS.middle(size[flat], area[flat]))
 
 
 def _narrow_flats(row: Mapping, asked_mm: float, typical_mm: float, mesh, on_flats: bool = True) -> dict | None:
@@ -828,7 +932,7 @@ def report(mesh, req: Mapping | None, sizing: Mapping | None = None, *, places: 
         elif field.startswith("limit:"):
             got = _limit_row(limits[row["id"]], mesh, q, t)
         elif field in ("global", "min_edge", "max_edge", "growth", "thickness"):
-            got = _size_row(row, field, mesh, sizing, req)
+            got = _size_row(row, field, mesh, sizing, req, places)
         elif field == "quads_only" and kind_of(req) is None:
             # SHMESH-87c: "quads only" without strict words is the Quads preference - a setting applied, told
             got = {"applied": True, "outside": nt, "outside_pct": _pct(nt, n), "met": True if not nt else None,
@@ -910,7 +1014,59 @@ def summary(rep: Mapping | None, not_applied: int | list = 0) -> str:
     return f"{lead} {said}".strip() if lead else said
 
 
+#: what shell_quality.measure says of a mesh: taken out of a record before the mesh is measured again
+MEASURED = ("elements", "quads", "trias", "tria_share", "invalid", "valid", "figures", "past_limits", "notes", "folded", "duplicates",
+            "zero_area", "turned_over", "doubled_back", "nastran_past", "nastran_elements", "within_nastran")
+
+
+def measured_again(applied: dict | None, mesh: ShellMesh, requirements: dict | None) -> None:
+    """The run's quality record measured on the mesh as it now is (its figures, validity, edges, per-face rows and the
+    user's asks): what an earlier mesh's measuring wrote is thrown away, never mixed with this one's. Never raises."""
+    if not isinstance(applied, dict):
+        return
+    q = applied.setdefault("quality", {})
+    for k in MEASURED:
+        q.pop(k, None)
+    lim = None
+    try:
+        lim = limits_in_force(requirements)
+        q.update(SQ.measure(mesh, aims=bool(lim.aims)))
+        if "edges" in q:
+            from meshpipeline.engines.shell_mesh import edge_census
+            q["edges"] = {k: v for k, v in edge_census(mesh).items() if k != "free_edges"}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("shell requirements: the quality record was not measured again (%s)", type(exc).__name__)
+    try:
+        if "per_face" in q:
+            sizing = applied.get("sizing") or {}
+            q["per_face"] = SQ.per_face(mesh, sizing.get("low_mm"), sizing.get("high_mm"),
+                                        aims=lim.aims if lim is not None else ())
+        q.pop("face_trias", None)          # (by sewn face; the new elements carry no sewn face)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("shell requirements: the per-face rows were not measured again (%s)", type(exc).__name__)
+    try:
+        asked = report(mesh, requirements, applied.get("sizing"), places=applied.get("places"))
+        if asked is not None:
+            applied["requirements"] = asked
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("shell requirements: the asks were not checked again (%s)", type(exc).__name__)
+
+
+def only_of(mesh: ShellMesh, applied: dict | None) -> None:
+    """The figures a mesh goes out with are this mesh's or none: where the record was measured on another number of elements, its
+    figures are taken out and that is said in the mesh's notes (22 Dec: 539 of 845 quads measured, the wall Opus's script had made
+    left out, and the user told "two corners of up to 138.7 degrees" where six stood, the worst 146.2)."""
+    q = applied.get("quality") if isinstance(applied, dict) else None
+    if not isinstance(q, dict) or q.get("elements") == int(mesh.n_elements):
+        return
+    was = q.get("elements")
+    for k in MEASURED:
+        q.pop(k, None)
+    mesh.notes.append("the shapes of this mesh's elements were not measured" + (
+        "" if was is None else f": the figures at hand are of {int(was)} elements, this mesh has {int(mesh.n_elements)}"))
+
+
 __all__ = ["BAND", "DEFINITIONS", "FIGURES", "MIN_MARGIN", "RULE_SIZES",
            "CHORD_SHARE", "HOLE_PER_TURN", "SHAPE_PER_TURN", "chord_size", "curved_size", "figures_of",
-           "criteria_words", "kind_of", "limits_in_force", "missed", "places_of", "quads_strict", "report", "share_of",
+           "criteria_words", "kind_of", "limits_in_force", "measured_again", "missed", "only_of", "places_of", "quads_strict", "report", "share_of",
            "size_plan", "summary", "words"]

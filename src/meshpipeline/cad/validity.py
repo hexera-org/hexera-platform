@@ -47,7 +47,7 @@ CHECK_VERSION = "clean-1"
 FLOAT32_OFFSET_RATIO = 1e4
 #: A 64-bit format reaches the same limit only this far out.
 FLOAT64_OFFSET_RATIO = 1e10
-#: A part thinner than this share of its size along any axis is a sheet, not a solid.
+#: A part thinner than this share of its size along any axis is a flat surface, not a solid.
 FLAT_RATIO = 1e-9
 #: Twice a triangle's area over its longest edge squared - its height relative to its length.
 #: Below this the triangle is a line or a point: corners collinear or collapsed.
@@ -85,6 +85,13 @@ class Finding:
         return out
 
 
+def not_clean(messages: list[str]) -> str:
+    """The verdict on a file with these reasons, in one sentence: the first, and how many more."""
+    more = len(messages) - 1
+    return (f"The geometry is not clean: {messages[0]}"
+            + (f" ({more} more reason{'s' if more > 1 else ''})" if more > 0 else ""))
+
+
 @dataclass(frozen=True)
 class ValidityReport:
     """The verdict. `clean` is True only when no error was found AND the check ran to the end."""
@@ -108,10 +115,7 @@ class ValidityReport:
         if self.clean:
             extra = [f.message for f in self.findings if f.severity == INFO][:1]
             return "The geometry is clean." + (f" {extra[0]}" if extra else "")
-        first = self.reasons[0].message if self.reasons else "The check did not finish."
-        more = len(self.reasons) - 1
-        return (f"The geometry is not clean: {first}"
-                + (f" ({more} more reason{'s' if more > 1 else ''})" if more > 0 else ""))
+        return not_clean([f.message for f in self.reasons] or ["The check did not finish."])
 
     def as_dict(self) -> dict:
         return {"clean": bool(self.clean), "kind": self.kind, "version": self.version,
@@ -305,7 +309,7 @@ def _plausibility(lo, hi, diag: float, *, float32: bool) -> list[Finding]:
     if flat:
         out.append(Finding("flat", ERROR,
                            f"the geometry has no thickness along {'/'.join('xyz'[a] for a in flat)}: "
-                           "a sheet, not a solid", len(flat)))
+                           "a flat surface, not a solid", len(flat)))
     offset = float(np.max(np.abs(np.r_[lo, hi])))
     limit = FLOAT32_OFFSET_RATIO if float32 else FLOAT64_OFFSET_RATIO
     if offset > limit * diag:

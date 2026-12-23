@@ -1,7 +1,7 @@
 # Responsibility: gmsh's binary mesh file (MSH 4.1) read, changed in place of a few elements, and written again, without loading it into gmsh: a local fix on a mesh of millions of elements touches a few thousand rows, and every other block goes back byte for byte.
-# Owns: the file's layout (its sections, node blocks and element blocks) and the few gmsh calls the measuring code asks of a mesh, answered from the file.
+# Owns: the file's layout (its sections, node blocks and element blocks) and the few gmsh calls the measuring code asks of a mesh, answered from the file; and a solid read from either form of the file, binary or text (solid_of).
 # Boundaries: files and arrays only; it never meshes and never judges.
-# Collaborates with: engines/gmsh/local_window.py (the change), engineer/gmsh_facts.py and engines/gmsh/abaqus_deck.from_gmsh (they read a MshFile as they read gmsh), engineer/routes/gmsh_fea.py.
+# Collaborates with: application/build_inside.py (a stored mesh's inside), engines/gmsh/local_window.py (the change), engineer/gmsh_facts.py and engines/gmsh/abaqus_deck.from_gmsh (they read a MshFile as they read gmsh), engineer/routes/gmsh_fea.py.
 from __future__ import annotations
 
 import mmap
@@ -187,3 +187,104 @@ class MshFile:
     def getElementProperties(kind: int):  # noqa: N802
         dim, n = KINDS[int(kind)]
         return "", dim, 0, n, [], 0
+
+
+# ------------------------------------------------------------------------------------------ a solid, from any mesh file
+@dataclass
+class Solid:
+    """A mesh file's tetrahedra and the triangles on its CAD faces, as places in `points`."""
+
+    points: np.ndarray                      # (P, 3)
+    tets: np.ndarray                        # (T, 4 or 10), a second-order one's nodes in the solver's order
+    faces: dict[int, np.ndarray]            # a CAD face's number -> its triangles' corners (n, 3)
+
+
+#: a tetrahedron's kinds and a triangle's
+_TETS, _TRIS = (4, 11), (2, 9)
+
+
+def solid_of(path: str | Path) -> Solid:
+    """The solid of the mesh file at `path`, whichever way it was written: MSH 4.1, binary or text, is read here (a
+    text file of 1.5 million second-order elements in 12 s and 0.2 GB, where opening it in gmsh takes 1.2 GB); any
+    other form is gmsh's to read."""
+    with open(path, "rb") as fh:
+        fh.readline()
+        form = fh.readline().split()[:2]
+    if form == [b"4.1", b"1"]:
+        m = MshFile.read(path)
+        return _solid([(b.tags, b.xyz[:, :3]) for b in m.nodes], [(b.ent, b.kind, b.rows[:, 1:]) for b in m.elements])
+    if form == [b"4.1", b"0"]:
+        return _solid(*_text(path))
+    return _through_gmsh(path)
+
+
+def _text(path: str | Path) -> tuple[list, list]:
+    """The nodes [(numbers, places)] and the triangles and tetrahedra [(CAD entity, kind, nodes)] of a text file."""
+    nodes, elements = [], []
+    with open(path, "rb") as fh:
+        def to(word: bytes) -> int:
+            for line in fh:
+                if line.startswith(word):
+                    return int(fh.readline().split()[0])                    # how many blocks follow
+            raise ValueError(f"a mesh file with no {word.decode()}")
+
+        def table(n: int, wide: int, kind: np.dtype) -> np.ndarray:
+            got = np.fromfile(fh, kind, n * wide, " ")
+            if len(got) != n * wide:
+                raise ValueError("a mesh file that ends in the middle")
+            return got.reshape(n, wide)
+
+        for _ in range(to(b"$Nodes")):
+            dim, _ent, par, n = (int(v) for v in fh.readline().split())
+            if n:
+                nodes.append((table(n, 1, _U8)[:, 0], table(n, 3 + (dim if par else 0), _F8)[:, :3]))
+        for _ in range(to(b"$Elements")):
+            _dim, ent, kind, n = (int(v) for v in fh.readline().split())
+            if kind not in KINDS:
+                raise ValueError(f"gmsh element type {kind} is not one this reader knows")
+            if n:
+                rows = table(n, 1 + KINDS[kind][1], _U8)
+                if kind in _TETS + _TRIS:
+                    elements.append((ent, kind, rows[:, 1:].astype(np.int32)))
+    return nodes, elements
+
+
+def _solid(nodes: list, elements: list) -> Solid:
+    from meshpipeline.engines.gmsh.abaqus_deck import GMSH_TET10_TO_SOLVER
+    if not nodes:
+        return Solid(np.empty((0, 3)), np.empty((0, 4), np.int32), {})
+    tags = np.concatenate([t for t, _x in nodes])
+    place = np.full(int(tags.max()) + 1, -1, dtype=np.int32)
+    place[tags] = np.arange(len(tags), dtype=np.int32)
+    tets: list[np.ndarray] = []
+    faces: dict[int, list[np.ndarray]] = {}
+    for ent, kind, rows in elements:
+        if kind in _TETS:
+            tets.append(place[rows[:, list(GMSH_TET10_TO_SOLVER)] if kind == 11 else rows])
+        elif kind in _TRIS:
+            faces.setdefault(ent, []).append(place[rows[:, :3]])
+    wide = min((t.shape[1] for t in tets), default=4)                       # (both orders in one mesh: the corners)
+    return Solid(np.concatenate([x for _t, x in nodes]),
+                 np.concatenate([t[:, :wide] for t in tets]) if tets else np.empty((0, 4), np.int32),
+                 {e: np.concatenate(t) for e, t in faces.items()})
+
+
+def _through_gmsh(path: str | Path) -> Solid:
+    import gmsh
+    mine = not gmsh.isInitialized()
+    if mine:
+        gmsh.initialize(interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.open(str(path))
+        tags, xyz, _ = gmsh.model.mesh.getNodes()
+        of = [(dim, ent, kind, nodes) for dim in (2, 3) for _d, ent in gmsh.model.getEntities(dim)
+              for kind, _t, nodes in zip(*gmsh.model.mesh.getElements(dim, ent)) if kind in _TETS + _TRIS]
+        got = _solid([(np.asarray(tags, _U8), np.asarray(xyz, _F8).reshape(-1, 3))] if len(tags) else [],
+                     [(ent, int(kind), np.asarray(nodes, _U8).reshape(-1, KINDS[int(kind)][1]))
+                      for _dim, ent, kind, nodes in of])
+        gmsh.model.remove()
+        return got
+    finally:
+        if mine:
+            gmsh.finalize()

@@ -1,14 +1,13 @@
-# Responsibility: Verify that one face never costs a whole shell mesh - SHMESH-71's watchdog on gmsh's 2D mesh (a face
-# gmsh holds too long goes down a ladder: Delaunay, MeshAdapt, coarser, finer, re-made as a B-spline, then left out),
-# SHMESH-72 (a face re-made as a B-spline that stops gmsh again is left out, not re-made in a loop) and SHMESH-74 (a
-# face left out is said first and never passes quietly) - and that with nothing tripped the mesh is the same as with
-# no watchdog at all.
+# Responsibility: Verify SHMESH-71's watchdog on gmsh's 2D mesh: a face gmsh holds too long stops the mesh there, named with
+# its place and gmsh's words, and nothing is tried in Opus's place - and with nothing tripped the mesh is the same as
+# with no watchdog at all.
 # Boundaries: the real surface run and shell mesher on a small beaded sheet built here (a few seconds a mesh); gmsh's
 # slowness is stood for by a zero time limit (every face "too long"), a stop on a face by the adapter's own _Periodic.
 from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -19,8 +18,7 @@ gmsh = pytest.importorskip("gmsh")
 
 from tests.unit.engines.test_surface_requirements import asked  # noqa: E402
 
-from meshpipeline.engines import shell_delivery as SD  # noqa: E402
-from meshpipeline.engines import surface_run  # noqa: E402
+from meshpipeline.engines import shell_writers, surface_run  # noqa: E402
 from meshpipeline.engines.gmsh import shell_adapter as SA  # noqa: E402
 
 
@@ -93,47 +91,29 @@ def _run(ws: Path, step: Path) -> tuple[dict, dict]:
     return rec, json.loads((ws / "shell_quality.json").read_text())
 
 
-def test_a_face_gmsh_holds_goes_down_its_ladder_then_is_left_out_and_said(tmp_path, sheet, monkeypatch):
-    monkeypatch.setattr(SA, "FACE_WATCH_S", 0.0)       # every face "held too long": the first one meshed trips
+def _area(ws: Path) -> float:
+    """The area the delivered mesh covers, mm2, read back from its deck."""
+    rb = shell_writers.read_bdf(ws / "shell.bdf")
+    cells = [np.array([rb.nodes[n] for n in ns[:4]], float) for ns in rb.elements.values()]
+    # (the deck is in metres)
+    return 1e6 * sum(0.5 * float(np.linalg.norm(np.cross(p[k] - p[0], p[k + 1] - p[0]))) for p in cells
+                     for k in range(1, len(p) - 1))
+
+
+def test_a_face_gmsh_holds_stops_the_mesh_there_and_is_named(tmp_path, sheet, monkeypatch):
+    # (Opus cannot be asked from this process: nothing is tried in its place, the mesh ends and says where)
+    monkeypatch.setattr(SA, "FACE_WATCH_S", 0.0)       # every face "held too long": the first one meshed stops it
     monkeypatch.setattr(SA, "FACE_WATCH_POLL", 0.02)
-    monkeypatch.setattr(SA, "FACE_WATCH_TRIPS", len(SA.FACE_LADDER) + 1)
-    real_read = SA._watch_read
-    chosen: list = []
-
-    def one_face(d, seen):
-        # (only one face is "held" - the largest under a fifth of the part: the same face every pass - whenever gmsh
-        # is seen on it in this read: SHMESH-21f, rulebook 85, leaves no face current once gmsh's 2D mesh is done, so
-        # a small sheet's face is not left "current" through the silent work after it)
-        before = set(seen.get("done") or ())
-        got = real_read(d, seen)
-        on = (set(seen.get("done") or ()) - before) | ({got[0]} if got is not None else set())
-        try:
-            rows = json.loads((Path(d) / "tags.json").read_text())
-        except (OSError, ValueError):
-            return None
-        total = sum(v[1] for v in rows.values())
-        if not chosen:
-            chosen.append(rows[max((t for t in rows if rows[t][1] < 0.2 * total), key=lambda t: rows[t][1])][1])
-        held = [t for t in on if str(t) in rows and abs(rows[str(t)][1] - chosen[0]) < 1e-6 * chosen[0]]
-        return (held[0], 1.0) if held else None
-
-    monkeypatch.setattr(SA, "_watch_read", one_face)
-    rec, applied = _run(tmp_path / "w", sheet)
-    watch = applied["quality"].get("face_watch") or {}
-    assert rec["made"] and rec["quality"]["valid"] is True
-    # (every rung tried - the curve rung is not taken -, then left out)
-    assert watch.get("trips") == len(SA.FACE_LADDER) and watch.get("left_out") == 1
-    assert watch["left_out_mm2"][0] > 0 and 0 < watch["left_out_share"] < 1
-    # said first, plainly, and never a quiet pass
-    assert "left out" in watch["words"] and "opening" in watch["words"] and "mm2 (" in watch["words"]
-    assert surface_run.words(rec).startswith(watch["words"])
-    q = SD.quality_of(json.loads((tmp_path / "w" / "shell_run.json").read_text()))
-    check = SD.results(tmp_path / "w", q, {})["check"]
-    assert check["outcome"] != "pass" and "left out" in check["words"]
-    assert any(r["key"] == "faces_left_out" and r["ok"] is False for r in check["rows"])
-    monkeypatch.setattr(SA, "FACE_WATCH_S", 240.0)
-    whole, _a = _run(tmp_path / "whole", sheet)
-    assert 0 < rec["elements"] < whole["elements"]                       # the rest of the part is meshed
+    children: list = []
+    real = SA._mesh_shell_child
+    monkeypatch.setattr(SA, "_mesh_shell_child", lambda *a, **k: children.append(1) or real(*a, **k))
+    ws = tmp_path / "w"
+    ws.mkdir()
+    rec = surface_run.run(ws, sheet, mm_per_unit=1.0, thickness_mm=1.0, said_shell=True, source="bead.step",
+                          requirements=asked(4.0))
+    assert not rec["made"] and len(children) == 1
+    assert "stopped on one face" in rec["why"] and "could not get past this face" in rec["why"]
+    assert re.search(r"mm2, near -?[\d.e+-]+, -?[\d.e+-]+, -?[\d.e+-]+ mm", rec["why"]), rec["why"]
 
 
 def test_with_nothing_tripped_the_watched_mesh_is_the_mesh_without_a_watchdog(tmp_path, sheet, monkeypatch):
@@ -149,23 +129,3 @@ def test_with_nothing_tripped_the_watched_mesh_is_the_mesh_without_a_watchdog(tm
         assert abs(rec_on["elements"] - rec_off["elements"]) <= 0.1 * rec_off["elements"]
         return
     assert (tmp_path / "on" / "shell.bdf").read_bytes() == (tmp_path / "off" / "shell.bdf").read_bytes()
-
-
-def test_past_a_quarter_of_the_part_left_out_the_mesh_is_given_up(tmp_path, sheet, monkeypatch):
-    monkeypatch.setattr(SA, "FACE_WATCH_S", 0.0)
-    monkeypatch.setattr(SA, "FACE_WATCH_POLL", 0.02)
-    real_read = SA._watch_read
-
-    def big_face(d, seen):
-        got = real_read(d, seen)
-        if got is None:
-            return None
-        rows = json.loads((Path(d) / "tags.json").read_text())
-        return got if str(got[0]) == max(rows, key=lambda t: rows[t][1]) else None
-
-    monkeypatch.setattr(SA, "_watch_read", big_face)
-    ws = tmp_path / "g"
-    ws.mkdir()
-    rec = surface_run.run(ws, sheet, mm_per_unit=1.0, thickness_mm=1.0, said_shell=True, source="bead.step",
-                          requirements=asked(4.0))
-    assert not rec["made"] and "given up" in rec["why"] and "SHMESH-72" in rec["why"]

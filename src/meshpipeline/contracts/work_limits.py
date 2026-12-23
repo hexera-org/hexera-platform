@@ -52,19 +52,9 @@ TIME_WAIT = "TIME-4"
 TIME_JOB_GUARD = "TIME-5"
 #: Clocks that still decide, left for the CAD repair work (#201): inspection and repair.
 TIME_REPAIR_CLOCK = "TIME-6"
-#: A repair step on a finished mesh (the cfMesh rescue's optimiser and re-mesh) is planned work
-#: too: its passes are planned from the mesh's cells, and its guard follows from them.
-TIME_REPAIR_WORK = "TIME-7"
 #: A guard that trips once the attempt already holds a valid mesh keeps the best valid mesh
 #: measured so far, with a note: the attempt goes on to its checks, never to "ran out of time".
 TIME_KEEP_VALID = "TIME-8"
-#: A step its OWN guard stopped does the same planned work on the same mesh when the attempt is run
-#: again (the trip says `same_on_replay`): no replay - the run ends as ran out of time at once.
-TIME_SAME_ON_REPLAY = "TIME-13"
-#: A guard that trips inside the rescue of ONE passage before it is merged (INS-31) belongs to that
-#: step, not the attempt: the passage goes on as built, the trip is recorded and told, and the mesh
-#: the attempt goes on to finish is judged like any other.
-TIME_PASSAGE_STEP = "TIME-14"
 #: A guard that stops an OPTIONAL EXTRA - work made beside the result, whose stop leaves the result as it would be
 #: without it (a shell's thick regions kept as solid, MIXED-12) - is that extra not done: the result is delivered,
 #: the user is told, the trip is recorded (with the rule that set the stop) and the attempt is neither ended nor run
@@ -73,26 +63,15 @@ TIME_OPTIONAL_STEP = "TIME-23"
 
 # An attempt whose own mesh step is still working when its guard runs out is that guard's trip: no second
 # copy of the same work (the rules plan, AIG-1) is started beside it. (TIME-26)
-#: With a kept mesh in hand (CFDREQ-28), the whole attempt - not only its native runs - ends by the hand-back time.
-TIME_HELD_ATTEMPT = "TIME-27"
-#: A cfMesh step (or the cfMesh run as a whole) past its BUDGET - planned from the plan's cells at measured rates
-#: (engines/cfmesh/budgets) - with no valid mesh in hand hands the run to the next engine at once, with the reason
-#: said: never a replay of the same work (with a valid mesh in hand, TIME-8 keeps it as before).
-TIME_STEP_BUDGET = "TIME-28"
-
-
 #: The trips that do NOT end the attempt: a wait's guard is that step failing (TIME-4), a trip
-#: once a valid mesh was already in hand keeps that mesh (TIME-8), a trip inside one passage's
-#: rescue keeps that passage as built (TIME-14), and an optional extra's stop is that extra not done (TIME-23).
-#: A cfMesh budget stop (TIME-28) ends the attempt through its own refusal (the run moves to the next engine), never
-#: through the guard-trip replay.
-NOT_ATTEMPT_ENDING = (TIME_WAIT, TIME_KEEP_VALID, TIME_PASSAGE_STEP, TIME_OPTIONAL_STEP, TIME_STEP_BUDGET)
+#: once a valid mesh was already in hand keeps that mesh (TIME-8), and an optional extra's stop is that extra not
+#: done (TIME-23).
+NOT_ATTEMPT_ENDING = (TIME_WAIT, TIME_KEEP_VALID, TIME_OPTIONAL_STEP)
 
 
 def ends_attempt(trip: Mapping[str, Any] | None) -> bool:
     """Whether a recorded guard trip ends the attempt it happened in (TIME-3): every trip except a
-    wait's (TIME-4), one that kept a valid mesh (TIME-8), one inside a passage's rescue (TIME-14) and an optional
-    extra's (TIME-23)."""
+    wait's (TIME-4), one that kept a valid mesh (TIME-8) and an optional extra's (TIME-23)."""
     return isinstance(trip, Mapping) and trip.get("rule") not in NOT_ATTEMPT_ENDING
 
 # #
@@ -114,18 +93,6 @@ FILL_RATES: Mapping[str, float] = {
     "snappy": 1500.0,
     "cfmesh": 1200.0,
     "vmtk": 4000.0,
-}
-
-#: Each engine's USUAL fill rate, from the same lab record as FILL_RATES: the median (p50) over every delivered mesh of
-#: the e2e sweeps up to 2026-10-20, whole native run, on the standard machine (snappy 2,713 over 1,752 meshes; cfMesh
-#: 4,953 over 1,272, taken down by the one-thread refit's 1,200/1,229). A FIXED table, so the same part plans the same
-#: mesh every time - never a rate measured during the run. What a run's plan is held to when its time is short
-#: (contracts/run_clock.planned_seconds, engines/cell_need.time_fit, TIME-tmp1): the guard keeps the slow rate. The
-#: hull of 4 Dec ran its 1.66 M-cell snapped mesh at about 2,800 cells a second after a 1,500 a second fit had cut it
-#: from 4.0 M to 2.76 M and lost its ducted propellers, for 10 of its 40 minutes.
-USUAL_FILL_RATES: Mapping[str, float] = {
-    "snappy": 2700.0,
-    "cfmesh": 4800.0,
 }
 
 #: Each engine's old fixed run cap (seconds): the FLOOR of its guard, so a run that finished under
@@ -156,7 +123,7 @@ CEILINGS_S: Mapping[str, float] = {
 class PlannedWork:
     """One step's planned work and the guard that follows from it.
 
-    where      the step ("snappy", "cfmesh.rescue", "fea.gmsh", ...)
+    where      the step ("snappy", "fea.gmsh", ...)
     unit       what the work is counted in ("cells", "iterations", "triangles", "elements", ...)
     amount     how much of it is planned (0 or None when the plan does not say)
     rate       the step's slow rate in units per second (None when there is no lab record)
@@ -219,24 +186,24 @@ RAN_OUT_OF_TIME = "ran_out_of_time"
 
 def after_trip(inputs: Mapping[str, Any]) -> tuple[str, str]:
     """(what the run does after a guard trip, TIME-3). inputs: replays (how many times this attempt
-    was already replayed after a trip), allowed (GUARD_REPLAYS), same_on_replay (the step its own guard
-    stopped would do the same planned work again: TIME-13, no replay). How long anything took is not an
-    input."""
+    was already replayed after a trip), allowed (GUARD_REPLAYS). How long anything took is not an input."""
     raw = inputs.get("allowed")
     try:
         done = int(inputs.get("replays") or 0)
         allowed = GUARD_REPLAYS if raw is None else int(raw)
     except (TypeError, ValueError):
         return "", ""
-    if inputs.get("same_on_replay") is True:
-        return RAN_OUT_OF_TIME, TIME_SAME_ON_REPLAY
     return (REPLAY if done < allowed else RAN_OUT_OF_TIME), TIME_TRIP
 
 
 def trip_words(trip: Mapping[str, Any] | None) -> str:
-    """One plain sentence for a trip: where, and the guard it hit."""
+    """One plain sentence for a trip: where, and the guard it hit - or that nothing moved any more."""
     trip = trip or {}
     where = str(trip.get("where") or "a step")
+    quiet = _num(trip.get("quiet_s"))
+    if quiet:
+        from meshpipeline.contracts.job_silence import quiet_words
+        return f"the attempt was ended because {quiet_words(quiet)}"
     guard = _num(trip.get("guard_s") or trip.get("budget_s"))
     planned = _num(trip.get("planned_s"))
     out = f"{where} ran past its guard clock"
@@ -256,9 +223,9 @@ def _num(v: Any) -> float | None:
         return None
 
 
-__all__ = ["CEILINGS_S", "FILL_RATES", "USUAL_FILL_RATES", "FLOORS_S", "GUARD_FACTOR", "GUARD_REPLAYS",
+__all__ = ["CEILINGS_S", "FILL_RATES", "FLOORS_S", "GUARD_FACTOR", "GUARD_REPLAYS",
            "NOT_ATTEMPT_ENDING", "PlannedWork", "RAN_OUT_OF_TIME", "REPLAY", "TIME_GUARD",
-           "TIME_JOB_GUARD", "TIME_KEEP_VALID", "TIME_OPTIONAL_STEP", "TIME_PASSAGE_STEP",
-           "TIME_REPAIR_CLOCK", "TIME_STEP_BUDGET",
-           "TIME_REPAIR_WORK", "TIME_TRIP", "TIME_WAIT", "after_trip",
+           "TIME_JOB_GUARD", "TIME_KEEP_VALID", "TIME_OPTIONAL_STEP",
+           "TIME_REPAIR_CLOCK",
+           "TIME_TRIP", "TIME_WAIT", "after_trip",
            "ends_attempt", "guard_for", "guard_seconds", "trip_words"]

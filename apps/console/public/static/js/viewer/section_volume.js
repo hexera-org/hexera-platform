@@ -6,14 +6,74 @@
    The work per plane position is one pass over the elements (their centres are found once): a 405,213-element part
    is a few milliseconds. Pure functions here; viewer.js draws what they return. */
 
+import { arriving, readMesh } from "../api/mesh_wire.js";
+import { b64f32, b64u32 } from "./scene/vtk_load.js";
+
 /** a tetrahedron's faces, face f opposite corner f (engines/fea_section.FACES) */
 export const FACES = [[1, 2, 3], [0, 3, 2], [0, 1, 3], [0, 2, 1]];
 
-/** The section file's bytes (gunzipped by the browser) read into typed arrays, with each element's centre. */
-export function readSection(buf) {
+/** The section file (gunzipped by the browser) read as it comes in (`src`: api/mesh_wire.js's source): the elements,
+ *  what lies across each of their faces and their centres, as soon as they are here. `more` is a promise of their
+ *  figures (`values`), null when those are here too. `share(f)`: how much of the elements has come. */
+export async function readSection(src, share) {
+  const start = await src.take(8);
+  if (String.fromCharCode(...start.subarray(0, 4)) === "HXSV") return firstForm(await src.rest(start));
+  const b = await readMesh(src, share && ((f, here) => { if (!here) share(f); }), start);
+  const P = b.n_points | 0, T = b.n_tets | 0, pts = b64f32(b.points), tets = b64u32(b.tets), values = {};
+  const skin = new Int32Array(b.skin.buffer);
+  const keep = () => Object.entries(b.values).forEach(([k, v]) => { if (v) values[k] = b64f32(v); });
+  const rest = arriving(b);
+  const more = rest && rest.then(keep);
+  if (more) more.catch(() => {}); else keep();                 // (said by whoever waits for it)
+  return { head: b, pts, tets, nbr: across(tets, T, P, skin), values, more, cen: centres(pts, tets, T),
+    patches: b.patches || [], nTets: T, nPoints: P, nSkinMax: skin.length };
+}
+
+function centres(pts, tets, T) {
+  const cen = new Float32Array(T * 3);
+  for (let t = 0; t < T; t++) {
+    const a = tets[4 * t] * 3, b = tets[4 * t + 1] * 3, c = tets[4 * t + 2] * 3, d = tets[4 * t + 3] * 3;
+    for (let k = 0; k < 3; k++) cen[3 * t + k] = (pts[a + k] + pts[b + k] + pts[c + k] + pts[d + k]) / 4;
+  }
+  return cen;
+}
+
+/** The element across each face (4 per element), or for a face on the skin -2 - k: its drawn patch k (-1: none), from
+ *  `skin`, those faces' patches in order. Each face waits in a short chain (kept in the answer's own place) until the
+ *  other element that has it comes by. A chain is found near the face's lowest corner, so with the elements in the
+ *  file's order the work stays in the processor's cache: 1.5 M elements in 0.3 s. */
+export function across(tets, T, P, skin) {
+  const nbr = new Int32Array(4 * T);
+  let H = 1024;
+  while (H < 8 * P) H *= 2;
+  const mask = H - 1, head = new Int32Array(H).fill(-1);
+  for (let t = 0, i = 0; t < T; t++) {
+    const a = tets[i], b = tets[i + 1], c = tets[i + 2], d = tets[i + 3];
+    for (let f = 0; f < 4; f++, i++) {
+      const p = f === 0 ? d : a, q = f === 1 ? d : b, r = f === 2 ? d : c;       // the face's corners: all but corner f
+      const sum = p + q + r, lo = Math.min(p, q, r), hi = Math.max(p, q, r);
+      const slot = (lo * 8 + ((sum - 3 * lo + 4 * (hi - lo)) & 1023)) & mask;
+      let j = head[slot], was = -1;
+      while (j >= 0) {
+        const o = j & ~3, g = j & 3, D = tets[o + 3];
+        const x = g === 0 ? D : tets[o], y = g === 1 ? D : tets[o + 1], z = g === 2 ? D : tets[o + 2];
+        if (x + y + z === sum && (x === lo || y === lo || z === lo) && (x === hi || y === hi || z === hi)) break;
+        was = j; j = nbr[j];
+      }
+      if (j < 0) { nbr[i] = head[slot]; head[slot] = i; continue; }
+      if (was < 0) head[slot] = nbr[j]; else nbr[was] = nbr[j];
+      nbr[j] = t; nbr[i] = j >> 2;
+    }
+  }
+  // the faces still waiting are the skin
+  for (let s = 0; s < H; s++) for (let j = head[s]; j >= 0;) { const n = nbr[j]; nbr[j] = -1; j = n; }
+  for (let i = 0, k = 0; i < nbr.length; i++) if (nbr[i] === -1) { const on = skin[k++]; nbr[i] = on >= 0 ? -2 - on : -1; }
+  return nbr;
+}
+
+/* a file stored before 22 Dec: every array as it is, the neighbours among them */
+function firstForm(buf) {
   const dv = new DataView(buf);
-  const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
-  if (magic !== "HXSV") throw new Error("not a section file");
   const hl = dv.getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
   let at = 8 + hl;
@@ -22,12 +82,10 @@ export function readSection(buf) {
   const pts = take(Float32Array, P * 3), tets = take(Uint32Array, T * 4), nbr = take(Int32Array, T * 4);
   const values = {};
   (head.metrics || []).forEach((k) => { values[k] = take(Float32Array, T); });
-  const cen = new Float32Array(T * 3);
-  for (let t = 0; t < T; t++) {
-    const a = tets[4 * t] * 3, b = tets[4 * t + 1] * 3, c = tets[4 * t + 2] * 3, d = tets[4 * t + 3] * 3;
-    for (let k = 0; k < 3; k++) cen[3 * t + k] = (pts[a + k] + pts[b + k] + pts[c + k] + pts[d + k]) / 4;
-  }
-  return { head, pts, tets, nbr, values, cen, patches: head.patches || [], nTets: T, nPoints: P };
+  let skin = 0;
+  for (let i = 0; i < nbr.length; i++) if (nbr[i] < 0) skin++;
+  return { head, pts, tets, nbr, values, more: null, cen: centres(pts, tets, T), patches: head.patches || [],
+    nTets: T, nPoints: P, nSkinMax: skin };
 }
 
 /** THE CUT at `at` along axis k (0, 1, 2): every element whose centre is on the kept side (at or below `at`; above it
@@ -38,7 +96,6 @@ export function crinkle(vol, k, at, flip, skinShown, into) {
   const { tets, nbr, cen, nTets: T } = vol;
   // the skin can be no bigger than the part's whole surface; the plane's faces grow as they come (a few per element
   // across the cut), so a two-million-element part never holds four faces an element in memory
-  if (vol.nSkinMax == null) { let n = 0; for (let i = 0; i < nbr.length; i++) if (nbr[i] < 0) n++; vol.nSkinMax = n; }
   const out = into || {
     skinTri: new Uint32Array(vol.nSkinMax * 3), skinTet: new Uint32Array(vol.nSkinMax),
     skinPatch: new Int32Array(vol.nSkinMax), cutTri: new Uint32Array(3 * 4096), cutTet: new Uint32Array(4096),

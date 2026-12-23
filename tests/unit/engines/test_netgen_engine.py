@@ -56,15 +56,17 @@ def test_ng3_layer_stack_under_the_narrowest_cell():
                        volume=6e-5, wall_area=0.0126, walls=["wall"], layers=5, cell_limit=8_000_000)
     stack = sum(plan["first_layer_m"] * P.GROWTH ** k for k in range(5))
     assert stack == pytest.approx(P.LAYER_STACK * plan["h_narrow_m"])
-    assert [r["name"] for r in plan["rungs"]] == ["planned layers", "layers half as thick", "no layers"]
-    assert plan["rungs"][1]["first_layer"] == pytest.approx(plan["first_layer_m"] / 2)
+    half = P.make_plan(wall_points=pts, wall_faces=faces, radius=rad, port_diameters=[0.02], volume=6e-5, wall_area=0.0126,
+                       walls=["wall"], layers=5, cell_limit=8_000_000, stack_share=0.5)
+    assert half["first_layer_m"] == pytest.approx(plan["first_layer_m"] / 2) and half["layers"] == 5
+    assert half["layer_stack_m"] == pytest.approx(plan["layer_stack_m"] / 2)
 
 
-def test_ng3_no_layers_means_one_layer_free_rung():
+def test_ng3_no_layers_means_a_plan_without_them():
     pts, faces, rad = _tube_field(0.01)
     plan = P.make_plan(wall_points=pts, wall_faces=faces, radius=rad, port_diameters=[0.02],
                        volume=6e-5, wall_area=0.0126, walls=["wall"], layers=0, cell_limit=8_000_000)
-    assert [r["layers"] for r in plan["rungs"]] == [0]
+    assert plan["layers"] == 0 and plan["first_layer_m"] == 0.0
 
 
 def test_ng4_the_cell_limit_coarsens_toward_the_floor_and_says_so():
@@ -76,6 +78,19 @@ def test_ng4_the_cell_limit_coarsens_toward_the_floor_and_says_so():
     assert plan["notes"]
 
 
+@pytest.mark.parametrize("size", [None, 0.001])
+def test_a_part_with_clearances_is_planned_with_its_own_sizes_and_with_the_size_given(size):
+    pts, faces, rad = _tube_field(0.01)
+    rad = rad.copy()
+    rad[:4] = 1e-4                                     # (a gap of 0.2 mm at one end of a 20 mm tube)
+    plan = P.make_plan(wall_points=pts, wall_faces=faces, radius=rad, port_diameters=[0.02], volume=6e-5,
+                       wall_area=0.0126, walls=["wall"], layers=5, cell_limit=8_000_000, size=size)
+    if size:
+        assert set(plan["sizes"]) == {size} and not plan["notes"]
+    else:
+        assert min(plan["sizes"]) < 0.2 * max(plan["sizes"]) and "wide" in plan["notes"][-1]
+
+
 def test_write_plan_writes_a_bounded_size_file(tmp_path: Path):
     pts, faces, rad = _tube_field(0.01)
     plan = P.make_plan(wall_points=pts, wall_faces=faces, radius=rad, port_diameters=[0.02],
@@ -85,8 +100,37 @@ def test_write_plan_writes_a_bounded_size_file(tmp_path: Path):
     assert int(lines[0]) == len(pts) == out["size_points"]
     assert lines[-1] == "0"
     spec = json.loads((tmp_path / P.SPEC_FILE).read_text())
-    assert "sizes" not in spec and spec["rungs"]
+    assert "sizes" not in spec and "rungs" not in spec and spec["maxh_m"] > 0
     assert "Netgen:" in P.plan_words(spec)
+
+
+@pytest.mark.parametrize(("place", "holds"), [
+    ({"box": [-0.02, -0.02, 0.05, 0.02, 0.02, 0.1]}, lambda p: (p[:, 2] >= 0.05) & (p[:, 2] <= 0.1)),
+    ({"sphere": [0.01, 0, 0.1, 0.015]}, lambda p: np.linalg.norm(p - [0.01, 0, 0.1], axis=1) <= 0.015),
+    ({"cylinder": [0, 0, 0.05, 0, 0, 0.1, 0.02]}, lambda p: (p[:, 2] >= 0.05) & (p[:, 2] <= 0.1)),
+    ({"triangles": [[[0.01, -0.005, 0.02], [0.01, 0.005, 0.02], [0.01, 0, 0.09]]]}, None)])
+def test_a_size_at_a_place_fills_that_place_and_leaves_the_rest(tmp_path: Path, place, holds):
+    pts, faces, rad = _tube_field(0.01)
+    P.write_plan(tmp_path, P.make_plan(wall_points=pts, wall_faces=faces, radius=rad, port_diameters=[0.02], volume=6e-5,
+                                       wall_area=0.0126, walls=["wall"], layers=5, cell_limit=8_000_000), pts)
+
+    def rows():
+        return np.array([[float(v) for v in x.split()] for x in (tmp_path / P.SIZE_FILE).read_text().splitlines()[1:-1]])
+    was = rows()
+    near, new = P.size_at(tmp_path, [place], 2e-4 if holds is None else 1e-3)
+    size, got = 2e-4 if holds is None else 1e-3, rows()
+    assert len(got) == len(was) + new and int((tmp_path / P.SIZE_FILE).read_text().split()[0]) == len(got)
+    added = got[len(was):]
+    assert new > 20 and set(added[:, 3]) == {size}
+    if holds is not None:
+        inside = holds(was[:, :3])
+        assert near == inside.sum() > 0 and set(got[:len(was)][inside, 3]) == {size}
+        assert (got[:len(was)][~inside, 3] == was[~inside, 3]).all() and holds(added[:-1, :3] - 0).mean() > 0.95
+    else:                                                       # (on the face itself, a cell apart)
+        assert np.abs(added[:, 0] - 0.01).max() < 1e-9
+        d = np.linalg.norm(added[:, None, :3] - added[None, :, :3], axis=2) + 9 * np.eye(len(added))
+        assert d.min(axis=1).max() <= 2 * size
+    assert json.loads((tmp_path / P.SPEC_FILE).read_text())["min_edge"] <= size * P.MIN_EDGE_SHARE
 
 
 def test_closed_volume_of_a_cube():
@@ -218,30 +262,85 @@ def test_near_coincident_corners_are_welded_and_collapsed_triangles_dropped():
     assert np.array_equal(tris[1][2], tris[0][2])                       # one point now
 
 
-@pytest.mark.parametrize("ended", ["said why", "said nothing"])
-def test_a_surface_that_is_not_closed_starts_no_other_rung(tmp_path: Path, monkeypatch, ended):
-    from tests.unit.engineer.test_surface_fix import _box
+def test_a_flat_triangle_is_taken_out_without_opening_the_surface():
+    import numpy as np
 
-    from meshpipeline.cad.stl_io import write_stl_solids
+    from meshpipeline.engines.netgen.netgen_mesh import welded
+    # a tetrahedron one of whose edges carries a corner on one side only, closed there by a triangle with no area
+    a, b, c, d, m = (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (0.5, 0, 0)
+    tris = np.array([(a, c, b), (a, m, d), (m, b, d), (a, d, c), (b, c, d), (a, b, m)], float)
+    labels = np.array([0, 0, 0, 0, 1, 0])
+    out, tag, rec = welded(tris, labels)
+    X, idx = np.unique(out.reshape(-1, 3), axis=0, return_inverse=True)
+    F = np.asarray(idx).reshape(-1, 3)
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    assert set(np.unique(e, axis=0, return_counts=True)[1].tolist()) == {2}, "still closed"
+    assert rec["flat"] == 1 and (tag == 1).sum() == 1
+    area = 0.5 * np.linalg.norm(np.cross(out[:, 1] - out[:, 0], out[:, 2] - out[:, 0]), axis=1)
+    assert area.min() > 0.1
+    vol = abs(np.einsum("ij,ij->", out[:, 0], np.cross(out[:, 1], out[:, 2])) / 6)
+    assert vol == pytest.approx(1 / 6)
+
+
+def test_a_conversion_openfoam_stops_on_is_told_in_its_words(tmp_path):
     from meshpipeline.engines.netgen import runner as R
+    log = tmp_path / "log.gmshToFoam"
+    log.write_text("Create time\n\n\n--> FOAM FATAL ERROR: (openfoam-2412 patch=260127)\n"
+                   'cannot find file "/case/system/controlDict"\n\n    From virtual Foam::autoPtr\nFOAM exiting\n')
+    assert R._foam_said(log) == ': cannot find file "/case/system/controlDict"'
+    log.write_text("Create time\nEnd\n")
+    assert R._foam_said(log) == ""
 
-    runs: list[str] = []
 
-    def run(argv, **kw):
-        runs.append(argv[-1])
-        if ended == "said why":
-            (tmp_path / f"netgen_rung{argv[-1]}.json").write_text(json.dumps({"ok": False, "why": "no volume"}))
-        return SimpleNamespace(returncode=2 if ended == "said why" else -11)
-    monkeypatch.setattr(R, "run_guarded", run)
-    monkeypatch.setattr(R, "available", lambda: True)
-    C = _box() * 1e-3
-    # a second sheet standing on the box: its foot's edges join three triangles
-    sheet = np.array([[C[0][0], C[0][1], C[0].mean(axis=0) + [0, 0, -1e-3]]])
-    for tris, rungs in ((C, 2), (np.concatenate([C, sheet]), 1)):
-        runs.clear()
-        (tmp_path / "netgen_spec.json").write_text(json.dumps({"rungs": [{"name": "a"}, {"name": "b"}]}))
-        write_stl_solids(tmp_path / "fluid_boundary.stl", {"wall": [tuple(map(tuple, t)) for t in tris]})
-        got = R._run_netgen_local(tmp_path, timeout=10_000)
-        assert len(runs) == rungs and got["rc"] != 0, got
-    assert "do not join exactly two" in got["log_tail"] and got["netgen"]["rungs"][0]["why"].startswith(
-        "no volume" if ended == "said why" else "it ended by itself")
+class _Table:
+    def __init__(self, nodes, width):
+        self.t = np.zeros(len(nodes), [("nodes", np.int32, (width,))])
+        for i, n in enumerate(nodes):
+            self.t["nodes"][i, :len(n)] = n
+
+    def NumPy(self):
+        return self.t
+
+
+def test_a_fluid_netgen_left_part_empty_is_no_mesh():
+
+    from meshpipeline.engines.netgen.netgen_mesh import left_open
+    pts = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (0, 1, 1), (0, 0, 2)]
+    prism, tet = [1, 2, 3, 4, 5, 6], [4, 5, 6, 7]
+    skin = [[1, 2, 3], [1, 2, 5, 4], [2, 3, 6, 5], [3, 1, 4, 6], [4, 5, 7], [5, 6, 7], [6, 4, 7]]
+
+    def mesh(cells):
+        return SimpleNamespace(Elements3D=lambda: _Table(cells, max(map(len, cells))), Elements2D=lambda: _Table(skin, 8),
+                               Coordinates=lambda: np.array(pts, float))
+    assert left_open(mesh([prism, tet])) == (0, [], [])
+    n, at, each = left_open(mesh([prism]))                                    # (the prism's top, and the three sides of the tip)
+    assert n == 4 == len(each) and 1.0 <= at[2] <= 2.0
+
+
+def test_a_run_that_lost_its_way_on_the_surface_is_stopped_there(tmp_path):
+    from meshpipeline.engines.netgen import runner
+    log = tmp_path / runner.LOG_FILE
+    log.write_text("SYSTEM ERROR: Get neighbourpoints failed!\n")                          # (an earlier run's)
+    look = runner._lost_on_the_surface(log)
+    assert look() is None
+    with log.open("a") as fh:
+        fh.write("Surface 12 / 40\n SYSTEM ERROR: Get neighbourpoints failed!\n")
+    assert "lost its way" in look()
+
+
+def test_edges_that_do_not_join_two_triangles_are_counted():
+    v = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float)
+    tet = np.array([[v[0], v[2], v[1]], [v[0], v[1], v[3]], [v[1], v[2], v[3]], [v[0], v[3], v[2]]])
+    assert NM.welded(tet, np.zeros(4, int))[2]["edges_not_of_two"] == 0
+    assert NM.welded(tet[:3], np.zeros(3, int))[2]["edges_not_of_two"] == 3
+
+
+def test_the_volume_of_every_element_type_is_measured():
+    cube = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float)
+    cube[4:, :2] += 0.3                                     # sheared: the same volume, no right angles to lean on
+    assert NM.cells_volume({8: np.array([[0, 1, 2, 3, 4, 5, 6, 7]])}, cube) == pytest.approx(1.0)
+    assert NM.cells_volume({6: np.array([[0, 1, 2, 4, 5, 6]])}, cube) == pytest.approx(0.5)
+    assert NM.cells_volume({5: np.array([[0, 1, 2, 3, 6]])}, cube) == pytest.approx(1 / 3)
+    assert NM.cells_volume({4: np.array([[0, 1, 2, 5]])}, cube) == pytest.approx(1 / 6)
+    tet = cube[[[0, 2, 1], [0, 1, 5], [1, 2, 5], [0, 5, 2]]]
+    assert NM.enclosed_volume(tet) == pytest.approx(1 / 6)

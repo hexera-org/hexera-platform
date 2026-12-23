@@ -2,15 +2,11 @@
 # Boundaries: plain zones, a hand-made tetrahedral mesh, a fake model router and one plate planned for real (gmsh + OCP, skipped without them). Nothing is meshed here.
 from __future__ import annotations
 
-import asyncio
 import json
 
 import numpy as np
 import pytest
-from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer
 
-from meshpipeline.contracts import model_inference as llm
-from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest
 from meshpipeline.engines import fea_driver as FD
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import fea_requirements as FR
@@ -225,55 +221,6 @@ class _Publish:
 
 class _Run:
     deadline_s = None
-
-
-def _read(ws, monkeypatch, state, router):
-    ws.mkdir(exist_ok=True)
-    cited: list = []
-    monkeypatch.setattr(llm, "_router", router)
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    publish = _Publish()
-    sec = asyncio.run(FD.read_requirements(ws, state, job_id="j1", run=_Run(), publish=publish))
-    return sec, cited, publish.said
-
-
-def test_no_notes_asks_nothing_cites_nothing_says_nothing_and_writes_nothing(tmp_path, monkeypatch):
-    router = _Router(exc=AssertionError("the model must not be asked"))
-    for state in ({}, {"purpose": "structural", "fea_mesh_as": "shell"}, {"user_notes": []}):
-        sec, cited, said = _read(tmp_path / "ws", monkeypatch, state, router)
-        assert sec["status"] == "none" and cited == [] and said == []
-    assert router.calls == 0 and list((tmp_path / "ws").iterdir()) == []
-
-
-def test_the_notes_are_read_once_told_before_meshing_and_kept_for_the_mesh_runs(tmp_path, monkeypatch):
-    answer = ModelRoundResult(tool_calls=(ToolCallRequest(id="call_abcdef123", name=MR.TOOL,
-                                                           arguments=json.dumps(criteria_answer())),))
-    router = _Router(answer)
-    state = {"user_notes": [{"text": CRITERIA, "source": "console"}], "user_id": "u1"}
-    sec, cited, said = _read(tmp_path, monkeypatch, state, router)
-    assert router.calls == 1 and sec["status"] == "used"
-    # told before any mesh is made: one short line each, in the user's order
-    assert [line for _k, line, _o in said][:3] == [
-        "From your notes: global element size 10 mm.",
-        "From your notes: shortest element edge over 5 mm (0.5 x the global size).",
-        "From your notes: longest element edge under 15 mm (1.5 x the global size)."]
-    assert len(said) == 10 and all(k == "say" for k, _l, _o in said)
-    assert cited[0]["rule"] == "NOTE-7" and cited[0]["stage"] == "fea_ai"
-    # the shell and mixed runs (their own processes) read it from the workspace
-    from meshpipeline.engines import shell_run
-
-    assert shell_run.requirements_in(tmp_path)["sizes"]["global_mm"] == 10.0
-
-
-def test_a_model_that_is_down_never_fails_the_run_and_is_said(tmp_path, monkeypatch):
-    from meshpipeline.contracts import decision_cache
-
-    monkeypatch.setattr(decision_cache, "recorded_answer", lambda *a, **k: None)
-    state = {"user_notes": [{"text": CRITERIA, "source": "console"}]}
-    sec, cited, said = _read(tmp_path, monkeypatch, state, _Router(exc=TimeoutError()))
-    assert sec["status"] == "failed" and MR.requirements_of(sec) is None
-    assert not (tmp_path / MR.FILE).exists()                      # nothing for the mesh runs to apply
-    assert cited[0]["rule"] == "NOTE-9" and len(said) == 1 and "were not applied this run" in said[0][1]
 
 
 class _ToolRouter(_Router):

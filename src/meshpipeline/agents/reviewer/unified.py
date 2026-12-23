@@ -377,7 +377,6 @@ async def run_unified_review(
     publish: ExecutionEventPublisher | None = None,
     obligations: tuple | None = None,
     total_timeout_s: float | None = None,
-    pipeline_deadline_epoch: float | None = None,
     attempt: int = 0,
     user_dispute=None,
     dispute_phase: str = "",
@@ -423,11 +422,8 @@ async def run_unified_review(
     ]
 
     # ONE monotonic aggregate deadline for this whole review invocation, settled here and
-    # then ENFORCED by the canonical loop.: capped at the top-level pipeline's remaining time.
+    # then ENFORCED by the canonical loop.
     budget = float(total_timeout_s) if total_timeout_s is not None else _default_total_timeout()
-    if pipeline_deadline_epoch:
-        from meshpipeline.application.pipeline_budget import cap_child_budget
-        budget = cap_child_budget(budget, pipeline_deadline_epoch)
 
     policy = ReviewLoopPolicy(
         plan=plan, ledger=ledger, runtime=runtime, obligations=obligations, inventory=inventory,

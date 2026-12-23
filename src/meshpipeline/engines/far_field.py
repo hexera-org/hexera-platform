@@ -111,12 +111,12 @@ def chosen_ruler(bbox_min, bbox_max, flow_axis: str | None, ff: Mapping | None) 
 
 
 def margins_from(strategy_margin: Mapping | None, requested_extents: Mapping | None,
-                 request_txt: str | None = None, *, flat: bool = False) -> dict:
+                 request_txt: str | None = None, *, flat: bool = False, own: Mapping | None = None) -> dict:
     """{up, down, side, vert} in rulers: what the strategy states, else the approved request's
     typed extents, else the margins its text states, else the defaults - key by key, so a request
     naming only two directions keeps the defaults for the others. `flat`: a body flat across the flow, measured
-    in its diameter, whose defaults are FLAT_MARGINS (PLAN-cfd-new2)."""
-    out = dict(FLAT_MARGINS if flat else DEFAULT_MARGINS)
+    in its diameter, whose defaults are FLAT_MARGINS (PLAN-cfd-new2). `own`: this body's own defaults (own_margins)."""
+    out = dict(own or (FLAT_MARGINS if flat else DEFAULT_MARGINS))
     for k, v in extents_in_text(request_txt).items():
         key = _REQUEST_KEYS.get(str(k))
         if key and v is not None:
@@ -201,6 +201,19 @@ def far_field_box(bbox_min, bbox_max, margins: Mapping, *, flow_axis: str | None
     return dmin, dmax
 
 
+def box_reach(bbox_min, bbox_max, dmin, dmax, *, flow_axis: str | None, up_axis=None, ground: bool = False) -> dict[str, float]:
+    """How far a box lies from the body it is round, in metres: {upstream, downstream, sides (the nearer), top, bottom}. With a
+    `ground` the body stands on the box's floor, so there is no bottom."""
+    from meshpipeline.engines.ground_plane import floor_of
+    i, sign = flow_axis_of(flow_axis)
+    side, vert = side_and_vertical(i, up_axis)
+    lo = [float(a) - float(b) for a, b in zip(bbox_min, dmin, strict=True)]
+    hi = [float(b) - float(a) for a, b in zip(bbox_max, dmax, strict=True)]
+    under, over = (lo[vert], hi[vert]) if floor_of(up_axis)[1] == "min" else (hi[vert], lo[vert])
+    return {"upstream": lo[i] if sign > 0 else hi[i], "downstream": hi[i] if sign > 0 else lo[i], "sides": min(lo[side], hi[side]),
+            "top": over, **({} if ground else {"bottom": under})}
+
+
 #: PLAN-cfd-6: the most of the far field's cross-section a body may block (frontal area over the box's section across the
 #: flow): COST Action 732's best-practice guideline (Franke et al. 2007) and the usual wind-tunnel correction limit
 BLOCKAGE_MAX = 0.03
@@ -223,13 +236,12 @@ def projected_areas(triangles) -> list[float]:
 
 
 def grow_for_blockage(dmin: list, dmax: list, axis: int, frontal_m2: float | None, *,
-                      fixed: frozenset | set | tuple = (), most: float = BLOCKAGE_MAX,
-                      ruler_m: float | None = None) -> dict | None:
+                      fixed: frozenset | set | tuple = (), most: float = BLOCKAGE_MAX) -> dict | None:
     """PLAN-cfd-6, THE CROSS-SECTION SIZED FOR BLOCKAGE: the box's two cross-flow axes moved out, every free face by
     the same distance, until the body's frontal area is at most `most` of the section across the flow - the planned
     margins stay as the minimum. A face in `fixed` ((axis, "min" | "max"): the floor under a grounded body, a
     symmetry plane) never moves. Changes `dmin`/`dmax` in place; returns the record ({frontal_m2, section_before_m2,
-    blockage_before, blockage, grown_m, grown_rulers}) when it grew, else None (already within it, or nothing to
+    blockage_before, blockage, grown_m}) when it grew, else None (already within it, or nothing to
     grow)."""
     if not frontal_m2 or frontal_m2 <= 0.0:
         return None
@@ -259,11 +271,54 @@ def grow_for_blockage(dmin: list, dmax: list, axis: int, frontal_m2: float | Non
             dmin[j] = float(dmin[j]) - d
         if (j, "max") not in set(fixed):
             dmax[j] = float(dmax[j]) + d
-    r = float(ruler_m) if ruler_m else None
-    return {"rule": BLOCKAGE_RULE, "frontal_m2": float(frontal_m2), "section_before_m2": before, "blockage_before": float(frontal_m2) / before,
-            "blockage": float(frontal_m2) / section(d), "grown_m": d,
-            **({"grown_rulers": d / r} if r else {})}
+    return {"rule": BLOCKAGE_RULE, "frontal_m2": float(frontal_m2), "section_before_m2": before,
+            "blockage_before": float(frontal_m2) / before, "blockage": float(frontal_m2) / section(d), "grown_m": d}
 
 
-__all__ = ["BLOCKAGE_MAX", "DEFAULT_MARGINS", "extents_in_text", "far_field_box", "flow_axis_of",
+def own_margins(bbox_min, bbox_max, flow_axis: str | None, reference_length_m: float | None, *, flat: bool = False,
+                up_axis=None, floor: bool = False) -> dict:
+    """THE MARGINS OF A FAR FIELD NOBODY SET, for this body, in rulers: the defaults, with the room to the sides and
+    above widened alike until the body blocks at most BLOCKAGE_MAX of the flow (grow_for_blockage) - its whole bounding
+    box taken as what it blocks, which every place that lays or shows a far field knows, so the card says the box the
+    meshers build. `floor`: the body stands on the box's floor. A side somebody set is never widened (margins_from
+    writes it over these): theirs stands, and blocked_share says what it means."""
+    out = dict(FLAT_MARGINS if flat else DEFAULT_MARGINS)
+    ax, _ = flow_axis_of(flow_axis)
+    side, vert = side_and_vertical(ax, up_axis)
+    dmin, dmax = far_field_box(bbox_min, bbox_max, out, flow_axis=flow_axis, reference_length_m=reference_length_m,
+                               up_axis=up_axis)
+    if floor:
+        dmin[vert] = float(bbox_min[vert])
+    front = (float(bbox_max[side]) - float(bbox_min[side])) * (float(bbox_max[vert]) - float(bbox_min[vert]))
+    ruler = ruler_of(bbox_min, bbox_max, flow_axis, reference_length_m)
+    got = grow_for_blockage(dmin, dmax, ax, front, fixed={(vert, "min")} if floor else ())
+    if got:
+        for k in ("side", "vert"):
+            out[k] = _up(out[k] + got["grown_m"] / ruler)
+    return out
+
+
+def _up(v: float) -> float:
+    """`v` rounded up to three figures, as it is shown and built."""
+    import math
+    step = 10.0 ** (math.floor(math.log10(v)) - 2)
+    return float(f"{math.ceil(v / step - 1e-9) * step:.3g}")
+
+
+def blocked_share(frontal_m2: float, dmin, dmax, axis: int) -> float:
+    """The share of the section the flow passes through that a body of this frontal area fills (at most 1)."""
+    a, b = (float(dmax[j]) - float(dmin[j]) for j in range(3) if j != int(axis))
+    return min(1.0, float(frontal_m2) / (a * b)) if a > 0 and b > 0 else 1.0
+
+
+def blocked_words(share: float) -> str:
+    """A share of the flow blocked past the usual limit, said; "" within it."""
+    if share <= BLOCKAGE_MAX:
+        return ""
+    pct = share * 100.0
+    return f"{pct:.0f}%" if pct >= 10 else f"{pct:.1f}%"
+
+
+__all__ = ["BLOCKAGE_MAX", "DEFAULT_MARGINS", "blocked_share", "blocked_words", "extents_in_text",
+           "own_margins", "far_field_box", "flow_axis_of",
            "grow_for_blockage", "margins_from", "projected_areas", "ruler_of"]

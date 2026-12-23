@@ -119,7 +119,7 @@ def test_the_wrap_sentences_never_ask_for_a_typed_run():
     from meshpipeline.cad.alpha_wrap import words as W
     said = [W.refused_words("it has open edges"),
             W.delivered_words({"distances": {}, "reason": "open_edges"}),
-            W.inside_delivered_words({"distances": {}, "small_gap_closed": {"width_mm": 2.0}, "sealed_gap_mm": 3.0})]
+            W.inside_delivered_words({"distances": {}, "sealed_gap_mm": 3.0})]
     said += [W.inside_refused_words(code, lid="inlet", inlet="inlet", others=["outlet"], seam=seam, names=["outlet"],
                                     apart=[])
              for code in ("leak", "no_way_through", "not_reached", "touching_spaces") for seam in (True, False)]

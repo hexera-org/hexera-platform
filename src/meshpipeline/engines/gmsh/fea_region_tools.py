@@ -295,6 +295,13 @@ class Cad:
         return both[int(np.argmin(d))]
 
 
+def _slides_on(cad, X: np.ndarray, T: np.ndarray, tag: np.ndarray) -> np.ndarray:
+    """What the nodes of each surface triangle may slide on: its CAD face; of a triangle file that is one face, the flat
+    piece of it the triangle lies in (file_triangles), for one face tells nobody where the part folds."""
+    ask = getattr(cad, "pieces", None)
+    return tag if ask is None else ask(X, T, tag)
+
+
 #: the CAD files a finished run is read with, in turn (the staged STEP, then the route's own OpenCASCADE copy)
 CAD_FILES = ("geometry.step", "geometry.brep")
 
@@ -555,7 +562,9 @@ class _Patch:
         self.P = [np.asarray(p, float) for p in X]
         self.lock = [bool(v) for v in locked]
         self.T = [list(map(int, t)) for t in tris]
-        self.tag = [int(t) for t in tags]
+        slides = _slides_on(cad, np.asarray(X, float), np.asarray(tris, np.int64).reshape(-1, 3), np.asarray(tags))
+        self._face_of = dict(zip(slides.tolist(), np.asarray(tags).tolist(), strict=True))
+        self.tag = [int(t) for t in slides]
         self.alive = [True] * len(self.T)
         self.cad = cad
         self.size = size
@@ -963,7 +972,7 @@ class _Patch:
     def result(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         keep = [i for i, a in enumerate(self.alive) if a]
         return (np.array(self.P), np.array([self.T[i] for i in keep], np.int64).reshape(-1, 3),
-                np.array([self.tag[i] for i in keep], np.int64))
+                np.array([self._face_of[self.tag[i]] for i in keep], np.int64))
 
 
 def _normals(Q: np.ndarray) -> np.ndarray:
@@ -1699,7 +1708,6 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     cavity filled. (the new mesh, facts) or the plain reason it could not be. `typed`: the size is the user's own,
     met as typed (no step under it unless the surface would stay short of it). A size that would make more elements
     than one local change may (region_cap) is refused before the mesher starts, with the size that fits."""
-    from meshpipeline.engines.gmsh.abaqus_deck import SolidMesh
     if target_m:
         asks, room, fits = region_fits(mesh, rows if core_rows is None else core_rows, target_m)
         if asks > room:
@@ -1841,6 +1849,17 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
         miss = len(np.setdiff1d(ck, uq[nc == 1]))
         return (f"the new elements do not meet the kept ones face to face ({miss} of {len(ck)} boundary triangles "
                 f"not on one new element; {int((nc > 2).sum())} faces on three or more)")
+    return put_in(mesh, cad, ix, X_all, sel, newC, PT_rows, Ptag, patch_rows, turned)
+
+
+def put_in(mesh, cad, ix: _Ix, X_all: np.ndarray, sel: np.ndarray, newC: np.ndarray, PT_rows: np.ndarray, Ptag: np.ndarray,
+           patch_rows: np.ndarray, turned: np.ndarray, vols: np.ndarray | None = None) -> tuple[object, dict]:
+    """(the mesh with the elements `sel` taken out and the tetrahedra `newC` in, what _checks reads). Rows: the mesh's own
+    nodes, then the new ones (`X_all`). `patch_rows`: the surface triangles that go, `PT_rows` those that come, each on CAD
+    face `Ptag`; `turned`: the CAD faces whose triangles look the other way. `vols`: the body each new one is of (left out:
+    the one most of the old were of)."""
+    from meshpipeline.engines.gmsh.abaqus_deck import SolidMesh
+    n, kept = len(ix.X), ~sel
     # midside nodes
     newM = None
     order = 2 if ix.M is not None else 1
@@ -1848,7 +1867,7 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     if ix.M is not None:
         km = {}
         by_it = np.zeros(n, bool)
-        by_it[bn[bn < n]] = True
+        by_it[newC[newC < n]] = True
         near = kept & (by_it[ix.C].sum(axis=1) >= 2)
         kC, kM = ix.C[near], ix.M[near]
         for j, (a, b) in enumerate(EDGES):
@@ -1937,7 +1956,8 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     old_el = np.asarray(mesh.elements, np.int64)[kept]
     new_el = nid[np.concatenate([newC, newM], axis=1)] if newM is not None else nid[newC]
     vt = np.asarray(mesh.element_volume, np.int64)
-    vol_tag = int(np.bincount(vt[sel]).argmax()) if sel.any() else int(vt[0])
+    if vols is None:
+        vols = np.full(len(new_el), int(np.bincount(vt[sel]).argmax()) if sel.any() else int(vt[0]), np.int64)
     et = np.asarray(mesh.element_tags, np.int64)
     new_tags = (int(et.max()) + 1 + np.arange(len(new_el))) if len(et) else np.zeros(0, np.int64)
     # the surface: kept triangles as they were, the patch's new ones on their faces
@@ -1951,7 +1971,7 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
             parts.append(nid[its[:, [0, 2, 1]] if t < len(turned) and turned[t] else its])
         faces_new[int(t)] = np.concatenate(parts).reshape(-1, 3)
     new = SolidMesh(node_ids=nid[keep_rows], xyz=X_all[keep_rows], elements=np.concatenate([old_el, new_el]),
-                    element_volume=np.concatenate([vt[kept], np.full(len(new_el), vol_tag, np.int64)]),
+                    element_volume=np.concatenate([vt[kept], np.asarray(vols, np.int64)]),
                     faces=faces_new, element_tags=np.concatenate([et[kept], new_tags]) if len(et) else et,
                     by_tag=getattr(mesh, "by_tag", True))
     facts = {"sel": sel, "kept": kept, "newC": newC, "newM": newM, "X": X_all, "order": order, "nid": nid,
@@ -2947,15 +2967,18 @@ def _relocate(mesh, cad, rows: np.ndarray, *, what: str, asked_words: str, sizes
         out_nodes[ix.M[~sel].ravel()] = True
     # the surface nodes inside one CAD face may slide on it; on two or more faces (a CAD edge) they stay
     face_of = np.full(len(ix.X), -1, np.int64)
-    n_faces = np.zeros(len(ix.X), np.int64)
-    for t in np.unique(ix.tag).tolist():
-        on_t = np.unique(ix.T[ix.tag == t].ravel())
-        n_faces[on_t] += 1
-        face_of[on_t] = int(t)
+    tag, here = ix.tag.copy(), np.zeros(len(ix.X), bool)
+    here[ix.C[rows].ravel()] = True
+    here = here[ix.T].any(axis=1)
+    tag[here] = _slides_on(cad, ix.X, ix.T[here], ix.tag[here])
+    on = np.unique(np.column_stack([ix.T.ravel(), np.repeat(tag, 3)]), axis=0)
+    n_faces = np.bincount(on[:, 0], minlength=len(ix.X))
+    face_of[on[:, 0]] = on[:, 1]
     if cad is None:
         out_nodes[n_faces > 0] = True
     else:
-        out_nodes[(n_faces > 1) | ((n_faces == 1) & ~np.isin(face_of, sorted(cad.faces)))] = True
+        known = np.union1d(sorted(cad.faces), tag[tag != ix.tag])
+        out_nodes[(n_faces > 1) | ((n_faces == 1) & ~np.isin(face_of, known))] = True
     movable = np.unique(ix.C[rows].ravel())
     movable = movable[~out_nodes[movable]]
     if not len(movable) or len(movable) > SHIFT_MAX_NODES:
@@ -3667,16 +3690,17 @@ def apply_tool(mesh, cad, name: str, args: dict) -> ToolResult:
 
 
 # ------------------------------------------------------------------------------------------------ writing
-def write_msh(mesh, cad: Cad | None, path: str | Path, *, keep_model: bool = False) -> None:
+def write_msh(mesh, cad: Cad | None, path: str | Path | None, *, keep_model: bool = False) -> None:
     """The mesh as a gmsh .msh in a model on the CAD's entities (one volume per element volume, the boundary
-    triangles on their CAD faces; 6-node triangles for a 10-node mesh), as the route's viewer reads it."""
+    triangles on their CAD faces; 6-node triangles for a 10-node mesh), as the route's viewer reads it. `path` None: the
+    model alone (with keep_model), for the caller to add its groups and write."""
     import gmsh
 
     from meshpipeline.engines.gmsh.abaqus_deck import GMSH_TET10_TO_SOLVER, non_tet
     if non_tet(mesh):
         _write_msh_mixed(mesh, path, keep_model=keep_model)
         return
-    _ensure_gmsh()
+    mine = _ensure_gmsh() and not keep_model
     ix = _Ix(mesh)
     gmsh.model.add(f"fea_region_out_{id(mesh)}")
     vols = sorted({int(v) for v in np.asarray(mesh.element_volume).tolist()})
@@ -3707,8 +3731,12 @@ def write_msh(mesh, cad: Cad | None, path: str | Path, *, keep_model: bool = Fal
         tri = ix.row[np.asarray(mesh.faces[t], np.int64)[:, :3]]
         if ix.M is not None:
             n = len(ix.X)
-            ms = [[mid[int(_key2(a, b, n))] for a, b in ((r[0], r[1]), (r[1], r[2]), (r[2], r[0]))]
+            ms = [[mid.get(int(_key2(a, b, n)), -1) for a, b in ((r[0], r[1]), (r[1], r[2]), (r[2], r[0]))]
                   for r in tri.tolist()]
+            if bare := [k for k, m in enumerate(ms) if -1 in m]:
+                x, y, z = np.asarray(mesh.xyz, float)[tri[bare[0]]].mean(axis=0).tolist()
+                raise ValueError(f"{len(bare)} surface triangles of F{t} stand on no element, the first at "
+                                 f"({x:.6g}, {y:.6g}, {z:.6g}) in the mesh file's own unit")
             conn = np.concatenate([tri, np.asarray(ms, np.int64).reshape(-1, 3)], axis=1)
             etype = 9
         else:
@@ -3718,9 +3746,12 @@ def write_msh(mesh, cad: Cad | None, path: str | Path, *, keep_model: bool = Fal
         nxt += len(conn)
     gmsh.model.addPhysicalGroup(3, vols, name="solid")
     gmsh.model.addPhysicalGroup(2, [int(t) for t in tags], name="free")
-    gmsh.write(str(path))
+    if path is not None:
+        gmsh.write(str(path))
     if not keep_model:
         gmsh.model.remove()
+    if mine:
+        gmsh.finalize()
 
 
 def _bounding_faces(mesh, vols: list[int], tags: list[int]) -> dict[int, list[int]]:
@@ -3742,7 +3773,7 @@ def _bounding_faces(mesh, vols: list[int], tags: list[int]) -> dict[int, list[in
     return out
 
 
-def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> None:
+def _write_msh_mixed(mesh, path: str | Path | None, *, keep_model: bool = False) -> None:
     """write_msh for a mesh holding hexahedra, prisms or pyramids (abaqus_deck.SolidMesh.element_nodes): every kind
     as gmsh's own element type in gmsh's node order, and the boundary triangles and quadrilaterals on their CAD faces
     (6-node triangles and 8-node quadrilaterals, on the elements' own midside nodes, for a quadratic mesh)."""
@@ -3810,7 +3841,8 @@ def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> Non
             nxt += len(conn)
     gmsh.model.addPhysicalGroup(3, vols, name="solid")
     gmsh.model.addPhysicalGroup(2, [int(t) for t in tags], name="free")
-    gmsh.write(str(path))
+    if path is not None:
+        gmsh.write(str(path))
     if not keep_model:
         gmsh.model.remove()
 

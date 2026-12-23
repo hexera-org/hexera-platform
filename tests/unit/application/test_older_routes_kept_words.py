@@ -40,7 +40,7 @@ def _lines() -> dict[str, str]:
                                  untied=[{"mark": 2}]),
     }
     out = {f"change_request.plain_reply ({k})": CR.plain_reply(f) for k, f in facts.items()}
-    out |= {"geometry_hold.HOLD_REPLY": gh.HOLD_REPLY, "purpose_map.FEA_HOLD": pm.FEA_HOLD,
+    out |= {"geometry_hold.HOLD_REPLY": gh.HOLD_REPLY,
             "purpose_map.COMING_SOON": pm.COMING_SOON, "purpose_map.HEAT_IN_SOLID_NOTE": pm.HEAT_IN_SOLID_NOTE,
             "purpose_map.ELECTRONICS_NOTE": pm.ELECTRONICS_NOTE,
             "geometry_confirmation.SAID_INSIDE_STILL_MEASURING": GC.SAID_INSIDE_STILL_MEASURING,
@@ -68,12 +68,3 @@ def test_what_the_reply_model_is_told_of_each_change_kind_has_no_product_we():
     for kind in (CR.KIND_CHANGE, CR.KIND_ASK, CR.KIND_CANNOT, CR.KIND_REVIEW):
         said = CR.ChangeFacts(kind=kind, words="finer", faces=face, marks=1, spots=1).as_dict()["what_happens"]
         assert not re.search(r"\b(?:we|our|us)\b", said, re.I), (kind, said)
-
-
-def test_the_hold_line_is_the_same_on_every_route_that_has_a_part_panel():
-    assert gh.HOLD_REPLY == f"{gh.DRAWING_MARK} {pm.FEA_HOLD}" and gh.WAIT_REPLY == gh.FEA_WAIT_REPLY == gh.HOLD_REPLY
-
-
-def test_the_worked_out_tip_still_carries_the_size_measured_there():
-    row = {"measured": [{"unit": "mm", "before": 0.2, "after": 0.17}]}
-    assert "0.34 mm" in MRS.try_words("coarser", row) and "0.085 mm" in MRS.try_words("finer", row)

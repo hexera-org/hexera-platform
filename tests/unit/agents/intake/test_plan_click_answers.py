@@ -147,7 +147,6 @@ def _routed(messages):
 
 
 def _session(monkeypatch, messages, notes, gate=None):
-    KP.settle_a_shell(monkeypatch)
     row = KP.session(sid=uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb"), messages=messages,
                      user_notes=notes, intake_gate=gate or {"approval": {"status": "awaiting", "expires_at": 4e9}})
     row.messages = messages          # the conversation the repository appends to, as the session row's own

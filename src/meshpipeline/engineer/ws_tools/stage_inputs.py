@@ -690,8 +690,34 @@ def set_stage_inputs(session, args: dict[str, Any]) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------------------ the stage, each turn
-def stage_text(p: dict[str, Any]) -> str:
-    """The flow stage as it stands, in one line for Opus: what the panel shows, with the numbers its tools take."""
+def _answered(given: Any, answers: Any) -> str:
+    """The answer a measured question has: the one that was given, or the default it is built with while nobody gave one."""
+    if given is None:
+        return f"not answered by anyone yet; built as the default: {answers[0]}"
+    return f"answered: {answers[min(int(given), len(answers) - 1)]}"
+
+
+def _direction(p: dict[str, Any], controls: Any) -> list[str]:
+    """The flow's direction and the reference length along it, as the card shows them and the run takes them
+    (application/card_part), and what the direction was read from: a reason Opus is not told is one it makes up."""
+    from meshpipeline.application import card_part as CARD
+    from meshpipeline.application.external_setup import BY_WORDS
+    own = next((str(c["direction"]) for c in reversed(list(controls)) if c.get("op") == "flow" and c.get("direction")), "")
+    axis, why = own or CARD.flow_direction(p), str(p.get("flow_axis_from") or "")
+    if own:
+        said = "as set_flow has it"
+    elif p.get("flow_axis_by") == BY_WORDS:
+        said = why
+    else:
+        said = "nobody gave a direction, so this one is assumed" + (f", and read from this: {why}" if why else "") + \
+               ". When you read another from the part, set it (set_flow) and the card changes with it"
+    ref = CARD.reference_mm(p, axis)
+    return [f"the flow runs along {axis} ({said})", *([f"reference length {ref:.6g} mm, along {axis}"] if ref else [])]
+
+
+def stage_text(p: dict[str, Any], controls: Any = ()) -> str:
+    """The flow stage as it stands, in one line for Opus: what the panel shows, with the numbers its tools take
+    (`controls`: the plan's commands, whose direction stands over the measured one)."""
     parts = [f"flow {'through the part' if p.get('flow') == 'internal' else 'around the part'}",
              f"file {p.get('input_kind') or 'not said'}"]
     if p.get("flow") == "internal":
@@ -710,6 +736,9 @@ def stage_text(p: dict[str, Any]) -> str:
         due = openings_due(p)
         if due:
             parts.append(f"STILL NEEDED before Proceed: {due} (set_stage_openings)")
+        elif closed := [f"#{o['id']}" for o in p.get("openings") or [] if isinstance(o, dict) and o.get("role") == CLOSED]:
+            parts.append(f"the run closes {', '.join(closed)} for the mesh, never in the file (set_stage_openings makes one "
+                         "an inlet or an outlet)")
         holes = [h for h in p.get("holes") or [] if isinstance(h, dict)]
         if holes:
             said = "; ".join(f"hole {k}: {h.get('diameter_mm')} mm across at {h.get('centroid_mm')} mm"
@@ -721,18 +750,17 @@ def stage_text(p: dict[str, Any]) -> str:
             parts.append(f"{lk.get('found')} leaks in the surface, " + (
                 "left open" if lk.get("off") else f"closed up to {lk.get('close_up_to_mm')} mm"))
     else:
-        parts.append(f"reference length {p.get('reference_length_mm')} mm")
+        parts += _direction(p, controls)
     # (Opus's part is served no answers to draw - console R1 - so the answer is named from the check's own list)
     from meshpipeline.application.geometry_check import AIR_ANSWERS, PERFORATED_ANSWERS
     pf = p.get("perforated")
     if isinstance(pf, dict) and pf.get("question"):
         held = pf.get("answers") or PERFORATED_ANSWERS
-        parts.append(f"perforated: \"{pf['question']}\" answered: "
-                     f"{held[min(int(p.get('perforated_answer') or 0), len(held) - 1)]}")
+        parts.append(f"perforated: \"{pf['question']}\" {_answered(p.get('perforated_answer'), held)}")
     air = p.get("air_region")
     if isinstance(air, dict) and air.get("line"):
         answers = air.get("answers") or AIR_ANSWERS
-        parts.append(f"air region: {air['line']} answered: {answers[min(int(air.get('answer') or 0), len(answers) - 1)]}")
+        parts.append(f"air region: {air['line']} {_answered(air.get('answer'), answers)}")
     return "THE PART AS MEASURED, for the flow you set (set_stage_openings, set_stage_inputs and set_stage_flow change " \
            "it; the card shows it): " + "; ".join(parts)
 
@@ -746,7 +774,8 @@ async def stage_facts(session: Any) -> list[dict[str, Any]]:
         return []
     try:
         p, _ = await asyncio.to_thread(_stage, sid)
-        return [{"key": "part_check_stage", "text": stage_text(p)}] if p is not None else []
+        controls = [c for c in (getattr(session, "s", None) or {}).get("controls") or [] if isinstance(c, dict)]
+        return [{"key": "part_check_stage", "text": stage_text(p, controls)}] if p is not None else []
     except Exception:  # noqa: BLE001 - the turn goes on without it
         logger.warning("stage inputs: the stage was not said - session=%s", sid, exc_info=True)
         return []

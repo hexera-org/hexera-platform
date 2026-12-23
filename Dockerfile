@@ -550,6 +550,13 @@ RUN chmod +x entrypoint.sh worker_entrypoint.sh
 # NO PYTHONPATH: `meshpipeline` resolves from site-packages. A checkout path here would let the
 # image import a source tree that the wheel does not actually ship.
 ENV PYTHONUNBUFFERED=1
+# A CLOSED CONNECTION NEVER KILLS A PROCESS THAT HAS RUN GMSH: gmsh starts PETSc, and PETSc puts the signals back to
+# their deadly defaults, SIGPIPE too (Python ignores it, and turns such a write into an error the code can catch).
+ENV PETSC_OPTIONS=-no_signal_handler
+# A FORK NEVER WAITS ON NUMPY: numpy's OpenBLAS ends its own threads before every fork and waits for them. With another
+# thread inside a numpy product at that moment (the stage pictures are drawn in threads) it waits forever, holding
+# Python's one lock, and the whole process stands still. One thread: nothing to wait for.
+ENV OPENBLAS_NUM_THREADS=1
 
 # The git tree this image was built from. The integration runner compares it against the working
 # tree before it lets the image touch a database: an image built from an older tree runs older
@@ -657,6 +664,13 @@ RUN chmod +x entrypoint.sh worker_entrypoint.sh
 # NO PYTHONPATH: `meshpipeline` resolves from site-packages. A checkout path here would let the
 # image import a source tree that the wheel does not actually ship.
 ENV PYTHONUNBUFFERED=1
+# A CLOSED CONNECTION NEVER KILLS A PROCESS THAT HAS RUN GMSH: gmsh starts PETSc, and PETSc puts the signals back to
+# their deadly defaults, SIGPIPE too (Python ignores it, and turns such a write into an error the code can catch).
+ENV PETSC_OPTIONS=-no_signal_handler
+# A FORK NEVER WAITS ON NUMPY: numpy's OpenBLAS ends its own threads before every fork and waits for them. With another
+# thread inside a numpy product at that moment (the stage pictures are drawn in threads) it waits forever, holding
+# Python's one lock, and the whole process stands still. One thread: nothing to wait for.
+ENV OPENBLAS_NUM_THREADS=1
 # REPEATABLE MESHES (engines/determinism.py): one string-hash order in every mesh-side process.
 ENV PYTHONHASHSEED=0
 

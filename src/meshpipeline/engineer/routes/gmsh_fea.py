@@ -13,25 +13,34 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import cad_gap as GAP
+from meshpipeline.engineer import curve_spot as CURVE
+from meshpipeline.engineer import filled as FILLED
 from meshpipeline.engineer import gmsh_script as GS
+from meshpipeline.engineer import mesh_back as BACK
+from meshpipeline.engineer import parts_through as THROUGH
+from meshpipeline.engineer import split_spot as SPLIT
 from meshpipeline.engineer import spot as SPOT
-from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
+from meshpipeline.engineer.gmsh_prep import surfaces
+from meshpipeline.engineer.routes import stands as ST
+from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, ended, exit_words, run_child, write_json
 from meshpipeline.engines.gmsh.driver import SICN_FLOOR
 from meshpipeline.engines.gmsh.fea_tiny import TINY_SHARE
+from meshpipeline.engines.gmsh.flat_face import made_itself, own_way
+from meshpipeline.engines.mesher_log import AT_ONCE_SAID, split_race
+from meshpipeline.engines.region_size import field_for
 
 MODULE = "meshpipeline.engineer.routes.gmsh_fea"
 #: ONE BUILD TO A COUNT TARGET (Areen, 20 Dec: "aim for about 150k" took up to 3 whole 3D meshes, 14 min each on a dirty
 #: part): every size is scaled together by the factor whose SURFACE mesh lands the target (_aim: up to SURFACE_AIMS
-#: surface meshes, seconds each, inside the build); the volume is meshed once. It is built again (COUNT_BUILDS at most)
-#: only when the real count lands outside COUNT_BAND x the target, and the build's notes say so. Never said as a count.
+#: surface meshes, seconds each, inside the build); the volume is meshed once. When the real count lands outside COUNT_BAND x
+#: the target, the mesher corrects its own size ONCE (COUNT_BUILDS; ruling of 22 Dec), and both counts and the change are said.
+#: A build going on from a stop, or meshed by Opus's own script, never does it.
 SURFACE_AIMS = 4
 COUNT_BUILDS = 2
 COUNT_BAND = (0.67, 1.65)
 #: tetrahedra per surface triangle and per V (T / A)^1.5 (dev box lab fit, 21 Dec: 61 builds of 11 parts)
 SURFACE_TETS, VOLUME_TETS = 1.37, 0.85
-#: gmsh's pass that untangles quadratic midside nodes curved onto the CAD (Mesh.HighOrderOptimize: 2 = elastic +
-#: optimisation), told to the engineer in defaults()
-HIGH_ORDER_OPTIMIZE = 2
 
 
 class GmshFea:
@@ -42,10 +51,44 @@ class GmshFea:
     #: the module that says and fixes the spots a build stops at (engineer/session.fix_spot)
     fixer: Any = SPOT
 
+    def fixer_of(self, stop: dict[str, Any]) -> Any:
+        """The code of the step that stopped: a flat section's, a thin sheet's, the split's, the curving's, or the solid parts'."""
+        from meshpipeline.engineer import plane_spot, sheet_spot
+        return next((m for m in (plane_spot, sheet_spot, SPLIT, CURVE) if stop.get("stage") == m.STAGE), self.fixer)
+
+    def in_place(self, run_dir: Path, bid: str) -> dict[str, Any] | None:
+        """What can be changed in the finished mesh of a build (engineer/finished_spot): the region tools and the script join
+        tetrahedra; a mesh with other elements is changed from the last kept step before it, the whole part's script among
+        its ways."""
+        from meshpipeline.contracts import fix_spot as FX
+        from meshpipeline.engineer import mesh_as as MA
+        controls, parts = _read_json(run_dir / "builds" / bid / "job.json").get("controls") or [], self._part_ids(run_dir)
+        if MA.plane(controls, parts):
+            from meshpipeline.engineer import plane_spot
+            raw = plane_spot.finished(run_dir / "builds" / bid)
+            return {"instead": (plane_spot, raw)} if raw else None
+        if MA.thin(controls, parts):
+            from meshpipeline.engineer.routes import sheet_fea
+            return sheet_fea.in_place(run_dir / "builds" / bid)
+        kinds = _read_json(run_dir / "builds" / bid / "mesh_facts.json").get("kinds") or {}
+        if other := {k: int(n) for k, n in kinds.items() if k != "tetrahedra" and n}:
+            return {"instead": (self.fixer, {"kind": FX.UNFORESEEN, "why": "in the finished mesh a spot is changed in place among "
+                    "tetrahedra only, and this one holds " + ", ".join(f"{n:,} {k}" for k, n in other.items())})}
+        return {"kind": "solid"}
+
     def unforeseen(self, run_dir: Path, build_id: str, why: str) -> None:
         """A build that failed and named no stop: it still reaches Opus as one (contracts/fix_spot)."""
         from meshpipeline.contracts import fix_spot as FX
-        FX.unforeseen(run_dir / "builds" / build_id, why)
+        from meshpipeline.engineer import mesh_as as MA
+        from meshpipeline.engineer import plane_spot, sheet_spot
+        controls, parts = _read_json(run_dir / "builds" / build_id / "job.json").get("controls") or [], self._part_ids(run_dir)
+        stage = plane_spot.STAGE if MA.plane(controls, parts) else sheet_spot.STAGE if MA.thin(controls, parts) else ""
+        FX.unforeseen(run_dir / "builds" / build_id, why, **({"stage": stage} if stage else {}),
+                      **({"drawn": True} if stage == sheet_spot.STAGE and not parts else {}),
+                      **({"solids": True} if stage == sheet_spot.STAGE and any(
+                          v["as"] in (MA.SOLID, MA.MIX) for v in MA.of(controls, parts).values()) else {}),
+                      **({"mesh_kept": True} if stage == plane_spot.STAGE and plane_spot.whole(run_dir / "builds" / build_id) else {}))
+
     #: how the part was read (engineer/part_input.PartInput.job: the reading, the check's box to compare with), told
     #: to the scene child; None = the file as it is
     part: dict[str, Any] | None = None
@@ -62,10 +105,6 @@ class GmshFea:
         self.threads = int(threads)
         #: how the CAD is read when Opus changed it after a failed build (gmsh_prep.READING); {}: the build's own way
         self.reading: dict[str, Any] = {}
-        #: a build that fails at a spot stops there for Opus to fix (engineer/spot): the engineer's session asks for it
-        self.spots = False
-        #: the surface watchdog's state per build (_watched)
-        self._quiet: dict[str, dict[str, Any]] = {}
 
     @property
     def cad(self) -> str:
@@ -86,12 +125,14 @@ class GmshFea:
         return [{"id": "floor", "says": f"every element's scaled Jacobian at least {SHAPE_FLOOR:g} (its corner shape, "
                                         "1 is ideal)",
                  "measure": {"what": "min_quality"}, "at_least": SHAPE_FLOOR},
-                {"id": "valid", "says": "no inverted elements", "measure": {"what": "inverted"}, "at_most": 0}]
+                {"id": "valid", "says": "no inverted elements", "measure": {"what": "inverted"}, "at_most": 0},
+                {"id": "shape", "says": "the mesh has the CAD's shape: nothing missing, and no place off it by more than "
+                                        "its elements' size explains",
+                 "measure": {"what": "shape_faults"}, "at_most": 0}]
 
     def defaults(self, scene) -> dict[str, Any]:
         """What gmsh does with anything left unset, told to the engineer before it decides."""
         from meshpipeline.engineer import gmsh_sizes as GS
-        from meshpipeline.engines.gmsh import fea_cusp as CUSP
         # (the sizer's own numbers, sized on this part: re-audit end_to_end R8; the volume mesher the build really
         # uses when none is set, R11 - it said "hxt" while the build ran Delaunay)
         return {"element_order": {"value": DEFAULT_ORDER, "words": "quadratic (10-node tetrahedra) unless set "
@@ -101,24 +142,19 @@ class GmshFea:
                 "shape_pass": "none unless set (set_optimise: netgen, relocate, untangle, gmsh, mmg); the build "
                               "says the worst linear shape before any pass",
                 # (numbers the build applies on its own, told: clean-out fea R1, 20 Dec)
-                "curved_elements": {"high_order_optimize": HIGH_ORDER_OPTIMIZE,
-                                    "words": "quadratic elements are curved onto the CAD and gmsh's elastic + "
-                                             f"optimisation pass (Mesh.HighOrderOptimize={HIGH_ORDER_OPTIMIZE}) "
-                                             "untangles their midside nodes; set_optimise straight_midsides keeps "
-                                             "them straight instead"},
+                "curved_elements": {"words": "the middle nodes of quadratic elements go onto the part's faces; the elements that "
+                                    "would fold there keep straight edges, and the build says how many, where and how far off the CAD "
+                                    f"when one is further off than {GAP.GAP_SHARE:g} of its size or than the user's tolerance (set_elements folded: stop ends the build there instead). set_optimise straight_midsides keeps every one straight"},
                 "count_target": {"builds": 1, "most_builds": COUNT_BUILDS,
                                  "words": "a count target scales every size together by the factor a quick surface "
                                           "mesh of the part, inside the build, says lands the count, so ONE volume "
-                                          "build lands near it; it is built a second time only when the real count "
-                                          "is far off, and the build's notes then say so"},
+                                          "build lands near it; when the real count is far off, the size is corrected "
+                                          "once and it is built a second time, and the count's row says both counts"},
+                "thin_sheet": {"words": "with set_mesh_as: every wall keeps the CAD's thickness, the sheet is quads with a "
+                                        "triangle where one fits better, first order, and its size follows the wall, "
+                                        "the curves and the holes unless a size is set"},
                 "rework_growth": {"words": "a rework regrades its area to the kept elements at the growth set with "
-                                           "set_growth (the same default rate otherwise)"},
-                # (the automatic cusp pass, told like the curved elements: re-audit 4 fea note, CUSP-1)
-                "cusps": {"cusp_deg": CUSP.CUSP_DEG,
-                          "words": "on a CAD part, a face that narrows to a point (two edges under "
-                                   f"{CUSP.CUSP_DEG:g} degrees) at a split line between two faces of one smooth "
-                                   "surface is meshed through that point on every build; the CAD is never changed, "
-                                   "and each build's notes list every cusp closed or left as drawn, and why"}}
+                                           "set_growth (the same default rate otherwise)"}}
 
     def scene(self, run_dir: Path) -> Path:
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(run_dir / "scene"),
@@ -129,251 +165,105 @@ class GmshFea:
                                    log=run_dir / "scene" / "scene.log", watch=run_dir / "scene")
         out = run_dir / "scene" / "scene.json"
         if code != 0 or not out.exists():
-            raise RuntimeError(f"the part could not be read: {tail}")
+            how = ("its reader showed no sign of life and was stopped" if code == STALLED else
+                   f"its reader ended ({exit_words(code)})" if code else "its reader wrote no part")
+            raise RuntimeError(f"the part could not be read: {how}. {tail}".rstrip(". "))
         return out
 
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
-        if self.no_solid:
-            return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
-                               error=f"no solid can be meshed from this part: {self.no_solid}")
-        self._quiet.pop(build_id, None)
+        from meshpipeline.engineer import mesh_as as MA
+        parts = self._part_ids(run_dir)
+        if MA.plane(controls, parts):
+            from meshpipeline.engineer.routes import plane_fea, sheet_fea
+            if Path(self.cad).suffix.lower() not in sheet_fea.CAD:
+                return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
+                                   error="a 2D model stands on a flat CAD face, and this file is triangles")
+            return plane_fea.build(self, run_dir, build_id, controls, stall_s=stall_s)
+        if MA.thin(controls, parts):
+            # THIN SHEET IS A SETTING OF THIS ROUTE (Areen, 22 Dec): the parts set so are meshed on the middle of their
+            # walls, with the solid ones in the same model (sheet_fea) - the same commands, facts and review
+            from meshpipeline.engineer.routes import sheet_fea
+            if Path(self.cad).suffix.lower() not in sheet_fea.CAD:
+                return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
+                                   error="a thin sheet is read from CAD faces, and this file is triangles")
+            return sheet_fea.build(self, run_dir, build_id, controls, stall_s=stall_s)
+        # (no solid is a stop like any other: engineer/spot.solid says where it is open)
         if GS.of(controls) is not None:
             # (the script is the way this part is meshed: nothing of ours is tried in its place)
-            return self._build_once(run_dir, build_id, controls, stall_s=max(stall_s, GS.WALL_S))
-        if self.spots:
-            return self._to_the_spot(run_dir, build_id, controls, stall_s)
-        r = self._watched(run_dir, build_id, controls, stall_s=stall_s)
-        r, used = self._plain_again(run_dir, build_id, controls, r, stall_s)
-        first = r
-        r = self._one_thread_again(run_dir, build_id, used, r, stall_s)
-        # (one thread is kept for what follows only when it got the surface through)
-        one = r is not first and not split_race(run_dir / "builds" / build_id / "build.log")
-        how: dict[str, Any] = {"one_thread": True} if one else {}
-        r = self._delaunay_again(run_dir, build_id, used, r, stall_s, how)
-        tried = r
-        r = self._each_part_again(run_dir, build_id, used, r, stall_s, how)
-        return r if r is tried else self._delaunay_again(run_dir, build_id, used, r, stall_s, {**how, "each_part": True})
+            return self._build_once(run_dir, build_id, controls, stall_s=stall_s)
+        return self._to_the_spot(run_dir, build_id, controls, stall_s)
 
     def _to_the_spot(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], stall_s: float) -> BuildResult:
-        """A BUILD OPUS DRIVES (22 Dec: "Opus governs the entire pipeline"): made once, and where it fails it stops and
-        says where (engineer/spot). No other mesher, size or order of parts is tried in Opus's place. The one thing
-        done again here is gmsh's own thread fault (_one_thread_again): the same faces at the same sizes, no choice."""
+        """The build made once; where it fails it stops and says where (engineer/spot). No other mesher, size or order of
+        parts is tried in Opus's place, and no second build starts by itself."""
         from meshpipeline.engineer import surface_watch as SW
-        out = run_dir / "builds" / build_id
-
-        def once(**how: Any) -> BuildResult:
-            watch = SW.SurfaceWatch(out / "build.log", threads=1 if how.get("one_thread") else self.threads)
-            self._quiet[build_id] = {"watch": watch}
-            r = self._build_once(run_dir, build_id, controls, stall_s=stall_s, **how)
-            # (a rework that could not run says why itself: its base stands, and no spot stopped)
-            if not r.ok and SPOT.read(out) is None and not any(c.get("op") == "rework" for c in controls):
-                stop = SPOT.from_log(out, str(r.error)[-600:], threads=watch.threads, quiet=[t for t, _a in watch.fired])
-                if (last := SPOT.base_of(run_dir, controls)) is not None and not (out / SPOT.SURFACE).exists():
-                    # (the mesher died in the fix itself: the good surface is the build's before, and goes on from there)
-                    stop = SPOT.Stopped(f"this fix did not work ({stop}); the surface is as it was in {last.name}",
-                                        stop.faces, stop.parts, stop.at, kind="fix")
-                SPOT.say(out, stop, _read_json(run_dir / "scene" / "scene.json"))
-                r.error = f"stopped at one spot: {stop}"
-                died.append((stop, watch.quiet_s))
+        out, scene = run_dir / "builds" / build_id, _read_json(run_dir / "scene" / "scene.json")
+        watch = SW.SurfaceWatch(out / "build.log", threads=1 if SPOT.one_by_one(controls) else self.threads)
+        r = self._build_once(run_dir, build_id, controls, stall_s=stall_s, watch=watch)
+        if not r.ok and SPOT.read(out) is None and CURVE.base_of(run_dir, controls) is not None:
+            # (it ended in a fix of the curving: the filled mesh stands in the build before, and nothing under it is looked at)
+            in_fix = CURVE.died(str(r.error))
+            SPOT.say(out, in_fix, scene)
+            r.error = f"stopped at one spot: {in_fix}"
+        if not r.ok and SPOT.read(out) is None and (in_step := FILLED.died(out, str(r.error), quiet=bool(watch.fired))):
+            # (the fill was made and kept, and the mesher died in the step after it: nothing before it is looked at)
+            SPOT.say(out, in_step, scene)
+            r.error = f"stopped at one spot: {in_step}"
             return r
-
-        def placed(r: BuildResult) -> BuildResult:
-            """A mesher that died or hung and left only suspects, or none: the place is looked for (engineer/find_spot)."""
-            if not died or r.ok or len(died[-1][0].faces) == 1:
-                return r
+        # (a rework that could not run says why itself: its base stands, and no spot stopped)
+        if r.ok or SPOT.read(out) is not None or any(c.get("op") == "rework" for c in controls):
+            return r
+        # a mesher that died or hung: what its log ends on (all of it read, the last lines too)
+        watch.poll()
+        why = watch.stopped()
+        stop = SPOT.from_log(out, f"{why}; {str(r.error)}" if why else str(r.error), threads=watch.threads,
+                             quiet=[] if why else [t for t, _a in watch.fired])
+        if (last := SPOT.base_of(run_dir, controls)) is not None and not (out / SPOT.SURFACE).exists():
+            # (the mesher died in the fix itself: the good surface is the build's before, and goes on from there)
+            stop = SPOT.Stopped(f"this fix did not work ({stop}); the surface is as it was in {last.name}",
+                                stop.faces, stop.parts, stop.at, kind="fix")
+        more = {} if (out / SPOT.SURFACE).exists() else {
+            "faces_meshed_at_once": watch.threads, **({"just_before": SPLIT_SAID} if split_race(out / "build.log") else {}),
+            **({"edges_kept": True} if (out / SPOT.EDGES).exists() else {})}
+        SPOT.say(out, stop, scene, **more)
+        if len(stop.faces) != 1:
+            # (it left only suspects, or none: the place is looked for)
             from meshpipeline.engineer import find_spot
-            stop = find_spot.complete(died[-1][0], out, cores=machine_cpus(), stall_s=min(stall_s, died[-1][1]))
-            SPOT.say(out, stop, _read_json(run_dir / "scene" / "scene.json"))
-            r.error = f"stopped at one spot: {stop}"
-            return r
-
-        died: list[tuple[Any, float]] = []
-        r = once()
-        if r.ok or not split_race(out / "build.log"):
-            return placed(r)
-        died.clear()
-        (out / "build.log").replace(out / "build_threads.log")
-        (out / SPOT.FILE).unlink(missing_ok=True)
-        return self._said_again(out, placed(once(one_thread=True)), r, "gmsh stopped while meshing faces side by side, so the "
-                                "build was made again one face at a time (same sizes)")
-
-    def _one_thread_again(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], r: BuildResult,
-                          stall_s: float) -> BuildResult:
-        """GMSH DIED WHILE ITS THREADS SPLIT A SHARED EDGE (mesh hunt, 21 Dec: a pipe bend stopped in the surface step
-        on two threads, on one thread never; an aircraft was built in 2 of 4 runs on two threads and in 3 of 3 on one):
-        where the outline of a face crosses itself, gmsh splits edges that another thread is meshing from. Local fix,
-        never fatal: the build made once more in a fresh child, the faces one at a time. Only a build that died in that
-        step. Said."""
-        out = run_dir / "builds" / build_id
-        log = out / "build.log"
-        if r.ok or r.facts_path or any(c.get("op") == "rework" for c in controls) or not split_race(log):
-            return r
-        log.replace(out / "build_threads.log")
-        again = self._watched(run_dir, build_id, controls, stall_s=stall_s, one_thread=True)
-        return self._said_again(out, again, r, "gmsh stopped while meshing faces side by side, so the build was made "
-                                "again one face at a time (same sizes)")
-
-    @staticmethod
-    def _said_again(out: Path, again: BuildResult, r: BuildResult, said: str) -> BuildResult:
-        """A build made again: what was done goes in its notes (and its own record) and both times count."""
-        again.notes = [*(again.notes or []), said]
-        res_path = out / "result.json"
-        if res_path.exists():
-            res = json.loads(res_path.read_text(encoding="utf-8"))
-            res.update({"notes": again.notes})
-            write_json(res_path, res)
-        again.seconds = round(float(again.seconds or 0.0) + float(r.seconds or 0.0), 1)
-        return again
-
-    def _delaunay_again(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], r: BuildResult,
-                        stall_s: float, how: dict[str, Any]) -> BuildResult:
-        """HXT FAILED ON A SOUND SURFACE (mesh hunt, 21 Dec: it cannot tell apart two pockets between the same faces, and
-        it died of its own memory fault on a perforated plate): local fix, never fatal - the volume is filled once more
-        in a fresh child by Delaunay, which takes both, with any cusp left as drawn. Not when the surface still crosses
-        itself: no volume mesher fills that. how: how the build that failed was made (its parts on their own, its
-        faces one at a time), kept. Said."""
-        out = run_dir / "builds" / build_id
-        log = out / "build.log"
-        if r.ok or r.facts_path or any(c.get("op") == "rework" for c in controls) or not hxt_fell(log):
-            return r
-        each_part = bool(how.get("each_part"))
-        log.replace(out / ("build_each_hxt.log" if each_part else "build_hxt.log"))
-        again = self._watched(run_dir, build_id, controls, stall_s=stall_s, volume_mesher="delaunay", **how)
-        if not again.ok:
-            again.seconds = round(float(again.seconds or 0.0) + float(r.seconds or 0.0), 1)
-            return again
-        if each_part:       # (why the parts are on their own was said by the build this one replaces)
-            again.notes = [*(again.notes or []), *(r.notes or [])[-1:]]
-        return self._said_again(out, again, r, "gmsh's HXT could not fill this part's volume, so gmsh's Delaunay "
-                                "filled it instead (same surface sizes)")
-
-    def _each_part_again(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], r: BuildResult,
-                         stall_s: float, how: dict[str, Any]) -> BuildResult:
-        """PARTS THAT CANNOT BE MESHED TOGETHER (ASM9, 21 Dec: a bolt's under-head fillet grazes its washer's bore along
-        a line; the two surface meshes cross there and the volume mesh of the assembly failed): local fix, never fatal -
-        an assembly's failed build is made again once, in a fresh child (a failed volume mesh leaves gmsh meshing
-        nothing more), with every part volume-meshed on its own (engineer/gmsh_prep.mark_each); faces the parts share
-        stay shared, and the joints tie them where they only touch. Said."""
-        if r.ok or r.facts_path or any(c.get("op") == "rework" for c in controls) or self._parts(run_dir) < 2:
-            return r
-        out = run_dir / "builds" / build_id
-        if mend_failed(out / "build.log"):
-            how = {**how, "mend": False}        # (the surface is the same one: what no finer size mended is not tried again)
-        if (out / "build.log").exists():
-            (out / "build.log").replace(out / "build_together.log")
-        again = self._watched(run_dir, build_id, controls, stall_s=stall_s, each_part=True, **how)
-        said = (f"the parts could not be meshed together ({str(r.error)[:160]}), so the build was made again with each "
-                "part volume-meshed on its own: faces the parts share are still shared, and where they only touch the "
-                "joints tie them")
-        return self._said_again(out, again, r, said)
-
-    @staticmethod
-    def _parts(run_dir: Path) -> int:
-        try:
-            scene = json.loads((run_dir / "scene" / "scene.json").read_text(encoding="utf-8"))
-            return len(scene.get("parts") or [])
-        except (OSError, ValueError):
-            return 0
-
-    def _plain_again(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], r: BuildResult,
-                     stall_s: float) -> tuple[BuildResult, list[dict[str, Any]]]:
-        """The build made again with every face as drawn when merged tiny faces failed it; (the result, the commands
-        it was built with)."""
-        merge = next((c for c in reversed(controls) if c.get("op") == "small_features" and c.get("merge", True)), None)
-        if r.ok or merge is None or r.facts_path or _volume_stage(r.error) \
-                or any(c.get("op") == "rework" for c in controls):
-            # (a local fix that failed says why itself: with no faces merged it is another part than its base's, and the
-            # second try only said "the commands changed" over the real reason, 22 Dec)
-            # (a volume mesh that failed is not the merged faces': their surfaces were meshed - the parts go on their
-            # own instead, _each_part_again)
-            return r, controls
-        # MERGES THAT CRASH OR HANG THE MESHER (live job 0402ab09, 18 Dec: faces under 1 mm merged on a valve housing;
-        # gmsh died on one merged surface in two runs and hung on another in a third): local fix, never fatal - built
-        # again once with every face as drawn, said
-        out = run_dir / "builds" / build_id
-        if (out / "build.log").exists():
-            (out / "build.log").replace(out / "build_merged.log")
-        plain = [dict(c, merge=False) if c is merge else c for c in controls]
-        again = self._watched(run_dir, build_id, plain, stall_s=stall_s)
-        said = (f"gmsh did not finish meshing the merged tiny faces ({str(r.error).split(':')[0][:120]}), so the build was made "
-                "again with every face as drawn (no faces merged)")
-        rows = [dict(a) for a in (again.applied or [])]
-        row = next((a for a in rows if a.get("op") == "small_features" and a.get("id") == merge.get("id")), None)
-        if row is None:
-            rows.append({"id": merge.get("id"), "op": "small_features", "done": False, "note": said})
-        else:
-            row["note"] = f"{row.get('note') or ''}; {said}".lstrip("; ")
-            row["merged"] = False
-        again.applied = rows
-        again.notes = [*(again.notes or []), said]
-        again.seconds = round(float(again.seconds or 0.0) + float(r.seconds or 0.0), 1)
-        res_path = out / "result.json"
-        if res_path.exists():  # the build's own record says it too
-            res = json.loads(res_path.read_text(encoding="utf-8"))
-            res.update({"applied": rows, "notes": again.notes})
-            write_json(res_path, res)
-        return again, plain
-
-    def _watched(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
-                 stall_s: float = STALL_S, **how: Any) -> BuildResult:
-        """A build with the per-surface watchdog (engineer/surface_watch, H1/H4): a surface that keeps the log quiet
-        past SURFACE_QUIET_S stops the build, and it is built again with only that surface's next ladder step (refine
-        its curves, another 2D algorithm, a compound with its neighbours). The steps found stay for this build's later
-        rungs, and MAX_REBUILDS bounds them all together."""
-        from meshpipeline.engineer import surface_watch as SW
-
-        kept = self._quiet.setdefault(build_id, {"done": {}, "steps": {}, "rebuilds": 0, "watch": None})
-        said: list[str] = []
-        spent = 0.0
-        out = run_dir / "builds" / build_id
-        while True:
-            watch = kept["watch"] = SW.SurfaceWatch(out / "build.log",
-                                                    threads=1 if how.get("one_thread") else self.threads)
-            r = self._build_once(run_dir, build_id, controls, stall_s=stall_s, **how)
-            spent += float(r.seconds or 0.0)
-            if r.ok or not watch.fired:
-                break
-            nxt = SW.next_steps(kept["done"], watch.fired) if kept["rebuilds"] < SW.MAX_REBUILDS else None
-            if nxt is None:
-                said.append(f"the surface mesher went quiet for {watch.quiet_for:g} s on surface "
-                            + ", ".join(f"{t} ({a})" for t, a in watch.fired)
-                            + " again after the steps it was given (refined curves, another 2D algorithm, a compound); "
-                              "stopped")
-                break
-            kept["steps"].update(nxt)
-            kept["rebuilds"] += 1
-            said.append(SW.words(nxt, watch.quiet_for, watch.fired))
-            if (out / "build.log").exists():
-                (out / "build.log").replace(out / f"build_quiet{kept['rebuilds']}.log")
-        if said:
-            r.notes = [*(r.notes or []), *said]
-            r.seconds = round(spent, 1)
+            stop = find_spot.complete(stop, out, cores=machine_cpus(), stall_s=min(stall_s, watch.quiet_s))
+            SPOT.say(out, stop, scene, **more)
+        r.error = f"stopped at one spot: {stop}"
         return r
 
+    @staticmethod
+    def _part_ids(run_dir: Path) -> list[str]:
+        try:
+            scene = json.loads((run_dir / "scene" / "scene.json").read_text(encoding="utf-8"))
+            return [str(p["id"]) for p in scene.get("parts") or []]
+        except (OSError, ValueError):
+            return []
+
     def _build_once(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
-                    stall_s: float = STALL_S, each_part: bool = False, volume_mesher: str = "",
-                    one_thread: bool = False, mend: bool = True) -> BuildResult:
+                    stall_s: float = STALL_S, watch: Any = None) -> BuildResult:
+        """One build in a child. `watch`: the surface watch (engineer/surface_watch) that stops it when a surface keeps
+        the mesher quiet."""
         out = run_dir / "builds" / build_id
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
                **({"reading": dict(self.reading)} if self.reading else {}),
-               **({"each_part": True} if each_part else {}),
-               **({"volume_mesher": volume_mesher} if volume_mesher else {}),
-               **({"one_thread": True} if one_thread else {}),
-               **({} if mend else {"mend": False}),
-               **({"spots": True} if self.spots else {}),
+               **({"one_thread": True} if SPOT.one_by_one(controls) else {}),
+               **({"spot_edges": str(edges)} if (edges := SPOT.edges_from(run_dir, controls)) else {}),
+               **({"resurface": new} if (new := SPOT.resurfaced(run_dir, controls)) else {}),
                **({"spot_base": str(base)} if (base := SPOT.base_of(run_dir, controls)) else {}),
+               **({"curve_base": str(base)} if (base := CURVE.base_of(run_dir, controls)) else {}),
+               **({"fill_base": str(fill)} if (fill := FILLED.base_of(run_dir, controls, SPLIT.OP)) else {}),
                "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads,
                # (the vCPUs HXT runs on: this machine's)
                "machine_cpus": machine_cpus()}
-        kept = self._quiet.get(build_id) or {}
-        watch = kept.get("watch")
-        if kept.get("steps"):
-            job["surface_steps"] = {str(k): v for k, v in kept["steps"].items()}
         write_json(out / "job.json", job)
         # THE MESHER'S OWN PROGRESS, read from its log as it runs (engines/mesher_log): its stage and count to the run
         # box, its pace kept, and a stall measured against that pace told to the user and to Opus
         from meshpipeline.engines.mesher_log import GmshLogReader
+        from meshpipeline.engines.signs_of_life import note_silence
         reader: Any = GmshLogReader(out / "build.log")
         child_stall = stall_s
         if watch is not None:
@@ -381,24 +271,31 @@ class GmshFea:
             reader, child_stall = WatchedReader(reader, watch, stall_s), min(stall_s, watch.quiet_s)
         # (watch=None: the log is the progress the surface watch reads; the reader's progress.json, rewritten on every
         # poll in the build folder, made a watched folder look busy for good)
-        code, seconds, tail = run_child(MODULE, ["build", str(out / "job.json")], stall_s=child_stall,
+        code, seconds, _tail = run_child(MODULE, ["build", str(out / "job.json")], stall_s=child_stall,
                                         log=out / "build.log", watch=None, reader=reader)
+        if watch is not None:
+            note_silence(out, "solid", *watch.longest)
+        stage = str(reader.pace.stage or "")
         stalled = reader.stalls[-1] if reader.stalls else None
         res_path = out / "result.json"
         if res_path.exists():
             res = json.loads(res_path.read_text(encoding="utf-8"))
             r = BuildResult.from_dict({**res, "build_id": build_id, "seconds": round(seconds, 1)})
             if code != 0 and r.ok:
-                r.ok, r.error = False, f"the mesher stopped ({exit_words(code)}): {tail}"
+                r.ok, r.error = False, ended("gmsh", code, out / "build.log", step=stage)
             if stalled:
                 r.notes = [*(r.notes or []), _stall_note(stalled)]
+            why, gone = BACK.missing(out, res) if r.ok else ("", [])
+            if why:
+                r.ok, r.mesh_path, r.error = False, "", f"stopped at one spot: {why}"
+                SPOT.say(out, SPOT.Stopped(why, [], gone, [], kind="volume", count=len(gone)),
+                         _read_json(run_dir / "scene" / "scene.json"))
             return r
-        if stalled:
-            tail = f"{_stall_note(stalled)}\n{tail}"
-        why = ("it made no progress for a long stretch (nothing new in its log or folder), so it was stopped"
-               if code == STALLED else f"the mesher stopped ({exit_words(code)})")
+        why = ended("gmsh", code, out / "build.log", step=stage)
+        if stalled and code != STALLED:
+            why = f"{why}. {_stall_note(stalled)}"
         return BuildResult(build_id=build_id, ok=False, seconds=round(seconds, 1), engine=self.name,
-                           error=f"{why}: {tail}")
+                           error=why)
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -406,14 +303,6 @@ def _read_json(path: Path) -> dict[str, Any]:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-
-
-#: what gmsh says when the VOLUME mesh fails (every surface was meshed): the merged faces are not the cause
-VOLUME_STAGE_WORDS = ("3D mesh failed", "PLC Error", "facet intersect", "recover constrained")
-
-
-def _volume_stage(error: Any) -> bool:
-    return any(w in str(error or "") for w in VOLUME_STAGE_WORDS)
 
 
 def _stall_note(fact: dict[str, Any]) -> str:
@@ -468,6 +357,9 @@ VOLUME_MESHERS = {"delaunay": 1, "frontal": 4, "hxt": 10}
 #: every benchmarked part (devtools/mesher_speed_bench, 21 Dec), so it fills the volume wherever its quality held on
 #: that kind of part (engineer/mesher_speed.hxt_keeps_quality) - Areen, 20 Dec: "use whatever is fastest", no setting
 DEFAULT_VOLUME_MESHER = "delaunay"
+#: the default beside a structured face or part, whose quadrilaterals the tetrahedra meet through pyramids: gmsh's HXT
+#: takes triangles only (its own words: "The HXT 3D meshing algorithm only supports triangles")
+TAKES_QUADS = "delaunay"
 
 
 def default_mesher(scene_facts: Any = None) -> str:
@@ -487,13 +379,6 @@ def _diag(scene: Any) -> float | None:
         return float(scene.diag) if scene is not None else None
     except Exception:      # noqa: BLE001 - a scene with no diagonal: the sizer's own fallback is said
         return None
-#: gmsh's tetrahedra come out coarser than its size field (a thick block's median element size - each element's mean
-#: edge, the product's measure - was 1.31x the size asked with Delaunay, 1.26x frontal, 1.35x HXT). The faces land at
-#: their sizes, so only the volume is meshed this much finer, by Mesh.Algorithm3D: with these a 100 x 40 x 40 mm block
-#: and a holed 80 x 40 x 10 mm bracket at 2-4 mm measured 0.99-1.02x (Delaunay, orders 1 and 2) and 0.99-1.02x (HXT)
-#: of the size asked (18-19 Dec lab, two rounds, this route). Frontal does not settle: up to 1.33 the block stays
-#: 1.09-1.15x, at 1.35 it jumps to 0.73x, so 1.33 is kept and its rows say the coarser size measured.
-TET_EDGE_PER_FIELD = {1: 1.37, 4: 1.33, 10: 1.455}
 #: hexahedra made by splitting every tetrahedron (and every surface triangle) come out at this share of the size
 #: asked (0.39-0.42 on the block and the bracket), so the whole mesh is asked this much coarser (then 0.99-1.06x on
 #: the block; the bracket's holes pull it finer, as its row says)
@@ -513,6 +398,7 @@ def _elements(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, Any]
             note = "tetrahedra"
         elif kind == "hexahedra":
             gmsh.model.mesh.setTransfiniteAutomatic(recombine=True)
+            own_way(gmsh, [t for _d, t in gmsh.model.getEntities(2)])
             gmsh.option.setNumber("Mesh.Recombine3DAll", 0)
             note = "hexahedra on every block-shaped volume (structured); tetrahedra where the shape is not a block"
         elif kind == "hexahedra_by_splitting":
@@ -530,6 +416,13 @@ def _elements(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, Any]
 #: when the engineer asks (it moves sizes away from the ones asked): the product's own FEA floor, read from
 #: engines/gmsh/driver.SICN_FLOOR (never a copy of its number)
 SLIVER_FLOOR = SICN_FLOOR
+
+
+def _curved_words(before: float | None, after: float, where: str) -> str:
+    """The worst shape of a quadratic mesh under the floor, before its middle nodes went onto the CAD and after: the two numbers
+    say which of the two steps it comes from."""
+    return ("worst element shape " + (f"{before:.3g} with straight edges, before the curving, and " if before is not None else "")
+            + f"{after:.3g} with the middle nodes on the part's faces, under the {SLIVER_FLOOR:g} floor,{where}")
 
 
 def _worst_tet4(gmsh) -> float | None:
@@ -562,7 +455,8 @@ def _default_said(name: str) -> dict[str, Any]:
     if name == "hxt":
         return {"value": "hxt", "words": "gmsh's HXT fills the volume on every vCPU unless set_volume_mesher picks "
                                          "delaunay or frontal (measured about 5x faster than Delaunay at equal or "
-                                         "better quality on this kind of part)"}
+                                         "better quality on this kind of part). Beside a structured face or part "
+                                         "it is Delaunay: HXT takes no quadrilaterals"}
     return {"value": name, "words": "gmsh's Delaunay fills the volume unless set_volume_mesher picks hxt or frontal"}
 
 
@@ -592,13 +486,14 @@ def machine_cpus() -> int:
 
 
 def _machine_threads(gmsh, mesher: str, job: dict[str, Any]) -> None:
-    """HXT RUNS ON EVERY vCPU OF THE MACHINE (Areen, 20 Dec: "use the machine"): its fill is parallel, so with HXT gmsh
+    """HXT RUNS ON THE MACHINE'S vCPUs, up to its measured best (engines/mesher_cores; Areen, 20 Dec: "use the machine"): its fill is parallel, so with HXT gmsh
     is given the machine's vCPUs (the job's `machine_cpus`, else this machine's quota). Delaunay fills on one thread;
     it keeps the route's own thread count."""
     if (mesher or DEFAULT_VOLUME_MESHER) != "hxt":
         return
     n = int(job.get("machine_cpus") or 0) or machine_cpus()
-    gmsh.option.setNumber("General.NumThreads", max(1, n))
+    from meshpipeline.engines.mesher_cores import cores
+    gmsh.option.setNumber("General.NumThreads", cores("hxt", n))
 
 
 def _optimise(gmsh, controls: list[dict[str, Any]], result: dict[str, Any]) -> None:
@@ -709,9 +604,7 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
     # NOTHING CHANGED IS NOT "DONE" (clean-out E1, 18 Dec: "0 tiny face(s) meshed" was done: True on the live job)
     applied.append({"id": c.get("id"), "op": "small_features", "done": changed > 0,
                     "note": ("" if changed else "not applied: nothing on this part was small enough to change; ")
-                            + f"small features read against {h:.3g} mm elements: " + "; ".join(said)
-                            + ("" if changed else "; set_small_features width_mm merges faces under a width you "
-                               "choose, and set_mesh_faces_as_one meshes chosen touching faces as one")})
+                            + f"small features read against {h:.3g} mm elements: " + "; ".join(said)})
     return merges
 
 
@@ -737,6 +630,8 @@ def _structured(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, An
             continue
         try:
             gmsh.model.mesh.setTransfiniteAutomatic(tags, recombine=True)
+            own_way(gmsh, [abs(int(t)) for _d, t in [x for x in tags if x[0] == 2]
+                           + gmsh.model.getBoundary([x for x in tags if x[0] == 3], combined=False)])
         except Exception as exc:      # noqa: BLE001 - the mesh unstructured there, said
             applied.append({"id": c.get("id"), "op": "structured", "done": False,
                             "note": f"gmsh could not set them structured: {str(exc)[:200]}"})
@@ -775,9 +670,7 @@ def _structured_built(gmsh, asked: list[dict[str, Any]], applied: list[dict[str,
         if left:
             note += "; gmsh left these unstructured: " + ", ".join(left)
         if any(d == 2 for d, _t in a["tags"]) and took:
-            note += (". A quadrilateral face meets the tetrahedra through pyramids, and the tetrahedra beside them "
-                     "usually hold the worst shapes (plate lab: worst 0.27 -> 0.03); structured faces suit a part "
-                     "that is structured throughout")
+            note += ". A quadrilateral face meets the tetrahedra through pyramids"
         applied.append({"id": a["c"].get("id"), "op": "structured", "done": bool(took), "note": note})
 
 
@@ -837,6 +730,7 @@ def _compounds(gmsh, controls: list[dict[str, Any]], result: dict[str, Any]) -> 
             continue
         try:
             gmsh.model.mesh.setCompound(2, tags)
+            own_way(gmsh, tags)
             result["applied"].append({"id": c.get("id"), "op": "mesh_faces_as_one", "done": True,
                                       "note": "faces " + ", ".join(f"F{t}" for t in tags) + " meshed as one"})
         except Exception as exc:      # noqa: BLE001
@@ -946,6 +840,7 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
     from meshpipeline.engineer import gmsh_facts as GF
     from meshpipeline.engines.fea_engineer import build_growth
     from meshpipeline.engines.gmsh import fea_region_tools as RT
+    from meshpipeline.engines.gmsh import file_triangles as FT
     from meshpipeline.engines.gmsh import local_window as LW
     from meshpipeline.engines.gmsh.msh_file import MshFile
 
@@ -968,14 +863,14 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
         result["applied"] = [a for a in result["applied"] if a.get("op") != "rework"]
         for c in reworks:
             row(c, False, why)
-        result["error"] = (f"the rework could not run: {why}. Nothing was built. Drop the rework for a full rebuild "
-                           "from the CAD, or rework another build")
+        result["error"] = f"the rework could not run: {why}. Nothing was built, and its base stands as it was"
     try:
         base_job = json.loads((bdir / "job.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return refuse(f"there is no build {base} to rework")
-    if _plain(base_job.get("controls") or []) != _plain(controls):
-        return refuse(f"the commands changed since {base} (a rework keeps every other command as it was)")
+    from meshpipeline.engineer import controls as CTL
+    if other := CTL.changed_since(base_job.get("controls"), controls):
+        return refuse(f"{base} was meshed with other commands ({other}), and a rework keeps the mesh as it was")
     k = float(job.get("unit_to_mm") or 1.0)
     try:
         try:
@@ -994,7 +889,9 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
     whole = was = LW.Whole.of(msh, GF.each_of(bdir, msh))
     step("read the mesh")
     # read as the build read it: the faces the mesh names are the bonded, prepared part's (the tools work in metres)
-    cad = _Late(lambda: RT.Cad(job["cad"], load=lambda: GF.load(gmsh, job["cad"], k, job.get("reading"))))
+    # (a triangle file has no CAD faces: its own triangles stand in for them)
+    cad = _Late(lambda: FT.of_scene(Path(job["scene"]))
+                or RT.Cad(job["cad"], load=lambda: GF.load(gmsh, job["cad"], k, job.get("reading"))))
     # the rework regrades at the growth Opus set (set_growth), else the sizer's default - the rate every other size
     # on this mesh grows at (clean-out fea R1, 20 Dec: it was the region tools' own 1.3 whatever Opus set)
     rate = build_growth(controls)
@@ -1011,7 +908,10 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
             tool = str(c.get("tool"))
             try:
                 rows, where = whole.area(c.get("where") or {})
-                whole, got = LW.rework(whole, cad, tool, rows, {**(c.get("args") or {}), "growth": rate}, GF.tet_measures)
+                args = {**(c.get("args") or {}), "growth": rate}
+                if tool == "script":
+                    args["with"] = {"cad": job["cad"], "to_mm": k, "cores": int(job.get("threads") or 1)}
+                whole, got = LW.rework(whole, cad, tool, rows, args, GF.tet_measures)
                 changed = changed or got.ok
                 step(f"{tool} on the area")
             except Exception as exc:  # noqa: BLE001 - an area the tools cannot rework stays as it was; never fatal
@@ -1021,7 +921,7 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
             row(c, bool(got.ok), f"{tool} on {where} ({len(rows):,} elements of {base}): " + (got.note or got.status)
                 + ("" if got.ok else "; that area is as it was in " + base))
         if not changed:
-            _as_base(bdir, out, base, base_job, result)
+            _as_base(bdir, out, base, base_job, result, controls)
             step("handed back the base")
             return
         gap = LW.unnamed(whole) or LW.closed(whole, was)
@@ -1034,6 +934,15 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
         opened = _opened(gmsh, out / "mesh.msh", len(whole.tags))
         facts, arrays = GF.mesh_facts(whole.msh, each=whole.each)
         facts["order"] = 2 if whole.conn.shape[1] == 10 else 1
+        CURVE.still_there(bdir, whole.mid, facts, arrays)
+        # (the base's own finer places, and the areas made finer here)
+        from meshpipeline.engineer import asked_places as AP
+        was_facts = json.loads((bdir / "mesh_facts.json").read_text(encoding="utf-8"))
+        if was_facts.get("lost_tips"):          # (a local repair moves no element past the faces it has)
+            facts["lost_tips"] = was_facts["lost_tips"]
+        facts["finer"] = [*(was_facts.get("finer") or []),
+                          *AP.finer([{**c, "op": "size", "size_mm": (c.get("args") or {}).get("size_mm"), "where": _area_refs(c)}
+                                     for c in reworks if (c.get("args") or {}).get("size_mm")], scene, rate - 1.0)]
         walls = GF.through_wall(scene, facts.get("faces") or {})
         if walls:
             facts["through_wall"] = walls
@@ -1041,6 +950,12 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
         kept = _joints_kept(bdir, whole.changed_faces)
         _joints(whole.msh, controls, facts, result, kept=kept)
         step("checked the joints")
+        crossed = THROUGH.rework(whole.msh, job, facts, result, was_facts, bool(whole.changed_faces))
+        step("checked no part goes through another")
+        if crossed:
+            opened()
+            (out / "mesh.msh").unlink()
+            return refuse(f"{crossed}, which they did not, or not as deep, in {base}; the mesh of {base} is still there, as it was")
         bad = opened()
         step("gmsh opened the file")
         if bad:
@@ -1050,6 +965,7 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
         if opened:
             opened()             # (gmsh is read by one at a time)
         cad.close()
+    _rows_again(bdir, controls, facts, arrays, result)
     result["applied"].append({"id": None, "op": "rework", "done": True,
                               "note": f"every other command is as in {base}: its mesh outside the reworked areas is "
                                       "unchanged"})
@@ -1060,6 +976,13 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
     step("wrote the measures")
     result.update(ok=True, mesh_path=str(out / "mesh.msh"), facts_path=str(out / "mesh_facts.json"),
                   arrays_path=str(out / "mesh_facts.npz"), reworked=base)
+
+
+def _area_refs(c: dict[str, Any]) -> list[Any]:
+    """A rework's area as the places a size is asked at."""
+    where = c.get("where") or {}
+    return list(where.get("faces") or []) or list(where.get("places") or []) \
+        or [w for w in ({k: where[k] for k in ("box", "point", "radius_mm") if k in where},) if w]
 
 
 def _joints_kept(bdir: Path, changed: set[int]) -> dict[str, Any] | None:
@@ -1075,7 +998,23 @@ def _joints_kept(bdir: Path, changed: set[int]) -> dict[str, Any] | None:
     return None if meet & {f"F{t}" for t in changed} else got
 
 
-def _as_base(bdir: Path, out: Path, base: str, base_job: dict[str, Any], result: dict[str, Any]) -> None:
+def _rows_again(bdir: Path, controls: list[dict[str, Any]], facts: dict[str, Any], arrays: dict[str, Any], result: dict[str, Any]) -> None:
+    """The base's commands on the mesh as it is now (stands.rows_of), measured again as a build's own are."""
+    from meshpipeline.engineer.mesh_facts import MeshFacts
+    from meshpipeline.engineer.size_rows import solid_rows
+    stood, notes = ST.rows_of(bdir, controls)
+    mine = {str(r.get("id")) for r in result["applied"]}           # (its reworks and its joints have theirs)
+    result["applied"] += [r for r in stood if str(r["id"]) not in mine and r.get("op") != "rework"]
+    result["notes"] += notes
+    ST.before_measuring(result)
+    if scale := ST.result_of(bdir).get("size_factor"):
+        result["size_factor"] = scale
+    solid_rows(controls, result["applied"], MeshFacts(facts, arrays), scale=float(scale or 1.0))
+    _limits(controls, facts, result["applied"])
+    _rest_rowed(controls, result["applied"])
+
+
+def _as_base(bdir: Path, out: Path, base: str, base_job: dict[str, Any], result: dict[str, Any], controls: list[dict[str, Any]]) -> None:
     """No rework changed anything: this build is its base, the same files (linked, not written again)."""
     for name in _MESH_FILES:
         src, dst = bdir / name, out / name
@@ -1088,6 +1027,14 @@ def _as_base(bdir: Path, out: Path, base: str, base_job: dict[str, Any], result:
         except OSError:
             shutil.copyfile(src, dst)
     facts = json.loads((out / "mesh_facts.json").read_text(encoding="utf-8"))
+    was = ST.result_of(bdir)
+    result.update({k: was[k] for k in (ST.AS_MADE, "size_factor") if k in was})
+    stood, notes = ST.rows_of(bdir, controls, measured=True)
+    mine = {str(r.get("id")) for r in result["applied"]}
+    result["applied"] += [r for r in stood if str(r["id"]) not in mine and r.get("op") not in ("rework", "quality_limits")]
+    result["notes"] += notes
+    _limits(controls, facts, result["applied"])                    # (limits may be set since: they change no element)
+    _rest_rowed(controls, result["applied"])
     result["applied"].append({"id": None, "op": "rework", "done": True,
                               "note": f"no rework changed anything, so this build is {base}, the same mesh: nothing was "
                                       "built or measured again"})
@@ -1114,7 +1061,7 @@ def _merge_words(asked: float, merges: dict[str, Any]) -> str:
     rows, kept = merges.get("rows") or [], merges.get("kept") or []
     if not rows and not kept:
         return (f"no face is narrower than {asked:.3g} mm, so none was merged (a face that only narrows to a point at "
-                "one end is not narrow: see the cusp notes)")
+                "one end is not narrow)")
     out = []
     if rows:
         out.append(f"faces narrower than {asked:.3g} mm merged: " + ", ".join(
@@ -1122,18 +1069,6 @@ def _merge_words(asked: float, merges: dict[str, Any]) -> str:
     if kept:
         out.append("kept as drawn: " + ", ".join(f"F{r['face']} ({r['width_m']:.3g} mm, {r['why']})" for r in kept[:12]))
     return "; ".join(out)
-
-
-def _cusps(gmsh, loaded: dict[str, Any], merges: dict[str, Any]) -> list[dict[str, Any]]:
-    """CUSP-1 (18 Dec): the cusps at split lines (engines/gmsh/fea_cusp), on a CAD part gmsh meshes itself; never a
-    face or curve a tiny-face merge already meshes as one."""
-    if loaded.get("surface"):
-        return []
-    from meshpipeline.engines.gmsh import fea_cusp as CUSP
-    from meshpipeline.engines.gmsh import fea_tiny as TINY
-
-    own = TINY.members(merges) if TINY.active(merges) else []
-    return CUSP.plan(gmsh, skip_faces=[t for d, t in own if d == 2], skip_curves=[t for d, t in own if d == 1])
 
 
 #: why a size can miss by more than 5% with these meshers (measured 19 Dec, gfea_modes sweep): hexahedra made by
@@ -1157,55 +1092,15 @@ def _landing(gmsh) -> tuple[float, float]:
     from meshpipeline.engineer.gmsh_prep import from_triangles
     if int(gmsh.option.getNumber("Mesh.SubdivisionAlgorithm")) == 2:
         return 1.0 / SPLIT_EDGE_PER_FIELD, 1.0
-    volume = 1.0 / TET_EDGE_PER_FIELD.get(int(gmsh.option.getNumber("Mesh.Algorithm3D")), 1.37)
+    volume = field_for(1.0, int(gmsh.option.getNumber("Mesh.Algorithm3D")))
     return (volume, 1.0) if from_triangles(gmsh) else (1.0, volume)
 
 
-def hxt_fell(log: Path) -> bool:
-    """Whether this build's log ends in HXT filling the volume (an error or a crash there), on a surface that does not
-    cross itself."""
-    try:
-        text = log.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    cut = text.rfind("Meshing 3D...")
-    if cut < 0 or "HXT" not in text[cut:] and "Creating an empty mesh with" not in text[cut:]:
-        return False
-    if "Done meshing 3D" in text[cut:] or "Meshing 2D..." in text[cut:]:
-        return False
-    from meshpipeline.engines.mesher_log import crossings_left
-    return not crossings_left(text)
-
-
-#: on the model: the last build of this same surface was not mended by finer sizes, so they are not tried again
-NO_MEND = "meshpipeline.no_mend"
-
-
-def mend_failed(log: Path) -> bool:
-    """Whether the bodies of this build still crossed themselves after its mend. False when some of the crossings left
-    were between two bodies: those are gone when each part is meshed on its own, and the rest can be mended then."""
-    try:
-        text = log.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    from meshpipeline.engines.mesher_log import crossings_between, crossings_left
-    return crossings_left(text) > 0 and not crossings_between(text)
-
-
-def split_race(log: Path) -> bool:
-    """Whether this build's log ends in the surface step after gmsh split edges of a face whose outline crosses itself."""
-    try:
-        text = log.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    last = text[max(text.rfind("Meshing 2D..."), 0):]
-    return "Splitting those edges and trying again" in last and "Done meshing 2D" not in last
-
-
-def _uncross(gmsh, notes: list[str] | None, settle: Any = None, only_there: bool = False) -> None:
-    """The surface mesh freed of the places where it crosses itself (engineer/surface_cross), before the volume. A
-    part whose triangles are all there is of it is left as it is. `only_there`: the
-    faces that cross are all that changes (Opus's own fix), never the whole surface."""
+def _uncross(gmsh, notes: list[str] | None, settle: Any = None, at: Any = None, row: dict[str, Any] | None = None) -> None:
+    """OPUS'S FIX "finer": the surface mesh freed of the places where it crosses itself (engineer/surface_cross), before the
+    volume. The faces that cross are all that changes, never the whole surface; a part whose triangles are all there is of it
+    is left as it is. `at`: that fix, for the faces or the place it names (engineer/spot.others), and what came of it goes on
+    its `row`."""
     from meshpipeline.engineer import gmsh_sizes as SIZES_NOW
     from meshpipeline.engineer import surface_cross as CROSS
     from meshpipeline.engineer.gmsh_prep import can_mesh_again
@@ -1222,114 +1117,209 @@ def _uncross(gmsh, notes: list[str] | None, settle: Any = None, only_there: bool
             settle()
         print(f"surface_cross: {len([1 for d, _t in what if d == 2]) if what else 'all'} face(s) "
               f"meshed again in {time.monotonic() - t0:.1f} s")
+        _tips(gmsh)
 
-    undo = SPOT.holder(gmsh) if only_there else None
+    made = _tips(gmsh)
+    undo = SPOT.holder(gmsh)
     try:
         # (two parts that only touch along a line cross at any size: no finer size is tried on them, engineer/spot)
-        pairs = CROSS.find(gmsh)["pairs"]
+        now = CROSS.find(gmsh)
+        pairs = now["pairs"]
         if not pairs:
             return              # (nothing crosses inside what is filled together)
-        leave = frozenset(k for k, on in SPOT.touching(gmsh, pairs).items() if on)
-        finer = not gmsh.model.getAttribute(NO_MEND) and len(leave) < len(pairs)
+        leave = frozenset(k for k, on in SPOT.touching(gmsh, pairs).items() if on) | SPOT.others(now, at)
+        finer = len(leave) < len(pairs)
         got = CROSS.mend(gmsh, remesh, SIZES_NOW.background_now(), finer=finer, undo=undo,
                          leave=leave if finer else frozenset())
-    except Exception as exc:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the volume mesher judges the surface as it is
+    except Exception as exc:    # (it is told, with the surface as it was, never left to guess)
         print(f"surface_cross failed: {type(exc).__name__}: {exc}", file=sys.stderr)
-        if undo is not None:    # (Opus's own fix: it is told, with the surface as it was, never left to guess)
-            undo()
-            raise SPOT.Stopped(f"this fix did not work ({type(exc).__name__}: {exc}); the surface is as it was before it",
-                               [], [], [], kind="fix") from exc
-        return
+        undo()
+        raise SPOT.Stopped(f"this fix did not work ({type(exc).__name__}: {exc}); the surface is as it was before it",
+                           [], [], [], kind="fix") from exc
     if got:
         print(f"surface_cross: {got['first']} crossing(s) -> {got['left']} in {got['rounds']} round(s), "
               f"{got['between']} of them between two bodies")
+        if row is not None:
+            row.update(done=got["left"] < got["first"], note=f"{row['note']}. {SPOT.finer_words(got)}")
         if notes is not None:
             notes.append(got["words"])
+    if notes is not None and made:
+        notes.append(f"{made} sharp tip{'s' if made != 1 else ''} the surface mesher left out or made flat (thinner there "
+                     "than any one size) meshed again in rings on the CAD, up to the point")
+
+
+def _mm(at: Any) -> str:
+    return f"({', '.join(f'{float(v):.4g}' for v in at)}) mm"
+
+
+def _worst_at(gmsh, kinds: tuple[int, ...]) -> str:
+    """Where the worst element of these kinds is (minSICN): " at (x, y, z) mm in P1", "" when there is none."""
+    worst, tag = float("inf"), 0
+    for kind in kinds:
+        tags, _n = gmsh.model.mesh.getElementsByType(kind)
+        if len(tags):
+            q = gmsh.model.mesh.getElementQualities(tags, "minSICN")
+            if float(q.min()) < worst:
+                worst, tag = float(q.min()), int(tags[int(q.argmin())])
+    if not tag:
+        return ""
+    _kind, nodes, _dim, part = gmsh.model.mesh.getElement(tag)
+    at = [gmsh.model.mesh.getNode(int(n))[0] for n in nodes]
+    return f" at {_mm([sum(float(p[k]) for p in at) / len(at) for k in range(3)])} in P{part}"
+
+
+def _tips(gmsh) -> int:
+    """The sharp tips the surface mesh lost, made again (engineer/surface_tips); how many. Never fatal."""
+    from meshpipeline.engineer.surface_tips import make_tips
+
+    try:
+        return make_tips(gmsh)
+    except Exception as exc:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the tip is left as the mesher made it
+        print(f"surface_tips failed: {exc}", file=sys.stderr)
+        return 0
+
+
+def _bare(gmsh, notes: list[str] | None) -> None:
+    """The surface triangles no element stands behind, taken out of the filled mesh and told (22 Dec, a bracket whose crossing
+    was cut out: 32 of them stood in the finished mesh, and writing its files failed on the first)."""
+    from meshpipeline.engineer.surface_cross import drop_bare
+    n, area, faces = drop_bare(gmsh)
+    if n:
+        on = ", ".join(f"F{f}" for f in faces)
+        print(f"surface left with nothing under it: {n} triangle(s), {area:.4g} mm2, on {on}: taken out")
+        if notes is not None:
+            notes.append(f"{n} surface triangles ({area:.4g} mm2) on {on} had no element under them and were taken "
+                         "out: something there is thinner than the elements, and is not in the mesh")
 
 
 def _volume(gmsh, volume_factor: float, notes: list[str] | None = None, settle: Any = None,
-            folder: Any = None, spots: bool = False, mend: bool = False,
-            as_is: bool = False) -> None:
+            folder: Any = None, mend: Any = None, as_is: bool = False, row: dict[str, Any] | None = None) -> None:
     """The volume, meshed volume_factor times the size field (the faces already meshed at it). `folder`: the build's,
-    where the finished surface is kept for its step's picture. `spots`: Opus drives (engineer/spot) - a surface that
-    crosses itself stops the build, and is meshed finer only when `mend`, Opus's own fix "finer", asks for it; `as_is`, its "fill_with": filled
+    where the finished surface is kept for its step's picture and for the build that goes on from it. A surface that
+    crosses itself stops the build (engineer/spot), and is meshed finer only when `mend`, Opus's own fix "finer", asks for it; `as_is`, its "fill_with": filled
     as it stands (a mesher gets through some crossings, a flat sliver's above all)."""
+    from meshpipeline.engineer import surface_tips as TIPS
     from meshpipeline.engineer.gmsh_prep import generate_volumes, keep_surface, surface_once
 
+    def fill() -> None:
+        generate_volumes(gmsh)
+        SPOT.filled(gmsh)               # (before anything is taken out: a part left empty stops with its surface whole)
+        _bare(gmsh, notes)
+
     surface_once(gmsh)
-    if mend or not spots:
-        _uncross(gmsh, notes, settle, spots)
+    _held(gmsh, notes, as_is)
+    if mend:
+        _uncross(gmsh, notes, settle, mend, row)
+    TIPS.measure(gmsh)
     if folder is not None:
         keep_surface(gmsh, folder)
-    if spots:
         SPOT.keep(gmsh, folder)
+    try:
+        SPOT.check(gmsh)
+    except SPOT.Stopped as stop:
         if not as_is:
-            SPOT.check(gmsh)
+            raise
+        if notes is not None:           # (this very surface is what Opus asked to have filled)
+            notes.append(f"{stop}. It was filled as it stands, as asked")
 
     # (parts the load left as drawn are meshed on their own, after the conformal rest: gmsh_prep.generate_volumes)
     if abs(volume_factor - 1.0) < 1e-9:
-        generate_volumes(gmsh)
-        if spots:
-            SPOT.filled(gmsh)
+        fill()
         return
     f0 = float(gmsh.option.getNumber("Mesh.MeshSizeFactor"))
     gmsh.option.setNumber("Mesh.MeshSizeFactor", f0 * volume_factor)
     try:
-        generate_volumes(gmsh)
+        fill()
     finally:
         gmsh.option.setNumber("Mesh.MeshSizeFactor", f0)
-    if spots:
-        SPOT.filled(gmsh)
 
 
-#: the build's note when engineer/split_hex could not split the mesh and gmsh's own split was used (wave 12 decision 2:
-#: every never-fatal rail is said, so Opus reviews the build with that fact)
-SPLIT_FELL_BACK = ("the hexahedra were split by gmsh's own split, not the one that keeps them valid: that split failed "
-                   "({why}). gmsh's own split can put new nodes across a hole's seam and fold hexahedra there")
+#: what gmsh's log says it did last, before it ended while it meshed several faces at once (mesher_log.split_race)
+SPLIT_SAID = ("gmsh had split edges whose meshes met or crossed on a face, and was meshing the faces again; the log ends "
+              "there. Edges are shared by the faces it meshes at the same time")
 
 
-def _scripted(gmsh, script: dict[str, Any], job: dict[str, Any], result: dict[str, Any]) -> list[dict[str, Any]]:
-    """The mesh by Opus's own script (engineer/gmsh_script), in place of _generate; no cusp is closed by it."""
-    said = GS.mesh(gmsh, str(script.get("code") or ""), cores=int(job.get("machine_cpus") or 1))
-    result["applied"].append({"id": script.get("id"), "op": GS.OP, "done": True,
-                              "note": ("meshed by the script; it printed: " + said[-600:]) if said.strip()
-                              else "meshed by the script"})
+def _edges(gmsh, folder: Any) -> None:
+    """The part's edges meshed before its faces and kept beside the build (engineer/spot.EDGES), so that a mesher that dies
+    on a face does not take them with it: gmsh meshes the edges first either way, and keeps them for the faces."""
+    from meshpipeline.engineer.gmsh_prep import from_triangles
+    if folder is None or from_triangles(gmsh):          # (those faces hold a mesh from the start)
+        return
+    gmsh.model.mesh.generate(1)
+    SPOT.keep(gmsh, folder, SPOT.EDGES)
+
+
+def _scripted(gmsh, script: dict[str, Any], job: dict[str, Any], result: dict[str, Any]) -> None:
+    """The mesh by Opus's own script (engineer/gmsh_script), in place of _generate."""
+    base = Path(job["out"]).parent / str(script["base"]) if script.get("base") else None
+    said = GS.mesh(gmsh, str(script.get("code") or ""), cores=int(job.get("machine_cpus") or 1), base=base,
+                   stop=SPOT.read(base) if base is not None else None)
+    result["applied"].append({"id": script.get("id"), "op": GS.OP, "done": True, "note": said})
+    from meshpipeline.engineer import surface_tips as TIPS
     from meshpipeline.engineer.gmsh_prep import keep_surface
+    TIPS.measure(gmsh)
     keep_surface(gmsh, Path(job["out"]))
-    return []
+    _bare(gmsh, result["notes"])
 
 
-def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merges: dict[str, Any], cusps: Any,
-                result: dict[str, Any]) -> list[dict[str, Any]]:
+def _spot_resurfaced(gmsh, job: dict[str, Any], fixes: list[dict[str, Any]], result: dict[str, Any]) -> None:
+    """The volume in a surface Opus had made from the part's triangles (_prepared), with its other fixes on it."""
+    last, fill = fixes[-1], ("fill_apart", "fill_with")
+    if last.get("how") not in (*fill, "resurface"):
+        raise SPOT.Stopped(f"{last.get('how')} works on gmsh's own faces, and this surface was made from the part's triangles",
+                           sorted(SPOT.named(last)), [], [], kind="fix")
+    said = [SPOT.fix(gmsh, c, cores=1) if c.get("how") in (*fill, "resurface") else "its size is in the surface made anew"
+            if c.get("size_mm") else "replaced by the surface made anew" for c in fixes]
+    result["applied"] += [{"id": c.get("id"), "op": SPOT.OP, "done": True, "note": s}
+                          for c, s in zip(fixes, said, strict=True)]
+    if any(c.get("how") == "fill_with" for c in fixes):
+        _machine_threads(gmsh, next(str(c["volume_mesher"]) for c in reversed(fixes) if c.get("how") == "fill_with"), job)
+        result["tool"] = tool_of(gmsh)
+    _volume(gmsh, _landing(gmsh)[1], result["notes"], None, Path(job["out"]),
+            as_is=last.get("how") == "fill_with")
+
+
+def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merges: dict[str, Any], result: dict[str, Any]) -> None:
     """The mesh with Opus's fixes at the spots a build stopped at (engineer/spot): from the stopped build's own surface
-    and the last fix alone, or - when anything else changed since - a fresh surface with every fix on it. Returns the
-    cusps closed on it."""
+    and the last fix alone, or - when anything else changed since - a fresh surface with every fix on it."""
     from meshpipeline.engineer.gmsh_prep import make_surface
+    from meshpipeline.sandbox.picture_jail import Looked
     out, fixes, cores = Path(job["out"]), SPOT.of(controls), int(job.get("machine_cpus") or 1)
+    if job.get("resurface"):
+        return _spot_resurfaced(gmsh, job, fixes, result)
     base = Path(job["spot_base"]) if job.get("spot_base") else None
     # (faces meshed again beside merged tiny ones need the merge made again: the whole surface then)
     keeps = fixes[-1].get("how") in ("fill_apart", "fill_with") or not _tiny(merges)
     kept = base is not None and keeps and SPOT.restore(gmsh, base)
-    done: list[dict[str, Any]] = []
+
+    def fix(c: dict[str, Any]) -> str:
+        return SPOT.fix(gmsh, c, cores=cores, stop=SPOT.read(out.parent / str(c["base"])) if c.get("base") else None)
+    edges = not kept and bool(job.get("spot_edges")) and not _tiny(merges) \
+        and SPOT.restore(gmsh, Path(job["spot_edges"]), SPOT.EDGES)
+    stands = False              # (the surface made afresh, before a fix is put on it)
     try:
-        if kept:
-            said = [SPOT.fix(gmsh, c, cores=cores) if c is fixes[-1] or c.get("how") in ("fill_apart", "fill_with")
+        if kept or edges:
+            if edges:
+                SPOT.keep(gmsh, out, SPOT.EDGES)
+            said = [fix(c) if c is fixes[-1] or c.get("how") in ("fill_apart", "fill_with")
                     else "kept from the build before" for c in fixes]
-            done = (SPOT.read(base) or {}).get("cusps") or []
         else:
             def surface() -> None:
-                if any(not c.get("left") for c in cusps or []):
-                    done.extend(_cusped(gmsh, merges, cusps))
-                    return
+                if not _tiny(merges):
+                    _edges(gmsh, out)
                 make_surface(gmsh)
                 if _tiny(merges):
                     _settle(gmsh, merges)
+                nonlocal stands
+                stands = True
             said = SPOT.afresh(gmsh, fixes, surface)
-            said = [s or SPOT.fix(gmsh, c, cores=cores) for s, c in zip(said, fixes, strict=True)]
+            said = [s or fix(c) for s, c in zip(said, fixes, strict=True)]
     except SPOT.Stopped:
         raise               # (the fix worked, and the next face stopped: that is the new spot)
+    except Looked as exc:   # (no fix that did not work: the stop stands as it was, with what the script read of it)
+        raise SPOT.Stopped(str(exc), sorted(SPOT.named(fixes[-1])), [], [], kind="fix") from exc
     except Exception as exc:
-        if kept:
+        if kept or stands:      # (the surface was there and the fix itself failed: the stop it was for still stands)
             c = fixes[-1]
             raise SPOT.Stopped(f"this fix did not work ({exc}); the surface is as it was before it",
                                sorted(SPOT.named(c)), [int(p[1:]) for p in c.get("parts") or []], [], kind="fix") from exc
@@ -1337,101 +1327,68 @@ def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merge
     result["applied"] += [{"id": c.get("id"), "op": SPOT.OP, "done": True, "note": s}
                           for c, s in zip(fixes, said, strict=True)]
     result["notes"].append("the surface of the build that stopped was kept, and only the spot changed" if kept else
+                           "the edges of the build that stopped were kept, and its faces meshed one at a time" if edges else
                            "the surface was made afresh, with the fixes at the spots on it")
-    result["cusps_closed"] = done
     if any(c.get("how") == "fill_with" for c in fixes):
-        _machine_threads(gmsh, next(str(c["volume_mesher"]) for c in reversed(fixes) if c.get("how") == "fill_with"), job)
+        _machine_threads(gmsh, next(SPOT.filler_of(c) for c in reversed(fixes) if c.get("how") == "fill_with"), job)
         result["tool"] = tool_of(gmsh)
-    mend = any(c.get("how") == "finer" for c in (fixes[-1:] if kept else fixes))
+    mend = next((c for c in reversed(fixes[-1:] if kept else fixes) if c.get("how") == "finer"), None)
     _volume(gmsh, _landing(gmsh)[1], result["notes"], (lambda: _settle(gmsh, merges)) if _tiny(merges) else None, out,
-            bool(job.get("spots")), mend, fixes[-1].get("how") == "fill_with")
-    done[:] = _still_closed(gmsh, done)
-    return done
+            mend, fixes[-1].get("how") == "fill_with",
+            next((r for r in reversed(result["applied"]) if mend and r.get("op") == SPOT.OP and r.get("id") == mend.get("id")), None))
 
 
-def _generate(gmsh, merges: dict[str, Any], cusps: list[dict[str, Any]] | None = None,
-              volume_factor: float = 1.0, notes: list[str] | None = None,
-              folder: Any = None, spots: bool = False, tets: Any = None) -> list[dict[str, Any]]:
-    """The mesh (_generate_tets, or what `tets()` makes); hexahedra by splitting are split after it, every one valid (engineer/split_hex:
-    gmsh's own split put new nodes across a hole's seam and folded hexahedra there). `notes`: the build's notes, for
-    what the split kept straight. Returns the cusps closed."""
-    tets = tets or (lambda: _generate_tets(gmsh, merges, cusps, volume_factor, notes, folder, spots))
+def _generate(gmsh, merges: dict[str, Any], volume_factor: float = 1.0, notes: list[str] | None = None,
+              folder: Any = None, tets: Any = None, split: dict[str, Any] | None = None,
+              filled_by: Callable[[], bool] | None = None) -> None:
+    """The mesh (_generate_tets, or what `tets()` makes); hexahedra by splitting are split after it, every one valid
+    (engineer/split_spot, which stops the build at the places where one is not, with the fill kept). `notes`: the build's
+    notes, for what the split did. `split`: Opus's fixes on that step (split_spot.run). `filled_by`: puts back the fill a
+    stopped build kept and says whether it did: then nothing before the split is made again."""
+    tets = tets or (lambda: _generate_tets(gmsh, merges, volume_factor, notes, folder))
     if int(gmsh.option.getNumber("Mesh.SubdivisionAlgorithm")) != 2:
-        return tets()
-    gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 0)
-    try:
-        done = tets()
-    finally:
-        gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 2)
-    try:
-        from meshpipeline.engineer import split_hex as SPLIT
-        said = SPLIT.words(SPLIT.split(gmsh, SLIVER_FLOOR))
-    except Exception as exc:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: gmsh's own split, as it was
-        print(f"split_hex failed, gmsh's split instead: {exc}", file=sys.stderr)
-        if not len(gmsh.model.mesh.getElementsByType(5)[0]):
-            gmsh.model.mesh.refine()
-        said = SPLIT_FELL_BACK.format(why=(str(exc).strip() or type(exc).__name__)[:160])
+        tets()
+        return
+    again = filled_by is not None and filled_by()
+    if not again:
+        gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 0)
+        try:
+            tets()
+        finally:
+            gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 2)
+    said = SPLIT.run(gmsh, SLIVER_FLOOR, folder=folder, again=again, **(split or {}))
     if said and notes is not None:
         notes.append(said)
-    return done
 
 
-def _generate_tets(gmsh, merges: dict[str, Any], cusps: list[dict[str, Any]] | None = None,
-                   volume_factor: float = 1.0, notes: list[str] | None = None,
-                   folder: Any = None, spots: bool = False) -> list[dict[str, Any]]:
-    """The mesh: with tiny faces merged, the surfaces first and their nodes put back on the CAD (MESH-9); with cusps
-    at split lines, the curves first and each split line aligned with its other edge, then the surfaces and the
-    cusps closed (CUSP-1); then the volume. Returns the cusps closed. A mesh the cusps break is made again as drawn
-    (each cusp says why), never a failed build."""
+def _fill_again(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], result: dict[str, Any]) -> bool:
+    """The filled mesh of the build that stopped at the split put back (engineer/filled), its earlier fixes in it; False when
+    this build goes on from none."""
+    if not job.get("fill_base") or not FILLED.restore(gmsh, Path(job["fill_base"])):
+        return False
+    from meshpipeline.engineer.gmsh_prep import keep_surface
+    keep_surface(gmsh, Path(job["out"]))
+    result["applied"] += FILLED.rows(Path(job["fill_base"]), [*SPOT.of(controls), *(
+        c for c in FILLED.of(controls, SPLIT.OP)[:-1] if c.get("how") == "script")])
+    result["notes"].append("the filled mesh of the build that stopped was kept, and only the split into hexahedra was done again")
+    return True
+
+
+def _generate_tets(gmsh, merges: dict[str, Any], volume_factor: float = 1.0, notes: list[str] | None = None,
+                   folder: Any = None) -> None:
+    """The mesh: with tiny faces merged, the surfaces first and their nodes put back on the CAD (MESH-9);
+    then the volume."""
     tiny = _tiny(merges)
-    if any(not c.get("left") for c in cusps or []):
-        try:
-            done = _cusped(gmsh, merges, cusps)
-            _volume(gmsh, volume_factor, folder=folder, spots=spots)
-            return _still_closed(gmsh, done)
-        except SPOT.Stopped as stop:
-            if stop.touch:          # (two parts that touch: no cusp's doing, and drawing them open changes nothing)
-                raise
-            _open_cusps(gmsh, cusps, stop)
-        except Exception as exc:      # noqa: BLE001 - the cusps as drawn, said; the part is meshed without them
-            _open_cusps(gmsh, cusps, exc)
     if tiny:
-        gmsh.model.mesh.generate(2)
+        surfaces(gmsh)
         _settle(gmsh, merges)
-    _volume(gmsh, volume_factor, notes, (lambda: _settle(gmsh, merges)) if tiny else None, folder, spots)
-    return []
-
-
-def _still_closed(gmsh, done: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The cusps still closed: one beside a place meshed again since is as the CAD draws it (surface_cross._with_lent)."""
-    from meshpipeline.engineer.surface_cross import lent
-    on = {c for k, of in (lent(gmsh) if done else {}).items() for c in {k} | of}
-    for c in done:
-        if int(c["split"]) not in on:
-            c["left"] = "a place beside it was meshed again, so it is as drawn"
-    return [c for c in done if int(c["split"]) in on]
+    else:
+        _edges(gmsh, folder)
+    _volume(gmsh, volume_factor, notes, (lambda: _settle(gmsh, merges)) if tiny else None, folder)
 
 
 def _tiny(merges: Any) -> bool:
     return bool(merges and (merges.get("faces") or merges.get("chains")))
-
-
-def _cusped(gmsh, merges: dict[str, Any], cusps: Any) -> list[dict[str, Any]]:
-    """The surface with its cusps meshed through (CUSP-1); the cusps closed."""
-    from meshpipeline.engines.gmsh import fea_cusp as CUSP
-
-    gmsh.model.mesh.generate(1)
-    CUSP.align(gmsh, cusps)
-    gmsh.model.mesh.generate(2)
-    if _tiny(merges):
-        _settle(gmsh, merges)
-    return CUSP.close(gmsh, cusps)
-
-
-def _open_cusps(gmsh, cusps: Any, exc: Exception) -> None:
-    for c in cusps:
-        c["left"] = f"meshing through it failed ({str(exc)[:120]}), so the part was meshed as drawn"
-    gmsh.model.mesh.clear()
 
 
 def _settle(gmsh, merges: dict[str, Any]) -> None:
@@ -1465,7 +1422,8 @@ def _joints(gmsh, controls: list[dict[str, Any]], facts: dict[str, Any], result:
         elif non_tet(mesh):
             block = {"parts": len(vols), "words": "the parts hold hexahedra, prisms or pyramids: the solver files are "
                                                   "one mesh (the parts share their nodes where they touch, each part "
-                                                  "an element set); contact and ties are written for tetrahedra only"}
+                                                  "an element set); contact and ties are written for tetrahedra only",
+                     **J.one_mesh(mesh, controls, mm_per_unit=1.0)}
         else:
             block = J.facts(mesh, controls, mm_per_unit=1.0)
             done = True
@@ -1474,6 +1432,8 @@ def _joints(gmsh, controls: list[dict[str, Any]], facts: dict[str, Any], result:
                  "words": f"the joints could not be read on this mesh ({type(exc).__name__}: {str(exc)[:160]}); the "
                           "solver files share nodes where the parts touch"}
     facts["joints"] = block
+    if block.get("own_nodes") and facts.get("nodes"):
+        facts["nodes"] = int(facts["nodes"]) + int(block["own_nodes"])      # (as every file holds them)
     opened = list(block.get("open") or [])
     for c in cmds:
         mine = [str(r.get("words")) for r in block.get("pairs") or [] if r.get("by") == c.get("id")]
@@ -1500,8 +1460,8 @@ MEASURED_LIMITS = (("min_quality", "worst element shape (scaled Jacobian)", Fals
                    ("max_growth", "largest size ratio of two neighbours", True))
 
 
-def _limits(controls: list[dict[str, Any]], facts: dict[str, Any], applied: list[dict[str, Any]]) -> None:
-    """set_quality_limits on an FEA solid mesh (clean-out E2, 18 Dec: it got no row): each limit measured on the
+def _limits(controls: list[dict[str, Any]], facts: dict[str, Any], applied: list[dict[str, Any]], *, solid: bool = True) -> None:
+    """set_quality_limits on an FEA solid mesh (or a 2D model: `solid` False) (clean-out E2, 18 Dec: it got no row): each limit measured on the
     built mesh and said met or not; a CFD face measure is said to be one. Done = every measured limit met."""
     c = next((c for c in reversed(controls) if c.get("op") == "quality_limits"), None)
     if c is None:
@@ -1529,8 +1489,7 @@ def _limits(controls: list[dict[str, Any]], facts: dict[str, Any], applied: list
                          "the shape limit here")
     if c.get("min_quality") is not None and measured.get("min_quality") is not None \
             and float(measured["min_quality"]) < float(c["min_quality"]):
-        words.append("the route meshes to its own floor and takes no shape target: set_optimise (netgen, mend) or a "
-                     "local size at the bad spots lifts the worst shape")
+        words.append("the route meshes to its own floor and takes no shape target")
     applied.append({"id": c.get("id"), "op": "quality_limits", "done": bool(met) and all(met),
                     "measured": measured, "note": "; ".join(words)})
 
@@ -1549,40 +1508,22 @@ def _rest_rowed(controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -
         applied.append({"id": c.get("id"), "op": op, "done": False, "note": note})
 
 
-def _worst_tet10(gmsh, known: dict[int, float] | None = None) -> float | None:
-    """The worst minSICN over the quadratic elements: 10-node tetrahedra and 20- or 27-node hexahedra (a split mesh at
-    order 2), None when there are none. `known`: the kinds whose worst was just read (curved.unfold), not read again."""
-    worst = None
-    for kind in (11, 17, 12):
-        tags, _n = gmsh.model.mesh.getElementsByType(kind)
-        if len(tags):
-            w = known[kind] if known and kind in known else \
-                float(gmsh.model.mesh.getElementQualities(tags, "minSICN").min())
-            worst = w if worst is None else min(worst, w)
-    return worst
-
-
 def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: dict[str, Any],
               into: dict[str, Any]) -> tuple[Any, ...]:
     """The part read and every command set up as gmsh's own controls, nothing meshed yet (the build and the count
-    probe start from the same setup): (loaded, sizer, field, order, mesher, merges, structured, cusps)."""
+    probe start from the same setup): (loaded, sizer, field, order, mesher, merges, structured)."""
     from meshpipeline.engineer import gmsh_facts as GF
     from meshpipeline.engineer.gmsh_sizes import Sizer, set_background
 
     loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"),
                      kept=Path(job["scene"]).parent)
     into["notes"] += load_notes(loaded)
-    if job.get("mend") is False:
-        gmsh.model.setAttribute(NO_MEND, ["1"])
-    if job.get("each_part"):
-        from meshpipeline.engineer.gmsh_prep import mark_each
-        mark_each(gmsh)
-    from meshpipeline.engineer import touching as TOUCH
-    met = TOUCH.share(gmsh)
-    if met:
-        into["notes"].append(met["words"])
+    new = job.get("resurface")
     sizer = Sizer(gmsh, scene)
-    field = sizer.run(controls)
+    # (the sizes Opus gave a spot before the whole surface was made anew are sizes of that surface too)
+    sizer_controls = controls + [{"id": c.get("id"), "op": "size", "where": c["faces"], "size_mm": c["size_mm"]}
+                                 for c in SPOT.of(controls) if new and c.get("how") == "remesh" and c.get("size_mm")]
+    field = sizer.run(sizer_controls)
     into["applied"] += sizer.applied
     into["automatic_refinement"] = getattr(sizer, "auto_rows", [])
     set_background(gmsh, field)
@@ -1596,35 +1537,139 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     unset = default_mesher(scene)
     gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS[unset])
     gmsh.option.setNumber("Mesh.Optimize", 1)
-    # curved (second order) elements: the elastic + optimisation pass that untangles midside nodes moved
-    # onto the CAD
-    gmsh.option.setNumber("Mesh.HighOrderOptimize", HIGH_ORDER_OPTIMIZE)
     # quadratic hexahedra, prisms and pyramids as the solvers take them (20, 15 and 13 nodes, no face or
     # centre nodes); a quadratic tetrahedron has 10 nodes either way
     gmsh.option.setNumber("Mesh.SecondOrderIncomplete", 1)
     order = _elements(gmsh, controls, into["applied"])
-    mesher = _volume_mesher(gmsh, controls, into["applied"]) or unset
-    if job.get("volume_mesher") in VOLUME_MESHERS:
-        # (the build made again after HXT failed: GmshFea._delaunay_again, which says so)
-        mesher = str(job["volume_mesher"])
-        gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS[mesher])
-    _machine_threads(gmsh, mesher, job)
+    chosen = _volume_mesher(gmsh, controls, into["applied"])
     if job.get("one_thread"):
-        # (GmshFea._one_thread_again)
+        # (Opus's fix "one_by_one", and engineer/find_spot)
         gmsh.option.setNumber("Mesh.MaxNumThreads2D", 1)
     _compounds(gmsh, controls, into)
-    if job.get("surface_steps"):
-        # THE SURFACE WATCHDOG'S STEPS (engineer/surface_watch): only the surfaces that kept the mesher quiet
-        from meshpipeline.engineer import surface_watch as SW
-        into.setdefault("notes", []).extend(SW.apply(gmsh, job["surface_steps"]))
+    if not loaded.get("surface") and sizer.by_name_on_curves():
+        from meshpipeline.engines.gmsh import circle_minimum as CM
+        CM.give_way(gmsh, sizer.by_name_on_curves())
     # (no element estimate - Areen, 21 Dec: MESH-24 sizes every short edge and narrow face, no budget)
     merges = _small_features(gmsh, controls, sizer, field, into["applied"], estimate=None, volume_mm3=0.0)
     structured = _structured(gmsh, controls, into["applied"])
-    cusps = _cusps(gmsh, loaded, merges)
-    if job.get("volume_mesher"):
-        for c in cusps:
-            c["left"] = "the volume could not be filled with it closed, so the part was meshed as drawn"
-    return loaded, sizer, field, order, mesher, merges, structured, cusps
+    hexahedra = any(c.get("op") == "elements" and c.get("kind") == "hexahedra" for c in controls)
+    mesher = chosen or (TAKES_QUADS if structured or hexahedra else unset)
+    gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS[mesher])
+    _machine_threads(gmsh, mesher, job)
+    print(AT_ONCE_SAID.format(1 if job.get("one_thread") else int(gmsh.option.getNumber("General.NumThreads"))), flush=True)
+    if new and not loaded.get("surface"):
+        _from_kernel(gmsh, sizer, field, controls, into, new, Path(job["out"]))
+        loaded["surface"] = True                      # (read again, not cleared, by a second try: _build)
+        return loaded, sizer, None, order, mesher, {}, []
+    if new:
+        _remeshed(gmsh, job, sizer, field, controls, into)
+        return loaded, sizer, None, order, mesher, {}, []
+    return loaded, sizer, field, order, mesher, merges, structured
+
+
+#: said when the surface gmsh made of the triangles does not hold their volume
+OFF_TRIANGLES = "the surface made from the triangles does not hold their volume"
+#: ... to this share: sizes too coarse for a narrow round part cut its corners off
+TRIANGLES_SHARE = 0.02
+
+
+def _held(gmsh, notes: list[str] | None, loose: bool) -> None:
+    """The surface mesh of a part read from triangles held against the triangles (gmsh_facts.HOLDS). Off by more than
+    TRIANGLES_SHARE stops the build; `loose` (Opus asked for the volume filled as it stands): it is meshed as it is and
+    said."""
+    import numpy as np
+
+    from meshpipeline.cad import triangle_solid as TS
+    from meshpipeline.cad.ingest.surface import _consistent_flips
+    from meshpipeline.engineer import surface_cross as CROSS
+    from meshpipeline.engineer.gmsh_facts import HOLDS
+
+    kept = gmsh.model.getAttribute(HOLDS)
+    if not kept or not float(kept[0]):
+        return
+    X, T, _own = CROSS.surface(gmsh)
+    if not len(T):
+        return
+    # (each piece wound one way first: gmsh does not wind the faces it makes of triangles alike)
+    turned = np.asarray(_consistent_flips(T)).astype(bool)
+    T[turned] = T[turned][:, [0, 2, 1]]
+    _comp, vol, depth = TS.pieces(X, T)
+    off = float(np.where(np.asarray(depth) % 2 == 0, 1.0, -1.0) @ np.abs(vol)) / abs(float(kept[0])) - 1.0
+    if abs(off) <= TRIANGLES_SHARE:
+        return
+    if not loose:
+        raise RuntimeError(f"{OFF_TRIANGLES} ({100 * off:+.1f}%)")
+    if notes is not None:
+        notes.append(f"this mesh holds {100 * off:+.1f}% against the volume your triangles hold")
+
+
+#: said when no surface a volume can be filled in was found
+NO_REMESH = "the triangles could not be made into a surface a volume can be filled in"
+
+
+def _drawn(job: dict[str, Any]) -> Any:
+    from meshpipeline.engineer.gmsh_facts import drop_back_to_back, surface_triangles
+
+    return drop_back_to_back(surface_triangles(Path(job["cad"])) * float(job.get("unit_to_mm") or 1.0))[0]
+
+
+def _asked_at(gmsh, sizer: Any, field: int | None, controls: list[dict[str, Any]], size: float) -> dict[str, Any]:
+    """The sizes asked, as a surface made without gmsh's own faces reads them (engineer/gmsh_sizes.Sizer.on_faces)."""
+    return {"sizes": sizer.on_faces(field, size), "points_per_circle": float(sizer.ppc)}
+
+
+def _grown_from(gmsh, controls: list[dict[str, Any]], size: float) -> None:
+    """The volume grows from the surface made anew, and is as fine inside as the sizes asked in space."""
+    from meshpipeline.engineer.gmsh_sizes import regions_again, set_background
+
+    set_background(gmsh, regions_again(gmsh, controls, size))
+    gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 1)
+
+
+def _remeshed(gmsh, job: dict[str, Any], sizer: Any, field: int | None, controls: list[dict[str, Any]],
+              into: dict[str, Any]) -> None:
+    """OPUS'S "resurface" on a part read from triangles: the faces remeshed straight from them (engineer/surface_remesh), at the
+    sizes asked; the volume then grows from them."""
+    from meshpipeline.engineer import surface_remesh as REMESH
+
+    size, new = float(gmsh.option.getNumber("Mesh.MeshSizeMax")), job["resurface"]
+    try:
+        got = REMESH.replace(gmsh, size, folder=Path(job["out"]), places=new.get("places"),
+                             raw=new.get("surface") == "as_drawn", drawn=_drawn(job),
+                             wrap=new.get("surface") == "wrapped",
+                             off=new.get("distance_mm"), fold=new.get("fold_deg"), only=True,
+                             kept_in=Path(new["folder"]) if new.get("folder") else None,
+                             **_asked_at(gmsh, sizer, field, controls, size))
+    except ValueError as exc:
+        raise _no_surface(NO_REMESH, exc) from exc
+    _grown_from(gmsh, controls, size)
+    into["notes"].append("asked by the engineer: " + got["words"])
+
+
+def _no_surface(what: str, exc: Exception) -> Exception:
+    """No surface came of the triangles Opus asked for: its fix did not work, is taken off again, and the next one goes on from
+    the surface before it (engineer/spot)."""
+    return SPOT.Stopped(f"this fix did not work ({what}: {exc}); the surface is as it was before it", [], [], [], kind="fix")
+
+
+def _from_kernel(gmsh, sizer: Any, field: int | None, controls: list[dict[str, Any]], into: dict[str, Any],
+                 new: dict[str, Any], folder: Path) -> None:
+    """OPUS'S "resurface" on a CAD part: its faces replaced by the CAD kernel's triangles, meshed again (engineer/kernel_surface)."""
+    from meshpipeline.engineer import kernel_surface as KERNEL
+    from meshpipeline.engineer.gmsh_prep import mark_each
+
+    size = min(float(sizer._owner_base()), float(gmsh.option.getNumber("Mesh.MeshSizeMax")))
+    asked = [float(c["size_mm"]) for c in controls if isinstance(c.get("size_mm"), int | float)]
+    try:
+        got = KERNEL.replace(gmsh, size, finest=min([size, *asked]), way=str(new.get("surface") or ""),
+                             off=new.get("distance_mm"), fold=new.get("fold_deg"), folder=folder,
+                             kept_in=Path(new["folder"]) if new.get("folder") else None, places=new.get("places"),
+                             **_asked_at(gmsh, sizer, field, controls, size))
+    except ValueError as exc:
+        raise _no_surface("no sound surface came of the CAD kernel's triangles", exc) from exc
+    mark_each(gmsh)                               # (the model is a new one; each part is filled on its own)
+    _grown_from(gmsh, controls, size)
+    into["notes"].append(got["words"])
 
 
 def load_notes(loaded: dict[str, Any]) -> list[str]:
@@ -1641,7 +1686,7 @@ def load_notes(loaded: dict[str, Any]) -> list[str]:
                      "is unchanged; no material was removed)")
     if loaded.get("bond_words"):
         notes.append(str(loaded["bond_words"]))
-    return notes
+    return notes + list(loaded.get("read_words") or [])
 
 
 #: gmsh's own names for its Mesh.Algorithm (2D) and Mesh.Algorithm3D numbers (the gmsh reference manual's option table)
@@ -1683,13 +1728,21 @@ def _build(job: dict[str, Any]) -> None:
 
     from meshpipeline.engineer import gmsh_facts as GF
     from meshpipeline.engineer import second_order as SECOND
+    from meshpipeline.engineer import surface_tips as TIPS
+    from meshpipeline.engineer.gmsh_prep import stop_unjoined
 
     out = Path(job["out"])
     controls = list(job.get("controls") or [])
     scene = json.loads(Path(job["scene"]).read_text(encoding="utf-8"))
     result: dict[str, Any] = {"ok": False, "engine": "gmsh", "applied": [], "notes": [], "error": ""}
     script = GS.of(controls)
+    if script is not None and job.get("spot_base") and controls.index(script) < controls.index(SPOT.of(controls)[-1]):
+        # (a fix at the stop of a scripted mesh goes on from the surface the script left, not from the script again)
+        result["applied"].append({"id": script.get("id"), "op": GS.OP, "done": True, "note": "its surface is the one this build goes on from"})
+        script = None
     factor = 1.0
+    #: what the count did to the build's sizes, in words: Opus reads it with the mesh, or with the stop
+    counts: dict[str, str] = {}
     loaded: dict[str, Any] = {}
     t0 = time.monotonic()
     gmsh.initialize(["-noenv"])
@@ -1704,11 +1757,11 @@ def _build(job: dict[str, Any]) -> None:
         def setup(into: dict[str, Any]) -> tuple[Any, ...]:
             return _prepared(gmsh, job, controls, scene, into)
 
-        loaded, sizer, field, order, mesher, merges, structured, cusps = setup(result)
-        if job.get("spots") and script is None:       # (Opus's own script may make the solid)
+        loaded, sizer, field, order, mesher, merges, structured = setup(result)
+        if script is None:       # (Opus's own script may make the solid)
             SPOT.solid(gmsh)
+            stop_unjoined(gmsh, loaded, job.get("reading"))
         result["tool"] = tool_of(gmsh)
-        cusp_rows = list(cusps)
         whole_f, volume_f = _landing(gmsh)
 
         def fresh_mesh(tried: bool) -> tuple[Any, ...]:
@@ -1717,9 +1770,9 @@ def _build(job: dict[str, Any]) -> None:
             # the part again, with the same commands (their rows already said once)
             if not loaded.get("surface"):
                 gmsh.model.mesh.clear()
-                return loaded, sizer, field, order, mesher, merges, structured, cusps
+                return loaded, sizer, field, order, mesher, merges, structured
             if not tried:
-                return loaded, sizer, field, order, mesher, merges, structured, cusps
+                return loaded, sizer, field, order, mesher, merges, structured
             gmsh.clear()
             return setup({"applied": [], "notes": []})
         straight = any(c.get("op") == "optimise" and c.get("method") == "straight_midsides" for c in controls)
@@ -1750,54 +1803,73 @@ def _build(job: dict[str, Any]) -> None:
         volume = sum(float(p.get("volume_mm3") or 0) for p in scene.get("parts") or [] if isinstance(p, dict))
         factor = 1.0
         tries: list[tuple[float, int]] = []
-        cusps_done: list[dict[str, Any]] = []
         tried = False
         mesh_s = 0.0
-        base_factor = (SPOT.read(Path(job["spot_base"])) or {}).get("size_factor") if job.get("spot_base") else None
+        base = job.get("curve_base") or job.get("spot_base") or job.get("fill_base")
+        base_factor = (SPOT.read(Path(base)) or {}).get("size_factor") if base else None
         if base_factor:
-            factor = float(base_factor)         # (the kept surface's own scale)
-        elif target and volume:
+            factor = float(base_factor)         # (the kept mesh's own scale)
+        elif target and volume and script is None:      # (a script's sizes are its own)
             # (its rule reads the count from faces at the size asked, whatever they are meshed at afterwards)
-            factor, aims = _aim(gmsh, target, volume, max(whole_f, 1.0), fresh_mesh)
-            tried = tried or bool(aims)
+            factor, aims, stopped = _aim(gmsh, target, volume, max(whole_f, 1.0), fresh_mesh)
+            tried = True
             result["count_aim"] = aims
-        for _i in range(COUNT_BUILDS if target and not SPOT.of(controls) else 1):
+            if stopped:
+                counts["count_not_aimed"] = (
+                    f"the size for the {target:,} elements asked is read from surface meshes of the part, and that stopped at "
+                    f"surface mesh {len(aims) + 1} ({stopped}): every size is x {factor:.3g}")
+                result["notes"].append(counts["count_not_aimed"])
+        # (a build going on from a stop carries a fix with its base: its count is what it is, and is said)
+        corrects = bool(target) and script is None and not any("base" in c for c in controls)
+        for _i in range(COUNT_BUILDS if corrects else 1):
             gmsh.option.setNumber("Mesh.MeshSizeFactor", factor * whole_f)
-            loaded, sizer, field, order, mesher, merges, structured, cusps = fresh_mesh(tried)
+            loaded, sizer, field, order, mesher, merges, structured = fresh_mesh(tried)
             tried = True
             t_mesh = time.monotonic()
-            fixed = functools.partial(_spot_fixed, gmsh, job, controls, merges, cusps, result)
-            cusps_done = (_scripted(gmsh, script, job, result) if script is not None else
-                          _generate(gmsh, merges, cusps, volume_f, result["notes"], out, tets=fixed)
-                          if SPOT.of(controls) else
-                          _generate(gmsh, merges, cusps, volume_f, result["notes"], out, bool(job.get("spots"))))
+            refilled = CURVE.refilled(gmsh, job, controls, result)      # (only its curving failed: nothing before it is made again)
+            if refilled:
+                pass
+            elif script is not None:
+                _scripted(gmsh, script, job, result)
+            else:
+                _generate(gmsh, merges, volume_f, result["notes"], out,
+                          tets=functools.partial(_spot_fixed, gmsh, job, controls, merges, result) if SPOT.of(controls) else None,
+                          split={"fixes": FILLED.of(controls, SPLIT.OP), "applied": result["applied"],
+                                 "cores": int(job.get("machine_cpus") or 1)},
+                          filled_by=functools.partial(_fill_again, gmsh, job, controls, result))
             mesh_s = time.monotonic() - t_mesh
             n = sum(len(t) for t in gmsh.model.mesh.getElements(3)[1])
             tries.append((factor, n))
-            if not target or n == 0 or COUNT_BAND[0] <= n / target <= COUNT_BAND[1] or _i == COUNT_BUILDS - 1:
+            if refilled or not target or n == 0 or COUNT_BAND[0] <= n / target <= COUNT_BAND[1] \
+                    or not corrects or _i == COUNT_BUILDS - 1:
                 break
             was = factor
             factor *= (n / target) ** (1.0 / 3.0)
-            result["notes"].append(f"the build landed {n:,} elements, far from the {target:,} asked, so it was built once more with every size x "
-                                   f"{factor:.3g} (was x {was:.3g})")
+            counts["count_corrected"] = (f"the first build came to {n:,} elements where {target:,} were asked, so every size was "
+                                         f"changed once, from x {was:.3g} to x {factor:.3g}, and it was built again")
+            result["notes"].append(counts["count_corrected"])
         if target and tries:
             # (the mesh made last is the one kept: making an earlier one again would be another whole build)
             best_f, best_n = tries[-1]
+            if "count_corrected" in counts:
+                result["notes"].remove(counts["count_corrected"])
+                counts["count_corrected"] += f": {best_n:,} elements"
+                result["notes"].append(counts["count_corrected"])
             c = next(c for c in reversed(controls) if c.get("op") == "count_target")
-            result["applied"].append({"id": c.get("id"), "op": "count_target", "done": True,
-                                      "note": f"every size scaled by {best_f:.3g} to reach {best_n:,} elements "
-                                              f"(asked {target:,}; the scale set from a surface mesh, "
-                                              + (f"{len(tries)} builds: the first was far off" if len(tries) > 1
-                                                 else "one build") + "; counts are never exact)"})
-            result["size_factor"] = round(best_f, 4)
+            said = f"{best_n:,} elements by the script, whose sizes are its own" if script is not None else \
+                counts.get("count_corrected") or f"every size x {best_f:.3g}, set from surface meshes, came to {best_n:,} elements in one build"
+            result["applied"].append({"id": c.get("id"), "op": "count_target", "done": True, "note": "; ".join(
+                [f"{said} (asked {target:,})", *([counts["count_not_aimed"]] if "count_not_aimed" in counts else [])])})
+            if script is None:
+                result["size_factor"] = round(best_f, 4)
         # NO SHAPE PASS UNASKED (the audit, 16 Dec): the worst linear shape is said; a pass is the engineer's
         worst = _worst_tet4(gmsh)
         if worst is not None:
             result["worst_linear_shape"] = round(worst, 4)
             if worst < SLIVER_FLOOR:
-                result["notes"].append(f"worst element shape {worst:.3g} before any shape pass (set_optimise "
-                                       "netgen can lift it, moving nodes off the sizes asked)")
-        _optimise(gmsh, controls, result)
+                result["notes"].append(f"worst element shape {worst:.3g} before any shape pass,{_worst_at(gmsh, (4,))}")
+        if not refilled:
+            _optimise(gmsh, controls, result)
         if order >= 2 and straight:
             # the engineer chose straight midside nodes: every quadratic element keeps its linear shape
             gmsh.option.setNumber("Mesh.SecondOrderLinear", 1)
@@ -1807,79 +1879,63 @@ def _build(job: dict[str, Any]) -> None:
                                       "note": "quadratic elements with straight midside nodes (each keeps its "
                                               "linear shape; curved faces are a little less true)"})
         elif order >= 2:
-            SECOND.make(gmsh)
-            worst = _worst_tet10(gmsh)
-            if worst is not None and worst <= 0.0:
-                # curving onto the CAD folded some elements even after the untangling pass: THOSE ones are kept straight
-                # (engineer/curved; mesh hunt, 22 Dec: one folded element straightened the whole mesh, and round parts
-                # lost 3 to 10% of their volume)
-                from meshpipeline.engineer import curved as CURVED
-                got = CURVED.unfold(gmsh)
-                if got and not got["left"]:
-                    worst = _worst_tet10(gmsh, got["worst"])
-                    result["notes"].append(f"curving the quadratic elements onto the CAD folded {got['folded']:,} of "
-                                           f"them, so {got['straight']:,} of {got['of']:,} midside nodes were kept "
-                                           "straight there; every other element follows the CAD" + (
-                                               f" ({got['whole']} thin round part{'s' if got['whole'] != 1 else ''} "
-                                               "kept straight throughout: half-curved, the wall would be too thick)"
-                                               if got["whole"] else ""))
-            if worst is not None and worst <= 0.0:
-                # still folded: the midside nodes all stay straight (a valid quadratic mesh, less true to the curved
-                # faces), said so
-                gmsh.model.mesh.setOrder(1)
-                gmsh.option.setNumber("Mesh.SecondOrderLinear", 1)
-                SECOND.make(gmsh)
-                result["notes"].append("curving the quadratic elements onto the CAD folded some of them, so their "
-                                       "midside nodes were kept straight")
-            elif worst is not None and worst < SLIVER_FLOOR:
-                lin = _worst_linear(gmsh)
-                result["notes"].append(f"curving the quadratic elements onto the CAD left the worst shape at "
-                                       f"{worst:.3g} (under the {SLIVER_FLOOR:g} floor); look_bad_elements shows "
-                                       "where. Straight midside nodes (optimise straight_midsides) would keep each "
-                                       "element's linear shape" + (f" ({lin:.3g} at worst)" if lin is not None
-                                                                   else ""))
+            worst = CURVE.run(gmsh, job, controls, merges, result)      # (elements folded there: the build stops)
+            if worst is not None and worst < SLIVER_FLOOR:
+                result["notes"].append(_curved_words(_worst_linear(gmsh), worst, _worst_at(gmsh, (11, 17, 18, 19))))
         if merges:
             from meshpipeline.engines.gmsh import fea_tiny as TINY
 
-            if order >= 2:
-                TINY.curve_midsides(gmsh, merges)
             TINY.fold_in(gmsh, merges)
-        if cusp_rows:
-            from meshpipeline.engines.gmsh import fea_cusp as CUSP
-
-            if cusps_done and order >= 2 and not gmsh.option.getNumber("Mesh.SecondOrderLinear"):
-                CUSP.curve_midsides(gmsh, cusps_done)
-            rec = CUSP.record(cusp_rows, cusps_done)
-            result["cusps"] = rec
-            said = CUSP.words(rec)
+        _structured_built(gmsh, structured, result["applied"])
+        if job.get("resurface"):
+            from meshpipeline.engineer import surface_remesh as REMESH
+            said = REMESH.drop_loose(gmsh)
             if said:
                 result["notes"].append(said)
-        _structured_built(gmsh, structured, result["applied"])
         each: dict[str, Any] = {}
         facts, arrays = GF.mesh_facts(gmsh, each=each)
         facts["order"] = order
+        CURVE.measured(result.pop("kept_straight", []), facts, arrays)
+        if lost := TIPS.measured(gmsh):
+            facts["lost_tips"] = lost
+            result["notes"].append(TIPS.words(lost))
+        if itself := made_itself(gmsh):         # (at the same sizes, on the face as it is: told, not hidden)
+            facts["not_unrolled"] = {"count": len(itself), "faces": itself}
+            result["notes"].append(f"{len(itself)} large round face(s) came out empty where they are meshed unrolled flat, so gmsh "
+                                   f"meshed them on the face itself, at the same sizes: {', '.join(itself[:12])}")
+        from meshpipeline.engineer import asked_places as AP
+        from meshpipeline.engineer.mesh_facts import MeshFacts
         from meshpipeline.engineer.size_rows import solid_rows
-        solid_rows(controls, result["applied"], facts, arrays["C"], arrays["H"], arrays["O"],
-                   scale=float(result.get("size_factor") or 1.0), automatic=bool(getattr(sizer, "auto_rows", None)),
-                   why_off=_off_why(gmsh))
+        scale = float(result.get("size_factor") or 1.0)
+        facts["finer"] = AP.finer(controls, scene, float(sizer.growth) - 1.0, scale=scale, needed=[
+            {"faces": [r["face"]], "size_mm": r["size_mm"], "why": "its curves and thin walls (automatic refinement)",
+             "not_on": [f"E{e}" for e in sizer.on_edges]}
+            for r in getattr(sizer, "auto_rows", None) or []] + [
+            {"faces": r["at"], "size_mm": r["size_mm"], "why": "where a face bends tightest (automatic refinement)",
+             "not_on": [f"E{e}" for e in sizer.on_edges]} for r in getattr(sizer, "bent_rows", None) or []])
+        ST.before_measuring(result)
+        solid_rows(controls, result["applied"], MeshFacts(facts, arrays), scale=scale, why_off=_off_why(gmsh))
         walls = GF.through_wall(scene, facts.get("faces") or {})
         if walls:
             facts["through_wall"] = walls
         _joints(gmsh, controls, facts, result)
+        THROUGH.check(gmsh, job, controls, facts, result)       # (parts that go through each other: the build stops)
         _limits(controls, facts, result["applied"])
         _rest_rowed(controls, result["applied"])
         result["elements"] = int(facts["elements"])
         # THE SPEED TABLE'S SAMPLE (engineer/mesher_speed): the mesher, the threads it ran on and the seconds of the
         # mesh that was kept (surfaces and volume, gmsh's optimiser included), beside its count
-        filler = int(gmsh.option.getNumber("Mesh.Algorithm3D"))         # (a fix at a spot may have changed it)
-        result["speed"] = {"mesher": next((k for k, v in VOLUME_MESHERS.items() if v == filler),
-                                          mesher or DEFAULT_VOLUME_MESHER),
-                           "threads": int(gmsh.option.getNumber("General.NumThreads")),
-                           "mesh_seconds": round(mesh_s, 2), "elements": int(facts["elements"])}
+        if not refilled:                # (a kept fill was not made here: no sample)
+            filler = int(gmsh.option.getNumber("Mesh.Algorithm3D"))         # (a fix at a spot may have changed it)
+            result["speed"] = {"mesher": next((k for k, v in VOLUME_MESHERS.items() if v == filler),
+                                              mesher or DEFAULT_VOLUME_MESHER),
+                               "threads": int(gmsh.option.getNumber("General.NumThreads")),
+                               "mesh_seconds": round(mesh_s, 2), "elements": int(facts["elements"])}
         if facts["elements"] == 0:
             raise RuntimeError("gmsh made no volume elements")
         gmsh.option.setNumber("Mesh.Binary", 1)      # written and read several times faster than text
         gmsh.write(str(out / "mesh.msh"))
+        result["in_file"] = BACK.counted(gmsh)       # (what the file has to hold: read back when this program has ended)
         GF.keep_arrays(out / "mesh_facts.npz", arrays)
         if each:
             GF.keep_each(out, each.pop("tags"), each)
@@ -1889,17 +1945,28 @@ def _build(job: dict[str, Any]) -> None:
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
         from meshpipeline.engineer.gmsh_prep import from_triangles
         result["error"] = f"{type(exc).__name__}: {exc}"
-        stop = None
-        if job.get("spots") and script is None and result.get("applied") is not None:
+        if script is None or isinstance(exc, SPOT.Stopped):      # (a stop is one in a scripted mesh too)
             stop = exc if isinstance(exc, SPOT.Stopped) else SPOT.failed(gmsh, exc)
             if stop.faces and stop.kind != "fix" and not (out / SPOT.SURFACE).exists():
                 SPOT.keep(gmsh, out)
-            SPOT.say(out, stop, scene, size_factor=factor, cusps=result.pop("cusps_closed", []),
+            at_once = {"faces_meshed_at_once": 1 if job.get("one_thread") else int(gmsh.option.getNumber("General.NumThreads")),
+                       **({"just_before": SPLIT_SAID} if split_race(out / "build.log") else {})} if stop.kind == "surface" else {}
+            cut = SPOT.look(gmsh, stop, out, Path(job["spot_base"]) if job.get("spot_base") else None)
+            lying = []
+            if stop.kind == "volume" and not stop.at:       # ("a segment and a facet intersect": gmsh does not say where)
+                from meshpipeline.engineer import touching as TOUCH
+                if lying := TOUCH.told(gmsh, stop.parts):
+                    stop.at, stop.count = [r["at_mm"] for r in lying], len(lying)
+                    stop.faces = sorted({*stop.faces, *(f for r in lying for f in r["faces"])})
+            by = {n: k for k, n in SPOT.FILLERS.items()}.get(int(gmsh.option.getNumber("Mesh.Algorithm3D")), "")
+            GS.leave(gmsh, out)
+            SPOT.say(out, stop, scene, size_factor=factor, **at_once, **({"cut_again": cut} if cut else {}),
+                     **({"edges_on_a_face_not_split_there": [{k: r[k] for k in ("edge", "face", "at_mm")} for r in lying]}
+                        if lying else {}),
+                     **({"filled_with": by} if by and stop.kind == "volume" else {}), **counts,
+                     **({"lost_tips": lost} if (lost := TIPS.measured(gmsh)) else {}),
                      **({"read_from_triangles": True} if from_triangles(gmsh) else {}))
             result["error"] = f"stopped at one spot: {stop}"
-        # WHERE it failed, when the surface said it (engineer/surface_cross): the faces and the place, for the next plan
-        if stop is None:
-            result["error"] += "".join(f". {n[0].upper()}{n[1:]}" for n in result["notes"] if "still crosses itself" in n)
     finally:
         result["seconds"] = round(time.monotonic() - t0, 2)
         write_json(out / "result.json", result)
@@ -1911,18 +1978,20 @@ def _surface(gmsh, factor: float) -> dict[str, Any]:
     area, mm^2."""
     gmsh.option.setNumber("Mesh.MeshSizeFactor", factor)
     t0 = time.monotonic()
-    gmsh.model.mesh.generate(2)
+    surfaces(gmsh)
     return {**_surface_now(gmsh), "seconds": round(time.monotonic() - t0, 2)}
 
 
 def _aim(gmsh, target: int, volume: float, whole_f: float,
-         fresh_mesh: Callable[[bool], Any]) -> tuple[float, list[dict[str, Any]]]:
-    """THE SIZE FACTOR FOR A COUNT TARGET, from surface meshes only: (factor, the surface meshes made). Up to
+         fresh_mesh: Callable[[bool], Any]) -> tuple[float, list[dict[str, Any]], str]:
+    """THE SIZE FACTOR FOR A COUNT TARGET, from surface meshes only: (factor, the surface meshes made, why it stopped
+    before it settled, or ""). Up to
     SURFACE_AIMS of them, each scaled by the cube root of how far the count its surface holds is from the target
     (SURFACE_TETS T + VOLUME_TETS V (T / A)^1.5), until it settles."""
     f, points = 1.0, []
     try:
         for _i in range(SURFACE_AIMS):
+            gmsh.option.setNumber("Mesh.MeshSizeFactor", f * whole_f)      # (a surface made from triangles is made here)
             fresh_mesh(True)
             pt = {"factor": f, **_surface(gmsh, f * whole_f)}
             points.append(pt)
@@ -1934,9 +2003,10 @@ def _aim(gmsh, target: int, volume: float, whole_f: float,
             f = nxt
             if settled:
                 break
-    except Exception as exc:  # noqa: BLE001 - the factor so far; the build's count says the rest
+    except Exception as exc:  # noqa: BLE001 - told with the build, whose own surface step stops where the surface fails
         print(f"count aim stopped: {exc}", file=sys.stderr)
-    return f, points
+        return f, points, str(exc).strip() or type(exc).__name__
+    return f, points, ""
 
 
 def _surface_now(gmsh) -> dict[str, Any]:
@@ -1965,34 +2035,40 @@ def _surface_now(gmsh) -> dict[str, Any]:
 
 #: THE CAD'S OWN LINE ON A CUT (16 Dec): a tessellation fine enough to stand beside a flow mesh's first layer - the
 #: scene's light one (diag / 30, 16 points round a circle) sat 0.08 mm off a 0.6 mm trailing edge, inside its layers
-#: the fine tessellation's largest distance from the CAD as a share of the part's diagonal, and its points round a circle
+#: the fine tessellation's distance from the CAD, asked of the kernel as a share of the part's diagonal, and its points
+#: round a circle
 FINE_SAG, FINE_POINTS_PER_CIRCLE = 1.0 / 100_000.0, 90
 
 
 def _fine(job: dict[str, Any]) -> None:
     """The part's fine tessellation (cad_fine.npz: nodes mm, triangles), for the gap to the CAD and the red CAD line on
-    a cut: the CAD kernel's own triangles, held to FINE_SAG of the part and FINE_POINTS_PER_CIRCLE round a curve. (The
+    a cut: the CAD kernel's own triangles, FINE_POINTS_PER_CIRCLE round a curve, each held to the face it is on
+    (engines/true_drawing: the kernel's word for its sag is not kept) with how far it may still be off. (The
     part was meshed for this once: a size-graded mesh has no bound on its cost where tiny curved faces sit on a big
-    part - 25 minutes for a bolted joint whose own mesh took five.) A face the kernel cannot tessellate: none is written,
-    and the caller's light tessellation stands in and says so."""
+    part - 25 minutes for a bolted joint whose own mesh took five.) A face the kernel cannot tessellate is left out and
+    named (22 Dec: two slivers of 0.1 mm2 took the whole drawing from a part of 1.5 m), and how far it reaches is what the
+    drawing may be off along its border. None at all: nothing is written, and the caller's light one stands in."""
     import gmsh
     import numpy as np
-    from OCP.BRep import BRep_Builder, BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepGProp import BRepGProp
     from OCP.BRepTools import BRepTools
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopLoc import TopLoc_Location
+    from OCP.GProp import GProp_GProps
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
+    from OCP.TopExp import TopExp, TopExp_Explorer
     from OCP.TopoDS import TopoDS, TopoDS_Shape
+    from OCP.TopTools import TopTools_IndexedMapOfShape
 
     from meshpipeline.engineer import gmsh_facts as GF
+    from meshpipeline.engines import cad_shape as SHAPE
+    from meshpipeline.engines import true_drawing
 
     out = Path(job["out"])
     brep = out / "cad_fine.brep"
     gmsh.initialize(["-noenv"])
     gmsh.option.setNumber("General.Terminal", 1)
     try:
-        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"))
+        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"), kept=out)
         b = gmsh.model.getBoundingBox(-1, -1)
         gmsh.write(str(brep))                # (the shape as the mesher reads it, in mm)
     finally:
@@ -2003,25 +2079,64 @@ def _fine(job: dict[str, Any]) -> None:
         BRepTools.Read_s(shape, str(brep), BRep_Builder())
     finally:
         brep.unlink(missing_ok=True)
-    BRepMesh_IncrementalMesh(shape, diag * FINE_SAG, False, 2.0 * np.pi / FINE_POINTS_PER_CIRCLE, True)
+    true_drawing.draw(shape, diag * FINE_SAG, 2.0 * np.pi / FINE_POINTS_PER_CIRCLE)
+    # each face once, however many solids share it
+    faces = TopTools_IndexedMapOfShape()
+    TopExp.MapShapes_s(shape, TopAbs_FACE, faces)
     X: list[Any] = []
     T: list[Any] = []
+    of: list[Any] = []
+    left: list[Any] = []
+    undrawn: list[float] = []
+    reach = 0.0
     at = 0
-    faces = TopExp_Explorer(shape, TopAbs_FACE)
-    while faces.More():
-        where = TopLoc_Location()
-        tri = BRep_Tool.Triangulation_s(TopoDS.Face_s(faces.Current()), where)
-        faces.Next()
-        if tri is None or not tri.NbTriangles():
-            print("fine tessellation: a face the CAD kernel could not tessellate", flush=True)
-            return
-        move = where.Transformation()
-        pts = [tri.Node(n).Transformed(move) for n in range(1, tri.NbNodes() + 1)]
-        X.append(np.array([(p.X(), p.Y(), p.Z()) for p in pts]))
-        T.append(np.array([tri.Triangle(n).Get() for n in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1 + at)
-        at += len(pts)
-    if X:
-        np.savez_compressed(out / "cad_fine.npz", X=np.concatenate(X), T=np.concatenate(T))
+    for f in range(1, faces.Extent() + 1):
+        drawn = true_drawing.of_face(TopoDS.Face_s(faces.FindKey(f)), diag * FINE_SAG * true_drawing.HELD)
+        if drawn is None:
+            area, round_it = GProp_GProps(), GProp_GProps()
+            BRepGProp.SurfaceProperties_s(faces.FindKey(f), area)
+            BRepGProp.LinearProperties_s(faces.FindKey(f), round_it)
+            undrawn.append(abs(float(area.Mass())))
+            # (no place on it is farther from its border than this: a circle has it at its middle, a strip half of it)
+            reach = max(reach, 2.0 * undrawn[-1] / max(float(round_it.Mass()), 1e-300))
+            continue
+        X.append(drawn[0])
+        T.append(drawn[1] + at)
+        of.append(np.full(len(drawn[1]), f, dtype=np.int64))
+        left.append(drawn[2])
+        at += len(drawn[0])
+    if undrawn:
+        print(f"fine tessellation: {len(undrawn)} face(s) the CAD kernel could not tessellate, {sum(undrawn):.3g} mm2 in all, "
+              "left out", flush=True)
+    if not X:
+        return
+    nodes, tris, face = np.concatenate(X), np.concatenate(T), np.concatenate(of)
+    off = SHAPE.off_at_borders(nodes, tris, np.concatenate(left), diag * SHAPE.SAME_PLACE, reach)
+    # WHAT EACH SOLID IS: its faces with their outward side, and its volume read twice - the kernel's integral and what
+    # its faces enclose. A file whose solid states another volume than its faces hold is then known as that, never taken for a fault of the mesh
+    sides: list[tuple[int, int, int]] = []
+    solids: list[list[float]] = []
+    parts = TopExp_Explorer(shape, TopAbs_SOLID)
+    while parts.More():
+        solid = parts.Current()
+        parts.Next()
+        mine = []
+        inner = TopExp_Explorer(solid, TopAbs_FACE)
+        while inner.More():
+            mine.append((faces.FindIndex(inner.Current()), -1 if inner.Current().Orientation() == TopAbs_REVERSED else 1))
+            inner.Next()
+        rows = [np.nonzero(face == f)[0] for f, _side in mine]
+        wound = np.concatenate([tris[r][:, ::side] for r, (_f, side) in zip(rows, mine, strict=True)] + [tris[:0]])
+        held, opening = SHAPE.surface_volume(nodes, wound, off[np.concatenate([*rows, np.zeros(0, np.int64)])])
+        if held < 0:
+            mine, held = [(f, -side) for f, side in mine], -held
+        sides += [(len(solids), f, side) for f, side in mine]
+        whole = GProp_GProps()
+        BRepGProp.VolumeProperties_s(solid, whole)
+        c = whole.CentreOfMass()
+        solids.append([abs(float(whole.Mass())), held, opening, c.X(), c.Y(), c.Z()])
+    np.savez_compressed(out / "cad_fine.npz", X=nodes, T=tris, face=face, off=off, undrawn=np.array(undrawn),
+                        sides=np.array(sides, dtype=np.int64).reshape(-1, 3), solids=np.array(solids).reshape(-1, 6))
 
 
 def main(argv: list[str]) -> int:
@@ -2031,6 +2146,8 @@ def main(argv: list[str]) -> int:
     if verb == "scene":
         _scene(job)
     elif verb == "build":
+        from meshpipeline.engines.signs_of_life import leave_marks
+        leave_marks(job["out"], "solid")            # (engineer/surface_watch tells a quiet step that works by them)
         _build(job)
     elif verb == "fine":
         _fine(job)

@@ -296,6 +296,47 @@ def _sphere_dirs(n: int) -> np.ndarray:
     return np.stack([r * np.cos(t), r * np.sin(t), z], axis=1)
 
 
+#: a wall edge runs along a lid's rim when its ends and its middle lie within this share of its own length of the rim (the
+#: lid's own chords and the wall's differ by far less)
+ON_RIM = 0.25
+
+
+def _pieces(wall, lids: list) -> np.ndarray:
+    """The piece each triangle of the wall belongs to: triangles that share an edge are one piece, but never across the rim
+    of a lid - there the fluid's wall ends. A pipe's metal is one closed skin, its bore joined to its outside by the flat
+    ends: on its shared points alone it was one piece, and VMTK was handed a closed surface (lab, 22 Dec)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    pts = np.asarray(wall.points, dtype=float)
+    tri = np.asarray(wall.faces).reshape(-1, 4)[:, 1:].astype(np.int64)
+    e = np.sort(np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]), axis=1)
+    of = np.tile(np.arange(len(tri)), 3)
+    edges, which = np.unique(e, axis=0, return_inverse=True)
+    which = which.ravel()
+    a, b = pts[edges[:, 0]], pts[edges[:, 1]]
+    long = np.linalg.norm(b - a, axis=1)
+    on = np.zeros(len(edges), dtype=bool)
+    for lid in lids:
+        rim = lid.extract_surface(algorithm="dataset_surface").clean().extract_feature_edges(
+            boundary_edges=True, feature_edges=False, manifold_edges=False, non_manifold_edges=False)
+        if not rim.n_cells:
+            continue
+        near = np.full(len(edges), True)
+        for p in (a, b, 0.5 * (a + b)):
+            left = np.flatnonzero(near)
+            if not len(left):
+                break
+            _c, at = rim.find_closest_cell(p[left], return_closest_point=True)
+            near[left] = np.linalg.norm(np.asarray(at).reshape(-1, 3) - p[left], axis=1) <= ON_RIM * long[left]
+        on |= near
+    order = np.argsort(which, kind="stable")
+    same = which[order][1:] == which[order][:-1]
+    one, two = of[order][:-1][same], of[order][1:][same]
+    joined = ~on[which[order][1:][same]]
+    g = coo_matrix((np.ones(int(joined.sum())), (one[joined], two[joined])), shape=(len(tri), len(tri)))
+    return connected_components(g, directed=False)[1]
+
+
 def fluid_wall(wall, lids: list, interior_point):
     """The pieces of the staged wall that bound the FLUID. A CAD part declared a body (a pipe's
     metal) stages every face of its solid as wall: the bore, the centre rod, and the part's
@@ -310,12 +351,13 @@ def fluid_wall(wall, lids: list, interior_point):
     import vtk
     if wall.n_cells == 0 or interior_point is None:
         return wall
-    con = wall.connectivity()
-    region = np.asarray(con.cell_data["RegionId"])
+    if not wall.is_all_triangles:
+        wall = wall.triangulate()
+    region = _pieces(wall, lids)
     n = int(region.max()) + 1
     if n < 2:
         return wall
-    parts = [con.extract_surface(algorithm="dataset_surface")]
+    parts = [wall.extract_surface(algorithm="dataset_surface")]
     tags = [region]
     for lid in lids:
         s = lid.extract_surface(algorithm="dataset_surface")
@@ -366,7 +408,7 @@ def fluid_wall(wall, lids: list, interior_point):
     logger.info("vmtk staging: %d of %d wall piece(s) bound the fluid (rays from the fluid hit "
                 "%s); the rest - an outer skin, a body outside the flow - are left out",
                 len(keep), n, hits_n.tolist())
-    return con.extract_cells(np.flatnonzero(np.isin(region, keep))).extract_surface(
+    return wall.extract_cells(np.flatnonzero(np.isin(region, keep))).extract_surface(
         algorithm="dataset_surface").clean()
 
 

@@ -6,6 +6,7 @@
 // running now). It reads no prose to decide anything: an event's TYPE and lane say what happened; a note
 // is only ever shown as it was said.
 import { DESIGNS_IN, ROWS, STAGE_ROW } from "../core/run_rows.js";
+import { tryHeading } from "../core/run_format.js";
 import { durationWords } from "./check_progress.js";
 import { asksWords } from "./outcome.js";
 
@@ -53,10 +54,10 @@ function advance(info) {
 const RECEIPT_MAX = 12;
 
 export function createRunProgress(now = () => Date.now()) {
-  let steps, attempt, waitingText, ended, meshInfo, lastEventAt, said, told, pre;
+  let steps, attempt, waitingText, movedText, ended, meshInfo, lastEventAt, said, told, pre;
   function reset() {
     steps = STEPS.map(([key, doing, label]) => ({ key, doing, label, state: "todo", seconds: null, t0: null, receipt: null }));
-    attempt = 1; waitingText = ""; ended = null; meshInfo = null; lastEventAt = 0; said = []; told = null; pre = null;
+    attempt = 1; waitingText = ""; movedText = ""; ended = null; meshInfo = null; lastEventAt = 0; said = []; told = null; pre = null;
   }
   reset();
   const step = (k) => steps.find((s) => s.key === k);
@@ -85,8 +86,12 @@ export function createRunProgress(now = () => Date.now()) {
   return {
     reset,
     lane(agent, at) { touch(at); const k = LANE_STEP[agent]; if (!k) return;
+      waitingText = ""; movedText = "";      // (a step of the run: a worker has it)
       const s = start(k, at); s.doing = LANE_DOING[agent] || STEPS[idx(k)][1]; },
+    /** `text`: no worker has the run yet; "" once one has */
     waiting(text) { waitingText = text || ""; },
+    /** the run moved to another machine and starts over there: nothing of it runs until a step of it speaks again */
+    moved(text, at) { reset(); touch(at); movedText = String(text || "").trim(); },
     /** the engine lane's own words: "Mesh engine: <engine> - <why>" (contracts/display_names.MESH_ENGINE_WHY) */
     engine(text, at) {
       // it names the engine and starts nothing: which step runs is the rows' to say (render/stage.js, lane)
@@ -172,7 +177,7 @@ export function createRunProgress(now = () => Date.now()) {
       steps.forEach((s) => {
         if (s.state === "active") { if (failed) { s.state = "failed"; s.seconds = (at - s.t0) / 1000; } else finish(s, at); }
       });
-      ended = { pass: !!data.pass, cancelled: !!data.cancelled, concerns: !!data.concerns, notes: !!data.notes,
+      ended = { pass: !!data.pass, cancelled: !!data.cancelled, concerns: !!data.concerns, notes: !!data.notes, off: String(data.off || ""),
                 unreviewed: !!data.unreviewed,
                 asks: data.asks ? (asksWords(data.asks) || "something you asked for was not met") : "",
                 total: data.totalMs != null ? data.totalMs / 1000 : null };
@@ -184,7 +189,7 @@ export function createRunProgress(now = () => Date.now()) {
       const t = now();
       const shown = steps.map((s) => ({ key: s.key, doing: s.doing, label: s.label, state: s.state,
         seconds: s.state === "active" ? null : s.seconds, receipt: s.receipt || null }));
-      const prefix = attempt > 1 ? `Attempt ${attempt}: ` : "";
+      const prefix = attempt > 1 ? `${tryHeading(attempt)}: ` : "";
       if (ended) {
         const total = ended.total;
         const took = total != null ? ` in ${durationWords(total)}` : "";
@@ -193,8 +198,8 @@ export function createRunProgress(now = () => Date.now()) {
           current: `Mesh ready${took}, but ${ended.asks}` };
         if (ended.pass) return { state: "done", live: false, steps: shown,
           current: (ended.concerns ? "Mesh delivered with concerns" : ended.unreviewed ? "Mesh ready, not reviewed"
-            : ended.notes ? "Mesh ready, with notes" : "Mesh ready")
-            + took };
+            : ended.notes && !ended.off ? "Mesh ready, with notes" : "Mesh ready")
+            + took + (ended.off && !ended.concerns && !ended.unreviewed ? `, ${ended.off}` : "") };
         if (ended.cancelled) return { state: "failed", live: false, steps: shown, current: "Run cancelled.",
           advice: "", can_retry: false };
         const at = steps.find((s) => s.state === "failed");
@@ -202,6 +207,12 @@ export function createRunProgress(now = () => Date.now()) {
           current: at ? `Stopped while ${at.doing.replace(/…$/, "").replace(/^./, (c) => c.toLowerCase())}.` : "The run ended without a mesh.",
           // (no line of its own on the way on: the run's closing message says it - final_result.GO_AGAIN / Opus)
           advice: "", can_retry: false };
+      }
+      // NO WORKER HAS THE JOB (core/state.waitingCopy: the server's own word): whatever was said before, that is what
+      // the run is waiting for
+      if (movedText || waitingText) {
+        return { state: "queued", live: true, waiting: true, steps: shown, current: movedText || waitingText, note: "",
+                 elapsed_s: null };
       }
       const active = steps.find((s) => s.state === "active");
       if (!active) {
@@ -213,9 +224,8 @@ export function createRunProgress(now = () => Date.now()) {
           return { state: "running", live: true, steps: shown, current: `${prefix}${pre.stage}…`, note: "",
                    elapsed_s: Math.max(0, (t - pre.at) / 1000), kind: pre.kind, progress: null, detail: "" };
         }
-        // the wait for a machine is said once: as the line itself, with its upper bound when the server sent one
         return { state: "queued", live: true, steps: shown,
-          current: started ? prefix + "Getting the next step ready…" : waitingText || "Waiting for a mesh machine to start…",
+          current: started ? prefix + "Getting the next step ready…" : "Waiting for a free machine…",
           note: "", elapsed_s: null };
       }
       const elapsed = Math.max(0, (t - active.t0) / 1000);

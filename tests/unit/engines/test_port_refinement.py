@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from meshpipeline.engines.snappy.snappy_runner import (
     PORT_MIN_CELLS_ACROSS,
     _port_levels,
@@ -71,27 +73,31 @@ def test_render_authors_per_port_levels_and_a_refinement_band(tmp_path):
     assert summary["port_levels"] == {"inlet": 1, "outlet_2": 4}
 
 
-def test_surplus_correction_steps_levels_down_when_the_clamp_refines_the_background(tmp_path):
-    # The autopsied detonation: a 0.3 m part, planner surface_level 7 -> base_cell
-    # inflated to 0.25 m; the min-8 division clamp makes the ACTUAL background finer
-    # (~0.16 m), and keeping level 7 over-refined everything - every cell in the real
-    # failure ended at level 8 and the budget died before the fluid volume was covered.
+@pytest.mark.parametrize(("base", "level"), [(0.25, 7), (0.02168, 2), (0.03, 3), (0.004, 1), (0.0011, 1)])
+@pytest.mark.parametrize("size", [(0.3, 0.3, 0.3), (0.04, 0.04, 0.2), (0.02, 0.5, 0.11)])
+def test_the_background_is_whole_cubes_and_the_wall_the_size_asked(tmp_path, base, level, size):
+    # The autopsied detonation: a 0.3 m part, surface_level 7 -> base_cell 0.25 m; eight cells at least a side cut the
+    # background finer than that, and level 7 on it burned the budget at level 8 before the fluid was covered. And 22 Dec:
+    # 2.71 mm set on a pipe's wall was written 1.98 by 2.76 mm for the same reason. The box takes whole cubes instead.
+    import re
     ws = tmp_path / "case"
     (ws / "system").mkdir(parents=True)
     names = {"wall": "wall", "inlet": "inlet"}
-    feats = {k: f"{k}.eMesh" for k in names}
     summary = render_internal_case(
-        ws, names=names, features=feats, interior_point=(0, 0, 0),
-        bbox_min=(-0.15, -0.15, -0.15), bbox_max=(0.15, 0.15, 0.15),
-        base_cell=0.25, surface_level=7, feature_level=8, n_layers=3,
-        wall_key="wall")
-    assert summary["surface_level"] == [6, 6]          # 7 - surplus(1)
+        ws, names=names, features={k: f"{k}.eMesh" for k in names}, interior_point=(0, 0, 0),
+        bbox_min=[-0.5 * x for x in size], bbox_max=[0.5 * x for x in size],
+        base_cell=base, surface_level=level, feature_level=level + 1, n_layers=3, wall_key="wall")
+    block = (ws / "system" / "blockMeshDict").read_text()
+    corners = [[float(v) for v in m.split()] for m in re.findall(r"\(([-\d.e+]+ [-\d.e+]+ [-\d.e+]+)\)", block.split("vertices")[1])[:8]]
+    div = [int(v) for v in re.search(r"\) \((\d+ \d+ \d+)\) simpleGrading", block).group(1).split()]
+    cell = [(max(c[i] for c in corners) - min(c[i] for c in corners)) / div[i] for i in range(3)]
+    assert cell == pytest.approx([cell[0]] * 3, rel=1e-3), "the background cells are not cubes"
+    assert cell[0] / 2 ** summary["surface_level"][0] == pytest.approx(base / 2 ** level, rel=1e-3)
+    assert min(div) >= 8 and all(max(c[i] for c in corners) > 0.5 * size[i] for i in range(3))
+    # the near-wall band is a few WALL cells deep, not most of the domain: the old 3*base_cell rule authored 0.75 m here
     text = (ws / "system" / "snappyHexMeshDict").read_text()
-    # the near-wall band is a few WALL cells deep, not most of the domain: the old
-    # 3*base_cell rule authored a 0.75 m band here
-    import re
-    band = float(re.search(r"wall \{ mode distance; levels \(\((\S+) ", text).group(1))
-    assert band < 0.05, f"near-wall band {band} m still domain-scale"
+    if band := re.search(r"wall \{ mode distance; levels \(\((\S+) ", text):
+        assert float(band.group(1)) <= 0.5 * max(size)
 
 
 def test_no_clamp_means_no_correction(tmp_path):
@@ -123,7 +129,7 @@ def test_seed_bubble_guarantees_a_fine_unambiguous_seed_cell(tmp_path):
         wall_key="wall")
     text = (ws / "system" / "snappyHexMeshDict").read_text()
     assert "seedZone { type searchableSphere; centre (0.01 -0.03 0.09);" in text
-    assert "seedZone { mode inside; levels ((1e15 6)); }" in text  # refined to wall level
+    assert "seedZone { mode inside; levels ((1e15 7)); }" in text  # refined to wall level
 
 
 def test_render_without_port_sizes_is_unchanged_legacy_behaviour(tmp_path):

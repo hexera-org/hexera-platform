@@ -334,7 +334,7 @@ def test_a_retried_model_call_shows_one_plain_line_then_the_answer(live):
 
 
 #: the server's own line for a failed turn (application/engineer_chat.NO_ANSWER)
-SERVER_NO_ANSWER = ("Opus could not answer that just now. Send the message again.")
+SERVER_NO_ANSWER = "Opus did not get to answer this. Your message is kept and goes to Opus with your next one."
 
 
 def test_a_failed_turn_says_the_servers_own_line(live):
@@ -344,7 +344,7 @@ def test_a_failed_turn_says_the_servers_own_line(live):
     _reply(live, "k1", {"status": "failed", "reply": SERVER_NO_ANSWER})
     _push(live, {"key": "k1", "status": "failed"})
     live.wait_for(f"document.getElementById('cc').innerText.includes({SERVER_NO_ANSWER[:40]!r})", what="the line")
-    assert live.evaluate("document.getElementById('cc').innerText.split('could not answer').length - 1") == 1
+    assert live.evaluate("document.getElementById('cc').innerText.split('did not get to answer').length - 1") == 1
     assert live.evaluate(MARKS) == 0
 
 

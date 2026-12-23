@@ -5,6 +5,7 @@
 #             and geometry), engineer/session.py (look_picture's section and look_views' cuts on a hex core build).
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,11 +15,13 @@ import numpy as np
 from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT
 from meshpipeline.engineer import pictures as PIC
 
-#: a cell counts as a layer cell when it is a prism (5 faces, 2 of them triangles): the hex core's layers are its own
-#: prisms (wing: 51,220 wall faces x 8 layers = 409,760 prisms, every prism of the mesh)
-LAYER_FACES, LAYER_TRIANGLES = 5, 2
 # (the limit a cell is outlined past when the user set none: the product's own, contracts/quality_limits)
+logger = logging.getLogger(__name__)
+
 LAYER_TOP = np.array([20, 30, 120], np.uint8)
+#: the lines between two dark cells, and how bright a cell's colour is to be dark (0 to 255): the grey of the other lines is
+#: exactly as bright as the blue of the finest cells, so the rows of the layers could not be told apart in the picture
+LINE_ON_DARK, DARK = np.array([205, 215, 235], np.uint8), 125.0
 CAD_LINE = np.array([224, 20, 30], np.uint8)
 #: the edge of a redone area (local rework), and the case file saying which rework made each cell
 AREA_EDGE = np.array([15, 15, 15], np.uint8)
@@ -29,16 +32,20 @@ AXES = {"x": 0, "y": 1, "z": 2}
 @dataclass
 class Volume:
     """A flow mesh as the cut reads it: points (mm), faces (flat vertex list with offsets), owner / neighbour, and
-    per cell its size (cube-equivalent edge, mm), whether it is a layer cell and its worst non-orthogonality (deg)."""
+    per cell its size (engines/cell_size, mm), whether it is a layer cell (engines/layer_walls.cells, the cells the count of
+    the layers is made of; None where it cannot name them, `unmarked` says why) and its worst non-orthogonality (deg)."""
     P: np.ndarray
     flat: np.ndarray
     off: np.ndarray
     owner: np.ndarray
     neighbour: np.ndarray
     size: np.ndarray
-    layer: np.ndarray
+    layer: np.ndarray | None
     cell_no: np.ndarray
     face_no: np.ndarray
+    unmarked: str = ""
+    row: np.ndarray | None = None        # each layer cell's row, from 1 on the wall; 0 for every other cell
+    high: np.ndarray | None = None       # and its height (mm)
 
     @property
     def cells(self) -> int:
@@ -46,25 +53,69 @@ class Volume:
 
 
 def read(polymesh_dir: Path | str, to_mm: float = 1e3) -> Volume:
-    """The hex core's polyMesh (written in metres) read for cutting."""
+    """A flow mesh's polyMesh (written in metres) read for cutting."""
+    from meshpipeline.engines import layer_walls
+    from meshpipeline.engines.cell_size import of_cells
+    from meshpipeline.engines.cfd_cell_measures import kind_of_cells
     from meshpipeline.render import face_quality as FQ
 
     m = FQ.read_polymesh(Path(polymesh_dir))
     fC, fA = FQ._face_geometry(m.points, m.face_flat, m.face_off)
     nc = int(max(m.owner.max(), m.neighbour.max() if len(m.neighbour) else 0)) + 1
-    cC, nfc, cV = FQ._cell_geometry(fC, fA, m.owner, m.neighbour, nc)
+    cC, _nfc, cV = FQ._cell_geometry(fC, fA, m.owner, m.neighbour, nc)
     no = FQ._non_orthogonality(cC, fA, m.owner, m.neighbour)
     ni = len(m.neighbour)
     cell_no = np.zeros(nc)
     np.maximum.at(cell_no, m.owner[:ni], no)
     np.maximum.at(cell_no, m.neighbour, no)
-    tri = (np.diff(m.face_off) == 3).astype(np.int64)
-    ntri = np.bincount(m.owner, weights=tri, minlength=nc) + np.bincount(m.neighbour, weights=tri[:ni], minlength=nc)
-    layer = (nfc == LAYER_FACES) & (ntri == LAYER_TRIANGLES)
+    cells = {"points": np.asarray(m.points, float), "verts": m.face_flat, "start": np.asarray(m.face_off)[:-1], "size": np.diff(m.face_off),
+             "owner": m.owner, "neighbour": m.neighbour, "n_cells": nc}
+    try:
+        layer, unmarked = layer_walls.cells(Path(polymesh_dir), m.read or cells)
+    except Exception as exc:     # noqa: BLE001 - a picture without its layers marked, and said so, is still the picture
+        logger.warning("cut: the layer cells could not be named", exc_info=True)
+        layer, unmarked = None, f"the count of the layers could not be made ({type(exc).__name__})"
+    row, high = _rows(m, layer, layer_walls.wall_faces(Path(polymesh_dir)), np.linalg.norm(fA, axis=1), np.abs(cV))         if layer is not None else (None, None)
     return Volume(P=np.asarray(m.points, float) * to_mm, flat=np.asarray(m.face_flat, np.int64),
                   off=np.asarray(m.face_off, np.int64), owner=np.asarray(m.owner, np.int64),
-                  neighbour=np.asarray(m.neighbour, np.int64), size=np.cbrt(np.abs(cV)) * to_mm, layer=layer,
-                  cell_no=cell_no, face_no=no)
+                  neighbour=np.asarray(m.neighbour, np.int64), size=of_cells(cells, cV, kind_of_cells(cells)) * to_mm, layer=layer,
+                  cell_no=cell_no, face_no=no, unmarked=unmarked, row=row,
+                  high=None if high is None else high * to_mm)
+
+
+def _rows(m, layer: np.ndarray, f: np.ndarray, area: np.ndarray, volume: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each layer cell's row, counted from the wall faces `f` out through the layer cells, and its height: its volume over the
+    face it was entered by."""
+    row, high = np.zeros(len(layer), np.int32), np.zeros(len(layer))
+    ni = len(m.neighbour)
+    a, b = np.asarray(m.owner)[:ni], np.asarray(m.neighbour)
+    inside = np.flatnonzero(layer[a] & layer[b])
+    a, b = a[inside], b[inside]
+    f = f[layer[m.owner[f]]]
+    cell = m.owner[f]
+    k = 0
+    while len(f):
+        k += 1
+        row[cell] = k
+        high[cell] = volume[cell] / np.maximum(area[f], 1e-300)
+        up, down = (row[a] == k) & (row[b] == 0), (row[b] == k) & (row[a] == 0)
+        f, cell = np.concatenate([inside[up], inside[down]]), np.concatenate([b[up], a[down]])
+    return row, high
+
+
+def _layers_told(vol: Volume, cells: np.ndarray) -> str:
+    """The layers among the `cells` a cut goes through, in words: how many rows, each row's height. A layer's size here is its
+    width along the wall: without its height, three thin rows read as cells of one size right down to the wall."""
+    if vol.layer is None:
+        return f"not marked: {vol.unmarked}"
+    if not vol.layer[cells].any():
+        return "no layer cell in this window"
+    if vol.row is None or vol.high is None or not (rows := np.unique(vol.row[cells][vol.row[cells] > 0]).tolist()):
+        return ""
+    high = [f"{np.median(vol.high[cells][vol.row[cells] == k]):.3g}" for k in rows]
+    said = ", ".join(high) if len(high) <= 8 else f"{', '.join(high[:3])} ... {', '.join(high[-2:])}"
+    return (f"{len(rows)} row{'s' if len(rows) > 1 else ''} of layer cells on the wall in this cut, {said} mm high from the wall "
+            "out (each row's middle one); the sizes and the colours are the cells' widths along the wall, not these heights")
 
 
 def _segments(vol: Volume, k: int, at: float, lo2: np.ndarray, hi2: np.ndarray, oth: list[int]):
@@ -198,12 +249,17 @@ def cut_image(scene, vol: Volume, *, axis: str = "x", at_mm: float | None = None
         a_, b_ = _clip(S[:, 0], S[:, 1], oth, lo2, hi2)
         cv.lines(a_, b_, colour, w, tol)
 
-    draw(segs, PIC.LINE, 1)
+    bright = np.zeros(vol.cells)
+    bright[u] = PIC._size_colour(size, lo, hi) @ np.array([0.299, 0.587, 0.114])
+    dark = np.maximum(bright[vol.owner[f]], np.where(inner, bright[vol.neighbour[np.minimum(f, ni - 1)]], 0.0)) < DARK
+    draw(seg[~dark], PIC.LINE, 1)
+    draw(seg[dark], LINE_ON_DARK, 1)
     # the layer top: a face between a layer cell and a cell that is not one
     lay = vol.layer
-    top = inner & (lay[vol.owner[f]] != lay[np.where(inner, vol.neighbour[np.minimum(f, ni - 1)], 0)])
-    if top.any():
-        draw(seg[top], LAYER_TOP, 2)
+    if lay is not None:
+        top = inner & (lay[vol.owner[f]] != lay[np.where(inner, vol.neighbour[np.minimum(f, ni - 1)], 0)])
+        if top.any():
+            draw(seg[top], LAYER_TOP, 3)
     # a redone area's edge (black): a face between a new cell of that rework and a cell that is not one
     edge_cut = 0
     if redone is not None and len(redone) == vol.cells:
@@ -228,15 +284,17 @@ def cut_image(scene, vol: Volume, *, axis: str = "x", at_mm: float | None = None
         draw(segs[m_], colour, w)
     outline.append({"worst_in_view_deg": round(float(vol.cell_no[worst]), 2),
                     "at_mm": [round(float(v), 3) for v in ctr[np.searchsorted(u, worst)]],
-                    "size_mm": round(float(vol.size[worst]), 4), "layer_cell": bool(lay[worst])})
+                    "size_mm": round(float(vol.size[worst]), 4), **({} if lay is None else {"layer_cell": bool(lay[worst])})})
     img = cv.img
     PIC.scale_strip(img, lo, hi)
-    info.update(view=basis["source"], cells_cut=int(len(u)), layer_cells_cut=int(lay[u].sum()),
+    info.update(view=basis["source"], cells_cut=int(len(u)),
+                **({} if lay is None else {"layer_cells_cut": int(lay[u].sum())}), layers=_layers_told(vol, u),
                 size_mm={"min": round(lo, 4), "max": round(hi, 4)},
-                colour_scale=f"deep blue = {lo:.3g} mm cells, yellow = {hi:.3g} mm (log scale, cube-equivalent edge)",
+                colour_scale=f"deep blue = {lo:.3g} mm cells, yellow = {hi:.3g} mm (log scale, each cell's own spacing)",
                 past_limit={"limit_deg": limit, "cells": int(len(past))}, outlined=outline,
-                how=("cells cut by the plane, straight on; dark blue line = the top of the layer cells; red = the "
-                     "CAD's line; magenta = a cell past the non-orthogonality limit; orange = the worst cell in view"
+                how=("cells cut by the plane, straight on; "
+                     + ("" if lay is None else "dark blue line = the top of the layer cells; ")
+                     + "red = the CAD's line; magenta = a cell past the non-orthogonality limit; orange = the worst cell in view"
                      + ("; black = the edge of the redone area (its new cells on one side, kept cells on the other)"
                         if redone is not None else "")))
     if redone is not None:

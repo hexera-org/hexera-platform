@@ -23,6 +23,12 @@ os.environ.setdefault("MESH_GMSH_THREADS", "1")
 # an earlier test kept for the same geometry; tests/unit/cad/test_shell_cache.py turns it on in a folder of its own.
 os.environ["HEXERA_SHELL_CACHE"] = "off"
 
+# AS IN THE IMAGE (Dockerfile): gmsh's PETSc leaves the signals alone, so a write to a closed pipe is an error in the
+# test that made it, never the end of the whole test process.
+os.environ.setdefault("PETSC_OPTIONS", "-no_signal_handler")
+# numpy's OpenBLAS keeps no threads of its own, so a fork beside a numpy product never waits on them forever
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+
 # THE RUNTIME DATA ROOTS, OFF THE CHECKOUT. settings/runtime.py defaults these to CWD-relative
 # ./data and ./workspaces, and `api/v1/upload.py` binds AND mkdirs its jobs dir at IMPORT time -
 # so merely importing the app under pytest created data/jobs/ in the repository, and the suite
@@ -709,12 +715,23 @@ def real_export_check():
 
 @_pytest.fixture(autouse=True)
 def _no_wait_for_opus():
-    """A session asks an Opus that cannot be reached again after a wait (engineer/session.REACH_AGAIN_S); a recorded one
-    is asked again at once. (Set by hand: `monkeypatch` asked for here is undone after a test's own fixtures.)"""
-    session = sys.modules.get("meshpipeline.engineer.session")
-    if session is None:
+    """A session asks an Opus that cannot be reached again after a pause (engineer/reach.AGAIN_S); a recorded one is asked
+    again at once. (Set by hand: `monkeypatch` asked for here is undone after a test's own fixtures.)"""
+    reach = sys.modules.get("meshpipeline.engineer.reach")
+    if reach is None:
         yield
         return
-    was, session.REACH_AGAIN_S = session.REACH_AGAIN_S, (0.0,) * len(session.REACH_AGAIN_S)
+    was, reach.AGAIN_S = reach.AGAIN_S, (0.0,) * len(reach.AGAIN_S)
     yield
-    session.REACH_AGAIN_S = was
+    reach.AGAIN_S = was
+
+
+@_pytest.fixture(scope="module", autouse=True)
+def _gmsh_is_closed_after_every_file():
+    """A file that leaves gmsh open fails, not the file after it: the next user of gmsh in the process starts inside the
+    one left open, and a part of two bodies was written with one (CI's first unit shard, 22 Dec)."""
+    yield
+    left = sys.modules.get("gmsh")
+    if left is not None and getattr(left, "isInitialized", int)() in (1, True):
+        left.finalize()
+        _pytest.fail("the tests of this file, or the code they run, left gmsh open in the process")

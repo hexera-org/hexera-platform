@@ -205,6 +205,31 @@ def test_tmp96_an_area_that_touches_itself_is_made_regular(tmp_path):
     assert rec["ok"], rec.get("why")
 
 
+@pytest.mark.parametrize("tool, args", [("remesh_size", {"factor": 1.6}), ("improve_quality", {})])
+def test_a_bent_face_of_a_kept_cell_is_never_cut_for_the_fill(tmp_path, tool, args):
+    """A grid with one point pushed off its planes: the cells of the area on a bent face of a cell outside stay, and the
+    rest is filled. (22 Dec, a 2.9 M-cell mesh: such a face was cut in two, its cell's volume moved in the sixth figure,
+    and the whole fix was refused.)"""
+    _hex_grid(tmp_path)
+    pm = tmp_path / "constant" / "polyMesh"
+    m = CM.read(tmp_path)
+    X = m["points"].copy()
+    at = int(np.argmin(np.linalg.norm(X - 0.06, axis=1)))         # a corner of the area's box, inside the grid
+    X[at] += (0.0011, 0.0007, -0.0009)
+    BM.write_points(pm, X, np.any(X != m["points"], axis=1))
+    m = CM.read(tmp_path)
+    vol, cc = CM.volumes_and_centres(m)
+    area = LR.area_cells(m, {"box": [20, 20, 20, 60, 60, 60]}, cc=cc)
+    bent = LR.on_bent_faces(m, area, vol)
+    assert bent.any() and not bent[~area].any() and bent.sum() < area.sum() / 2
+    rec = LR.rework(tmp_path, {"box": [20, 20, 20, 60, 60, 60]}, tool, args, limit_deg=1.0 if tool == "improve_quality" else 65.0)
+    assert "changed: not written" not in str(rec.get("why")), rec["why"]
+    if tool == "remesh_size":
+        assert rec["changed"] and rec["outside"]["cells_changed_outside"] == 0
+        assert rec["area"]["regular_fill"]["cells_dropped"] >= int(bent.sum())
+        _valid(tmp_path)
+
+
 def test_tmp96_an_unknown_tool_or_an_empty_area_is_said(tmp_path):
     _hex_grid(tmp_path, n=4)
     assert "not a hex core rework tool" in LR.rework(tmp_path, {"box": [0, 0, 0, 20, 20, 20]}, "twist", {})["why"]
@@ -381,28 +406,6 @@ def test_tmp96_a_taller_stack_takes_only_the_cubes_it_needs_room_from(tmp_path):
     assert {c for c in cubes0 if c[2] >= 12.0 - 1e-6} <= after   # never a row above the first
 
 
-def test_tmp96_a_bad_spot_takes_the_kept_cells_round_it_never_a_layer_cell(tmp_path):
-    _hexcore_box(tmp_path)
-    m = CM.read(tmp_path)
-    vol, cc = CM.volumes_and_centres(m)
-    kind = CM.kind_of_cells(m)
-    ni = len(m["neighbour"])
-    # a face between two band cells in the middle of the box
-    band = np.flatnonzero((kind[m["owner"][:ni]] == LR.TET) & (kind[m["neighbour"]] == LR.TET))
-    fc = np.array([m["points"][LR._face(m, f)].mean(axis=0) for f in band.tolist()])
-    f = int(band[np.argmin(np.linalg.norm(fc - [0.02, 0.02, 0.005], axis=1))])
-    area = np.zeros(m["n_cells"], bool)
-    got = LR._round_spots(m, kind, area, cc, m, vol, np.array([f]))
-    assert got.any() and not (got & (kind == LR.PRISM)).any()
-    assert got[m["owner"][f]] and got[m["neighbour"][f]]
-    # every cell taken is near the spot: within SPOT_REACH of its own cells' edge
-    h = 2.0 * float(np.cbrt(max(vol[m["owner"][f]], vol[m["neighbour"][f]])))
-    assert np.linalg.norm(cc[got] - fc[np.flatnonzero(band == f)[0]], axis=1).max() <= LR.SPOT_REACH * h + 1e-12
-    # cells already in the area are not taken again; no face, nothing taken
-    assert not (LR._round_spots(m, kind, got, cc, m, vol, np.array([f])) & got).any()
-    assert not LR._round_spots(m, kind, area, cc, m, vol, np.zeros(0, np.int64)).any()
-
-
 def test_tmp96_a_count_change_nests_the_new_levels_in_the_old_at_the_border():
     pat = LR.level_pattern(np.array([0.0, 0.2, 0.7, 1.7]), 5)
     assert pat["kind"] == "split" and sum(pat["split"]) == 5 and pat["split"][2] == 3   # the thickest split most
@@ -441,7 +444,6 @@ def _fake_check(monkeypatch, verdicts: list[dict]):
         calls.append(ws)
         return dict(verdicts[min(len(calls), len(verdicts)) - 1])
     monkeypatch.setattr(FE, "check_mesh", check)
-    monkeypatch.setattr(RN, "export_volume_vtk", lambda *a, **k: None)
     monkeypatch.setattr(RN, "_census", lambda *a, **k: {"layers_mean": 3.0})
     return calls
 
@@ -470,6 +472,29 @@ def test_tmp96_a_builds_reworks_run_in_a_row_and_say_each_with_its_numbers(tmp_p
     q = json.loads((tmp_path / "mesh_quality.json").read_text())
     assert q["bodyfit"]["reworked"]["base"] == "b1" and q["layers_mean"] == 3.0
     assert _stack_at(tmp_path, 20, 20)[0] == 5
+
+
+def test_a_mesh_changed_in_place_is_never_told_with_the_layers_counted_on_its_base(tmp_path, monkeypatch):
+    """22 Dec, a Snappy build put right by Opus's own script: it was still told the thinnest layer at the old dent, 1.4 mm off
+    the new wall. Snappy keeps no layer plan the rework reads, and the base's count stood for the mesh after it."""
+    import json
+
+    import meshpipeline.engines.bodyfit.foam_exec as FE
+    from meshpipeline.engines import layer_walls as LW
+    wall = [{"name": "wall", "type": "wall"}]
+    _spec_case(tmp_path, [{"id": "c7", "tool": "layers", "where": {"point": [20, 20, 1], "radius_mm": 16}, "args": {"n": 5}}])
+    base = json.loads((tmp_path / "mesh_quality.json").read_text())
+    LW.onto(base, tmp_path, wall, asked=3)
+    base["layer_first_layer_least_m"] = 1e-5                                 # (a dent the mesh had, and has no more)
+    (tmp_path / "mesh_quality.json").write_text(json.dumps(base))
+    assert base[LW.KEY] and (tmp_path / LW.FACES_FILE).is_file()
+    monkeypatch.setattr(FE, "check_mesh", lambda ws, **_k: {"mesh_ok": True, "fatal": [], "failed_checks": 0, "cells": 1777})
+    LR.run_reworks(tmp_path, bashrc="/none")
+    q = json.loads((tmp_path / "mesh_quality.json").read_text())
+    assert q["bodyfit"]["reworked"]["rows"] and not [k for k in q if k.startswith("layer")]
+    assert not (tmp_path / LW.FACES_FILE).exists()
+    LW.onto(q, tmp_path, wall, asked=3)                                      # (as its route does when it reads the build)
+    assert q["layer_first_layer_least_m"] == pytest.approx(0.6e-3, rel=1e-3)
 
 
 def test_tmp96_a_rework_checkmesh_fails_is_undone_and_said(tmp_path, monkeypatch):
@@ -546,17 +571,171 @@ def test_tmp96_a_size_factor_halves_each_spot_and_keeps_the_grading():
     assert words.startswith("cells 0.5x the size they had (middle size 2 -> 1 mm)")
 
 
-def test_a_fill_that_never_finishes_is_stopped_and_fails_like_any_other(monkeypatch):
-    # r3 missile_obj: gmsh looped in one fill of a layer rework for 2 h 49 min and the run never ended. The fill runs
-    # in a child under a stall limit; past it the fill fails with the reason, and the caller tries the next fill
+def test_a_quiet_or_failed_fill_is_told_with_its_reason_and_places(monkeypatch):
+    # r3 missile_obj: gmsh looped in one fill of a layer rework for 2 h 49 min and the run never ended. The fill runs in a
+    # child the progress watch ends when it is quiet; what ended it goes to the caller, which starts no other fill
+    import os as _os
     import time as _time
     P = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float) / 1000.0
     T = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+
+    def filled(**k):
+        return LR.fill(P, T, lambda x: np.full(len(x), 1.0), **k)
     monkeypatch.setattr(LR, "_fill_here", lambda *a, **k: _time.sleep(60))
     t0 = _time.monotonic()
-    with pytest.raises(RuntimeError, match="did not finish the fill within 2 s"):
-        LR.fill(P, T, lambda x: np.full(len(x), 1.0), limit_s=2.0)
-    assert _time.monotonic() - t0 < 20
-    monkeypatch.setattr(LR, "_fill_here", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("the fill made no cells")))
-    with pytest.raises(RuntimeError, match="the fill made no cells"):
-        LR.fill(P, T, lambda x: np.full(len(x), 1.0), limit_s=30.0)
+    with pytest.raises(LR.NotFilled, match="no sign of life"):
+        filled(window_s=2.0)
+    assert _time.monotonic() - t0 < 30
+
+    def crossing(*a, **k):
+        _os.write(1, b"Error : Invalid boundary mesh (segment-facet intersection) at point (1.5,-2,3e-1)\n")
+        raise RuntimeError("the fill made no cells")
+    monkeypatch.setattr(LR, "_fill_here", crossing)
+    with pytest.raises(LR.NotFilled, match="the fill made no cells") as told:
+        filled()
+    assert told.value.at_mm == [[1.5, -2.0, 0.3]]
+    monkeypatch.setattr(LR, "_fill_here", lambda *a, **k: _os.kill(_os.getpid(), 9))
+    with pytest.raises(LR.NotFilled, match="out of memory"):
+        filled()
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# once, as asked (22 Dec, the pipeline's step 7): one fill for one ask, the first failure told, no second way by code
+# ---------------------------------------------------------------------------------------------------------------
+ASKS = [("layers", {"n": 4}), ("layers", {"n": 4, "room": "ring", "filler": "hxt"}), ("remesh_size", {"factor": 0.5}),
+        ("remesh_size", {"factor": 1.6}), ("improve_quality", {"refill": True})]
+
+
+def _ask(case: Path, tool: str, args: dict, limit: float = 65.0) -> dict:
+    where = {"box": [8, 8, -1, 32, 32, 14]}
+    return (LR.rework_layers(case, where, args, limit_deg=limit) if tool == "layers" else
+            LR.rework(case, where, tool, args, limit_deg=limit))
+
+
+@pytest.mark.parametrize("tool, args", ASKS)
+def test_a_failed_fill_is_told_and_no_other_is_tried(tmp_path, monkeypatch, tool, args):
+    _hexcore_box(tmp_path)
+    before, calls = _hash(tmp_path), []
+
+    def fails(*a, **k):
+        calls.append(k.get("algorithm"))
+        raise LR.NotFilled("it could not be filled", [[1.0, 2.0, 3.0]])
+    monkeypatch.setattr(LR, "fill", fails)
+    rec = _ask(tmp_path, tool, args, 5.0 if tool == "improve_quality" else 65.0)
+    assert calls == [LR.FILLERS[args.get("filler", "delaunay")]], rec.get("why")       # one, the asked one
+    assert not rec["changed"] and rec["stop"]["kind"] == "not_filled" and rec["stop"]["at_mm"] == [[1.0, 2.0, 3.0]]
+    assert "(1, 2, 3) mm" in rec["why"] and _hash(tmp_path) == before
+
+
+@pytest.mark.parametrize("tool, args", ASKS)
+def test_an_ask_that_goes_through_is_filled_once(tmp_path, monkeypatch, tool, args):
+    _hexcore_box(tmp_path)
+    calls, real = [], LR.fill
+    monkeypatch.setattr(LR, "fill", lambda *a, **k: (calls.append(1), real(*a, **k))[1])
+    _ask(tmp_path, tool, args, 5.0 if tool == "improve_quality" else 65.0)
+    assert len(calls) == 1
+
+
+def test_layers_with_no_room_are_told_before_anything_is_filled(tmp_path, monkeypatch):
+    _hexcore_box(tmp_path)
+    before = _hash(tmp_path)
+    monkeypatch.setattr(LR, "fill", lambda *a, **k: pytest.fail("a stack that does not fit was filled round"))
+    rec = _ask(tmp_path, "layers", {"n": 6, "first_mm": 1.5, "growth": 1.3})             # 19 mm into cells that stay
+    stop = rec["stop"]
+    assert not rec["changed"] and stop["kind"] == "does_not_fit" and _hash(tmp_path) == before
+    for p in stop["places"]:
+        assert len(p["at_mm"]) == 3 and len(p["what"]) == 2 and 0 <= p["fits_height_mm"] < p["asked_height_mm"]
+    assert "do not fit" in rec["why"] and "lowered" not in rec["why"]
+
+
+def test_the_height_asked_is_the_height_built_and_never_another(tmp_path):
+    full, H = {"n": 4, "first_mm": 0.5, "growth": 1.2}, LR.ladder(4, 0.5, 1.2)
+    built = {}
+    for share in (1.0, 0.8):
+        case = tmp_path / str(share)
+        case.mkdir()
+        _hexcore_box(case)
+        rec = _ask(case, "layers", {**full, "height": share})
+        assert rec["changed"], rec.get("why")
+        assert rec["layers"]["asked"]["total_mm"] == pytest.approx(share * H[-1], rel=1e-6)
+        built[share] = rec["layers"]["built"]["total_mm_median"]                 # (eased into the stacks round the place)
+    assert built[0.8] < built[1.0]
+    assert "at 0.8 of their height" in LR.rework_words({"tool": "layers", "where": {}, "args": {**full, "height": 0.8}}, rec, "b1")
+
+
+@pytest.mark.parametrize("tool, args, said", [
+    ("layers", {"n": 4, "lower": 0.5}, "does not take lower"), ("layers", {"height": 1.5}, "height"),
+    ("remesh_size", {"factor": 0.5, "filler": "other"}, "filler: one of delaunay, hxt"),
+    ("improve_quality", {"refill": True, "grading": -1}, "grading")])
+def test_an_argument_the_tool_cannot_carry_out_is_said(tmp_path, tool, args, said):
+    _hexcore_box(tmp_path)
+    before = _hash(tmp_path)
+    rec = _ask(tmp_path, tool, args)
+    assert rec["stop"]["kind"] == "not_taken" and said in rec["why"] and _hash(tmp_path) == before
+
+
+def test_no_table_of_ways_to_try_in_turn_is_left():
+    for name in ("FILL_TRIES", "LOWER_TRIES", "SPOT_ROUNDS", "ROOMS", "BAND_ROUNDS", "ROOM_SHARE", "NEXT_STEPS"):
+        assert not hasattr(LR, name), name
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# a steep face only the top of the layers can square (22 Dec, a fan: where the blades meet the hub)
+# ---------------------------------------------------------------------------------------------------------------
+def steep_over_the_layers(case: Path) -> np.ndarray:
+    """The hex core box with one point of its layers' top drawn aside, so faces over it are far out of square and no
+    point of the band is free to mend them. The point (mm)."""
+    from meshpipeline.engines.bodyfit import band_mend as BM
+    _hexcore_box(case)
+    m = CM.read(case)
+    kind = CM.kind_of_cells(m)
+    bits = BM.pin_bits(m, kind)
+    top = np.flatnonzero(BM.can_give(m, kind, bits) & ((bits & BM.PIN_PRISM) > 0))
+    assert not np.any(bits == 0), "no free point in the band"
+    P = m["points"]
+    for t in top[np.argsort(np.linalg.norm(P[top] - P[top].mean(axis=0), axis=1))]:
+        X = P.copy()
+        X[t] += np.array([1.5, 0.0, 1.5]) * 1e-3
+        vol, cc = CM.volumes_and_centres({**m, "points": X})
+        if vol.min() > 0 and BM.face_non_ortho(m, X, cc).max() > 72:
+            BM.write_points(case / "constant" / "polyMesh", X, np.any(X != P, axis=1))
+            return X[t] * 1000.0
+    raise AssertionError("no such point")
+
+
+def test_a_steep_face_over_the_layers_is_squared_by_their_top_and_nothing_else_moves(tmp_path):
+    at = steep_over_the_layers(tmp_path)
+    m0 = CM.read(tmp_path)
+    where = {"point": at.tolist(), "radius_mm": 8.0}
+    rec = LR.rework(tmp_path, where, "improve_quality", limit_deg=70)
+    m1 = CM.read(tmp_path)
+    assert rec["ok"] and rec["changed"] and rec["how"] == "points moved", rec
+    assert rec["before"]["area_worst_non_ortho"] > 72 and rec["before"]["area_faces_past_limit"] >= 1
+    assert rec["after"]["area_worst_non_ortho"] <= 70 and rec["after"]["area_faces_past_limit"] == 0
+    moved = np.flatnonzero(np.any(m0["points"] != m1["points"], axis=1))
+    assert len(moved) and np.all(m0["points"][moved, 2] > 2.9e-3), "the wall and the layers under the top stand still"
+    assert CM.volumes_and_centres(m1)[0].min() > 0
+    words = LR.rework_words({"tool": "improve_quality", "where": where}, rec, "b2")
+    assert "faces past the limit" in words and "the top of the wall layers by up to" in words
+    # and again: nothing is left to do there, and that is what it says
+    again = LR.rework(tmp_path, where, "improve_quality", limit_deg=70)
+    assert not again["changed"] and "already under the 70 degree limit" in again["why"]
+
+
+def test_only_points_that_hold_nothing_give_way(tmp_path):
+    """The layers' top and the pyramids' tips; never the wall, a patch, an inner layer or a corner of a cube."""
+    from meshpipeline.engines.bodyfit import band_mend as BM
+    _hexcore_box(tmp_path)
+    m = CM.read(tmp_path)
+    kind = CM.kind_of_cells(m)
+    gives = BM.can_give(m, kind, BM.pin_bits(m, kind))
+    z = m["points"][gives, 2] * 1000.0
+    assert gives.any() and z.min() > 2.9 and z.max() < 7.0 - 1e-6
+    # a layer stack that ends in a cell of many sides: its top gives way as well; one beside a cube does not
+    prisms = np.flatnonzero(kind == 1)
+    top = prisms[CM.volumes_and_centres(m)[1][prisms, 2] > 1.5e-3]
+    for part, same in ((top, True), (np.flatnonzero(kind == 0), False)):
+        k2 = kind.copy()
+        k2[part[:: max(1, len(part) // 50)]] = 4
+        got = BM.can_give(m, k2, BM.pin_bits(m, k2))
+        assert (np.array_equal(got, gives)) if same else not np.any(got & ~gives)

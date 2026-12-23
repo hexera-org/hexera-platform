@@ -143,25 +143,6 @@ def test_every_watch_stop_of_the_wall_is_said_once_in_order():
     assert "watch_words" not in healthy
 
 
-def test_the_retry_one_size_coarser_is_decided_by_the_plan_not_the_clock(tmp_path, monkeypatch):
-    """WATCH-1: with the run's own end already passed on the clock, the retry still runs (joined tree 3: the cube line
-    took the retry's clock stop out on every path, the legacy one too)."""
-    from meshpipeline.engines.bodyfit import wrapped_run as WRP
-    calls: list = []
-
-    def fake_once(ws, spec, record, **kw):
-        calls.append(dict(spec.get("wrap") or {}))
-        record["wrap"] = {"alpha_mm": 2.0, "wall_triangles": 100_000, "refused": "no sound round"}
-        return None
-    monkeypatch.setattr(WRP, "_run_once", fake_once)
-    args = {"stage": None, "route": None, "keep": None, "restore": None, "prepare": None, "bashrc": "",
-            "share_by": 0.0, "threads": 1, "log_lines": [], "budget_s": 6 * 3600.0}
-    record: dict = {}
-    WRP.run(tmp_path, {"wrap": {}}, record, deadline=time.monotonic() - 60.0, **args)
-    assert len(calls) == 2 and calls[1]["alpha_min_mm"] == pytest.approx(WRP.RETRY_ALPHA_FACTOR * 2.0)
-    assert record["wrap"]["retry_coarser"]["tried"]
-
-
 def _box_and_speck(gmsh):
     """A 10 mm box and a loose 0.2 mm sphere (a speck) in one gmsh model, synchronized: (box faces, speck faces)."""
     gmsh.model.add("t")
@@ -174,20 +155,19 @@ def _box_and_speck(gmsh):
 
 
 def _fake_wall(gmsh, bare_on: list[int], calls: list):
-    """A wall mesh that meshes every face and leaves the faces bare_on bare, raising as gmsh does on the first try."""
+    """A wall mesh that meshes every face and leaves the faces bare_on bare, raising as gmsh does."""
     def run(g, spec, rec, wall):
         gmsh.model.mesh.generate(2)
         gmsh.model.mesh.clear([(2, s) for s in bare_on])
         calls.append(1)
-        if len(calls) == 1:
-            raise RuntimeError("The 1D mesh seems not to be forming a closed loop")
+        raise RuntimeError("The 1D mesh seems not to be forming a closed loop")
     return run
 
 
 @pytest.mark.parametrize("bad_on_the_wall", [False, True])
-def test_a_face_that_cannot_be_meshed_is_mended_where_it_is(monkeypatch, bad_on_the_wall):
+def test_a_face_that_cannot_be_meshed_never_costs_the_others(monkeypatch, bad_on_the_wall):
     """WALL-tmp27: the wall mesh goes on past a bad face; a loose speck far under a wall cell is left out and said, a
-    bare face joined to the meshed wall is kept bare and the file goes on to the wrap."""
+    bare face joined to the meshed wall stays bare and is named with its size and place; nothing is meshed again."""
     import gmsh
 
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
@@ -199,16 +179,18 @@ def test_a_face_that_cannot_be_meshed_is_mended_where_it_is(monkeypatch, bad_on_
         calls: list = []
         monkeypatch.setattr(BM, "_mesh_wall", _fake_wall(gmsh, bare, calls))
         rec: dict = {}
-        ok = BM._mesh_wall_or_mend(gmsh, {"wall_m": 2.0 / BM.MM}, rec)
+        ok = BM._mesh_whole_wall(gmsh, {"wall_m": 2.0 / BM.MM}, rec)
         assert gmsh.option.getNumber("General.AbortOnError") == 2      # put back as it was
         bf = rec["bare_faces"]
-        assert len(calls) == 2 and bf["count"] == len(bare) and bf["specks"]["faces"] == speck
+        assert len(calls) == 1 and bf["count"] == len(bare) and bf["specks"]["faces"] == speck
         assert bf["specks"]["pieces"] == 1 and bf["specks"]["largest_mm"] < 0.5
         if bad_on_the_wall:
-            # WALL-tmp30: a bare face joined to the meshed wall is filled from its own surface, and the wall goes on
-            assert ok and bf["left"] == 0 and bf["patched"]["faces"] == box[:1]
+            assert not ok and bf["left"] == 1 and bf["kept_bare"] == box[:1] and BM.unmeshed_faces(gmsh) == sorted(bare)
+            assert rec["why"].startswith("1 face of the drawing (") and "mm across, centred at (0, 5, 5) mm)" in rec["why"]
+            mid = [0.5 * (bf["at_mm"][0][i] + bf["at_mm"][0][i + 3]) for i in range(3)]
+            assert np.allclose(mid, (0, 5, 5), atol=0.01)       # (the place told is the wall's face, not the speck's)
         else:
-            assert ok and bf["mended"] and bf["left"] == 0
+            assert ok and bf["left"] == 0
             words = BM.specks_words(rec)
             assert words.startswith("1 tiny loose piece of the drawing") and "left out of the wall" in words
     finally:
@@ -226,7 +208,7 @@ def test_a_wall_with_no_bad_face_meshes_once_and_says_nothing(monkeypatch):
         calls: list = []
         monkeypatch.setattr(BM, "_mesh_wall", lambda g, s, r, w: (gmsh.model.mesh.generate(2), calls.append(1)))
         rec: dict = {}
-        assert BM._mesh_wall_or_mend(gmsh, {"wall_m": 2.0 / BM.MM}, rec)
+        assert BM._mesh_whole_wall(gmsh, {"wall_m": 2.0 / BM.MM}, rec)
         assert calls == [1] and "bare_faces" not in rec and BM.specks_words(rec) == ""
     finally:
         gmsh.finalize()
@@ -312,7 +294,7 @@ class _StopAfterPlan(Exception):
 @pytest.mark.parametrize("left_s", [1800.0, 1710.0, 1400.0, 2750.0, 2660.0, 600.0, 3 * 3600.0])
 def test_the_wrapped_attempt_plans_the_wall_by_the_fixed_number_whatever_time_is_left(tmp_path, left_s):
     """The time left at the attempt's start (a slower step before it, a shorter or longer job) never reaches the wall:
-    the stage gets the same seconds and attempt minutes every time."""
+    the stage gets the same seconds every time."""
     from meshpipeline.engines.bodyfit import plan as P
     from meshpipeline.engines.bodyfit import wrapped_run as WRP
     got: list = []
@@ -322,12 +304,9 @@ def test_the_wrapped_attempt_plans_the_wall_by_the_fixed_number_whatever_time_is
         raise _StopAfterPlan()
     spec = {"wrap": {"allowed": True}, "layers": 8}
     with pytest.raises(_StopAfterPlan):
-        WRP._run_once(tmp_path, spec, {}, stage=stage, route=None, keep=None, restore=None, prepare=None, bashrc="",
-                      deadline=time.monotonic() + left_s, share_by=0.0, threads=1, log_lines=[], budget_s=None)
+        WRP.wrap(tmp_path, {**spec, "time_budget_s": left_s}, {}, stage=stage, threads=1, log_lines=[])
     w = got[0]
-    assert w["seconds"] == WRP.wall_plan_seconds(WRP.WALL_PLAN_JOB_S) == 810.0
-    assert w["attempt_min"] == 18.0 and w["cap_min"] is None
-    assert w["plan_rule"] == "WALL-tmp31" and w["plan_job_s"] == 1800.0
+    assert w["seconds"] == WRP.WALL_PLAN_S == 810.0
 
 
 def test_the_wrap_stage_sizes_by_its_fixed_plan_never_the_callers_seconds(tmp_path, monkeypatch):

@@ -47,7 +47,7 @@ def test_quality_limits_set_what_the_hex_core_can_and_are_measured_after(tmp_pat
     note = applied[0]["note"]
     # B10 (d44fe8953): a limit under checkMesh's 70 is worked on by the band mend after the build, and what it
     # cannot square is said with the closest reached and why
-    assert "band mend squares the faces past 60" in note and "the closest it reached is said with why" in note
+    assert "its mend squares the faces past 60" in note and "is said with what holds it" in note
     assert "squares faces past checkMesh's 4" in note
     (tmp_path / "log.checkMesh").write_text("    Max aspect ratio = 41.5 OK.\n")
     rows = HC._limits_built(tmp_path, plan, {"max_non_ortho": 67.1, "max_skewness": 2.5}, applied)
@@ -70,12 +70,9 @@ def test_the_runs_named_walls_and_openings_are_facts(tmp_path):
 def test_the_builds_downloads_are_facts(tmp_path):
     assert HC.downloads(tmp_path) == {"written_on_delivery": ["OpenFOAM case (.zip)", "Ansys Fluent mesh (.msh)",
                                                               "EnSight case (.case)"]}
-    (tmp_path / "cfd_exports.json").write_text(json.dumps({
-        "files": {"export_openfoam_case.zip": {"bytes": 1}, "export_fluent.zip": {"bytes": 2}},
-        "left_out": {"export_ensight.zip": "foamToEnsight failed"}}))
-    got = HC.downloads(tmp_path)
-    assert got["written"] == ["OpenFOAM case (.zip)", "Ansys Fluent mesh (.msh)"]
-    assert got["left_out"] == {"EnSight case (.case)": "foamToEnsight failed"}
+    (tmp_path / "cfd_exports_skip.json").write_text(json.dumps(["export_ensight.zip"]))
+    assert HC.downloads(tmp_path) == {"written_on_delivery": ["OpenFOAM case (.zip)", "Ansys Fluent mesh (.msh)"],
+                                      "not_asked": ["EnSight case (.case)"]}
 
 
 def test_the_layer_group_row_says_the_taper_width_and_its_first_layer(tmp_path):

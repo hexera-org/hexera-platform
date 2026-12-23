@@ -2,7 +2,6 @@
 # Boundaries: pure over plain data first; then the real shell run on small synthetic plates (a few seconds each), and the real FEA driver on a small T-joint with both readings of the notes stubbed (no model, no solid mesher).
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import sys
@@ -18,6 +17,7 @@ from meshpipeline.engines import control_appliers as CA
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines import shell_places as SP
 from meshpipeline.engines import shell_requirements as SR
+from meshpipeline.engines.gmsh.shell_bodies import join_sizing
 from meshpipeline.engines.shell_mesh import ShellMesh
 
 
@@ -104,9 +104,41 @@ def _size(quote, parts, lo, hi=None):
     return {"quote": quote, "ask": "size", "parts": parts, "min_mm": lo, "max_mm": hi or lo}
 
 
+def _places(ps: dict | None) -> dict | None:
+    """The places a sheet run is given (engineer/routes/sheet_fea writes the same file), from the entries of a test."""
+    if not ps or ps.get("status") is None:
+        return None
+    out: dict = {"status": str(ps.get("status")), "note": str(ps.get("note") or ""), "entries": [],
+                 "dropped": [str(d) for d in ps.get("dropped") or []],
+                 "unsure": [str(u.get("quote") or "") for u in ps.get("unsure") or [] if isinstance(u, dict)]}
+    if ps.get("status") != "used":
+        return out
+    rows = {str(r.get("id")): r for r in ps.get("parts") or [] if isinstance(r, dict)}
+    faces_of = {str(k): [str(f) for f in v] for k, v in (ps.get("features") or {}).items()}
+    for e in ps.get("entries") or []:
+        ask = str(e.get("ask") or "size")
+        if ask != "size" and ask not in SP.SCALES:
+            continue
+        rest = [str(p) for p in e.get("rest_parts") or []]
+        targets = []
+        for p in [*(str(x) for x in e.get("parts") or []), *rest]:
+            row = rows.get(p) or {}
+            area = p in faces_of or bool(row.get("feature"))
+            targets.append({"id": p, "name": str(row.get("name") or ""), "area": area,
+                            "kind": str(row.get("kind") or ""), "rest": p in rest,
+                            **({"faces": faces_of.get(p, [])} if area else {}),
+                            # the words meant a piece of this part no row is: the whole part, the nearest there is
+                            **({"piece": True} if e.get("piece") and not area and p not in rest else {})})
+        if targets:
+            out["entries"].append({"quote": str(e.get("quote") or ""), "ask": ask,
+                                   **({"min_mm": float(e["min_mm"]), "max_mm": float(e["max_mm"])}
+                                      if ask == "size" else {}), "targets": targets})
+    return out
+
+
 def _plan(req, reading, curved=FLAT, planned_max=1e9):
     rows = _rows()
-    got = SP.plan(rows, OWNERS, _record(), SP.from_reading(reading), req["local"], areas_mm2=AREAS, curved=curved,
+    got = SP.plan(rows, OWNERS, _record(), _places(reading), req["local"], areas_mm2=AREAS, curved=curved,
                   planned_max=planned_max)
     return rows, got
 
@@ -114,7 +146,7 @@ def _plan(req, reading, curved=FLAT, planned_max=1e9):
 def test_nothing_asked_in_one_place_reads_nothing_and_sizes_nothing():
     assert not SP.wanted(MR.empty()) and not SP.wanted(None) and not SP.wanted(_global(8))
     rows = _rows()
-    assert SP.plan(rows, OWNERS, _record(), SP.from_reading(_reading()), [], areas_mm2=AREAS) is None
+    assert SP.plan(rows, OWNERS, _record(), _places(_reading()), [], areas_mm2=AREAS) is None
     assert rows == _rows()
     # the registry's loop asks nothing of the shell lane either
     assert "place_size" not in CA.asked(MR.empty()) and "place_size" not in CA.asked(_global(8))
@@ -122,17 +154,18 @@ def test_nothing_asked_in_one_place_reads_nothing_and_sizes_nothing():
 
 def test_a_size_on_a_part_sizes_every_shell_face_of_that_part_and_no_other():
     rows, got = _plan(_bracket(), _reading(_size("3 mm on the bracket", ["Part_2"], 3)))
-    assert got["applied"] and [r["size_mm"] for r in rows] == [6.0, 6.0, 4.0, 3.0]
+    # (a size asked is handed over as the whole part's is, so the elements build at it: FEAREQ-new2)
+    assert got["applied"] and [r["size_mm"] for r in rows] == pytest.approx([6.0, 6.0, 4.0, 3.0 * SR.SET_OVER_TYPED])
     assert rows[3]["rule"].endswith("+SHMESH-52") and "SHMESH-52" not in rows[0]["rule"]
     p = got["places"][got["asks"][0]["places"][0]]
     assert (p["name"], p["mids"], p["before_mm"], p["set_mm"]) == ("bracket", ["Mid_3"], 5.0, 3.0)
-    assert got["planned"] == round(2 * 10000 / 36 + 2000 / 16 + 5000 / 9)
+    assert got["planned"] == round(2 * 10000 / 36 + 2000 / 16 + 5000 / (3 * SR.SET_OVER_TYPED) ** 2)
 
 
 def test_a_band_is_held_at_its_middle_and_a_curved_face_keeps_its_shape():
     req = _req(("the base plate", "size", 20, "20-30 mm on the base plate"))
     rows, got = _plan(req, _reading(_size("20-30 mm on the base plate", ["Part_1"], 20, 30)), curved=BENT)
-    assert rows[0]["size_mm"] == rows[1]["size_mm"] == 25.0
+    assert rows[0]["size_mm"] == rows[1]["size_mm"] == pytest.approx(25.0 * SR.SET_OVER_TYPED)
     # a hole's edge keeps its own finer size; a bend: 4 a turn at most, its middle a tenth of the size off the arc
     assert rows[1]["curve_mm"] == 2.0
     assert rows[2]["size_mm"] == pytest.approx(SR.curved_size(5.0, 30.0, floor=20, rule=25, chord=2.5), rel=1e-5)
@@ -156,11 +189,43 @@ def test_an_area_is_the_shell_faces_made_from_its_cad_faces_and_wins_over_its_pa
     req = _req(("the base plate", "size", 8, "8 mm on the base plate"), ("the flanges", "size", 1, "1 mm at the flanges"))
     rows, got = _plan(req, _reading(_size("8 mm on the base plate", ["Part_1"], 8),
                                     _size("1 mm at the flanges", ["Feature_3"], 1)))
-    assert [r["size_mm"] for r in rows] == [8.0, 8.0, 1.0, 5.0]
+    k = SR.SET_OVER_TYPED
+    assert [r["size_mm"] for r in rows] == pytest.approx([8.0 * k, 8.0 * k, 1.0 * k, 5.0])
     flange = got["places"][got["asks"][1]["places"][0]]
     assert flange["area"] and flange["mids"] == ["Mid_2"] and flange["cad_faces"] == [1, 1]
     # a user's size beats our minimums: finer than half the wall is meshed as asked, and said
     assert flange["finer"] is True and rows[2]["floored"] is False
+
+
+@pytest.mark.parametrize("asks", [
+    [("Part_2", 2.5)], [("Part_1", 8.0)], [("Part_1", 8.0), ("Part_2", 2.5)], [("Feature_1", 3.0), ("Part_1", 8.0)],
+    [("Feature_2", 1.0), ("Part_2", 2.5)], [("Feature_2", 1.0)]], ids=lambda a: "+".join(t for t, _mm in a))
+def test_bodies_planned_apart_and_joined_tell_what_the_whole_shell_would(asks):
+    """An assembly's bodies are meshed alone, each planning every place the notes name: put together, a place one body
+    has is applied, one no body has says why, whichever body comes first."""
+    quotes = [(f"{mm:g} mm elements on the {t}", t, mm) for t, mm in asks]
+    reading = _reading(*(_size(q, [t], mm) for q, t, mm in quotes))
+    req = _req(*((t, "size", mm, q) for q, t, mm in quotes))
+    _rows_whole, whole = _plan(req, reading)
+
+    def body(ks):
+        mids = {OWNERS[k] for k in ks}
+        rec = {"mids": [m for m in _record()["mids"] if m["id"] in mids]}
+        return SP.plan([_rows()[k] for k in ks], [OWNERS[k] for k in ks], rec, _places(reading), req["local"],
+                       areas_mm2=[AREAS[k] for k in ks], curved=[FLAT[k] for k in ks])
+    for order in ([0, 1, 2], [3]), ([3], [0, 1, 2]):
+        got = SP.joined([body(ks) for ks in order])
+        assert abs(got.pop("planned") - whole["planned"]) <= 1 and got == {k: v for k, v in whole.items() if k != "planned"}
+
+
+def test_what_one_body_held_back_is_told_for_the_shell():
+    req, reading = _req(("the bracket", "size", 2.5, "2.5 mm elements on the bracket")), _reading(
+        _size("2.5 mm elements on the bracket", ["Part_2"], 2.5))
+    held = SP.joined([_plan(req, reading)[1], _plan(req, reading, planned_max=900)[1]])
+    assert held["held"] is True and held["scale"] > 1.0 and held["places"][0]["held"] is True
+    got = join_sizing([{"global_mm": 4.0, "planned": 10, "held": False},
+                       {"global_mm": 4.0, "planned": 90, "held": True, "scale": 1.5, "coarser": True}])
+    assert got == {"global_mm": 4.0, "planned": 100, "held": True, "scale": 1.5, "coarser": True}
 
 
 def test_a_hole_is_only_an_edge_on_a_shell_so_its_size_is_not_applied_and_the_reason_is_told():
@@ -238,6 +303,17 @@ def test_the_row_says_what_the_elements_there_came_out_at_against_what_was_asked
     _rows_, got = _plan(req, _reading(_size("1.5 mm on the bracket", ["Part_2"], 1.5)))
     row = SR.report(_mesh(), req, None, places=got)["rows"][0]
     assert row["met"] is False and MR.line(row).startswith("Elements of 1.5 mm at the bracket: not fully met - ")
+    assert "elements are about 3 mm (25 elements), where 1.5 mm was asked" in row["delivered"]
+
+
+@pytest.mark.parametrize(("asked", "met"), [(2.9, True), (3.2, True), (2.6, False), (2.2, False), (4.0, False)])
+def test_a_size_asked_for_a_place_is_held_to_what_the_whole_parts_is(asked, met):
+    # (22 Dec: a bend asked 1.5 mm built 2.08 and was told as met; the whole part's size is met within a tenth)
+    req = _req(("the bracket", "size", asked, f"{asked} mm on the bracket"))
+    _rows_, got = _plan(req, _reading(_size(f"{asked} mm on the bracket", ["Part_2"], asked)))
+    row = SR.report(_mesh(), req, None, places=got)["rows"][0]
+    assert row["measured"] == 3.0 and row["met"] is met, row
+    assert (f"where {asked:g} mm was asked" in row["delivered"]) is not met
 
 
 def test_a_piece_of_a_part_that_is_no_face_of_its_own_is_set_on_the_whole_part_and_told_as_the_nearest():
@@ -274,7 +350,7 @@ def test_the_coarser_warning_is_told_from_the_built_elements_and_a_smaller_mesh_
     p = got["places"][got["asks"][0]["places"][0]]
     assert p["coarser"] is True and p["before_mm"] < 6.0
     row = SR.report(_mesh(), req, None, places=got)["rows"][0]        # built at 3 mm there
-    assert row["delivered"].startswith("bracket: elements are about 3 mm (25 elements); smaller near holes, bends "
+    assert row["delivered"].startswith("bracket: elements are about 3 mm (25 elements), where 6 mm was asked; smaller near holes, bends "
                                        "and finer faces beside it, so shapes stay true and sizes change smoothly")
     said = f"coarser than the {SP._g(p['before_mm'])} mm the accuracy rules use there"
     assert said not in row["delivered"] and p["before_mm"] == 5.0
@@ -303,10 +379,10 @@ def test_the_registry_declares_the_control_and_the_shell_lane_applies_it():
     assert CA.asked(req)["place_size"]["value"][0]["where"] == "the bracket"
     rows = _rows()
     target = {"rows": rows, "owners": OWNERS, "record": _record(), "areas_mm2": AREAS, "curved": FLAT,
-              "places": SP.from_reading(_reading(_size("3 mm on the bracket", ["Part_2"], 3)))}
+              "places": _places(_reading(_size("3 mm on the bracket", ["Part_2"], 3)))}
     got = CA.apply("shell", req, target)
     assert got["place_size"] == {"id": req["local"][0]["id"], "status": "applied", "built": "sized 1 place on the shell"}
-    assert rows[3]["size_mm"] == 3.0 and target["applied"]["applied"] is True
+    assert rows[3]["size_mm"] == pytest.approx(3.0 * SR.SET_OVER_TYPED) and target["applied"]["applied"] is True
     # every other lane already decides such a row in its own code: the one loop leaves it to them
     assert CA.apply("fea_solid", req, {}) == {} and CA.apply("snappy", req, {}) == {}
 
@@ -356,7 +432,7 @@ def _run(ws: Path, req: dict | None = None, reading: dict | None = None) -> dict
     if req is not None:
         MR.write(ws, MR.section("used", requirements=req))
     if reading is not None:
-        SP.write(ws, SP.from_reading(reading))
+        SP.write(ws, _places(reading))
     assert shell_run.main([str(ws), str(ws / "geometry.step"), "staged"]) == 0
     return shell_run.read(ws)
 
@@ -462,7 +538,9 @@ def test_a_coarse_size_in_a_place_wins_round_its_holes_which_keep_eight_a_turn(t
     assert rec["made"] and rec["quality"]["valid"] is True
     assert SR.HOLE_PER_TURN <= _round_hole_nodes(tmp_path / "ws", 100, 50, 4.0) < 12
     row = next(r for r in rec["requirements"]["rows"] if r["field"] == "local")
-    assert row["applied"] is True and row["met"] is True, row
+    # (its hole's own finer elements keep it about an eighth under the 12 mm asked: a miss, said with both sizes)
+    assert row["applied"] is True and 0.8 * 12 <= row["measured"] <= 1.1 * 12, row
+    assert row["met"] is (row["measured"] >= 0.9 * 12) and (row["met"] or "where 12 mm was asked" in row["delivered"]), row
 
 
 # #
@@ -483,57 +561,6 @@ class _Run:
 
     def outcome(self, produced_deliverable, failure_marker="", exhausted=False):
         return SimpleNamespace(produced_deliverable=produced_deliverable, terminal_value=failure_marker)
-
-
-def _drive(ws: Path, monkeypatch, req: dict, notes: str, part_reading=None) -> list[str]:
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import runtime
-
-    calls: list[str] = []
-
-    async def ai(*_a, **_k):
-        return {"decision": {}}
-
-    async def decide(_state, **_kw):
-        return MR.section("used", requirements=req, source="model")
-
-    async def parts(ws_, _record, _surface, _state, **_kw):
-        calls.append("after the shell" if (Path(ws_) / shell_run.RECORD).exists() else "before the shell")
-        if part_reading is None:
-            raise AssertionError("the parts were read with no size asked in one place")
-        return part_reading
-
-    monkeypatch.setattr(FD.FA, "decide", ai)
-    monkeypatch.setattr(FD, "element_target", lambda _state, _ai, *_more: None)
-    monkeypatch.setattr(MR, "decide", decide)
-    monkeypatch.setattr(FD.PS, "decide", parts)
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: (_ for _ in ()).throw(AssertionError("the solid mesher was called"))))
-    state = {"purpose": "structural", "fea_mesh_as": "shell", "user_notes": [{"id": "n1", "text": notes}]}
-    ok, _marker, _o = asyncio.run(FD.drive(ws, state, job_id="t-place", publish=None, run=_Run()))
-    assert ok is True
-    return calls
-
-
-def test_the_driver_reads_the_parts_before_the_shell_and_the_shell_applies_them(tmp_path, monkeypatch):
-    ws = _stage(sf.t_joint(), tmp_path / "ws")
-    req = _req(("the part", "finer", None, "finer on the part"))
-    reading = PW.section("used", entries=[{"quote": "finer on the part", "ask": "refine", "parts": ["Part_1"]}],
-                         table=[{"id": "Part_1", "name": ""}])
-    reading["features"] = {}
-    assert _drive(ws, monkeypatch, req, "finer on the part", reading) == ["before the shell"]
-    rec = shell_run.read(ws)
-    assert rec["made"] is True
-    row = next(r for r in rec["requirements"]["rows"] if r["field"] == "local")
-    assert row["applied"] is True and row["delivered"].startswith("Part_1: its own size halved"), row
-    assert json.loads((ws / SP.FILE).read_text())["entries"][0]["ask"] == "refine"
-
-
-def test_the_driver_reads_no_parts_before_a_shell_with_no_size_asked_in_one_place(tmp_path, monkeypatch):
-    ws = _stage(sf.t_joint(), tmp_path / "ws")
-    assert _drive(ws, monkeypatch, _global(8), "8 mm elements") == []
-    assert not (ws / SP.FILE).exists() and shell_run.read(ws)["made"] is True
 
 
 def test_the_vertical_leg_of_a_bent_bracket_is_its_upright_plate_on_the_shell(tmp_path):

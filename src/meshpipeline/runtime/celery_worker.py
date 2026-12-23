@@ -83,9 +83,9 @@ def _compose_process() -> None:
     down (application/worker_handoff.py)."""
     from meshpipeline.contracts.worker_drain import set_drain_probe
     from meshpipeline.runtime.composition import install_adapters
-    from meshpipeline.runtime.worker_drain import drain_requested
+    from meshpipeline.runtime.worker_drain import drain_marks, drain_requested
     install_adapters()
-    set_drain_probe(drain_requested)
+    set_drain_probe(drain_requested, drain_marks)
 
 
 def _load_chat() -> None:
@@ -213,8 +213,11 @@ class CeleryTap:
         Asked of `geometry@<this hostname>` and `study@<this hostname>` over celery's own inspect channel:
         deploy/gcp/worker/startup.sh gives every container the VM's hostname so those names are known here.
         A study worker's build runs for many minutes with no simulation job on the VM, and the VM must not
-        be removed under it. None when nobody answers - on a VM with neither worker, or with both too
+        be removed under it. A flow mesh's inside still being made after its task is counted too
+        (application/flow_inside). None when nobody answers - on a VM with neither worker, or with both too
         broken to answer, which then have nothing running they could finish."""
+        from meshpipeline.application.flow_inside import being_made
+        making = being_made()
         nodes = [node for _, node in _neighbours()]
         try:
             inspect = celery_app.control.inspect(destination=nodes, timeout=timeout)
@@ -222,11 +225,11 @@ class CeleryTap:
             # a task received and not started yet goes down with the VM too
             reserved = inspect.reserved() or {}
         except Exception:  # noqa: BLE001 - an unanswerable question is "nobody answered"
-            return None
+            return making or None
         answered = [node for node in nodes if node in replies]
         if not answered:
-            return None
-        return sum(len(replies[node] or []) + len(reserved.get(node) or []) for node in answered)
+            return making or None
+        return making + sum(len(replies[node] or []) + len(reserved.get(node) or []) for node in answered)
 
     def neighbour_stop_taking(self, timeout: float = 3.0) -> None:
         """The geometry, chat and study workers on this VM take no new task (they keep the ones they hold). Never

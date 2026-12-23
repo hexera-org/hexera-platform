@@ -101,7 +101,7 @@ def switch_entries(state: Mapping) -> list[dr.Entry]:
         value, rule = dr.switch(inputs)
         out.append(dr.Entry(
             stage=dr.STAGE_SWITCH, decided="engine", value=value, rule=rule, inputs=inputs,
-            alternatives=[inputs["from"]], source=dr.switch_source(rule), also=dr.SWITCH_ALSO,
+            alternatives=[inputs["from"]], source=dr.SOURCE_RULE, also=dr.SWITCH_ALSO,
             words=(f"attempt {s.get('attempt')} moved from {inputs['from']} to {inputs['to']}: "
                    f"{inputs['why']}" + (f" ({s.get('reason')})" if s.get("reason") else "") + ".")))
     return out

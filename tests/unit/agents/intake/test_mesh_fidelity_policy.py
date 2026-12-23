@@ -162,3 +162,23 @@ def test_the_brief_shows_the_effective_tier_with_provenance():
     # never High for a new approval
     assert "High" not in _brief("draft")["mesh_fidelity_label"]
     assert "High" not in _brief(None)["mesh_fidelity_label"]
+
+
+def test_a_run_from_the_card_names_no_detail_level_nobody_chose():
+    """Every report of a flow run said "Mesh detail preference: Standard (user requested)"; the card has no such row."""
+    from types import SimpleNamespace
+
+    from meshpipeline.agents.intake.approval import engineer_payload
+    from meshpipeline.application.final_result import _render_fidelity
+    patches = [{"name": "in", "type": "inlet"}, {"name": "out", "type": "outlet"}]
+    for analysis in ("fea", "external_cfd", "internal_cfd"):
+        run = {"analysis": analysis, "mesher": "bodyfit", "patches": patches, "input_kind": "body-surface"}
+        payload = engineer_payload(run)
+        requested, effective, source = resolve_mesh_fidelity(payload["mesh_fidelity"])
+        assert requested is None and source == "default"
+        said = SimpleNamespace(purpose=payload["purpose"], requested_mesh_fidelity=requested, effective_mesh_fidelity=effective.value,
+                               mesh_fidelity_source=source.value)
+        assert _render_fidelity(said) == "", analysis
+    # (one a user did choose is still said)
+    said.requested_mesh_fidelity, said.effective_mesh_fidelity, said.mesh_fidelity_source = "max", "max", "user"
+    assert "user requested" in _render_fidelity(said)

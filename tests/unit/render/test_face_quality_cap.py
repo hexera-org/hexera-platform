@@ -27,7 +27,7 @@ def test_declared_count_reads_the_header(tmp_path):
 def test_a_mesh_past_the_cap_is_refused_without_being_loaded(tmp_path, monkeypatch):
     # shell_tube_bundle_009: 7.3 M cells, ~22 M faces; loading ~1 GB of arrays only to skip them
     # was part of what the kernel killed at the worker's 8 GiB
-    pm = _faces_file(tmp_path, FQ.MAX_FACES_FOR_FIELDS + 1)
+    pm = _faces_file(tmp_path, FQ.most_faces() + 1)
 
     def _never(*_a, **_k):
         raise AssertionError("read_polymesh must not run for a mesh past the cap")

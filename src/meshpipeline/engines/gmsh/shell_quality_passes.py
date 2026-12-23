@@ -59,6 +59,7 @@ from meshpipeline.cad import fork_map as FM
 from meshpipeline.engines import shell_progress as PROG
 from meshpipeline.engines import shell_quality as SQ
 from meshpipeline.engines import shell_requirements as SR
+from meshpipeline.engines import shell_structure as SS
 from meshpipeline.engines.shell_mesh import ShellMesh
 
 RULE = "SHMESH-100"
@@ -428,20 +429,22 @@ def _frozen_elements(mesh: ShellMesh, applied: Mapping) -> np.ndarray:
 STRIP_NODES_MOVE = True
 
 def _move_pins(mesh: ShellMesh, held: np.ndarray, elem: np.ndarray, of: dict[int, list[int]]) -> np.ndarray:
-    """SHMESH-102: the held nodes the passes' moves keep fixed - all of them less a mapped strip's own nodes whose
-    elements touch no node of another structure (held_kind; a mesh without it keeps every held node fixed)."""
+    """SHMESH-102: the held nodes the passes' moves keep fixed - all of them less a mapped strip's or a ring's own nodes
+    whose elements touch no node of another structure (held_kind; a mesh without it keeps every held node fixed). A
+    ring's nodes move only where the ring stays round (_Sweep.round)."""
     hk = getattr(mesh, "held_kind", None)
     if hk is None or len(hk) != len(held) or not held.any():
         return held
     from meshpipeline.engines.gmsh.shell_adapter import HELD_KINDS
     kind = np.asarray(hk, dtype=np.int64)
-    strip = HELD_KINDS.index("mapped strip")
-    other = held & (kind != strip) & (kind != 0)
     pins = held.copy()
-    for v in np.flatnonzero(held & (kind == strip)).tolist():
-        round_ = {int(x) for e in of.get(v, []) for x in elem[e].tolist() if x >= 0}
-        if not any(bool(other[x]) for x in round_):
-            pins[v] = False
+    for name in ("mapped strip", "ring"):
+        own = kind == HELD_KINDS.index(name)
+        other = held & ~own & (kind != 0)
+        for v in np.flatnonzero(held & own).tolist():
+            round_ = {int(x) for e in of.get(v, []) for x in elem[e].tolist() if x >= 0}
+            if not any(bool(other[x]) for x in round_):
+                pins[v] = False
     return pins
 
 
@@ -489,6 +492,8 @@ class _Sweep:
         # census' and the turns' and re-meshes' pin)
         self.pinned = _move_pins(mesh, self.held, elem, self.of) if STRIP_NODES_MOVE else self.held
         on_edge |= {int(v) for v in np.flatnonzero(self.pinned)}
+        #: (the nodes of the rings round holes: how near and far from the hole's centre each may go)
+        self.round = SS.round_bands(mesh)
         self.movable = np.zeros(len(self.X), dtype=bool)
         self.normal = np.zeros((len(self.X), 3))
         for v, els in self.of.items():
@@ -728,6 +733,14 @@ class _Sweep:
         further = (~inside) & (d_new > d_old[None] + 1e-12)
         return ~(newly | further).any(axis=(1, 2))
 
+    def _round(self, v: int, P: np.ndarray) -> np.ndarray:
+        """Whether node v, put at each of P, leaves the ring it is on round (every place, when it is on none)."""
+        band = self.round.get(int(v))
+        if band is None:
+            return np.ones(len(P), dtype=bool)
+        far = np.linalg.norm(P - band[0], axis=1)
+        return (far >= band[1]) & (far <= band[2])
+
     def move(self, v: int, e: int, j: int) -> bool:
         """Node v of element e tried round where it stands, in its face's plane (along its straight boundary line,
         for a node on one); kept where e's deviation on line j falls most under the guard."""
@@ -818,7 +831,7 @@ class _Sweep:
                     ok &= ~((l0[None] >= self.low) & (l1 < self.low)).any(axis=1)
                 if self.high is not None:
                     ok &= ~((l0[None] <= self.high) & (l1 > self.high)).any(axis=1)
-            ok &= better
+            ok &= better & self._round(v, P)
             why[0] = _reason(better, shape, guard, ok)
             return ok, gain
 
@@ -916,7 +929,7 @@ class _Sweep:
                 ok &= ~((l0[None] <= self.high) & (l1 > self.high)).any(axis=1)
             gain = d_new[:, ie, j]
             better = gain < float(d_old[0, ie, j]) - 1e-9 * float(self.scale[j])
-            ok &= better
+            ok &= better & self._round(v, Pv) & self._round(w, Pw)
             why[0] = _reason(better, shape, guard, ok)
             return ok, gain
 

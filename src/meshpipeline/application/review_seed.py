@@ -17,13 +17,10 @@ with the manifest's paths pointed at the copy.
 """
 from __future__ import annotations
 
-import gzip
-import io
 import json
 import logging
 import re
 import shutil
-import tarfile
 import tempfile
 import uuid
 from collections.abc import Iterable
@@ -31,6 +28,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
+from meshpipeline.engines.bucket_files import Entry
 
 logger = logging.getLogger(__name__)
 
@@ -110,35 +108,22 @@ def members(workspace: Path, *, skip: Iterable[Path] = ()) -> list[tuple[str, Pa
     return chosen
 
 
-def pack(job_id: str, workspace: Path, dest: Path, *, skip: Iterable[Path] = ()) -> bool:
-    """Write the seed of the delivered attempt to `dest` (a deterministic .tar.gz, so a repeated delivery
-    of the same attempt stores the same bytes). False when there is nothing worth a second look (no
-    manifest), and never raises past a logged warning: a seed that cannot be made never costs the delivery."""
+def entries(job_id: str, workspace: Path, *, skip: Iterable[Path] = ()) -> list[Entry]:
+    """The seed of the delivered attempt, as the entries of its archive (engines/bucket_files.bundle_chunks: no times and
+    no owners, so a repeated delivery of the same attempt stores the same bytes): its record, then `members`. Empty when
+    there is nothing worth a second look (no manifest), and never raises past a logged warning: a seed that cannot be
+    made never costs the delivery."""
     ws = Path(workspace)
     try:
         if not (ws / "mesh_manifest.json").is_file():
-            return False
+            return []
         record = json.dumps({"job_id": str(job_id), "attempt": _attempt_rel(job_id, ws),
                              "workspace": str(ws.resolve())}, sort_keys=True).encode()
-
-        def _norm(ti: tarfile.TarInfo) -> tarfile.TarInfo:
-            ti.mtime = 0
-            ti.uid = ti.gid = 0
-            ti.uname = ti.gname = ""
-            return ti
-
-        with gzip.GzipFile(filename="", fileobj=open(dest, "wb"), mode="wb", mtime=0,  # noqa: SIM115
-                           compresslevel=1) as gz, tarfile.open(fileobj=gz, mode="w") as tar:
-            info = _norm(tarfile.TarInfo(SEED_RECORD))
-            info.size = len(record)
-            tar.addfile(info, io.BytesIO(record))
-            for rel, p in members(ws, skip=[*skip, dest]):
-                tar.add(str(p), arcname=f"attempt/{rel}", recursive=False, filter=_norm)
-        return True
+        return [(SEED_RECORD, record, None), *((f"attempt/{rel}", p, None) for rel, p in members(ws, skip=skip))]
     except Exception:  # noqa: BLE001 - the seed is for a later second look; the mesh is the delivery
-        logger.warning("review seed: not written for job %s; a second look works only on this worker", job_id,
+        logger.warning("review seed: not made for job %s; a second look works only on this worker", job_id,
                        exc_info=True)
-        return False
+        return []
 
 
 def _canonical(job_id: str) -> str:
@@ -213,4 +198,4 @@ def restore(job_id: str, *, store, jlog=None) -> Path | None:
 
 
 __all__ = ["NAMED_FILE_MAX_BYTES", "OTHER_FILE_MAX_BYTES", "SEED_LOGICAL_KEY", "SEED_RECORD",
-           "TOTAL_MAX_BYTES", "members", "pack", "restore"]
+           "TOTAL_MAX_BYTES", "entries", "members", "restore"]

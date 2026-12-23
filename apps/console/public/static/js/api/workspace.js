@@ -5,10 +5,10 @@
 //             exactly as the contract's "Returns" column says (listBuilds -> {builds: [...]}, getBuild -> a Build ...).
 //             A read the server cannot answer (not there yet, not this account's, offline) resolves to null, never an
 //             error the page has to catch: a screen then shows its empty or error state, not a broken frame. A mesh is
-//             the exception (buildSurface, gridSurface, a colour's values): it throws why, for the page to say.
+//             the exception (buildSurface, buildSection, gridSurface, a colour's values): it throws why, for the page to say.
 //             No other module calls fetch for workspace data. (The browser tests' demo part answers these same calls
 //             from tests/ui/fixtures; nothing of it ships.)
-import { apiFetch, headers, loadMesh } from "./client.js";
+import { apiFetch, headers, loadMesh, pieceOf } from "./client.js";
 import { getBuildGraph, getStudyGraph } from "./endpoints.js";
 
 const enc = encodeURIComponent;
@@ -31,7 +31,9 @@ export const listBuilds = (sid) => call(`${part(sid)}/builds`);
 /** GET /parts/{sid}/builds/{n} -> Build (all fields). */
 export const getBuild = (sid, n) => call(`${part(sid)}/builds/${enc(n)}`);
 /** GET /parts/{sid}/builds/{n}/surface -> today's viewer payload plus 8.6. */
-export const buildSurface = (sid, n) => loadMesh(`${part(sid)}/builds/${enc(n)}/surface`);
+export const buildSurface = (sid, n, share) => loadMesh(`${part(sid)}/builds/${enc(n)}/surface`, "json", share);
+/** GET /parts/{sid}/builds/{n}/section.bin -> the inside of its solid as `read` makes it; null while it is being made. */
+export const buildSection = (sid, n, read, piece) => loadMesh(`${part(sid)}/builds/${enc(n)}/section.bin${pieceOf(piece)}`, read);
 /** GET /parts/{sid}/builds/{n}/grid-surface -> the light payload (same shape, at most about 300 k faces). */
 export const gridSurface = (sid, n) => loadMesh(`${part(sid)}/builds/${enc(n)}/grid-surface`);
 /** GET /parts/{sid}/builds/{n}/quality[?metric=key] -> {job_id, build, metrics: [{key, label, unit, better, limit,

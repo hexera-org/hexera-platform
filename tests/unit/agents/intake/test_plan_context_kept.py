@@ -44,7 +44,7 @@ STATEMENTS = ["the part is cast aluminium", "it's for a stress analysis of the b
 
 class _Repo:
     def __init__(self, messages, gate):
-        self.session = KP.session(sid=SID, messages=list(messages), intake_gate=dict(gate), purpose="structural",
+        self.session = KP.session(sid=SID, messages=list(messages), intake_gate=dict(gate), purpose="conjugate_heat_transfer",
                                   dimensionality="3D")
         self.said: list[str] = []
         self.notes: list = []
@@ -79,7 +79,6 @@ def _accept(monkeypatch, text, model_says, *, last=None):
     monkeypatch.setattr(PG, "_ask", model)
     monkeypatch.setattr(ap, "is_live", lambda a: bool(a))
     monkeypatch.setattr(M.uc, "needs_confirmation", lambda _locked: False)
-    KP.settle_a_shell(monkeypatch)
     msgs = TRANSCRIPT if last is None else [*TRANSCRIPT[:-1], {"role": "assistant", "content": last}]
     repo = _Repo(msgs, {"approval": {"status": "awaiting", "expires_at": 4e9, "payload": {"mesh_engine": "gmsh"}}})
     KP.assert_kept(repo.session)

@@ -9,7 +9,7 @@
 """Mesh a CAD file with the PRODUCT's own FEA pass (plan + gmsh FEA adapter) and say whether the product would accept
 the mesh.
 
-One pass of what a customer run does (`engines/fea_driver.drive`), without the database, the LLM (`ai=None`), Cloud
+One pass of the rule-planned FEA mesh, without the database, the LLM (`ai=None`), Cloud
 Run or the lever ladder's later passes / fTetWild: stage at metre scale -> closed shells as solids -> measure ->
 assembly prepared (several bodies) -> `choose_plan` -> `write_plan` -> `python -m meshpipeline.engines.gmsh.driver <ws>`
 (the FEA adapter: HXT, Delaunay refill, millimetre retry, order 2) -> the workspace's quality.json.

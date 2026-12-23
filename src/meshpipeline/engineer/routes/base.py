@@ -12,6 +12,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.contracts import build_stop
+from meshpipeline.contracts.build_stop import STOPPED, STOPPED_BY_USER
+from meshpipeline.sandbox import liveness
+from meshpipeline.sandbox.liveness import STALLED
+from meshpipeline.sandbox.safe_exec import signal_name
+
 
 @dataclass
 class BuildResult:
@@ -41,9 +47,12 @@ class BuildResult:
     #: the build's wall-clock start and end (epoch seconds, the server's clock), None when not timed
     started_at: float | None = None
     ended_at: float | None = None
+    #: a fault of ours that stopped it (a machine that did not run, a measuring that broke): it says nothing about the
+    #: commands, so they are never refused, dropped or counted for it (routes/stands)
+    ours: bool = False
 
     _KEYS = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
-             "engine", "notes", "speed", "surface", "tool", "steps", "started_at", "ended_at")
+             "engine", "notes", "speed", "surface", "tool", "steps", "started_at", "ended_at", "ours")
 
     def to_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in self._KEYS}
@@ -67,14 +76,70 @@ def _child_env() -> dict[str, str]:
 #: progress - no new line in its log, no new or growing file in its folder - for this long. Then it is a failed build:
 #: the engineer is told and tries something else, and the best mesh so far stands.
 STALL_S = 20 * 60.0
-#: the exit code of a build stopped on a stall: no signal's number (it was -9, what a child killed for memory ends with,
-#: so every build that ran out of memory was told as "no progress": mesh hunt, 22 Dec)
-STALLED = -1009
+
+
+#: how much of its own last lines a program that raised is told with
+LAST_WORDS = 600
 
 
 def exit_words(code: int) -> str:
-    """How a child ended, in words: a kill from outside is its machine's memory limit."""
-    return "exit -9: it was killed, which is what running out of memory looks like" if code == -9 else f"exit {code}"
+    """How a child ended, in words: only what its exit code says."""
+    if code == STOPPED:
+        return STOPPED_BY_USER
+    by = -code if code < 0 else code - 128 if code > 128 else 0         # (a shell gives a signal as 128 and its number)
+    if not by:
+        return f"ended with exit code {code}"
+    return f"ended by signal {by} ({signal_name(-by)})"
+
+
+class Ended(int):
+    """An exit code, with what was last seen of the memory (`seen`, in words; "" where nothing was read)."""
+    seen: str
+
+    def __new__(cls, code: int, seen: str = "") -> Ended:
+        made = super().__new__(cls, code)
+        made.seen = seen
+        return made
+
+
+def _memory(most: int, last: tuple[float, tuple[int, int] | None]) -> str:
+    """The memory in words: the most the program and all it started held, and what its machine had in use of how much."""
+    at, room = last
+    gib = 1024.0 ** 3
+    return "; ".join([*([f"it held {most / gib:.3g} GiB of memory at most"] if most else []),
+                      *([f"its machine had {room[0] / gib:.3g} of {room[1] / gib:.3g} GiB in use {time.monotonic() - at:.0f} s before "
+                         "the end"] if room else [])])
+
+
+def last_words(text: str, most: int = 0) -> str:
+    """The last whole line of a log, or as many whole lines as `most` letters hold. A program that is ended in the middle of a
+    line leaves a piece of one, which is told only when there is nothing else."""
+    from meshpipeline.contracts.own_words import own_words
+    text = own_words(text)
+    rows = [ln.strip() for ln in text.splitlines(keepends=True) if ln.endswith("\n") and ln.strip()] or \
+        [ln.strip() for ln in text.splitlines() if ln.strip()][-1:]
+    take = 1
+    while take < len(rows) and sum(map(len, rows[-take - 1:])) <= most:
+        take += 1
+    return " | ".join(rows[-take:])
+
+
+def ended(who: str, code: int, log: Path, *, step: str = "") -> str:
+    """A CHILD THAT DID NOT END BY ITSELF, FOR OPUS, THE SAME ON EVERY ROUTE: which program, in which step, how it ended or how
+    long it was silent, the memory it had of how much, and the last it wrote. Nothing is said of why: that is not known here."""
+    try:
+        text, quiet = log.read_text(encoding="utf-8", errors="replace"), time.time() - log.stat().st_mtime
+    except OSError:
+        text, quiet = "", None
+    where = f" in its {step} step" if step else ""
+    how = (f"{who} was silent{f' for {quiet:.0f} s' if quiet is not None else ''}{where} (nothing new in its log), so it was stopped"
+           if code == STALLED else f"{who} {exit_words(code)}{where}")
+    # (one that raised says why in its last lines; one that was ended from outside was in the middle of something)
+    last = last_words(text, LAST_WORDS if 0 < code <= 128 else 0)
+    seen = getattr(code, "seen", "")
+    return f"{how}. " + (f"{seen[0].upper()}{seen[1:]}. " if seen else "") + (f"The last of its log: {last}" if last else
+                                                                          "Its log holds only warnings of the libraries it uses" if text.strip()
+                                                                          else "Its log is empty")
 
 
 def _progress(log: Path, watch: Path | None) -> tuple:
@@ -95,56 +160,102 @@ def run_child(module: str, args: list[str], *, log: Path, stall_s: float = STALL
     """Run `python -m module args...` until it ends - however long that is, while it makes progress (its log or its
     `watch` folder changing). Returns (exit code, seconds, last lines of its log); exit code STALLED means it showed
     no progress for `stall_s` and was stopped. `reader`: see run_watched."""
-    return run_watched([sys.executable, "-m", module, *args], log=log, env=_child_env(), stall_s=stall_s,
-                       watch=watch, poll_s=poll_s, reader=reader)
+    from meshpipeline.engines import build_machine as BM
+    argv, env = [sys.executable, "-m", module, *args], _child_env()
+    machine = BM.machine_for(module, args)      # RUN-20: the machine the job holds, when it is up now
+
+    def there() -> Any:
+        return BM.MachineChild(module, args, machine=machine, log=log, watch=watch is not None,
+                               here=lambda: _here(argv, log, env=env, mode="a"))
+    return run_watched(argv, log=log, env=env, stall_s=stall_s, watch=watch, poll_s=poll_s, reader=reader,
+                       start=there if machine else None)
+
+
+def _here(argv: list[str], log: Path, *, cwd: Path | None = None, env: dict[str, str] | None = None, mode: str = "w"):
+    with open(log, mode, encoding="utf-8") as fh:       # (the child keeps its own handle)
+        return subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT, cwd=cwd, env=env,
+                                start_new_session=(os.name != "nt"))
+
+
+def _end(proc: Any) -> None:
+    """The program and everything it started ended, a tool in a group of its own too (an MPI rank). One on another
+    machine (engines/build_machine.MachineChild) is ended there; `local` is the one it runs here instead, when it does."""
+    from meshpipeline.engines.progress_watch import kill_group
+    own = getattr(proc, "local", proc)
+    if own is not None:
+        kill_group(own)
+    if own is not proc:
+        proc.kill()
+        proc.wait()
 
 
 def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dict[str, str] | None = None,
                 stall_s: float = STALL_S, watch: Path | None = None,
-                poll_s: float = 2.0, reader: Any = None) -> tuple[int, float, str]:
+                poll_s: float = 2.0, reader: Any = None, start: Any = None) -> tuple[int, float, str]:
     """Run a program until it ends, its output in `log`: stopped only when neither its log nor its `watch` folder
-    has changed for `stall_s` (exit code STALLED). Returns (exit code, seconds, last lines of its log).
+    has changed for `stall_s` (exit code STALLED), or when the user takes a mesh that is ready (contracts/build_stop:
+    exit code STOPPED; nothing is started once it was asked). Returns (exit code, seconds, last lines of its log).
+    A program in which NOTHING moves - no line, no file, no processor time in it or in anything it started - is stopped
+    after liveness.STILL_S whatever step it is in and whatever its pace was; on another machine that machine looks.
     `reader` (engines/mesher_log.GmshLogReader): read on every poll - the mesher's stage and count go to the run box,
     and a build with a pace of its own is stopped only once it is also quiet past its own STOP_MULTIPLE (a slow part
-    gets longer than `stall_s`, never less).
-    Its job is asked about before it starts and at every poll (contracts/mesh_execution.abandonment_reason): once the
-    job was cancelled or handed on, the program and everything it started is stopped (JobGivenUp)."""
+    gets longer than `stall_s`, never less). A reader with a `past_limit` ends the run when that says so, however busy
+    the log is; one with a `pid` is told the process. `start`: what starts it when it runs on another machine
+    (engines/build_machine.MachineChild), watched the same. Once its job was cancelled or handed on (contracts/
+    mesh_execution.job_given_up, asked before it starts and at every poll) it is stopped the same way: JobGivenUp."""
     from meshpipeline.contracts.execution_guard import JobGivenUp
-    from meshpipeline.contracts.mesh_execution import abandonment_reason
-    from meshpipeline.engines.progress_watch import kill_group
+    from meshpipeline.contracts.mesh_execution import job_given_up
     t0 = time.monotonic()
     log.parent.mkdir(parents=True, exist_ok=True)
-    gone = abandonment_reason()
+    if build_stop.asked():
+        return STOPPED, 0.0, STOPPED_BY_USER
+    gone = job_given_up()
     if gone:
         raise JobGivenUp(log.stem, gone)
-    with open(log, "w", encoding="utf-8") as fh:
-        proc = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT, cwd=cwd, env=env,
-                                start_new_session=(os.name != "nt"))
-        last, moved = _progress(log, watch), time.monotonic()
-        while True:
+    if start is not None:
+        log.write_text("", encoding="utf-8")
+    proc = start() if start is not None else _here(argv, log, cwd=cwd, env=env)
+    if hasattr(reader, "pid"):
+        reader.pid = getattr(proc, "pid", None)     # (it reads more than the log: engineer/surface_watch)
+    last, moved = (*_progress(log, watch), 0), time.monotonic()
+    still = liveness.Stillness(min(float(stall_s), liveness.STILL_S))
+    room: tuple[float, tuple[int, int] | None] = (t0, None)
+    while True:
+        try:
+            code = proc.wait(timeout=max(0.01, float(poll_s)))
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        if build_stop.asked():
+            _end(proc)
+            code = STOPPED
+            break
+        gone = job_given_up()
+        if gone:
+            _end(proc)
+            raise JobGivenUp(log.stem, gone)
+        now = (*_progress(log, watch), getattr(proc, "moves", 0))
+        if reader is not None:
             try:
-                code = proc.wait(timeout=max(0.01, float(poll_s)))
-                break
-            except subprocess.TimeoutExpired:
-                pass
-            gone = abandonment_reason()
-            if gone:
-                kill_group(proc)
-                raise JobGivenUp(log.stem, gone)
-            now = _progress(log, watch)
-            if reader is not None:
-                try:
-                    reader.poll()
-                except Exception:  # noqa: BLE001 - reading the log is a courtesy, never a reason to stop
-                    reader = None
-            if now != last:
-                last, moved = now, time.monotonic()
-            elif time.monotonic() - moved > float(stall_s) and (
-                    reader is None or reader.pace.stop_due(time.monotonic(), stall_s)):
-                proc.kill()
-                proc.wait()
-                code = STALLED
-                break
+                reader.poll()
+            except Exception:  # noqa: BLE001 - reading the log is a courtesy, never a reason to stop
+                reader = None
+        over = getattr(reader, "past_limit", None)
+        if over is not None and over(time.monotonic()):      # (busy or not: its log never went quiet)
+            _end(proc)
+            code = STALLED
+            break
+        dead = still.over(getattr(getattr(proc, "local", proc), "pid", None))
+        room = (time.monotonic(), liveness.memory_in_use() if getattr(proc, "local", proc) is not None else None)
+        if now != last or getattr(proc, "waiting", False):
+            last, moved = now, time.monotonic()
+        elif (dead and time.monotonic() - moved > still.limit_s) or (time.monotonic() - moved > float(stall_s) and (
+                reader is None or reader.pace.stop_due(time.monotonic(), stall_s))):
+            if (told := getattr(reader, "silent", None)) is not None:       # (what was going on then: engineer/surface_watch)
+                told(time.monotonic())
+            _end(proc)
+            code = STALLED
+            break
     if reader is not None:
         try:
             reader.poll()          # (its last lines: the closing stage and count)
@@ -155,6 +266,8 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
         tail = "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:])
     except OSError:
         pass
+    if code < 0 or code > 128:
+        code = Ended(code, getattr(proc, "ended", "") or _memory(still.most_bytes, room))
     return code, time.monotonic() - t0, tail
 
 

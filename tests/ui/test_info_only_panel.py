@@ -354,7 +354,7 @@ def _stl_no_units() -> tuple[dict, dict]:
     """An STL - no units in it - read for FEA: the unit is a guess (millimetres) and the panel must say so."""
     from test_fea_stage_mesh_as import _check
     from test_geometry_stage_open_ends import R_IN, R_OUT, _skin, _tube
-    check = _check(None)
+    check = _check()
     check["unit_needed"] = True
     check["proposal"].update({"part": "bracket", "file_name": "bracket.stl", "size_mm": [120.0, 60.0, 38.0],
                               "unit": "mm", "unit_basis": "assumed", "scale_to_m": 0.001})
@@ -399,30 +399,6 @@ def test_an_stl_with_no_units_says_the_unit_is_guessed_and_the_chats_inches_chan
     assert first["unit"] == "mm" and last["unit"] == "in" and last["amend"] is True, (first, last)
     assert "Proceed" not in live.evaluate("window.__sent"), live.evaluate("window.__sent")
     assert_clean(live, "the STL's guessed unit and the chat's inches")
-
-
-def _shell() -> tuple[dict, dict]:
-    from test_fea_stage_mesh_as import _check, _ready
-    from test_fea_stage_shell_elements import _with
-    from test_geometry_stage_open_ends import R_IN, R_OUT, _skin, _tube
-    return _skin(_tube(R_OUT, R_IN)), _check(_with(_ready()))
-
-
-def test_shell_the_panel_shows_the_shell_reading_with_no_control(live):
-    sid = "info-shell"
-    _size(live)
-    skin, check = _shell()
-    _watch(live, sid, skin, check)
-    _shot(live, "shell.png")
-    _one_panel(live, sid)
-    p = _panel(live, sid)
-    assert not p["shown"] and p["controls"] == [], p
-    for fact in ("FEA · shell", "Shell", "Elements", "Quads", "Not in the shell"):
-        assert fact.lower() in p["text"].lower(), (fact, p["text"])
-    body = _goes_on_and_the_chat_proceeds(live, sid)
-    # the elements are the server's to settle from the words and settings: the panel sends no pick
-    assert "fea_shell_elements" not in body, body
-    assert_clean(live, "the shell panel")
 
 
 @pytest.fixture(scope="module")

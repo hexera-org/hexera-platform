@@ -7,7 +7,7 @@
 #   proposal puts no fixed question to the user; the old intake's shape traits are not measured. A part no Opus path
 #   owns keeps every word reader (tests/unit/api/test_geometry_fea_confirm.py).
 # Boundaries: the route with the session, the store and the chat turn stood in for (the FEA stage's own fixture). The
-#   session is REALLY Opus's: a STEP upload whose set_route Opus kept on the message (purpose_map.with_route_set) -
+#   session is REALLY Opus's: a STEP upload whose set_route Opus kept on the message (purpose_map.ANALYSIS_SET) -
 #   engineer_chat.owns and fea_check.opus_stage are the real ones. No model, no CAD, no worker.
 from __future__ import annotations
 
@@ -18,12 +18,12 @@ from types import SimpleNamespace
 import pytest
 from tests.unit.api.test_geometry_fea_confirm import _SHEET, SID, _surface_file, stage  # noqa: F401 - the fixture
 from tests.unit.application.test_older_routes_geometry_words import CAR, VISION
+from tests.unit.said_route import said_route
 
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import fea_check, surface_check
 from meshpipeline.application import geometry_check as gc
-from meshpipeline.application import purpose_map as pm
 
 GAP = {**_SHEET, "kind": "gap", "open_share": 0.002}
 CONFIRMED = f"sessions/{SID}/geometry_check/confirmed.json"
@@ -35,7 +35,7 @@ def _opus_s(session, words: str = "") -> None:
     session.geometry_source = SimpleNamespace(suffix_hint=".step", original_filename="part.step")
     if words:
         session.messages.append({"role": "user", "content": words})
-    session.messages[:] = pm.with_route_set(session.messages, "fea")
+    session.messages[:] = said_route(session.messages, "fea")
 
 
 def _no_thickness_regex(monkeypatch):
@@ -48,54 +48,12 @@ def _no_thickness_regex(monkeypatch):
 
 
 # ------------------------------------------------------------------------- a gap file (api R1/R2, decision 1) ----
-@pytest.mark.asyncio
-async def test_on_opus_s_gap_file_the_word_shell_lifts_no_stop_and_the_way_on_names_no_word_formula(stage, monkeypatch):  # noqa: F811
-    from fastapi import HTTPException
-
-    session, store = stage(["FEA of this housing"], solids=0)
-    _opus_s(session, "it is a sheet: shell, 1.2 mm thick")
-    _surface_file(store, GAP)
-    _no_thickness_regex(monkeypatch)
-    assert EC.owns(session) and not session.intake_gate               # Opus's, before the plan step
-    served = await route.get_check(SID, "alice", "org-1")
-    fea = served["fea"]
-    assert served["route"] == "fea" and fea["can_proceed"] is False and fea["blocked_kind"] == "gap"
-    assert fea["way_out"] == surface_check.GAP_WAY_OUT_OPUS and '"' not in fea["way_out"]
-    assert "shell" not in fea                                         # no shell fold from the words
-    with pytest.raises(HTTPException) as err:
-        await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
-    assert err.value.status_code == 409 and surface_check.GAP_WAY_OUT_OPUS in err.value.detail
-    assert "shell, 1.2 mm thick" not in err.value.detail
-    assert CONFIRMED not in store.objects                             # nothing settled: no fea_mesh_as "shell"
-    assert EC.owns(session)                                           # ...so the part is still Opus's
 
 
 _GAP_FACTS = {"source_format": "step", "solids": 0, "fea_measure": {"measured": True, "surface_model": GAP},
               "validity": {"clean": False, "kind": "brep", "summary": "the surface is not closed",
                            "reasons": [{"code": "open_shell", "severity": "error", "message": "not closed"}]}}
 
-
-def test_off_opus_s_part_the_gap_keeps_its_word_way_on_and_on_opus_s_the_words_change_nothing():
-    said = [{"role": "user", "content": "shell, 1.2 mm thick"}]
-    assert fea_check.blocker(_GAP_FACTS)[2] == surface_check.GAP_WAY_OUT
-    assert fea_check.blocker(_GAP_FACTS, said)[0] == ""                       # the kept route's word reader
-    assert fea_check.blocker(_GAP_FACTS, said, opus=True) == (surface_check.GAP_WORDS, "gap",
-                                                               surface_check.GAP_WAY_OUT_OPUS)
-
-
-
-def test_on_opus_s_part_a_surface_or_unread_file_s_way_on_names_no_word_formula():
-    """application R3: the surface stop and the unread surface on Opus's part say the file to upload and Opus's own way
-    on (fea_engineer.NEXT_STEP), never "upload it again and say so" / "say so here"; off Opus's part as before."""
-    from meshpipeline.engines.fea_engineer import NEXT_STEP
-    tri = {"source_format": "stl", "solids": 1, "validity": {"clean": False, "kind": "triangles", "summary": "",
-           "reasons": [{"code": "open_boundary", "severity": "error", "message": "open edges"}]}}
-    unread = {**_GAP_FACTS, "fea_measure": {"measured": True, "surface_model": None}}
-    for facts, kind in ((tri, "surface"), (unread, "surface_unread")):
-        _blocked, got, way = fea_check.blocker(facts, None, live=False, opus=True)
-        assert got == kind and way.endswith(NEXT_STEP) and "say so" not in way, (kind, way)
-    assert fea_check.blocker(tri, None, live=False)[2] == fea_check.WAY_OUT_SOLID
-    assert fea_check.blocker(unread, None, live=False)[2] == surface_check.UNREAD_WAY_OUT
 
 def test_off_opus_s_part_the_kept_route_way_ons_name_no_word_to_type():
     """wave 6 F2 (fea.md ROUTE 1-3, decision 3): on a kept route the surface, gap and unread stops still say the
@@ -137,39 +95,6 @@ async def test_on_opus_s_part_the_stage_warns_without_the_rules_routes_try_anywa
 
 
 # --------------------------------------------------------------- a surface file: a shell by its shape alone ----
-@pytest.mark.asyncio
-async def test_on_opus_s_surface_file_the_shell_is_the_shape_s_and_no_thickness_is_read_from_the_words(stage, monkeypatch):  # noqa: F811
-    session, store = stage(["FEA of this stamped bracket, 1.2 mm thick"], solids=0)
-    _opus_s(session)
-    _surface_file(store, _SHEET)
-    _no_thickness_regex(monkeypatch)
-    from meshpipeline.application import shell_elements
-    monkeypatch.setattr(shell_elements, "said_in", lambda text: (_ for _ in ()).throw(
-        AssertionError("the element kind was read from the user's words on a part Opus owns")))
-    served = await route.get_check(SID, "alice", "org-1")
-    shell = served["fea"]["shell"]
-    assert shell["mesh_as"] == "shell" and shell["thickness_mm"] is None and "1.2" not in shell["label"]
-    out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
-    assert "1.2 mm" not in out["message"]
-    record = json.loads(store.objects[CONFIRMED])
-    assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (surface file)"
-    assert record["fea_shell_thickness_mm"] is None
-
-
-@pytest.mark.asyncio
-async def test_on_opus_s_surface_file_the_card_carries_no_shell_planner_count_nor_elements_control(stage, monkeypatch):  # noqa: F811
-    """api R1 (wave 9): the surface fold is its one line only on Opus's part - the shell planner's count
-    (shell_check.with_shell_card) and the Quads | Triangles control never stand beside Opus's own plan (null)."""
-    from meshpipeline.application import shell_check
-    session, store = stage(["FEA of this stamped bracket"], solids=0)
-    _opus_s(session)
-    _surface_file(store, _SHEET)
-    monkeypatch.setattr(shell_check, "with_shell_card", lambda *a, **k: (_ for _ in ()).throw(
-        AssertionError("the shell planner's card was put on Opus's part")))
-    served = await route.get_check(SID, "alice", "org-1")
-    fea = served["fea"]
-    assert fea["shell"]["mesh_as"] == "shell" and "elements" not in fea["shell"]
-    assert fea["plan"] is None
 
 
 # ----------------------------------------------------------------- an assembly: as measured (application R6) ----
@@ -255,7 +180,6 @@ def test_opus_s_stage_facts_name_its_answer_with_no_answers_served():
 def test_the_naming_measures_the_old_intake_s_shape_traits_only_off_opus_s_part(stage, monkeypatch, owned):  # noqa: F811
     from tests.unit.application.test_older_routes_geometry_words import BAR
 
-    from meshpipeline.application import shell_check
     _session, store = stage([])
     if owned:
         store.objects[gc.check_object_key(str(SID), gc.OPUS_STAGE)] = b"{}"
@@ -265,8 +189,29 @@ def test_the_naming_measures_the_old_intake_s_shape_traits_only_off_opus_s_part(
     monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_keep_shape_traits", lambda *a, **k: kept.append(a))
     monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
-    monkeypatch.setattr(shell_check, "cancel_quietly", lambda sid: None)
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
-    gc._name_after_wait(session_id=str(SID), owner_id="alice", purpose_text="internal flow, CFD",
-                        interpretation=None, started=0.0, stored=stored, early=None)
+    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    gc._name(session_id=str(SID), owner_id="alice", purpose_text="internal flow, CFD", interpretation=None)
     assert bool(kept) is (not owned)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reading", ["surface", "gap", "unread"])
+async def test_the_part_check_never_stops_a_file_with_no_solid_on_opus_s_part(stage, monkeypatch, reading):  # noqa: F811
+    """What it is meshed as is a setting of Opus's plan: a sheet, a skin with gaps and one nobody read all go on."""
+    session, store = stage(["FEA of this housing"], solids=0, kept=None)
+    session.messages = said_route(session.messages, "fea")
+    _surface_file(store, {"surface": {**GAP, "kind": "surface"}, "gap": GAP, "unread": None}[reading])
+    _no_thickness_regex(monkeypatch)
+    assert EC.owns(session)
+    fea = (await route.get_check(SID, "alice", "org-1"))["fea"]
+    assert fea["can_proceed"] is True and fea["single_part_only"] == "" and fea["waiting"] == ""
+    await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
+    assert json.loads(store.objects[CONFIRMED])["check_mode"] == "fea"
+
+
+def test_off_opus_s_part_the_gap_keeps_its_word_way_on():
+    said = [{"role": "user", "content": "shell, 1.2 mm thick"}]
+    assert fea_check.blocker(_GAP_FACTS)[2] == surface_check.GAP_WAY_OUT
+    assert fea_check.blocker(_GAP_FACTS, said)[0].startswith("This file has no solid")      # (words settle nothing)
+    assert fea_check.blocker(_GAP_FACTS, opus=True) == ("", "", "")

@@ -42,7 +42,7 @@ def _publication_calls():
 def _has_op_id(call: ast.Call) -> bool:
     if any(kw.arg == "op_id" for kw in call.keywords):
         return True
-    # `attempt(n, of)` carries the attempt number, which the publisher uses as the default
+    # `attempt(n)` carries the attempt number, which the publisher uses as the default
     return call.func.attr in ("attempt", "aattempt")
 
 

@@ -208,7 +208,7 @@ def test_a_section_that_is_not_in_the_store_is_said_before_a_reply_begins(app):
         code, _h, body = _through_the_front_door(port, ROUTES["the section"], {"X-User-Id": "u"})
     finally:
         server.should_exit = True
-    assert code == 503 and "temporarily unavailable" in json.loads(body)["detail"]
+    assert (code, json.loads(body)["detail"]) == (503, "The server could not read it just now.")
 
 
 def test_a_store_that_drops_part_way_ends_the_reply_unfinished(app, monkeypatch):

@@ -9,9 +9,9 @@ from dataclasses import dataclass
 RULE = "UNIT-7"
 
 #: the units a file or a person can name, in metres: every factor between two of them is "a plain unit factor"
-_UNIT_SCALES = {"m": 1.0, "cm": 0.01, "mm": 0.001, "um": 1e-6, "in": 0.0254, "ft": 0.3048}
-PLAIN_FACTORS: tuple[float, ...] = tuple(sorted({a / b for a in _UNIT_SCALES.values()
-                                                for b in _UNIT_SCALES.values() if a != b}))
+UNIT_SCALES = {"m": 1.0, "cm": 0.01, "mm": 0.001, "um": 1e-6, "in": 0.0254, "ft": 0.3048}
+PLAIN_FACTORS: tuple[float, ...] = tuple(sorted({a / b for a in UNIT_SCALES.values()
+                                                for b in UNIT_SCALES.values() if a != b}))
 #: how far a ratio may sit from a plain factor and still be read as one (a wrap or a layer stack moves the wall a bit)
 FACTOR_TOL = 0.06
 #: the delivered wall's longest side over the confirmed one, inside which the mesh IS the part: a wrap rounds sharp

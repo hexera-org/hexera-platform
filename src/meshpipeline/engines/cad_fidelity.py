@@ -42,7 +42,8 @@ shows; CAD_FIDELITY_RETRY_ENABLED=false turns it into a concern.
 THRESHOLDS (each a share or a ratio, never a length):
   wall_off_share      concern > 2%      rebuild > 15% (and p95 beyond REBUILD_P95_CELLS cells)
   cad_missed_share    concern > 1%      rebuild > 8%
-  volume error        concern > 3% internal / 5% external body     rebuild > 25%
+  volume error        a flow: concern > 3% internal / 5% external body, rebuild > 25%
+                      a solid part: concern when more is off than its elements' size explains (engines/cad_shape)
   opening area ratio  concern outside 0.9-1.1 (the port-area gate refuses outside 0.6-1.6)
   follows_body (VER-20, external) concern when more than 1% of the CAD (2% of the mesh wall) is farther from
                       the other than the part is thick there, or than 0.5% of its diagonal: the cells
@@ -52,6 +53,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -107,6 +109,9 @@ class Surface:
     points: np.ndarray
     tris: np.ndarray
     cell_size: np.ndarray = field(default_factory=lambda: np.zeros(0))
+    #: a CAD's drawing only: the solid each triangle bounds, and how far it may stand off the face it is drawn for
+    solid: np.ndarray | None = None
+    off: np.ndarray | None = None
 
     @property
     def n(self) -> int:
@@ -207,9 +212,16 @@ def _foundation_patch_files(ws: Path) -> list[Path]:
     return out
 
 
+class Patches(dict[str, Surface]):
+    """The mesh's boundary by patch, with what only gmsh's own file tells: the volume its elements really fill (m3)
+    and its boundary triangles as they are, (m, 6, 3) corners and midsides."""
+    volume: float | None = None
+    triangles: np.ndarray | None = None
+
+
 def mesh_patches(workspace) -> dict[str, Surface]:
     """{patch: Surface} of the delivered mesh's boundary, from whatever the engine left: the
-    OpenFOAM boundary as foamToVTK wrote it, else Gmsh's mesh.msh, else VMTK's mesh.vtu. {} when
+    OpenFOAM boundary's own files (engines/boundary_files), else Gmsh's mesh.msh, else VMTK's mesh.vtu. {} when
     none can be read. Named by the files, never by the engine."""
     ws = Path(workspace)
     from meshpipeline.engines.surface_deliverable import _patch_files
@@ -235,10 +247,11 @@ def mesh_patches(workspace) -> dict[str, Surface]:
         mesh = read_vtu(ws, named=True)
     if not mesh:
         return {}
-    out = {}
+    got = Patches()
     for name, polys in mesh.get("patches") or []:
-        out[str(name)] = join([out.get(str(name), _empty()), _from_polys(mesh["points"], polys)])
-    return out
+        got[str(name)] = join([got.get(str(name), _empty()), _from_polys(mesh["points"], polys)])
+    got.volume, got.triangles = mesh.get("volume"), mesh.get("triangles")
+    return got
 
 
 #: a staged surface larger than this is not re-staged worker-side for the check
@@ -278,7 +291,7 @@ def _restaged(ws: Path, intake_patches) -> Surface | None:
     got: Surface | None = None
     try:
         if read_stl(src).n <= MAX_RESTAGE_TRIANGLES:
-            rec = stage_internal_surface(src, out, inside_wrap=False, intake_patches=list(intake_patches),
+            rec = stage_internal_surface(src, out, intake_patches=list(intake_patches),
                                          input_kind=key[2])
             fb = Path(str(rec.get("fluid_boundary") or ""))
             got = read_stl(fb) if fb.exists() else None
@@ -426,6 +439,10 @@ def cad_reference(workspace, flow: str, intake_patches=None, cell: float = 0.0) 
             # every passage, so it is never added to them
             return (join([read_stl(q) for q in [ws / "geom.stl", *further]]),
                     "staged fluid boundary, every passage", True)
+        if fed := sorted((ws / "_internal_stls" / "fed").glob("*.stl")):
+            # Netgen's staging kept only the passages a flow can pass (engines/netgen/staging.fed_passages): the mesh
+            # is held to them, never to the pieces left out and told
+            return join([read_stl(q) for q in fed]), "staged fluid boundary, the passages meshed", True
         from meshpipeline.cad.fluid_passages import openings_not_meshed
         if openings_not_meshed(ws):
             # INS-40: a cavity no inlet opens into was left unmeshed and told: the mesh is held to the passage it
@@ -510,30 +527,28 @@ BREP_SOURCE = "the CAD solid (B-rep, drawn finely)"
 BREP_DEFLECTION_OF_CELL = 0.005
 #: ...and each chord turns at most this much (radians) along a curved surface
 BREP_ANGLE = 0.1
-#: past this many triangles the drawing is redone coarser (each step doubles the chord tolerance)
+#: the drawing is made coarser where it would have more triangles than this (drawn_within)
 BREP_MAX_TRIANGLES = 3_000_000
 #: VER-new7's cross-check: a CAD surface whose enclosed volume is off the B-rep's exact volume by more than this share
 #: is not a faithful drawing of the CAD, and nothing is judged against it
 REFERENCE_VOLUME_AGREE = 0.005
 
 
-#: ...and two readings of the mesh's volume against the CAD further apart than this (percentage points) are not told
-VOLUME_READINGS_AGREE_PCT = 1.0
-
-
-def engineer_volume_off(ws: Path) -> float | None:
-    """The AI engineer's own reading of the delivered mesh's volume against the CAD's, % (+ more, - less), from the
-    delivery's quality.json (engines/fea_engineer.write_delivery); None for any other run."""
+def engineer_shape(ws: Path) -> dict:
+    """What Opus was given of the delivered mesh's shape against the CAD (engineer/cad_gap, from the delivery's
+    quality.json): its volume with what the elements' size explains of it, and the faults past that; {} for any other
+    run."""
     try:
         q = json.loads((Path(ws) / "quality.json").read_text(encoding="utf-8"))
-        off = (((q.get("engineer") or {}).get("panel") or {}).get("volume") or {}).get("off_pct")
-        return float(off) if off is not None else None
+        panel = (q.get("engineer") or {}).get("panel") or {}
+        return {"volume": dict(panel.get("volume") or {}), "faults": list(panel.get("shape_faults") or [])}
     except Exception:  # noqa: BLE001 - not an engineer's run, or no reading
-        return None
+        return {}
 
 
 def staged_solid(ws: Path) -> Path | None:
-    """The CAD solid the FEA mesher meshed, in metres (gmsh_runner._stage_here): gmsh's B-rep, else the staged STEP."""
+    """The CAD solid staged for the mesher: gmsh's B-rep, else the STEP. In metres as gmsh staged it
+    (gmsh_runner._stage_here); cfMesh and Netgen keep the upload itself there, in the unit it came in (unit_m)."""
     for name in ("geometry.brep", "geometry.step"):
         if (Path(ws) / name).exists():
             return Path(ws) / name
@@ -558,8 +573,30 @@ def _read_shape(path: Path):
     return reader.OneShape()
 
 
+def _box_of(shape) -> tuple[np.ndarray, np.ndarray]:
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box)
+    x = np.array(box.Get())
+    return x[:3], x[3:]
+
+
+def unit_m(ws: Path, shape) -> float:
+    """The unit the solid staged in `ws` was read in, in metres, measured: its size against the surface staged beside it,
+    which is in metres whatever the mesher. (22 Dec: a 200 mm tube cfMesh had meshed was taken for one of 200 m, drawn to a
+    micrometre, and its view never came.)"""
+    from meshpipeline.contracts.true_size import UNIT_SCALES
+    if not (Path(ws) / "input.stl").exists():
+        return 1.0
+    true = float(np.linalg.norm(np.ptp(read_stl(Path(ws) / "input.stl").points, axis=0)))
+    lo, hi = _box_of(shape)
+    read = float(np.linalg.norm(hi - lo))
+    return min(UNIT_SCALES.values(), key=lambda u: abs(np.log(u * read / true))) if true > 0 and read > 0 else 1.0
+
+
 def brep_volume(path: Path) -> float | None:
-    """The exact volume of the staged CAD solid (m3, OCC's mass properties); None when it has no solid."""
+    """The volume of the staged CAD solid (m3, OCC's mass properties); None when it has no solid."""
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
     g = GProp_GProps()
@@ -569,37 +606,157 @@ def brep_volume(path: Path) -> float | None:
 
 
 def _brep_drawn(shape, deflection: float) -> Surface:
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    """The shape's faces as triangles, each held to the face it is on (engines/true_drawing: on offset faces the kernel does
+    not keep the sag it is asked - 22 Dec: 142 triangles for 73,000 mm2 of duct, 1.3% short, and its sound mesh was told
+    too large). `solid`: which solid each is of (-1: none); `off`: how far each may still stand off its face."""
     from OCP.BRepTools import BRepTools
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
     from OCP.TopExp import TopExp_Explorer
-    from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
+
+    from meshpipeline.engines.true_drawing import HELD, draw, of_face
     BRepTools.Clean_s(shape)              # a triangulation stored in the file is never taken for this one
-    BRepMesh_IncrementalMesh(shape, float(deflection), False, BREP_ANGLE, True)
-    pts, tris, off = [], [], 0
-    ex = TopExp_Explorer(shape, TopAbs_FACE)
+    draw(shape, float(deflection), BREP_ANGLE)
+    pts, tris, left, at = [], [], [], 0
+    # solid by solid, then the faces in none: what each solid holds is read on its own (volume_of_solids)
+    faces, of = [], []
+    solids = TopExp_Explorer(shape, TopAbs_SOLID)
+    k = 0
+    while solids.More():
+        ex = TopExp_Explorer(solids.Current(), TopAbs_FACE)
+        while ex.More():
+            faces.append((TopoDS.Face_s(ex.Current()), k))
+            ex.Next()
+        solids.Next()
+        k += 1
+    ex = TopExp_Explorer(shape, TopAbs_FACE, TopAbs_SOLID)
     while ex.More():
-        face = TopoDS.Face_s(ex.Current())
+        faces.append((TopoDS.Face_s(ex.Current()), -1))
         ex.Next()
-        loc = TopLoc_Location()
-        t = BRep_Tool.Triangulation_s(face, loc)
-        if t is None or t.NbTriangles() == 0:
+    for face, solid in faces:
+        drawn = of_face(face, float(deflection) * HELD)
+        if drawn is None:
             continue
-        tr = loc.Transformation()
-        p = np.array([[q.X(), q.Y(), q.Z()] for q in (t.Node(i).Transformed(tr) for i in range(1, t.NbNodes() + 1))])
-        k = np.array([t.Triangle(i).Get() for i in range(1, t.NbTriangles() + 1)], dtype=np.int64) - 1
-        if face.Orientation() == TopAbs_REVERSED:
-            k = k[:, ::-1]
+        p, t, off = drawn
         pts.append(p)
-        tris.append(k + off)
-        off += len(p)
+        tris.append((t[:, ::-1] if face.Orientation() == TopAbs_REVERSED else t) + at)
+        left.append(off)
+        of.append(np.full(len(t), solid, np.int64))
+        at += len(p)
     if not tris:
         return _empty()
     s = Surface(np.vstack(pts), np.vstack(tris))
     s.cell_size = np.sqrt(s.areas())
+    s.solid, s.off = np.concatenate(of), np.concatenate(left)
     return s
+
+
+def volume_of_solids(cad: Surface) -> float | None:
+    """What the drawn solids' own faces enclose, the bend their flat triangles leave put back: each solid on its own, since
+    a file may keep one inside out (22 Dec: a duct's assembly summed as one surface came out 0.9% short, and its sound mesh
+    was told too large). None when one of them does not close."""
+    from meshpipeline.engines.cad_shape import surface_volume
+    solid = getattr(cad, "solid", None)
+    if solid is None or not (solid >= 0).any():
+        return None
+    off, total = getattr(cad, "off", None), 0.0
+    for k in np.unique(solid[solid >= 0]):
+        held, opening = surface_volume(cad.points, cad.tris[solid == k], None if off is None else off[solid == k])
+        if opening >= CLOSURE_TOLERANCE or not held:
+            return None
+        total += abs(held)
+    return total
+
+
+#: the solids of a file, read one by one, hold what Opus's numbers add up to within this share, unless they overlap
+SOLIDS_AGREE = 1e-3
+#: places looked at on each of two solids, for whether one reaches into the other
+OVERLAP_PLACES = 2_000
+
+
+def solids_overlap(cad: Surface) -> bool:
+    """Whether some of the drawn solids fill the same space: then what each holds adds up to more than the part. (22 Dec: an
+    assembly of 70 solids holds 0.000808 m3, its solids 0.000894 one by one - its meshes were told 10% too small.)"""
+    import pyvista as pv
+    solid = getattr(cad, "solid", None)
+    if solid is None or not (solid >= 0).any():
+        return False
+    off = getattr(cad, "off", None)
+    # (two solids that only touch have places on each other's faces: inside is past what the drawing may be off)
+    past = 4.0 * (float(off.max()) if off is not None and len(off) else 0.0) + 1e-6 * float(np.ptp(cad.points, axis=0).max())
+    rng = np.random.default_rng(SEED)
+    skins, boxes = [], []
+    for k in np.unique(solid[solid >= 0]):
+        used, t = np.unique(cad.tris[solid == k], return_inverse=True)
+        skins.append(Surface(cad.points[used], t.reshape(-1, 3)))
+        boxes.append((skins[-1].points.min(axis=0) + past, skins[-1].points.max(axis=0) - past))
+    lo, hi = (np.array(b).reshape(-1, 3) for b in zip(*boxes, strict=True))
+    places: dict[int, np.ndarray] = {}
+    for i in range(len(skins)):
+        for j in np.nonzero((lo < hi[i]).all(axis=1) & (hi > lo[i]).all(axis=1))[0]:
+            if int(j) == i:
+                continue
+            if i not in places:
+                c, a = skins[i].corners(), skins[i].areas()
+                pick = rng.choice(len(a), OVERLAP_PLACES, p=a / a.sum()) if a.sum() > 0 else np.zeros(0, np.int64)
+                w = rng.dirichlet(np.ones(3), len(pick))
+                places[i] = np.einsum("nk,nkd->nd", w, c[pick])
+            p = places[i][((places[i] > lo[j]) & (places[i] < hi[j])).all(axis=1)]
+            if not len(p):
+                continue
+            inside = pv.PolyData(p).select_enclosed_points(_polydata(skins[j]), check_surface=False)["SelectedPoints"] > 0
+            if inside.any() and (_distance(p[inside], skins[j]) > past).any():
+                return True
+    return False
+
+
+#: a part is first drawn with chords within this share of its size: a few triangles to each of its faces, and the measure
+#: of what a finer drawing will take
+DRAWN_FIRST = 1e-3
+#: the share of the memory free now that a drawing may take, where its caller does not say
+DRAWN_SHARE = 0.25
+
+
+def _held(what: str) -> int:
+    """The memory this process holds now ("VmRSS") or has held at most ("VmHWM"), bytes."""
+    with open("/proc/self/status") as f:
+        return next(int(line.split()[1]) for line in f if line.startswith(what)) * 1024
+
+
+def _weighed(shape, chord: float) -> tuple[Surface, int]:
+    """_brep_drawn, and the memory that took: the most held while it ran past what was held as it began."""
+    try:
+        Path("/proc/self/clear_refs").write_text("5")       # (the most held is counted from here)
+    except OSError:
+        pass                                                # (counted from the start: a drawing reads heavier than it was)
+    before = _held("VmRSS")
+    s = _brep_drawn(shape, chord)
+    return s, max(0, _held("VmHWM") - before)
+
+
+def drawn_within(shape, chord: float, *, size: float, most: float, room_bytes: float | None = None) -> tuple[Surface, float]:
+    """The solid (`size` across) drawn with its chords within `chord`, or as near to that as `most` triangles and
+    `room_bytes` of memory allow: (the drawing, the chord it has), all in the shape's own unit.
+
+    WHAT A DRAWING TAKES IS KNOWN BEFORE IT IS MADE. Chords k times closer make at most k times the triangles (a ball's do,
+    a cylinder's by the root of k, a flat face's not at all), and OpenCASCADE holds at most their square in memory: it lists
+    each triangle in every cell its circle covers, and a long thin one's covers the face (7,000 triangles of a plain cylinder
+    take 0.4 GB, 9,500 of a rounded box 0.01). So a coarse drawing, counted and weighed, says how close the next may be.
+    It was drawn first and counted after, coarser by doubling: a chord far too fine for the part filled the worker's 16 GB
+    before there was anything to count (22 Dec: a CAD in millimetres, its chord in metres)."""
+    if room_bytes is None:
+        from meshpipeline.cad.fork_map import limits
+        room_bytes = DRAWN_SHARE * float(limits()["free_mb"]) * 2 ** 20
+    at, took = max(float(chord), DRAWN_FIRST * float(size)), 2.0 ** 20
+    while True:
+        s, more = _weighed(shape, at)
+        took += more                                # (what the drawing before it let go is used again: added, not lost)
+        if not s.n or at <= chord:
+            return s, at
+        near = max(float(chord), at / min(most / s.n, math.sqrt(room_bytes / took)))
+        if near > at / 2 and near > chord or near >= at:
+            return s, at                            # (as many as there may be, near enough)
+        at = near
 
 
 def brep_reference(ws: Path, cell: float) -> tuple[Surface, float] | None:
@@ -611,18 +768,10 @@ def brep_reference(ws: Path, cell: float) -> tuple[Surface, float] | None:
         return None
     try:
         shape = _read_shape(path)
-        from OCP.Bnd import Bnd_Box
-        from OCP.BRepBndLib import BRepBndLib
-        box = Bnd_Box()
-        BRepBndLib.Add_s(shape, box)
-        x0, y0, z0, x1, y1, z1 = box.Get()
-        diag = float(np.linalg.norm([x1 - x0, y1 - y0, z1 - z0])) or 1.0
+        lo, hi = _box_of(shape)
+        diag = float(np.linalg.norm(hi - lo)) or 1.0
         deflection = max(float(cell) * BREP_DEFLECTION_OF_CELL if cell > 0 else diag * 1e-4, diag * 1e-6)
-        for _ in range(6):
-            s = _brep_drawn(shape, deflection)
-            if s.n <= BREP_MAX_TRIANGLES:
-                break
-            deflection *= 2.0
+        s, _chord = drawn_within(shape, deflection, size=diag, most=BREP_MAX_TRIANGLES)
         vol = brep_volume(path)
     except Exception:  # noqa: BLE001 - the next reading's turn
         logger.warning("fidelity: %s the CAD solid could not be drawn", BREP_RULE, exc_info=True)
@@ -702,8 +851,9 @@ def _raster_rows(c: np.ndarray, h: float) -> tuple[np.ndarray, np.ndarray, np.nd
     return A, along, across, foot, n_al, n_ac, total
 
 
-def _raster_points(A, along, across, foot, n_al, n_ac) -> np.ndarray:
-    """LAD-cfd-tmp17: the points of _raster_rows's plan for a few triangles, (n, 3)."""
+def _raster_points(A, along, across, foot, n_al, n_ac, whose: bool = False):
+    """LAD-cfd-tmp17: the points of _raster_rows's plan for a few triangles, (n, 3); with `whose` the triangle of each
+    too."""
     rows = n_ac + 1
     tri = np.repeat(np.arange(len(A)), rows)
     i = np.arange(int(rows.sum())) - np.repeat(np.cumsum(rows) - rows, rows)
@@ -714,7 +864,8 @@ def _raster_points(A, along, across, foot, n_al, n_ac) -> np.ndarray:
     j = np.arange(int(cnt.sum())) - np.repeat(np.cumsum(cnt) - cnt, cnt)
     tr, tt, mm = tri[row], t[row], m[row]
     s = foot[tr] * tt + (1.0 - tt) * np.where(mm > 0, j / np.maximum(mm, 1), 0.0)
-    return A[tr] + s[:, None] * along[tr] + tt[:, None] * across[tr]
+    p = A[tr] + s[:, None] * along[tr] + tt[:, None] * across[tr]
+    return (p, tr) if whose else p
 
 
 def wetted_skin(cad: Surface, cell: float):
@@ -1536,6 +1687,50 @@ def is_solid_part(ws: Path, manifest: Mapping) -> bool:
     return is_engineer_workspace(ws)
 
 
+def _is_section(ws: Path) -> bool:
+    """Whether the delivered mesh is a 2D model of the part (engines/fea_engineer._write_plane says so in its quality file)."""
+    try:
+        q = json.loads((ws / "quality.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    fea = q.get("fea") if isinstance(q, Mapping) else None
+    return bool(isinstance(fea, Mapping) and fea.get("plane"))
+
+
+def solid_volume(ws: Path, patches: Mapping[str, Surface], cad: Surface, cad_v: float, mesh_v: float) -> dict:
+    """A SOLID PART'S VOLUME AGAINST ITS CAD'S (shares of the CAD's): how much of what is off the elements' own size
+    explains on this part's curves, what is beyond it, and past which that is a fault. No fixed percentage: 4% off is a
+    good mesh of a ball in flat elements, and 0.5% off is a machined part that lost a boss. What Opus was given of the
+    same mesh is taken as it is (its faults are in its report); any other solid is measured here."""
+    from meshpipeline.engines import cad_shape as SHAPE
+    err = (mesh_v - cad_v) / cad_v
+    told = engineer_shape(ws)
+    v = told.get("volume") or {}
+    if v.get("size_explains_pct") is not None and v.get("beyond_bar_pct") is not None:
+        size, bar = float(v["size_explains_pct"]) / 100.0, float(v["beyond_bar_pct"]) / 100.0
+    else:
+        six = getattr(patches, "triangles", None)
+        if six is None or not len(six):
+            t = join(list(patches.values())).corners()
+            six = np.concatenate([t, SHAPE.midpoints(t)], axis=1)
+        area = 0.5 * np.linalg.norm(np.cross(six[:, 1] - six[:, 0], six[:, 2] - six[:, 0]), axis=1)
+        keep = _sample(len(six), np.random.default_rng(SEED))
+        # (a face two solids share has metal on both sides: it takes nothing from the whole)
+        c = cad.centroids()
+        near = max(float(np.ptp(cad.points, axis=0).max()), 1e-300) * 1e-7
+        _u, back, count = np.unique(np.round(c / near).astype(np.int64), axis=0, return_inverse=True, return_counts=True)
+        once = count[back.reshape(-1)] == 1
+        cell = float(np.median(np.sqrt(area))) if len(area) else 0.0
+        off = getattr(cad, "off", None)
+        drawn = np.maximum(cell * BREP_DEFLECTION_OF_CELL if off is None else off[once], near * 10.0) * np.ones(int(once.sum()))
+        read = SHAPE.Read(six[keep, :3], six[keep, 3:], SHAPE.Faces(cad.points, cad.tris[once], by_face=True, off=drawn))
+        share = float(area.sum()) / max(float(area[keep].sum()), 1e-300)
+        size = -float(read.lost_to_size.sum()) * share / cad_v
+        bar = SHAPE.READ_WITHIN_PCT / 100.0 + float(read.lost_known_within.sum()) * share / cad_v
+    return {"size_explains": _q(size, 5), "beyond_size": _q(err - size, 5), "beyond_bar": _q(bar, 5),
+            "faults": told.get("faults") or []}
+
+
 def measure(workspace, *, intake_patches, manifest: Mapping | None = None,
             flow: str = "") -> dict:
     """The fidelity record of the mesh in `workspace` (see the module notes for every key). Never
@@ -1563,6 +1758,10 @@ def measure(workspace, *, intake_patches, manifest: Mapping | None = None,
         # NOTE-spec20: an analysis model with no plate element (bricks, wedges, tetrahedra) is delivered the way a
         # shell is, but its skin IS on the part's outer surface: measured like any solid mesh, below (dev, 11 Dec:
         # a 69,504-brick mesh read "unmeasured: a shell mesh lies on the part's mid-surface")
+    if _is_section(ws):
+        # A 2D MODEL IS A SECTION OF THE PART: it lies in one flat plane, so most of the part's surface is never near it
+        # (22 Dec: "About 58% of your CAD surface is more than two cells from the mesh" refused every one of them)
+        return {**rec, "verdict": UNMEASURED, "why": "a 2D mesh is a flat section of the part, not its outer surface"}
     try:
         patches = mesh_patches(ws)
         _sizes = join(list(patches.values())).cell_size
@@ -1579,14 +1778,34 @@ def measure(workspace, *, intake_patches, manifest: Mapping | None = None,
     # drawing whose chords cut the part (a thin blade's flat facets) would make every mesh on the CAD read as off it
     exact_v = None
     if flow != "external" and staged_solid(ws) is not None:
-        try:
-            exact_v = brep_volume(staged_solid(ws))
-        except Exception:  # noqa: BLE001 - no exact volume: the surface stands as read
-            logger.warning("fidelity: the CAD solid's volume could not be read", exc_info=True)
-        drawn_v = enclosed_volume(cad) if exact_v else None
+        drawn_v = None
+        if source == BREP_SOURCE:
+            # WHAT THE SOLID'S OWN FACES ENCLOSE IS ITS VOLUME, the bend its drawing's flat triangles leave put back: the
+            # kernel's integral over freeform faces was 0.4% off a ball's and 0.7% off a nose cone's, and nothing was
+            # judged on either. Faces that do not close enclose nothing: then the kernel's, cross-checked below
+            exact_v = drawn_v = volume_of_solids(cad)
+        told = (engineer_shape(ws).get("volume") or {}).get("cad_mm3")
+        if exact_v is None and told:
+            # (what Opus's numbers hold the same mesh to, read solid by solid)
+            exact_v, drawn_v = float(told) * 1e-9, enclosed_volume(cad)
+        elif told and exact_v is not None and float(told) * 1e-9 < exact_v * (1.0 - SOLIDS_AGREE) and solids_overlap(cad):
+            # (solids that fill the same space are meshed as the pieces they make together, and those were added up)
+            exact_v = drawn_v = float(told) * 1e-9
+        if exact_v is None:
+            try:
+                exact_v = brep_volume(staged_solid(ws))
+            except Exception:  # noqa: BLE001 - no exact volume: the surface stands as read
+                logger.warning("fidelity: the CAD solid's volume could not be read", exc_info=True)
+            drawn_v = enclosed_volume(cad) if exact_v else None
         if exact_v and (drawn_v is None or abs(drawn_v - exact_v) > REFERENCE_VOLUME_AGREE * exact_v):
             logger.warning("fidelity: %s the CAD surface read (%s) encloses %s m3, the CAD solid %.6g m3 - nothing is "
                            "judged against it", BREP_RULE, source, drawn_v, exact_v)
+            if engineer_shape(ws).get("faults"):
+                # (what Opus was told is wrong with this mesh's shape is still said)
+                mesh_v = getattr(patches, "volume", None) or enclosed_volume(join(list(patches.values()))) or exact_v
+                held = {"what": "solid", "cad_m3": float(f"{exact_v:.6g}"), "mesh_m3": float(f"{mesh_v:.6g}"),
+                        "error": _q((mesh_v - exact_v) / exact_v, 5), **solid_volume(ws, patches, cad, exact_v, mesh_v)}
+                return {**rec, "volume": held, "verdicts": {"volume": CONCERN}, "verdict": CONCERN, "rule": BREP_RULE}
             return {**rec, "verdict": UNMEASURED, "rule": BREP_RULE,
                     "why": "the CAD surface on disk does not hold the CAD solid's volume, so the mesh is not judged "
                            "against it"}
@@ -1697,24 +1916,20 @@ def measure(workspace, *, intake_patches, manifest: Mapping | None = None,
                 mesh_v = enclosed_volume(allb)
             # NOTE-51: a solid part (an FEA mesh) has a volume, not a fluid volume
             what = "fluid" if flow == "internal" or not is_solid_part(ws, manifest) else "solid"
+            if what == "solid" and getattr(patches, "volume", None):
+                mesh_v = getattr(patches, "volume", None)     # what its elements really fill, curved ones curved
         vol["what"] = what
         if cad_v and mesh_v:
             err = (mesh_v - cad_v) / cad_v
             vol.update(cad_m3=float(f"{cad_v:.6g}"), mesh_m3=float(f"{mesh_v:.6g}"),
                        error=_q(err, 5))
-            concern = VOLUME_CONCERN_EXTERNAL if what == "body" else VOLUME_CONCERN_INTERNAL
-            verdicts["volume"] = (REBUILD if abs(err) > VOLUME_REBUILD else
-                                  CONCERN if abs(err) > concern else PASS)
-            other = engineer_volume_off(ws)
-            if other is not None and abs(err * 100.0 - other) > VOLUME_READINGS_AGREE_PCT:
-                # VER-new7: two readings of the same mesh's volume against the same CAD that disagree are not told -
-                # one of them is wrong, and the user is never handed both (live run 2: "within 0.05%" and "12.1%
-                # larger" in one message)
-                logger.warning("fidelity: %s the volume reads %+.2f%% here and %+.2f%% by the engineer - not told",
-                               BREP_RULE, err * 100.0, other)
-                verdicts.pop("volume", None)
-                vol.update(why="two readings of the volume disagree, so it is not judged here",
-                           engineer_off_pct=other)
+            if what == "solid":
+                vol.update(solid_volume(ws, patches, cad, cad_v, mesh_v))
+                verdicts["volume"] = CONCERN if vol["faults"] or abs(vol["beyond_size"]) > vol["beyond_bar"] else PASS
+            else:
+                concern = VOLUME_CONCERN_EXTERNAL if what == "body" else VOLUME_CONCERN_INTERNAL
+                verdicts["volume"] = (REBUILD if abs(err) > VOLUME_REBUILD else
+                                      CONCERN if abs(err) > concern else PASS)
         else:
             vol["why"] = ("the staged CAD surface is not the fluid's own boundary"
                           if not fluid_side else
@@ -1791,14 +2006,58 @@ def concerns(rec: Mapping) -> list[str]:
         vol = rec.get("volume") or {}
         what = {"fluid": "fluid volume", "solid": "volume"}.get(str(vol.get("what")), "body volume")
         err = float(vol.get("error") or 0.0)
-        out.append(f"The mesh's {what} is {abs(err) * 100:.1f}% "
-                   f"{'larger' if err > 0 else 'smaller'} than your CAD's.")
+        said = _volume_words(what, err)
+        if solid:
+            said = _solid_words(vol, said)
+        out.append(said + ".")
     if v.get("openings") == CONCERN:
         for name, p in (rec.get("openings") or {}).items():
             r = float(p.get("ratio") or 1.0)
             if not OPENING_BAND[0] <= r <= OPENING_BAND[1]:
                 out.append(f"The '{name}' patch is {r:.2f} times the opening it was confirmed as.")
     return out
+
+
+def what_the_size_costs(rec: object) -> str:
+    """The volume a solid's elements leave of its curves, said on every delivery that lost enough to be measured: a
+    fact of the mesh, not a fault of it (that is `concerns`' to say). "" when there is none."""
+    if not isinstance(rec, Mapping):
+        return ""
+    vol = rec.get("volume")
+    if not isinstance(vol, Mapping) or vol.get("size_explains") is None or (rec.get("verdicts") or {}).get("volume") != PASS:
+        return ""
+    off = float(vol.get("error") or 0.0)
+    if abs(off) <= float(vol.get("beyond_bar") or 0.0):
+        return ""
+    return (_volume_words("volume", off) + ": that is what elements of this size leave on its curves. Smaller elements "
+            "on the curved faces come closer.")
+
+
+def _volume_words(what: str, err: float) -> str:
+    return (f"The mesh's {what} is {abs(err) * 100:.{2 if abs(err) < 0.01 else 1}f}% "
+            f"{'larger' if err > 0 else 'smaller'} than your CAD's")
+
+
+def _solid_words(vol: Mapping, said: str) -> str:
+    """A solid's shape fault in plain words: where the mesh is not the part, never as a matter of a finer mesh."""
+    faults = [f for f in vol.get("faults") or [] if isinstance(f, Mapping)]
+    faults = [{**f, "mm": f["mm"] if f.get("mm") is not None else f.get("mm_there")} for f in faults]
+    places = [f for f in faults if f["mm"] is not None and f.get("at_mm")]
+    gone = max((list(f.get("parts") or []) or [g["part"] for g in faults if g.get("volume_mm3")] for f in faults), key=len, default=[])
+    if abs(float(vol.get("beyond_size") or 0.0)) > float(vol.get("beyond_bar") or 0.0):
+        said += ", more than its element size explains: a piece of your part is missing from the mesh, or its surface is " \
+                "off its place"
+    elif faults:
+        said = "The mesh is not your part's shape everywhere"
+    if gone:
+        said = (f"{', '.join(map(str, gone[:6]))}{f' and {len(gone) - 6} more' if len(gone) > 6 else ''} "
+                f"{'is' if len(gone) == 1 else 'are'} not in the mesh: no elements were made there. ") + said
+    for f in places[:3]:
+        x, y, z = (float(v) for v in f["at_mm"])
+        what = (f"a piece {float(f['thick_mm']):.2g} mm thick is missing" if f.get("thick_mm") else
+                f"{float(f['mm']):.3g} mm off")
+        said += f"; {what} near ({x:.4g}, {y:.4g}, {z:.4g}) mm"
+    return said
 
 
 def body_words(body: Mapping) -> str:
@@ -1879,13 +2138,21 @@ def wrong_region(rec: Mapping) -> str:
             f"wall lies more than one cell off the fluid's surface, half of it more than {p50:.0f} cells away{tail}")
 
 
+def unmeasured_why(rec: Mapping) -> str:
+    """Why nothing on this mesh was held to the CAD: the record's own reason, else each measure's."""
+    parts = [p.get("why") for p in (rec.get("surface"), rec.get("volume"), rec.get("openings")) if isinstance(p, Mapping)]
+    return str(rec.get("why") or "; ".join(str(w) for w in parts if w) or "nothing could be measured against the CAD")
+
+
 def gate_cad_fidelity(ctx) -> tuple[bool, str]:
     """THE SHARED GATE, run last: measure, record the numbers in the manifest, and refuse only a
     mesh that is not the part (a REBUILD verdict) while CAD_FIDELITY_RETRY_ENABLED. A concern passes
-    here and is said beside the delivered mesh (application/final_result.cad_fidelity_caveat)."""
+    here and is said beside the delivered mesh (application/final_result.cad_fidelity_caveat). A mesh nothing
+    was measured on (a thin sheet, no CAD on disk, a measure that broke) is not judged, and says why: it is never
+    told as one that follows the CAD."""
     import meshpipeline.settings.policy as polcfg
     from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.engines.gates import refuse
+    from meshpipeline.engines.gates import not_judged, refuse, said_beside
     try:
         manifest = ctx.manifest_or_load()
         rec = measure(ctx.workspace, intake_patches=ctx.intake_patches, manifest=manifest)
@@ -1893,14 +2160,16 @@ def gate_cad_fidelity(ctx) -> tuple[bool, str]:
         if isinstance(ctx.manifest, dict) and ctx.manifest:
             ctx.manifest.setdefault("quality", {})[RECORD_KEY] = rec
             tell_wrap_sealed(ctx.manifest.get("quality"), rec)
-        if rec.get("verdict") != REBUILD or not polcfg.CAD_FIDELITY_RETRY_ENABLED:
-            return True, ""
+        if rec.get("verdict") == UNMEASURED:
+            return True, not_judged(unmeasured_why(rec))
         said = " ".join(concerns(rec))
+        if rec.get("verdict") != REBUILD or not polcfg.CAD_FIDELITY_RETRY_ENABLED:
+            return True, said_beside(said) if said else ""
         region = wrong_region(rec)
-    except Exception:  # noqa: BLE001 - a measurement that broke is evidence missing, never a crash
+    except Exception as exc:  # noqa: BLE001 - a measurement that broke is evidence missing, never a crash
         logger.warning("fidelity: the check could not run - the mesh is not judged by it",
                        exc_info=True)
-        return True, ""
+        return True, not_judged(f"the measurement failed ({type(exc).__name__})")
     if region:
         # THE WRONG REGION (LAD-cfd-8, rulebook 75): not a mesh that misses the fluid's surface here and
         # there, but one of another region - the part's metal, or the space outside it
@@ -1913,7 +2182,7 @@ def gate_cad_fidelity(ctx) -> tuple[bool, str]:
             fidelity={k: rec.get(k) for k in ("verdicts", "surface", "volume")})
     detail = f"the mesh does not follow your CAD: {said}"
     return False, refuse(
-        f"[FIDELITY] {detail} The mesh is sound but it is not the part. Rebuild it so its "
+        f"[FIDELITY] {detail} Its cells are valid but it is not the part. Rebuild it so its "
         "boundary lies on the staged surface: check the region the mesh fills (the point inside "
         "the fluid), and refine where the surface is missed; then run_mesh again.",
         FailureCause.PATCH_NOT_CAPTURED, detail=detail,
@@ -1928,4 +2197,4 @@ __all__ = ["CAD_MISSED_CONCERN", "CAD_MISSED_REBUILD", "CONCERN", "OPENING_BAND"
            "WETTED_SIDE_RULE", "WETTED_SIDE_SOURCE", "Surface", "both_sides", "wetted_side", "cad_reference", "concerns", "enclosed_volume", "gate_cad_fidelity", "join",
            "outer_skin",
            "measure", "mesh_patches", "outward_volume", "read_stl", "record_into_manifest",
-           "surface_distance"]
+           "surface_distance", "unmeasured_why"]

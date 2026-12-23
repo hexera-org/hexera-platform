@@ -11,9 +11,24 @@ def fillings(log: str) -> list[str]:
     return re.findall(r"^filling: ([P\d ]+)$", log, re.M)
 
 
+def unrolled(log: str) -> dict[int, int]:
+    """{the number gmsh gives a face's unrolled copy: the face} (engineer/flat_face)."""
+    return {int(copy): int(face) for line in re.findall(r"^unrolled: ([F\d= ]+)$", log, re.M)
+            for face, copy in re.findall(r"F(\d+)=(\d+)", line)}
+
+
 def meshings(log: str) -> list[tuple[str, int]]:
     """Each face ("surface") or edge ("curve") gmsh began to mesh, in order, with its number."""
-    return [(what, int(n)) for what, n in re.findall(r"Meshing (surface|curve) (\d+)", log)]
+    copies = unrolled(log)
+    return [(what, copies.get(int(n), int(n)) if what == "surface" else int(n))
+            for what, n in re.findall(r"Meshing (surface|curve) (\d+)", log)]
+
+
+def cut_again(log: str) -> list[int]:
+    """The faces whose triangles came out inside out, so that gmsh cut every edge round them finer and made them again."""
+    copies = unrolled(log)
+    return list(dict.fromkeys(copies.get(int(n), int(n))
+                              for n in re.findall(r"Serializing surface (\d+) and refining all its bounding edges", log)))
 
 
 def named(message: str) -> list[tuple[str, int]]:

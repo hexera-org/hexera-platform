@@ -20,6 +20,7 @@ may say so in one plain line on the result ("From your notes: ...").
 from __future__ import annotations
 
 import logging
+import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
@@ -233,7 +234,7 @@ def is_skip(text: Any) -> bool:
 #: user's own words and a number written only in the file passes the quote rule (NOTE-7, NOTE-16). That text never
 #: goes back to the browser: shown() takes it off.
 ATTACHMENT_KEYS = ("id", "kind", "name", "mime", "bytes", "pages", "chars", "cut", "width", "height", "text")
-FACE_KEYS = ("id", "label", "sig")
+FACE_KEYS = ("id", "label", "sig", "point_m", "view_m")
 #: the most of one file's text a row keeps (application/chat_attachments.MAX_CHARS, held equal by a test)
 ATTACHED_TEXT_MAX = 40_000
 
@@ -246,6 +247,36 @@ def _rows(raw: Any, keys: Sequence[str]) -> list[dict]:
             if not r["text"]:
                 del r["text"]
     return rows
+
+
+def click_point(row: Any) -> dict:
+    """WHERE A FACE OR A PLACE WAS CLICKED, measured by the page: {"point_m": [x, y, z], "view_m": how wide the view was
+    there}, in metres in the part's own frame. {} for a row with no point (an older message). Pure."""
+    if not isinstance(row, Mapping):
+        return {}
+    try:
+        at, wide = [float(v) for v in row.get("point_m") or ()], float(row.get("view_m") or 0.0)
+    except (TypeError, ValueError):
+        return {}
+    if len(at) != 3 or not all(math.isfinite(v) for v in at):
+        return {}
+    return {"point_m": at, **({"view_m": wide} if wide > 0 and math.isfinite(wide) else {})}
+
+
+def where_clicked(pick: Mapping) -> str:
+    """Where a pick or a mark is, as Opus reads it: "at 12.3, 4.5, 6 mm on face F12, view about 14 mm wide" ("" with no
+    point). Measured, never the user's words. `pick`: millimetres as the engineer's scene tells it (point_mm, view_mm;
+    a face the click was not on comes with its face_gap_mm), or the message's own metres. Pure."""
+    raw = click_point(pick)
+    at = pick.get("point_mm") or [v * 1000.0 for v in raw.get("point_m") or ()]
+    if not at:
+        return ""
+    face, gap = pick.get("nearest_face") or pick.get("face"), pick.get("face_gap_mm")
+    wide = float(pick.get("view_mm") or raw.get("view_m", 0.0) * 1000.0)
+    return ("at " + ", ".join(f"{round(float(v), 4) + 0.0:.7g}" for v in at) + " mm"
+            + (f" on the mesh's patch {pick['patch']!r}" if pick.get("patch") else "")
+            + ("" if not face else f" on face {face}" if gap is None else f", {float(gap):.3g} mm from face {face}")
+            + (f", view about {float(f'{wide:.2g}'):g} mm wide" if wide > 0 else ""))
 
 
 def carried(note: Any) -> dict:
@@ -692,12 +723,17 @@ REMARK_DESCRIPTION = (
     "mesher does not remove features)'. Leave it out if you did nothing with them.")
 
 
-def record_remark(workspace: Any, remark: Any, *, by: str, whole: bool = False, lines: bool = False) -> None:
+#: whose line the list of how an assembly's parts are joined is: code's, said under Opus's report on the delivered mesh
+JOINED = "joined_parts"
+
+
+def record_remark(workspace: Any, remark: Any, *, by: str, whole: bool = False, lines: bool = False, of_mesh: bool = False) -> None:
     """Keep a step's one-line remark in the workspace (replacing that step's earlier one). Best
     effort: a remark that cannot be kept is lost, and nothing else is affected (NOTE-3). A remark is
     cut at MAX_REMARK_CHARS unless `whole` (the asked-against-built list: every ask is read). `lines`: a report
     written in lines (the AI mesh engineer's: paragraphs and bullets) keeps them - spaces are tidied inside each line,
-    and a run of blank lines is one (live run 1, 15 Dec: its bullets read "36,016 nodes. - Plate: ...")."""
+    and a run of blank lines is one (live run 1, 15 Dec: its bullets read "36,016 nodes. - Plate: ..."). `of_mesh`: it tells of
+    a mesh the run is about to give, so it is not said when the run then ends without one."""
     import json
     if lines:
         rows = [" ".join(r.split()) for r in str(remark or "").replace("\r", "").split("\n")]
@@ -710,7 +746,7 @@ def record_remark(workspace: Any, remark: Any, *, by: str, whole: bool = False, 
     path = Path(workspace) / REMARKS_FILE
     try:
         rows = [r for r in read_remarks(workspace, raw=True) if r.get("by") != by]
-        path.write_text(json.dumps([*rows, {"by": by, "text": text}], indent=1), encoding="utf-8")
+        path.write_text(json.dumps([*rows, {"by": by, "text": text, **({"of_mesh": True} if of_mesh else {})}], indent=1), encoding="utf-8")
     except OSError:
         logger.warning("user notes: could not keep %s's remark", by, exc_info=True)
 
@@ -788,7 +824,7 @@ def result_lines(remarks: Sequence[Any], *, consumer: str = "delivery") -> list[
             for r in remarks or () if str(r).strip()]
 
 
-__all__ = ["ATTACHED_TEXT_MAX", "ATTACHMENT_KEYS", "FACE_KEYS", "carried", "for_browser", "shown", "COMMON_CONSUMERS", "CONSUMERS", "ENGINE_CONSUMERS", "GUIDANCE", "NOTES_FILE",
+__all__ = ["JOINED", "ATTACHED_TEXT_MAX", "ATTACHMENT_KEYS", "FACE_KEYS", "carried", "click_point", "where_clicked", "for_browser", "shown", "COMMON_CONSUMERS", "CONSUMERS", "ENGINE_CONSUMERS", "GUIDANCE", "NOTES_FILE",
            "QUESTION", "REMARKS_FILE", "REMARK_DESCRIPTION", "ROUTE_CONSUMERS", "RULE_EVERY_ROUTE",
            "RULE_NEVER_FAILS", "RULE_VERBATIM", "SOURCE_CHAT", "SOURCE_CONSOLE", "SOURCE_SETTINGS", "answer",
            "answers_now", "asked", "capture", "chat_block", "clean", "clicked", "context_block", "drop_remark", "is_skip", "make", "says_internal_ids",

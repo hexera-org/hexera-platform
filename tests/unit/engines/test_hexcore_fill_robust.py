@@ -1,6 +1,5 @@
-# Responsibility: Verify the hex core never ends a run where a sound mesh can be written (LAD-cfd-tmp60..63): the last
-# rung's plan, order and mend-then-retry (tmp60), the floor contact mend (tmp61), pieces on the ground banded
-# (tmp62), rooms behind narrow openings left out of an external mesh (tmp63).
+# Responsibility: Verify the hex core's floor contact mend (LAD-cfd-tmp61), pieces on the ground banded (tmp62), rooms
+# behind narrow openings measured (tmp63), a stop's reason in plain words (tmp70, tmp74), and memory stops (tmp72).
 # Boundaries: pure parts with the routes and stages handed in as fakes; no mesher, no native program.
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ import numpy as np
 from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
 from meshpipeline.engines.bodyfit import enclosed_air as EA
 from meshpipeline.engines.bodyfit import hexcore_block as HB
-from meshpipeline.engines.bodyfit import last_rung as LR
 from meshpipeline.engines.bodyfit import wall_spot_mend as WM
 from meshpipeline.engines.bodyfit.hexcore_band import nest_loops
 
@@ -39,74 +37,6 @@ def _box_tris(lo, hi, n: int = 4, outward: bool = True) -> np.ndarray:
                         out = (nrm[ax] > 0) == (side == 1)
                         T.append(t if out == outward else t[[0, 2, 1]])
     return np.array(T)
-
-
-# ------------------------------------------------------------------ LAD-cfd-tmp60: the last rung ------------------------
-def test_reserve_is_planned_from_counts_only():
-    assert LR.reserve_seconds(0) == LR.FIXED_S
-    assert LR.reserve_seconds(400_000) > LR.reserve_seconds(100_000) > LR.FIXED_S
-
-
-def test_last_rung_tries_t_then_t1_and_delivers_the_first_sound(tmp_path):
-    calls = []
-
-    def route(ws, name, spec, **kw):
-        calls.append((name, kw.get("filler")))
-        if name == "T":
-            return {"route": "T", "why": "gmsh stopped: Exception: HXT 3D mesh failed"}
-        return {"route": "T1", "mesh_ok": True, "fatal": [], "cells": 1000}
-    rec: dict = {}
-    got = LR.run(tmp_path, {}, rec, route_fn=route, bashrc="", deadline=0.0, threads=1, log_lines=[], why="x")
-    assert [c[0] for c in calls] == ["T", "T1"]
-    assert all(c[1] == "tets" for c in calls)
-    assert got is not None and got["route"] == "T1"
-    assert rec["last_rung"]["delivered"] is True
-
-
-def test_last_rung_mends_where_the_fill_stopped_and_never_repeats_unchanged(tmp_path, monkeypatch):
-    seen = []
-
-    def mend(ws, spec, pts):
-        seen.append(pts)
-        return {"changed": len(seen) == 1, "spots": 1, "triangles_taken_out": 1}
-    monkeypatch.setattr(WM, "mend", mend)
-    n = {"T": 0}
-
-    def route(ws, name, spec, **kw):
-        n[name] = n.get(name, 0) + 1
-        if name == "T" and n["T"] == 1:
-            return {"route": "T", "why": "overlapping facets", "fill_points_mm": [[0.0, 0.0, 0.0]]}
-        if name == "T":
-            return {"route": "T", "mesh_ok": True, "fatal": [], "cells": 10}
-        raise AssertionError("T1 is not needed")
-    rec: dict = {}
-    got = LR.run(tmp_path, {}, rec, route_fn=route, bashrc="", deadline=0.0, threads=1, log_lines=[])
-    assert got is not None and n["T"] == 2 and len(seen) == 1
-    assert "floor" in rec["last_rung"]["words"]
-
-    # a mend that changes nothing: the same fill is not run again, the next rung is
-    seen.clear()
-    monkeypatch.setattr(WM, "mend", lambda ws, spec, pts: {"changed": False})
-    order = []
-
-    def route2(ws, name, spec, **kw):
-        order.append(name)
-        return {"route": name, "why": "stop", "fill_points_mm": [[1.0, 2.0, 3.0]]}
-    assert LR.run(tmp_path, {}, {}, route_fn=route2, bashrc="", deadline=0.0, threads=1, log_lines=[]) is None
-    assert order == ["T", "T1"]
-
-
-def test_last_rung_never_delivers_broken_cells(tmp_path):
-    def route(ws, name, spec, **kw):
-        return {"route": name, "mesh_ok": False, "fatal": ["negative-volume cells"], "cells": 5}
-    assert LR.run(tmp_path, {}, {}, route_fn=route, bashrc="", deadline=0.0, threads=1, log_lines=[]) is None
-
-
-def test_last_rung_words_are_plain():
-    said = LR.words("they did not finish in the run's time", {"triangles_taken_out": 2})
-    for bad in ("gmsh", "HXT", "snappy", "OpenFOAM", "Netgen", "Exception", "tmp"):
-        assert bad not in said
-    assert "no wall layers" in said and "2 small wall faces" in said
 
 
 # ------------------------------------------------------------------ LAD-cfd-tmp61: faces lying in the floor -------------
@@ -223,7 +153,7 @@ def test_a_thin_slot_with_no_room_is_kept():
 
 def test_rooms_words_are_plain():
     said = EA.words({"rooms": 1, "opening_mm": 8.0, "volume_mm3": 27000.0})
-    assert said.startswith("1 space inside the body") and "8 mm" in said and "left out of the mesh" in said
+    assert said.startswith("1 space inside the body") and "8 mm" in said and "meshed like the rest" in said
     assert EA.words({"rooms": 0}) == ""
     json.dumps(said)
 
@@ -237,96 +167,8 @@ def test_on_a_wrapped_wall_the_opening_width_is_the_wraps_sealed_width():
     assert EA.rooms(_hollow(True), wall_mm=6.0, opening_mm=6.0)["rooms"] == 0
 
 
-def test_a_last_rung_with_no_layers_is_a_spare_with_its_own_class_and_true_words():
-    # LAD-cfd-tmp66: no wall layers (or under half the asked) is a spare with its own class; no copy is kept for a
-    # ladder that is gone, and its words never say another mesher was tried
-    assert LR.is_spare(5, 0) and LR.is_spare(5, 2) and LR.is_spare(0, 0)
-    assert not LR.is_spare(5, 3) and not LR.is_spare(4, 2)
-    out = LR.spare_entry({"pick": {"route": "T1"}}, layers_asked=5, layers_built=0,
-                         words="plain tetrahedra, no wall layers.")
-    assert out["spare"] is True and out["outcome_class"] == LR.SPARE_CLASS and out["outcome_class"] != "ok"
-    assert out["route"] == "T1" and out["reason"] and out["rule"] == LR.RULE_SPARE
-    assert "plain tetrahedra" in out["words"] and "another mesher" not in out["words"].lower()
-    assert not hasattr(LR, "SPARE_DIR") and not hasattr(LR, "keep_spare")
-
-
-def test_a_last_rung_with_its_layers_is_a_normal_delivery():
-    out = LR.spare_entry({"pick": {"route": "T"}}, layers_asked=4, layers_built=3, words="x")
-    assert out == {"rule": LR.RULE_SPARE, "spare": False}
-    assert LR.spare_entry({}, layers_asked=3, layers_built=0, words="")["reason"] == LR.SPARE_CLASS
-
-
-def _row_of_cubes(pm: Path, n: int = 3) -> None:
-    """n unit cubes in a row along x, written ascii: patch 'body' = the x=0 end, 'walls' = every other outside face."""
-    def p(i, j, k):
-        return i + (n + 1) * (j + 2 * k)
-    pts = [(i, j, k) for k in (0, 1) for j in (0, 1) for i in range(n + 1)]
-
-    def xf(a):
-        return [p(a, 0, 0), p(a, 1, 0), p(a, 1, 1), p(a, 0, 1)]
-    inner = [(xf(i + 1), i, i + 1) for i in range(n - 1)]
-    body = [(xf(0)[::-1], 0)]
-    walls = [(xf(n), n - 1)]
-    for i in range(n):
-        for b, sgn in ((0, -1), (1, 1)):
-            f = [p(i, b, 0), p(i, b, 1), p(i + 1, b, 1), p(i + 1, b, 0)]
-            walls.append((f if sgn > 0 else f[::-1], i))
-            g = [p(i, 0, b), p(i + 1, 0, b), p(i + 1, 1, b), p(i, 1, b)]
-            walls.append((g if sgn > 0 else g[::-1], i))
-    faces = [f for f, _o, _n in inner] + [f for f, _o in body] + [f for f, _o in walls]
-    owner = [o for _f, o, _n in inner] + [o for _f, o in body] + [o for _f, o in walls]
-    pm.mkdir(parents=True)
-    hdr = HB._HDR
-    loc = 'location "constant/polyMesh"; '
-    (pm / "points").write_text(hdr.format(cls="vectorField", extra=loc, obj="points") + f"{len(pts)}\n(\n"
-                               + "\n".join(f"({x} {y} {z})" for x, y, z in pts) + "\n)\n")
-    (pm / "faces").write_text(hdr.format(cls="faceList", extra=loc, obj="faces") + f"{len(faces)}\n(\n"
-                              + "\n".join(f"4({' '.join(map(str, f))})" for f in faces) + "\n)\n")
-    (pm / "owner").write_text(hdr.format(cls="labelList", extra=loc, obj="owner") + f"{len(owner)}\n(\n"
-                              + "\n".join(map(str, owner)) + "\n)\n")
-    (pm / "neighbour").write_text(hdr.format(cls="labelList", extra=loc, obj="neighbour") + f"{len(inner)}\n(\n"
-                                  + "\n".join(str(nb) for _f, _o, nb in inner) + "\n)\n")
-    HB.write_boundary(pm, [
-        {"name": "body", "nFaces": 1, "startFace": len(inner), "body": " type wall; nFaces 0; startFace 0; "},
-        {"name": "walls", "nFaces": len(walls), "startFace": len(inner) + 1,
-         "body": " type patch; nFaces 0; startFace 0; "}])
-
-
-def _outward(m, f: int, cell_centre) -> bool:
-    v = m["points"][m["verts"][m["start"][f]:m["start"][f] + m["size"][f]]]
-    nrm = np.cross(v[1] - v[0], v[2] - v[0])
-    return float(np.dot(nrm, v.mean(axis=0) - cell_centre)) > 0
-
-
-def test_the_cut_is_written_here_when_the_cutting_tool_stops(tmp_path):
-    # LAD-cfd-tmp67: kept cubes, the cut faces on the body's patch pointing out of the kept cells, closed cells
-    from meshpipeline.engines import cfd_cell_measures as CM
-    for keep, centres in (([True, True, False], [(0.5, .5, .5), (1.5, .5, .5)]), ([False, False, True], [(2.5, .5, .5)])):
-        pm = tmp_path / str(keep.index(True)) / "constant" / "polyMesh"
-        _row_of_cubes(pm)
-        m = CM.read(pm.parent.parent)
-        out = HB.subset_cells(pm, m, np.array(keep), "body")
-        assert out["cells"] == sum(keep) and out["cut_faces"] == 1
-        m2 = CM.read(pm.parent.parent)
-        assert m2["n_cells"] == sum(keep) and len(m2["neighbour"]) == sum(keep) - 1
-        pat = {p["name"]: p for p in HB.read_boundary(pm)}
-        assert pat["body"]["nFaces"] == 1 + int(keep[0]) and pat["walls"]["nFaces"] == 4 * sum(keep) + int(keep[-1])
-        f = pat["body"]["startFace"] + pat["body"]["nFaces"] - 1     # the cut's face comes after the patch's own
-        assert _outward(m2, f, np.array(centres[int(m2["owner"][f])]))
-        # every cell closed: its faces' area vectors, turned outward, sum to zero
-        tot = np.zeros((m2["n_cells"], 3))
-        for g in range(len(m2["owner"])):
-            v = m2["points"][m2["verts"][m2["start"][g]:m2["start"][g] + m2["size"][g]]]
-            a = 0.5 * np.cross(v[2] - v[0], v[3] - v[1])
-            tot[m2["owner"][g]] += a
-            if g < len(m2["neighbour"]):
-                tot[m2["neighbour"][g]] -= a
-        assert np.abs(tot).max() < 1e-12
-        assert len(m2["points"]) == 4 * (sum(keep) + 1)
-
-
-def test_the_cube_cutting_is_planned_from_counts():
-    # LAD-cfd-tmp68: no levels -> the coarse block only; a wall adds its shells; seconds at fixed rates; the stop is wide
+def test_the_cubes_are_counted_before_they_are_made():
+    # LAD-cfd-tmp68: no levels -> the coarse block only; a wall adds its shells
     from meshpipeline.engines.bodyfit import hexcore as HX
     spec = {"domain_min": [0, 0, 0], "domain_max": [8.0, 4.0, 4.0]}
     core = {"cube_max_m": 1.0, "distance_levels": [(0.2, 2), (0.6, 1)], "between": 0}
@@ -337,10 +179,6 @@ def test_the_cube_cutting_is_planned_from_counts():
     v2, v1 = HX.shell_volume(1.0, 0.2, 128), HX.shell_volume(1.0, 0.6, 128)
     assert one == round(v2 / 0.25 ** 3 + (v1 - v2) / 0.5 ** 3 + (128 - v1))
     assert HX.estimate_cubes(spec, {**core, "between": 3}, 1.0) > one          # the octree's buffer cubes
-    p = HX.castellate_plan(1_000_000, 500_000)
-    assert p["planned_s"] == round(HX.CAST_FIXED_S + HX.CAST_S_PER_MCUBE + 0.5 * HX.CAST_S_PER_MTRI, 1)
-    assert p["cap_s"] == max(HX.CAST_CAP_FLOOR_S, HX.CAST_CAP_FACTOR * p["planned_s"])
-    assert HX.castellate_plan(1000, 1000)["cap_s"] == HX.CAST_CAP_FLOOR_S
 
 
 def _write_binary_stl(path: Path, tris_mm: np.ndarray) -> None:
@@ -351,47 +189,21 @@ def _write_binary_stl(path: Path, tris_mm: np.ndarray) -> None:
         fh.write(b"\0" * 80 + np.uint32(len(tris_mm)).tobytes() + rec.tobytes())
 
 
-def test_the_cube_cutting_has_no_planned_stop(tmp_path, monkeypatch):
-    import subprocess
-
-    import pytest
-    _write_binary_stl(tmp_path / "bodyfit_surface.stl", _box_tris([-50, -50, -50], [50, 50, 50]))
-    spec = {"wall_m": 0.01, "far_m": 0.16, "domain_min": [-1.0, -1.0, -1.0], "domain_max": [1.0, 1.0, 1.0],
-            "layers": 0, "wall_name": "body", "flow_axis": 0, "flow_sign": 1}
-
-    def slow(*_a, **_k):
-        raise subprocess.TimeoutExpired("castellation", 5)
-    monkeypatch.setattr(HB, "_castellate", slow)
-    monkeypatch.setattr(HB, "_write_case", lambda *a, **k: None)     # the case files are not this test
-    # 5 Dec: no time limit ends a step that is still making progress - a stop of the castellation (its progress
-    # watch, the memory guard) goes up to the caller, which takes the next planned step (INT-tmp48: build_core reads
-    # no clock)
-    with pytest.raises(subprocess.TimeoutExpired):
-        HB.build_core(tmp_path, spec, foam=lambda *a, **k: 0, bashrc="")
-
-
-def test_no_route_is_skipped_or_cut_short_for_time():
-    # LAD-cfd-tmp69: the last rung's reserve is recorded only; no "too little time left" skip
-    from meshpipeline.engines.bodyfit import runner as RN
-    assert not hasattr(RN, "B_MIN_SECONDS")       # (INT-tmp48 took the floor out; LAD-cfd-tmp69: no reserve held)
-
-
 def test_no_run_ends_without_a_reason():
-    # LAD-cfd-tmp70 + tmp74: each way's own why, in plain words, the reason first; never empty
+    # LAD-cfd-tmp70 + tmp74: the step that stopped, in plain words; never empty
     from meshpipeline.engines.bodyfit import runner as RN
-    rec = {"routes": [{"route": "A", "why": "stopped: no progress"}, {"route": "P"}, {"route": "B", "fatal": ["x"]}]}
-    said = RN.no_mesh_why(rec)
-    assert said.startswith("Every way was tried") and "stopped: no progress" in said
-    assert "stopped without saying why" in said and "broken cells" in said
-    assert RN.no_mesh_why({}) == "The run stopped before any way of meshing was started."
+    said = RN.no_mesh_why({"routes": [{"route": "P", "why": "stopped: no progress"}]})
+    assert "stopped: no progress" in said and said.endswith(".")
+    assert "stopped without saying why" in RN.no_mesh_why({"routes": [{"route": "P"}]})
+    assert "broken cells" in RN.no_mesh_why({"routes": [{"route": "P", "fatal": ["x"]}]})
+    assert RN.no_mesh_why({}) == "The run stopped before the mesh was started."
 
 
 def test_the_incomplete_mesh_message_carries_the_builders_why(tmp_path):
     from meshpipeline.engines.bodyfit import deliverable as DL
     assert DL.delivery_problem(tmp_path).startswith("No mesh was made: The mesh builder was stopped before")
     (tmp_path / "bodyfit_report.json").write_text(json.dumps({"routes": [{"route": "P", "why": "stalled"}]}))
-    assert DL.delivery_problem(tmp_path) == ("No mesh was made: Every way was tried and none gave sound cells; first, "
-                                             "the hex core's own wall layers (stalled).")
+    assert DL.delivery_problem(tmp_path) == "No mesh was made: The hex core's own wall layers: stalled."
 
 
 #: what a user sentence must never carry (LAD-cfd-tmp74)
@@ -409,9 +221,8 @@ _SAMPLES = [
                 {"route": "T1", "why": "exit -11"}, {"route": "iP", "why": "BOPAlgo_AlertBuilderFailed"},
                 {"route": "B", "why": "snappyHexMesh stopped (exit 1); constant/polyMesh is incomplete"}]},
     {"surface": {"ok": False, "why": "gmsh stopped: Exception: Invalid boundary mesh (overlapping facets)"}},
-    {"surface": {"why": "a triangle file"}, "wrap_not_run": "a body standing on the ground is not wrapped yet",
+    {"surface": {"why": "a triangle file"},
      "not_closed": {"loose_faces": 0, "open_edges": 0}},
-    {"fill_probe": {"ok": None, "why": "stopped at its time limit (300 s)"}},
     {"wrap": {"refused": "the wrap stage stopped: ValueError: negative -3 sizes"}},
     {},
 ]
@@ -437,14 +248,12 @@ def test_every_no_mesh_sentence_is_in_the_users_words(tmp_path):
     assert "stepped aside for this part: Inlet does not reach outlet" in said[-1]
     oom = tmp_path / "oom"
     oom.mkdir()
-    out = RN._out_of_memory(oom, HB.OutOfMemoryStop("route P", 12.9, 14.0), None)
+    out = RN._out_of_memory(oom, HB.OutOfMemoryStop("route P", 12.9, 14.0))
     said.append(out["bodyfit"]["no_mesh_why"])
     said.append(DL.delivery_problem(oom))
     for x in said:
         assert x and not _RAW.search(x), x
         assert not x.startswith("[")
-    assert DL.no_mesh_why(_SAMPLES[3]).startswith("The file's own surface could not be used and it was not wrapped")
-    assert "quick fill test" in DL.no_mesh_why(_SAMPLES[4])
 
 
 # ------------------------------------------------- LAD-cfd-tmp72: out of memory ends the run, the plan kept ----
@@ -460,9 +269,8 @@ def test_a_route_out_of_memory_ends_the_run_with_the_plan_kept(tmp_path, monkeyp
     plan_before = (tmp_path / PL.SPEC_FILE).read_text()
 
     def once(ws, **kw):
-        PL.write_spec(ws, {"layers": 10, "wall_m": 0.05})           # a pass that changed the plan on file
         (ws / "constant" / "polyMesh").mkdir(parents=True)            # a mesh another route built
-        RN._route(ws, "P", {}, bashrc="", deadline=0.0, threads=1)
+        RN._route(ws, "P", {}, bashrc="", threads=1, filler="tets")
         raise AssertionError("the run went on past a memory stop")
 
     def stage(*a, **k):
@@ -482,12 +290,12 @@ def test_on_the_largest_machine_a_memory_stop_ends_that_route_only(tmp_path, mon
     from meshpipeline.engines.bodyfit import runner as RN
     MM.write(tmp_path, {"where": "gce", "machine": MM.CEILING.name})
     monkeypatch.setattr(RN, "_route_once", lambda *a, **k: (_ for _ in ()).throw(_oom()))
-    got = RN._route(tmp_path, "P", {}, bashrc="", deadline=0.0, threads=1)
+    got = RN._route(tmp_path, "P", {}, bashrc="", threads=1, filler="tets")
     assert got["stopped"] == "memory" and got["route"] == "P"
     # with a bigger machine left the same stop ends the run
     MM.write(tmp_path, {"where": "cloud_run", "machine": None})
     try:
-        RN._route(tmp_path, "P", {}, bashrc="", deadline=0.0, threads=1)
+        RN._route(tmp_path, "P", {}, bashrc="", threads=1, filler="tets")
     except HB.OutOfMemoryStop as stop:
         assert stop.step == "route P" and stop.used_gib == 12.9
     else:
@@ -496,9 +304,8 @@ def test_on_the_largest_machine_a_memory_stop_ends_that_route_only(tmp_path, mon
 
 def test_a_cube_core_out_of_memory_ends_the_run_not_plain_tetrahedra(tmp_path, monkeypatch):
     monkeypatch.setattr(HB.HX, "choose", lambda spec: (True, ""))
-    monkeypatch.setattr(HB, "build_core", lambda *a, **k: (_ for _ in ()).throw(_oom()))
     try:
-        HB.prepare(tmp_path, {}, {}, foam=None, bashrc="")
+        HB.prepare(tmp_path, {}, {}, stage=lambda *a, **k: (_ for _ in ()).throw(_oom()), threads=1)
     except HB.OutOfMemoryStop as stop:
         assert stop.step == "the cube core"
     else:

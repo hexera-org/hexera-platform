@@ -1,24 +1,19 @@
-# Responsibility: INS-54 - WHERE THE INSIDE WRAP SITS: an internal flow whose fluid the shared staging cannot close from
-# the part gets its fluid wall from the
-# inside wrap (WRAP-7), written as the one staging record every internal mesher reads, and said on delivery (WRAP-8).
-# Owns: when the wrap is tried, the record it writes (patch STLs in metres, the one-file boundary, the openings, a
-# point inside the fluid), the report the delivery reads, and which refusal stands (the wrap's when it is the user's
-# to settle, else the staging's own).
+# Responsibility: INS-54 - THE FLUID INSIDE A PART WRAPPED, WHEN OPUS CHOSE THE WRAP: its wall from the inside wrap (WRAP-7),
+# written as the one staging record every internal mesher reads, and said on delivery (WRAP-8).
+# Owns: the record it writes (patch STLs in metres, the one-file boundary, the openings, a point inside the fluid), the
+# report the delivery reads, its stop with the place it knows; the binding of a staged fluid to the declared openings.
 # Boundaries: reads the run's metre surface (input.stl, the part's own tessellation) and the confirmed openings; never
-# changes the customer's file; meshes nothing and picks no engine - the meshers' normal internal ranking runs on it.
-# Collaborates with: cad/alpha_wrap/inside.py (the wrap), cad/internal_surface.py and cad/cad_tessellate.py (the
-# staging that calls it), engines/manifest.py (the delivered words).
+# changes the customer's file; meshes nothing; no step starts it by itself.
+# Collaborates with: cad/alpha_wrap/inside.py (the wrap), cad/internal_surface.stage_internal (the one way a fluid is
+# staged), engines/workspace_facts.read_fluid_way (what Opus chose), engines/manifest.py (the delivered words).
 """INS-54, IN ONE PARAGRAPH.
 
-The internal staging builds the fluid's closed wall from the part: its B-rep's faces closed at the confirmed openings,
-or its surface closed there. On awkward CAD - bodies that overlap, open shells, a rim no lid can span, a surface that
-passes through itself - it cannot, and before this the run stopped there with nothing for any mesher. Now, before
-that stop is said, the inside wrap builds the fluid's wall from the same part and the same confirmed openings. It
-becomes the staging record (wall, one patch per opening, a point inside), so snappyHexMesh, cfMesh, Netgen, gmsh and
-VMTK mesh it as they mesh any closed fluid wall, ranked as they always are; a typed engine still wins. When the wrap
-refuses for a reason the user has to settle (a leak through an unmarked hole, an inlet that reaches no outlet), its
-words replace the staging's, because they name the place; when it fails for reasons of ours, the staging's own stop
-stands. Every delivery built on it says so, with the part's own numbers.
+The internal staging builds the fluid's closed wall from the part: its B-rep's faces closed at the confirmed openings. On
+awkward CAD - bodies that overlap, open shells, a rim no lid can span - it cannot, and the run stops there with the place.
+The inside wrap is one of the ways on that Opus may choose at that stop: it builds the fluid's wall from the same part and
+the same confirmed openings, at the size he gives or one it measures. It becomes the staging record (wall, one patch per
+opening, a point inside), so every inside mesher meshes it as it meshes any closed fluid wall. A wrap that cannot be made
+is a stop of its own, with its place and size. Every delivery built on it says so, with the part's own numbers.
 """
 from __future__ import annotations
 
@@ -34,8 +29,6 @@ RULE = "INS-54"
 #: what the wrap writes beside the run, and the folder it works in
 REPORT_FILE = "inside_wrap_report.json"
 WORK_DIR = "_inside_wrap"
-#: INT-tmp19: openings the wrap cannot get into are left as wall and the rest wrapped once more
-RULE_LEFT_OUT = "INT-tmp19"
 # INT-tmp21 / INT-tmp33 (amended by INT-tmp48): THE WRAP HOLDS NO CLOCK. Each of its programs (the wrap, the remesh)
 # and its wall gate runs to its end while it makes progress and is stopped only on a stall or a crawl - never cut to a
 # staging deadline or a share of the job's time (a wrap started late was once given a minute and timed out)
@@ -78,9 +71,8 @@ def delivered_quality(workspace) -> dict:
            "wall_to_file_p95_mm": d.get("wall_to_file_p95_mm"), "wall_to_file_max_mm": d.get("wall_to_file_max_mm"),
            "file_to_wall_p95_mm": d.get("file_to_wall_p95_mm"), "file_to_wall_max_mm": d.get("file_to_wall_max_mm"),
            "sharp_edges_p95_mm": d.get("sharp_edges_p95_mm"), "sharp_edges_max_mm": d.get("sharp_edges_max_mm"),
-           # INT-tmp18 / INT-tmp20 / INT-tmp19: the concerns it was handed on with
+           # INT-tmp18 / INT-tmp20: the concerns it was handed on with
            "far": rep.get("far"), "coarsened": rep.get("coarsened"),
-           "openings_left_as_wall": sorted(rep.get("left_out") or {}) or None,
            "words": rep.get("words")}
     return {"wrap": {k: v for k, v in out.items() if v is not None}}
 
@@ -104,76 +96,39 @@ def applies(intake_patches, input_kind: str) -> bool:
     return any(o.role == "inlet" for o in ops) and any(o.role == "outlet" for o in ops)
 
 
-def stage_by_inside_wrap(workspace, out_dir, *, intake_patches, input_kind: str = "", why: str = "") -> dict | None:
-    """INS-54: the fluid wall by the inside wrap, as the staging record (cad/internal_surface.write_staged's shape).
-    None when it does not apply or failed for reasons of ours (the caller's own stop stands); raises
-    InternalSurfaceError with the wrap's words when it refused for a reason the user has to settle. Run once per
-    workspace: a second call (another engine's staging) returns the same record, or raises the same refusal."""
+def stage_by_inside_wrap(workspace, out_dir, *, intake_patches, input_kind: str = "", why: str = "",
+                         size_mm: float | None = None) -> dict:
+    """INS-54: the fluid wall by the inside wrap, as the staging record (cad/internal_surface.write_staged's shape), at
+    `size_mm` when a size was chosen. Raises InternalSurfaceError with why there is none and where, whatever stopped it."""
     from meshpipeline.cad.alpha_wrap import inside as IW
     from meshpipeline.cad.internal_surface import InternalSurfaceError
     ws = Path(workspace)
     out_dir = Path(out_dir)
-    prior = read_report(ws)
-    if prior is not None:
-        if prior.get("built") and (Path(prior.get("record_path") or "")).exists():
-            rec = json.loads(Path(prior["record_path"]).read_text())
-            return _copy_record(rec, out_dir) if Path(rec["stls"]["wall"]).parent != out_dir else rec
-        if prior.get("refused") and prior.get("users"):
-            raise InternalSurfaceError(str(prior.get("words")))
-        return None
     if not applies(intake_patches, input_kind):
-        return None
+        raise InternalSurfaceError("the inside cannot be wrapped: it needs one inlet and one outlet with a place, on a part "
+                                   "that is not the fluid itself")
     T = _part_triangles_mm(ws)
     if T is None:
-        return None
+        raise InternalSurfaceError("the inside cannot be wrapped: the part's own surface was not found beside the run")
     ops = IW.openings_of(intake_patches)
     from meshpipeline.engines.workspace_facts import read_closed_holes, read_leak_closing
     closed = IW.closed_of(read_closed_holes(ws))
     leak_mm = 1000.0 * float(read_leak_closing(ws) or 0.0)
-    logger.info("internal staging (%s): building the fluid by wrapping the part's inside from %d confirmed openings "
-                "(%s)", RULE, len(ops), why[:200])
-    left_out: dict[str, str] = {}
+    logger.info("internal staging (%s): wrapping the part's inside from %d confirmed openings (%s)", RULE, len(ops), why[:200])
     try:
-        try:
-            wall = IW.wrap_inside(T, ops, ws / WORK_DIR, log=lambda s: logger.info("%s", s),
-                                  seal_mm=leak_mm or None, closed=closed)
-        except IW.InsideRefused as first:
-            # INT-tmp19: openings the wrap could not get into from just inside are left as wall (closed like a hole
-            # marked not an opening) and told, and the rest wrapped ONCE more while an inlet and an outlet remain
-            names = list((first.record.get("refusal") or {}).get("names") or [])
-            rest = [o for o in ops if o.name not in names]
-            if first.code != "not_reached" or not names or not {"inlet", "outlet"} <= {o.role for o in rest}:
-                raise
-            from meshpipeline.cad.alpha_wrap.words import not_reached_left_words
-            left_out = {n: not_reached_left_words(n) for n in names}
-            logger.warning("internal staging (%s): %s left as wall; wrapping the rest", RULE_LEFT_OUT,
-                           ", ".join(names))
-            shut = IW.closed_of([p for p in intake_patches or [] if isinstance(p, dict)
-                                 and str(p.get("name") or "") in names])
-            wall = IW.wrap_inside(T, IW.openings_of([p for p in intake_patches or [] if isinstance(p, dict)
-                                                     and str(p.get("name") or "") not in names]),
-                                  ws / WORK_DIR, log=lambda s: logger.info("%s", s), seal_mm=leak_mm or None,
-                                  closed=[*closed, *shut])
+        wall = IW.wrap_inside(T, ops, ws / WORK_DIR, log=lambda s: logger.info("%s", s), seal_mm=leak_mm or None,
+                              closed=closed, alpha_mm=size_mm)
     except IW.InsideRefused as exc:
-        rep = {"rule": RULE, "built": False, "refused": exc.code, "users": bool(exc.users), "words": exc.words,
-               "why": why, "record": {k: exc.record.get(k) for k in ("openings", "attempts", "alpha_mm", "spaces",
-                                                                     "refusal", "steps_s")}}
-        _report_path(ws).write_text(json.dumps(rep, indent=1, default=str))
+        keep = {k: exc.record.get(k) for k in ("openings", "attempts", "alpha_mm", "spaces", "refusal", "steps_s")}
+        _report_path(ws).write_text(json.dumps({"rule": RULE, "built": False, "refused": exc.code, "words": exc.words, "why": why,
+                                                "record": keep}, indent=1, default=str))
         logger.warning("internal staging (%s): the inside wrap refused (%s): %s", RULE, exc.code, exc.words)
-        if exc.users:
-            raise InternalSurfaceError(exc.words) from None
-        return None
-    except Exception as exc:  # noqa: BLE001 - ours: the staging's own stop stands
-        logger.warning("internal staging (%s): the inside wrap failed (%s: %s)", RULE, type(exc).__name__, exc,
-                       exc_info=True)
-        _report_path(ws).write_text(json.dumps({"rule": RULE, "built": False, "refused": "error", "users": False,
-                                                "words": f"{type(exc).__name__}: {exc}"[:300], "why": why}))
-        return None
-    if left_out:
-        from meshpipeline.cad.internal_surface import leave_as_wall
-        leave_as_wall(ws, left_out)
-        wall.record["left_out"] = dict(left_out)
-        wall.record["left_out_rule"] = RULE_LEFT_OUT
+        raise InternalSurfaceError(exc.words, at_mm=_places(keep)) from None
+    except Exception as exc:  # noqa: BLE001 - whatever stopped it is the stop
+        words = f"the wrap of the inside stopped: {type(exc).__name__}: {exc}"[:400]
+        logger.warning("internal staging (%s): %s", RULE, words, exc_info=True)
+        _report_path(ws).write_text(json.dumps({"rule": RULE, "built": False, "refused": "error", "words": words, "why": why}))
+        raise InternalSurfaceError(words) from exc
     rec = write_record(wall, out_dir, why=why)
     if rec.get("passage_wall"):
         # CFDREQ-57: beside the case too, where the passage measure of the delivered mesh reads it
@@ -184,7 +139,7 @@ def stage_by_inside_wrap(workspace, out_dir, *, intake_patches, input_kind: str 
     rep = {"rule": RULE, "built": True, "why": why, "record_path": str(out_dir / "internal_surface.json"),
            "words": inside_delivered_words(r, why),
            **{k: r.get(k) for k in ("alpha_mm", "offset_mm", "sealed_gap_mm", "distances", "closed_off", "patches",
-                                    "sealed_holes", "spaces_apart", "far", "coarsened", "left_out",
+                                    "sealed_holes", "spaces_apart", "far", "coarsened",
                                     "wall_triangles", "volume_mm3", "seconds", "attempts", "openings", "steps_s",
                                     "alpha_from")}}
     _report_path(ws).write_text(json.dumps(rep, indent=1, default=str))
@@ -192,101 +147,30 @@ def stage_by_inside_wrap(workspace, out_dir, *, intake_patches, input_kind: str 
     return rec
 
 
-def bind_or_wrap(t: dict, intake_patches: list, *, bore: bool = True) -> tuple[dict, str, str]:
-    """INS-54 AT THE BINDING (engines/port_binding.bind_intake, for every internal engine): when the staging measured
-    its openings elsewhere than the ones the user confirmed (a stepped or recessed mouth read as another face - the
-    hard set's ball valve 00212239: the B-rep staging found no opening within 13 mm of a verified 58 mm outlet), the
-    inside wrap builds the fluid from the confirmed openings themselves and that is bound instead. When the wrap does
-    not apply or fails for a reason of ours, the binding's refusal stands; the wrap's own refusal (the user's to
-    settle) is raised in its words."""
-    from meshpipeline.cad.internal_surface import bound_patches
-    from meshpipeline.engines.port_binding import BindError, NoOpeningError, bind_intake
+def _places(record: dict) -> list[list[float]]:
+    """Where a wrap that was refused says it failed (mm): the place itself, else the openings it names."""
+    said = record.get("refusal") or {}
+    at = said.get("at") or next((a.get("at_mm") for a in said.get("apart") or [] if a.get("at_mm")), None)
+    if at:
+        return [[round(float(v), 3) for v in at]]
+    ops = record.get("openings") or {}
+    return [[round(float(v), 3) for v in ops[n]["centre_mm"]] for n in said.get("names") or [] if (ops.get(n) or {}).get("centre_mm")]
+
+
+def bind(t: dict, intake_patches: list, *, bore: bool = True) -> tuple[dict, str, str]:
+    """The staged fluid bound to the declared openings (engines/port_binding.bind_intake, for every internal engine). A
+    wrapped inside carries each opening's patch at the place the user marked, on the mouth's own outline: it is bound by
+    name, and a typed size the mouth disagrees with is said, never a refusal (00212239: the confirmed "44 mm" was the
+    flange's recess, the bore behind it 22 mm)."""
+    from meshpipeline.engines.port_binding import BindError, bind_intake
     if intake_patches:
         t = with_normals(t)                     # INT-tmp14: each opening's plane, for a hint between two
-    ws_ = _workspace_of(t)
-    # INT-tmp28: the openings already left as wall on this run (INT-tmp9) are bound by no engine
-    if ws_ is not None:
-        intake_patches = bound_patches(ws_, intake_patches)
     try:
         return bind_intake(t, intake_patches, bore=bore)
     except BindError as exc:
-        def one_out(err: BindError = exc) -> tuple[dict, str, str]:
-            # INT-tmp28, when no wrap settles it: ONE declared opening that no measured opening answers is left as
-            # wall, said on the verdict, when an inlet and an outlet are left and the rest binds as declared
-            if isinstance(err, NoOpeningError) and ws_ is not None and t.get("source") != "inside_wrap":
-                got = _bind_leaving_one_out(t, intake_patches, ws_, bore=bore)
-                if got is not None:
-                    return got
-            raise err
         if t.get("source") == "inside_wrap":
-            # the wrap laid each opening's patch at the place the user marked, on the mouth's own outline: bound by
-            # name, and a typed size the mouth disagrees with is said, never a refusal (00212239: the confirmed
-            # "44 mm" was the flange's recess, the bore behind it 22 mm)
             return bind_by_name(t, intake_patches, exc)
-        if not bore:
-            return one_out()
-        wall = Path(str((t.get("stls") or {}).get("wall") or ""))
-        if not wall.name:
-            return one_out()
-        out_dir = wall.parent
-        ws = out_dir.parent
-        from meshpipeline.engines.workspace_facts import read_input_kind
-        try:
-            wrapped = stage_by_inside_wrap(ws, out_dir, intake_patches=intake_patches, input_kind=read_input_kind(ws),
-                                           why=_why_words(f"the openings measured on it are not where you marked "
-                                                          f"them: {exc}"))
-        except Exception as e:  # noqa: BLE001 - the binding's refusal stands, unless the wrap's is the user's
-            from meshpipeline.cad.internal_surface import InternalSurfaceError
-            if isinstance(e, InternalSurfaceError):
-                raise
-            logger.debug("internal staging (%s): the inside wrap was not tried at the binding", RULE, exc_info=True)
-            wrapped = None
-        if wrapped is None:
-            return one_out()
-        logger.info("internal staging (%s): the confirmed openings were not where the staging measured them; the "
-                    "inside wrap built the fluid from them instead (%s)", RULE, str(exc)[:200])
-        left = bound_patches(ws, intake_patches)       # INT-tmp28: less any the wrap left as wall (INT-tmp19)
-        try:
-            return bind_intake(wrapped, left, bore=bore)
-        except BindError as exc2:
-            return bind_by_name(wrapped, left, exc2)
-
-
-def _workspace_of(t: dict) -> Path | None:
-    """The run's workspace: the staging's folder's parent (every staging writes its STLs one folder down)."""
-    wall = str((t.get("stls") or {}).get("wall") or "")
-    return Path(wall).parent.parent if wall and Path(wall).is_absolute() else None
-
-
-#: INT-tmp28: a declared opening the binding finds no opening for is left as wall (one, an inlet and an outlet left)
-RULE_ONE_LEFT_AT_BINDING = "INT-tmp28"
-
-
-def _bind_leaving_one_out(t: dict, patches: list, ws: Path, *, bore: bool):
-    """INT-tmp28: the binding with each declared port left out in turn (by name): the first whose leaving out lets the
-    rest bind, an inlet and an outlet among them, is left as wall the INT-tmp9 way (internal_surface.leave_as_wall:
-    told on the verdict, every later reading leaves it out) and that binding returned; None when no single port
-    does it (the refusal stands)."""
-    from meshpipeline.cad.internal_surface import leave_as_wall, left_as_wall_words
-    from meshpipeline.engines.port_binding import BindError, bind_intake
-    ports = sorted((p for p in patches if isinstance(p, dict) and str(p.get("type") or "") in ("inlet", "outlet")),
-                   key=lambda p: str(p.get("name") or ""))
-    for p in ports:
-        rest = [q for q in patches if q is not p]
-        roles = {str(q.get("type") or "") for q in rest if isinstance(q, dict)}
-        if not {"inlet", "outlet"} <= roles:
-            continue
-        try:
-            got = bind_intake(t, rest, bore=bore)
-        except BindError:
-            continue
-        near = p.get("near_mm")
-        name = str(p.get("name") or "")
-        said = left_as_wall_words(name, [float(v) / 1000.0 for v in near] if near else None)
-        leave_as_wall(ws, {name: said})
-        logger.warning("internal staging (%s): %s", RULE_ONE_LEFT_AT_BINDING, said)
-        return got
-    return None
+        raise
 
 
 def with_normals(t: dict) -> dict:
@@ -345,13 +229,6 @@ def bind_by_name(t: dict, intake_patches: list, exc: BaseException | None = None
     if exc is not None:
         logger.info("internal staging (%s): %s (the binder had said: %s)", RULE, note, str(exc)[:160])
     return out, wall, note
-
-
-def _why_words(exc: BaseException | str) -> str:
-    """The staging's stop, as the reason the wrap was used ('the staging could not close the fluid: ...')."""
-    w = " ".join(str(exc).split()).rstrip(".")
-    return f"the fluid could not be closed from your CAD as drawn ({w[:220]})" if w else \
-        "the fluid could not be closed from your CAD as drawn"
 
 
 def write_record(wall, out_dir: Path, *, why: str = "") -> dict:
@@ -413,34 +290,10 @@ def write_record(wall, out_dir: Path, *, why: str = "") -> dict:
     return record
 
 
-def _copy_record(rec: dict, out_dir: Path) -> dict:
-    """The record built once, copied into another engine's staging folder (each engine stages into its own)."""
-    import shutil
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    new = json.loads(json.dumps(rec))
-    for k, p in rec["stls"].items():
-        q = out_dir / Path(p).name
-        if Path(p).resolve() != q.resolve():
-            shutil.copyfile(p, q)
-        new["stls"][k] = str(q)
-    if rec.get("passage_wall") and Path(rec["passage_wall"]).exists():
-        pw = out_dir / "passage_wall.stl"
-        if Path(rec["passage_wall"]).resolve() != pw.resolve():
-            shutil.copyfile(rec["passage_wall"], pw)
-        new["passage_wall"] = str(pw)
-    fb = out_dir / "fluid_boundary.stl"
-    if Path(rec["fluid_boundary"]).resolve() != fb.resolve():
-        shutil.copyfile(rec["fluid_boundary"], fb)
-    new["fluid_boundary"] = str(fb)
-    (out_dir / "internal_surface.json").write_text(json.dumps(new, indent=1, default=str))
-    return new
-
-
 def _file_safe(name: str) -> str:
     import re
     return re.sub(r"[^A-Za-z0-9_]", "_", str(name)) or "patch"
 
 
-__all__ = ["REPORT_FILE", "RULE", "applies", "bind_or_wrap", "delivered_quality", "read_report",
+__all__ = ["REPORT_FILE", "RULE", "applies", "bind", "delivered_quality", "read_report",
            "stage_by_inside_wrap", "write_record"]

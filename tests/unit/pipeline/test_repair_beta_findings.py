@@ -69,12 +69,12 @@ def test_a_change_left_on_the_review_is_not_applied_and_not_asked_again(monkeypa
     assert RR.without_acceptances(directives) == ()
 
 
-def test_the_rerun_route_sends_a_leave_for_every_change_not_accepted():
+def test_the_rerun_sends_a_leave_for_every_change_not_accepted():
     import inspect
 
-    from meshpipeline.api.v1 import repair_review
-    body = inspect.getsource(repair_review.run_review)
-    assert "LEAVE_OP" in body and 'i.state != "accepted"' in body and "REVIEW_ORIGIN" in body
+    from meshpipeline.application import repair_review_run
+    body = inspect.getsource(repair_review_run._directives)
+    assert "LEAVE_OP" in body and 'i.state != "accepted"' in body and "_is_change" in body
 
 
 # ---------------------------------------------------------------- 2. "Repair CAD only"

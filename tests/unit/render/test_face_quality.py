@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import re
 from pathlib import Path
 
 import numpy as np
@@ -97,7 +98,7 @@ def test_a_missing_or_binary_mesh_yields_no_fields_not_an_error(tmp_path):
 
 def test_a_mesh_over_the_size_cap_is_skipped(tmp_path, monkeypatch):
     write_row_of_hexes(tmp_path / "polyMesh")
-    monkeypatch.setattr(FQ, "MAX_FACES_FOR_FIELDS", 3)
+    monkeypatch.setattr(FQ, "most_faces", lambda: 3)
     assert FQ.quality_fields(tmp_path / "polyMesh", non_ortho_limit=65.0) is None
 
 
@@ -134,8 +135,12 @@ def test_every_openfoam_family_viewer_attaches_the_fields():
 
 
 def test_render_stays_free_of_engine_knowledge():
+    # the bars come from the engine that calls; what is read here is how a polyMesh is read, never an engine's own
     src = (ROOT / "src" / "meshpipeline" / "render" / "face_quality.py").read_text()
-    assert "meshpipeline.engines" not in src, "render/ imports an engine - the layering is broken"
+    used = set(re.findall(r"from meshpipeline\.engines(?:\.(\w+))? import (\w+)", src))
+    assert used <= {("", "cfd_cell_measures"), ("cfd_cell_measures", "_limit_bytes"), ("in_order", "in_order"),
+                    ("polymesh_surface", "read_boundary_patches")}, \
+        "render/ imports an engine - the layering is broken"
 
 
 # ------------------------------------------------------------------- aspect ratio ----

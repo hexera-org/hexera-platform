@@ -33,7 +33,9 @@ def run_dir(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def loaded(run_dir):
-    return RT.load_run(run_dir)
+    mesh, cad = RT.load_run(run_dir)
+    yield mesh, cad
+    cad.close()                          # (its gmsh with it)
 
 
 def _kept_identical(m0, m1, res):

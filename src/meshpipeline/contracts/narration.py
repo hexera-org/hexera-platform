@@ -14,8 +14,10 @@ from typing import Any
 from meshpipeline.contracts import quality_limits as _QL
 from meshpipeline.contracts.event_stream import EventStreamError
 
-#: The kinds of work a step row can be. Each has its own status icon in the UI; "say" is a commentary line.
-KINDS = ("read", "measure", "plan", "refine", "layer", "fill", "check", "export", "machine", "say")
+#: The kinds of work a step row can be. Each has its own status icon in the UI; "say" is a commentary line; "ready" is the
+#: line that a mesh of this run is ready to use while the run goes on (engineer/ready_mesh.LINES), kept until it ends; "wait" is
+#: the line that the run waits for Opus (engineer/reach), kept in view until "goes_on" says that it answers again.
+KINDS = ("read", "measure", "plan", "refine", "layer", "fill", "check", "export", "machine", "say", "ready", "wait", "goes_on")
 
 #: What the running mesher is doing, by the stage key engines/mesher_stage and runtime/mesh_runner report.
 #: The user reads THESE words, never the mesher's own label: those name tools and phases ("castellating").
@@ -24,7 +26,7 @@ KINDS = ("read", "measure", "plan", "refine", "layer", "fill", "check", "export"
 #: the machine ready, read/measure/refine = meshing the surface, fill = filling the volume, layer = boundary layers,
 #: check/export = improving the elements. A mesher that fills before it snaps (snappy) keeps its snap in the fill.
 STAGES: dict[str, tuple[str, str]] = {
-    "uploading":    ("machine", "Sending your part to the mesh machine"),
+    "uploading":    ("machine", "Sending your part to the mesher"),
     "starting":     ("machine", "Getting the mesher ready"),
     "background":   ("fill",    "Laying out the starting cells"),
     "features":     ("measure", "Finding the sharp edges"),
@@ -50,6 +52,8 @@ STAGES: dict[str, tuple[str, str]] = {
     "machine_fallback_vm": ("machine", "The fastest machine was not available, so it meshes on another fast one"),
     "patches":      ("export",  "Naming the boundaries"),
     "checking":     ("check",   "Checking the cells"),
+    # a flow mesh back from the mesh machine, measured for the gates and for Opus (engineer/routes)
+    "measuring":    ("check",   "Measuring every cell"),
     "returning":    ("export",  "Sending the finished mesh back"),
     # the hex core's own steps, which it notes itself (engines/mesher_stage.note; engines/bodyfit/runner)
     "wall":         ("refine",  "Meshing the wall"),
@@ -60,6 +64,11 @@ STAGES: dict[str, tuple[str, str]] = {
     # the FEA mesher's last two steps (engines/gmsh/fea_adapter)
     "settling":     ("check",   "Checking the curved elements"),
     "writing":      ("export",  "Writing the solver files"),
+    # what is done with a finished mesh before the user has it (engines/fea_engineer.write_delivery, application/
+    # artifact_uploader): the pipeline page's Export step
+    "measured":     ("export",  "Measuring every element"),
+    "view":         ("export",  "Making the 3D view"),
+    "packing":      ("export",  "Packing your downloads"),
     # the shell and surface route's own steps, which its run notes itself (engines/shell_progress): a step with its
     # own numbers carries its own line ("First mesh done: 9,412 elements, 96% quads"); these are the words without
     "midsurface":    ("measure", "Making the mid-surface"),
@@ -71,7 +80,7 @@ STAGES: dict[str, tuple[str, str]] = {
     "shell_quality": ("check",   "Improving the elements"),
     "shell_local":   ("machine", "Meshing on this machine"),
     "shell_thick":   ("fill",    "Finishing the thick regions as solid elements"),
-    # AILOOP-11: the AI tidy of the finished shell (engines/shell_ai_loop): "Looking at 12 areas", "Area 4 of 12: ..."
+    # (runs from before 22 Dec tidied the finished sheet: their steps are still read)
     "shell_tidy":    ("check",   "Tidying the mesh"),
 }
 #: A stage key this table does not know still narrates - as plain meshing, never as its raw label.
@@ -158,12 +167,9 @@ def stage_words(key: str) -> tuple[str, str]:
     return STAGES.get(str(key or "").strip().lower(), UNKNOWN_STAGE)
 
 
-def machine_words(machine: dict | None) -> str:
-    """The machine sentence: "Meshing on a faster machine (16 cores)", from the run's machine decision
-    (contracts/mesh_machine.phrase; RUN-10: a big FEA mesh is sent to a faster machine, so its cores are what the user
-    can weigh). Its name and route are internal."""
-    from meshpipeline.contracts.mesh_machine import phrase
-    return f"Meshing on {phrase(machine)}"
+#: a build starts, on every route. Which machine it runs on is not said: it is picked once the build has started, and
+#: the user has nothing to do with it (both CFD runs said "the standard machine" on the fastest one, dev-areen 22 Dec)
+MESHER_STARTS = "Starting the mesher"
 
 
 def again_words(words: str) -> str:
@@ -326,22 +332,36 @@ def _num(v) -> float | None:
         return None
 
 
+def _share(v: float) -> str:
+    """A share of the wall in words: never 100% of a wall that is not whole, never 0% of one that is not bare."""
+    if 0.0 < v < 0.1:
+        return "under 0.1%"
+    return f"{min(round(v, 1), 99.9) if v < 100.0 else 100.0:g}%"
+
+
 def layer_cover_words(q: Mapping[str, Any] | None) -> str | None:
-    """THE RUN'S WALL-LAYER FIGURE, NAMED AS WHAT IT IS (RESULT-9). layer_coverage_pct is not one quantity: from
-    snappyHexMesh's log ("overall", engines/snappy_hexmesh.parse_layer_coverage) it is the layer cells built out of
-    the layer cells asked - not a share of the walls; its per-wall fallback ("per_patch_min") is the layer thickness
-    reached on the wall with least; the other routes' figure is a share of the walls. The run box, the result
-    panel's row and the chat's facts all say it in these words. None when the run measured none."""
+    """THE RUN'S WALL LAYERS, SAID BY THE WALL'S AREA (RESULT-9): how much of the wall has every layer asked, how much fewer
+    and how much none - the three add up to the wall, so no two figures can say two things of it. The run box, the result
+    panel's row, the step panel and the chat's facts all say it in these words, whichever mesher built the mesh. A record
+    from before the shares were kept says the one figure it has. None when the run measured none."""
     q = q if isinstance(q, Mapping) else {}
     cover = _num(q.get("layer_coverage_pct"))
     if cover is None:
         return None
-    src = q.get("layer_coverage_source")
-    if src == "overall":
-        return f"{cover:.0f}% of the wall-layer cells asked were built"
-    if src == "per_patch_min":
-        return f"{cover:.0f}% of the layer thickness asked was reached on the wall with least"
-    return f"Wall layers on {cover:.0f}% of the walls"
+    if q.get("layer_coverage_basis") == "first_cell":
+        # (a wall-function wall is judged on its first cell, a layer or not: cfd_requirements.wall_function_cover)
+        return f"The first cell is as asked on {_share(cover)} of the walls"
+    full, some = _num(q.get("layer_area_full_pct")), _num(q.get("layer_area_any_pct"))
+    if full is None or some is None:
+        return f"{_share(cover)} of the wall layers asked were built"
+    n = 0 if q.get("layer_group_walls") else int(_num(q.get("layers_requested")) or 0)
+    where = "the faces given layers" if q.get("layer_group_walls") else "the walls"
+    every = f"All {n} wall layers" if n > 1 else "The wall layer" if n else "Every wall layer"
+    if some <= 0.0:
+        return f"No wall layers on {where}"
+    said = [f"{every} on {_share(full)} of {where}"]
+    said += [f"{what} on {_share(v)}" for what, v in (("fewer", round(some - full, 2)), ("none", round(100.0 - some, 2))) if v > 0.0]
+    return ", ".join(said)
 
 
 def wall_count(tw: float) -> str:
@@ -497,15 +517,8 @@ def quality_facts(q: dict | None, *, worst_limit: float | None = None) -> list[d
     no = _num(q.get("max_non_ortho"))
     if no is not None:
         row("Worst element", f"Worst cell angle {no:.0f}° (limit {NON_ORTHO_LIMIT:.0f}°)")
-    layers = _num(q.get("layer_built") if not isinstance(q.get("layer_built"), bool) else None) \
-        or _num(q.get("layers")) or _num(q.get("layer_count"))
-    cover = _num(q.get("layer_coverage_pct"))
-    said = layer_cover_words(q)                 # the figure named as what it is (a share of the walls only when it is)
-    if layers and cover is not None and q.get("layer_coverage_source") in ("overall", "per_patch_min"):
-        row("Wall layers", f"{int(layers)} wall layers asked: {said}")
-    elif layers and cover is not None:
-        row("Wall layers", f"{int(layers)} wall layers on {cover:.0f}% of the walls")
-    elif said:
+    layers = _num(q.get("layers")) or _num(q.get("layer_count"))
+    if said := layer_cover_words(q):
         row("Wall layers", said)
     elif layers:
         row("Wall layers", f"{int(layers)} wall layers")
@@ -607,6 +620,6 @@ def _points(keys) -> str:
 
 __all__ = ["KINDS", "MAX_CHARS", "QUALITY_TITLE",
            "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
-           "machine_words", "plain", "quality_line", "review_line",
+           "MESHER_STARTS", "plain", "quality_line", "review_line",
            "grid_plan_lines", "layer_cover_words", "soften",
            "stage_words", "still_words"]

@@ -13,12 +13,10 @@ the reviewer may slice (foamToVTK's internal.vtu, a second copy of every cell): 
 hex block, 16 MB of a 42 MB archive, and the review treats it as optional ("a valid job may ship
 no volume export, and its surface review must still open").
 
-So, before the workspace is archived:
-  * scratch directories the engines leave (a rescue's candidate meshes) are removed;
-  * when the archive would come out over the ceiling, the optional volume exports are left out,
-    largest first, until it fits - and the run says so (RETURN_SCOPE_FILE, `return_scope`). Only
-    files that ride IN the archive are left out: one big enough to be sent home on its own
-    (engines/bucket_files.packable, RUN-7) costs the archive nothing and always stays.
+So, when the archive would come out over the ceiling, the optional volume exports are left out,
+largest first, until it fits - and the run says so (RETURN_SCOPE_FILE, `return_scope`). Only
+files that ride IN the archive are left out: one big enough to be sent home on its own
+(engines/bucket_files.packable, RUN-7) costs the archive nothing and always stays.
 Nothing a gate, the solver deliverable or the surface deliverable reads is ever left out: the
 polyMesh, the boundary .vtp files, the quality, passage and layer records all stay.
 """
@@ -33,13 +31,8 @@ logger = logging.getLogger(__name__)
 
 #: The record of what was left out, beside the mesh.
 RETURN_SCOPE_FILE = "return_scope.json"
-#: Directories no caller reads: an engine's own scratch (engines/cfmesh/rescue.py), the solver
-#: exports' scratch case (engines/cfd_exports.py).
-SCRATCH_DIRS = ("_rescue", "_exports")
-#: Files the delivery can do without, in the order they are given up (largest first within each):
-#: the volume exports, then a flow mesh's solver files (engines/cfd_exports.py - the mesh and its
-#: OpenFOAM case in the bundle stay, and the result screen then offers them no more).
-OPTIONAL_GLOBS = ("VTK/**/internal.vtu", "export_ensight.zip", "export_fluent.zip", "export_openfoam_case.zip")
+#: Files the delivery can do without, largest first: the volume exports.
+OPTIONAL_GLOBS = ("VTK/**/internal.vtu",)
 #: The archive is kept this far under the ceiling.
 HEADROOM = 0.9
 #: How the archive's size is measured: every file compressed whole. Level 6 is a little LARGER than
@@ -87,16 +80,9 @@ def archive_ceiling() -> int:
 def scope_return(workspace, *, ceiling: int | None = None) -> dict | None:
     """Trim the workspace a mesh run returns (see the module text). Returns the record of what
     was left out, or None when nothing was."""
-    import shutil
     ws = Path(workspace)
     if not ws.is_dir():
         return None
-    removed: list[str] = []
-    for name in SCRATCH_DIRS:
-        d = ws / name
-        if d.is_dir():
-            shutil.rmtree(d, ignore_errors=True)
-            removed.append(name + "/")
     cap = int(ceiling if ceiling is not None else archive_ceiling())
     left_out: list[dict] = []
     # a workspace whose raw bytes fit can never compress past the ceiling: nothing to measure.
@@ -120,18 +106,14 @@ def scope_return(workspace, *, ceiling: int | None = None) -> dict | None:
                              "bytes": p.stat().st_size, "archive_bytes_est": share})
             p.unlink(missing_ok=True)
             estimate -= share
-    if not removed and not left_out:
+    if not left_out:
         return None
     record = {"ceiling_bytes": cap, "archive_bytes_est": int(estimate),
-              "scratch_removed": removed, "left_out": left_out,
-              "fits": estimate <= cap}
+              "left_out": left_out, "fits": estimate <= cap}
     if left_out:
-        what = "the volume export the reviewer slices was"
-        if any(not x["file"].endswith("internal.vtu") for x in left_out):
-            what = "the volume export and some solver files were"
         record["note"] = (
             "The mesh was too large to send back whole within the transfer limit "
-            f"({cap / 2**20:.0f} MiB), so {what} left out "
+            f"({cap / 2**20:.0f} MiB), so the volume export the reviewer slices was left out "
             f"({sum(x['bytes'] for x in left_out) / 1e6:.0f} MB); the mesh, its boundary and "
             "every measurement are all there.")
         logger.warning("return scope: %s", record["note"])
@@ -146,6 +128,6 @@ def scope_return(workspace, *, ceiling: int | None = None) -> dict | None:
     return record
 
 
-__all__ = ["HEADROOM", "MEASURE_LEVEL", "OPTIONAL_GLOBS", "RETURN_SCOPE_FILE", "SCRATCH_DIRS",
+__all__ = ["HEADROOM", "MEASURE_LEVEL", "OPTIONAL_GLOBS", "RETURN_SCOPE_FILE",
            "archive_ceiling", "compressed_size", "estimate_archive_bytes", "raw_bytes",
            "scope_return"]

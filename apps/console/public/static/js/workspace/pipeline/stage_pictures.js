@@ -20,6 +20,7 @@ import { themeRgb } from "../../viewer/toolbar.js";
 import { decodePatches, faceValues, measuresOf } from "../compare/payload.js";
 import { flipFor, shapeRamp } from "../compare/shape_ramp.js";
 import { loadMesh, whyNot } from "../../api/client.js";
+import { source } from "../../api/mesh_wire.js";
 
 /** The views a node may be pictured by, the first one it has wins (a fix round has its surface, section and quality
  *  colours: the quality colours say most about a round). */
@@ -75,8 +76,8 @@ export function viewOf(node, live) {
   vs.sort((a, b) => VIEW_ORDER.indexOf(a.kind) - VIEW_ORDER.indexOf(b.kind));
   if (vs[0]) return vs[0];
   // a kind this module does not know is drawn by stage_views_light.js; it may show a mesh, so it is offered on the
-  // same terms as one: a finished step of a finished build
-  return (node.status === "done" && all.find((v) => !VIEW_ORDER.includes(v.kind))) || null;
+  // same terms as one: a finished step of a finished build. The place a build stopped at is on the step it stopped in
+  return all.find((v) => v.kind === "stopped_at" || (node.status === "done" && !VIEW_ORDER.includes(v.kind))) || null;
 }
 /** OPUS'S VIEW OF A STEP (render/stage_looks): {dir, up, zoom?, at?, cut?} on its node, or null (the build's own camera). */
 export function lookOf(node) {
@@ -114,7 +115,12 @@ function load(url, as, opts) {
   const key = `${as}:${url}`;
   if (CACHE.has(key)) { const p = CACHE.get(key); CACHE.delete(key); CACHE.set(key, p); return p; }
   const get = opts.fetch || loadMesh;
-  const p = Promise.resolve(get(url, as)).then(async (d) => (as === "bin" ? readSection(await gunzipped(d)) : d));
+  const p = Promise.resolve(get(url, as)).then(async (d) => {
+    if (as !== "bin") return d;
+    const vol = await readSection(source(await gunzipped(d)));
+    await vol.more;
+    return vol;
+  });
   p.catch(() => CACHE.delete(key));
   CACHE.set(key, p);
   while (CACHE.size > KEEP) CACHE.delete(CACHE.keys().next().value);
@@ -509,7 +515,7 @@ function outlineOf(b) {
 /* THE ONE DOOR FOR VIEW KINDS THIS MODULE DOES NOT KNOW (the light views the backend stores per step: a hex or flow
    volume's cut boundary, the layers' outer skin, the far-field outline, a round's own surface/volume/quality): they are
    drawn by js/workspace/pipeline/stage_views_light.js,
-     export function lightView(kind, payload, ctx) -> null | {layers, domain?, upAxis?} | {image} (or a Promise of one)
+     export function lightView(kind, payload, ctx) -> null | {layers, domain?, upAxis?, look?} | {image} (or a Promise of one)
    `payload` is the view's url loaded (JSON; ArrayBuffer for a url ending .bin); ctx = {url, node, graph, colours,
    load(url, "json"|"bin"), skinLayers(skin, colours), surfaceLayers(surf, colours, {quality}), mm(units)}. Layers are in
    millimetres, in this module's layer form (type "surface" | "lines" | "points", pts, polys/lines, part?, colour...).
@@ -532,7 +538,7 @@ async function lightStage(graph, node, v, opts, C) {
   if (got.image) return { view: v.kind, image: got.image };
   if (!Array.isArray(got.layers) || !got.layers.length) return null;
   return { view: v.kind, layers: got.layers, ...(got.domain ? { domain: got.domain } : {}),
-    ...(got.upAxis ? { upAxis: got.upAxis } : {}) };
+    ...(got.upAxis ? { upAxis: got.upAxis } : {}), ...(got.look ? { look: got.look } : {}) };
 }
 
 // ------------------------------------------------------------------------------------------------------ the pictures
@@ -624,7 +630,7 @@ async function drawAll(jobs, opts) {
   for (const j of jobs) {
     if (!j.stage || j.draw === false) continue;
     // (each step from the side Opus chose for it, else through the build's one camera)
-    const look = lookOf(j.node), seenFrom = look ? { ...spec, dir: look.dir, up: look.up, zoom: look.zoom, at: look.at } : spec;
+    const look = lookOf(j.stage) || lookOf(j.node), seenFrom = look ? { ...spec, dir: look.dir, up: look.up, zoom: look.zoom, at: look.at } : spec;
     const el = pictureEl(j.node.id, j.stage.view, w, h);
     if (j.stage.image) { el.appendChild(imgEl("sp-part", j.stage.image)); j.el = el; j.bounds = null; continue; }
     if (j.stage.vol) { const sl = sectionLayers(j.stage.vol, j.stage.volScale, seenFrom, C2, look && look.cut); j.stage.layers = sl.layers; j.cut = sl.cut; }
@@ -690,18 +696,23 @@ function boxWords(b) {
   const f = (v) => (m ? String(Number((v / 1000).toFixed(v >= 10000 ? 0 : 1))) : String(Math.round(v)));
   return `${d.map(f).join(" \u00d7 ")} ${m ? "m" : "mm"}`;
 }
-function note(cls, text, pos) {
-  const n = document.createElement("div");
+function make(tag, cls, css, text = "") {
+  const n = document.createElement(tag);
   n.className = cls;
   n.textContent = text;
-  n.style.cssText = `position:absolute;${pos};font-size:11px;color:var(--text-faint);pointer-events:none;white-space:nowrap`;
+  n.style.cssText = css;
   return n;
 }
+const NOTE = "flex:none;font-size:11px;line-height:1.4;color:var(--text-faint);overflow-wrap:anywhere";
+const GAP = 10, SLOT = 64;       // px between the stack's rooms, and the least width a small picture is still read at
 
 /**
  * THE STAGE STACK for the chosen step, drawn into `host` (the panel that pops out when a step is clicked): every
- * stage of the build small and dim in a row behind, the chosen one brighter among them, and the chosen stage forward
- * and large (the volume mesh cut open for Volume), all through the build's one camera direction.
+ * stage of the build small in a row, the chosen one brightest among them, and under it the chosen stage forward and
+ * large (the volume mesh cut open for Volume), all through the build's one camera direction. The row, what is said of
+ * the large picture, the picture and the far field beside it each have a room of their own (a flex column): no picture
+ * lies on another or on a word at any size of the host, which it may change at any time. More stages than fit scroll in
+ * their row. `host.dataset.shows` says what there is to give room to: "picture", "row" (nothing up to this step) or "none".
  * Returns {dispose(), ready} - `ready` resolves once it is drawn ({entries, big} or null when the step has no picture).
  * opts: as stagePictures (width/height are taken from the host).
  */
@@ -711,68 +722,62 @@ export function stageStack(graph, nodeId, host, opts = {}) {
   const wrap = document.createElement("div");
   wrap.className = "sp-stack";
   wrap.dataset.node = nodeId;
-  wrap.style.cssText = "position:relative;width:100%;height:100%;overflow:visible";
+  wrap.style.cssText = `display:flex;flex-direction:column;gap:${GAP}px;width:100%;height:100%`;
+  const all = graph.nodes || [], at = all.findIndex((n) => n.id === nodeId), chosen = all[at] || {};
+  const pictured = (n) => !!viewOf(n, isLive(graph)), shown = all.filter(pictured).length;
+  host.dataset.shows = all.slice(0, at + 1).some(pictured) ? "picture" : shown ? "row" : "none";
+  const row = make("div", "sp-back", `position:relative;box-sizing:border-box;flex:none;height:clamp(56px,24%,116px);padding-bottom:4px;
+    display:flex;gap:6px;justify-content:safe center;overflow:auto hidden`);
+  const front = make("div", "sp-front", `flex:1 1 0;min-height:0;display:flex;gap:${GAP + 6}px`);
+  wrap.append(row, front);
   host.appendChild(wrap);
   const ready = (async () => {
     await new Promise((r) => requestAnimationFrame(r));
-    const W0 = host.clientWidth || 560, H0 = host.clientHeight || 400;
+    const W0 = wrap.clientWidth || 560, rowH = (row.clientHeight || 100) - 4;
     // the row has a slot per stage that has a picture; nodes without one are not counted (the row stays centred)
-    const shown = (graph.nodes || []).filter((n) => viewOf(n, isLive(graph))).length || 1;
-    const rowH = Math.round(H0 * 0.3), bigH = Math.round(H0 * 0.72);
-    const slotW = Math.min(Math.floor(W0 * 0.96 / shown), Math.round(rowH * 2.05));
-    const back = await stagePictures(graph, { ...opts, width: slotW, height: rowH });
+    const most = Math.round(rowH * 1.7), each = Math.floor((W0 - 6 * (shown - 1)) / Math.max(1, shown));
+    const back = await stagePictures(graph, { ...opts, width: Math.max(SLOT, Math.min(each, most)), height: rowH });
     if (gone) return null;
-    const row = document.createElement("div");
-    row.className = "sp-back";
-    row.style.cssText = "position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;gap:0;pointer-events:none";
     back.forEach((e, id) => {
-      e.el.style.opacity = id === nodeId ? ".95" : ".5";
-      e.el.style.filter = id === nodeId ? "" : "brightness(.62)";
+      e.el.style.cssText = `position:relative;flex:1 1 0;min-width:${SLOT}px;max-width:${most}px;height:100%;pointer-events:none;
+        opacity:${id === nodeId ? 1 : 0.68}`;
       row.appendChild(e.el);
     });
-    wrap.appendChild(row);
+    const mine = back.get(nodeId);
+    if (mine) row.scrollLeft = mine.el.offsetLeft - (row.clientWidth - mine.el.offsetWidth) / 2;
+    else if (!back.size) row.remove();
     // THE STAGE FORWARD: the chosen step's own picture; a step with none of its own (a flow build's far field, its
     // hex volume and layers keep no picture) shows the part as the nearest step before it left it, and says so
-    const ids = (graph.nodes || []).map((n) => n.id);
-    const at = ids.indexOf(nodeId);
+    const ids = all.map((n) => n.id);
     const shownId = back.has(nodeId) ? nodeId : ids.slice(0, Math.max(0, at)).reverse().find((id) => back.has(id)) || null;
-    const chosen = (graph.nodes || [])[at] || {};
     // a flow build's far field, drawn whole beside the part for the steps it is about
-    const ffNode = (graph.nodes || []).find((n) => n.kind === "far_field");
+    const ffNode = all.find((n) => n.kind === "far_field");
     const boxMm = ffNode && ffNode.detail && Array.isArray(ffNode.detail.box_mm) && ffNode.detail.box_mm.length === 6
       ? ffNode.detail.box_mm : null;
     const domainBox = boxMm ? [boxMm[0], boxMm[3], boxMm[1], boxMm[4], boxMm[2], boxMm[5]] : null;
     const wantsBox = FLOW_KINDS.has(chosen.kind);
-    const iw = Math.round(Math.min(W0 * 0.24, 220)), ih = Math.round(iw * 0.62);
-    // the inset keeps a column of its own at the right, so it never lies over the part
-    const column = Math.max(120, W0 - iw - 16);
-    const drawBig = (width) => stagePictures(graph, { ...opts, only: [shownId], width, height: bigH, domainBox, frameShown: true,
-      ...(wantsBox ? { domainInset: { width: iw, height: ih } } : {}) });
-    const big = shownId ? await drawBig(wantsBox && domainBox ? column : W0) : new Map();
+    const iw = Math.round(Math.min(Math.max(W0 * 0.24, 96), 220)), ih = Math.round(iw * 0.62);
+    // what is said of the large picture stands on its own line over it, so the picture is drawn for the room left
+    const failed = back.failed.get(nodeId) || "";
+    if (failed) front.before(make("div", "sp-failed", NOTE, failed));
+    if (shownId && shownId !== nodeId) {
+      front.before(make("div", "sp-from", NOTE, `The part as after ${(all.find((n) => n.id === shownId) || {}).label || shownId}`));
+    }
+    // the far field keeps a column of its own at the right, so it never lies over the part
+    const width = front.clientWidth - (wantsBox && domainBox ? iw + GAP + 6 : 0), height = front.clientHeight;
+    const big = shownId ? await stagePictures(graph, { ...opts, only: [shownId], width: Math.max(120, width), height: Math.max(80, height),
+      domainBox, frameShown: true, ...(wantsBox ? { domainInset: { width: iw, height: ih } } : {}) }) : new Map();
     if (gone) return null;
-    const e = big.get(shownId), failed = back.failed.get(nodeId) || "";
-    if (failed) wrap.appendChild(note("sp-failed", failed, `left:0;top:${H0 - bigH - 18}px`));
+    const e = big.get(shownId);
     if (e) {
       e.el.classList.add("sp-big");
-      e.el.style.position = "absolute";
-      e.el.style.left = "0"; e.el.style.top = `${H0 - bigH}px`;
-      e.el.style.filter = "drop-shadow(0 22px 26px rgba(0,0,0,.75))";
-      wrap.appendChild(e.el);
-      if (shownId !== nodeId) {
-        const from = (graph.nodes || []).find((n) => n.id === shownId) || {};
-        wrap.appendChild(note("sp-from", `The part as after ${from.label || shownId}`,
-          `left:0;top:${H0 - bigH}px`));
-      }
+      e.el.style.cssText = "position:relative;flex:1 1 0;width:auto;min-width:0";
+      front.appendChild(e.el);
       if (e.inset && e.domain) {
-        const box = document.createElement("figure");
-        box.className = "sp-domain";
-        box.style.cssText = `position:absolute;right:0;bottom:0;margin:0;width:${iw}px;pointer-events:none`;
-        box.appendChild(imgEl("sp-domain-img", e.inset, `position:static;display:block;width:${iw}px;height:${ih}px`));
-        const cap = document.createElement("figcaption");
-        cap.textContent = `Far field \u00b7 ${boxWords(e.domain)}`;
-        cap.style.cssText = "font-size:11px;line-height:1.4;color:var(--text-faint);text-align:right;white-space:nowrap";
-        box.appendChild(cap);
-        wrap.appendChild(box);
+        const far = make("figure", "sp-domain", `flex:none;align-self:flex-end;margin:0;width:${iw}px;max-width:40%;pointer-events:none`);
+        far.append(imgEl("sp-domain-img", e.inset, "position:static;display:block;height:auto"),
+          make("figcaption", "", NOTE, `Far field \u00b7 ${boxWords(e.domain)}`));
+        front.appendChild(far);
       }
     }
     return { entries: back, big: e ? { ...e, shown: shownId } : null };

@@ -96,6 +96,9 @@ class ProviderAttemptInfo:
     attempts: int = 0
     provider: str = ""
     model: str = ""
+    category: str = ""
+    """Why a call failed (contracts/model_routing.FailureCategory's value), "" on one that answered: the marker folds several
+    into one word, and a caller that may wait has to tell a service that is away from a request it will never take."""
 
 
 @dataclass(frozen=True)
@@ -405,7 +408,7 @@ async def call_summarizer_model(messages: Conversation, job_id: str = "") -> Mod
 async def call_shell_fixer(
     messages: Conversation, tools: list[ToolDefinition], job_id: str = "", user_id: str = "",
 ) -> ModelRoundResult:
-    """AILOOP-11: one round of the shell AI fix loop on its own route (ROUTE_MATRIX "shell_fixer"). Optional for a
+    """AILOOP-11: one round asked from a sheet's run at a stop, on its own route (ROUTE_MATRIX "shell_fixer"). Optional for a
     router, as call_repair_v4_propose is: one written before it raises ToolsUnsupported (the loop then stops and
     the mesh is delivered as it stands)."""
     call = getattr(_r(), "call_shell_fixer", None)

@@ -9,7 +9,7 @@ BRIEFING = Briefing(
                    "named solid per patch - the wall and every declared opening."),
     workflow=("Netgen is planned by its passage plan (engines/netgen/plan.py) with the AI mesh engineer's "
               "commands as its inputs: the cell size at every wall point from the measured passage, prism "
-              "layers on the wall, then the native ladder. This builder authors nothing here."),
+              "layers on the wall, built once. This builder authors nothing here."),
     contract_title="Patch contract (user-confirmed) - the mesh will expose these",
     contract_guidance=("Every staged solid becomes the patch of the same name; the walls are typed "
                        "wall. You do not name patches yourself."),

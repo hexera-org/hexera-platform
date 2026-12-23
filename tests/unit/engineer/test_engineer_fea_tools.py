@@ -109,7 +109,7 @@ def test_a_reworked_area_changes_and_the_rest_is_kept(tmp_path):
     assert sum(got["faces"][f] == base["faces"][f] for f in holes) >= 2      # the holes away from it, unchanged
     # a command changed since the base: the build fails with the reason, nothing meshed again behind Opus's back
     res = GmshFea(str(part), 1.0, threads=1).build(tmp_path, "b3", [{**SIZE, "size_mm": 5.0}, rework])
-    assert not res.ok and "commands changed since b1" in res.error and "Nothing was built" in res.error
+    assert not res.ok and "b1 was meshed with other commands (size C1 changed since)" in res.error and "Nothing was built" in res.error
 
 
 def test_the_new_commands_are_checked():
@@ -183,4 +183,4 @@ def test_small_features_that_change_nothing_are_not_done_and_say_why(tmp_path):
     note = rows["C2"]["note"]
     assert not rows["C2"]["done"] and note.startswith("not applied")
     assert "the narrowest face, F" in note and "0.5% of the element size" in note
-    assert "set_mesh_faces_as_one" in note and "width_mm" in note
+    assert "mm wide" in note and "set_" not in note      # (what was found, never what to do about it)

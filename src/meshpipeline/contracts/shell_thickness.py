@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -132,18 +132,9 @@ def read(texts: Iterable[Any]) -> ThicknessReading:
     return ThicknessReading(unread=unread)
 
 
-def texts_of(state: Mapping | None) -> list[str]:
-    """The user's words a run carries, oldest first: the intake's summary, then their notes word for word
-    (contracts/user_notes) - so a note beats the summary."""
-    s = state or {}
-    out = [str(s.get("request_txt") or "")]
-    out += [str(n.get("text") or "") for n in s.get("user_notes") or [] if isinstance(n, Mapping)]
-    return [t for t in out if t.strip()]
-
-
 def words(mm: float) -> str:
     """A thickness as it is said: "1.2 mm", "0.05 mm", "12 mm"."""
     return f"{float(mm):.4g} mm"
 
 
-__all__ = ["MAX_MM", "MIN_MM", "ThicknessReading", "read", "read_text", "texts_of", "words"]
+__all__ = ["MAX_MM", "MIN_MM", "ThicknessReading", "read", "read_text", "words"]

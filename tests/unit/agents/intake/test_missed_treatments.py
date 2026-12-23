@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
 import pytest
 
@@ -67,13 +66,3 @@ def test_a_body_the_model_set_is_never_overridden():
                            "question": ""})
     spec = R.read_sync([{"text": words}], FACTS, ask_fn=ask)
     assert MS.treatments(spec)["Part_1"] == "shell"
-
-
-def test_a_shell_stage_assembly_is_not_said_to_be_solids():
-    from meshpipeline.application import geometry_confirmation as GC
-
-    body = SimpleNamespace(part="", bodies=6, parts_summary="6 parts", fea_connection="bonded", fea_mesh_as="shell")
-    assert "meshed together as solids" not in GC.fea_confirmation_message(body)
-    assert "one shell model" in GC.fea_confirmation_message(body)
-    body.fea_mesh_as = ""
-    assert "meshed together as solids" in GC.fea_confirmation_message(body)

@@ -40,6 +40,8 @@ def _fea(**over) -> dict:
 OPUS_RUNS = {
     "fea_solid": _fea(),
     "cfd_round_a_body": _run(),
+    "fea_2d": _fea(dimensionality="2D"),
+    "cfd_2d": _run(dimensionality="2D", engine="cfmesh"),
     "cfd_through_a_part": _run(purpose="internal_cfd", flow_topology="internal"),
     "cad_file": _fea(geometry={"ref": {"original_filename": "part.step", "suffix_hint": ".step"}}),
     "triangle_file": _run(geometry={"ref": {"original_filename": "car.stl", "suffix_hint": ".stl"}}),
@@ -52,10 +54,8 @@ OPUS_RUNS = {
 
 #: kept routes, as their payloads reach the graph
 KEPT_RUNS = {
-    "fea_shell": _fea(fea_mesh_as="shell"),
-    "fea_shell_and_solid": _fea(fea_mesh_as="mixed"),
+    "thermal": _run(purpose="conjugate_heat_transfer", flow_topology="multi-region", engine="snapgrid"),
     "recorded_kept": _fea(**{OR.RUN_OWNER: OR.OWNER_KEPT}),
-    "cfd_2d": _run(dimensionality="2D", engine="cfmesh"),
 }
 
 
@@ -103,11 +103,10 @@ def test_a_kept_route_passes_its_wires_without_raising(kind, monkeypatch):
 
 def test_a_kept_part_session_passes_the_session_wires(monkeypatch):
     from tests.unit.agents.intake import kept_part as KP
-    shell = KP.session(messages=KP.opus_off([{"role": "user", "content": "a shell model of this bracket"}]),
-                       purpose="structural")
-    KP.assert_kept(shell)
-    assert OR.never_on_opus("the intake's word rules", shell) is False
-    turn = KP.turn_state([{"role": "user", "content": "a 2D flow over this section"}])
+    board = KP.session(messages=[{"role": "user", "content": "how hot does this board get"}])
+    KP.assert_kept(board)
+    assert OR.never_on_opus("the intake's word rules", board) is False
+    turn = KP.turn_state([{"role": "user", "content": "how hot does this board get"}])
     from meshpipeline.agents.intake import agent
     agent._tripwire_turn("the older intake", turn)
     assert OR.FIRED == []
@@ -157,7 +156,7 @@ OPUS_ROUTE_TESTS = {
     "cad_and_triangle_files": [
         "tests/unit/engineer/test_engineer_cfd.py::test_a_triangle_file_is_the_engineers_body_in_metres",
         "tests/unit/engines/test_fea_from_triangles.py"],
-    "family": ["tests/unit/workspace/test_family_count_probe.py",
+    "family": ["tests/unit/workspace/test_family_levels.py",
                "tests/unit/workspace/test_live_card_rule.py::test_give_me_a_coarse_medium_and_fine_mesh_on_a_fresh_part"],
     "study": ["tests/unit/workspace/test_study_lead_proceed_route.py",
               "tests/unit/workspace/test_older_routes_cfd_worker_routes.py"],
@@ -185,7 +184,7 @@ def test_the_plan_step_reply_writer_trips_on_an_opus_part():
 
     from meshpipeline.agents.intake import plan_reply as PR
     from meshpipeline.application import engineer_chat as EC
-    opus = KP.session(messages=[{"role": "user", "content": "which mesher will you use?"}])
+    opus = KP.opus_session(messages=[{"role": "user", "content": "which mesher will you use?"}])
     assert EC.owns(opus)                     # an upload and nothing set: Opus's part
     with pytest.raises(OR.OpusTripwire, match=r"plan_reply\.say"):
         asyncio.run(PR.say(opus, words="which mesher will you use?", did=[], plain="-", owner_id="alice",

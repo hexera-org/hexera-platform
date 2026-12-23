@@ -1,21 +1,24 @@
-# Responsibility: Serve a parked repair run's unsure defects grouped and sampled, record an engineer's decisions, and resume the run.
-# Owns: the review payload the console consumes, the directive list a resumed run is dispatched with.
-# Boundaries: transport. Defect minting is application/repair_review_minting; persistence is the
-#             repository; turning free text into a directive is the interpreter. The re-run is
-#             the SAME job, so it is not admitted or charged again - its ending charges once.
+# Responsibility: Serve a parked repair run's unsure defects grouped and sampled, record an engineer's decisions, and put
+#   the answers on the part's one card, whose Proceed lets the run go on.
+# Owns: the review payload the console consumes, and the decision record.
+# Boundaries: transport. It starts nothing (only the card's Proceed does: application/card_press.py); what the card says
+#             of the answers and the resume are application/repair_review_run.py. Defect minting is
+#             application/repair_review_minting; persistence is the repository; turning free text into a directive is
+#             the interpreter.
 from __future__ import annotations
 
 import logging
 import time
 import uuid
-from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from meshpipeline.api.security import org_dep, owner_dep
+from meshpipeline.application import repair_review_run as REVIEW
 from meshpipeline.application.job_service import JobService
+from meshpipeline.application.repair_review_run import repo, status_of
 from meshpipeline.persistence.models import JobStatus
 from meshpipeline.persistence.session import get_db
 from meshpipeline.settings import cad_repair as rcfg
@@ -25,39 +28,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 svc = JobService()
 
-
-class _Lazy:
-    """A repository built on first use: routes import no persistence repository at module scope."""
-
-    def __init__(self, loader):
-        self._loader, self._obj = loader, None
-
-    def __getattr__(self, name):
-        if self._obj is None:
-            self._obj = self._loader()
-        return getattr(self._obj, name)
-
-
-def _review_repo():
-    from meshpipeline.persistence.repositories.repair_review_repository import (
-        RepairReviewRepository,
-    )
-    return RepairReviewRepository()
-
-
-def _job_repo():
-    from meshpipeline.persistence.repositories.job_repository import JobRepository
-    return JobRepository()
-
-
-repo = _Lazy(_review_repo)
-def _lease_repo():
-    from meshpipeline.persistence.lease import LeaseRepository
-    return LeaseRepository()
-
-
-job_repo = _Lazy(_job_repo)
-lease_repo = _Lazy(_lease_repo)
 
 _BLOCKING = frozenset({"error", "fatal"})
 
@@ -74,14 +44,9 @@ def _park_closed() -> type[Exception]:
     return ParkClosedError
 
 
-def _status_of(job) -> str:
-    status = getattr(job, "status", None)
-    return str(getattr(status, "value", status) or "")
-
-
 def _require_enabled() -> None:
     if not rcfg.CAD_REPAIR_REVIEW_ENABLED:
-        raise HTTPException(409, "Per-defect repair review is not enabled")
+        raise HTTPException(409, REVIEW.DISABLED)
 
 
 async def _owned_job(db, job_id: uuid.UUID, owner_id: str, organization_id: str):
@@ -137,7 +102,7 @@ async def get_review(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         park = await repo.latest_park(db, job_id)
         # A DELIVERED RUN SERVES ITS OFFERED ITEMS (minted without a park), even when an earlier
         # cycle of it parked: park -> re-run -> delivered must not keep showing the closed park.
-        delivered = _status_of(job) == JobStatus.succeeded.value
+        delivered = status_of(job) == JobStatus.succeeded.value
         offered = park is None or delivered
         items = await repo.items_for(db, job_id, None if offered else park.id)
     if not items:
@@ -145,14 +110,14 @@ async def get_review(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         # and a 409 here put an error on every clean result page (3 Dec walk). offerReview and
         # openParked show nothing for a status that is neither offered nor open.
         return {"job_id": str(job_id), "status": "none", "geometry_session_id": "",
-                "groups": [], "decided": 0, "open": 0, "truncated": 0, "total": 0}
+                "groups": [], "decided": 0, "open": 0, "truncated": 0, "total": 0, "on_card": False}
     # The served status is the job's AND the park's together: an open park under a job that has
     # moved on (resumed, cancelled) is no longer something a person can act on.
     session_id = (park.geometry_session_id if park is not None
                   else str((getattr(job, "dispatch_payload", None) or {}).get("session_id") or ""))
     if offered:
         status = "offered"
-    elif park.status == "open" and _status_of(job) == JobStatus.pending_review.value:
+    elif park.status == "open" and status_of(job) == JobStatus.pending_review.value:
         status = "open"
     else:
         status = "closed"
@@ -164,7 +129,8 @@ async def get_review(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     return {"job_id": str(job_id), "status": status,
             "geometry_session_id": session_id,
             "groups": _groups(items), "decided": decided, "open": len(items) - decided,
-            "truncated": truncated, "total": len(items) + truncated}
+            "truncated": truncated, "total": len(items) + truncated,
+            "on_card": status == "open" and await REVIEW.on_card(session_id, job_id)}
 
 
 def _log_decision(job_id: uuid.UUID, *, item_id, group_key, action: str, proposal,
@@ -176,17 +142,16 @@ def _log_decision(job_id: uuid.UUID, *, item_id, group_key, action: str, proposa
         "latency_ms": int((time.perf_counter() - started) * 1000)})
 
 
-async def _open_park_or_409(db, job, job_id: uuid.UUID, *, lock: bool = False):
-    park = (await repo.open_park(db, job_id, lock=lock)
-            if _status_of(job) == JobStatus.pending_review.value else None)
-    if park is None:
-        raise HTTPException(409, "This run is not waiting for a review")
-    return park
+async def _open_park_or_409(db, job, job_id: uuid.UUID):
+    try:
+        return await REVIEW.open_park(db, job, job_id)
+    except REVIEW.Refused as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 
 async def _lock_park_or_409(db, job_id: uuid.UUID, park) -> None:
-    """Take the park's row lock before writing an answer - the lock `run_review` holds from reading
-    the answers to closing the park. Without it an answer saved after that read was dispatched
+    """Take the park's row lock before writing an answer - the lock the card's press (repair_review_run.resume_reviewed)
+    holds from reading the answers to closing the park. Without it an answer saved after that read was dispatched
     without, or overwritten as `unreviewed`. A park the run closed meanwhile is a 409."""
     locked = await repo.open_park(db, job_id, lock=True)
     if locked is None or locked.id != park.id:
@@ -386,218 +351,17 @@ def _group_scope(item, items: list, playback: str) -> tuple[list, str] | None:
     return covered, playback
 
 
-def _replay_directives(kept: list) -> list[dict]:
-    out = []
-    for op in kept or []:
-        if not isinstance(op, dict):
-            continue
-        name = op.get("name") or op.get("op")
-        targets = [t for t in (op.get("targets") or []) if t]
-        if not name or not targets:
-            continue
-        # AN ENGINEER-APPROVED OPERATION REPLAYS AS THE ENGINEER'S, with its item: re-labelled
-        # "replay" it would meet the rim guard as corrupt state (an approved fill came back
-        # fill_refused next cycle) and its outcome would never reach the item it answers.
-        engineer = op.get("source") == "engineer" and bool(op.get("item_id"))
-        out.append({"op": name, "targets": targets, "defect_code": op.get("defect_code", ""),
-                    "defect_fingerprint": targets[0],
-                    "source": "engineer" if engineer else "replay",
-                    "item_id": str(op["item_id"]) if engineer else ""})
-    return out
-
-
-def _engineer_directives(item, items: list) -> list[dict]:
-    """The directives an item's answer sends: one, except a GROUP FILL, which is one per hole.
-
-    Every fill (`operations.FILL_OPS`: the planar and the non-planar one) patches exactly one
-    hole, while the session's progress rule needs every target's defect gone - so one fill aimed
-    at "all these holes" patched the first, left the rest, and rolled back whole (the non-planar
-    fill declines a second loop outright). Each hole gets its own fill, owned by the member it
-    answers (so the outcome writes back onto that member), and marked `group` so it still meets
-    the rim guard: the engineer looked at one defect, not at each of these.
-    """
-    fill_ops = frozenset({"fill_planar_hole", "fill_nonplanar_hole"})
-
-    directive = _engineer_directive(item)
-    if directive is None:
-        return []
-    targets = [t for t in directive.get("targets") or () if t]
-    # EVERY DIRECTIVE BORN FROM A GROUP-SCOPE DECISION IS `group`, even one that ended up naming
-    # a single target (a group redirect whose members were all answered or paired): it is still
-    # one decision over many, not a person's look at that hole, so it must meet the rim guard.
-    grouped = item.state == "redirected" and (item.decision or {}).get("scope") == "group"
-    if (item.state != "redirected" or directive.get("op") not in fill_ops
-            or len(targets) < 2):
-        return [{**directive, "group": True} if grouped else directive]
-    owners = {m.fingerprint: m for m in items
-              if m.fingerprint and (m.decision or {}).get("covered_by") == str(item.id)}
-    if item.fingerprint:
-        owners[item.fingerprint] = item
-    out = []
-    for fp in targets:
-        owner = owners.get(fp, item)
-        out.append({**directive, "targets": [fp], "defect_fingerprint": fp,
-                    "defect_code": owner.defect_code or directive.get("defect_code", ""),
-                    "item_id": str(owner.id), "group": True})
-    return out
-
-
-def _engineer_directive(item) -> dict | None:
-    if item.state == "redirected":
-        directive = (item.decision or {}).get("directive")
-        return {**directive, "source": "engineer"} if isinstance(directive, dict) else None
-    proposal = item.proposal if isinstance(item.proposal, dict) and item.proposal.get("op") \
-        else (item.decision or {}).get("proposal")
-    if item.state != "accepted" or not isinstance(proposal, dict) or not proposal.get("op"):
-        return None
-    own = item.proposal if isinstance(item.proposal, dict) else {}
-    targets = list(own.get("targets") or ([item.fingerprint] if item.fingerprint else []))
-    out = {"op": proposal["op"], "targets": targets, "defect_code": item.defect_code,
-           "defect_fingerprint": item.fingerprint, "source": "engineer",
-           "item_id": str(item.id)}
-    # AN APPROVED CHANGE NAMES THE HELD REPAIR it approves (application/repair_held.py): the run
-    # resumes with that repair, never a second one
-    if isinstance(own.get("candidate"), dict):
-        out["candidate"] = dict(own["candidate"])
-    return out
-
-
-def _held_ref(items: list) -> dict | None:
-    """The held repair a change review's items name (application/repair_held.py), or None."""
-    from meshpipeline.application.repair_held import reference
-    from meshpipeline.pipeline.repair_result import REVIEW_ORIGIN
-    for item in items:
-        proposal = item.proposal if isinstance(item.proposal, dict) else {}
-        if getattr(item, "origin", "") == REVIEW_ORIGIN and reference(proposal.get("candidate")):
-            return reference(proposal.get("candidate"))
-    return None
-
-
-async def _approved_repair_or_410(items: list) -> dict | None:
-    """When the person APPROVED every waiting change, the held repair they approved must still be
-    there: the resumed run delivers it and never repairs again, so a missing one is said plainly
-    (410, the park stays open and the original can still be kept) rather than discovered by the
-    run. Returns the held reference, or None when this is not an approval of a change review."""
-    import asyncio
-
-    from meshpipeline.application import repair_held
-    from meshpipeline.pipeline.repair_result import REVIEW_ORIGIN
-
-    changes = [i for i in items if getattr(i, "origin", "") == REVIEW_ORIGIN]
-    if not changes or any(i.state != "accepted" for i in changes):
-        return None
-    ref = _held_ref(changes)
-    try:
-        there = ref is not None and await asyncio.to_thread(repair_held.present, ref)
-    except Exception as exc:  # noqa: BLE001 - not knowing is not "gone"
-        logger.warning("review run: the held repair could not be checked (%s)", type(exc).__name__)
-        raise HTTPException(503, "The repair run could not be resumed just now. Your decisions "
-                                 "are kept; try again in a moment.") from exc
-    if not there:
-        raise HTTPException(410, repair_held.LOST_TEXT)
-    return ref
-
-
-@router.post("/{job_id}/review/run", status_code=202)
-async def run_review(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
-                     organization_id: str = Depends(org_dep)):
+@router.post("/{job_id}/review/card")
+async def put_on_card(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                      organization_id: str = Depends(org_dep)):
+    """THE REVIEW IS DONE: its answers go on the part's one live card, with what the run builds. Starts nothing: the
+    card's Proceed does (POST /chat/card/{session_id}/approve)."""
     _require_enabled()
-    from meshpipeline.persistence.job_state import TransitionResult
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
     async with get_db() as db:
         job = await _owned_job(db, job_id, owner_id, organization_id)
-        if _status_of(job) == JobStatus.succeeded.value:
-            raise HTTPException(409, "This run was delivered; its review is an offer. To "
-                                     "apply it, run it again from the chat.")
-        # THE PARK'S ROW LOCK, held to the commit that closes it: a decision route answering
-        # meanwhile waits for it, then finds the park closed (409) - never read stale, never
-        # overwritten as `unreviewed` below.
-        park = await _open_park_or_409(db, job, job_id, lock=True)
-        items = await repo.items_for(db, job_id, park.id)
-        # an approval checks the repair it approves is still held BEFORE anything changes
-        held = await _approved_repair_or_410(items) or _held_ref(items)
-        decided = sorted((i for i in items if i.state in ("accepted", "redirected")),
-                         key=lambda i: (i.decided_at is None, i.decided_at))
-        directives = _replay_directives(park.kept_operations)
-        directives += [d for item in decided for d in _engineer_directives(item, items)]
-        # A WAITING REPAIR CHANGE NOT ACCEPTED - left, or never answered - travels as a leave
-        # (pipeline/repair_result.py), so the re-run applies the repair only when the person
-        # accepted every change, and does not ask them again about one they declined
-        from meshpipeline.pipeline.repair_result import LEAVE_OP, REVIEW_ORIGIN
-        directives += [{"op": LEAVE_OP, "targets": [str(i.fingerprint)], "item_id": str(i.id),
-                        "source": "engineer", **({"candidate": held} if held else {})}
-                       for i in items if getattr(i, "origin", "") == REVIEW_ORIGIN
-                       and i.state != "accepted"]
-
-        # The status CAS first: of two racing runs only one wins, and only it closes the park.
-        if await job_repo.transition(db, job_id, JobStatus.pending) != TransitionResult.applied:
-            raise HTTPException(409, "This run is no longer waiting for a review")
-        # THE RE-RUN REUSES THIS ROW: the parked execution's lease, execution id, deadline and
-        # billed span are reset beside the CAS, so the re-run claims cleanly, gets its own budget
-        # and is charged for execution time only (job_repository.review_rerun_reset).
-        # `released_at` is the release mark the reset leaves (lease_expires_at): the stalled-job
-        # reaper relaunches a pending job still carrying it, and a confirmed dispatch clears it.
-        released_at = datetime.now(UTC)
-        await job_repo.reset_for_review_rerun(db, job_id,
-                                              started_at=getattr(job, "started_at", None),
-                                              ended_at=getattr(job, "ended_at", None),
-                                              now=released_at)
-        unanswered = [i.id for i in items if i.state == "open"]
         try:
-            for item_id in unanswered:
-                await repo.record_decision(db, item_id, "unreviewed", {"action": "unreviewed"})
-        except _park_closed() as exc:
-            raise HTTPException(409, "This run is no longer waiting for a review") from exc
-        await repo.close_park(db, park.id, "run")
-        payload = {**dict(job.dispatch_payload or {}), "repair_directives": directives,
-                   "review_continuation": True}
-        # THE RE-RUN'S PAYLOAD IS WRITTEN IN THIS TRANSACTION, so a reaper relaunch after a crash
-        # before the dispatch carries the directives, not the original payload.
-        await job_repo.set_dispatch_payload(db, job_id, payload)
-        await db.commit()
-
-    # NOT admitted again: this is the parked run's own purchase, and the park deliberately did
-    # not charge it - the re-run's ending does, once.
-    #
-    # THE STATUS FLIP COMMITS BEFORE THE DISPATCH, on purpose: dispatching first would let the
-    # worker race a still-pending_review row into an illegal pending_review -> running. So a failed
-    # dispatch is COMPENSATED below instead. A CRASH between the commit above and the dispatch
-    # leaves a pending, unowned job carrying the release mark and the re-run's payload - the
-    # stalled-job reaper's "released but never confirmed queued" rule relaunches it.
-    from meshpipeline.application import pipeline_run
-    from meshpipeline.contracts import start_gate
-    try:
-        # (the review's own button: the approved run goes on with the engineer's decisions)
-        with start_gate.pressed(start_gate.REPAIR_REVIEW):
-            async with get_db() as db:
-                await pipeline_run.dispatch(db, str(job_id), payload)
-    except Exception as exc:
-        logger.error("review re-run of job %s could not be dispatched", job_id, exc_info=True)
-        await _compensate(job_id, park.id, unanswered)
-        raise HTTPException(503, "The repair run could not be resumed just now. Your decisions "
-                                 "are kept; try again in a moment.") from exc
-    # THE LAUNCHER TOOK IT: clear the release mark so the reaper does not launch it a second
-    # time. Best effort - a mark left behind costs at most one refused duplicate claim.
-    try:
-        async with get_db() as db:
-            await lease_repo.confirm_requeued(db, job_id, released_at)
-            await db.commit()
-    except Exception:  # noqa: BLE001 - the run is launched; this is bookkeeping
-        logger.warning("review re-run of job %s: release mark not cleared", job_id, exc_info=True)
-    return {"job_id": str(job_id), "status": "pending", "directives": len(directives)}
-
-
-async def _compensate(job_id: uuid.UUID, park_id: uuid.UUID, unanswered: list) -> None:
-    """Put a job whose dispatch failed back where the engineer left it: parked and decidable."""
-    from meshpipeline.persistence.job_state import TransitionResult
-    try:
-        async with get_db() as db:
-            # PINNED to `pending`: only the job this route itself flipped and nothing claimed. A
-            # job a worker already took (running) is never pulled back into review.
-            back = await job_repo.transition(db, job_id, JobStatus.pending_review,
-                                             allow={JobStatus.pending})
-            if back == TransitionResult.applied:
-                await repo.reopen_park(db, park_id)
-                await repo.restore_open(db, unanswered)
-            await db.commit()
-    except Exception:  # noqa: BLE001 - the 503 below is still the honest answer
-        logger.error("review compensation for job %s failed", job_id, exc_info=True)
+            await REVIEW.put_on_card(db, job, session_repo=SessionRepository(), db_factory=get_db)
+        except REVIEW.Refused as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+    return {"job_id": str(job_id), "status": "on_card"}

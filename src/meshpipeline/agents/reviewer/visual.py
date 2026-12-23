@@ -443,7 +443,6 @@ async def node_reviewer(state: PipelineState) -> dict:
                 provider_call=llm_router.call_reviewer_with_tools,
                 max_rounds=rcfg.REVIEWER_MAX_ROUNDS, # budget, -capped at pipeline in-loop
                 total_timeout_s=rcfg.REVIEWER_TOTAL_TIMEOUT_SECONDS,
-                pipeline_deadline_epoch=state.get("pipeline_deadline_epoch"),
                 job_id=job_id, user_id=inputs.user_id, publish=_publish, obligations=obligations,
                 attempt=inputs.retry_count, rerun=inputs.rerun,
                 user_dispute=inputs.user_dispute, dispute_phase=inputs.dispute_phase,

@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import json
 import pathlib
-import tarfile
 import tempfile
 
 
@@ -134,17 +133,16 @@ def upload_result(output_uri: str, workspace: str, result: dict) -> None:
                                                 "workspace goes home whole", exc_info=True)
     import time
 
-    from meshpipeline.contracts.mesh_execution import EXCHANGE_GZIP_LEVEL
+    from meshpipeline.engines.bucket_files import bundle_chunks, workspace_entries
     with tempfile.TemporaryDirectory(prefix="mesh_out_", dir=str(ws.parent)) as tmp:
         archive = pathlib.Path(tmp) / "output.tar.gz"
         _t0 = time.monotonic()
-        with tarfile.open(name=str(archive), mode="w:gz",
-                          compresslevel=EXCHANGE_GZIP_LEVEL) as tf:
+        with archive.open("wb") as fh:
             # Same rule as the input side: children only, so no "." member is written. The local
             # worker extracts this through the identical safe_extract, so a "." root here fails
             # the run just as surely - one step later, after the mesh has already been paid for.
-            for child in sorted(ws.iterdir()):
-                tf.add(str(child), arcname=child.name)
+            for chunk in bundle_chunks(workspace_entries(ws), as_new=False):
+                fh.write(chunk)
         _t1 = time.monotonic()
         gcs.bucket(out_bucket).blob(out_key, chunk_size=RESULT_UPLOAD_CHUNK_BYTES) \
             .upload_from_filename(str(archive), content_type="application/gzip",

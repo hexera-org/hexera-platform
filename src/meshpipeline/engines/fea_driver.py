@@ -13,13 +13,10 @@ One attempt:
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import math
 import os
-import shutil
-import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -28,19 +25,12 @@ from meshpipeline.cad import surface_model as _surface_model
 from meshpipeline.engines import fea_ai as FA
 from meshpipeline.engines import fea_part_sizes as PS
 from meshpipeline.engines import fea_plan as P
-from meshpipeline.engines import fea_times as TIMES
-from meshpipeline.engines import shell_machine as SMACH
-from meshpipeline.engines import shell_progress as PROG
 
 if TYPE_CHECKING:
-    from meshpipeline.agents.builder.driver_run import BuilderDriverRun
-    from meshpipeline.contracts.event_stream import ExecutionEventPublisher
+    pass
 
 logger = logging.getLogger(__name__)
 
-#: Failure markers this driver ends an attempt with.
-NO_SOURCE = "fea_source_missing"
-BUILD_FAILED = "fea_build_failed"
 #: The plan measures every wall of a part up to this many surface triangles (the geometry check
 #: stops at cad/fea_measure.MAX_RAY_TRIANGLES for speed; the plan cannot hold an unmeasured wall).
 MAX_RAY_TRIANGLES = 5_000_000
@@ -51,17 +41,6 @@ STOP_ELEMENTS = 1.5 * P.ELEMENT_LIMIT
 # #
 # measure and plan (in the worker, pure but for the reading of the staged solid)
 # #
-
-def _staging_note(ws: Path) -> dict | None:
-    """TIME-22: what the staging said of itself when its clock ran out (engines/gmsh/gmsh_runner.STAGE_NOTE_FILE)."""
-    from meshpipeline.engines.gmsh.gmsh_runner import STAGE_NOTE_FILE
-
-    try:
-        note = json.loads((ws / STAGE_NOTE_FILE).read_text())
-    except (OSError, ValueError):
-        return None
-    return note if isinstance(note, dict) and note.get("words") else None
-
 
 def staged_solid(ws: Path) -> Path | None:
     """PLAN-fea-15: the staged solid the FEA path reads - gmsh's own B-rep file when the staging
@@ -111,84 +90,6 @@ def _metre_box_here(step: Path) -> tuple[list[float], float]:
             gmsh.finalize()
     diag = math.dist(box[:3], box[3:])
     return box, diag
-
-
-#: MESH-8 FOR A SINGLE PART: the skins its staged solid was opened without, and each face's CAD origin (the
-#: workspace file the mesher reads to name every face for the CAD face it came from)
-SKINS_FILE = "skins.json"
-#: the staged solid as the CAD drew it, kept beside the opened one
-CAD_SOLID = "geometry_cad.brep"
-
-
-def open_single_skins(ws: Path) -> dict | None:
-    """MESH-8 FOR A SINGLE PART: a part whose staged solid has skins of no thickness (cad/zero_skins - a pocket
-    or hole cut exactly to a wall, its floor left lying on that wall) is staged again with each skin left out and
-    its outline opened through the face it lay on, as an assembly's parts are (cad/fea_assembly.stage). Writes the
-    opened solid as geometry.brep (the drawn one kept as CAD_SOLID) and SKINS_FILE: {"origin": the CAD face of
-    each face of the opened solid, "faces": the CAD's face count, "skins": [{"part", "faces", "on", "pairs"}]}.
-    None when there is nothing to open (no skin, several bodies, a file not read); {"note"} when the opened copy was
-    not sound - the part is then meshed as drawn, said. Never raises."""
-
-    from OCP.BRepTools import BRepTools
-
-    from meshpipeline.cad import fea_assembly as A
-    from meshpipeline.cad import zero_skins as Z
-    from meshpipeline.cad.scout import read_cad
-
-    try:
-        if (ws / SKINS_FILE).exists() and (ws / CAD_SOLID).exists():
-            # ALREADY OPENED (this workspace driven again): the staged solid is the opened one; its record stands
-            return json.loads((ws / SKINS_FILE).read_text())
-        staged = staged_solid(ws)
-        if staged is None:
-            return None
-        parts = A.solids(read_cad(staged))
-        if len(parts) != 1:
-            return None
-        opened = Z.open_skins(parts[0])
-        if opened.note:
-            return {"note": opened.note}
-        if not opened.skins:
-            return None
-        n = len(Z._faces(parts[0]))
-        if staged.suffix == ".brep":
-            shutil.copyfile(staged, ws / CAD_SOLID)
-        else:
-            BRepTools.Write_s(parts[0], str(ws / CAD_SOLID))
-        BRepTools.Write_s(opened.solid, str(ws / "geometry.brep"))
-        pairs = [A.skin_pair(f"Face_{k.skin}", f"Face_{k.on}") for k in opened.skins]
-        info = {"origin": [int(o) for o in opened.origin], "faces": n,
-                "skins": [{"part": "The part", "faces": [p["face"] for p in pairs],
-                           "on": sorted({p["on"] for p in pairs}, key=lambda f: int(f.rsplit("_", 1)[-1])),
-                           "pairs": pairs}]}
-        (ws / SKINS_FILE).write_text(json.dumps(info, indent=1))
-        return info
-    except Exception as exc:  # noqa: BLE001 - meshed as drawn, as before MESH-8 reached single parts
-        logger.warning("fea driver: a single part's skins were not opened (%s: %s)", type(exc).__name__, exc)
-        return {"note": f"its skins could not be opened ({type(exc).__name__})"}
-
-
-def named_as_cad(record: dict, surface, info: dict) -> dict:
-    """The measurement of an opened single part (open_single_skins) said in the CAD's own face names: each face
-    Face_k of the opened solid renamed to the CAD face it came from, every skin face kept as a face of the part
-    (kind "skin", the face it lies on) so the CAD's face count stands, and the skins recorded. Returns the record."""
-    from meshpipeline.cad import fea_assembly as A
-
-    origin = [int(o) for o in info.get("origin") or []]
-    names = [f"Face_{o}" for o in origin]
-    out = A.rename_record(record, names)
-    out["face_names"] = record.get("face_names") or "Face_k"
-    if len(surface.names) == len(names):
-        surface.names = list(names)
-    faces = dict(out.get("faces") or {})
-    for sk in info.get("skins") or []:
-        for pr in sk.get("pairs") or []:
-            faces[str(pr["face"])] = {"kind": "skin", "skin_on": pr.get("on"), "words": pr.get("words")}
-    out["faces"] = faces
-    out["skins"] = list(info.get("skins") or [])
-    out.setdefault("notes", [])
-    out["notes"] = [*out["notes"], *A.skin_notes(out["skins"])]
-    return out
 
 
 def _faces_in(shape) -> int:
@@ -248,7 +149,67 @@ def _plain_solids(shape, tol: float, diag: float) -> tuple[Any, int, int]:
         if mk.IsDone() and _encloses(mk.Solid(), diag):
             b.Add(comp, mk.Solid())
             made += 1
+    if made:
+        comp, made = _cavities_hollow(comp, made)
     return comp, made, _faces_in(comp) if made else 0
+
+
+def _cavities_hollow(comp, made: int) -> tuple[Any, int]:
+    """MESH-1h: a closed shell of the file inside another body is that body's cavity (cad/midsurface._with_voids, as the
+    mid-surface reading has it), never a second solid filling it: a box round a sealed sphere was meshed as a full box
+    with the sphere on top of it. Every solid's skin is turned out: the sewing leaves it either way, and a body read
+    inside out has a negative volume. The solids as made when it cannot be told."""
+    from OCP.BRep import BRep_Builder
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS, TopoDS_Compound
+
+    from meshpipeline.cad.midsurface import _with_voids, outward_solids
+    try:
+        solids, at = [], TopExp_Explorer(comp, TopAbs_SOLID)
+        while at.More():
+            solids.append(TopoDS.Solid_s(at.Current()))
+            at.Next()
+        hollow = _with_voids(outward_solids(solids)) if len(solids) > 1 else outward_solids(solids)
+        out, b = TopoDS_Compound(), BRep_Builder()
+        b.MakeCompound(out)
+        for s in hollow:
+            b.Add(out, s)
+        return out, len(hollow)
+    except Exception:  # noqa: BLE001 - the solids as sewn
+        logger.warning("fea driver: the cavities of the sewn solids were not read", exc_info=True)
+        return comp, made
+
+
+def solids_of_faces(shape, tol: float) -> Any | None:
+    """THE ONE READING OF A FILE'S LOOSE FACES, for a reader with no staged file (engineer/gmsh_facts.close_faces): the
+    plain sewing's solids, else the volumes the faces bound where bodies share a face (an edge of three faces or
+    more). None when they do not hold the file (SOLIDS_HOLD_SHARE): it is a surface."""
+    from meshpipeline.cad.validity_brep import _bbox, _sew
+
+    lo, hi = _bbox(shape)
+    if lo is None:
+        return None
+    diag = float(math.dist(tuple(lo), tuple(hi)))
+    comp, made, held = _plain_solids(shape, tol * diag, diag)
+    if (not made or _held_share(shape, comp) < SOLIDS_HOLD_SHARE) and _crowded(_sew(shape, tol * diag) or shape):
+        other = _solidified(shape, diag)
+        if other is not None and other[2] >= held:
+            comp, made = _cavities_hollow(other[0], other[1])
+    if not made or _held_share(shape, comp) < SOLIDS_HOLD_SHARE:
+        return None
+    return in_file_order(shape, comp, diag)
+
+
+def _crowded(sewn) -> bool:
+    """Whether three faces or more meet at an edge: bodies that share a face, which no sewing makes solids of."""
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
+
+    m = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(sewn, TopAbs_EDGE, TopAbs_FACE, m)
+    return any(m.FindFromIndex(i).Extent() > 2 for i in range(1, m.Extent() + 1))
 
 
 def _scaled(shape, factor: float):
@@ -362,15 +323,6 @@ def _solidified(shape, diag: float, seen: dict | None = None) -> tuple[Any, int,
 #: the plain stitch had already closed every face into 2 solids in 1.5 s. 3 times the slowest second reading measured
 #: that made a solid (104 s, a public impeller)
 SOLIDIFY_LIMIT_S = 300.0
-SOLIDIFY_RULE = "TIME-10"
-
-
-def solidify_unfinished_words(limit_s: float = SOLIDIFY_LIMIT_S) -> str:
-    """TIME-10's one line for the user."""
-    return (f"Joining your file's faces the slower, finer way did not finish in {limit_s / 60:g} minutes, so they "
-            "were joined by plain stitching alone. The mesh goes ahead.")
-
-
 #: MESH-1b: the share of the file's face area the solids read from its shells must hold to stand for the file (the
 #: rest is an allowance for faces a solid reading re-makes - an IGES cylinder's two halves made one)
 SOLIDS_HOLD_SHARE = _surface_model.CLOSED_HOLD_SHARE        # SURF-19: the surface route reads the same share
@@ -643,27 +595,6 @@ def _suspects_into(record: dict, shape) -> None:
         record.setdefault("suspects", [])
 
 
-def check_staged_suspects(ws: Path, record: dict) -> dict:
-    """measure_staged's suspected-defect checks, for a record measured with `suspects` off (its own step in the
-    run): the staged solid read again, checked, and the whole record kept for the next measurement. A record that
-    already has them is returned as it is."""
-    if "suspects" in record:
-        return record
-    from meshpipeline.cad import fea_measure_cache as MC
-    from meshpipeline.cad.scout import read_cad
-
-    pending = _PENDING.pop(str(ws), None)
-    try:
-        _suspects_into(record, read_cad(staged_solid(ws) or ws / "geometry.step"))
-        if pending is not None:
-            key, healed = pending
-            MC.save(key, {"record": record, "healed": healed})
-    except Exception as exc:  # noqa: BLE001 - no suspects measured is no suspects
-        logger.warning("fea driver: suspected defects not measured (%s)", type(exc).__name__)
-        record.setdefault("suspects", [])
-    return record
-
-
 def staged_mm_per_unit(step: Path) -> float:
     """The staged solid's millimetres per unit as OpenCASCADE reads it - measure_staged's own reading (the two
     readers' boxes, the ratio snapped to a power of ten) - for the shell run (SHSTAGE-6)."""
@@ -683,94 +614,20 @@ def staged_mm_per_unit(step: Path) -> float:
     return 10.0 ** round(math.log10(ratio))
 
 
-#: SHSTAGE-6: THE SHELL RUN's time limit, seconds (the extraction takes up to about ten minutes on the biggest
-#: corpus parts, the shell mesh up to about nine) - and never more than half of what the attempt has left, so
-#: the solid mesh beside it keeps its time. SHMESH-21e: its USUAL stop - a shell mesh priced longer moves it out
-#: to that mesh's own limit, up to the cap (shell_run_limits)
-SHELL_RUN_LIMIT_S = 2400
-SHELL_GATE = "fea_shell"
-
-
-def shell_run_limits(run) -> tuple[float, float]:
-    """SHSTAGE-6 / SHMESH-21e: (the shell run's usual stop, its hard cap), seconds. The usual stop is
-    SHELL_RUN_LIMIT_S, at most half of what the attempt has left (at least 120 s); the cap - how far a shell mesh
-    priced longer (SHMESH-21e) may move it - is the machine's wall (ceiling_for), at most half of what the attempt
-    has left: the solid mesh delivered when no shell is made keeps the other half. Never under the usual stop."""
-    limit, cap = float(SHELL_RUN_LIMIT_S), ceiling_for(run)
-    left = attempt_left_s(run)
-    if left is not None:
-        limit = max(120.0, min(limit, 0.5 * left))
-        cap = min(cap, 0.5 * left)
-    return limit, max(limit, cap)
-
-
 def shell_env() -> dict[str, str]:
     """SHMESH-31g/21e: the environment a shell or surface run's own process gets - this process's, forwarded whole
     (shell_adapter.run_following adds that run's two stops). SHMESH-new2: with its hash order pinned
     (engines/determinism.PYTHON_HASH_SEED) while determinism is on - left to Python, each run's process walked its sets
-    of names in another order, and the satellite look-alike's bottom plate came out 75% or 94% bricks run to run."""
+    of names in another order, and the satellite look-alike's bottom plate came out 75% or 94% bricks run to run.
+    RUN-21: a thread of the mesher with nothing to do sleeps (OMP_WAIT_POLICY, read once as the process starts) - left
+    to spin, the idle ones slow the working ones (HXT on 32 threads, 2.45 M elements: 34.8 s spinning, 21.6 s asleep)."""
     from meshpipeline.engines import determinism as D
 
     env = dict(os.environ)
     if D.MESH_DETERMINISTIC:
         env["PYTHONHASHSEED"] = str(D.PYTHON_HASH_SEED)
+    env["OMP_WAIT_POLICY"] = "PASSIVE"
     return env
-
-
-MIXED_GATE = "fea_mixed"
-
-
-def tell_mesh_as(ws: Path, state, *, job_id: str) -> str:
-    """A shell the user asked for that is meshed as a solid before any shell run (state fea_mesh_as_why: a triangle
-    file, application/shell_check.confirmed_choice) is said where the run's result words go - the result's "From
-    your notes" line and the mesh design's notes row (contracts/user_notes remarks) - and cited. "" when none."""
-    why = str((state or {}).get("fea_mesh_as_why") or "").strip()
-    if not why or mesh_as_of(state) != "solid":
-        return ""
-    from meshpipeline.contracts.user_notes import record_remark
-
-    record_remark(ws, why, by=SHELL_GATE)
-    _cite(job_id, [{"stage": SHELL_GATE, "decided": "meshed as a solid", "value": None, "rule": "SHSTAGE-5",
-                    "inputs": {"asked": "shell"}, "words": why}])
-    return why
-
-
-def keep_spec(ws: Path, state) -> bool:
-    """NOTE-spec1: the run's model spec (state model_spec) written into the workspace for the shell run and the deck
-    writer; nothing when it says nothing. Never raises."""
-    from meshpipeline.contracts import model_spec as SPEC
-    spec = (state or {}).get("model_spec")
-    try:
-        if mesh_as_of(state) != "solid":
-            # VER-any2: a body a change turned to hex or a shell keeps the size said, else the delivered mesh's
-            from meshpipeline.application import change_spec as CS
-            spec = CS.sized(ws, state, spec)
-        kept = SPEC.write(ws, spec)
-        told = solid_route_told(spec, mesh_as_of(state))
-        if kept and told:
-            from meshpipeline.contracts.user_notes import record_remark
-            record_remark(ws, "From your model: " + " ".join(told), by="model_spec", whole=True)
-        return kept
-    except Exception as exc:  # noqa: BLE001 - the run as before, said in the log
-        logger.warning("fea driver: the model spec was not kept in the workspace (%s)", type(exc).__name__)
-        return False
-
-
-def solid_route_told(spec, kind: str) -> list[str]:
-    """NOTE-spec2: what a solid run cannot do of the user's model, said as the next best it does (the shell route says
-    its own, engines/body_treatment): a body to leave out is meshed with the rest."""
-    from meshpipeline.contracts import model_spec as SPEC
-    if kind != "solid" or not spec:
-        return []
-    t = SPEC.treatments(spec)
-    names = {k: str((v or {}).get("name") or k) for k, v in (spec.get("bodies") or {}).items()}
-    out = []
-    # (a hex asked goes to the model route, engines/model_route: mesh_as_of)
-    gone = [names.get(k, k) for k, v in t.items() if v == "leave_out"]
-    if gone:
-        out.append(f"{', '.join(gone)} could not be left out of a solid mesh: {'it is' if len(gone) == 1 else 'they are'}"
-                   " meshed with the rest.")
-    return out
 
 
 def spec_sizes(part_sizes: dict | None, state, *, one_part: bool = False) -> dict | None:
@@ -835,112 +692,15 @@ def spec_faces_once(part_sizes: dict | None) -> dict | None:
     return {**part_sizes, "entries": kept, "features": features}
 
 
-def mesh_as_of(state) -> str:
-    """SHSTAGE-5: "shell" when the user's words asked for a shell (settled at Proceed), "mixed" from a confirmation
-    stored before shell + solid left the stage (MIXED-4), else "solid" (state fea_mesh_as).
-
-    R2 (clean-out, 20 Dec): a model with bolts, supports, loads or joints (NOTE-spec4) goes to the shell run's process
-    (engines/shell_run hands it to engines/model_route, the plate / bolt deck path) only when one of its bodies IS a
-    shell. An all-solid part with named supports, loads, joints or a hex body is Opus's like every solid
-    (engines/fea_engineer: it keeps each named place as a group, named_said, and builds hexahedra where asked) - the
-    same answer before the plan step as at the run."""
-    from meshpipeline.contracts import model_spec as MS
-    from meshpipeline.engines import model_route as MR
-    spec = (state or {}).get("model_spec")
-    if MR.wanted(spec) and MS.mesh_as(spec) == "shell" and not (state or {}).get(MR.TO_SOLID_KEY):
-        return "shell"
-    got = str((state or {}).get("fea_mesh_as") or "").strip().lower()
-    return got if got in ("shell", "mixed") else "solid"
-
-
-async def read_requirements(ws: Path, state, *, job_id: str, run=None, publish=None,
-                            told: tuple[str, ...] = (), say: bool = True) -> dict:
-    """NOTE-7..9: THE MESH REQUIREMENTS IN THE USER'S NOTES (engines/mesh_requirements), read once per run and
-    checked: sizes for the whole mesh, the element kind, quality limits. The reading is cited, told to the user
-    before any mesh is made (one short line each, and what was not applied), and kept in the workspace for the
-    shell and mixed runs (their own processes). With no words nothing is asked of the model, nothing is cited,
-    said or written: the run is exactly the run it always was. `told`: the fields this run says itself, with their
-    outcome (the element count the plan aims at, PLAN-fea-27), left out of the lines said here. `say` False: read and
-    kept, said later (say_requirements). Returns the reading's section."""
-    from meshpipeline.engines import mesh_requirements as MR
-    from meshpipeline.engines import meshing_standard as MS
-
-    # STD-1..3: the notes merged with the team's meshing standard (settings < notes, field by field); with no
-    # standard this is the notes' own reading, exactly as before
-    read = await MS.decide(state or {}, route="fea", job_id=job_id, run=run, wait_s=ai_wait_s(run))
-    sec = requirements_section(read, state)
-    MR.write(ws, sec)
-    # VER-mark18: the marks of this run's notes kept for the mesher (a mark asking better quality is worked there)
-    try:
-        from meshpipeline.engines import mark_rework as MRW
-        MRW.write_asks(ws, (state or {}).get("user_notes") or [], None, sec.get("requirements"))
-    except Exception:  # noqa: BLE001 - a mark not kept is answered as not done after the mesh, never the run's end
-        logger.warning("the marks were not kept for the mesher", exc_info=True)
-    if MR.strictness_unnamed(sec):
-        # NOTE-14: a note on how strict the limits are that names none the user set: one fixed plain line on the
-        # result, never a model's sentence (A6: "Treated the flexible note as guidance; all geometry remains present")
-        from meshpipeline.contracts.user_notes import record_remark
-        record_remark(ws, MR.NO_LIMIT_WORDS, by=MR.STRICTNESS_REMARK)
-    for k, w in enumerate(MR.unsized_words((sec or {}).get("requirements") if (sec or {}).get("status") == "used"
-                                           else None)):
-        # VER-mark19: a mark whose own ask is no size kept every size - said, once per mark
-        from meshpipeline.contracts.user_notes import record_remark
-        record_remark(ws, w, by=f"{MR.MARK_UNSIZED}:{k}")
-    if read.get("status") == "none" and read.get("standard_not_applied"):
-        # STD-5: a saved standard written for other meshes (flow; shell on a solid run, solid on a shell run),
-        # applied in nothing here: told, the run as with no standard
-        MS.told_not_applied(ws, str(read["standard_not_applied"]))
-        if say and publish is not None:
-            from meshpipeline.contracts import narration as _N
-            await _N.asay(publish, str(read["standard_not_applied"]), op_id="fea:notes:standard")
-    if sec.get("status") == "none":
-        return sec
-    entries = ([*MR.decisions(read, stage="fea_ai"), *MS.decisions(read, stage="fea_ai")]
-               if read.get("status") != "none" else [])
-    _cite(job_id, [*entries, *MS.stage_decisions(sec, stage_name="fea_ai")])
-    if say:
-        await say_requirements(sec, publish, told=told)
-    return sec
-
-
-def plan_step_ai(state) -> str | None:
-    """NOTE-26: the AI's answer made when the plan step costed the words as they stand (the reading the user saw,
-    state part_matches, its `ai_args`); with nothing typed, the one the stage card's count was planned with
-    (application/plan_cost.STAND_FILE, kept beside the stage's plans - state fea_plans_object - for the team standard
-    this run carries), so the card's count is the run's; or None. Checked again on the run's part (fea_ai.decide)."""
-    got = ((state or {}).get("part_matches") or {}).get("ai_args")
-    if isinstance(got, str) and got.strip():
-        return str(got)
-    from meshpipeline.contracts.user_notes import own_notes
-    plans = str((state or {}).get("fea_plans_object") or "")
-    if own_notes((state or {}).get("user_notes") or []) or "/" not in plans:
-        return None
-    try:
-        from meshpipeline.contracts.object_storage import get_object_store
-        from meshpipeline.engines import meshing_standard as MS
-        from meshpipeline.engines.fea_plan_options import STAND_FILE
-        kept = json.loads(get_object_store().get_bytes(object_key=plans.rsplit("/", 1)[0] + "/" + STAND_FILE))
-        if not isinstance(kept, dict) or kept.get("standard") != MS.snapshot_key(MS.standard_of(state)):
-            return None
-        args = kept.get("ai_args")
-        return str(args) if isinstance(args, str) and args.strip() else None
-    except Exception:  # noqa: BLE001 - none kept: the run asks its AI step itself
-        return None
-
-
 def requirements_section(read: dict, state) -> dict:
     """The notes' reading merged with the team's standard (meshing_standard.decide) as the run applies it - the one
     copy, read by the run (read_requirements) and by the plan step's cost (application/plan_cost, NOTE-26)."""
     from meshpipeline.engines import mesh_requirements as MR
-    from meshpipeline.engines import meshing_standard as MS
     from meshpipeline.engines import notes_acted as NA
 
-    # STD-4: a shell's elements picked on the stage (Quads | Triangles) are the last word on that one field; no
-    # pick (the control left where it started, or a solid run): the section as read, the same object
-    sec = MS.stage(read, (state or {}).get(MS.STAGE_KEY)) if mesh_as_of(state) != "solid" else read
     # NOTE-15: what the notes say that the product acted on outside the reading (the engine they name, the kind of
     # mesh, the unit) is never told or counted as not applied
-    sec = NA.apply(sec, MR.notes_text(state or {}), NA.facts_of(state))
+    sec = NA.apply(read, MR.notes_text(state or {}), NA.facts_of(state))
     # VER-any4: an ask of a change the model spec carries out (hex, a shell, left out...) is told by its own line, never
     # also "not applied" by the notes' reader
     from meshpipeline.application import change_spec as CS
@@ -948,102 +708,7 @@ def requirements_section(read: dict, state) -> dict:
     # NOTE-xx: the count the chat said is the one the result judges (and the one element_target plans with)
     sec = MR.with_typed_count(sec, state, cells=False) or sec
     # NOTE-new1: the kind of mesh built, so an ask it never takes is said "Not for this mesh", never as applied
-    return {**sec, MR.HERE_KEY: mesh_as_of(state)} if sec.get("status") not in (None, "none") else sec
-
-
-async def say_requirements(sec: dict, publish, *, told: tuple[str, ...] = ()) -> None:
-    """NOTE-7..9: the reading's lines, said once before any mesh is made (read_requirements says them itself unless
-    the run says them later, once it knows which fields it tells on its own)."""
-    from meshpipeline.contracts import narration as _N
-    from meshpipeline.engines import mesh_requirements as MR
-
-    if sec.get("status") == "none":
-        return
-    for i, line in enumerate(MR.live_words(sec, told_elsewhere=told)):
-        await _N.asay(publish, line, op_id=f"fea:notes:{i}", quoted=MR.live_quotes(line))
-
-
-def staged_words(name: str | None, *, healed: bool) -> str:
-    """PLAN-fea-15 in the user's words: a part healed before it was measured is said. The staged file's name is ours
-    (geometry.brep), never the user's file: it stays the record's value, not a line on the page."""
-    return "The part was healed before it was measured." if healed else ""
-
-
-async def shell_pass(ws: Path, state, *, job_id: str, run=None, target: dict | None = None) -> dict | None:
-    """SHSTAGE-6: when the user's words asked for a shell, the staged solid's shell mesh and its solver files
-    (engines/shell_run, in a process of its own) - delivered as THE result by drive() (SHSTAGE-7, no solid beside
-    it); a shell that cannot be made is said, and a solid mesh is delivered instead. None when Solid was settled.
-    MIXED-5: when Auto settled Mixed, the same in engines/mixed_run (thin walls shell, thick regions solid, joined).
-    `target`: the element count the user asked for (element_target) - the shell's sizes follow it as the solid's do
-    (SHMESH-23)."""
-    kind = mesh_as_of(state)
-    if kind == "solid":
-        return None
-    # NOTE-36 / NOTE-40: each body's treatment recorded to be judged on the delivered mesh; the other promises
-    # recorded "not checked on this route", never skipped
-    from meshpipeline.engines import promises as PK
-    PK.check_shell(ws, state, route=kind)
-    import subprocess
-    import sys
-
-    from meshpipeline.engines import mixed_run, shell_run
-
-    mod = mixed_run if kind == "mixed" else shell_run
-
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    step = staged_solid(ws)
-    limit, cap = shell_run_limits(run)
-    kept = await asyncio.to_thread(fetch_kept_shell, ws, state, step)
-    if kind == "shell":
-        # AILOOP-11: the job and its owner, for the AI fix loop's decision record (written only while it is on)
-        from meshpipeline.engines import shell_ai_fix
-        shell_ai_fix.hand_over(ws, job_id=job_id, owner=str((state or {}).get("user_id") or ""))
-    try:
-        argv = [sys.executable, "-m", mod.__name__, str(ws), str(step), "staged"]
-        if kind == "shell" and target and int(target.get("elements") or 0) > 0:
-            argv.append(json.dumps({k: target[k] for k in ("elements", "mode", "low", "high") if k in target}))
-        # (SHMESH-31g: the shell mesh is told when this run is stopped, so it starts no pass that cannot finish;
-        # SHMESH-21e: a shell mesh priced longer moves this run's stop out to its own limit, never past `cap`; made
-        # on the mesh machine when one is bound, engines/shell_machine)
-        proc, _allowed = await asyncio.to_thread(SMACH.run, argv, base_s=limit, cap_s=cap, folder=ws,
-                                                 env=shell_env())
-        rec = mod.read(ws)
-        if not rec:
-            rec = {"made": False, "why": f"the {kind} run stopped (exit {proc.returncode})"}
-    except subprocess.TimeoutExpired as exc:
-        rec = {"made": False, "why": sa.run_stopped_words(float(exc.timeout or limit), ws)}
-    except Exception as exc:  # noqa: BLE001 - the solid mesh is still delivered
-        rec = {"made": False, "why": f"it could not be started ({type(exc).__name__})"}
-    await asyncio.to_thread(keep_shell, ws, kept)
-    if not rec.get("words"):
-        rec["words"] = mod.words(rec)
-        (ws / mod.RECORD).write_text(json.dumps(rec, indent=1, sort_keys=True, default=float))
-    if rec.get("made") and PK.settle_shell(ws, (state or {}).get("model_spec"), rec):
-        # NOTE-40: each part's treatment judged on the delivered mesh, among the run's requirement rows
-        (ws / mod.RECORD).write_text(json.dumps(rec, indent=1, sort_keys=True, default=float))
-    from meshpipeline.engines import model_route as _handed
-    if not rec.get("made") and not rec.get(_handed.TO_SOLID_KEY):
-        # a shell asked for that could not be made is said where the run's result words go, never only in the record
-        # (NOTE-spec25: a hex model handed to the solid route is said once, as the result's first line -
-        # engines/shell_run.asked_not_made - and by its own row of the asks)
-        from meshpipeline.contracts.user_notes import record_remark
-
-        record_remark(ws, rec["words"], by=SHELL_GATE)
-    if kind == "mixed":
-        c = rec.get("counts") or {}
-        _cite(job_id, [{"stage": MIXED_GATE, "decided": "mixed mesh" if rec.get("made") else "no mixed mesh",
-                        "value": (int(c.get("shell_elements") or 0) + int(c.get("solid_elements") or 0)) or None,
-                        "rule": "MIXED-5",
-                        "inputs": {k: rec.get(k) for k in ("thin_share", "too_thick", "regions", "seconds", "why")},
-                        "words": rec["words"]}])
-        return rec
-    _cite(job_id, [{"stage": SHELL_GATE, "decided": "shell mesh" if rec.get("made") else "no shell mesh",
-                    "value": rec.get("elements"), "rule": "SHSTAGE-6",
-                    "inputs": {k: rec.get(k) for k in ("bodies", "open_edges", "solid_bodies", "walls_mm", "seconds",
-                                                         "why", "target")},
-                    "words": rec["words"]}])
-    return rec
+    return {**sec, MR.HERE_KEY: "solid"} if sec.get("status") not in (None, "none") else sec
 
 
 def _surface_again(shape, mm_per_unit: float, *, healed: bool):
@@ -1094,86 +759,6 @@ def gap_joins_of(state) -> bool:
     user switched it off on the stage."""
     said = (state or {}).get("fea_gap_joins")
     return True if said is None else bool(said)
-
-
-def pairs_of(state) -> dict:
-    """PLAN-fea-19/20: the user's choices for single pairs (state fea_pairs, by pair key), checked;
-    empty when the stage set none - every pair then follows the rule."""
-    from meshpipeline.cad import fea_pairs as FP
-
-    return FP.clean_overrides((state or {}).get("fea_pairs") or {})
-
-
-def kept_shell_prefix(state, step: Path) -> str:
-    """SHELL CACHE: where this owner's extraction of this part is kept (cad/shell_cache remote_prefix: the folder of
-    the part's faces, in millimetres - the stage's check keeps its own there too); "" without an owner or a cache."""
-    from meshpipeline.cad import shell_cache as SC
-    from meshpipeline.cad.scout import read_cad
-
-    owner = str((state or {}).get("user_id") or "")
-    if not owner or SC.cache_dir() is None:
-        return ""
-    return SC.remote_prefix(owner, SC.fingerprint(read_cad(Path(step)), staged_mm_per_unit(Path(step))))
-
-
-def fetch_kept_shell(ws: Path, state, step: Path) -> str:
-    """SHELL CACHE: the owner's kept extraction of this part (the stage's check's, or a run's before) copied into the
-    run's folder (cad/shell_cache SEED_FOLDER), where the shell run - here or on the mesh machine - reuses it when its
-    key is the run's own (the same faces, settings and code). Returns where it is kept ("" when nowhere); never
-    raises."""
-    from meshpipeline.cad import shell_cache as SC
-
-    try:
-        prefix = kept_shell_prefix(state, step)
-        if prefix:
-            from meshpipeline.contracts.object_storage import get_object_store
-
-            SC.fetch_remote(get_object_store(), prefix, Path(ws) / SC.SEED_FOLDER)
-        return prefix
-    except Exception as exc:  # noqa: BLE001 - not looked for: the run extracts it itself, as before
-        logger.info("shell: the kept extraction was not looked for (%s)", type(exc).__name__)
-        return ""
-
-
-def keep_shell(ws: Path, prefix: str) -> bool:
-    """SHELL CACHE: the run's own extraction kept where fetch_kept_shell looks (cad/shell_cache keep_remote: only one
-    finished, never decided by a clock, not a reuse). Never raises."""
-    if not prefix:
-        return False
-    from meshpipeline.cad import shell_cache as SC
-    from meshpipeline.engines import mixed_run, shell_run
-
-    try:
-        from meshpipeline.contracts.object_storage import get_object_store
-
-        store = get_object_store()
-    except Exception as exc:  # noqa: BLE001 - not kept: the next run extracts it again
-        logger.info("shell: the extraction was not kept (%s)", type(exc).__name__)
-        return False
-    return any(SC.keep_remote(store, prefix, Path(ws) / folder) for folder in (shell_run.FOLDER, mixed_run.FOLDER))
-
-
-def carried_choices(ws: Path, state: Mapping | None, ai: dict, record: Mapping) -> dict:
-    """AI-fea-10: on a change run (notes with `change_of`), the previous job's AI zone and feature choices kept over this
-    run's answer (fea_ai.carried), read from its delivered plan (mark_measure.previous_plan); `ai` as it was on any
-    other run or when the previous plan cannot be read. Never raises."""
-    from meshpipeline.engines import mark_measure as MM
-    job = MM.change_job_of(state)
-    if not job:
-        return ai
-    try:
-        prev = MM.previous_plan(ws, job)
-        if not prev:
-            logger.info("fea ai: the plan of %s (the mesh the change was asked on) was not read - this run's own "
-                        "choices", job)
-            return ai
-        zone_ids = {str(z.get("id")) for z in P.zones(record) if z.get("id")}
-        zone_ids |= {g for g in (FA.band_of(z) for z in P.zones(record) if z.get("id")) if g}   # AI-fea-11
-        feats = {str(k) for k in (((prev.get("ai") or {}).get("decision") or {}).get("features") or {})}
-        return FA.carried(ai, prev.get("ai"), zone_ids=zone_ids, feature_ids=feats)
-    except Exception:  # noqa: BLE001 - nothing carried: this run's own choices
-        logger.info("fea ai: the previous choices of %s were not carried", job, exc_info=True)
-        return ai
 
 
 def requirement_sizes(record: dict, asked: dict | None, part_sizes: dict | None,
@@ -1397,30 +982,6 @@ def own_diag(pts) -> float:
     axes = np.linalg.svd(q, full_matrices=False)[2]
     r = q @ axes.T
     return float(np.linalg.norm(r.max(axis=0) - r.min(axis=0)))
-
-
-def join_decision(join: dict, asm: dict | None = None) -> dict:
-    """PLAN-fea-35's why-record entry: the groups fused, each fuse's limit and time, and the pairs tied instead."""
-    from meshpipeline.cad import assembly_join as AJ
-
-    lost = [list(u) for u in join.get("unfused") or []]
-    groups = join.get("groups") or []
-    fused = sum(1 for g in groups if g.get("outcome") == AJ.FUSED)
-    said = AJ.words(join)
-    words = said[0] if said else (
-        f"The parts were joined where they touch: {len(groups)} group(s) of touching parts, each fused on its own"
-        f" ({fused} within its time limit), {join.get('parts', 0) - sum(len(g.get('parts') or []) for g in groups)}"
-        " part(s) touching no other left as they are.")
-    return {"stage": "fea_plan", "decided": "parts joined", "rule": AJ.RULE, "value": len(lost),
-            "inputs": {"groups": groups, "pairs": join.get("pairs") or [], "regroups": join.get("regroups") or [],
-                       "unfused": lost, "touch": join.get("touch") or {}, "limits": join.get("limits") or {},
-                       "seconds": join.get("seconds"), "mode": (asm or {}).get("mode")},
-            "words": words}
-
-
-def skin_words(skins: list[dict]) -> list[str]:
-    from meshpipeline.cad.fea_assembly import skin_notes
-    return skin_notes(skins)
 
 
 #: PLAN-fea-8: A COUNT THAT RAN OUT OF CUBES while still under the limit is counted again with four times the
@@ -2243,10 +1804,6 @@ JOB_MARGIN_S = 600
 #: finishes; the stall watch is what stops a stuck one. Under the worker task's own 24-hour limit
 #: (the run_simulation task's soft_time_limit, 86,400 s), with room to collect the result.
 VM_CEILING_S = 20 * 3600
-#: what an attempt keeps back after the last pass (the deck's writers, the hand-back)
-ATTEMPT_RESERVE_S = 300
-
-
 def ceiling_for(run=None, machine: dict | None = None) -> float:
     """PLAN-fea-13's hard ceiling for one pass: the wall of the machine it runs on - the Cloud Run
     job's limit less its margin, or VM_CEILING_S on a VM (RUN-5). NEVER what the attempt or the
@@ -2257,28 +1814,6 @@ def ceiling_for(run=None, machine: dict | None = None) -> float:
     if (machine or {}).get("where") == "gce":
         return float(VM_CEILING_S)
     return float(MESH_JOB_LIMIT_S - JOB_MARGIN_S)
-
-
-def attempt_left_s(run) -> float | None:
-    """What the attempt's own budget has left (its deadline, less ATTEMPT_RESERVE_S); None without one."""
-    deadline = getattr(run, "deadline_s", None)
-    started = getattr(run, "_started", None)
-    if deadline and started is not None:
-        return float(deadline) - (time.monotonic() - float(started)) - ATTEMPT_RESERVE_S
-    return None
-
-
-#: what an AI question keeps back of the attempt's time for the meshing still to come
-AI_RESERVE_S = 900.0
-
-
-def ai_wait_s(run) -> float:
-    """The most an AI question may wait (engines/fea_ai): what the attempt has left after the
-    meshing it still has to do - never past the attempt or the Cloud Run wall, whatever the model
-    does. (A model answer is waited for; a mesher making progress is not cut - see ceiling_for.)"""
-    left = attempt_left_s(run)
-    base = ceiling_for(run) if left is None else max(60.0, min(ceiling_for(run), left))
-    return max(0.0, base - AI_RESERVE_S)
 
 
 def planned_seconds(plan: dict, rate: float | None = None) -> float | None:
@@ -2312,560 +1847,20 @@ def _cite(job_id: str, entries: list[dict]) -> None:
                 source=str(e.get("source") or dr.SOURCE_RULE), words=str(e.get("words") or ""))
 
 
-def _refuse(ws: Path, *, cause: str, text: str, gate: str = "fea_plan", **facts) -> None:
-    from meshpipeline.engines.preflight import PreflightRefusal
-
-    base = {"engine": "gmsh", "deterministic": True}
-    if gate == "fea_plan":
-        base["before_meshing"] = True
-    PreflightRefusal(gate=gate, cause=cause, builder_text=f"[{gate.upper()}] {text}",
-                     facts={**base, **facts}).write(ws)
-
-
-class _NoCount(Exception):
-    """surface_asks: no element count to ask for (no words, or no staged file)."""
-
-
-async def surface_asks(ws: Path, state, *, job_id: str, run=None, publish=None) -> tuple[dict | None, dict | None]:
-    """SURF-11: WHAT THE USER'S WORDS ASK OF A SURFACE FILE'S MESH, read by the same readers the solid route uses,
-    so a count or a size written in the notes reaches a surface file as it reaches a solid: (the element count,
-    PLAN-fea-27 / SHMESH-23 - the FEA plan's AI step shown the file with no zones, its answer checked by the same
-    rules; the notes' mesh requirements, NOTE-7..9 - read by this module's read_requirements and left in the
-    workspace for the surface run, SURF-7). The count is asked only when the user left words to read
-    (cad/part_words.wanted): a run without words asks no model for it. The requirements are read on every run, as
-    before SURF-11 (Glue 1): a team's meshing standard (STD-2) reaches a surface file with no notes, and with neither
-    the reading is "none" with no model asked. Never raises (but a fenced worker's stale publish): no answer is no
-    count."""
-    from meshpipeline.cad.part_words import wanted
-    from meshpipeline.contracts.event_stream import StaleExecutionPublish
-
-    target = None
-    try:
-        staged = staged_solid(ws) if wanted(state or {}) else None
-        if staged is None:
-            raise _NoCount
-        _box, diag_m = await asyncio.to_thread(_metre_box, staged)
-        ai = await FA.decide({"faces": {}, "bodies": 1}, state or {}, [], diag_m=diag_m, limit=element_limit({})[0],
-                             job_id=job_id, run=run, wait_s=ai_wait_s(run))
-        target = element_target(state, ai)
-        if target and target.get("elements"):
-            _cite(job_id, [{"stage": "fea_ai", "decided": "element count", "value": int(target["elements"]),
-                            "rule": "SURF-11", "inputs": {k: target.get(k) for k in ("mode", "low", "high")},
-                            "words": f"The notes ask for {int(target['elements']):,} elements: the shell's sizes "
-                                     "follow that count."}])
-    except StaleExecutionPublish:
-        raise
-    except _NoCount:
-        target = None
-    except Exception as exc:  # noqa: BLE001 - no count read is the rules' own sizes
-        logger.warning("fea driver: the element count was not read for the surface file (%s)", type(exc).__name__)
-        target = None
-    # NOTE-7..9 / SURF-7: the notes' mesh requirements, read once, BEFORE the surface is meshed (a file that turns
-    # out not to be a surface carries the same reading on)
-    asked = await read_requirements(ws, state, job_id=job_id, run=run, publish=publish)
-    if not (target and target.get("elements")):
-        # STD-1: the team's saved count, when the notes named none
-        target = settings_count(asked)
-    return (target if target and target.get("elements") else None), asked
-
-
-async def _deliver_surface(ws: Path, rec: dict, *, job_id: str, run, target: dict | None = None,
-                           asked: dict | None = None):
-    """SURF-3: a surface file's shell delivered as THE result (as SHSTAGE-7 delivers a said shell); one that could not
-    be made is the run's plain reason - the file holds no solid to mesh instead. SURF-11: the user's count and the
-    notes' requirements are told as asked against delivered, as for a mid-surface shell."""
-    from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.engines import shell_delivery as SD
-    from meshpipeline.engines import surface_run as SR
-
-    if rec.get("made") and await asyncio.to_thread(lambda: SD.deliver(ws, rec, target=target)):
-        from meshpipeline.contracts.user_notes import record_remark
-        from meshpipeline.engines.shell_plan import count_words
-
-        counted = count_words(rec.get("target"))
-        if counted:
-            record_remark(ws, counted, by="fea_target")
-        if asked and asked.get("status") == "used":
-            # SHMESH-26 / NOTE-8 on a surface file: asked against delivered, and what was not applied (SURF-7)
-            from meshpipeline.engines import mesh_requirements as MR
-            from meshpipeline.engines.meshing_standard import remark as led
-            from meshpipeline.engines.shell_requirements import summary as asked_summary
-            said = MR.closing(led(asked, asked_summary(rec.get("requirements"), list(MR.not_applied_words(asked)))),
-                              rec.get("requirements"))
-            if said:
-                record_remark(ws, said, by="mesh_requirements", whole=True)
-            # VER-mark12 / VER-mark13: each mark's ask in the mark's own row (a shell sizes the whole face, and says so)
-            from meshpipeline.engines.mark_rework import add_results
-            add_results(ws, MR.mark_rows(rec.get("requirements")))
-        _cite(job_id, [{"stage": SR.GATE, "decided": "shell delivered", "value": rec.get("elements"),
-                        "rule": "SURF-3", "inputs": {"solid_made": False},
-                        "words": "The shell on the surface is the delivered mesh: the file holds no solid to mesh."}])
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=True, exhausted=False, failure_marker="")
-        return outcome.produced_deliverable, (outcome.terminal_value or BUILD_FAILED), outcome
-    why = str(rec.get("words") or SR.words(rec))
-    _refuse(ws, cause=FailureCause.NOT_BUILT.value, text=why, gate=SR.GATE,
-            reason=str(rec.get("why") or "the shell mesh of the surface could not be made"))
-    await run.fence("deliver builder outcome")
-    outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
-    return False, BUILD_FAILED, outcome
-
-
-#: NODE-2: the state key that marks a run already handed to the solid engineer after a shell-route stop (never twice)
-SOLID_INSTEAD = "fea_solid_instead"
-
-
-def solid_instead_words(why: str) -> str:
-    """NODE-2's line when the shell route stops before meshing: what stopped it, and that the part is meshed as one
-    solid by Opus instead - the next best, said (never a dead end). A plain notice: no first person, no promised
-    word action (wave 4, decision 2)."""
-    return (f"The shell mesh could not be planned: {why}. So Opus meshes the part as a solid instead, and the result "
-            "says how it went.")
-
-
-async def solid_instead(ws: Path, state, *, why: str, job_id: str, publish, run, source_path: str = "",
-                        words: str | None = None):
-    """NODE-2 (no dead end): the shell or shell + solid route stopped before meshing (the part or its walls could not
-    be measured, the assembly could not be staged) - the AI mesh engineer meshes the staged part as a solid instead,
-    said. None when it cannot (already handed once, or no staged solid): the caller's stop stands. `words`: the line
-    said in place of solid_instead_words (R1: a hex model not built, the solid beside a mixed mesh)."""
-    if (state or {}).get(SOLID_INSTEAD) or staged_solid(ws) is None:
-        return None
-    from meshpipeline.contracts import narration as _N
-    from meshpipeline.contracts.user_notes import record_remark
-    from meshpipeline.engines import fea_engineer as FE
-    words = words or solid_instead_words(why)
-    _cite(job_id, [{"stage": "fea_plan", "decided": "meshed as a solid instead", "rule": "NODE-2", "value": "solid",
-                    "inputs": {"why": why, "asked": mesh_as_of(state)}, "words": words}])
-    try:
-        record_remark(ws, words, by=SOLID_INSTEAD, whole=True)
-        await _N.asay(publish, words, op_id="fea:solid_instead")
-    except Exception:  # noqa: BLE001 - the words are a courtesy; the hand-over is the out
-        logger.warning("fea driver: the solid-instead line was not said - job_id=%s", job_id, exc_info=True)
-    # decision 3 (20 Dec): the hand-off is recorded on the run, so the run is Opus's from here (pipeline/opus_run.owns)
-    from meshpipeline.pipeline.opus_run import HANDOFF_KEY, note_handoff
-    handoff = {"mesh_as": "solid", "by": SOLID_INSTEAD, "why": why}
-    note_handoff(ws, **handoff)
-    # (carried on the state Opus gets now too, so owns reads Opus's from its first line - wave 9 decision 2)
-    return await FE.drive(ws, {**(state or {}), "fea_mesh_as": "solid", SOLID_INSTEAD: why, HANDOFF_KEY: handoff},
-                          job_id=job_id, publish=publish, run=run, source_path=source_path)
-
-
-async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublisher,
-                run: BuilderDriverRun, source_path: str = ""):
-    from meshpipeline.contracts.failure_cause import FailureCause
-
-    # THE TRIPWIRE AT THE ENTRY (wave 9 decision 2): every path below - the surface and closed-skin runs, which read
-    # the notes' requirements, as much as the shell and shell + solid routes - is a kept route. Opus's own shell
-    # hand-off arrives carrying its HANDOFF_KEY (engines/fea_engineer), so owns reads the shell route's there.
-    from meshpipeline.pipeline import opus_run as _OR
-    _OR.never_on_opus("the kept shell / shell + solid route (fea_driver.drive)", state)
-    ws = Path(workspace)
-    # RUN-11: where the run's time goes, step by step (engines/fea_times)
-    TIMES.start(ws)
-    # NOTE-spec1: the model spec in the workspace - the shell run (its own process) and the deck writer read this copy;
-    # with nothing said, nothing is written (NOTE-9)
-    keep_spec(ws, state)
-    # VER-any7 / VER-any8: a mark's "even" becomes the size measured round it, a shell's "smooth" better shapes there -
-    # before anything reads the marks
-    from meshpipeline.application import mark_intent as _MI
-    _MI.resolve(ws, state, route="solid" if mesh_as_of(state) == "solid" else "shell")
-    if staged_solid(ws) is None:
-        # FEA FROM A TRIANGLE FILE (cad/triangle_solid, 18 Dec): its faceted solid, when it closes
-        from meshpipeline.cad import triangle_solid as TS
-        await asyncio.to_thread(TS.stage, ws)
-    if staged_solid(ws) is None:
-        logger.warning("fea driver: no staged solid in %s - job_id=%s", ws, job_id)
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, failure_marker=NO_SOURCE)
-        return False, NO_SOURCE, outcome
-
-    staging_note = _staging_note(ws)
-    if staging_note:
-        # TIME-22: the staging's clock ran out after the geometry was read in full - said, and the run goes ahead
-        _cite(job_id, [{"stage": "fea_plan", "decided": "preview drawn the quicker way",
-                        "rule": staging_note.get("rule"), "value": staging_note.get("wall_s"),
-                        "inputs": {"kept": staging_note.get("kept")}, "words": staging_note.get("words")}])
-    seen: dict = {}
-    try:
-        made = await asyncio.to_thread(solids_from_shells, ws, seen)
-        if seen.get("solidify_unfinished"):
-            _cite(job_id, [{"stage": "fea_plan", "decided": "faces joined by plain stitching", "rule": SOLIDIFY_RULE,
-                            "value": seen["solidify_unfinished"], "inputs": {"limit_s": SOLIDIFY_LIMIT_S},
-                            "words": solidify_unfinished_words()}])
-        if made:
-            _cite(job_id, [{"stage": "fea_plan", "decided": "closed shells read as solids", "value": made,
-                            "rule": "MESH-1", "inputs": {"solids": made},
-                            "words": f"The file's {made} closed shell(s) were read as the solid(s) they bound."}])
-        elif seen.get("partial"):
-            part = seen["partial"]
-            _cite(job_id, [{"stage": "fea_plan", "decided": "closed shells not read as the part", "rule": "MESH-1b",
-                            "value": part.get("area_share"), "inputs": part,
-                            "words": (f"{part.get('faces_held')} of the file's {part.get('faces')} faces close into "
-                                      f"solids, {100 * float(part.get('area_share') or 0):.0f}% of its area: they are "
-                                      "not the part, so the file is meshed as the surface it is.")}])
-    except Exception as exc:  # noqa: BLE001 - the part is meshed, or refused, as it stands
-        logger.warning("fea driver: closed shells not read as solids (%s)", type(exc).__name__)
-    asked: dict | None = None
-    if seen.get("open"):
-        # SURF-3: A FILE THAT IS A SURFACE, NOT A SOLID (no solid, its faces do not close: cad/surface_model) is
-        # meshed as a shell on the surface as given, and that shell is the result - there is no solid to measure,
-        # plan or fall back to. Any other file with no solid carries on exactly as before.
-        from meshpipeline.engines import surface_run as SR
-
-        # SURF-11: the user's count and the notes' mesh requirements, read as the solid route reads them
-        target, asked = await surface_asks(ws, state, job_id=job_id, run=run, publish=publish)
-        # (the surface run's steps and its mesh so far, seen while it works: engines/shell_progress)
-        async with PROG.watched(ws, publish, job_id=job_id, budget_s=SR.run_limits(attempt_left_s(run))[0],
-                                machine=SMACH.machine_words()):
-            surfaced = await SR.surface_pass(ws, state, job_id=job_id, run=run, cite=_cite,
-                                             left_s=attempt_left_s(run), target=target, env=shell_env())
-        if surfaced is not None:
-            return await _deliver_surface(ws, surfaced, job_id=job_id, run=run, target=target, asked=asked)
-    elif seen.get("closed"):
-        # SURF-14: closed shells read as solids (MESH-1), a shell asked for, and the solid they bound has no wall a
-        # shell could stand for: the surfaces are the part's skin, meshed as a surface part. Else as before.
-        from meshpipeline.engines import surface_run as SR
-
-        skin_told: dict = {}
-        skin = SR.said_shell(state) and await asyncio.to_thread(SR.closed_skin_check, ws, skin_told)
-        if skin_told.get("unfinished"):
-            _cite(job_id, [{"stage": SR.GATE, "decided": "closed skin not checked", "rule": SOLIDIFY_RULE,
-                            "value": skin_told["unfinished"], "inputs": {"limit_s": SR.CLOSED_SKIN_LIMIT_S},
-                            "words": SR.CLOSED_SKIN_UNFINISHED}])
-        if skin:
-            target, asked = await surface_asks(ws, state, job_id=job_id, run=run, publish=publish)
-            async with PROG.watched(ws, publish, job_id=job_id, budget_s=SR.run_limits(attempt_left_s(run))[0],
-                                    machine=SMACH.machine_words()):
-                surfaced = await SR.surface_pass(ws, state, job_id=job_id, run=run, cite=_cite,
-                                                 left_s=attempt_left_s(run), target=target, closed_skin=True,
-                                                 env=shell_env())
-            if surfaced is not None:
-                _cite(job_id, [{"stage": SR.GATE, "decided": "closed skin meshed as the skin", "rule": "SURF-14",
-                                "value": (surfaced.get("surface") or {}).get("thickness_mm"),
-                                "inputs": {"solids": seen.get("closed")}, "words": SR.closed_skin_words(surfaced)}])
-                return await _deliver_surface(ws, surfaced, job_id=job_id, run=run, target=target, asked=asked)
-    # MESH-8 FOR A SINGLE PART: its skins left out, its faces still named for the CAD faces they came from
-    skins = await asyncio.to_thread(open_single_skins, ws)
-    from meshpipeline.contracts import narration as _N
-    await _N.astep(publish, "measure", "Measuring your part", op_id="fea:measure")
-    try:
-        record, surface, diag_m = await asyncio.to_thread(measure_staged, ws, suspects=False)
-        if "suspects" not in record:
-            # MESH-1's checks for broken CAD, as their own step (each time-boxed, cad/suspect_defects)
-            await _N.astep(publish, "check", "Checking for defects", op_id="fea:defects")
-            record = await asyncio.to_thread(check_staged_suspects, ws, record)
-            if record.get("suspects_unchecked"):
-                from meshpipeline.cad import suspect_defects as SDF
-
-                _cite(job_id, [{"stage": "fea_plan", "decided": "defect checks not finished", "rule": "MESH-1",
-                                "value": len(record["suspects_unchecked"]),
-                                "inputs": {"unchecked": record["suspects_unchecked"],
-                                           "limits": {"crossing_s": SDF.CROSSING_S,
-                                                      "boolean_floor_s": SDF.BOOLEAN_FLOOR_S,
-                                                      "boolean_per_face_s": SDF.BOOLEAN_S_PER_FACE,
-                                                      "boolean_cap_s": SDF.BOOLEAN_CAP_S}},
-                                "words": SDF.unchecked_words(record["suspects_unchecked"])}])
-        if skins and skins.get("origin"):
-            record = named_as_cad(record, surface, skins)
-    except Exception as exc:  # noqa: BLE001 - recorded as the attempt's reason
-        logger.exception("fea driver: the staged solid could not be measured - job_id=%s", job_id)
-        got = await solid_instead(ws, state, why=f"the part could not be measured ({type(exc).__name__})",
-                                  job_id=job_id, publish=publish, run=run, source_path=source_path)
-        if got is not None:
-            return got
-        _refuse(ws, cause=FailureCause.NOT_BUILT.value, text=f"the part could not be measured ({exc})",
-                reason=f"the part could not be measured ({type(exc).__name__})")
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
-        return False, BUILD_FAILED, outcome
-
-    TIMES.log(ws, "planning", "planning the element sizes")
-    if skins and skins.get("origin"):
-        _cite(job_id, [{"stage": "fea_plan", "decided": "skins left out", "rule": "MESH-8",
-                        "value": sum(len(sk["faces"]) for sk in skins["skins"]), "inputs": {"skins": skins["skins"]},
-                        "words": " ".join(skin_words(skins["skins"]))}])
-    elif skins and skins.get("note"):
-        _cite(job_id, [{"stage": "fea_plan", "decided": "skins kept", "rule": "MESH-8", "value": 0,
-                        "inputs": {"note": skins["note"]},
-                        "words": f"The part has skins of no thickness, but {skins['note']}: it is meshed as drawn."}])
-    staged = staged_solid(ws)
-    healed = any("healed" in str(n) for n in record.get("notes") or [])
-    _cite(job_id, [{"stage": "fea_plan", "decided": "staged solid", "value": staged.name if staged else None,
-                    "rule": "PLAN-fea-15", "inputs": {"healed": healed},
-                    "words": staged_words(staged.name if staged else None, healed=healed)}])
-    if int(record.get("bodies") or 1) > 1:
-        # PLAN-fea-17: AN ASSEMBLY - its parts staged as the user said they are joined (bonded by
-        # default), every face Part_k_Face_j, each part sized by its own rules
-        connection = connection_of(state)
-        # PLAN-fea-35: the parts joined where they touch (each fuse time-boxed), said as its own step
-        await _N.astep(publish, "measure", "Joining the parts", op_id="fea:join")
-        try:
-            record = await asyncio.to_thread(prepare_assembly, ws, record, surface, connection=connection,
-                                             source_path=source_path, gap_joins=gap_joins_of(state),
-                                             pairs=pairs_of(state))
-        except Exception as exc:  # noqa: BLE001 - recorded as the attempt's reason
-            logger.exception("fea driver: the assembly could not be staged - job_id=%s", job_id)
-            got = await solid_instead(ws, state, why=f"the assembly could not be staged ({type(exc).__name__})",
-                                      job_id=job_id, publish=publish, run=run, source_path=source_path)
-            if got is not None:
-                return got
-            _refuse(ws, cause=FailureCause.NOT_BUILT.value, text=f"the assembly could not be staged ({exc})",
-                    reason=f"the assembly could not be staged ({type(exc).__name__})")
-            await run.fence("deliver builder outcome")
-            outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
-            return False, BUILD_FAILED, outcome
-        asm = record.get("assembly_plan") or {}
-        apart = P.apart_words(asm)
-        if apart:
-            # PLAN-fea-17: no part touches another - said as its own line, plainly, before any mesh is made
-            await _N.asay(publish, apart, op_id="fea:join:apart")
-        if asm.get("join"):
-            _cite(job_id, [join_decision(asm["join"], asm)])
-            from meshpipeline.cad import assembly_join as AJ
-
-            named = {int(str(p.get("id", "")).rsplit("_", 1)[-1]): str(p.get("name") or "")
-                     for p in asm.get("parts") or [] if str(p.get("id", "")).startswith("Part_")}
-            line = AJ.say_words(asm["join"], lambda p: named.get(p, ""))
-            if line:
-                await _N.asay(publish, line, op_id="fea:join:tied")
-        joins = asm.get("joins") or {}
-        if joins:
-            _cite(job_id, [{"stage": "fea_plan", "decided": "joints", "value": joins.get("found_by"),
-                            "rule": "PLAN-fea-18",
-                            "inputs": {"findings": len(joins.get("findings") or []), "gaps": joins.get("gaps"),
-                                       "skins": joins.get("skins"), "gap_joins": gap_joins_of(state)},
-                            "words": " ".join(str(n) for n in joins.get("notes") or [])
-                            or "Where the parts meet was measured on their surfaces."}])
-        if asm.get("skins"):
-            _cite(job_id, [{"stage": "fea_plan", "decided": "skins left out", "rule": "MESH-8",
-                            "value": sum(len(sk["faces"]) for sk in asm["skins"]),
-                            "inputs": {"skins": asm["skins"]},
-                            "words": " ".join(skin_words(asm["skins"]))}])
-        _cite(job_id, [{"stage": "fea_plan", "decided": "assembly", "value": asm.get("mode"),
-                        "rule": "PLAN-fea-17",
-                        "inputs": {"bodies": record.get("bodies"), "connection": connection,
-                                   "pairs": asm.get("pairs"), "interfaces": asm.get("interfaces"),
-                                   "tie_first": asm.get("tie_first")},
-                        "words": " ".join(P.assembly_words(asm)[:2])}])
-        # PLAN-fea-19/20: each pair's type and each overlap's owner, with its reason
-        from meshpipeline.cad import fea_pairs as FP
-
-        _cite(job_id, FP.decisions(list(asm.get("joints") or []), connection=connection,
-                                   gap_joins=gap_joins_of(state)))
-    if not record.get("faces") or not any("thickness_min_mm" in (r or {}) for r in record["faces"].values()):
-        # PLAN-fea-3 cannot be planned on walls nobody measured: stop before meshing rather than
-        # deliver a mesh whose walls were never held to the rule
-        why = "the part's walls could not be measured, so the elements through them cannot be planned"
-        got = await solid_instead(ws, state, why=why, job_id=job_id, publish=publish, run=run,
-                                  source_path=source_path)
-        if got is not None:
-            return got
-        _refuse(ws, cause=FailureCause.NOT_BUILT.value, text=why, reason=why)
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
-        return False, BUILD_FAILED, outcome
-
-    # NOTE-7..9: the mesh requirements the notes ask for (a global size, edge lengths, quality limits, the element
-    # kind, the controls), read once BEFORE the AI step, so the AI is told which asks the rules apply and report
-    # themselves (fea_ai.rules_asks); the shell and mixed runs read them from the workspace
-    say_later = asked is None
-    if asked is None:
-        asked = await read_requirements(ws, state, job_id=job_id, run=run, publish=publish, say=False)
-    # R3 (clean-out, 20 Dec): THE AI'S ONE DECISION IS KEPT FOR THE SHELL ROUTE'S COUNT ONLY. It reads the element
-    # count the notes ask (AI-fea-4: a range, words the code does not read) and the stage card costed the same words
-    # with it (NOTE-26: part_matches.for_run, plan_step_ai), so the count told then is the shell's count now. Its notes
-    # remark is never recorded: the shell's own asked-against-delivered line speaks for the notes, and a part handed
-    # to Opus is Opus's to describe. Goes when the shell route moves onto Opus.
-    ai = await FA.decide(record, FA.with_rules_asks(state or {}, asked), P.zones(record),
-                         diag_m=diag_m, limit=element_limit(record)[0], job_id=job_id, run=run,
-                         wait_s=ai_wait_s(run), kept=plan_step_ai(state))
-    # AI-fea-10: a change on a delivered mesh keeps the AI's choices that mesh was built with
-    ai = carried_choices(ws, state, ai, record)
-    # PLAN-fea-27: an element count the user named, as the AI read it from their notes (AI-fea-4); else the team's
-    # saved count (STD-1)
-    target = element_target(state, ai, asked)
-    if say_later:
-        await say_requirements(asked, publish)
-    # SHSTAGE-6: MESH AS: SHELL - the shell mesh and its solver files first, from the staged solid as read (the
-    # assembly staging above never rewrites it). SHMESH-23: once the user's element count is read, so the shell's
-    # sizes follow it as the solid's do.
-    read_early = None
-    tell_mesh_as(ws, state, job_id=job_id)
-    if mesh_as_of(state) == "shell":
-        from meshpipeline.engines import mesh_requirements as MR
-        from meshpipeline.engines import shell_places as SP
-        from meshpipeline.engines.marked_spots import with_marks as _with_marks
-        if SP.wanted(_with_marks(MR.requirements_of(asked), state)):
-            # SHMESH-52: a size the notes ask in ONE named place reaches the shell: which parts and areas the words
-            # mean (AI-fea-9's reading, NOTE-4/6) is read before the shell, once - the solid plan below reuses it.
-            # Nothing asked in one place: nothing is read here and the run is the run it always was
-            read_early = await PS.decide(ws, record, surface, state or {}, job_id=job_id, run=run,
-                                         wait_s=ai_wait_s(run))
-            # NOTE-17: a size typed with faces picked on the model sizes those faces (re-checked on this surface)
-            # VER-18: a spot marked for a second look is made finer there, as a picked area
-            read_early = PS.without_picked_words(
-                PS.without_unsized_marks(read_early, (state or {}).get("user_notes") or []),
-                (state or {}).get("user_notes") or [], MR.requirements_of(asked))
-            read_early = PS.with_picks(read_early, _with_marks(MR.requirements_of(asked), state), surface)
-            if read_early.get("status") != "none":
-                _cite(job_id, PS.decisions(read_early))
-            # SHMESH-52b: a hole-like or picked face keeps its triangles, so a face the shell makes an edge of is sized
-            # on that edge
-            SP.write(ws, SP.with_shapes(SP.from_reading(read_early), surface))
-    # VER-shmark1..3: a change asked by marks on a finished shell - the marks kept for the shell run, and the finished
-    # run's own shell files fetched beside them (the local route's mesh, the kept plan, the size measured at each mark)
-    from meshpipeline.application import change_spec as _CS
-    from meshpipeline.engines import shell_mark as SM
-    kept_marks = SM.write_marks(ws, (state or {}).get("user_notes") or [], whole=_CS.whole_why(state))
-    if kept_marks and kept_marks.get("job"):
-        await asyncio.to_thread(SM.fetch_parent, ws, str(kept_marks["job"]))
-    # (the shell run's steps and its mesh so far, seen while it works: engines/shell_progress)
-    async with PROG.watched(ws, publish, job_id=job_id, budget_s=shell_run_limits(run)[0],
-                            machine=SMACH.machine_words()):
-        shelled = await shell_pass(ws, state, job_id=job_id, run=run, target=target)
-    if shelled and shelled.get("places"):
-        from meshpipeline.engines import shell_places as SP
-        _cite(job_id, [{"stage": SHELL_GATE, "decided": "sizes in named places", "rule": SP.RULE,
-                        "value": sum(1 for p in shelled["places"].get("places") or []
-                                  if p.get("faces") or p.get("edges")),
-                        "inputs": {"places": [{k: p.get(k) for k in ("id", "name", "ask", "min_mm", "max_mm",
-                                                                      "faces", "set_mm", "why")}
-                                              for p in shelled["places"].get("places") or []]},
-                        "words": "Each size your notes ask in one named place is set on the shell faces of that "
-                                 "part or area; what is not on the shell is said."}])
-    if mesh_as_of(state) == "shell" and shelled and shelled.get("made"):
-        # SHSTAGE-7: THE SHELL IS THE RESULT - no solid tet mesh beside it (one element through a 1 mm wall is poor
-        # and reads as the shell extruded); a shell that could not be made falls through to the solid, said
-        from meshpipeline.engines import shell_delivery as SD
-        from meshpipeline.engines.shell_plan import count_words
-
-        if await asyncio.to_thread(SD.deliver, ws, shelled, target=target):
-            # the solid AI's remark speaks of the SOLID plan, which is not made: never a line of a shell's result (a
-            # shell run with nothing typed was told "the requested shell element formulation is outside these
-            # solid-mesh controls", round 4, L1)
-            from meshpipeline.contracts.user_notes import drop_remark as _drop_ai
-            _drop_ai(ws, by="fea_ai")
-            # SHMESH-new1: the shell's design as built (made in the shell's own process, so cited here), for the
-            # design receipt: its size, elements across a face, rings round holes, the element, the wall
-            _cite(job_id, [{"stage": "fea_plan", "decided": str(d.get("decided")), "value": d.get("value"),
-                            "rule": str(d.get("rule") or "SHMESH-new1"), "words": str(d.get("words") or "")}
-                           for d in shelled.get("design") or [] if isinstance(d, dict) and d.get("words")])
-            counted = count_words(shelled.get("target"))
-            if counted:
-                from meshpipeline.contracts.user_notes import record_remark
-                record_remark(ws, counted, by="fea_target")
-            if asked.get("status") == "used":
-                # SHMESH-26 / NOTE-8: asked against delivered, and what was not applied, in the result's "From your
-                # notes" line
-                from meshpipeline.contracts.user_notes import drop_remark, record_remark
-                from meshpipeline.engines import mesh_requirements as MR
-                from meshpipeline.engines.meshing_standard import remark as led
-                from meshpipeline.engines.shell_requirements import summary as asked_summary
-                _left = list(MR.not_applied_words(asked))
-                if shelled.get("model_route"):
-                    # NOTE-spec18: an ask the model applied (a hex body) is never also told "could not be applied"
-                    from meshpipeline.engines.model_route import not_taken as _not_taken
-                    _left = _not_taken(_left, (state or {}).get("model_spec"))
-                notes_line = MR.closing(led(asked, asked_summary(shelled.get("requirements"), _left)),
-                                        shelled.get("requirements"))
-                if notes_line:
-                    # the AI's own remark (above) says what it did with the notes for the SOLID plan, which is not
-                    # made: beside the shell's asked-against-delivered line it told the user of a solid mesh
-                    drop_remark(ws, by="fea_ai")
-                    record_remark(ws, notes_line, by="mesh_requirements", whole=True)
-                # VER-mark12 / VER-mark13: each mark's ask in the mark's own row (a shell sizes the whole face, said)
-                from meshpipeline.engines.mark_rework import add_results
-                # VER-shmark4: with the sizes measured at each mark before and after, and how much else changed
-                add_results(ws, SM.rows_with_facts(MR.mark_rows(shelled.get("requirements"),
-                                                                spot_kinds=("finer", "coarser", "size")),
-                                                   shelled.get("mark_change")))
-            # VER-any4: each thing the change's words set in the model, said with what was built
-            _CS.tell(ws, state)
-            _cite(job_id, [{"stage": SHELL_GATE, "decided": "shell delivered", "value": shelled.get("elements"),
-                            "rule": "SHSTAGE-7", "inputs": {"solid_made": False},
-                            "words": "The shell is the delivered mesh: no solid mesh is made beside it."}])
-            await run.fence("deliver builder outcome")
-            outcome = run.outcome(produced_deliverable=True, exhausted=False, failure_marker="")
-            return outcome.produced_deliverable, (outcome.terminal_value or BUILD_FAILED), outcome
-    # R1 (clean-out, 20 Dec): EVERY SOLID MESH OF THIS ROUTE IS OPUS'S. A hex model no brick could be made of
-    # (NOTE-spec21), a shell or a shell + solid mesh that was not made, and the solid mesh delivered beside a mixed one
-    # are all built by the AI mesh engineer (engines/fea_engineer) with the user's whole plan, its review and its local
-    # fixes - never by a rules plan nobody reviews (NODE-2's hand-over, said)
-    return await _solid_by_opus(ws, state, shelled, asked, job_id=job_id, publish=publish, run=run,
-                                source_path=source_path)
-
-
-#: R1: what Opus is told, and the user reads, when the mixed mesh was made and the whole part's solid mesh beside it is
-#: Opus's to build
-SOLID_BESIDE_WORDS = ("The shell-and-solid mesh was made. The whole part's solid mesh delivered beside it is built by "
-                      "Opus, and the result says how it went.")
-
-
-async def _solid_by_opus(ws: Path, state, shelled: dict | None, asked: dict | None, *, job_id: str, publish, run,
-                         source_path: str = ""):
-    """R1: the solid mesh this route would have planned itself, handed to Opus (solid_instead) with why,
-    said. A hex model no brick could be made of keeps its NOTE-spec21 decision; a shell or mixed mesh that was not made
-    is said once (the hand-over's words, the shell's own line taken back). When Opus cannot take it (handed once
-    already, no staged solid) the run stops with the reason, as every NODE-2 stop does."""
-    from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.contracts.user_notes import drop_remark
-    from meshpipeline.engines import mesh_requirements as _MR
-    from meshpipeline.engines import model_route as _MRT
-    kind = mesh_as_of(state)
-    why = str((shelled or {}).get("why") or "").strip().rstrip(".")
-    words = None
-    if shelled is not None and not shelled.get("made") and shelled.get(_MRT.TO_SOLID_KEY):
-        # NOTE-spec21: a hex model no brick could be made of - from here the run is a solid run, never "a shell asked
-        # and not made"
-        state = {**(state or {}), _MRT.TO_SOLID_KEY: True}
-        if isinstance(asked, dict) and asked.get(_MR.HERE_KEY):
-            _MR.write(ws, {**asked, _MR.HERE_KEY: "solid"})
-        _cite(job_id, [{"stage": SHELL_GATE, "decided": "meshed as a solid", "value": None,
-                        "rule": _MRT.RULE_TO_SOLID, "inputs": {"asked": "hex", "detail": _MRT.raw_detail(ws).get("bodies")},
-                        "words": why}])
-        why = why or "the hex model could not be built"
-        words = (f"The hex model could not be built: {why}. So Opus meshes the part as a solid instead, and the result "
-                 "says how it went.")
-    elif kind == "mixed" and shelled is not None and shelled.get("made"):
-        why, words = "the shell-and-solid mesh was made; its solid mesh beside it is built here", SOLID_BESIDE_WORDS
-    else:
-        what = "shell-and-solid" if kind == "mixed" else "shell"
-        why = why or f"the {what} mesh was not made"
-        if shelled is not None and not shelled.get("made"):
-            # (shell_pass said why in the result's words; the hand-over's line says it with what happens next)
-            drop_remark(ws, by=SHELL_GATE)
-    got = await solid_instead(ws, state, why=why, job_id=job_id, publish=publish, run=run, source_path=source_path,
-                              words=words)
-    if got is not None:
-        return got
-    _refuse(ws, cause=FailureCause.NOT_BUILT.value, gate=SHELL_GATE, text=why, reason=why)
-    await run.fence("deliver builder outcome")
-    outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
-    return False, BUILD_FAILED, outcome
-
 def applies(state) -> bool:
-    """Whether this run is the FEA driver's: a structural purpose on a 3D part. A face the user named with a role (a
-    support, a load, a contact) is Opus's to place like everything else (19 Dec, Areen: every mesh goes through Opus):
-    it is told the names and keeps each as a named group (engines/fea_engineer.named_said). A 2D plane-stress case
-    keeps the builder loop."""
-    s = state or {}
-    if str(s.get("purpose") or "").strip() != "structural":
-        return False
-    # (a shell asked for in words like "2D elements" is still this driver's: SHSTAGE-1)
-    return not (str(s.get("dimensionality") or "").strip().upper() == "2D" and mesh_as_of(s) != "shell")
+    """Whether this run is FEA's: a structural purpose. What the part is meshed as (a solid, a thin sheet, a mix, a 2D
+    model: engineer/mesh_as) is a setting of Opus's plan, and a face the user named with a role is Opus's to place."""
+    return str((state or {}).get("purpose") or "").strip() == "structural"
 
 
 def driver_for(state):
-    """engines/gmsh/spec's run driver (EngineSpec.build_driver_for), or None. A solid (not a shell or shell + solid)
-    is meshed by the AI mesh engineer (engines/fea_engineer); this driver keeps the shell and shell + solid routes."""
+    """engines/gmsh/spec's run driver (EngineSpec.build_driver_for), or None: every FEA run is Opus's
+    (engines/fea_engineer)."""
     if not applies(state):
         return None
     from meshpipeline.engines import fea_engineer as FE
-    return FE.drive if mesh_as_of(state) == "solid" else drive
+    return FE.drive
 
 
-__all__ = ["SOLID_INSTEAD", "solid_instead", "solid_instead_words", "rate_on", "WHOLE_RUN_SPEEDUP", "speedup_on", "shell_run_limits", "shell_env", "FEA_USUAL_FILL_RATES", "run_plan", "MIXED_GATE", "SHELL_RUN_LIMIT_S", "mesh_as_of", "tell_mesh_as", "shell_pass", "connection_of", "element_target", "target_plan", "prepare_assembly", "BYTES_PER_ELEMENT", "MESH_JOB_MEMORY_GIB", "limit_facts", "memory_elements", "FILL_RATES", "FLOOR_STEPS", "WORKSPACE_BYTES_PER_ELEMENT", "memory_need", "MESH_JOB_LIMIT_S", "VM_CEILING_S", "attempt_left_s", "ceiling_for", "planned_seconds", "choose_plan",
-           "complexity", "element_limit", "fill_rate", "BUILD_FAILED", "NO_SOURCE", "applies", "drive",
-           "driver_for", "SOLIDIFY_LIMIT_S", "SOLIDIFY_RULE", "solidify_unfinished_words",
-           "make_plan", "measure_staged", "write_plan"]
+__all__ = ["rate_on", "WHOLE_RUN_SPEEDUP", "speedup_on", "shell_env", "FEA_USUAL_FILL_RATES", "run_plan", "connection_of", "element_target", "target_plan", "prepare_assembly", "BYTES_PER_ELEMENT", "MESH_JOB_MEMORY_GIB", "limit_facts", "memory_elements", "FILL_RATES", "FLOOR_STEPS", "WORKSPACE_BYTES_PER_ELEMENT", "memory_need", "MESH_JOB_LIMIT_S", "VM_CEILING_S", "ceiling_for", "planned_seconds", "choose_plan",
+           "complexity", "element_limit", "fill_rate", "applies", "driver_for", "SOLIDIFY_LIMIT_S", "make_plan", "measure_staged", "write_plan"]

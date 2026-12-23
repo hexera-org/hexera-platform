@@ -1,4 +1,5 @@
-# Responsibility: Pick a job up again the moment the worker process running it dies mid-run, instead of when its lease runs out.
+# Responsibility: Pick a job up again the moment the worker process running it dies mid-run, instead of when its lease runs out,
+#                 and give it back when its worker shuts down and the run does not get to it.
 # Boundaries: called by the lease keeper (application/lease_keeper) beside a run whose worker it saw die; ends that one claim and runs the stalled-job sweep - what the job becomes (re-run once, or failed truthfully) is the reaper's (application/maintenance/cleanup.py).
 # Collaborates with: persistence/lease.py (end_lost_claim), runtime/maintenance_sweep.py (the ports a sweep publishes through).
 """dev, 3 Dec: the review's renderer segfaulted, the worker process died, and the job sat "running"
@@ -64,4 +65,35 @@ def recover(cfg: Mapping, *, sweep=None) -> dict:
     return {"job_id": job, "claim_ended": True, "sweep": out}
 
 
-__all__ = ["END_CLAIM_TIMEOUT_S", "recover"]
+async def _hand_back(cfg: Mapping) -> dict:
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    import meshpipeline.settings.providers as provcfg
+    from meshpipeline.application import worker_handoff
+    from meshpipeline.application.lease_keeper import ownership_from
+    engine = create_async_engine(provcfg.POSTGRES_DSN, poolclass=NullPool)
+    try:
+        return await worker_handoff.hand_back(async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False),
+                                              ownership_from(cfg))
+    finally:
+        await engine.dispose()
+
+
+def hand_back(cfg: Mapping) -> dict:
+    """The worker of this claim is shutting down and its run has not stopped: give its job back now, from the keeper's process
+    (application/lease_keeper), by the hand-back every run uses (application/worker_handoff.hand_back)."""
+    from meshpipeline.adapters.delivery_guard.redis import RedisDeliveryGuard
+    from meshpipeline.contracts import delivery_guard, run_log
+    from meshpipeline.runtime.maintenance_sweep import bind_ports
+    bind_ports()
+    delivery_guard.set_delivery_guard(RedisDeliveryGuard())
+    out = asyncio.run(_hand_back(cfg))
+    try:
+        run_log.flush(5.0)
+    except Exception:  # noqa: BLE001 - a run-log line never holds the hand-back
+        pass
+    return out
+
+
+__all__ = ["END_CLAIM_TIMEOUT_S", "hand_back", "recover"]

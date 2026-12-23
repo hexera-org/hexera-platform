@@ -1,8 +1,8 @@
 # Responsibility: VER-new7 - a solid part's mesh is held to its CAD solid, never to the staging's coarse picture of it
 # (Areen's live run 2, 15 Dec: a propeller mesh on the CAD to 0.0003 mm read "12.1% larger than your CAD" and "5.6% of
 # the surface more than one element away" against a 4,030-triangle picture that lost 12.1% of the blade's volume). A
-# CAD surface that does not hold the solid's own volume is never judged against, and a volume reading that disagrees
-# with the engineer's own is not told.
+# CAD surface that does not hold the solid's own volume is never judged against, and what Opus was given of the same
+# mesh's volume (engineer/cad_gap, the same code) is what this check goes by.
 # Boundaries: a synthetic thin disc meshed with gmsh in a temporary workspace (metres, as the product stages it).
 from __future__ import annotations
 
@@ -79,13 +79,22 @@ def test_a_cad_surface_that_does_not_hold_the_solids_volume_is_not_judged_agains
     assert CF.concerns(rec) == []
 
 
-def test_a_volume_the_engineer_read_otherwise_is_not_told(tmp_path):
+def _told(ws, volume, faults=()):
+    (ws / "quality.json").write_text(json.dumps({"engineer": {"panel": {"volume": volume, "shape_faults": list(faults)}}}))
+
+
+def test_the_volume_is_judged_by_what_opus_was_given_of_the_mesh(tmp_path):
     ws = _case(tmp_path)
-    (ws / "quality.json").write_text(json.dumps({"fea": {"made_by": "engineer"},
-                                                 "engineer": {"panel": {"volume": {"off_pct": 4.0}}}}))
+    _told(ws, {"off_pct": 0.01, "size_explains_pct": -0.02, "beyond_bar_pct": 0.1})
     rec = CF.measure(ws, intake_patches=[], manifest={})
-    assert "volume" not in rec["verdicts"] and rec["volume"]["engineer_off_pct"] == 4.0, rec["volume"]
-    assert not any("volume" in s for s in CF.concerns(rec))
-    # agreeing readings stand as measured
-    (ws / "quality.json").write_text(json.dumps({"engineer": {"panel": {"volume": {"off_pct": 0.1}}}}))
-    assert CF.measure(ws, intake_patches=[], manifest={})["verdicts"]["volume"] == CF.PASS
+    assert (rec["volume"]["size_explains"], rec["volume"]["beyond_bar"]) == (-0.0002, 0.001), rec["volume"]
+    assert rec["verdicts"]["volume"] == CF.PASS and CF.concerns(rec) == []
+    # a fault Opus was told of and left is the user's to know, whatever the whole volume comes to
+    _told(ws, {"off_pct": 0.01, "size_explains_pct": -0.02, "beyond_bar_pct": 0.1},
+          [{"what": "left", "words": "a boss is missing"}])
+    rec = CF.measure(ws, intake_patches=[], manifest={})
+    assert rec["verdicts"]["volume"] == CF.CONCERN and len(CF.concerns(rec)) == 1
+    # a report without that reading (an older run's): the mesh is measured here
+    _told(ws, {"off_pct": 4.0})
+    rec = CF.measure(ws, intake_patches=[], manifest={})
+    assert rec["verdicts"]["volume"] == CF.PASS and abs(rec["volume"]["size_explains"]) < 0.002, rec["volume"]

@@ -83,45 +83,10 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
         # (engines/snappy/cell_record): how a mesh shows it is not over-spent (rulebook 75)
         from meshpipeline.engines.snappy.cell_record import of_workspace as _cells_of
         q.update(_cells_of(ws))
-    # NEAR-WALL PRISM LAYER COVERAGE - a MEASURED number, not a visual: a ~1e-4 m layer band
-    # on a metre-scale body is invisible in any whole-body render, so the reviewer must judge
-    # the layer axis from this figure (it otherwise mistook an unresolvable near-wall region
-    # for "no layers"). Capability by declaration: an engine parses it only if it exposes
-    # parse_layer_coverage AND actually wrote a layer log - no engine-name check.
-    if hasattr(R, "parse_layer_coverage"):
-        _log = ws / "snappyHexMesh.log"
-        if _log.exists():
-            try:
-                _lc = R.parse_layer_coverage(_log.read_text(errors="replace"))
-                _per = _lc.get("per_patch", {}) or {}
-                # coverage on the part's walls: the box's faces and the ground carry no layers
-                from meshpipeline.engines.boundary_types import roles_of
-                from meshpipeline.engines.ground_plane import is_ground
-                _roles = roles_of(ws, engine, _per, intake_patches, internal=internal_flow)
-                _walls = {n: v for n, v in _per.items() if _roles.get(n, "wall") == "wall"
-                          and (internal_flow or not is_ground(n, "wall"))}
-                # PROVENANCE travels with the number: 'overall' is the AREAL cells-added
-                # headline; 'per_patch_min' is a THICKNESS-percent fallback measuring a
-                # different thing. Downstream policy (layer-coverage caveat eligibility)
-                # accepts only the areal figure and fails closed on the fallback or an
-                # absent key - so the source is stated, never inferred.
-                if _lc.get("overall_pct") is not None:
-                    q["layer_coverage_pct"] = _lc["overall_pct"]
-                    q["layer_coverage_source"] = "overall"
-                    if _lc.get("cells_with_layers") is not None:
-                        q["layer_cells_with"] = _lc["cells_with_layers"]
-                        q["layer_cells_targeted"] = _lc["cells_targeted"]
-                    if _lc.get("faces_extruded_pct") is not None:
-                        q["layer_faces_extruded_pct"] = _lc["faces_extruded_pct"]
-                elif _walls:
-                    q["layer_coverage_pct"] = min(v["coverage_pct"] for v in _walls.values())
-                    q["layer_coverage_source"] = "per_patch_min"
-                if _walls:
-                    q["per_patch_layers"] = {
-                        n: {"layers": v.get("layers"), "target": v.get("layers_target"),
-                            "coverage_pct": v.get("coverage_pct")} for n, v in _walls.items()}
-            except Exception:
-                logger.exception("finalize: layer-coverage parse failed (non-fatal)")
+    # THE WALL LAYERS, counted on the mesh itself, one count for every mesher (engines/layer_walls): made where the mesh was
+    # built, and here only when it is not on record or was made against another ask
+    from meshpipeline.engines.layer_walls import onto as _layers_onto
+    _layers_onto(q, ws, intake_patches)
     # RUN-18: the plan's cell need (what the part needs, the limit it was built to, whether it was held under it)
     from meshpipeline.engines.cell_need import read_need
     _need_rec = read_need(ws)
@@ -202,25 +167,25 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     if getattr(R, "review_surface_is_body_only", False):
         for _pn in _polymesh_patch_names(ws):
             patch_entities.setdefault(_pn, [])
-    # export the VOLUME mesh (foamToVTK) so the reviewer can slice it to see boundary
-    # layers / internal refinement; body bbox from the input STL for inspection regions.
     _lap("layers_and_review_mesh")
-    volume_path = None
+    # The faces this run made, one file for each patch (engines/boundary_files): the surface, each patch's area and the
+    # wall's distance to the CAD are read off them. A mesh Opus built has no volume file: it looks at the mesh itself.
     try:
-        volume_path = R.export_volume_vtk(ws)
+        from meshpipeline.engines.boundary_files import write_boundary
+        write_boundary(ws)
     except Exception:
-        logger.exception("Executor: foamToVTK volume export failed (non-fatal)")
-    _lap("volume_vtk")
-    # The DELIVERABLE surface: the faces this run actually produced, converted from the VTK
-    # boundary the export above leaves beside the volume. Distinct from the review mesh built
-    # earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
+        logger.exception("Executor: the boundary files were not written (non-fatal)")
+    volume_path = None
+    _lap("boundary_files")
+    # The DELIVERABLE surface: the faces this run actually produced, converted from those files. Distinct from the
+    # review mesh built earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
     # navigate by, and the wrong thing to hand a user, who asked for the surface that was generated.
     try:
         from meshpipeline.engines.surface_deliverable import build_surface_msh
         build_surface_msh(ws)
     except Exception:
         logger.exception("Executor: surface deliverable export failed (non-fatal)")
-    # each boundary's AREA, off the same VTK boundary: the shared port-area gate holds every
+    # each boundary's AREA, off the same files: the shared port-area gate holds every
     # inlet/outlet to the opening the user declared (engines/region_check.py)
     try:
         from meshpipeline.engines.region_check import patch_areas_from_vtk, recorded_port_openings

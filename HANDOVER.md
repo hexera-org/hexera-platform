@@ -129,7 +129,7 @@ Not started:
 - **FEA shell.** Tools:
   - mid-surface (`cad/midsurface.py`, `shell_pairs.py`);
   - layout and count solve (`engines/shell_plan`, `shell_structure`, `shell_places`, `shell_mesh`);
-  - region fixes as tools (`shell_ai_find` / `decide` / `fix`).
+  - region tools (`engines/gmsh/shell_region_tools`); Opus is asked where a sheet stops (`engines/shell_spot`).
 
   Review: `shell_quality`, EVEN-1, STRUCT-A, `shell_mark`. Delivery: `shell_writers` (Nastran / FEMAP), `shell_delivery`. The stage's "Mesh as" (`shell_check`) stays the switch.
 - **Mixed shell + solid.**

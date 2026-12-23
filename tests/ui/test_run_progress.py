@@ -41,6 +41,24 @@ SETUP = """
 """
 
 
+def test_a_run_no_worker_has_says_so_under_a_finished_check(live):
+    """dev-areen, 22 Dec: the part's check was already in the box, and the run showed nothing for the three minutes it
+    waited for a worker."""
+    out = live.evaluate("(async () => {" + SETUP + """
+      Stage.ensureProc();
+      Stage.rows.repair.state = 'done';
+      Stage.waiting('Waiting for a free machine (this can take up to 4 minutes).');
+      const waiting = line();
+      ev({type:'stage', stage:'builder'});
+      const planning = line();
+      Stage.waiting('');
+      return {waiting, planning};
+    })()""", timeout=60)
+    w = out["waiting"]
+    assert w["live"] and w["row"] == "engine" and "waiting for a free machine" in w["now"].lower(), w
+    assert out["planning"]["row"] == "design" and "Waiting" not in out["planning"]["now"], out["planning"]
+
+
 def test_the_run_line_follows_the_run_row_by_row(live):
     out = live.evaluate("(async () => {" + SETUP + """
       Stage.ensureProc();
@@ -108,7 +126,7 @@ def test_a_rebuild_runs_the_rows_again_and_a_failed_run_stops_where_it_was(live)
     assert s["row"] == "build" and s["step"] == "Getting the machine ready", s
     assert re.match(r"^Still getting the machine ready · \d", s["now"]), s
     build = next(r for r in s["rows"] if ":build:" in r)
-    assert "The last try stopped: the review asked for changes · building it again" in build and "Attempt 2" in build
+    assert "The last try stopped: the review asked for changes · building it again" in build and "Try 2" in build
     # a pinned engine is named by its plain label, never its id
     assert s["rows"][1] in ("skip:engine:", "done:engine:Cube mesh (even layer along the wall)"), s["rows"]
     assert any(r.startswith("back:review:") for r in s["rows"]), s["rows"]

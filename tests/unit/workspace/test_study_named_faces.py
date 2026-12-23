@@ -91,7 +91,8 @@ def test_without_the_session_row_the_worker_takes_the_names_the_part_s_conversat
 
 def test_a_worker_on_a_part_with_no_named_faces_is_told_nothing_more(tmp_path, monkeypatch):
     seen = _run(tmp_path, monkeypatch, (None, "fea", []))
-    assert "support" not in seen["words"] and seen["told"] is None and seen["final_check"] is None
+    assert "support" not in seen["words"] and seen["told"] is None
+    assert seen["final_check"].check is None            # (the delivery's own checks alone: pipeline/delivery_checks)
 
 
 def test_the_delivered_quality_json_of_a_study_build_carries_the_named_roles(tmp_path, monkeypatch):

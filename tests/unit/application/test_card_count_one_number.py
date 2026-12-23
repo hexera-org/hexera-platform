@@ -67,7 +67,7 @@ def test_on_a_part_opus_owns_no_count_is_read_from_the_notes(monkeypatch):
     monkeypatch.setattr(geometry_check, "read_check", lambda sid: {})
     monkeypatch.setattr(PM, "parts_seen", lambda check: {"table": []})
     monkeypatch.setattr(PM, "_read", lambda sid, name: None)
-    owned = kept_part.session(sid="s1", purpose="structural", dimensionality="3D",
+    owned = kept_part.opus_session(sid="s1", purpose="structural", dimensionality="3D",
                               user_notes=[U.make("400k cells", source="chat", turn=2)])
     assert EC.owns(owned)
     assert PM.count_now(owned) is None

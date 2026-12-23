@@ -89,13 +89,12 @@ def test_the_engine_line_says_when_a_hex_core_mesh_has_no_cubes():
 
 def test_a_pipe_meshed_by_the_hex_core_is_never_shown_as_a_cube_core(tmp_path):
     """c07 (10 Dec): a pipe elbow's 66% prisms and 34% tetrahedra were shown "Engine: Hex core (wall layers + cube
-    core)". With no census the internal flow's line says what it builds; with no cubes planned the census still goes."""
+    core)". The census goes with the result whatever was planned, and names what was built."""
     import dataclasses
 
     from meshpipeline.engines.bodyfit import internal_run as IR
     fr, r = _result("bodyfit", None)
     r = dataclasses.replace(r, purpose="internal_cfd")
-    assert fr._engine_line(r) == f"Engine: {CC.NO_CORE_WORDS}"
     got = IR.cube_share(tmp_path, WINDSOR_GROUNDED, {}, None)
     assert got["cell_census_layered"] is True and got["cell_census"]
     r = dataclasses.replace(r, mesh_size={"cells": 1, **got})
@@ -132,18 +131,13 @@ def test_the_plan_card_says_hex_core_only_when_cubes_are_planned():
     assert CC.plan_lead(HX.choose(flat)[0]).startswith("Plan, ")
 
 
-def test_the_plan_cards_engine_line_names_no_cube_core_inside():
-    assert CC.planned_engine_words("bodyfit", "internal_cfd", "Hex core") == CC.NO_CORE_WORDS
-    assert CC.planned_engine_words("bodyfit", "external_cfd", "Hex core") == "Hex core"
-    assert CC.planned_engine_words("snappy", "internal_cfd", "snappyHexMesh") == "snappyHexMesh"
-
-
-def test_the_internal_plan_card_is_never_called_a_hex_core():
+def test_the_internal_plan_is_a_hex_core_whenever_it_has_layers():
+    # 22 Dec: the hex core on the card gives hexahedra inside a part too, wherever they fit
     from meshpipeline.engines.bodyfit import internal_plan as IP
-    words = IP.plan_words({"cells_across": 13, "h_narrow_m": 0.001, "h_max_m": 0.004, "layer_words": "5 layers",
-                           "estimated_cells": 100_000})
-    assert words.startswith("Plan (inside), wall-layer prisms and tetrahedra: about 13 cells across")
-    assert "Hex core" not in words
+    plan = {"cells_across": 13, "h_narrow_m": 0.001, "h_max_m": 0.004, "layer_words": "5 layers", "layers": 5,
+            "wall_m": 0.002, "estimated_cells": 100_000}
+    assert IP.plan_words(plan).startswith("Hex core plan (inside): about 13 cells across")
+    assert IP.plan_words({**plan, "layers": 0}).startswith("Plan (inside), wall-layer prisms and tetrahedra: ")
 
 
 def test_the_cubes_share_of_the_volume_is_said_first():
@@ -170,7 +164,6 @@ def test_a_hex_core_run_with_no_cubes_says_so_in_the_result_with_why(tmp_path):
     # a run whose cubes were built says nothing of the kind
     q2 = {**SAENOTCH, "cell_census_layered": True, "bodyfit": {"filler": {"filler": HX.CUBES, "why": HX.WHY_CUBES}}}
     assert "no_cube_core" not in mesh_size_record(RunOutcome(executor_success=True, quality=q2), str(tmp_path))
-    assert CC.no_core_reason({"why": HX.WHY_WORSE}).startswith("the mesh with cubes missed a check")
 
 
 def test_the_fillers_line_says_the_cubes_share_of_the_volume_first():
@@ -192,5 +185,8 @@ def test_a_cube_core_is_judged_by_the_volume_it_fills_and_every_line_agrees():
     assert said.startswith("Cubes fill 77% of the mesh's volume (5% of its cells).") and "only" not in said
     # cubes in a thin shell of the volume are no core, whatever their count; no cubes at all never are
     assert not CC.has_cube_core(cen, {"hexahedra": 20.0, "prisms": 30.0, "tetrahedra": 50.0})
-    assert "no cube core" in CC.engine_words("hex core", cen, layered=True, volume={"hexahedra": 20.0})
+    said = CC.engine_words("hex core", cen, layered=True, volume={"hexahedra": 20.0})
+    assert said == "wall-layer prisms and tetrahedra, with hexahedra in 20% of the volume"
+    assert "no cube core" in CC.engine_words("hex core", CC.census({"prisms": 10, "tetrahedra": 5}), layered=True,
+                                             volume={"prisms": 30.0, "tetrahedra": 70.0})
     assert not CC.has_cube_core(CC.census({"prisms": 10, "tetrahedra": 5}), {"hexahedra": 90.0})

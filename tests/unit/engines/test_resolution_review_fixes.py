@@ -156,8 +156,8 @@ class TestTheBestSoundMeshIsDelivered:
         # upload, the owner read by opus_run.owner_of (re-audit 8 tests ROUTE 23); Opus's run never reaches it
         state = {"executor_success": True, "retry_count": bcfg.MAX_BUILDER_RETRIES + 1,
                  "job_id": "j", "engine": "cfmesh", "openfoam_workspace": a2,
-                 "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "2D",
-                 "geometry": {"ref": KP.upload_ref("section.step")},
+                 "purpose": "conjugate_heat_transfer", "input_kind": "body-surface", "dimensionality": "3D",
+                 "geometry": {"ref": KP.upload_ref("section.ecxml")},
                  "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
                                     {"name": "frontAndBack", "type": "empty"}],
                  "requirement_caveats": [note],

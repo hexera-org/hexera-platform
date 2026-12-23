@@ -13,7 +13,8 @@ LAD-cfd-23  CUBES FILL THE OPEN AIR, A THIN BAND OF TETRAHEDRA JOINS THEM TO THE
             each cube size reaches out to where the tetrahedral fill's cell (wall cell + growth x
             distance) is twice its edge, so a cube is never coarser than the tetrahedra it replaces;
             at most BETWEEN cubes of one size before the next; the near wake keeps the cubes no larger
-            than the plan's wake cell, and the finest cubes reach two of their edges past the cut. The
+            than the plan's wake cell, and a region no larger than its own size, both finer than the wall
+            cell when that is asked; the finest cubes reach two of their edges past the cut. The
             cubes stop so the band is BAND_FIRST_CELLS wall cells at its thinnest (thinner, its first
             tetrahedron spans it and stands a third taller than the tetrahedral fill's), and the band's
             cells on the layer top are the wall cell, finer only where the plan's last layer would be
@@ -39,7 +40,7 @@ LAD-cfd-24  THE CUBES ARE CHOSEN BY RULE AND NEVER MAKE A PART WORSE THAN THE TE
             cubes. The core is built once per run and every route fills with it; a core that cannot
             be built gives tetrahedra for the whole run. The record says which filler was delivered
             and why.
-INT-tmp22   (behind INTERNAL_CUBES) THE SAME CUBES INSIDE AN INTERNAL FLOW: in a box round the fluid's
+INT-tmp22   THE SAME CUBES INSIDE AN INTERNAL FLOW: in a box round the fluid's
             closed wall (the caps closing the openings), kept from the point inside it, every group of
             MIN_ISLAND_CUBES kept; route iP's band fills between the layer top and the join.
 INT-tmp23   ONLY WHERE THE PASSAGE HAS ROOM: the stack and the band on both walls and ROOM_CUBES cubes
@@ -57,10 +58,9 @@ RULE_SURFACE = "LAD-cfd-tmp1"
 SPEC_KEY = "hexcore"
 #: the folder beside the case the core is built in (removed at the end of the run)
 CORE_DIR = "_hexcore"
-#: the join's patch on the cubes' side and on the band's side, and the cubes' (unused) body patch
+#: the join's patch on the cubes' side and on the band's side
 JOIN_CORE = "hexcore_join"
 JOIN_BAND = "hexcore_join_band"
-BODY_PATCH = "hexcore_body"
 #: the join surface handed to gmsh (millimetres, as gmsh meshes)
 JOIN_FILE = "hexcore_join.npz"
 
@@ -103,17 +103,12 @@ PIN_SHARE = 0.25
 #: a cube is cut when its centre is nearer the body than the cut distance plus this share of its edge (half
 #: its diagonal: the whole cube is then clear of the cut distance)
 HALF_DIAGONAL = 0.866
-MAX_LEVELS = 10
+#: how many times OpenFOAM can halve a cube: its cell levels are 32-bit whole numbers (hexRef8 counts 2^level in one)
+MAX_LEVELS = 30
+#: the coarsest cubes' edges are within this share of one another, whatever the box's shape (block_levels)
+OFF_CUBE = 0.1
 #: LAD-cfd-24: the far cell must be at least this many wall cells for the cubes to save anything
 MIN_GROWTH_STEPS = 4.0
-#: LAD-cfd-24's near tie: the cube mesh's faces past 70 degrees may exceed the tetrahedra's by this many, or this
-#: share of theirs, and its full-stack cover may be this many points under theirs
-NEAR_SEVERE_ABS = 5
-NEAR_SEVERE_REL = 0.1
-NEAR_COVER_PCT = 1.0
-#: LAD-cfd-24: the orthogonal-quality floor (Fluent's: a cell under it is unusable); cubes with cells in the fill under
-#: it lose to tetrahedra without
-OQ_FLOOR = 0.01
 #: the box's faces the cubes can carry (the open far field and its inlet and outlet)
 OPEN_KINDS = ("farfield", "inlet", "outlet", "patch")
 
@@ -123,7 +118,6 @@ TETS = "tets"
 WHY_CUBES = "cubes"
 WHY_RULE = "tets_by_rule"
 WHY_STOP = "tets_after_hexcore_stop"
-WHY_WORSE = "tets_better_than_cubes"
 
 
 def levels(wall_m: float, far_m: float) -> int:
@@ -140,6 +134,24 @@ def block_counts(domain_min: Sequence[float], domain_max: Sequence[float], cube_
     plan's own, so a cell is off a cube by at most a few percent)."""
     return [max(1, int(round((float(b) - float(a)) / float(cube_m)))) for a, b in zip(domain_min, domain_max,
                                                                                        strict=True)]
+
+
+def block_levels(wall_m: float, far_m: float, domain_min: Sequence[float] | None,
+                 domain_max: Sequence[float] | None) -> int:
+    """The halvings between the coarsest cube and the wall cell for this box: `levels`, less where the box is too narrow
+    for a whole number of such cubes. A box 200 m long and 0.8 m wide had one cell across, four times as long as it was
+    wide, and every finer cell kept that shape to the wall."""
+    n = levels(wall_m, far_m)
+    if domain_min is None or domain_max is None:
+        return n
+    span = [float(b) - float(a) for a, b in zip(domain_min, domain_max, strict=True)]
+    while n > 0:
+        cube = float(wall_m) * 2 ** n
+        if all(abs(s / (k * cube) - 1.0) <= OFF_CUBE
+               for s, k in zip(span, block_counts(domain_min, domain_max, cube), strict=True)):
+            break
+        n -= 1
+    return n
 
 
 def distance_levels(wall_m: float, growth_rate: float, n_levels: int, cut_m: float = 0.0) -> list[tuple[float, int]]:
@@ -189,11 +201,12 @@ def top_size(wall_m: float, last_m: float = 0.0) -> float:
 TOP_MIN_SHARE = 0.5
 
 
-def wake_level(cube_max_m: float, wake_m: float, n_levels: int) -> int:
-    """The refinement level whose cube is no larger than the plan's wake cell (0 when the coarsest already is)."""
-    if wake_m <= 0 or cube_max_m <= wake_m:
+def region_level(cube_max_m: float, size_m: float) -> int:
+    """The refinement level whose cube is no larger than the size asked of a room in the air, the wake's or a region's (0 when
+    the coarsest already is). Past the wall cell's own level when the ask is finer than the wall: the cubes there halve on."""
+    if size_m <= 0 or cube_max_m <= size_m:
         return 0
-    return int(min(n_levels, math.ceil(math.log2(float(cube_max_m) / float(wake_m)) - 1e-9)))
+    return int(math.ceil(math.log2(float(cube_max_m) / float(size_m)) - 1e-9))
 
 
 def cut_distance(stack_m: float, wall_m: float) -> float:
@@ -318,19 +331,21 @@ def class_levels(wall_m: float, growth_rate: float, n_levels: int, k: int, stack
 
 
 def plan_core(spec: Mapping) -> dict:
-    """LAD-cfd-23: the core's numbers for this plan (metres); the finest cube is the plan's wall cell."""
+    """LAD-cfd-23: the core's numbers for this plan (metres); the finest cube is the plan's wall cell, or the wake's or a
+    region's when they ask finer."""
     from meshpipeline.engines.bodyfit import plan as P
     wall, far = float(spec["wall_m"]), float(spec["far_m"])
-    n = levels(wall, far)
-    cube_max = wall * 2 ** n
     dmin, dmax = list(spec["domain_min"]), list(spec["domain_max"])
+    n = block_levels(wall, far, dmin, dmax)
+    cube_max = wall * 2 ** n
     counts = block_counts(dmin, dmax, cube_max)
     stack = 0.0
     if int(spec.get("layers") or 0) > 0 and float(spec.get("first_m") or 0) > 0:
         stack = P.stack_height(float(spec["first_m"]), float(spec.get("layer_growth") or 1.2), int(spec["layers"]))
-    wake = wake_level(cube_max, float(spec.get("wake_m") or 0.0), n) if spec.get("wake_min") else 0
+    wake = region_level(cube_max, float(spec.get("wake_m") or 0.0)) if spec.get("wake_min") else 0
     # the engineer's refinement regions (boxes, spheres, cylinders), each at the level whose cube fits its size
-    region_levels = [wake_level(cube_max, float(r.get("m") or 0.0), n) for r in spec.get("regions") or []]
+    # (22 Dec: one asked finer than the wall cell is cut that fine too - held at the wall cell it changed nothing there)
+    region_levels = [region_level(cube_max, float(r.get("m") or 0.0)) for r in spec.get("regions") or []]
     cut = cut_distance(stack, wall)
     return {"rule": RULE_BUILD, "levels": n, "cube_min_m": wall, "cube_max_m": cube_max, "block_counts": counts,
             "distance_levels": distance_levels(wall, float(spec.get("growth_rate") or P.GROWTH_RATE), n, cut),
@@ -356,11 +371,9 @@ def choose(spec: Mapping, patch_kinds: Sequence[str] = ()) -> tuple[bool, str]:
 #: with the same core of cubes as external flow, cut short of the whole closed fluid wall (the wall and every
 #: opening's cap, so the castellation cannot leak out of an opening), in a box round the fluid (its bounds + one
 #: coarsest cube) from the point inside the fluid; the band of tetrahedra is the volume between the layer top (and the
-#: caps) and the cubes' join, the join loops its holes. The hex core's own way since 22 Dec (on two manifolds the same
-#: angles and skewness as tetrahedra alone in the same time, 5-19% fewer cells, 26-42% of the fluid hexahedra); the
-#: engineer's choice of tetrahedra turns it off for a build (the plan's "internal_cubes")
+#: caps) and the cubes' join, the join loops its holes. The hex core's only way since 22 Dec: a card with the hex core
+#: gives hexahedra wherever they fit, inside a part as round one, with nothing to switch on or off
 RULE_INSIDE = "INT-tmp22"
-INTERNAL_CUBES = True
 #: the core's own box patch inside (it must end empty: a face left on it means the castellation leaked out)
 BOX_PATCH = "hexcore_box"
 #: INT-tmp22: kept groups of cubes cut off from each other (one per wide chamber) are all kept when they have at least
@@ -370,12 +383,6 @@ MIN_ISLAND_CUBES = 64
 #: stack on both walls, the band on both (BAND_FIRST_CELLS wall cells) and at least ROOM_CUBES cubes across
 RULE_ROOM = "INT-tmp23"
 ROOM_CUBES = 4
-
-
-def internal_cubes_on(spec: Mapping) -> bool:
-    """INT-tmp22: whether this internal run builds cubes (the switch, or the plan's own "internal_cubes")."""
-    v = spec.get("internal_cubes")
-    return bool(INTERNAL_CUBES if v is None else v)
 
 
 def room_needed(stack_m: float, wall_m: float, n: int = ROOM_CUBES) -> float:
@@ -434,50 +441,6 @@ def inside_box(lo: Sequence[float], hi: Sequence[float], cube_m: float) -> tuple
     return lo2, [a + k * c for a, k in zip(lo2, n, strict=True)], n
 
 
-def inside_point(p: Sequence[float], lo: Sequence[float], finest_m: float) -> list[float]:
-    """INT-tmp22: the point inside the fluid as snappyHexMesh takes it - off every face of the finest cubes (a point on a
-    face is refused): an axis within a thousandth of a finest cube of a face plane is moved a hundredth of one."""
-    out = []
-    f = float(finest_m)
-    for a, b in zip(p, lo, strict=True):
-        t = (float(a) - float(b)) / f
-        out.append(float(a) + (0.01 * f if abs(t - round(t)) < 1e-3 else 0.0))
-    return out
-
-
-def near_tie(cubes: Mapping, tets: Mapping) -> bool:
-    """LAD-cfd-24: whether the tetrahedra's mesh is no more than a near tie with the cubes' (the cubes are kept).
-    Each record: {fatal, failed_checks, severe_non_ortho_faces, layer_area_full_pct}."""
-    if cubes.get("fatal") and not tets.get("fatal"):
-        return False
-    if int(cubes.get("failed_checks") or 0) > int(tets.get("failed_checks") or 0):
-        return False
-    sc, st = int(cubes.get("severe_non_ortho_faces") or 0), int(tets.get("severe_non_ortho_faces") or 0)
-    if sc > st + max(NEAR_SEVERE_ABS, NEAR_SEVERE_REL * st):
-        return False
-    fc, ft = cubes.get("layer_area_full_pct"), tets.get("layer_area_full_pct")
-    return not (fc is not None and ft is not None and float(fc) < float(ft) - NEAR_COVER_PCT)
-
-
-def _oq(r: Mapping):
-    q = r.get("fill_min_orthogonal_quality")
-    return r.get("min_orthogonal_quality") if q is None else q
-
-
-def under_floor(r: Mapping) -> bool:
-    """A mesh record whose smallest orthogonal quality in the fill (the band and the cubes; a sliver inside the layers
-    is the same with either filler) was measured and is under the floor."""
-    q = _oq(r)
-    return q is not None and float(q) < OQ_FLOOR
-
-
-def slivers_lose(cubes: Mapping, tets: Mapping) -> bool:
-    """LAD-cfd-24: the cubes' mesh has cells under the orthogonal-quality floor (slivers where the band meets the
-    join) and the tetrahedra's has none, no broken cell and no more missed checks: the tetrahedra replace it."""
-    return (under_floor(cubes) and _oq(tets) is not None and not under_floor(tets)
-            and not tets.get("fatal") and int(tets.get("failed_checks") or 0) <= int(cubes.get("failed_checks") or 0))
-
-
 #: LAD-cfd-24: a flagged place is the fill's (the band or the cubes) when it is at least this share of the planned
 #: stack from the wall - the layer top's own faces count as the fill's, as the band's tetrahedra stand on them
 FILL_FROM_STACK = 0.9
@@ -488,21 +451,6 @@ def in_fill(dist_m, stack_m):
     `stack_m`: one height, or one per place (LAD-cfd-tmp37: the local stack under it)."""
     import numpy as np
     return np.asarray(dist_m, float) >= FILL_FROM_STACK * np.asarray(stack_m, float)
-
-
-def fill_may_cause(entry: Mapping, route: str, fill_places: bool | None) -> bool:
-    """LAD-cfd-24: whether the cube mesh's miss is one the band or the cubes could cause, so building the same route
-    with tetrahedra could help. `fill_places`: whether checkMesh flagged a place in the fill (None: no place was
-    read). Slivers under the orthogonal-quality floor are the band's; a missed check is the fill's unless every
-    flagged place is inside the layers; a stack kept on too little of the wall is the fill's only on route B, whose
-    layers snappyHexMesh grows on the band (the other routes' layers are the same with either filler)."""
-    if under_floor(entry):
-        return True
-    missed = (not entry.get("mesh_ok") or bool(entry.get("fatal"))
-              or int(entry.get("severe_non_ortho_faces") or 0) > 0)
-    if missed:
-        return fill_places is not False
-    return route == "B"
 
 
 def _hex_share(filler: Mapping) -> float | None:
@@ -546,9 +494,6 @@ def filler_words(filler: Mapping | None) -> str:
         said = said.removesuffix(", so plain tetrahedra fill the air").rstrip(".")
         return ("The cube fill could not be built this time (" + (said or "the cube fill could not be built for this part")
                 + "), so tetrahedra fill the air: this mesh has no cubes.")
-    if why == WHY_WORSE:
-        return ("Plain tetrahedra fill the air: the mesh with cubes missed a check, and the same mesh with "
-                "tetrahedra came out clearly better.")
     if why == WHY_RULE:
         return "Plain tetrahedra fill the air: " + (said or "the cube fill does not suit this part") + "."
     return ""
@@ -573,28 +518,10 @@ def _inside_words(filler: Mapping, why: str) -> str:
     if why == WHY_STOP:
         return (f"The cube fill could not be built this time ({said or 'the cube fill could not be built'}), so "
                 "tetrahedra fill the passages: this mesh has no cubes.")
-    if why == WHY_WORSE:
-        return ("Tetrahedra fill the passages: the mesh with cubes missed a check, and the same mesh with tetrahedra "
-                "came out clearly better.")
     if why == WHY_RULE:
         return (said[0].upper() + said[1:] + ".") if said else "Tetrahedra fill the passages."
     return ""
 
-
-#: LAD-cfd-tmp68, THE CUBE CUTTING IS PLANNED FROM COUNTS: its seconds are planned before it starts from the cubes the
-#: plan makes (estimate_cubes) and the wall's triangles at fixed rates (fit over 118 castellations of the batch_001
-#: sweep on 4-12 ranks: seconds = 1 + 52.5 per million cubes + 54.4 per million wall triangles; measured / planned
-#: 0.48-1.38 for 9 in 10, 3.5 at worst). The plan is recorded as information only (5 Dec, the owner: no time limit ends
-#: or refuses a step that is still making progress; the castellation is stopped only stalled or crawling, INT-tmp48).
-#: cap_s (CAST_CAP_FACTOR times the plan, never under CAST_CAP_FLOOR_S) is recorded beside it as the size of a run far
-#: past its plan. The cube count is planned low (the same logs, the wall's area taken from its triangle count and
-#: median edge: planned / made 0.17-1.29, 0.49 at the median), so the factor is wide
-RULE_CAST_PLAN = "LAD-cfd-tmp68"
-CAST_FIXED_S = 1.0
-CAST_S_PER_MCUBE = 52.5
-CAST_S_PER_MTRI = 54.4
-CAST_CAP_FACTOR = 8.0
-CAST_CAP_FLOOR_S = 300.0
 
 
 def shell_volume(area_m2: float, r_m: float, box_m3: float) -> float:
@@ -641,26 +568,19 @@ def estimate_cubes(spec: Mapping, core: Mapping, area_m2: float, class_area_m2: 
     return int(round(total))
 
 
-def castellate_plan(cubes: int, wall_triangles: int) -> dict:
-    """LAD-cfd-tmp68: the cube cutting's planned seconds and its safety stop, from counts at fixed rates only."""
-    s = CAST_FIXED_S + CAST_S_PER_MCUBE * float(cubes) / 1e6 + CAST_S_PER_MTRI * float(wall_triangles) / 1e6
-    return {"rule": RULE_CAST_PLAN, "cubes_planned": int(cubes), "wall_triangles": int(wall_triangles),
-            "planned_s": round(s, 1), "cap_s": round(max(CAST_CAP_FLOOR_S, CAST_CAP_FACTOR * s), 1)}
-
-
 def _cells(n) -> str:
     n = float(n)
     return f"{n / 1e6:.2g} million" if n >= 1e6 else f"{int(round(n / 1000.0))} thousand"
 
 
-__all__ = ["BOX_PATCH", "INTERNAL_CUBES", "MIN_ISLAND_CUBES", "ROOM_CUBES", "RULE_INSIDE", "RULE_ROOM",
-           "choose_inside", "inside_box", "inside_point", "internal_cubes_on", "narrow_words", "passage_room",
+__all__ = ["BOX_PATCH", "MIN_ISLAND_CUBES", "ROOM_CUBES", "RULE_INSIDE", "RULE_ROOM",
+           "choose_inside", "inside_box", "narrow_words", "passage_room",
            "room_needed", "room_seed_distance",
-           "BAND_FIRST_CELLS", "BAND_HEIGHT_FLOOR", "BAND_MEDIAL_RATIO", "BAND_SLIP_ANGLE", "FILL_FROM_STACK", "FINER_LEVELS_MAX", "FIRST_CELL_PER_SIZE", "JOIN_REACH", "L3_FLOOR", "CORE_DIR", "CUBES", "JOIN_BAND", "JOIN_CORE", "JOIN_FILE", "OQ_FLOOR", "PIN_SHARE",
+           "BAND_FIRST_CELLS", "BAND_HEIGHT_FLOOR", "BAND_MEDIAL_RATIO", "BAND_SLIP_ANGLE", "FILL_FROM_STACK", "FINER_LEVELS_MAX", "FIRST_CELL_PER_SIZE", "JOIN_REACH", "L3_FLOOR", "CORE_DIR", "CUBES", "JOIN_BAND", "JOIN_CORE", "JOIN_FILE", "PIN_SHARE",
            "RULE_BUILD", "RULE_LOCAL_CUT", "RULE_SURFACE", "SPEC_KEY", "TETS",
            "TOP_MIN_SHARE", "BAND_GRADE_CELLS", "LOCAL_STACK_NODES", "local_stack",
            "band_grade_mm", "block_counts", "choose", "class_levels", "cut_cells", "cut_distance", "distance_levels",
-           "join_level", "join_size", "size_class", "RULE_CAST_PLAN", "castellate_plan", "estimate_cubes",
+           "join_level", "join_size", "size_class", "estimate_cubes",
            "shell_volume",
-           "fill_may_cause", "filler_words", "in_fill", "last_layer", "levels", "near_tie", "plan_core", "slivers_lose", "top_size", "under_floor",
-           "wake_level"]
+           "filler_words", "in_fill", "last_layer", "levels", "plan_core", "top_size",
+           "region_level"]

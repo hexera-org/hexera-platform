@@ -21,7 +21,7 @@ DOUBT = ("You called it a reducer, but both ends are 96 mm across, so this file 
 FITTING = ("The flow region has no straight pipe before or after the fitting; add pipe lengths in CAD if you want the "
            "fitting's own loss.")
 DELIVERED = {"engine": "snappy", "purpose": "internal_cfd", "required_ready": True, "executor_success": True,
-             "mesh_size": {"cells": 412_000, "noun": "cells", "machine": "the standard machine"}}
+             "mesh_size": {"cells": 412_000, "noun": "cells"}}
 
 
 def _fr(status=TerminalStatus.succeeded, **kw) -> FinalResult:

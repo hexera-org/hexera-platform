@@ -16,6 +16,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from tests._geometry_support import source_ref, source_row
+from tests.unit.said_route import said_route
 
 import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
 from meshpipeline.agents.intake import message as msg
@@ -23,7 +24,6 @@ from meshpipeline.api.v1 import chat
 from meshpipeline.application import chat_attachments as CA
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import purpose_map as pm
-from meshpipeline.application import shell_check
 
 SID = uuid.UUID("44444444-4444-4444-8444-444444444444")
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="55555555-5555-4555-8555-555555555555")
@@ -33,7 +33,7 @@ HOLD_LINE = "I'll show the part on the check beside the chat - confirm it there.
 def _session(**kw) -> SimpleNamespace:
     """Before the plan step: an upload, no intake approval, no job."""
     base = {"id": SID, "owner_id": "alice", "job_id": None, "purpose": "", "geometry_source": source_row(STEP),
-            "messages": pm.with_route_set([{"role": "user", "content": "Structural FEA of this bracket"}], "fea"),
+            "messages": said_route([{"role": "user", "content": "Structural FEA of this bracket"}], "fea"),
             "intake_gate": {},
             "intake_patches": [], "dimensionality": "", "user_notes": [], "request_txt": None, "review_brief_txt": "",
             "domain": "", "mesh_engine": "", "engine_params": {}, "input_kind": "", "requested_mesh_fidelity": None}
@@ -44,10 +44,8 @@ def _session(**kw) -> SimpleNamespace:
 def part(monkeypatch):
     """Opus set an FEA solid from the words; the stage leaves the part a solid (Opus's) or a shell (no Opus path)."""
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
-    monkeypatch.setattr(pm, "solid_fea", lambda r, m: r.route == pm.ROUTE_FEA)
     got = SimpleNamespace(mesh_as="solid", row=_session(), taken=[], asked=[], held=[], said=[], keys=["k1"],
                           outcome=None, intake=None)
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: got.mesh_as)
 
     class Repo:
         async def get_for_owner(self, db, sid, owner, organization_id=None):
@@ -119,14 +117,6 @@ async def test_a_flow_read_from_the_words_is_neither_told_to_opus_nor_put_on_the
     assert not part.asked[0].get("told")
 
 
-async def test_on_a_kept_route_the_restage_keeps_its_own_line(part):
-    part.mesh_as = "shell"
-    part.outcome = _outcome(restage=True)
-    got = await _turn(part)
-    assert not EC.owns(part.row)
-    assert got.reply == HOLD_LINE and got.restage is True and part.asked == [] and part.taken == []
-
-
 # --------------------------------------------------------------- 2. every status on Opus's part, no older reply at all
 @pytest.mark.parametrize("status", list(set(msg.MessageStatus) - {msg.MessageStatus.not_found}))
 async def test_every_turn_on_opus_s_part_before_the_plan_step_goes_to_opus(part, monkeypatch, status):
@@ -169,19 +159,6 @@ async def _intake_turn(part, monkeypatch, *, becomes: str):
     return await _turn(part, "mesh it")
 
 
-async def test_a_part_that_becomes_opus_s_in_the_plan_turn_gets_opus_s_plan_and_never_the_intake_s(part, monkeypatch):
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k0", "status": "done"})      # (Opus has spoken before)
-    got = await _intake_turn(part, monkeypatch, becomes="solid")
-    assert got.engineer_reply == "k1" and got.reply == "" and part.asked[0]["first"] is True
-    assert part.taken == ["Here's the plan. Press Proceed."]
-
-
-async def test_on_a_kept_route_the_intake_s_plan_reply_stays(part, monkeypatch):
-    got = await _intake_turn(part, monkeypatch, becomes="shell")
-    assert got.reply == "Here's the plan. Press Proceed." and got.engineer_reply is None
-    assert part.asked == [] and part.taken == []
-
-
 # ---------------------------------------------------------------------------------------- 3. Opus not answering
 async def test_opus_not_answering_is_said_plainly_in_one_line(part):
     # (20 Dec: nothing is held for a later read - asked once more, then one plain line)
@@ -189,7 +166,8 @@ async def test_opus_not_answering_is_said_plainly_in_one_line(part):
     part.outcome = _outcome(restage=True)
     got = await _turn(part)
     assert len(part.asked) == 2                                          # (asked once more)
-    assert got.reply in (EC.NO_ANSWER, EC.NO_PLAN_YET) and part.said == [got.reply] and part.taken == [HOLD_LINE]
+    # (nothing of it was kept here: only then is the user asked for it again)
+    assert got.reply == EC.NOT_SENT and part.said == [got.reply] and part.taken == [HOLD_LINE]
 
 
 # -------------------------------------------------------------------------------------------- 4. Opus's brief
@@ -201,25 +179,12 @@ async def test_opus_s_brief_before_the_plan_step_is_the_engineer_flag_alone(part
     assert await chat._history_brief(part.row, "alice", waits) == got
 
 
-async def test_a_kept_route_s_brief_keeps_its_proceed_line(part, monkeypatch):
-    from meshpipeline.agents.intake import approval as ap
-    from meshpipeline.application import part_matches as PM
-    part.mesh_as = "shell"
-    monkeypatch.setattr(PM, "view", lambda s, owner_id="": None)
-    monkeypatch.setattr(chat, "build_brief", lambda s, **k: {"purpose": "structural"})
-    got = await chat._brief(_session(request_txt="mesh it"), "alice",
-                            {"kind": "plan", "state": "waiting", "can_approve": True})
-    assert got["proceed_ask"] == ap.PROCEED_ASK and "mesh_plan" not in got
-
-
 # ------------------------------------------------------------------------- 5. every turn marks the route it is on
 def test_every_turn_asked_marks_its_route_and_carries_what_the_app_did(monkeypatch):
     # (a turn nobody typed and a typed one both go through ask: none reads an earlier turn's route)
     from meshpipeline.contracts import geometry_check as seam
     marked, sent = [], []
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
-    monkeypatch.setattr(pm, "solid_fea", lambda r, m: True)
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     monkeypatch.setattr(EC, "mark_early", lambda sid, route: marked.append(route))
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "_write_owed", lambda sid, row: None)

@@ -42,7 +42,7 @@ def test_small_faces_do_not_take_the_sampling_of_the_biggest(model):
     d = s.f.add("Distance")
     s.f.setNumbers(d, "SurfacesList", faces)
     n = s._sampling(2, faces, 10.0)
-    assert len(faces) * n * n > SIZES.MAX_FIELD_POINTS
+    assert len(faces) * n * n > SIZES.WORTH_A_FIELD
     got = s._sampled(d, faces, [], 10.0)
     assert s.f.getType(got) == "Min"
     parts = [int(x) for x in s.f.getNumbers(got, "FieldsList")]
@@ -51,6 +51,17 @@ def test_small_faces_do_not_take_the_sampling_of_the_biggest(model):
         for t in s.f.getNumbers(k, "SurfacesList"):
             assert s.f.getNumber(k, "Sampling") >= s._sampling(2, [int(t)], 10.0)
     assert _points(got) < 0.2 * len(faces) * n * n
+
+
+def test_a_long_face_among_a_few_small_ones_is_not_all_of_them(model):
+    # (22 Dec: 33 holes of 4 mm took the sampling of the one long face beside them, 1.9 million points, 3 s of every build)
+    faces = _plate_and_studs(5)
+    s = _sizer()
+    d = s.f.add("Distance")
+    s.f.setNumbers(d, "SurfacesList", faces)
+    n = s._sampling(2, faces, 20.0)
+    assert SIZES.WORTH_A_FIELD < len(faces) * n * n < 2_000_000
+    assert _points(s._sampled(d, faces, [], 20.0)) < 0.3 * len(faces) * n * n
 
 
 def test_a_field_with_few_points_is_left_as_it_was(model):
@@ -66,7 +77,7 @@ def test_the_split_field_sizes_the_mesh_as_the_whole_one_did(model, monkeypatch)
     faces = _plate_and_studs(40)
     counts = []
     for bound in (10 ** 12, 0):
-        monkeypatch.setattr(SIZES, "MAX_FIELD_POINTS", bound)
+        monkeypatch.setattr(SIZES, "WORTH_A_FIELD", bound)
         s = _sizer()
         d = s.f.add("Distance")
         s.f.setNumbers(d, "SurfacesList", faces)

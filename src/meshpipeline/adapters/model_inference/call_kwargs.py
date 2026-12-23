@@ -95,7 +95,7 @@ def spec_for(role: str) -> SamplingSpec:
                             temperature=provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                             thinking_off=True, effort=provcfg.SEARCH_SUMMARIZER_EFFORT)
     if role == "shell_fixer":
-        # AILOOP-11: the shell AI fix loop asks what the visual reviewer asks (pictures, one tool call), so it
+        # AILOOP-11: a sheet's run asks at a stop what the visual reviewer asks (pictures, one tool call), so it
         # samples as the reviewer does; how hard Claude thinks is its own
         return SamplingSpec(max_tokens=rcfg.REVIEWER_MAX_TOKENS,
                             temperature=rcfg.REVIEWER_TEMPERATURE,

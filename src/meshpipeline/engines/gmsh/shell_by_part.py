@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engines.mesher_cores import CORES
 from meshpipeline.settings.env import optional_env
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ logger = logging.getLogger(__name__)
 #: SHMESH-21k: on (False: every step runs on the whole mesh in this process, as before)
 PER_PART = True
 #: the most children at once
-MAX_WORKERS = 16
+MAX_WORKERS = CORES["sheet"]
 #: a mesh under this many elements runs its pieces here (a fork and its files cost more than they save)
 MIN_ELEMENTS = 4000
 #: memory kept free for the rest of the machine, and planned per child on top of the parent's, MB

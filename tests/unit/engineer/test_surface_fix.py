@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -114,6 +113,45 @@ def test_opus_script_runs_in_the_box_on_the_surface_the_mesher_reads(tmp_path):
         assert f.read_bytes() == before
 
 
+@pytest.mark.skipif(not JAIL.available()[0], reason="no locked box on this machine")
+def test_a_script_is_tried_at_the_stop_on_the_surface_that_build_read(tmp_path):
+    b1 = tmp_path / "builds" / "b1"
+    f = b1 / "case" / "input.stl"
+    f.parent.mkdir(parents=True)
+    write_stl_binary(f, _box() * 1e-3)
+    (b1 / "spot.json").write_text(json.dumps({"at_mm": [[1, 1, 1]], "all_mm": [[1, 1, 1]], "wall_cell_there_mm": 0.1}))
+    fix = {"op": "fix_spot", "how": "script", "base": "b1",
+           "code": "d = np.linalg.norm(NODES - np.array(SPOT['at_mm'][0]), axis=1)\nNODES[d < 0.1] -= 0.04\nprint('moved', (d < 0.1).sum())"}
+    assert SF.CFMESH.try_script(fix, b1) is None            # (that build got to no surface)
+    SF.leave(b1, f)
+    was = f.read_bytes()
+    got = SF.CFMESH.try_script(fix, b1)()
+    assert "your script" in got["said"] and "moved 1" in got["said"] and len(got["surface"][1]) == len(SF.read(f).T)
+    with pytest.raises(JAIL.Refused, match="outside the spot") as no:
+        SF.CFMESH.try_script({**fix, "code": "NODES += 1\nprint('all of it')"}, b1)()
+    assert "all of it" in str(no.value) and no.value.at == [[1, 1, 1]] and len(no.value.surface[1]) == len(SF.read(f).T) and not no.value.ours
+    assert f.read_bytes() == was and [x.name for x in b1.iterdir() if "script" in x.name] == [SF.ROOM]
+
+
+def test_a_script_that_is_not_taken_is_told_what_lies_in_its_reach_and_what_it_printed(tmp_path, monkeypatch):
+    s = _skin(_box())
+    assert "0 whole triangles and 0 nodes that no triangle outside shares: there is no node to move there" in SF.room(
+        s, np.array([[1.0, 1.0, 1.0]]), 0.2)
+    corner = SF.room(s, np.array([[1.0, 1.0, 1.0]]), 0.4)      # (its triangles are whole in reach, and only it is free)
+    assert "and 1 nodes that no triangle outside shares" in corner and "no node to move" not in corner
+    f = tmp_path / "input.stl"
+    write_stl_binary(f, _box() * 1e-3)
+
+    def ran(code, blob, told, keep, **_):
+        keep.write_bytes(blob)
+        return JAIL.Run(True, printed="moved 0 nodes")
+    monkeypatch.setattr(JAIL, "run_surface", ran)
+    was = f.read_bytes()
+    with pytest.raises(RuntimeError, match="(?s)changed no triangle; within 0.2 mm .* no node to move there.*it printed:\nmoved 0 nodes"):
+        SF.scripts(tmp_path, f, [{"how": "script", "code": "x", "at_mm": [[1, 1, 1]], "reach_mm": 0.2}], [])
+    assert f.read_bytes() == was
+
+
 def test_every_triangle_mesher_has_a_fixer_that_takes_a_script():
     from meshpipeline.engineer import controls as C
     from meshpipeline.engineer.routes.foam_cfd import INSIDE_ROUTES, ROUTES
@@ -126,7 +164,7 @@ def test_every_triangle_mesher_has_a_fixer_that_takes_a_script():
     assert all("script" not in m.HOWS or m.problems({"how": "script"}) for m in C.spot_modules())
 
 
-def test_a_stop_that_names_no_cell_says_what_is_wrong_on_the_surface(tmp_path):
+def test_a_stop_that_names_no_place_says_apart_what_is_wrong_on_the_surface(tmp_path):
     from meshpipeline.engineer.routes.base import BuildResult
     out = tmp_path / "builds" / "b1"
     (out / "case").mkdir(parents=True)
@@ -140,7 +178,33 @@ def test_a_stop_that_names_no_cell_says_what_is_wrong_on_the_surface(tmp_path):
     r = SF.stopped(tmp_path, "b1", BuildResult(build_id="b1", ok=False, seconds=1.0, error="cfMesh made no mesh"), makes="cfMesh: x",
                    surface=out / "case" / "input.stl", cell_mm=0.1, fixes=False)
     spot = SF.CFMESH.read(out)
-    assert not r.ok and "3 open edges" in spot["why"] and spot["faces"] == ["F1"] and spot["count"] == 3 and len(spot["all_mm"]) == 3
+    # (told as a fault of the surface, with its places: never as the place the mesher stopped at)
+    assert not r.ok and "3 open edges" in spot["the_surface_it_was_given"] and spot["at_mm"] == [] and spot["count"] == 0
+    assert sum(p["how_many"] for p in spot["faults_of_that_surface"]) == 3
+    # stopped for its size: the counts, never a fault of the surface it was given
+    (out / "native.json").write_text(json.dumps({"rc": -1, "oversize": {"stage": "from the octree", "cells": 90_000_000, "budget": 2_500_000}}))
+    r = SF.stopped(tmp_path, "b1", BuildResult(build_id="b1", ok=False, seconds=1.0, error="cfMesh made no mesh"), makes="cfMesh: x",
+                   surface=out / "case" / "input.stl", cell_mm=0.1, fixes=False)
+    spot = SF.CFMESH.read(out)
+    assert spot["kind"] == "too big" and "90,000,000" in r.error and "2,500,000" in r.error and "open edges" not in r.error
+
+
+def test_places_the_mesher_named_itself_are_the_stop(tmp_path):
+    from meshpipeline.engineer.routes.base import BuildResult
+    out = tmp_path / "builds" / "b1"
+    (out / "case").mkdir(parents=True)
+    (tmp_path / "scene").mkdir()
+    C = _box()
+    write_stl_binary(out / "case" / "input.stl", C * 1e-3)
+    s = _skin(C)
+    np.savez(tmp_path / "scene" / "scene.npz", X=s.P, T=s.T, F=np.ones(len(s.T), dtype=int))
+    (tmp_path / "scene" / "scene.json").write_text(json.dumps({"faces": [{"id": "F1", "parts": ["P1"]}]}))
+    (out / "native.json").write_text("{}")
+    r = SF.stopped(tmp_path, "b1", BuildResult(build_id="b1", ok=False, seconds=1.0, error="outlet_3 has no faces"), makes="cfMesh: x",
+                   surface=out / "case" / "input.stl", cell_mm=0.1, fixes=False, at_mm=[[0.5, 0.5, 1.0]])
+    spot = SF.CFMESH.read(out)
+    assert not r.ok and "outlet_3 has no faces" in spot["why"] and spot["all_mm"] == [[0.5, 0.5, 1.0]] and spot["count"] == 1
+    assert "script" in SF.CFMESH.ways(spot) and not SF.CFMESH.ways(spot)["script"].cannot
 
 
 def test_a_surface_left_inside_out_is_turned_and_one_given_so_is_told(tmp_path, monkeypatch):
@@ -156,7 +220,7 @@ def test_a_surface_left_inside_out_is_turned_and_one_given_so_is_told(tmp_path, 
         hole = np.isin(was.T, np.flatnonzero(np.abs(was.P - was.P.mean(axis=0)).max(axis=1)
                                              < 0.75 * np.ptp(was.P, axis=0).max() / 2)).all(axis=1)
         np.savez(keep, P=was.P, T=was.T[hole], L=was.L[hole])
-        return SimpleNamespace(ok=True, error="", printed="")
+        return JAIL.Run(True)
     monkeypatch.setattr(JAIL, "run_surface", keeps_the_hole)
     applied: list = []
     SF.scripts(tmp_path, f, [{"id": "C1", "how": "script", "code": "x", "at_mm": [was.P.mean(axis=0).tolist()],

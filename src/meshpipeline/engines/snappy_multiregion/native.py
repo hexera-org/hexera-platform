@@ -95,8 +95,7 @@ def _timed_out(outcome: StageOutcome, command: str, logs: list[str]) -> dict:
     return out
 
 
-def run_native_build(workspace, *, preflight, render_region_properties, parse_layer_coverage,
-                     bashrc: str = _DEFAULT_BASHRC, timeout: int = 2400) -> dict:
+def run_native_build(workspace, *, preflight, render_region_properties, bashrc: str = _DEFAULT_BASHRC, timeout: int = 2400) -> dict:
     ws = Path(workspace)
     # BEFORE ANY NATIVE COMMAND. A workspace whose region map never validated has no blockMeshDict,
     # no merged region surfaces and no .regions.json - running blockMesh on it spends the OpenFOAM
@@ -169,16 +168,8 @@ def run_native_build(workspace, *, preflight, render_region_properties, parse_la
     # every stage passed - a regionProperties beside an unfinished split would describe a case
     # that does not exist.
     (ws / "constant" / "regionProperties").write_text(render_region_properties(regions))
-    snappy_log = ((ws / "log.snappyHexMesh").read_text(errors="replace")
-                  if (ws / "log.snappyHexMesh").exists() else "")
-    layer = parse_layer_coverage(snappy_log)
-    result = describe_native_result(returncode=0, args=["bash", "-lc", "splitMeshRegions"],
-                                    stage="splitMeshRegions", output="\n".join(logs))
-    # parse_layer_coverage reports the areal headline as "overall_pct" (the old read of a
-    # "coverage" key matched nothing, so the build result's layer figure was always None).
-    result.update({"layer_coverage": layer.get("overall_pct"),
-                   "per_patch_layers": layer.get("per_patch")})
-    return result
+    return describe_native_result(returncode=0, args=["bash", "-lc", "splitMeshRegions"],
+                                  stage="splitMeshRegions", output="\n".join(logs))
 
 
 #: why the run stopped before the region split, in words (read by regions.read_region_properties)

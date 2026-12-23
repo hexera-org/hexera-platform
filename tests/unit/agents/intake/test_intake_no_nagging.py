@@ -190,8 +190,8 @@ def _run(state, responses):
 #: Opus's turn (api/v1/chat._opus_turn) and this node never runs
 _STATE = {"job_id": "j", "session_id": "s", "user_id": "u", "dimensionality": "2D", "purpose": "internal_cfd",
           "geometry": {"ref": {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "u",
-                               "object_key": "uploads/pipe_section.step", "sha256": "0" * 64, "size_bytes": 1000,
-                               "original_filename": "pipe_section.step", "suffix_hint": ".step"}},
+                               "object_key": "uploads/pipe_section.ecxml", "sha256": "0" * 64, "size_bytes": 1000,
+                               "original_filename": "pipe_section.ecxml", "suffix_hint": ".ecxml"}},
           "messages": [{"role": "user", "content": "2D internal flow in a pipe section, gmsh"},
                        {"role": "assistant", "content": _Q},
                        {"role": "user", "content": "the pipe is steel, does that matter?"}]}

@@ -15,6 +15,7 @@ import json
 import pytest
 from tests.unit.api.test_geometry_fea_confirm import SID, _cad, _named, stage  # noqa: F401 - the fixture
 from tests.unit.application.test_older_routes_geometry_words import BAR, CAR, VISION
+from tests.unit.said_route import said_route
 
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import engineer_chat as EC
@@ -29,7 +30,7 @@ _STAGE = {"fea": fea_check.STAGE_FEA, "internal_cfd": fea_check.STAGE_FLOW, "ext
 def _opus(session, analysis: str):
     """Opus's set_route (opus_meshes true) on the uploaded part's latest message: the real ownership check says the
     part is Opus's, and its stage is the route Opus set (never the words)."""
-    session.messages = pm.with_route_set(session.messages, analysis)
+    session.messages = said_route(session.messages, analysis)
     assert EC.owns(session), "the fixture is not a part Opus owns"
     assert fea_check.opus_stage(session) == _STAGE[analysis]
 
@@ -75,26 +76,16 @@ async def test_on_opus_s_part_the_poll_opens_the_stage_opus_set(stage, monkeypat
 # ---------------------------------------------------------------------------- shell by the word (ROUTE-3) ----
 @pytest.mark.asyncio
 async def test_on_opus_s_solid_the_word_shell_starts_no_mid_surface_and_settles_no_shell(stage, monkeypatch):  # noqa: F811
-    from meshpipeline.application import shell_check
-    from meshpipeline.contracts import geometry_check as seam
-
     session, store = stage(["FEA, shell meshing"], kept=None)
     _cad(store, None)
     _named(store)
     _opus(session, "fea")
-    monkeypatch.setattr(shell_check, "start_if_asked", _refuse("start_if_asked"))
-    monkeypatch.setattr(shell_check, "view_for", _refuse("view_for"))
-    got = []
-    seam.set_shell_check_enqueuer(lambda **kw: got.append(kw) or True)
-    try:
-        served = await route.get_check(SID, "alice", "org-1")
-        assert served["route"] == "fea" and "shell" not in served["fea"]
-        out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
-    finally:
-        seam.set_shell_check_enqueuer(None)
-    assert got == [] and "Meshed as: a shell" not in out["message"]
+    served = await route.get_check(SID, "alice", "org-1")
+    assert served["route"] == "fea" and "shell" not in served["fea"]
+    out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
+    assert "Meshed as: a shell" not in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
-    assert record["fea_mesh_as"] == "solid" and record["fea_mesh_as_picked"] == ""
+    assert not record.get("fea_mesh_as"), "what it is meshed as is the card's, never the part check's"
 
 
 # ----------------------------------------------------------------------------- the unit box (ROUTE-4) ----
@@ -102,7 +93,7 @@ async def test_on_opus_s_solid_the_word_shell_starts_no_mid_surface_and_settles_
 @pytest.mark.parametrize("owned", [True, False])
 async def test_the_unit_box_reads_the_words_only_off_opus_s_part(stage, monkeypatch, owned):  # noqa: F811
     # off Opus's part: a 2D flow Opus handed to the kept 2D route (the real owns is False)
-    session, _ = stage(["CFD of this wind turbine blade"], kept=None if owned else "cfd", two_d=True)
+    session, _ = stage(["CFD of this wind turbine blade"], kept=None if owned else "cfd")
     if owned:
         _opus(session, "external_cfd")
     else:
@@ -136,7 +127,7 @@ async def test_off_opus_s_part_the_flow_said_in_words_still_holds_proceed(stage,
 
     from meshpipeline.application import geometry_confirmation as GCF
 
-    session, _ = stage(["water flows through it"], kept="internal_cfd", two_d=True)   # the kept 2D flow
+    session, _ = stage(["water flows through it"], kept="internal_cfd")   # the kept 2D flow
     assert not EC.owns(session)
     monkeypatch.setattr(GCF, "said_flow_held", lambda *a, **k: "held by the words")
     with pytest.raises(HTTPException) as got:

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from collections.abc import Mapping
 from pathlib import Path
@@ -136,24 +137,116 @@ def _ties_allowed(spec: Mapping | None, solid_ids: list[str], shell_ids: list[st
     return [s for s in solid_ids if s not in loose]
 
 
+class _AsSheet(RuntimeError):
+    """Opus's answer for solid parts that could not be meshed: they are made as sheet with the rest."""
+
+
+def _sized(requirements: dict | None, size_mm: float) -> dict:
+    """The user's requirements with the solid parts' own size, Opus's at their stop, as the whole-mesh size."""
+    from meshpipeline.engines import mesh_requirements as MR
+
+    req = dict(requirements or MR.empty())
+    return {**req, "sizes": {**(req.get("sizes") or {}), "global_mm": float(size_mm)}}
+
+
+def _by_script(shapes: list, code: str, folder: Path):
+    """The solid parts by Opus's own script (engineer/gmsh_script: locked down, each part's volume checked against the CAD),
+    made quadratic on the CAD: (SolidPart, its figures), faces named as the FEA path names them."""
+    import gmsh
+
+    from meshpipeline.engineer import gmsh_script as GS
+    from meshpipeline.engines import mixed_mesh as mm
+    from meshpipeline.engines.gmsh.abaqus_deck import GMSH_TET10_TO_SOLVER
+
+    mine = not gmsh.isInitialized()
+    if mine:
+        gmsh.initialize(["-noenv"])
+    was = gmsh.model.getCurrent() if gmsh.model.list() else None
+    try:
+        gmsh.model.add("solid_parts")
+        folder.mkdir(parents=True, exist_ok=True)
+        gmsh.model.occ.importShapes(str(_write(shapes, folder / "region.brep")))
+        gmsh.model.occ.synchronize()
+        GS.mesh(gmsh, code, cores=os.cpu_count() or 1)
+        gmsh.model.mesh.setOrder(2)
+        tags, xyz, _p = gmsh.model.mesh.getNodes()
+        row = np.zeros(int(tags.max()) + 1, dtype=np.int64)
+        row[tags.astype(np.int64)] = np.arange(1, len(tags) + 1)
+        kinds, ids, conn = gmsh.model.mesh.getElements(3)
+        if [int(k) for k in kinds] != [11]:
+            raise ValueError("the script's mesh of the solid parts is not all tetrahedra")
+        tets = row[conn[0].astype(np.int64)].reshape(-1, 10)[:, list(GMSH_TET10_TO_SOLVER)]
+        faces, vols = {}, [t for _d, t in gmsh.model.getEntities(3)]
+        for j, v in enumerate(vols, start=1):
+            for f in sorted(abs(int(t)) for _d, t in gmsh.model.getBoundary([(3, v)], oriented=False)):
+                nodes = gmsh.model.mesh.getNodes(2, f, includeBoundary=True)[0].astype(np.int64)
+                faces[f"Part_{j}_Face_{f}" if len(vols) > 1 else f"Face_{f}"] = np.unique(row[nodes])
+        worst = float(np.min(gmsh.model.mesh.getElementQualities(ids[0], "minSICN")))
+        # (kept in metres with its CAD, as the FEA path keeps its own: what a later change at one place starts from)
+        _write(_scaled(shapes, 1e-3), folder / "geometry.brep")
+        gmsh.option.setNumber("Mesh.ScalingFactor", 1e-3)
+        gmsh.write(str(folder / "mesh.msh"))
+        gmsh.option.setNumber("Mesh.ScalingFactor", 1.0)
+        return mm.SolidPart(xyz=xyz.reshape(-1, 3).copy(), tets=tets, faces=faces), \
+            {"elements": int(len(tets)), "valid": worst > 0.0}
+    finally:
+        gmsh.model.remove()
+        if was is not None:
+            gmsh.model.setCurrent(was)
+        if mine:
+            gmsh.finalize()
+
+
+def _solid_parts(shapes: list, names: list[str], folder: Path, requirements: dict | None):
+    """(the solid parts' mesh, its figures). WHERE THEY CANNOT BE MESHED OPUS SAYS WHAT IS DONE, there and then, the thin
+    parts' mesh kept (engines/shell_spot): another size for them, its own script, or as sheet (_AsSheet)."""
+    from meshpipeline.cad import midsurface as ms
+    from meshpipeline.engines import shell_spot as SPOT
+    from meshpipeline.engines.gmsh.fea_adapter import mesh_threads
+    from meshpipeline.engines.mixed_run import _solid_mesh
+
+    fix: dict = {}
+    while True:
+        try:
+            if fix.get("how") == "script":
+                solid, q = _by_script(shapes, str(fix["code"]), folder)
+            else:
+                solid, q = _solid_mesh(ms._compound(shapes), folder,
+                                       _sized(requirements, fix["size_mm"]) if fix.get("size_mm") else requirements,
+                                       **({"threads": 1} if fix.get("how") == "one_by_one" else {}))
+            if q.get("valid") is False or q.get("fatal"):
+                raise ValueError("its solid mesh is not valid")
+            return solid, q
+        except Exception as exc:  # noqa: BLE001 - told to Opus, or the caller's own way on
+            if not SPOT.on():
+                raise
+            logger.warning("bodies run: the solid parts stopped (%s: %s)", type(exc).__name__, str(exc)[:200])
+            fix = SPOT.ask(SPOT.solid_spot(names, _plain(exc), 1 if fix.get("how") == "one_by_one" else mesh_threads({})))
+            if fix["how"] == "as_sheet":
+                raise _AsSheet(str(fix.get("why") or _plain(exc))) from exc
+
+
 def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", target: dict | None = None,
         requirements: dict | None = None, spec: Mapping | None = None, names: Mapping[str, str] | None = None,
         told_first: list[str] | None = None) -> dict:
     """The shell run of a spec that keeps some bodies solid or leaves some out (module docstring). Writes the shell
     run's record (engines/shell_run.RECORD) and its files; returns the record. Never raises. `told_first`: lines said
-    before the spec's own (NOTE-spec8: why bodies with no plate are kept solid)."""
+    before the spec's own (NOTE-spec8: why bodies with no plate are kept solid). A step that stops is
+    Opus's to fix there wherever it can be asked (engines/shell_spot)."""
     from meshpipeline.cad import midsurface as ms
+    from meshpipeline.engines import mix_mark as MIX
     from meshpipeline.engines import mixed_mesh as mm
     from meshpipeline.engines import shell_progress as PROG
     from meshpipeline.engines import shell_run as SR
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-    from meshpipeline.engines.mixed_run import _solid_mesh
+    from meshpipeline.engines import shell_spot as SPOT
 
     ws = Path(ws)
     started = time.time()
     PROG.start(ws)
     rec: dict = {"made": False, "mm_per_unit": float(mm_per_unit), "bodies_route": RULE}
     told: list[str] = [str(t) for t in told_first or [] if str(t or "").strip()]
+    fixed: list[dict] = []
+    waited = 0.0
     out = ws / SR.FOLDER
     out.mkdir(parents=True, exist_ok=True)
     try:
@@ -169,16 +262,38 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
         # THE SHELL BODIES: mid-surfaced and meshed by the shell run's own path
         PROG.step("midsurface")
         shell_step = _write([solids[ids.index(i)] for i in p["shell"]], out / "shell_bodies.brep")
-        record = ms.extract_file(shell_step, out, mm_per_unit=mm_per_unit)
         back = {f"Part_{k + 1}": pid for k, pid in enumerate(p["shell"])}
-        for b in record.get("bodies") or []:
-            b["body"] = back.get(str(b.get("body")), b.get("body"))
-        rec.update(extract_s=round(time.time() - started, 1), advice=str(record.get("advice") or ""))
+        fixed.extend(SPOT.fixes())              # (made on the whole part, before its solid parts were set apart)
+        waited = SPOT.STATE["waited_s"]
+        SPOT.begin(out)
+        SPOT.STATE["names"] = {k: v for k, v in back.items() if k != v}
+        base = MIX.base_of(ws, SR.FOLDER) if p["solid"] else None
+        change = None
+        how: dict = {}
+        if base:
+            # ONE PLACE OF A FINISHED MIX: the two meshes as they were made, changed there alone (engines/mix_mark)
+            record = json.loads((base[1] / ms.RECORD_FILE).read_text())
+            change = MIX.changed(*base, out, surface=ms.SURFACE_FILE, record=record)
+            rec["mark_change"] = change.change
+        else:
+            record = SR.read_walls(shell_step, out, how, rec, mm_per_unit)
+            for b in record.get("bodies") or []:
+                b["body"] = back.get(str(b.get("body")), b.get("body"))
+        w1 = SPOT.STATE["waited_s"]
+        rec.update(extract_s=round(time.time() - started - w1, 1), advice=str(record.get("advice") or ""))
         if not record.get("surface_faces"):
             raise ValueError(SR.no_shell_why(record))
         t1 = time.time()
-        shell, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
-        shell.part = [back.get(str(x), str(x)) for x in shell.part]
+        if change:                      # (a kept sheet names its parts as the mix does)
+            shell = change.shell
+            applied: dict = {}
+            from meshpipeline.engines.shell_requirements import measured_again
+            measured_again(applied, shell, requirements)
+        else:
+            shell, applied = SR.mesh_of(shell_step, out, record, rec, how, mm_per_unit=mm_per_unit, target=target,
+                                        requirements=requirements)
+            SPOT.measured(shell)
+            shell.part = [back.get(str(x), str(x)) for x in shell.part]
         rec["thickness_set"] = apply_thickness(shell, spec)
         orders = MS.per_body(spec, "element_order")
         second = [pid for pid in p["shell"] if orders.get(pid) == 2]
@@ -189,15 +304,17 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
         if p["solid"]:
             PROG.step("shell_thick")
             try:
-                shapes = _scaled([solids[ids.index(i)] for i in p["solid"]], mm_per_unit)
-                solid, sq = _solid_mesh(ms._compound(shapes), out / "solid", requirements)
-                if sq.get("valid") is False or sq.get("fatal"):
-                    raise ValueError("its solid mesh is not valid")
-                solid.faces = _renamed_faces(solid.faces, p["solid"])
+                if change:
+                    solid, sq = change.solid, change.solid_quality
+                else:
+                    shapes = _scaled([solids[ids.index(i)] for i in p["solid"]], mm_per_unit)
+                    solid, sq = _solid_parts(shapes, [nm[i] for i in p["solid"]], out / MIX.SOLID, requirements)
+                    solid.faces = _renamed_faces(solid.faces, p["solid"])
+                    MIX.keep(out, shell, solid)     # (before they are joined: what a later change starts from)
                 rec["solid_quality"] = {k: sq.get(k) for k in ("elements", "valid", "fatal") if k in sq}
-            except Exception as exc:  # noqa: BLE001 - local fix: those bodies become shells with the rest, said
-                logger.warning("bodies run: the solid bodies were not meshed (%s: %s)", type(exc).__name__,
-                               str(exc)[:200])
+            except SPOT.GivenUp:
+                raise                       # (Opus had nothing that works: the build stops, and says why)
+            except _AsSheet as exc:         # (Opus wants them as sheet)
                 told.append(SOLID_FAILED.format(names=_names(p["solid"], nm), why=_plain(exc),
                                                 it="it" if len(p["solid"]) == 1 else "they"))
                 return _again_as_shell(ws, step, mm_per_unit=mm_per_unit, source=source, target=target,
@@ -209,7 +326,7 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
             first = [pid for pid in p["solid"] if orders.get(pid) == 1]
             if first:
                 told.append(ORDER_NEXT_BEST.format(names=_names(first, nm)))
-        rec["mesh_s"] = round(time.time() - t1, 1)
+        rec["mesh_s"] = round(time.time() - t1 - (SPOT.STATE["waited_s"] - w1), 1)
         SR.name_parts(shell, ws)
         PROG.step("writing")
         joined = _joined(shell, solid, p, spec, solids, ids, mm_per_unit, rec, told, nm)
@@ -250,8 +367,13 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
         logger.warning("bodies run: no shell mesh (%s: %s)", type(exc).__name__, str(exc)[:300])
         from meshpipeline.engines.gmsh.shell_adapter import said_words
 
-        rec.update(made=False, why=said_words(exc) or f"the shell mesh could not be made ({type(exc).__name__}: "
-                                                     f"{str(exc)[:160]})")
+        rec.update(made=False, stopped=f"{type(exc).__name__}: {exc}"[:2000], why=said_words(exc) or f"the shell mesh could not be made ({type(exc).__name__}: {exc})")
+    fixed.extend(SPOT.fixes())
+    if fixed:
+        rec["spots"] = fixed                # (what Opus did at each spot the mesh stopped at)
+    if waited + SPOT.STATE["waited_s"]:
+        rec["opus_s"] = round(waited + SPOT.STATE["waited_s"], 1)
+    SPOT.begin(None)
     rec["spec_told"] = told
     rec["seconds"] = round(time.time() - started, 1)
     rec["words"] = " ".join([SR.words(rec), *told]).strip()

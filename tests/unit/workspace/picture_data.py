@@ -32,7 +32,7 @@ SHAPE_CHECK = {"name": "Worst shape", "field": "worst_shape", "op": ">=", "limit
 
 BUILDS = [
     # the first mesh: 14 elements under the shape floor; #2 is Opus's fix round made from it
-    _b(1, status="notes", status_words="Passed with notes", fails=1,
+    _b(1, status="notes", status_words="Delivered with notes", fails=1,
        facts={"base_size_mm": 4.0, "cells": 6812, "nodes": 1630, "worst_shape": 0.031, "under_floor": 14,
               "size_min_mm": 0.9, "size_median_mm": 4.6},
        checks=[{**SHAPE_CHECK, "value": 0.031, "result": "failed"}]),

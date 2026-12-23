@@ -96,6 +96,61 @@ def test_the_gap_to_a_cylinder_b_rep_is_the_exact_gap_within_two_percent(tmp_pat
     assert np.max(np.abs(got - exact_mm) / exact_mm) < 0.02
 
 
+def test_a_faces_gap_is_its_largest_and_one_mesh_has_one_figure(tmp_path):
+    """One part's largest gap was told as three figures. It is at an edge's middle; the smallest figure came from the face centres and from a drawing as coarse as half the gap (most of the part is flat)."""
+    pytest.importorskip("OCP")
+    _write_cylinder_brep(tmp_path)
+    n = 48
+    th = 2 * np.pi * np.arange(n) / n
+    ring = np.column_stack([R_M * np.cos(th), R_M * np.sin(th)])
+    P = np.vstack([np.column_stack([ring, np.full(n, z)]) for z in (0.0, LEN_M)] + [[[0, 0, 0], [0, 0, LEN_M]]])
+    i = np.arange(n)
+    j = (i + 1) % n
+    side = np.vstack([np.column_stack([i, j, j + n]), np.column_stack([i, j + n, i + n])])
+    ends = np.repeat(np.column_stack([np.full(n, 2 * n), j, i]), 9, axis=0)         # (most of its faces are flat)
+    T = np.vstack([side, ends])
+    got, info = SX.gaps_of_faces(P, T.ravel(), np.arange(0, 3 * len(T) + 1, 3), np.arange(len(T)), P[T].mean(axis=1),
+                                 tmp_path, cell_m=2 * np.pi * R_M / n)
+    sag = 1000.0 * R_M * (1 - np.cos(np.pi / n))
+    # (the ends' outer edges are the cylinder's own chords, in the plane of the end: on the CAD)
+    assert np.allclose(got[:len(side)], sag, rtol=0.03) and got[len(side):].max() < 0.03 * sag
+    centres = 1000.0 * (R_M - np.hypot(*P[side].mean(axis=1)[:, :2].T))
+    assert centres.max() < 0.95 * sag
+
+    (tmp_path / "mesh_quality.json").write_text(json.dumps({"gap_to_cad": {"max_mm": 0.0214}}))
+    assert SX._gap_given(tmp_path) == 0.0214
+    from meshpipeline.application.build_ledger_record import measured_of
+    assert measured_of({"gap_to_cad": {"max_mm": 0.0214}})["cad_gap_max_mm"] == 0.0214
+
+
+@pytest.mark.parametrize("unit, scale", [("mm", 1000.0), ("inch", 1 / 0.0254), ("m", 1.0)])
+def test_a_part_kept_in_the_unit_it_came_in_is_measured_in_metres(tmp_path, monkeypatch, unit, scale):
+    """cfMesh and Netgen keep the upload itself as geometry.step (22 Dec: a 200 mm tube drawn as one of 200 m, for 21
+    minutes and more)."""
+    pytest.importorskip("OCP")
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from OCP.StlAPI import StlAPI_Writer
+
+    from meshpipeline.engines import cad_fidelity as CF
+    shape, metres = (BRepPrimAPI_MakeCylinder(R_M * k, LEN_M * k).Shape() for k in (scale, 1.0))
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    BRepMesh_IncrementalMesh(metres, R_M / 100)
+    assert StlAPI_Writer().Write(metres, str(tmp_path / "input.stl"))
+    (tmp_path / "geometry.step").write_text("the upload")
+    monkeypatch.setattr(CF, "_read_shape", lambda path: shape)
+    drawn = []
+    real = CF._brep_drawn
+    monkeypatch.setattr(CF, "_brep_drawn", lambda s, d: drawn.append(d) or real(s, d))
+    c = _cylinder_faces(48, 4)
+    exact_mm = (R_M - np.hypot(c[:, 0], c[:, 1])) * 1000.0
+    got, info = SX.cad_gaps(c, tmp_path, flow="external", cell_m=2 * np.pi * R_M / 48)
+    assert info["against"] == "the CAD solid" and np.max(np.abs(got - exact_mm) / exact_mm) < 0.02
+    # (a coarse drawing first, that says what a finer one takes; then the chord asked, in the CAD's own unit)
+    assert max(drawn) == pytest.approx(drawn[0]) == pytest.approx(
+        CF.DRAWN_FIRST * np.linalg.norm(np.ptp(c, axis=0)) * scale)
+    assert drawn[1] == pytest.approx(2 * np.pi * R_M / 48 * SX.GAP_FIRST_OF_CELL * scale)
+
+
 def test_no_cad_on_disk_measures_no_gap(tmp_path):
     got, info = SX.cad_gaps(np.zeros((3, 3)), tmp_path, flow="", cell_m=0.001)
     assert np.isnan(got).all() and info == {}
@@ -326,7 +381,7 @@ def test_a_tiny_part_is_still_drawn_never_at_opencascades_confusion(tmp_path, mo
     assert BRepTools.Write_s(BRepPrimAPI_MakeCylinder(0.001, 0.002).Shape(), str(tmp_path / "geometry.brep"))
     asked: list[float] = []
     real = SX._drawn_solid
-    monkeypatch.setattr(SX, "_drawn_solid", lambda p, d: asked.append(d) or real(p, d))
+    monkeypatch.setattr(SX, "_drawn_solid", lambda p, d, **k: asked.append(d) or real(p, d, **k))
     th = np.linspace(0, 2 * np.pi, 60, endpoint=False)
     c = np.c_[0.00099 * np.cos(th), 0.00099 * np.sin(th), np.full(60, 0.001)]
     got, info = SX.cad_gaps(c, tmp_path, flow="", cell_m=1e-5)

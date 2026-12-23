@@ -1,7 +1,7 @@
-# Responsibility: Run a Netgen plan where the mesh is built (the mesh image), walk its ladder, and deliver an OpenFOAM case measured the way every polyMesh engine is measured; and give the pipeline the engine's runtime names.
+# Responsibility: Run a Netgen plan once where the mesh is built (the mesh image) and deliver an OpenFOAM case measured the way every polyMesh engine is measured; and give the pipeline the engine's runtime names.
 # Owns: the native run (netgen_mesh.py under the netgen interpreter, gmshToFoam, the wall retype, checkMesh, the passage measure, the layer census, the volume export), its time and its record.
 # Boundaries: no plan is chosen here (engines/netgen/plan.py), nothing is staged here (engines/netgen/staging.py); the OpenFOAM-family finalize, quality reading and solvability are the bundle's engine-local copies of cfMesh's.
-# Collaborates with: engines/dispatch.py (_run_netgen_local), engines/netgen/adapter.py (forwards here), engines/netgen/finalize.py (cfMesh's, engine-local; calls back by name: check_mesh, write_manifest, read_stl_solids, inspect_stl, export_volume_vtk, build_review_msh, review_geometry_stls).
+# Collaborates with: engines/dispatch.py (_run_netgen_local), engines/netgen/adapter.py (forwards here), engines/netgen/finalize.py (cfMesh's, engine-local; calls back by name: check_mesh, write_manifest, read_stl_solids, inspect_stl, build_review_msh, review_geometry_stls).
 from __future__ import annotations
 
 import json
@@ -23,8 +23,8 @@ from meshpipeline.engines.netgen.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
     _foam_env,
     check_mesh,
-    export_volume_vtk,
 )
+from meshpipeline.engines.netgen.netgen_mesh import RUN_FILE
 from meshpipeline.engines.netgen.solvability import check_solvability  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.netgen.staging import FLUID_BOUNDARY, stage_declared  # noqa: F401
 from meshpipeline.render.review_artifacts import build_review_msh  # noqa: F401
@@ -36,7 +36,7 @@ name = "netgen"
 
 #: the volume file netgen_mesh.py writes and gmshToFoam reads
 VOLUME_MSH = "mesh_volume.msh"
-#: beside the mesh: the native run's record (the ladder, the counts, the times)
+#: beside the mesh: the native run's record (the plan, how far it came, the stop, the times)
 REPORT_FILE = "netgen_report.json"
 QUALITY_FILE = "mesh_quality.json"
 TIMING_FILE = "mesh_timing.json"
@@ -48,8 +48,6 @@ SCRIPT = Path(__file__).with_name("netgen_mesh.py")
 #: the passage measure's budget: a tetrahedral wall carries more faces than a hex mesher's, and the
 #: default budget abandoned the carotid's measure at 31 s
 PASSAGE_BUDGET_S = 600.0
-#: what an attempt needs for its last rung to still be worth starting
-RUNG_MIN_SECONDS = 60
 _POLYMESH = ("points", "faces", "owner", "neighbour", "boundary")
 
 
@@ -114,74 +112,56 @@ def _drop_empty_default(polymesh: Path) -> None:
     b.write_text(text)
 
 
-def _convert(ws: Path, *, bashrc: str, timeout: float) -> tuple[bool, str]:
-    shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
+def _convert(ws: Path, *, bashrc: str, deadline: float) -> tuple[int, dict, str]:
+    """Netgen's volume as an OpenFOAM mesh: (exit code, what cut it short, why there is no mesh or "")."""
     (ws / "constant").mkdir(exist_ok=True)
-    cmd = f"source {bashrc} >/dev/null 2>&1 && gmshToFoam {VOLUME_MSH}"
-    with (ws / "log.gmshToFoam").open("w") as fh:
-        proc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(), stdout=fh,
-                           stderr=subprocess.STDOUT, timeout=max(30, int(timeout)))
+    log = ws / "log.gmshToFoam"
+    log.unlink(missing_ok=True)
+    rc, end = _run_to_its_end(["bash", "-lc", f"source {bashrc} >/dev/null 2>&1 && gmshToFoam {VOLUME_MSH}"], ws, log,
+                              deadline=deadline, env=_foam_env())
     pm = ws / "constant" / "polyMesh"
     missing = [f for f in _POLYMESH if not (pm / f).is_file() or (pm / f).stat().st_size == 0]
-    if proc.returncode != 0 or missing:
-        return False, f"gmshToFoam rc {proc.returncode}, missing {missing}"
-    return True, ""
+    if rc == 0 and not missing:
+        return 0, {}, ""
+    why = str(end.get("why") or f"it ended with exit {rc}" + (f" and no {', '.join(missing)}" if missing else ""))
+    return rc or 1, end, f"gmshToFoam, turning Netgen's cells into an OpenFOAM mesh: {why}" + _foam_said(log)
+
+
+def _foam_said(log: Path) -> str:
+    """What OpenFOAM stopped on, in its own words (the lines after FOAM FATAL ...), else the last it wrote; '' when it wrote none."""
+    lines = [line.strip() for line in log.read_text(errors="replace").splitlines()]
+    at = next((i for i, line in enumerate(lines) if "FOAM FATAL" in line), None)
+    said = [line for line in lines[at + 1:at + 6] if line] if at is not None else []
+    last = "" if said else _last_line(log)
+    return f": {said[0][:300]}" if said else f"; the last it wrote: {last}" if last not in ("", "End") else ""     # (End: it was through)
 
 
 def _measure(ws: Path, *, bashrc: str, walls: list[str], layers: int, timing: dict) -> dict:
     """checkMesh, the passage measure and the layer census, beside the mesh (as cfMesh's run does:
-    the worker that finalizes has no OpenFOAM)."""
-    (ws / QUALITY_FILE).unlink(missing_ok=True)
+    the worker that finalizes has no OpenFOAM). A measure that could not be made is told, and the others still are."""
     t = time.monotonic()
     q = check_mesh(ws, bashrc=bashrc)
     timing["checkMesh_s"] = round(time.monotonic() - t, 1)
-    if q.get("fatal"):
-        return q
+    told: list[str] = [str(x) for x in q.get("told") or []]
     try:
         from meshpipeline.engines.passage import passage_of_polymesh
         t = time.monotonic()
         q.update(passage_of_polymesh(ws, budget_s=PASSAGE_BUDGET_S))
         timing["passage_measure_s"] = round(time.monotonic() - t, 1)
-    except Exception:  # noqa: BLE001 - evidence, not a verdict
+    except Exception as exc:  # noqa: BLE001 - evidence, not a verdict
         logger.warning("netgen: passage measure failed; omitted", exc_info=True)
+        told.append(f"The cells across the passages could not be counted ({type(exc).__name__}: {exc})"[:300])
     try:
-        from meshpipeline.engines.netgen.finalize import census_quality
-        from meshpipeline.engines.workspace_facts import contract_patches
+        from meshpipeline.engines.layer_walls import of_case
         t = time.monotonic()
-        cq = census_quality(ws, contract_patches(ws))
-        if not cq and layers > 0:
-            # the request stated no count: measured against the plan's own stack
-            cq = _census_against(ws, walls, layers)
-        q.update(cq)
+        q.update(of_case(ws, [{"name": w, "type": "wall"} for w in walls]))
         timing["layer_census_s"] = round(time.monotonic() - t, 1)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         logger.warning("netgen: layer census failed; omitted", exc_info=True)
-    return q
+        told.append(f"The layers on the wall could not be counted ({type(exc).__name__}: {exc})"[:300])
+    return {**q, **({"told": told} if told else {})}
 
 
-def _census_against(ws: Path, walls: list[str], layers: int) -> dict:
-    from meshpipeline.engines.layer_census import census
-    per, why = census(ws / "constant" / "polyMesh", layers, walls)
-    if not per:
-        return {"layers_requested": layers, "layer_coverage_source": "unmeasured",
-                "layer_census_note": why}
-    faces = sum(v["faces"] for v in per.values()) or 1
-    area = sum(v["area_m2"] for v in per.values()) or 1.0
-    return {"layers_requested": layers, "layer_coverage_source": "census",
-            "layer_coverage_pct": round(sum(v["coverage_pct"] * v["faces"] for v in per.values()) / faces, 2),
-            "layers_mean": round(sum(v["mean_layers"] * v["area_m2"] for v in per.values()) / area, 3),
-            "layer_area_full_pct": round(100.0 * sum(v["area_with_full_layers"] * v["area_m2"]
-                                                     for v in per.values()) / area, 2),
-            "layer_area_any_pct": round(100.0 * sum(v["area_with_any_layer"] * v["area_m2"]
-                                                    for v in per.values()) / area, 2)}
-
-
-def _unclosed(ws: Path) -> int:
-    from meshpipeline.engines.netgen.netgen_mesh import unclosed
-    try:
-        return unclosed(ws)
-    except (OSError, ValueError):       # (no staged surface to read: nothing is said of it)
-        return 0
 
 
 def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
@@ -191,15 +171,64 @@ def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
     return run_mesh(workspace, engine="netgen", timeout=timeout)
 
 
+#: what Netgen prints when two triangles it holds for neighbours share no edge. It goes on from there without an end: 9 of
+#: 9 runs that said it gave no mesh, the longest after 45 minutes (mesh hunt, 22 Dec)
+LOST_LINE = b"Get neighbourpoints failed"
+
+
+def _lost_on_the_surface(log: Path):
+    """The watch of a run: a reason to stop as soon as its own part of the log holds LOST_LINE."""
+    start = log.stat().st_size if log.exists() else 0
+
+    def look(*_a, **_k) -> str | None:
+        try:
+            with open(log, "rb") as fh:
+                fh.seek(start)
+                return "it lost its way on the surface (two triangles it holds for neighbours share no edge) and was stopped there" if LOST_LINE in fh.read() else None
+        except OSError:
+            return None
+    return look
+
+
+def _run_to_its_end(cmd: list[str], ws: Path, log: Path, *, deadline: float, env: dict, watch=None) -> tuple[int, dict]:
+    """One program, run to its end: (its exit code, {} or what cut it short: `why` in words, and the machine's own fields,
+    stalled / timed_out / out_of_memory with used_gib and limit_gib). It has no clock of its own: silence for the stall
+    window ends it, and the machine's own wall (`deadline`)."""
+    from meshpipeline.contracts.native_time import STALL_WINDOW_S
+    from meshpipeline.sandbox.safe_exec import MemoryExpired, StalledExpired, StoppedByWatch
+    try:
+        with log.open("a") as fh:
+            rc = run_guarded(cmd, cwd=str(ws), env=env, stdout=fh, stderr=subprocess.STDOUT, stall_s=STALL_WINDOW_S,
+                             timeout=max(30.0, deadline - time.monotonic()), **({"watch": watch} if watch else {})).returncode
+    except StoppedByWatch as exc:
+        return -1, {"why": exc.reason}
+    except StalledExpired as exc:
+        return -1, {"why": f"it printed nothing for {exc.silence_s / 60:.0f} minutes and was stopped", "stalled": True,
+                    "timed_out": True}
+    except MemoryExpired as exc:
+        return -1, {"why": f"its machine was about to run out of memory ({exc.used_gib:.0f} of {exc.limit_gib:.0f} GiB in use)",
+                    "out_of_memory": True, "used_gib": exc.used_gib, "limit_gib": exc.limit_gib}
+    except subprocess.TimeoutExpired:
+        return -1, {"why": "it was still at work when its machine's time was over", "timed_out": True}
+    return rc, {"why": f"its process died (signal {-rc})", "signalled": True} if rc < 0 else {}
+
+
+#: the steps of a run as the stop names them
+SURFACE, VOLUME, CONVERT = "surface", "layers and volume", "to OpenFOAM"
+
+
+def _netgen_said(log: Path) -> str:
+    """The errors Netgen itself printed, each once, in its own words; "" when it printed none."""
+    lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+    said = dict.fromkeys(line.strip() for line in lines if re.search(r"\berror\b", line, re.I))
+    return "; ".join(list(said)[-4:])[:400]
+
+
 def _run_netgen_local(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_BASHRC,
                       **_ignored) -> dict:
-    from meshpipeline.contracts.native_time import STALL_WINDOW_S
-    from meshpipeline.sandbox.safe_exec import (
-        MemoryExpired,
-        NativeOutcome,
-        StalledExpired,
-        describe_native_result,
-    )
+    """THE PLAN BUILT ONCE (plan.py NG-5). A run that makes no mesh comes back with `stop`: the step, why and where; a mesh
+    with invalid cells is kept, with the places of them in its quality file. What is done about either is Opus's."""
+    from meshpipeline.sandbox.safe_exec import NativeOutcome, describe_native_result
     ws = Path(workspace)
     t0 = time.monotonic()
     deadline = t0 + float(timeout)
@@ -215,110 +244,96 @@ def _run_netgen_local(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                             "image (Dockerfile: the netgen env)"}
     spec = json.loads(spec_path.read_text())
     walls = list(spec.get("walls") or ["wall"])
-    rungs = list(spec.get("rungs") or [])
-    record: dict = {"plan": {k: spec.get(k) for k in ("cells_across", "estimated_cells", "maxh_m",
-                                                      "h_narrow_m", "layers", "first_layer_m",
-                                                      "layer_stack_m", "notes")},
-                    "rungs": []}
-    log_lines: list[str] = []
-    rc, timed_out, stalled, oom = 1, False, False, None
-    q: dict = {}
-    built = None
-    for k, rung in enumerate(rungs, start=1):
-        left = deadline - time.monotonic()
-        if k > 1 and left < RUNG_MIN_SECONDS:
-            log_lines.append(f"[netgen] rung {k} ({rung.get('name')}) not started: {int(left)} s left")
-            break
+    for old in (RUN_FILE, QUALITY_FILE, VOLUME_MSH):
+        (ws / old).unlink(missing_ok=True)
+    shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
+    rc, end = _run_to_its_end([netgen_python(), str(SCRIPT), str(ws)], ws, ws / LOG_FILE, deadline=deadline,
+                              env=scrubbed_subprocess_env({"OMP_NUM_THREADS": "1"}), watch=_lost_on_the_surface(ws / LOG_FILE))
+    timing["netgen_s"] = round(time.monotonic() - t0, 1)
+    ran = _said_of_the_run(ws)
+    stop: dict = {}
+    if rc == 0 and not (ws / VOLUME_MSH).exists():
+        rc, end = 1, {"why": "it ended without an error and left no mesh"}
+    if rc != 0:
+        step = VOLUME if ran.get("step") == "volume" else SURFACE
+        last = "" if ran.get("why") else _last_line(ws / LOG_FILE)
+        why = str(end.get("why") or ran.get("why") or f"it ended by itself (exit {rc})" + ("" if last else " and said nothing"))
+        why += f"; the last it wrote: {last}" if last else ""
+        if end:
+            why = f"Netgen, making {_MAKING[step]}: {why}"
+        elif said := _netgen_said(ws / LOG_FILE):
+            why += f"; Netgen said: {said}"
+        if step == SURFACE:
+            why += f"; the edge angle was {float(spec.get('feature_angle') or 30.0):g} degrees"
+        if n := int(ran.get("edges_not_of_two") or 0):
+            why += (f"; {n} edges of its surface do not join exactly two triangles, so it encloses no one space")
+        stop = {"step": step, "why": why, "at_mm": [[1e3 * float(v) for v in p] for p in ran.get("at_m") or []]}
+    else:
         t = time.monotonic()
-        entry: dict = {"rung": k, "name": rung.get("name"), "layers": rung.get("layers")}
-        try:
-            with (ws / LOG_FILE).open("a") as fh:
-                proc = run_guarded([netgen_python(), str(SCRIPT), str(ws), str(k)], cwd=str(ws),
-                                   env=scrubbed_subprocess_env({"OMP_NUM_THREADS": "1"}), stdout=fh,
-                                   stderr=subprocess.STDOUT, timeout=max(30, int(left)),
-                                   stall_s=STALL_WINDOW_S)
-            rc = proc.returncode
-        except StalledExpired:
-            rc, stalled, timed_out = -1, True, True
-        except MemoryExpired as exc:
-            rc, oom = -1, float(exc.used_gib)
-        except subprocess.TimeoutExpired:
-            rc, timed_out = -1, True
-        entry["mesh_s"] = round(time.monotonic() - t, 1)
-        try:
-            entry.update({x: v for x, v in json.loads((ws / f"netgen_rung{k}.json").read_text()).items()
-                          if x in ("ok", "why", "cells", "by_type", "patch_faces", "naming", "reoriented")})
-        except (OSError, ValueError):
-            pass
-        if rc == 0 and (ws / VOLUME_MSH).exists():
-            ok, why = _convert(ws, bashrc=bashrc, timeout=deadline - time.monotonic())
-            if ok:
-                entry["retyped"] = retype_walls(ws / "constant" / "polyMesh", walls)
-                _drop_empty_default(ws / "constant" / "polyMesh")
-                q = _measure(ws, bashrc=bashrc, walls=walls, layers=int(rung.get("layers") or 0),
-                             timing=timing)
-                entry["fatal"] = list(q.get("fatal") or [])
-                entry["mesh_ok"] = bool(q.get("mesh_ok"))
-                if not q.get("fatal"):
-                    built = entry
-                    record["rungs"].append(entry)
-                    break
-                why = f"checkMesh: {q.get('fatal')}"
-            entry["why"] = why
-            rc = 1
-        if rc == 3 or oom is not None or timed_out:
-            pass
-        elif not entry.get("ok") and (n := _unclosed(ws)):
-            # (it can end by its own exit on such a surface, with no word: what is not closed cannot be filled by any rung)
-            entry["why"] = (f"{entry.get('why') or f'it ended by itself (exit {rc})'}: {n} edges of its surface do not join "
-                            "exactly two triangles, so it encloses no one space")
-            rc = 3
-        record["rungs"].append(entry)
-        log_lines.append(f"[netgen] rung {k} ({rung.get('name')}): {entry.get('why') or 'failed'}")
-        if timed_out or oom is not None:
-            break
-        if rc == 3:
-            # the surface itself is not one that can be meshed (an opening's rim is no edge at any edge
-            # angle tried, or it is not closed): every rung meshes the same surface, so none is started
-            break
-        shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
-    timing["netgen_s"] = round(sum(r.get("mesh_s", 0) for r in record["rungs"]), 1)
-    if built is not None:
-        rc = 0
-        record["built"] = {"rung": built["rung"], "name": built["name"], "layers": built.get("layers"),
-                           "cells": built.get("cells"), "by_type": built.get("by_type")}
-        if built["rung"] > 1:
-            q["netgen_ladder_note"] = ("Netgen built the mesh on its rung " + str(built["rung"]) +
-                                       f" ({built['name']}): " + "; ".join(
-                                           f"rung {r['rung']} {r.get('why') or 'failed'}"
-                                           for r in record["rungs"][:-1]))
-        q["netgen"] = record["built"]
-        try:
-            t = time.monotonic()
-            export_volume_vtk(ws, bashrc=bashrc)
-            timing["foamToVTK_s"] = round(time.monotonic() - t, 1)
-        except Exception:  # noqa: BLE001 - an export never loses a mesh
-            logger.warning("netgen: foamToVTK failed", exc_info=True)
+        rc, end, why = _convert(ws, bashrc=bashrc, deadline=deadline)
+        timing["gmshToFoam_s"] = round(time.monotonic() - t, 1)
+        if why:
+            stop = {"step": CONVERT, "why": why, "at_mm": []}
+    q: dict = {}
+    if not stop:
+        retype_walls(ws / "constant" / "polyMesh", walls)
+        _drop_empty_default(ws / "constant" / "polyMesh")
+        q = _measure(ws, bashrc=bashrc, walls=walls, layers=int(spec.get("layers") or 0), timing=timing)
+        q["netgen"] = {k: ran.get(k) for k in ("layers", "cells", "by_type")}
+        q["told"] = [*(q.get("told") or []), *_surface_told(ran)]
         (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))
     timing["total_s"] = round(time.monotonic() - t0, 1)
-    record["timing"] = timing
+    record: dict = {"plan": {k: spec.get(k) for k in ("cells_across", "estimated_cells", "maxh_m", "h_narrow_m", "layers",
+                                                      "first_layer_m", "layer_stack_m", "feature_angle", "notes")},
+                    "run": {k: v for k, v in ran.items() if k != "at_m"}, "timing": timing, **({"stop": stop} if stop else {})}
     (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
     (ws / TIMING_FILE).write_text(json.dumps(timing))
-    tail = ""
-    if (ws / LOG_FILE).exists():
-        tail = "\n".join((ws / LOG_FILE).read_text(errors="replace").splitlines()[-60:])
-    tail = "\n".join([*log_lines, tail]).strip()
-    out = describe_native_result(returncode=rc, args=[netgen_python(), str(SCRIPT)], stage="netgen",
-                                 output=tail, outcome=NativeOutcome.timed_out if timed_out else None)
-    if stalled:
-        out["stalled"] = True
-    if oom is not None:
-        out.update(out_of_memory=True, timed_out=False, used_gib=oom)
+    tail = "\n".join((ws / LOG_FILE).read_text(errors="replace").splitlines()[-60:]) if (ws / LOG_FILE).exists() else ""
+    out = describe_native_result(
+        returncode=rc, args=[netgen_python(), str(SCRIPT)], stage="netgen",
+        output=(f"[netgen] stopped at {stop['step']}: {stop['why']}\n{tail}" if stop else tail).strip(),
+        outcome=NativeOutcome.timed_out if end.get("timed_out") else
+        NativeOutcome.failed if end and not end.get("signalled") else None)
+    out.update({k: end[k] for k in ("stalled", "out_of_memory", "used_gib", "limit_gib") if k in end})
+    if stop:
+        out["stop"] = stop
+        out["cells_planned"] = spec.get("estimated_cells")
     if q:
         out["quality"] = q
     out["timing"] = timing
     out["netgen"] = record
     return out
+
+
+_MAKING = {SURFACE: "the surface's triangles", VOLUME: "the layers and the volume"}
+
+
+def _last_line(log: Path) -> str:
+    """The last line Netgen wrote, '' when it wrote none."""
+    from meshpipeline.contracts.own_words import own_words
+    try:
+        return next((x.strip()[:300] for x in reversed(own_words(log.read_text(errors="replace")).splitlines()) if x.strip()), "")
+    except OSError:
+        return ""
+
+
+def _said_of_the_run(ws: Path) -> dict:
+    """What netgen_mesh.py wrote as it went (its RUN_FILE), {} when it never came to write."""
+    try:
+        return dict(json.loads((ws / RUN_FILE).read_text()))
+    except (OSError, ValueError):
+        return {}
+
+
+def _surface_told(ran: dict) -> list[str]:
+    """What was done to the triangles before Netgen read them, for the user: nothing when nothing was."""
+    weld = dict((ran.get("naming") or {}).get("weld") or {})
+    did = [f"{int(weld[k]):,} {words}" for k, words in (
+        ("joined", f"corners closer than {1e3 * float(weld.get('joined_within_m') or 0.0):.2g} mm to another joined to it"),
+        ("flat", "triangles with no height taken out, their neighbours closed over them"),
+        ("dropped", "triangles written twice or with no area left out"),
+        ("parted", "corners where two sheets of the wall touched set apart")) if int(weld.get(k) or 0)]
+    return ["The surface Netgen read is the part's own but for: " + "; ".join(did)] if did else []
 
 
 __all__ = ["FLUID_BOUNDARY", "REPORT_FILE", "VOLUME_MSH", "available", "retype_walls",

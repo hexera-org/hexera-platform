@@ -20,7 +20,6 @@ the inlet lip", needs the wall cut into places. The wall's faces are grouped by 
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 from collections.abc import Mapping
@@ -191,6 +190,8 @@ def wall_layer_state(per_face: Mapping, walls: list, bnd: Mapping, asked: int, a
     all}} from census(per_face=...) on the wall's regions. The counts are faces, exact; the shares are of the wall's
     measured area."""
     import base64
+
+    from meshpipeline.engines.ground_plane import is_ground
     state = {p: np.full(int(bnd[p][1]), NOT_MEASURED, dtype=np.uint8) for p in walls}
     for name, v in per_face.items():
         patch = str(name).rsplit("@", 1)[0]
@@ -202,7 +203,9 @@ def wall_layer_state(per_face: Mapping, walls: list, bnd: Mapping, asked: int, a
         ok = (local >= 0) & (local < len(arr))
         arr[local[ok]] = np.where(c[ok] <= 0, LAYERS_NONE, np.where(c[ok] < asked, LAYERS_FEWER, LAYERS_ALL))
     every = np.concatenate([state[p] for p in walls]) if walls else np.zeros(0, dtype=np.uint8)
-    A = np.asarray(area, dtype=float)[: len(every)]
+    # (the ground is painted like any wall, and is not the part's: the counts beside the run's own figure leave it out)
+    own = np.concatenate([np.full(len(state[p]), not is_ground(p, "wall")) for p in walls]) if walls else np.zeros(0, dtype=bool)
+    every, A = every[own], np.asarray(area, dtype=float)[: len(every)][own]
     seen = float(A[every != NOT_MEASURED].sum()) or 1.0
     words = (("none", LAYERS_NONE), ("fewer", LAYERS_FEWER), ("all", LAYERS_ALL))
     return {"asked": int(asked),
@@ -212,48 +215,13 @@ def wall_layer_state(per_face: Mapping, walls: list, bnd: Mapping, asked: int, a
             "area_pct": {w: round(100.0 * float(A[every == k].sum()) / seen, 2) for w, k in words}}
 
 
-def _layers_asked(manifest: Mapping | None, workspace: Path) -> tuple[int, float | None, float | None]:
-    """(layers asked, first layer planned in m, the wall's viscous length in m), from what the run recorded: the
-    delivered quality's layers_requested, else the mesher's own dictionary or plan; None where nothing is recorded."""
-    from meshpipeline.engines import layer_census as LC
-    q = (manifest or {}).get("quality") if isinstance((manifest or {}).get("quality"), Mapping) else {}
+def layers_asked(quality: Mapping | None, workspace: Path) -> int:
+    """The layers a run asked for on the walls: its quality record's, else what its mesher was given; 0 with none on record."""
+    from meshpipeline.engines.layer_census import requested_layers_for
     try:
-        n = int(q.get("layers_requested") or 0)
+        return int((quality or {}).get("layers_requested") or 0) or requested_layers_for(workspace)[0]
     except (TypeError, ValueError):
-        n = 0
-    spec: dict = {}
-    try:
-        got = json.loads((workspace / "bodyfit_spec.json").read_text())
-        spec = got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
-        pass
-    if not n:
-        try:
-            n = int(LC.requested_layers_for(workspace)[0] or 0)
-        except Exception:  # noqa: BLE001 - not a cfMesh case
-            n = 0
-    if not n:
-        try:
-            n = int(spec.get("layers") or spec.get("n_layers") or 0)
-        except (TypeError, ValueError):
-            n = 0
-    first = None
-    try:
-        first = LC.planned_first_of(workspace)
-    except Exception:  # noqa: BLE001
-        first = None
-    if not first:
-        try:
-            v = float(spec.get("first_m") or 0.0)
-            first = v if v > 0 else None
-        except (TypeError, ValueError):
-            first = None
-    try:
-        v = float(spec.get("wall_visc_m") or 0.0)
-        visc = v if v > 0 else None
-    except (TypeError, ValueError):
-        visc = None
-    return n, first, visc
+        return 0
 
 
 def attach(resp: dict | None, workspace: Any, manifest: Mapping | None = None) -> None:
@@ -265,10 +233,12 @@ def attach(resp: dict | None, workspace: Any, manifest: Mapping | None = None) -
         pm = ws / "constant" / "polyMesh"
         if not (pm / "boundary").exists():
             return
-        n, first, visc = _layers_asked(manifest, ws)
+        from meshpipeline.engines import layer_census as LC
+        q = (manifest or {}).get("quality") if isinstance((manifest or {}).get("quality"), Mapping) else {}
         got = build(pm, roles=(manifest or {}).get("patch_types") or {
             p.get("name"): p.get("type") for p in resp.get("patches") or () if isinstance(p, Mapping)},
-                    quality_fields=resp.get("quality_fields"), layers_asked=n, planned_first_m=first, visc_m=visc)
+                    quality_fields=resp.get("quality_fields"), layers_asked=layers_asked(q, ws), planned_first_m=LC.planned_first_of(ws),
+                    visc_m=LC.wall_visc_of(ws))
         if got:
             lay = got.pop("_wall_layers", None)
             qf = resp.get("quality_fields")
@@ -278,10 +248,8 @@ def attach(resp: dict | None, workspace: Any, manifest: Mapping | None = None) -
                 lay["patches"] = {p: v for p, v in lay["patches"].items()
                                   if isinstance(drawn.get(p), Mapping) and drawn[p].get("count") == v["count"]}
                 if lay["patches"]:
-                    # the run box's own figure, in the run box's own words (contracts/narration.layer_cover_words:
-                    # snappy's figure is the layer cells built of those asked, not a share of the walls)
+                    # the run box's own figure, in the run box's own words
                     from meshpipeline.contracts.narration import layer_cover_words
-                    q = (manifest or {}).get("quality") if isinstance((manifest or {}).get("quality"), Mapping) else {}
                     cov = q.get("layer_coverage_pct")
                     if isinstance(cov, (int, float)) and not isinstance(cov, bool):
                         lay["coverage_pct"] = float(cov)

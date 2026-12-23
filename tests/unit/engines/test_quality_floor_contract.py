@@ -15,21 +15,21 @@ REPAIRED = ("cfmesh", "snappy", "snappy_multiregion")
 
 
 def _run_state(engine: str, **over) -> dict:
-    """The run a gate chain's result is routed on, as its start records it (re-audit 8 tests ROUTE 23), never a
-    kind-less state: cfMesh's kept 2D external flow round a section, multi-region snappyHexMesh's kept conjugate
-    heat-transfer case from an ECXML model, and snappyHexMesh's 3D external flow round a hull - Opus's run (it meshes
-    no 2D), whose route sends a mesh to Opus's review and a failure back to Opus, never to the rule ladder."""
+    """The run a gate chain's result is routed on: cfMesh's from a flow the older path started (its owner recorded
+    then), multi-region snappyHexMesh's the kept thermal route's, and snappyHexMesh's a flow round a hull starting now -
+    Opus's run, whose route sends a mesh to Opus's review and a failure back to Opus, never to the rule ladder."""
     from tests.unit.agents.intake import kept_part as KP
 
     from meshpipeline.pipeline import opus_run
     s = {"job_id": "j", "engine": engine, "purpose": "external_cfd", "input_kind": "body-surface",
-         "dimensionality": "2D" if engine == "cfmesh" else "3D",
-         "geometry": {"ref": KP.upload_ref("section.step" if engine == "cfmesh" else "hull.step")},
+         "dimensionality": "2D" if engine == "cfmesh" else "3D", "geometry": {"ref": KP.upload_ref("hull.step")},
          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
                             *([{"name": "frontAndBack", "type": "empty"}] if engine == "cfmesh" else [])]}
     if engine == "snappy_multiregion":
         s.update(purpose="conjugate_heat_transfer", input_kind="solid-assembly", intake_patches=[],
                  geometry={"local_path": "/x/board.step", "ref": KP.upload_ref("board.ecxml")})
+    if engine == "cfmesh":
+        return {**KP.older_run(s), **over}
     owner = opus_run.owner_of(s)
     assert owner == (opus_run.OWNER_OPUS if engine == "snappy" else opus_run.OWNER_KEPT), (engine, owner)
     return {**s, opus_run.RUN_OWNER: owner, **over}

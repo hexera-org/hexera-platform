@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from tests.unit.api.test_geometry_fea_confirm import SID, stage  # noqa: F401 - the fixture
+from tests.unit.said_route import said_route
 
 from meshpipeline.api.schemas.job import DisputeIn
 from meshpipeline.api.v1 import geometry as route
@@ -49,8 +50,7 @@ def test_the_dead_routes_are_not_served():
 async def test_on_opus_s_flow_part_the_page_s_confirm_keeps_no_second_copy_of_the_plan(stage):  # noqa: F811
     """What it is meshed for and its openings are on the plan's one record: a page left open can only say the unit."""
     session, store = stage(["water flows through it"], kept=None)
-    from meshpipeline.application import purpose_map as pm
-    session.messages = pm.with_route_set(session.messages, "external_cfd")
+    session.messages = said_route(session.messages, "external_cfd")
     assert EC.owns(session) and EC.early_route(session) == EC.EARLY_CFD
     assert fea_check.opus_stage(session) == fea_check.STAGE_FLOW and not getattr(session, "intake_gate", None)
     was = (dict(store.objects), list(session.messages), list(getattr(session, "intake_patches", None) or []))

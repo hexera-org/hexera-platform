@@ -20,62 +20,25 @@ import logging
 import math
 import re
 import tempfile
-import threading
 import uuid
 import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from meshpipeline.application import gci as G
+from meshpipeline.persistence.models import MeshVersion, VersionProposal
 
 logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------------------------------------------- records
-#: The two tables of revision 0030, in their own metadata (not the ORM Base: the schema stays the migration's).
-_MD = sa.MetaData()
-VERSIONS = sa.Table(
-    "mesh_versions", _MD,
-    sa.Column("id", sa.String(64), primary_key=True),
-    sa.Column("session_id", PG_UUID(as_uuid=True), nullable=False),
-    sa.Column("name", sa.Text(), nullable=False),
-    sa.Column("major", sa.Integer(), nullable=False),
-    sa.Column("minor", sa.Integer(), nullable=False),
-    sa.Column("build_id", sa.String(64), nullable=True),
-    sa.Column("build_number", sa.Integer(), nullable=False),
-    sa.Column("follows_id", sa.String(64), nullable=True),
-    sa.Column("note", sa.Text(), nullable=False),
-    sa.Column("bundle_key", sa.String(1024), nullable=True),
-    sa.Column("bundle", JSONB(), nullable=False),
-    sa.Column("key_numbers", JSONB(), nullable=False),
-    sa.Column("settings", JSONB(), nullable=False),
-    sa.Column("facts", JSONB(), nullable=False),
-    sa.Column("family", JSONB(), nullable=True),
-    sa.Column("study_id", sa.String(64), nullable=True),
-    sa.Column("proposal_id", sa.String(64), nullable=True),
-    sa.Column("created_by", sa.Text(), nullable=False),
-    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
-)
-PROPOSALS = sa.Table(
-    "version_proposals", _MD,
-    sa.Column("id", sa.String(64), primary_key=True),
-    sa.Column("session_id", PG_UUID(as_uuid=True), nullable=False),
-    sa.Column("kind", sa.String(16), nullable=False),
-    sa.Column("status", sa.String(16), nullable=False),
-    sa.Column("study_id", sa.String(64), nullable=True),
-    sa.Column("build_number", sa.Integer(), nullable=True),
-    sa.Column("payload", JSONB(), nullable=False),
-    sa.Column("version_id", sa.String(64), nullable=True),
-    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-)
+#: The two tables of revision 0030, as the ORM declares them (persistence/models.py)
+VERSIONS = cast(sa.Table, MeshVersion.__table__)
+PROPOSALS = cast(sa.Table, VersionProposal.__table__)
 
 
 class VersionError(Exception):
@@ -981,102 +944,13 @@ def _family_name(name: str, rows: Iterable[dict]) -> tuple[str, int]:
 
 #: the keys of a mesher command that are a size in mm, and scale with the mesh (layer heights and the widths of features
 #: to mesh over are the part's own: they stay)
-SIZE_KEYS = {"size": ("size_mm",), "graded_size": ("near_mm", "far_mm"), "domain": ("far_cell_mm",)}
+SIZE_KEYS = {"size": ("size_mm",), "graded_size": ("near_mm", "far_mm"), "domain": ("far_cell_mm", "wake_cell_mm")}
 #: how many builds a family may use past its first round: one more per level (Areen, 19 Dec: every build looks and fixes,
 #: and the same fix goes on every level) - to give a level the family's shared fix, or to put a step right when the
 #: real counts miss the ratio, or both in one build
 FAMILY_FIXES = 3
 #: what a family's workers do: look and fix (the default), or build once untouched when the user's own words ask
 FAMILY_MODES = ("fix", "as_set")
-#: THE COUNT PROBE (application/family_probe.probe, installed where the meshers run; None: the levels are sized by the
-#: ratio alone, as before)
-_count_probe: Any = None
-
-
-def use_count_probe(probe: Any) -> Any:
-    """Install the family's count probe (the queue's adapter: application/family_probe.probe; tests: a fake). Returns
-    the one it replaces."""
-    global _count_probe
-    old, _count_probe = _count_probe, probe
-    _COUNT_TESTS.clear()          # (a new probe answers anew)
-    return old
-
-
-def probed_plan(session_id: str, commands: list[dict], ratio: float, cells: float, *, base_as: str,
-                engine: str | None) -> tuple[list[dict] | None, dict | None, str]:
-    """ROUND 1 HITS THE RATIO (integration, 19 Dec: families spent their spare builds evening out steps - a 30 mm block
-    came out 1.23 / 1.18 for 1.3 - because a real part's count grows slower than size^-3): two quick test meshes of the
-    plan's own commands (on a small part the fine and coarse levels themselves, at most family_probe.PROBE_CELLS
-    cells) give how this part's count grows; each level's size is then set so the count steps by ratio^3. (plan, fit, words), or (None, None, words) when the probe could not run - the family
-    then keeps the ratio-only plan, and the words say so. Never raises."""
-    from meshpipeline.application import family_probe as FP
-    if _count_probe is None:
-        return None, None, ""
-
-    fit, why = count_test(session_id, commands, ratio, cells, base_as=base_as, engine=engine)
-    if fit is not None:
-        try:
-            plan = FP.level_plan(fit, float(ratio), ROLES, ROLES.index(base_as))
-        except FP.ProbeFailed as e:
-            fit, why = None, str(e)
-    if fit is None:
-        return None, None, (f"The count test did not work ({why}), so the levels are sized by the ratio alone: a step "
-                            "may come out uneven, and a spare build evens it.")
-    sizes = ", ".join(f"{m['role']} \u00d7 {m['scale']:.3f}" for m in plan)
-    return plan, fit, f"{_test_words(fit)}, so the levels are sized {sizes} to step {float(ratio):.2f} each."
-
-
-def count_test(session_id: str, commands: list[dict], ratio: float, cells: float, *, base_as: str = "medium",
-               engine: str | None, at: tuple[float, float] | None = None) -> tuple[dict | None, str]:
-    """The probe on these commands (every size scaled together, the mesher's automatic sizes with them): (its fit with
-    the two test meshes kept under "points", "") or (None, the plain reason). Never raises."""
-    if _count_probe is None:
-        return None, "no mesher here to run the test meshes"
-    # THE SAME TEST IS NEVER PAID TWICE (chat flow, 20 Dec: the ~3 min family turn of session a4bc4847 called
-    # propose_family again after a refusal, and each call read the part and built its test meshes anew): the answer
-    # for the same part, commands and aim is kept for this process
-    memo = json.dumps([str(session_id), commands, float(ratio), float(cells), base_as, engine, at], sort_keys=True,
-                      default=str)
-    with _COUNT_TESTS_LOCK:
-        if memo in _COUNT_TESTS:
-            return _COUNT_TESTS[memo]
-    got = _count_test(session_id, commands, ratio, cells, base_as=base_as, engine=engine, at=at)
-    with _COUNT_TESTS_LOCK:
-        _COUNT_TESTS[memo] = got
-        while len(_COUNT_TESTS) > _COUNT_TESTS_KEPT:
-            _COUNT_TESTS.pop(next(iter(_COUNT_TESTS)))
-    return got
-
-
-#: the count tests already run in this process, oldest first (count_test), and how many are kept
-_COUNT_TESTS: dict[str, tuple[dict | None, str]] = {}
-_COUNT_TESTS_LOCK = threading.Lock()
-_COUNT_TESTS_KEPT = 64
-
-
-def _count_test(session_id: str, commands: list[dict], ratio: float, cells: float, *, base_as: str,
-                engine: str | None, at: tuple[float, float] | None) -> tuple[dict | None, str]:
-    from meshpipeline.application import family_probe as FP
-
-    def scaled(k: float) -> list[dict]:
-        how = f"mesh family count test: the {base_as} mesh's size x {k:.4f}"
-        return level_scaled(scaled_commands(commands, k, how, dims=3, engine=engine), k, how, dims=3, engine=engine)
-    try:
-        points = _count_probe(str(session_id), scaled, ratio=float(ratio), guess=float(cells), engine=engine,
-                              levels=len(ROLES), **({"at": at} if at else {}))
-        return {**FP.fit(points), "points": [list(x) for x in sorted(points)]}, ""
-    except FP.ProbeFailed as why:
-        return None, str(why)
-    except Exception as exc:  # noqa: BLE001 - the family keeps its plan, said
-        logger.warning("family count probe failed", exc_info=True)
-        return None, type(exc).__name__
-
-
-def _test_words(fit: Mapping) -> str:
-    from meshpipeline.application import family_probe as FP
-    (k1, n1), (k2, n2) = fit["points"]
-    return (f"Count test: two test meshes ({int(n1):,} cells at every size \u00d7 {k1:.3f}, {int(n2):,} at "
-            f"\u00d7 {k2:.3f}) show this part's count grows as size^-{FP.exponent(fit, 1.0):.2f}")
 #: the ops a worker's fix is made of that never go on another level: its own count, its engine, a rework of its own mesh
 _NOT_SHARED = ("count_target", "engine", "rework")
 #: what a family worker is told about fixing (each level's worker is one of three, building at the same time)
@@ -1086,6 +960,9 @@ FAMILY_FIX_RULE = ("This is one level of a mesh family: every level gets the SAM
                    "set_optimise, set_growth, set_graded_size, set_mesh_faces_as_one. Never rework_region here: it "
                    "changes only this level's own mesh. Use the simplest fix that lifts the elements over the floor, "
                    "and say in your report which commands you added and what is left.")
+#: what a member's kept mesh allows beside building the member again (the lead chooses: fix_family's in_place)
+IN_PLACE_FACT = ("A level's finished mesh can also be changed in place (fix_family in_place): every element outside the spots "
+                 "stays as it is, nothing is meshed again, and the change is on that level alone.")
 #: how far a measured ratio may be from the wanted one and still be called met, as a fact for Opus
 RATIO_TOLERANCE = 0.05
 #: THE CARD'S REBUILD ALLOWANCE (Areen, 20 Dec): what the spare builds are for
@@ -1160,7 +1037,8 @@ def scaled_commands(commands: Iterable[Any], scale: float, how: str, *, dims: in
 
 async def propose_family(session_id: str, *, base_build: int | None = None, ratio: float, commands: Iterable[Any],
                          keep: Iterable[Any] = (), count: int = 3, base_as: str = "medium",
-                         name: str | None = None, cells: float | None = None, mode: str = "fix") -> dict:
+                         name: str | None = None, cells: float | None = None, mode: str = "fix",
+                         of: dict[str, Any] | None = None) -> dict:
     """Make the family study (kind "family", waiting for its card's Proceed) and return {"study", "card", "warnings"}.
 
     ON A FRESH PART (Areen, 18 Dec: "give me a coarse, medium and fine mesh" gets this card straight away; no mesh is
@@ -1172,7 +1050,8 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     with commands every level can take, and the same fix then goes on every level; "as_set" (built once, bad spots
     left) only when the user's own words asked for it (the tool checks them).
     EVERY MEMBER IS A VOLUME MESH (wave 12 decision 5): the members are Opus's builds (study_workers.engineer_runner),
-    and Opus builds no shell, so the counts scale in 3D; the 2D "shell" family mode is gone."""
+    and Opus builds no shell, so the counts scale in 3D; the 2D "shell" family mode is gone.
+    `of`: the plan it is proposed from, for the card (card_builds.plan_of)."""
     if mode not in FAMILY_MODES:
         raise VersionError("a family's mode is fix (the default) or as_set (only when the user asked for untouched "
                            "meshes)")
@@ -1215,14 +1094,6 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
                                f"{base_as} mesh's size (or a count target) first")
     dims = 3
     plan = family_targets(n_cells, r, base_as=base_as, dims=dims)
-    count_fit, probe_words = None, ""
-    if not base_build and (engine or "gmsh") == "gmsh":
-        # (a base build's members are sized by a count target around its real count: no probe)
-        probed, count_fit, probe_words = await asyncio.to_thread(probed_plan, str(session_id), commands, r, n_cells,
-                                                                 base_as=base_as, engine=engine)
-        if probed:
-            plan = probed
-            n_cells = next(m["cells"] for m in plan if m["role"] == base_as)
     rows = await store().list_versions(session_id)
     base_name = (str(name or "").strip() or (_name_from_label(_g(b, "version")) if b is not None else "")
                  or _latest_name(rows) or "Part")
@@ -1242,7 +1113,7 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
         S.create_study, str(session_id), kind="family", name=set_name, aim=None, limits=[],
         vary=[{"field": "cells", "from": plan[0]["cells"], "to": plan[-1]["cells"]}], worker_mode=mode,
         plan=plan_words, budget_builds=to_build + FAMILY_FIXES, card_numbers=card_numbers,
-        # the card shows every member's count before Proceed, so the fine member is not held below what it says
+        # (the fine member is not held below the count it is aimed at)
         user_cells=max(int(m["cells"]) for m in plan), engine=engine)
     study_id = str(_g(study, "id"))
     if base_build:
@@ -1255,13 +1126,13 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
                "keep_words": keep_words, "dims": dims, "base_as": base_as, "base_cells": n_cells, "name": base_name,
                "version_name": vname, "set_number": k, "set": set_name, "plan": plan, "card_numbers": card_numbers,
                "commands": commands, "engine": engine, "fixes": FAMILY_FIXES, "mode": mode, "shared_fix": [],
-               "size_mm": max(sizes) if sizes else None, "count_fit": count_fit, "probe_words": probe_words}
+               "size_mm": max(sizes) if sizes else None}
     now = _now()
     await store().insert_proposal({"id": f"vf_{uuid.uuid4().hex}", "session_id": str(session_id), "kind": "family",
                                    "status": "proposed", "study_id": study_id,
                                    "build_number": int(base_build) if base_build else None,
                                    "payload": payload, "version_id": None, "created_at": now, "updated_at": now})
-    warnings = [probe_words] if probe_words and not count_fit else []
+    warnings = []
     if r < G.RECOMMENDED_RATIO:
         warnings.append(f"the ratio {r:.2f} is below the {G.RECOMMENDED_RATIO:g} Celik et al. recommend; the GCI will "
                         "be less reliable")
@@ -1271,9 +1142,10 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
                         "user's own words")
     from meshpipeline.application.card_form import family_form
     return {"study": study_id, "card": family_card_proposed(study_id, payload, await _names(session_id)),
-            "form": family_form(payload), "warnings": warnings,
-            "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
-            **({"count_test": probe_words} if count_fit else {})}
+            "form": family_form(payload, of=of, builds=[
+                (str(m["role"]).capitalize(), _family_brief(payload, m, float(m["scale"]), int(m["cells"]))["commands"])
+                for m in plan if not m.get("kept")]), "warnings": warnings,
+            "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode}
 
 
 def family_budget_words(pay: Mapping) -> str:
@@ -1301,8 +1173,9 @@ def _latest_name(rows: list[dict]) -> str:
 
 
 def family_card_proposed(study_id: str, pay: Mapping, names: Mapping[int, str] | None = None) -> dict:
-    """THE FAMILY CARD before its Proceed: one row per mesh with its size and about how many cells (an estimate: the
-    finished card has the real ones), the ratio, what stays fixed, how many builds one press covers."""
+    """THE FAMILY CARD before its Proceed: one row per mesh with its size, the ratio, what stays fixed, how many builds
+    one press covers. About how many cells only around a delivered build (from its real count; the finished card has
+    the real ones)."""
     rows = []
     for m in pay["plan"]:
         if m.get("kept"):
@@ -1311,9 +1184,9 @@ def family_card_proposed(study_id: str, pay: Mapping, names: Mapping[int, str] |
             continue
         size = pay.get("size_mm") if pay.get("base_build") is None else None
         how = (f"{size * m['scale']:.3g} mm" if size else f"every size \u00d7 {m['scale']:.2f}")
-        # (the measured estimate or no number: a count only the count probe measured goes on the card - Opus's own
-        # guess, when the probe could not run, sizes the levels but is not shown as a count)
-        unmeasured = pay.get("base_build") is None and pay.get("count_fit") is None
+        # (NOTHING IS MESHED BEFORE PROCEED, so a fresh part's counts are known after the builds: Opus's own guess is
+        # never shown as a count)
+        unmeasured = pay.get("base_build") is None
         rows.append([m["role"].capitalize(), f"{how} · " + ("cells known after the build" if unmeasured
                                                             else f"about {count_words(m['cells'])} cells")])
     rows.append(["Ratio", f"{pay['ratio']:.2f} per direction"])
@@ -1373,6 +1246,19 @@ def _family_brief(pay: Mapping, m: Mapping, scale: float, cells: int, why: str =
             "parent": pay.get("base_build"), "rework_of": None, "note": note,
             **({"family_cells": int(cells), "family_band": round(level_band(pay["ratio"]), 4)}
                if not as_set and not m.get("kept") else {})}
+
+
+def _in_place_brief(pay: Mapping, role: str, build: int, cells: int, what: str) -> dict:
+    """One member's own finished mesh, changed in place: its kept build is the base, and nothing is meshed again outside
+    the spots its worker changes (study_workers.as_worker_record, `rework_of`)."""
+    band = level_band(pay["ratio"])
+    return {"commands": [], "mode": "fix", "report": pay["card_numbers"], "parent": build, "rework_of": build,
+            "note": (f"Mesh family, {role}: the finished mesh of build #{build} is here (look_builds), about {count_words(cells)} "
+                     f"cells, to be changed in place. {what.strip()} Every element outside the spots you change stays as it is. "
+                     "The family's settings stay on it: a command for the whole part would mesh it all again. This level's "
+                     f"count sets the family's step: keep it within {band:.1%} of what it has. Say in your report which spots "
+                     "you changed, with what, and what is left."),
+            "family_cells": int(cells), "family_band": round(band, 4)}
 
 
 # ------------------------------------------------------------------------- the same fix on every level of a family
@@ -1601,7 +1487,7 @@ async def family_facts(study_id: str) -> str:
     lines = [f"MESH FAMILY “{pay['set']}”: the wanted ratio is {pay['ratio']:.2f} per direction."]
     for m, want in zip(table["members"], pay["plan"], strict=True):
         aimed = (f"about {count_words(want['cells'])} on the card" if pay.get("base_build") is not None
-                 or pay.get("count_fit") is not None else f"aimed at about {count_words(want['cells'])}, unmeasured")
+                 else f"aimed at about {count_words(want['cells'])}, unmeasured")
         line = (f"#{m['build']}, {count_words(m['cells'])} cells ({aimed})"
                 if m["delivered"] and m["cells"] else f"#{m['build']} delivered no mesh" if m["build"] else "not built")
         if m["delivered"]:
@@ -1694,7 +1580,7 @@ def _fix_lines(pay: Mapping, table: Mapping, fixes: dict[str, dict], off: list[s
         out.append("No level needed a fix.")
     if bad:
         out.append("Still under the quality floor after its own fix: " + ", ".join(
-            f"{m['role']} {int(m['under_floor'])}" for m in table["members"] if m["role"] in bad) + ".")
+            f"{m['role']} {int(m['under_floor'])}" for m in table["members"] if m["role"] in bad) + f". {IN_PLACE_FACT}")
     every = [m["role"] for m in table["members"] if m["delivered"]]
     if not redo and bad and left >= len(every):
         # EVERY BUILD LOOKS AND FIXES (Areen, 19 Dec): bad spots left with approved builds left are fixed, not asked
@@ -1734,19 +1620,26 @@ def off_roles(off: Iterable[str]) -> list[str]:
 
 async def family_fix_briefs(session_id: str, study_id: str, roles: Iterable[str],
                             fix: Iterable[Any] = (), notes: list[str] | None = None,
-                            remove: Iterable[Any] = ()) -> tuple[list[dict], list[str]]:
+                            remove: Iterable[Any] = (), in_place: Mapping[str, str] | None = None,
+                            ) -> tuple[list[dict], list[str]]:
     """The builds that put members right inside a running family: each one's size scale from its own real cell count to
     the count the wanted ratio asks of it, around the medium's real count (or the nearest built member's). (briefs,
     roles). `remove`: settings to take out of the shared fix (each named by its op and places, as the shared fix lists
-    them: 19 Dec lab shaft, the coarse level's finer chamfer size went on every level and could not be taken off)."""
+    them: 19 Dec lab shaft, the coarse level's finer chamfer size went on every level and could not be taken off).
+    `in_place`: the levels whose finished mesh is changed where it stands instead, each with what is to be put right."""
     p = await _family_of(session_id, study_id)
     if p["status"] != "started":
         raise VersionError("that mesh family has not started, or its set is saved already")
     pay = dict(p["payload"])
     dims, r = int(pay.get("dims") or 3), float(pay["ratio"])
     want = [x for x in dict.fromkeys(str(x) for x in roles or []) if x in ROLES]
-    if not want:
+    spots = {str(role): str(what or "") for role, what in (in_place or {}).items()}
+    if not (want or spots) or set(spots) - set(ROLES):
         raise VersionError("name the meshes to put right: coarse, medium or fine")
+    if both := [x for x in want if x in spots]:
+        raise VersionError(f"the {both[0]} mesh is either built again (roles) or changed in place (in_place), not both")
+    if spots and pay.get("mode") == "as_set":
+        raise VersionError("the user asked for these meshes untouched (as set): no fix goes on them")
     members = await _members(session_id, pay)
     from meshpipeline.application import build_commands as BC
     own, bad = BC.as_commands(fix or [])
@@ -1774,15 +1667,21 @@ async def family_fix_briefs(session_id: str, study_id: str, roles: Iterable[str]
         raise VersionError(f"the {kept[0]} mesh is build #{pay['base_build']} as it is; scale the others to it")
     real = {m["role"]: _num(_facts_of(m["build_obj"]).get("cells")) for m in members
             if m["build_obj"] is not None and _delivered(m["build_obj"])}
+    if away := [x for x in spots if not real.get(x)]:
+        raise VersionError(f"the {away[0]} mesh was not built, so there is none to change in place: name it in roles")
+    here = {m["role"]: int(m["build"]) for m in members if m["role"] in spots}
+    placed = [_in_place_brief(pay, x, here[x], int(real[x]), spots[x]) for x in spots]
+    for m in pay["plan"]:
+        if m["role"] in spots:
+            m["next_scale"] = _scale_of(m)
+    if not want:
+        await store().update_proposal(p["id"], payload=pay, updated_at=_now())
+        return placed, list(spots)
     fixed = [x for x in ("medium", "coarse", "fine") if real.get(x) and x not in want]
     # every level rebuilt (to give each the shared fix): the sizes stay as they are around the medium's real count
     ref = fixed[0] if fixed else next((x for x in ("medium", "coarse", "fine") if real.get(x)), None)
     if ref is None:
         raise VersionError("no mesh of this family is built yet, so there is nothing to scale to")
-    # THE SHARED FIX CHANGES THE COUNT (19 Dec lab shaft: rebuilt with a finer chamfer size and a shape pass, the medium
-    # went 3,958 -> 4,567 and the fine 9,734 -> 8,485, so levels resized from their round-1 counts stepped 1.34 / 1.23):
-    # a count test of the commands with the shared fix sizes every rebuilt level, around the reference's count
-    sized = await asyncio.to_thread(_fix_round_sizes, str(session_id), pay, want, ref, real, notes)
     briefs, top = [], 0
     for role in want:
         m = next(x for x in pay["plan"] if x["role"] == role)
@@ -1794,10 +1693,7 @@ async def family_fix_briefs(session_id: str, study_id: str, roles: Iterable[str]
             continue
         cells = int(round(real[ref] * r ** (dims * (ROLES.index(role) - ROLES.index(ref)))))
         now_scale = float(m.get("scale_now") or m["scale"])
-        scale = now_scale * (real[role] / cells) ** (1.0 / _growth(pay, now_scale, dims)) \
-            if real.get(role) and role != ref else now_scale
-        if role in sized:
-            scale, cells = sized[role]
+        scale = now_scale * (real[role] / cells) ** (1.0 / dims) if real.get(role) and role != ref else now_scale
         m["next_scale"] = scale
         top = max(top, cells)
         briefs.append(_family_brief(pay, m, scale, cells,
@@ -1813,65 +1709,7 @@ async def family_fix_briefs(session_id: str, study_id: str, roles: Iterable[str]
             # (no further than a level may keep: its share of the ratio's tolerance, level_band)
             await asyncio.to_thread(raise_to, str(study_id), int(round(top * (1.0 + level_band(r)))))
     await store().update_proposal(p["id"], payload=pay, updated_at=_now())
-    return briefs, want
-
-
-def _fix_round_sizes(session_id: str, pay: Mapping, want: list[str], ref: str, real: Mapping[str, float],
-                     notes: list[str] | None) -> dict[str, tuple[float, int]]:
-    """Each rebuilt level's (scale, cells) from a count test of the family's commands with its shared fix: the reference
-    level keeps its scale (its count the test's, or its real one when it is not rebuilt), the others step by ratio^3
-    from it. {} when the family had no count test (a base build, a shell, another engine) or this one fails (said); the
-    levels are then resized from their real counts."""
-    from meshpipeline.application import family_probe as FP
-    if pay.get("count_fit") is None or _count_probe is None:
-        return {}
-    r = float(pay["ratio"])
-    commands = with_fix(pay["commands"], pay.get("shared_fix") or [])
-    now = [float(m.get("scale_now") or m["scale"]) for m in pay["plan"] if not m.get("kept")]
-    fit, why = count_test(session_id, commands, r, float(real.get("medium") or pay["base_cells"]),
-                          base_as=str(pay.get("base_as") or "medium"), engine=pay.get("engine"),
-                          at=(min(now), max(now)) if now else None)
-    if fit is None:
-        if notes is not None:
-            notes.append(f"The count test with the shared fix did not work ({why}), so the levels are resized from "
-                        "their real counts.")
-        return {}
-    plan = {m["role"]: m for m in pay["plan"]}
-    k_ref = float(plan[ref].get("scale_now") or plan[ref]["scale"])
-    ref_cells = FP.count(fit, k_ref) if ref in want else float(real[ref])
-    model = fit if ref in want else FP.calibrated(fit, ref_cells / FP.count(fit, k_ref))
-    out: dict[str, tuple[float, int]] = {}
-    try:
-        for role in want:
-            if plan[role].get("kept"):
-                continue
-            cells = ref_cells * r ** (3 * (ROLES.index(role) - ROLES.index(ref)))
-            out[role] = (k_ref if role == ref else FP.scale_for(model, cells), int(round(cells)))
-    except FP.ProbeFailed as why2:
-        if notes is not None:
-            notes.append(f"The count test with the shared fix did not work ({why2}), so the levels are resized from "
-                        "their real counts.")
-        return {}
-    pay["count_fit"] = fit           # (the fit with the fix is the one a later round reads)
-    if notes is not None:
-        notes.append(f"{_test_words(fit)} with the shared fix, so the rebuilt levels are sized "
-                    + ", ".join(f"{x} \u00d7 {k:.3f}" for x, (k, _n) in out.items())
-                    + f" to step {r:.2f} from the {ref} mesh.")
-    return out
-
-
-def _growth(pay: Mapping, scale: float, dims: int) -> float:
-    """How fast this part's count grows as its sizes shrink, near `scale`: the count test's fit, else dims."""
-    fit = pay.get("count_fit")
-    if dims == 3 and isinstance(fit, Mapping):
-        from meshpipeline.application import family_probe as FP
-        try:
-            d = FP.exponent(fit, float(scale))
-            if 1.0 <= d <= 4.0:
-                return d
-        except (TypeError, ValueError, KeyError, ZeroDivisionError):
-            pass
-    return float(dims)
+    return [*briefs, *placed], [*want, *spots]
 
 
 async def family_fix_started(session_id: str, study_id: str, roles: Iterable[str], builds: Iterable[int]) -> None:
@@ -2132,5 +1970,5 @@ __all__ = ["FAIR_SET_FACTS", "REBUILDS_ONLY", "level_band", "FIELDS", "LINK_LIFE
            "family_budget_words", "family_facts", "family_fix_briefs", "family_fix_started", "family_members",
            "family_table", "family_targets", "finish_family", "fix_card_words", "fix_words",
            "get_record", "get_version", "level_fix", "level_scaled", "list_versions", "make", "next_minor",
-           "parse_number", "count_test", "probed_plan", "propose", "propose_family", "shape", "shared_fix", "start_family", "store",
-           "study_ended", "use_count_probe", "value_words", "version_card", "with_fix"]
+           "parse_number", "propose", "propose_family", "shape", "shared_fix", "start_family", "store",
+           "study_ended", "value_words", "version_card", "with_fix"]

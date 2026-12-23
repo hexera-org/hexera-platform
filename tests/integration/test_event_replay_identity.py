@@ -203,10 +203,11 @@ def test_the_attempt_counter_identifies_itself_without_the_caller_helping():
     job = str(uuid.uuid4())
     pub = _pub(job)
     for _ in range(2):
-        pub.attempt(1, 4)          # replay of attempt 1
-    pub.attempt(2, 4)              # a real second attempt
+        pub.attempt(1)             # replay of attempt 1
+    pub.attempt(2)                 # a real second attempt
 
     assert [e["n"] for e in _log(job)] == [1, 2]
+    assert not any("of" in e for e in _log(job)), "a build has no fixed number of tries: no total is sent"
 
 
 def test_a_replayed_inspection_render_is_not_shown_twice():

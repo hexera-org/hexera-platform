@@ -1,5 +1,5 @@
 # Responsibility: Verify NODE-4 - one valid FEA mesh with elements under the shape limit gets the same verdict, "delivered
-# with a caveat", whichever route built it: the FEA plan's route, the Opus engineer's route, a study worker (which
+# with its number kept", whichever route built it: the FEA plan's route, the Opus engineer's route, a study worker (which
 # delivers through the engineer's own EngineerJob.deliver record) and the plain gmsh solid route. The engineer's valid
 # 664,428-element mesh (job 0402ab09, 18 Dec) was refused for 24 such elements because the exemption read the plan's
 # marker only.
@@ -65,11 +65,12 @@ def test_no_quality_row_gates_an_fea_mesh_on_any_route(route):
 
 
 @pytest.mark.parametrize("route", sorted(ROUTES))
-def test_the_measured_verdict_is_delivered_with_a_caveat_on_every_route(route):
+def test_the_floor_is_a_measured_number_and_no_miss_on_every_route(route):
+    # VER-32 (22 Dec): every FEA run is Opus's, and a floor of ours nobody asked for does not judge its mesh again
     v = fr.measured_verdict(fr.RunOutcome.from_graph_state(_state(ROUTES[route])))
-    assert v is not None and v["outcome"] == dr.OUTCOME_CONCERNS
-    floor = [m for m in v["missed"] if m["key"] == "elements_under_floor"]
-    assert floor and floor[0]["measured"] == 24          # the caveat says the count
+    assert v is not None and v["outcome"] == "pass" and not v["missed"]
+    floor = [m for m in v["inputs"]["figures"] if m["key"] == "elements_under_floor"]
+    assert floor and floor[0]["measured"] == 24          # the record keeps the count
 
 
 @pytest.mark.parametrize("route", sorted(ROUTES))

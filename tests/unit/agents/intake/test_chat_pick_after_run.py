@@ -71,12 +71,11 @@ def after_run(monkeypatch):
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.api.v1 import chat as C
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import face_pick, shell_check
+    from meshpipeline.application import face_pick
     # THE KEPT ROUTE (re-audit 2 tests R6): a STEP upload whose stage settled a shell - the real ownership check gives
     # the after-delivery turn to the older intake. On an FEA solid it is Opus's turn (test_older_routes_sendback_opus)
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
-    upload = SimpleNamespace(id=uuid.uuid4(), owner_id="u", object_key="uploads/panel.step", sha256="0" * 64,
-                             size_bytes=1000, original_filename="panel.step", suffix_hint=".step")
+    upload = SimpleNamespace(id=uuid.uuid4(), owner_id="u", object_key="uploads/panel.ecxml", sha256="0" * 64,
+                             size_bytes=1000, original_filename="panel.ecxml", suffix_hint=".ecxml")
     session = SimpleNamespace(
         id=SID, owner_id="u", job_id=None, request_txt="", review_brief_txt="", domain="fea", mesh_engine="gmsh",
         engine_params={}, intake_patches=[], dimensionality="3D", purpose="structural", input_kind="", user_notes=[],

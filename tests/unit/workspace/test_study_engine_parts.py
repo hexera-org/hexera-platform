@@ -116,8 +116,9 @@ def test_a_worker_s_first_words_come_from_the_record():
     from meshpipeline.application.study_workers import brief_words
     words = brief_words({"name": "Best shape", "aim": {"field": "worst_shape", "better": "high"},
                          "limits": [{"field": "cells", "op": "<=", "value": 20000000}], "card_numbers": ["cells"]},
-                        {"mode": "as_set", "note": "near #9", "cell_ceiling": 20000000, "held": []}, 7, 2)
-    assert "build #7 of round 2" in words and "AS SET" in words and "20,000,000" in words
+                        {"mode": "as_set", "note": "near #9", "cell_ceiling": 20000000}, 7, 2)
+    assert "build #7 of round 2" in words and "AS SET" in words and "20000000" in words
+    assert "20,000,000" not in words, "a ceiling nobody typed is not told as one"
     assert "near #9" in words and "report_to_lead" in words and "Measure and report: cells." in words
 
 

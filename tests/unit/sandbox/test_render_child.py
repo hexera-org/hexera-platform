@@ -23,7 +23,6 @@ from meshpipeline.contracts.review_evidence import (
     ReviewEvidenceFailure,
     ReviewRenderError,
 )
-from meshpipeline.pipeline import opus_run
 from meshpipeline.sandbox import render_child
 from meshpipeline.sandbox.render_child import ChildRenderSession, RenderChildError, exit_words
 
@@ -150,8 +149,7 @@ def review_state(monkeypatch, tmp_path, child_on):
              "retry_count": 0, "review_rerun_count": 0, "geometry": GEOMETRY,
              "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
              "executor_success": True}
-    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
-    return state
+    return KP.older_run(state)          # (the older reviewer looks at the runs of the older path alone)
 
 
 def test_a_renderer_segfault_skips_the_review_and_the_run_delivers_saying_so(monkeypatch, review_state,

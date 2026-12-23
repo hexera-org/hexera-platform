@@ -1,28 +1,22 @@
-# Responsibility: Verify a deterministic engine driver's time is the pipeline's remaining time, never the model loop's aggregate budget (PLAN-fea-13: no guessed time limit).
+# Responsibility: Verify the older model loop's budget is its own - set once, spent by model time only, cut by no other clock - and that a driver's attempt (Opus's included) reads none of it.
 from __future__ import annotations
 
+import inspect
+
 import meshpipeline.agents.builder.settings as bcfg
-from meshpipeline.agents.builder import budget
+from meshpipeline.agents.builder import budget, invoke
 
 
-def test_the_driver_may_use_the_pipelines_time_past_the_builders_budget(monkeypatch):
-    """fw_case, dev-areen 24 Oct: the builder budget (7200 s there) ended the FEA mesher after 108 min while
-    it was still making progress; the job itself had hours left."""
+def test_the_model_loops_budget_is_its_own(monkeypatch):
     monkeypatch.setattr(bcfg, "BUILDER_TOTAL_TIMEOUT_SECONDS", 7200)
     now = 1_000_000.0
-    b = budget.settle(carried_epoch=0.0, pipeline_deadline_epoch=now + 21_000, now=now)
-    assert b.remaining_s == 7200                   # the model loop keeps its own budget
-    assert b.driver_remaining_s == 21_000          # the driver gets what the job has left
+    first = budget.settle(carried_epoch=0.0, now=now)
+    assert first.remaining_s == 7200 and first.attempt_timeout_s == min(7200, bcfg.BUILDER_LOOP_TIMEOUT)
+    later = budget.settle(carried_epoch=first.deadline_epoch, now=now + 7000, native_s=5000)
+    assert later.remaining_s == 5200 and later.deadline_epoch == first.deadline_epoch
 
 
-def test_the_driver_never_gets_more_than_the_pipeline_has(monkeypatch):
-    monkeypatch.setattr(bcfg, "BUILDER_TOTAL_TIMEOUT_SECONDS", 7200)
-    now = 1_000_000.0
-    b = budget.settle(carried_epoch=now + 7200, pipeline_deadline_epoch=now + 1_800, now=now)
-    assert b.remaining_s == 1_800 and b.driver_remaining_s == 1_800
-
-
-def test_without_a_pipeline_deadline_the_driver_keeps_the_builders_budget(monkeypatch):
-    monkeypatch.setattr(bcfg, "BUILDER_TOTAL_TIMEOUT_SECONDS", 7200)
-    b = budget.settle(carried_epoch=0.0, pipeline_deadline_epoch=None, now=1_000_000.0)
-    assert b.driver_remaining_s == b.remaining_s == 7200
+def test_a_drivers_attempt_is_given_no_time_limit():
+    # (fw_case, 24 Oct: the builder's budget ended the FEA mesher after 108 min while it was still making progress)
+    assert "timeout_s" not in inspect.signature(invoke._run_engine_driver).parameters
+    assert not any("driver" in f for f in budget.AttemptBudget.__dataclass_fields__)

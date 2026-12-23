@@ -15,6 +15,7 @@ import logging
 import threading
 from typing import Any
 
+from meshpipeline.application import card_builds as BUILDS
 from meshpipeline.application import gci as G
 from meshpipeline.application import version_service as VS
 from meshpipeline.engineer import tools as TL
@@ -50,11 +51,12 @@ PROPOSE_FAMILY = _tool(
     "propose_family",
     "Put a mesh family on the card, for a mesh-independence check: coarse, medium and fine meshes (3 unless the user "
     "asks for another number: more are added with extend_family) with one refinement ratio per direction (1.3 or "
-    "more: about 2.2 x the cells per step in 3D). " + VS.FAIR_SET_FACTS + " PLAN IT RIGHT THE FIRST TIME: a count "
-    "probe measures what your local refinement adds on this part before the card goes up (or a delivered build's real "
-    "count does) and each level's size is set from it, so the first three come out fair. ON A FRESH PART call it "
-    "straight away, from your own plan: commands are the medium mesh's (its sizes, layers, engine) and cells is about "
-    "how many cells it will have. No mesh is needed first. Code scales every size for the other two, and all three "
+    "more: about 2.2 x the cells per step in 3D). " + VS.FAIR_SET_FACTS + " PLAN IT RIGHT THE FIRST TIME: "
+    "the sizes step by the ratio you give, and nothing is meshed before Proceed, so on a fresh part the counts are "
+    "known after the builds. The step measured from them is often a little under the ratio of the sizes (lab parts "
+    "with sizes 1.3 apart measured 1.17 to 1.29). A later round sizes a level from the real counts. ON A FRESH PART "
+    "call it straight away, from your own plan: commands are the medium mesh's (its sizes, layers, engine) and cells "
+    "is about how many cells it will have. No mesh is needed first. Code scales every size for the other two, and all three "
     "build at the same time. When a delivered build of this part should be one of the three, give it as base_build: it "
     "is used as it is and only the other two are built. It becomes the part's one card; call it again to change it. "
     "Only its Proceed button starts it; no words do. You choose the ratio and what stays fixed (for CFD usually the "
@@ -92,10 +94,14 @@ FIX_FAMILY = _tool(
     "Put a running family right when a mesh breaks the fair-set rules: give a level the family's shared fix (the "
     "levels were fixed differently), a step under 1.3, or a mesh that did not build - or even out steps when the user "
     "asked for equal ones. The named meshes are built again, each with the shared fix (every setting any level's fix "
-    "added) and its size scaled from its own real count. " + VS.FAIR_SET_FACTS + " It is inside what the user "
+    "added) and its size scaled from its own real count. " + VS.IN_PLACE_FACT + " " + VS.FAIR_SET_FACTS + " It is inside what the user "
     "approved (the builds the card said), so it needs no new card. Never ask the user to start over.",
     {"study": {"type": "string", "description": "the family's study id; left out, this part's open family"},
-     "roles": {"type": "array", "items": {"type": "string", "enum": list(VS.ROLES)}},
+     "roles": {"type": "array", "items": {"type": "string", "enum": list(VS.ROLES)}, "description": "the levels built again"},
+     "in_place": {"type": "array", "description": "the levels whose finished mesh is changed where it stands, one build each",
+                  "items": {"type": "object", "required": ["role", "what"], "properties": {
+                      "role": {"type": "string", "enum": list(VS.ROLES)},
+                      "what": {"type": "string", "description": "what is to be put right on this level's mesh, and where"}}}},
      "fix": {"type": "array", "items": TL.COMMAND,
              "description": "your own commands for bad spots no level's fix cleared, written in the medium mesh's "
                             "sizes: they join the shared fix and every level gets them scaled"},
@@ -107,7 +113,7 @@ FIX_FAMILY = _tool(
                                "drops it and no level's fix brings it back. Name the levels to rebuild in roles"},
      "why": {"type": "string", "description": "one line the user reads on the round: which fair-set rule the mesh "
                                                "broke (or that the user asked for equal steps)"}},
-    ["roles", "why"],
+    ["why"],
     {"roles": ["coarse", "fine"], "fix": [{"op": "size", "where": ["E7"], "size_mm": 0.4}],
      "why": "the medium level's fix at E7 goes on the other two"})
 
@@ -145,9 +151,10 @@ R.prompt(
     "Proceed on its card. With no delivered mesh there is nothing to save: just say so. For a mesh-independence "
     "check, or when the user asks for coarse, medium and fine or several tries of one mesh, propose_family: ONE card "
     "for all of them, straight away, on a fresh part too. One more mesh in a family they already have (finished or building) is "
-    "extend_family: it adds to that family, never a new study. Its counts are estimates, so say 'about'; the finished card "
-    "shows the real ones. Say the budget in words: the three meshes, each looked at and fixed, and the builds past "
-    "them ('3 meshes, plus up to 3 rebuilds, only if a mesh breaks the fair-set rules'). " + VS.FAIR_SET_FACTS + " "
+    "extend_family: it adds to that family, never a new study. A count on its card is worked out from a mesh already "
+    "built, so say 'about'; on a fresh part the card has sizes and no counts, so name none: the cells are known after "
+    "the builds. The finished card shows the real ones. Say the budget in words: the three meshes, each looked at and "
+    "fixed, and the builds past them ('3 meshes, plus up to 3 rebuilds, only if a mesh breaks the fair-set rules'). " + VS.FAIR_SET_FACTS + " "
     "A family is 3 meshes unless the user asks for another number. Every level "
     "is looked at and its bad spots fixed, the same fix on every level; untouched levels only when the user's own "
     "words ask for that, and then say plainly the bad spots stay. When the round ends, if the levels were fixed "
@@ -195,12 +202,16 @@ async def propose_family(session: Any, args: dict) -> dict:
     commands, bad = CMD.read(args.get("commands"), "commands")
     if bad:
         return _refused(bad)
+    kept: dict[str, Any] = {}
+    if not args.get("base_build"):               # (the other levels of a delivered build are that build's own settings)
+        (commands,), kept = CMD.for_builds(session, [commands])
     try:
         got = await VS.propose_family(session.session_id, base_build=int(args.get("base_build") or 0) or None,
                                       ratio=float(args.get("ratio") or 0), commands=commands,
                                       keep=args.get("keep") or [], count=int(args.get("count") or 3),
                                       base_as=str(args.get("base_as") or "medium"), name=args.get("name"),
-                                      cells=args.get("cells"), mode="as_set" if untouched else "fix")
+                                      cells=args.get("cells"), mode="as_set" if untouched else "fix",
+                                      of=BUILDS.plan_of(session))
     except (VS.VersionError, ValueError, TypeError) as e:
         return _refused(str(e))
     from meshpipeline.application import study_lead as LEAD
@@ -210,8 +221,7 @@ async def propose_family(session: Any, args: dict) -> dict:
     _card_up(str(session.session_id), "family", got["study"], got["card"], form=got.get("form"))
     LP.must_say(session, got["budget_words"], spare=got["spare"])
     return {"on_the_card": "the mesh family", "study": got["study"], "rows": got["card"]["rows"],
-            "warnings": got["warnings"], "say": LEAD.say_words(got["mode"], got["budget_words"]), "next": _WAITS,
-            **({"count_test": got["count_test"]} if got.get("count_test") else {})}
+            "warnings": got["warnings"], "say": LEAD.say_words(got["mode"], got["budget_words"]), "next": _WAITS, **kept}
 
 
 @R.tool(EXTEND_FAMILY, lists=("talk",), roles=("lead",))
@@ -239,15 +249,17 @@ async def fix_family(session: Any, args: dict) -> dict:
         return _refused(bad)
     try:
         study = await asyncio.to_thread(LEAD.current_study, sid, args.get("study") or None, kind="family")
-        test_notes: list[str] = []
+        told: list[str] = []
+        spots = {str(x.get("role") or ""): str(x.get("what") or "") for x in args.get("in_place") or [] if isinstance(x, dict)}
         briefs, roles = await VS.family_fix_briefs(sid, study["id"], args.get("roles") or [], fix,
-                                                   notes=test_notes, remove=args.get("remove") or [])
+                                                   notes=told, remove=args.get("remove") or [],
+                                                   **({"in_place": spots} if spots else {}))
         got = await asyncio.to_thread(LEAD.start_round, session, study, briefs, str(args.get("why") or ""))
         await VS.family_fix_started(sid, study["id"], roles, got["builds"])
     except (VS.VersionError, LEAD.Refused) as e:
         return _refused(str(e))
     return {"building": dict(zip(roles, got["builds"], strict=False)), "budget": got["budget"],
-            **({"count_test": " ".join(test_notes)} if test_notes else {}),
+            **({"shared_fix": " ".join(told)} if told else {}),
             "next": "you are woken when they are done. Say one short line, then stop."}
 
 

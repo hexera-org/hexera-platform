@@ -61,7 +61,7 @@ def test_a_lid_joined_to_no_wall_is_said_before_any_mesher_runs(tmp_path):
     free = [((5, 5, 0), (6, 5, 0), (6, 6, 0)), ((5, 5, 0), (6, 6, 0), (5, 6, 0))]   # a disc on its own
     plan = plan_passages(read_passages(_write(tmp_path, {"wall": wall, "inlet": lid, "outlet_2": free})))
     assert list(plan.stranded) == ["outlet_2"] and "joined to no wall" in plan.stranded["outlet_2"]
-    assert "outlet_2" in plan.refusal() and "not an opening" in plan.refusal()
+    assert "outlet_2" in plan.refusal() and "joined to no wall" in plan.refusal() and "Mark" not in plan.refusal()
 
 
 def test_a_port_into_a_closed_pocket_is_stranded_not_a_second_passage(tmp_path):

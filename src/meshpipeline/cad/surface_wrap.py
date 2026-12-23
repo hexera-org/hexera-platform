@@ -70,6 +70,8 @@ MIN_SKIN_TRIANGLES = 20_000
 SKIN_EDGE_SHARE = 0.7
 
 RULE_DISTANCE = "LAD-cfd-6"
+#: the most rows of samples a triangle gets across it (_samples)
+SAMPLE_ROWS = 64
 
 
 class WrapError(RuntimeError):
@@ -87,54 +89,143 @@ class WrapResult:
 
 # ------------------------------------------------------------------- the distance to a surface --
 class SurfaceDistance:
-    """The exact distance from points to a fixed set of triangles. The triangles are sampled
-    (every corner, every centre, and points no farther apart than `spacing` over a long one); a
-    point's candidates are the triangles of its nearest samples, and its distance is the exact one
-    to the nearest of them (inside_space._closest_on_triangles)."""
+    """The exact distance from points to a fixed set of triangles. Every triangle is covered by balls no wider than about
+    `spacing` (`_balls`); a point's distance is the exact one (inside_space._closest_on_triangles) to every triangle one of
+    whose balls could hold anything nearer than what it has already found, so none is missed whatever the triangles' sizes;
+    of triangles equally near (a point on their shared edge) it gets the first, so points along an edge get one side
+    (a flat inlet of two large triangles beside small ones: the 8 nearest samples were all the small ones', and points
+    lying on the inlet were given the wall as nearest)."""
 
     def __init__(self, T: np.ndarray, spacing: float, *, k: int = 8) -> None:
         from scipy.spatial import cKDTree
         self.T = np.asarray(T, dtype=np.float64).reshape(-1, 3, 3)
-        pts, owner = _samples(self.T, spacing)
-        self.owner = owner
-        self.tree = cKDTree(pts)
-        self.k = int(max(1, min(k, len(pts))))
+        self.k = int(max(1, k))
+        n = np.cross(self.T[:, 1] - self.T[:, 0], self.T[:, 2] - self.T[:, 0])
+        area = np.linalg.norm(n, axis=1)
+        longest = np.linalg.norm(self.T - np.roll(self.T, 1, axis=1), axis=2).max(axis=1, initial=0.0)
+        # (a needle's plane is not known well enough to rule anything out by: none is given)
+        self.normal = np.where((area > 1e-7 * longest ** 2)[:, None], n / np.maximum(area[:, None], 1e-300), 0.0)
+        C, r, own = _balls(self.T, spacing)
+        half = np.floor(np.log2(np.maximum(r, 1e-300))).astype(np.int64)
+        #: the balls by size, the most common size first (it gives nearly every point its nearest triangle at once)
+        self.sizes = []
+        for c in sorted(np.unique(half).tolist(), key=lambda c: -int((half == c).sum())):
+            m = half == c
+            self.sizes.append((float(r[m].max()), cKDTree(C[m]), C[m], r[m], own[m]))
+        self.groups: list[list[tuple[np.ndarray, ...]] | None] = [None] * len(self.sizes)
 
-    def query(self, P: np.ndarray, *, chunk: int = 100_000) -> tuple[np.ndarray, np.ndarray]:
+    def query(self, P: np.ndarray, *, chunk: int = 50_000, within: float = np.inf) -> tuple[np.ndarray, np.ndarray]:
         """(distance, nearest triangle index) for every point of P (n, 3). Chunks run on the
         machine's threads (numpy and the tree release the interpreter); each point's answer is the
-        same whatever the split, so the result is identical on any number of threads."""
+        same whatever the split, so the result is identical on any number of threads. `within`: a
+        point farther than this may come back as inf (22 Dec, a file of pipes: 1.1 million points,
+        most far from the few sheets asked about, would have taken 1.7 hours; bounded, seconds)."""
         from concurrent.futures import ThreadPoolExecutor
-
-        from meshpipeline.cad.inside_space import _closest_on_triangles
         P = np.asarray(P, dtype=np.float64).reshape(-1, 3)
-        dist = np.full(len(P), np.inf)
-        tri = np.zeros(len(P), dtype=np.int64)
-
-        def one(s: int) -> None:
-            p = P[s:s + chunk]
-            _d, nn = self.tree.query(p, k=self.k)
-            nn = np.asarray(nn).reshape(len(p), -1)
-            best = np.full(len(p), np.inf)
-            arg = np.zeros(len(p), dtype=np.int64)
-            for col in range(nn.shape[1]):
-                t = self.owner[nn[:, col]]
-                q = _closest_on_triangles(p, self.T[t])
-                d = np.linalg.norm(q - p, axis=1)
-                better = d < best
-                best[better] = d[better]
-                arg[better] = t[better]
-            dist[s:s + chunk] = best
-            tri[s:s + chunk] = arg
-
         starts = list(range(0, len(P), chunk))
         if len(starts) <= 1:
-            for s in starts:
-                one(s)
+            got = [self._nearest(P, within)] if starts else []
         else:
             with ThreadPoolExecutor(max_workers=_threads()) as pool:
-                list(pool.map(one, starts))
-        return dist, tri
+                got = list(pool.map(lambda i: self._nearest(P[i:i + chunk], within), starts))
+        if not got:
+            return np.zeros(0), np.zeros(0, np.int64)
+        return np.concatenate([g[0] for g in got]), np.concatenate([g[1] for g in got])
+
+    def _nearest(self, p: np.ndarray, within: float) -> tuple[np.ndarray, np.ndarray]:
+        from meshpipeline.cad.inside_space import _closest_on_triangles
+        best, arg = np.full(len(p), np.inf), np.zeros(len(p), np.int64)
+        same = 1e-9 * max(float(np.abs(self.T).max(initial=0.0)), 1e-300)
+
+        def measure(at: np.ndarray, t: np.ndarray) -> None:
+            d = np.linalg.norm(_closest_on_triangles(p[at], self.T[t]) - p[at], axis=1)
+            better = (d < best[at] - same) | ((d <= best[at] + same) & (t < arg[at]))
+            arg[at[better]] = t[better]
+            best[at] = np.minimum(best[at], d)
+
+        for reach, tree, _C, _r, own in self.sizes:
+            nn = tree.query(p, distance_upper_bound=(within + reach) * (1.0 + 1e-9))[1]
+            got = np.flatnonzero(nn < len(own))         # (past that the tree names none, and no triangle is within reach)
+            measure(got, own[nn[got]])
+        found = np.flatnonzero(np.isfinite(best))
+
+        def nearer(part: np.ndarray, row: np.ndarray, t: np.ndarray, bound: np.ndarray) -> None:
+            """Triangles t measured from the points part[row], each point's likeliest first, while they could be nearer."""
+            o = np.lexsort((bound, row))
+            row, t, bound = row[o], t[o], bound[o]
+            while len(row):
+                keep = bound <= np.minimum(best[part[row]], within) + same
+                row, t, bound = row[keep], t[keep], bound[keep]
+                first = np.r_[True, row[1:] != row[:-1]] if len(row) else np.zeros(0, bool)
+                measure(part[row[first]], t[first])
+                row, t, bound = row[~first], t[~first], bound[~first]
+
+        for i, (reach, tree, C, r, own) in enumerate(self.sizes):
+            k, far = min(self.k, len(own)), []
+            for part in np.array_split(found, max(1, len(found) * k // LOOK_ROWS)):
+                dn, nn = tree.query(p[part], k=k)
+                dn, nn = np.asarray(dn).reshape(len(part), k), np.asarray(nn).reshape(len(part), k)
+                row, col = np.nonzero(dn < np.minimum(best[part], within)[:, None] + r[nn])
+                b = nn[row, col]
+                nearer(part, row, own[b], _no_nearer(p[part[row]], C[b], self.normal[own[b]], r[b], 0.0))
+                if k < len(own):
+                    far.append(part[dn[:, -1] < np.minimum(best[part], within) + reach])
+            # a point far from everything has more balls about as near than were looked at: whole groups are ruled out at once
+            at = np.concatenate(far) if far else found[:0]
+            if not len(at):
+                continue
+            if self.groups[i] is None:
+                self.groups[i] = _groups(C, self.normal[own], r, tree.indices)
+            levels = self.groups[i]
+            for part in np.array_split(at, max(1, len(at) * GROUP_OF ** 2 * 8 // LOOK_ROWS)):
+                row = np.repeat(np.arange(len(part)), len(levels[-1][0]))
+                b = np.tile(np.arange(len(levels[-1][0])), len(part))
+                for level in range(len(levels) - 1, -1, -1):
+                    c, nc, wide, thick = levels[level]
+                    bound = _no_nearer(p[part[row]], c[b], nc[b], wide[b], thick[b])
+                    keep = bound <= np.minimum(best[part[row]], within) + same
+                    row, b, bound = row[keep], b[keep], bound[keep]
+                    if level:
+                        row = np.repeat(row, GROUP_OF)
+                        b = (b[:, None] * GROUP_OF + np.arange(GROUP_OF)).ravel()
+                        inside = b < len(levels[level - 1][0])
+                        row, b = row[inside], b[inside]
+                nearer(part, row, own[tree.indices[b]], bound)
+        return best, arg
+
+
+def _no_nearer(p: np.ndarray, c: np.ndarray, n: np.ndarray, wide: np.ndarray, thick: np.ndarray | float
+               ) -> np.ndarray:
+    """A distance nothing of a flat piece is nearer to p than: the piece reaches `wide` from its middle c along the plane
+    of n and `thick` out of it (n zero: `wide` every way)."""
+    v = p - c
+    high = np.abs(np.einsum("ij,ij->i", v, n))
+    out = np.sqrt(np.maximum(np.einsum("ij,ij->i", v, v) - high ** 2, 0.0))
+    return np.hypot(np.maximum(high - thick, 0.0), np.maximum(out - wide, 0.0)) * (1.0 - 1e-9)
+
+
+#: SurfaceDistance's groups hold this many pieces each, level over level, until so many are left
+GROUP_OF = 8
+
+
+def _groups(C: np.ndarray, n: np.ndarray, r: np.ndarray, order: np.ndarray) -> list[tuple[np.ndarray, ...]]:
+    """The balls (middle, plane, radius), in the tree's own order, and over them groups of GROUP_OF neighbours, groups of
+    those and so on: each (middles, normals, how wide, how thick) as _no_nearer reads them."""
+    levels: list[tuple[np.ndarray, ...]] = [(C[order], n[order], r[order], np.zeros(len(r)))]
+    while len(levels[-1][0]) > GROUP_OF:
+        c, m, wide, thick = levels[-1]
+        at = np.arange(0, len(c), GROUP_OF)
+        of = np.arange(len(c)) // GROUP_OF
+        middle = np.add.reduceat(c, at) / np.diff(np.r_[at, len(c)])[:, None]
+        up = np.add.reduceat(m * np.where(np.einsum("ij,ij->i", m, m[at][of]) < 0, -1.0, 1.0)[:, None], at)
+        size = np.linalg.norm(up, axis=1)[:, None]
+        up = np.where(size > 1e-6, up / np.maximum(size, 1e-300), 0.0)
+        v, cos = c - middle[of], np.minimum(np.abs(np.einsum("ij,ij->i", m, up[of])), 1.0)
+        high, sin = np.abs(np.einsum("ij,ij->i", v, up[of])), np.sqrt(1.0 - cos ** 2)
+        out = np.sqrt(np.maximum(np.einsum("ij,ij->i", v, v) - high ** 2, 0.0))
+        levels.append((middle, up, np.maximum.reduceat(out + wide + thick * sin, at) * (1.0 + 1e-9),
+                       np.maximum.reduceat(high + wide * sin + thick * cos, at) * (1.0 + 1e-9)))
+    return levels
 
 
 def _threads() -> int:
@@ -142,6 +233,46 @@ def _threads() -> int:
     not depend on it)."""
     import os
     return max(1, min(8, os.cpu_count() or 1))
+
+
+#: SurfaceDistance looks up at most this many (point, ball) pairs at a time (memory)
+LOOK_ROWS = 1_000_000
+#: a triangle wider than the spacing is cut into at most this many rows, a sliver into at most this many slices
+BALL_ROWS, BALL_SLICES = 64, 20_000
+
+
+def _balls(T: np.ndarray, spacing: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Balls (centres, radii, the triangle of each) that together hold every point of every triangle, each about `spacing`
+    across: one round a small triangle; one round each of the small copies a wide one is cut into; one round each slice of
+    a sliver (longer than the spacing, narrower than it), cut across its longest side."""
+    sp = max(float(spacing), 1e-30)
+    side = np.linalg.norm(np.roll(T, -1, axis=1) - T, axis=2)                # corner k to the next
+    k = np.argmax(side, axis=1)
+    n = np.arange(len(T))
+    edge = side[n, k]
+    width = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / np.maximum(edge, 1e-300)
+    mid = T.mean(axis=1)
+    round_ = np.linalg.norm(T - mid[:, None], axis=2).max(axis=1)
+    rows = np.where(width > sp, np.clip(np.ceil(edge / sp), 1, BALL_ROWS), 1).astype(np.int64)
+    cut = np.where((width <= sp) & (edge > sp), np.clip(np.ceil(edge / sp), 1, BALL_SLICES), 1).astype(np.int64)
+    out = [(mid[one], round_[one], one) for one in [np.flatnonzero((rows == 1) & (cut == 1))]]
+    for m in np.unique(rows[rows > 1]).tolist():
+        sel = np.flatnonzero(rows == m)
+        ij = np.array([(i + s, j + s) for s, top in ((1 / 3, m), (2 / 3, m - 1)) for i in range(top) for j in range(top - i)]) / m
+        a, b, c = T[sel, 0][:, None], T[sel, 1][:, None], T[sel, 2][:, None]
+        out.append(((a + ij[None, :, :1] * (b - a) + ij[None, :, 1:] * (c - a)).reshape(-1, 3),
+                    np.repeat(round_[sel] / m, len(ij)), np.repeat(sel, len(ij))))
+    sel = np.flatnonzero(cut > 1)
+    if len(sel):
+        own = np.repeat(sel, cut[sel])
+        i = np.arange(len(own)) - np.repeat(np.cumsum(cut[sel]) - cut[sel], cut[sel])
+        a, b, c = T[own, k[own]], T[own, (k[own] + 1) % 3], T[own, (k[own] + 2) % 3]
+        along = (b - a) / edge[own][:, None]
+        off = (c - a) - np.einsum("ij,ij->i", c - a, along)[:, None] * along
+        out.append((a + ((i + 0.5) / cut[own])[:, None] * (b - a) + 0.5 * off,
+                    0.5 * np.hypot(edge[own] / cut[own], width[own]), own))
+    C, r, own = (np.concatenate([o[j] for o in out]) for j in range(3))
+    return C, r * (1.0 + 1e-9), own
 
 
 def _samples(T: np.ndarray, spacing: float) -> tuple[np.ndarray, np.ndarray]:
@@ -167,7 +298,7 @@ def _samples(T: np.ndarray, spacing: float) -> tuple[np.ndarray, np.ndarray]:
     area2 = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
     edge = np.max(np.linalg.norm(T - np.roll(T, 1, axis=1), axis=2), axis=1)
     width = area2 / np.maximum(edge, 1e-300)
-    m = np.where(width > sp, np.clip(np.ceil(edge / sp), 1, 64), 1).astype(np.int64)
+    m = np.where(width > sp, np.clip(np.ceil(edge / sp), 1, SAMPLE_ROWS), 1).astype(np.int64)
     for mm in np.unique(m[m > 1]).tolist():
         sel = np.flatnonzero(m == mm)
         ij = np.array([(i, j) for i in range(mm + 1) for j in range(mm + 1 - i)], dtype=np.float64) / mm
@@ -368,7 +499,9 @@ class _Field:
             sd = SurfaceDistance(self.T[self.sheets], spacing=h)
             sel = np.flatnonzero(self.d.reshape(-1) <= 1.0 * h)
             if len(sel):
-                ds, _t = sd.query(self.grid.centres(sel))
+                # (phi is no less than minus a centre's own distance here, at most a cube: a sheet
+                # farther than 1.75 cubes changes nothing)
+                ds, _t = sd.query(self.grid.centres(sel), within=1.75 * h)
                 flat = phi.reshape(-1)
                 flat[sel] = np.maximum(flat[sel], (0.75 * h - ds).astype(np.float32))
         self.phi = phi

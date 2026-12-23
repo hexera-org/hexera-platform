@@ -1,6 +1,7 @@
 # Responsibility: Verify each engine's deliverable comes from its manifest, and a bundle is byte-identical on rebuild.
 from __future__ import annotations
 
+import io
 import tarfile
 import uuid
 
@@ -81,8 +82,7 @@ def test_a_complete_workspace_produces_a_valid_bundle(tmp_path, engine):
     bundle = [p for p in plan if p.logical_key == "mesh_bundle"]
     assert len(bundle) == 1
     spec = ENGINE_CATALOG[engine]
-    with tarfile.open(bundle[0].local_path) as tf:
-        names = set(tf.getnames())
+    names = _names(bundle[0])
     for rel in spec.deliverable.required:
         assert f"{spec.deliverable.prefix}/{rel}" in names, rel
     # the Everything bundle carries the Mesh report, the same page the result screen downloads
@@ -92,14 +92,19 @@ def test_a_complete_workspace_produces_a_valid_bundle(tmp_path, engine):
     assert page.startswith("<!DOCTYPE html>") and "Mesh report" in page
 
 
+def _names(p):
+    """What a planned archive holds, read as a downloaded one is: a stream reader, its gzip trailer checked."""
+    with tarfile.open(fileobj=io.BytesIO(b"".join(p.chunks())), mode="r|gz") as tf:
+        return set(tf.getnames())
+
+
 def _beside(spec):
     return [m.path for m in spec.deliverable.members if m.required and not au.is_the_mesh(spec, m)]
 
 
 def _bundle(ws, engine, short=None):
     plan = au._build_plan(uuid.uuid4(), ws, [], engine, short)
-    with tarfile.open(next(p for p in plan if p.logical_key == "mesh_bundle").local_path) as tf:
-        return set(tf.getnames())
+    return _names(next(p for p in plan if p.logical_key == "mesh_bundle"))
 
 
 @pytest.mark.parametrize("engine", ENGINES)
@@ -172,6 +177,33 @@ def test_the_bundle_is_byte_identical_across_rebuilds(tmp_path, engine):
     digests = []
     for _ in range(2):
         plan = au._build_plan(uuid.uuid4(), ws, [], engine)
-        path = next(p.local_path for p in plan if p.logical_key == "mesh_bundle")
-        digests.append(hashlib.sha256(path.read_bytes()).hexdigest())
+        bundle = next(p for p in plan if p.logical_key == "mesh_bundle")
+        digests.append(hashlib.sha256(b"".join(bundle.chunks())).hexdigest())
     assert digests[0] == digests[1]
+
+
+def test_a_link_inside_a_folder_of_the_mesh_stops_the_bundle_before_a_byte_is_sent(tmp_path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("not yours")
+    ws = build_workspace(tmp_path, "snappy")
+    (ws / "constant" / "polyMesh" / "stolen").symlink_to(outside)
+    with pytest.raises(au.BundleContractError, match="contains a link: openfoam_case/constant/polyMesh/stolen"):
+        au._build_plan(uuid.uuid4(), ws, [], "snappy")
+
+
+def test_a_worker_with_no_reader_of_the_exchange_bucket_still_makes_the_bundle(tmp_path, monkeypatch):
+    def none():
+        raise AssertionError("nothing of this mesh is in the bucket")
+    monkeypatch.setattr(au, "_opener", none)
+    assert "gmsh_case/mesh.inp" in _bundle(build_workspace(tmp_path, "gmsh"), "gmsh")
+
+
+def test_two_names_of_one_file_are_two_files_in_the_bundle(tmp_path):
+    import os
+    ws = build_workspace(tmp_path, "gmsh")
+    (ws / "gmsh_spec.json").unlink()
+    os.link(ws / "mesh.inp", ws / "gmsh_spec.json")
+    bundle = next(p for p in au._build_plan(uuid.uuid4(), ws, [], "gmsh") if p.logical_key == "mesh_bundle")
+    with tarfile.open(fileobj=io.BytesIO(b"".join(bundle.chunks())), mode="r:gz") as tf:
+        assert all(ti.isreg() or ti.isdir() for ti in tf.getmembers())
+        assert tf.extractfile("gmsh_case/gmsh_spec.json").read() == (ws / "mesh.inp").read_bytes()

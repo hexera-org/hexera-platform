@@ -124,6 +124,9 @@ cadquery-ocp==7.9.3.1.1
 meshio==5.3.5
 trimesh==4.8.3
 rhino3dm==8.17.0
+# Closed pieces of a triangle file that run into each other are joined into one skin, exactly (cad/piece_union).
+# Apache-2.0; manylinux_2_28 wheel, needs only numpy. Without it such files go on as they did before.
+manifold3d==4.0.0
 
 
 # --- Observability: OpenTelemetry distributed tracing (env-gated, off by default) ---

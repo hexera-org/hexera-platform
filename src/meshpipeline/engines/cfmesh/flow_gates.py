@@ -55,7 +55,7 @@ def _lost_openings_said(workspace: Path, manifest: dict, patch_val: dict, empty:
     except Exception:  # noqa: BLE001 - the words are the user's; the refusal stands without them
         logger.warning("cfMesh: INS-37 words for the lost openings not written", exc_info=True)
         return fb
-    return GateFeedback(f"[MESH_LOST_OPENING] {said['plan_stop']} {said['ways_out']}\n{fb}", cause=cause_of(fb),
+    return GateFeedback(f"[MESH_LOST_OPENING] {said['plan_stop']}\n{fb}", cause=cause_of(fb),
                         facts={**facts_of(fb), **said})
 
 

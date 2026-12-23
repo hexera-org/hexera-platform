@@ -11,7 +11,7 @@
  *
  * These return DATA and throw on failure. They render nothing.
  */
-import { apiFetch, headers, formHeaders, loadMesh } from "./client.js";
+import { apiFetch, headers, formHeaders, loadMesh, pieceOf } from "./client.js";
 
 async function readError(r) {
   const body = await r.json().catch(() => ({ detail: r.statusText }));
@@ -101,11 +101,14 @@ function storageRefusal(status) {
 }
 
 /* WHAT A MESSAGE OR NOTE CARRIES BESIDE ITS WORDS (shell/chips.js payload): the ids of the files attached and the
-   faces picked on the model, {id, label}. Sent only when there are some, so a plain message is as before. */
+   faces picked on the model, {id, label} with where on it they clicked (`point_m`) and how wide the view was there
+   (`view_m`), metres in the part's own frame. A place on no face has no id: its point, and the mesh's `patch` under it.
+   Sent only when there are some, so a plain message is as before. */
 function carried({ attachments = [], faces = [], context = null } = {}) {
   const out = {};
   if (attachments.length) out.attachments = attachments;
-  if (faces.length) out.faces = faces.map((f) => ({ id: f.id, label: f.label || "" }));
+  if (faces.length) out.faces = faces.map(({ id, label, point_m, view_m, patch }) => ({ id: id || "", label: label || "",
+    ...(point_m ? { point_m } : {}), ...(view_m ? { view_m } : {}), ...(patch ? { patch } : {}) }));
   // what the message is about ("About #7": contract workspace-v1 Context), sent only when the chip is set
   if (context && Object.keys(context).length) out.context = context;
   return out;
@@ -167,6 +170,12 @@ export async function saveCard(sessionId, id, revision, ops) {
   if (d && typeof d === "object" && Array.isArray(d.rows)) err.rows = d.rows;
   err.status = r.status;
   throw err;
+}
+
+/** The user is changing the card and has not saved yet: the server keeps their mesh machine ready. Changes nothing. */
+export async function workingOnCard(sessionId) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/working`, { method: "POST", headers: headers() });
+  if (!r.ok) throw await readError(r);
 }
 
 /** A STARTED CARD'S CHANGE, once its run is over: the same plan waits again as a new card for the next run. Starts
@@ -343,10 +352,10 @@ export async function acceptReview(jobId, comment = "") {
 
 /** Stop a run the caller owns. `reason` is optional and kept with the job. Answers the job's new
  *  durable facts; a repeat on an already-cancelled run answers the same way rather than failing. */
-export async function cancelJob(jobId, reason = "") {
+export async function cancelJob(jobId, reason = "", atOnce = false) {
   const r = await apiFetch(`/api/v1/simulation/${jobId}/cancel`,
     { method: "POST", headers: headers(),
-      body: JSON.stringify({ reason: String(reason || "").slice(0, 500) }) });
+      body: JSON.stringify({ reason: String(reason || "").slice(0, 500), at_once: Boolean(atOnce) }) });
   if (!r.ok) throw await readError(r);
   return r.json();
 }
@@ -428,14 +437,6 @@ export async function getPlanSizes(sessionId) {
   return r.json();
 }
 
-/** SHSTAGE-4: an FEA part's mid-surface, drawn over the part on the stage (triangles in mm, each with
- *  its wall, and the open edges). Fetched once the stage's "Mesh as" view says it is ready. */
-export async function getShellSurface(sessionId) {
-  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/shell-surface`, { headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return r.json();
-}
-
 /** THE BUILD GRAPH (the pipeline canvas): what build `n` of the part really did - {build, status, live, started_at,
  *  ended_at, now?, nodes: [{id, kind, label, status, build?, tool?, started_at?, ended_at?, seconds?, skipped?, inputs?,
  *  checks?, outputs?, steps?, log?, pictures?, review?, decision?, delivered?, kept?}], edges: [{from, out, to, in,
@@ -467,9 +468,10 @@ export async function getStudyGraph(sessionId, studyId) {
 }
 
 /** The delivered mesh surface - the structure the viewer renders. */
-export const getSurface = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/surface`);
-/** The elements inside an FEA solid, for Section (viewer/section_volume.js reads the bytes). */
-export const getSection = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/section.bin`, "bin");
+export const getSurface = (jobId, share) => loadMesh(`/api/v1/simulation/${jobId}/surface`, "json", share);
+/** What is inside, for Section: a solid's elements (viewer/section_volume.js reads the bytes), or a `piece` of a flow mesh's
+ *  cells (viewer/flow_section.js; without one, the head of its file). */
+export const getSection = (jobId, read, piece) => loadMesh(`/api/v1/simulation/${jobId}/section.bin${pieceOf(piece)}`, read);      // null while it is being made
 
 /** Build the stream URL. Only the ticket and the cursor go in the query string. */
 export function streamUrl(jobId, ticket, since) {
@@ -483,7 +485,8 @@ export function streamUrl(jobId, ticket, since) {
 }
 
 /** A parked repair run's unsure defects, grouped and sampled: {status: open|offered|closed|none,
- *  geometry_session_id, groups, decided, open}; status none: nothing to review. Throws on failure. */
+ *  geometry_session_id, groups, decided, open, on_card}; status none: nothing to review; on_card: its answers wait on the
+ *  part's card. Throws on failure. */
 export async function getReview(jobId) {
   const r = await apiFetch(`/api/v1/simulation/${jobId}/review`, { headers: headers() });
   if (!r.ok) throw await readError(r);
@@ -499,10 +502,10 @@ export async function postReviewDecision(jobId, body) {
   return { ok: r.ok, status: r.status, data };
 }
 
-/** Resume the parked run with the decisions so far. 202 on success; 503 means the dispatch
- *  failed and the review was put back as it was; 409 means the run is no longer waiting. */
-export async function postReviewRun(jobId) {
-  const r = await apiFetch(`/api/v1/simulation/${jobId}/review/run`,
+/** Put the answers so far on the part's one card, whose Proceed lets the run go on; nothing starts here. 410 means the
+ *  repair that was approved is no longer kept; 409 that the run is no longer waiting; 503 try again. */
+export async function postReviewCard(jobId) {
+  const r = await apiFetch(`/api/v1/simulation/${jobId}/review/card`,
     { method: "POST", headers: headers() });
   const data = await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, data };

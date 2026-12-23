@@ -802,3 +802,33 @@ def test_two_holes_close_together_are_laid_in_one_zone_each_in_its_own_box():
         r1 = {e for e in range(len(conn)) if set(conn[e]) & hole}
         n1 = {v for e in r1 for v in conn[e]} - hole
         assert all(len(conn[e]) == 4 for e in r1) and all(len(ne[v]) == 4 for v in n1), res.note
+
+
+def test_new_points_on_the_sheets_edge_go_to_the_cads_edge_and_no_others():
+    """SHMESH-168: whatever tool laid an area again, its points on a hole's edge lie on the CAD's round edge - not on the
+    straight pieces of the coarser hole; a point inside, or one far from any edge, stays where it was laid."""
+    n, r = 8, 5.0
+    ring = lambda R, k, turn=0.0: np.array([[R * np.cos(a), R * np.sin(a), 0.0] for a in turn + 2 * np.pi * np.arange(k) / k])  # noqa: E731
+    X = np.vstack([ring(r, n), ring(12.0, n)])
+    mesh = ShellMesh(X, np.array([[i, n + i, n + (i + 1) % n, (i + 1) % n] for i in range(n)]), np.zeros((0, 3), dtype=int),
+                     wall=np.full(n, 2.0), mid=["M"] * n, part=["P"] * n)
+
+    class Round:
+        """A flat sheet with the hole of radius 5 and an outline far away."""
+        def project(self, P):
+            return np.atleast_2d(P)
+
+        def faces_at(self, P):
+            return np.zeros(len(P), dtype=int)
+
+        def to_rim(self, P, faces):
+            return r * P / np.linalg.norm(P, axis=1)[:, None]
+    # each element cut in two along the hole: its new points halfway along the straight pieces, inside and outside
+    mid = (X[:n] + np.roll(X[:n], -1, axis=0)) / 2
+    far = (X[n:] + np.roll(X[n:], -1, axis=0)) / 2
+    quads = [q for i in range(n) for q in ([i, n + i, 2 * n + n + i, 2 * n + i], [2 * n + i, 2 * n + n + i, n + (i + 1) % n, (i + 1) % n])]
+    (out, _new, _remap, P), why = RT._finish(mesh, Round(), frozenset(range(n)), np.vstack([mid, far]), quads, [])
+    assert not why and np.allclose(np.linalg.norm(P[:n], axis=1), r)              # (they stood 0.38 mm inside the hole)
+    assert np.allclose(P[n:], far)                                                # (the outline is another edge, too far off)
+    assert np.allclose(np.sort(np.linalg.norm(out.xyz, axis=1))[:2 * n], r)
+    assert RT._on_edge(None, mid, X[:3][None]) is mid

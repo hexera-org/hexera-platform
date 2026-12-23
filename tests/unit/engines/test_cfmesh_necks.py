@@ -175,7 +175,8 @@ def test_when_not_even_the_slit_fits_the_plan_stops_naming_the_opening_and_the_g
     out = _render(ws, 8_000)
     stop = out.get("neck_stop") or ""
     assert stop.startswith("outlet reaches the rest of its passage only through a gap about 0.3 mm wide")
-    assert "Widen or close that gap in the CAD, allow more cells, or drop that opening." in stop
+    assert "at 2 cells across the gap, over the 0.008 M limit" in stop
+    assert "Widen" not in stop and "drop" not in stop              # (what it is, never what to do about it)
 
 
 # --- INS-32 (E11): the needed spot is priced tight round the gap, and coarsened to 2 across before a stop ---

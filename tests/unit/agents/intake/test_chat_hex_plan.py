@@ -53,7 +53,6 @@ def stores(monkeypatch):
         "coarsest_mm": 6.1, "elements": 9100, "element_order": 2})
     monkeypatch.setattr(PR, "cost_state", lambda _s, _v: PR.COST_CURRENT)
     monkeypatch.setattr(RW, "reader_question", lambda _sid: "")
-    KP.settle_a_shell(monkeypatch, "mixed")
     monkeypatch.setattr(RW, "parts_as_set", lambda _sid: {"each_part": list(EACH)})
     monkeypatch.setattr(RW, "part_names", lambda _sid: {})
     monkeypatch.setattr(RW, "_has_pictures", lambda _sid: False)

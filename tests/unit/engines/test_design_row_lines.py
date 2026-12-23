@@ -7,7 +7,6 @@
 # model is called, no mesh is made.
 from __future__ import annotations
 
-import asyncio
 import json
 import uuid
 
@@ -104,13 +103,6 @@ def test_a_line_too_long_for_the_receipt_is_left_out_never_cut():
     assert "truncated" not in json.dumps(ev.data)
 
 
-def test_the_staged_files_name_is_never_a_design_line():
-    from meshpipeline.engines import fea_driver as FD
-
-    assert FD.staged_words("geometry.brep", healed=False) == ""
-    assert FD.staged_words("geometry.brep", healed=True) == "The part was healed before it was measured."
-
-
 # ----------------------------------------------------- the walls line ---------------------------------------
 def _plan(wall_sizes: list[float], base: float = 0.279) -> dict:
     zones = [{"id": f"W{i}", "kind": "wall", "size_m": s} for i, s in enumerate(wall_sizes)]
@@ -133,26 +125,3 @@ def test_walls_finer_than_the_base_are_counted_and_their_finest_said():
 def test_the_record_still_counts_every_wall_zone():
     d = {d["decided"]: d for d in P.decisions({}, _plan([0.279] * 3))}["walls"]
     assert d["value"] == 3 and d["inputs"]["finest_m"] == 0.279
-
-
-def test_a_vague_note_reaches_no_fea_live_line(tmp_path, monkeypatch):
-    # the FEA route says the notes before meshing: the restraint is not told, and the count it tells itself is left out
-    from meshpipeline.engines import fea_driver as FD
-
-    said: list[str] = []
-
-    async def _say(publish, line, op_id=""):
-        said.append(line)
-        return True
-
-    async def _decide(state, **kw):
-        return _section(MR.FLOW)
-
-    from meshpipeline.contracts import narration as N
-    from meshpipeline.engines import meshing_standard as MS
-    monkeypatch.setattr(N, "asay", _say)
-    monkeypatch.setattr(MS, "decide", _decide)
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    asyncio.run(FD.read_requirements(tmp_path, {"user_notes": [{"text": NOTES}]}, job_id="j", publish=object(),
-                                     told=("cells:",)))
-    assert said == []

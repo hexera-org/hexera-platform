@@ -150,6 +150,8 @@ TYPED_UNIT_RULE = "UNIT-6"
 #: words itself, so UNIT-6's word rule (says_file_unit_wrong) never runs on them - a unit the file states is replaced
 #: when Opus judges the user said the file is wrong, and the change says which unit it replaced (application R12)
 WHERE_OPUS = "chat, as Opus read it"
+#: `where` of the unit row of the plan's card: saved there, or taken as assumed by its Proceed
+WHERE_CARD = "plan's card"
 
 
 class FileUnitKept(RuntimeError):
@@ -337,6 +339,6 @@ async def change_unit(db, session, *, owner_id: str, organization_id: str, unit:
     return change
 
 
-__all__ = ["TYPED_UNIT_RULE", "WHERE_OPUS", "WITHDRAWN_REASON", "FileUnitKept", "UnitChange", "UnitChangeError", "UnitFixed",
+__all__ = ["TYPED_UNIT_RULE", "WHERE_CARD", "WHERE_OPUS", "WITHDRAWN_REASON", "FileUnitKept", "UnitChange", "UnitChangeError", "UnitFixed",
            "change_unit", "typed_unit_kept",
            "withdraw_live_approval"]

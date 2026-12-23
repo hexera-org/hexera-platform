@@ -526,11 +526,11 @@ def test_a_missed_size_is_given_a_reason_only_where_the_mesh_bears_it_out(monkey
     # a 200 x 100 mm plate asked 20 mm came out at 17.3 mm, 14.7 mm away from its edges; its flat measured 59.6 mm
     # across, where three elements of 19.9 mm fit - it was told finer than asked for want of room, never as a miss
     monkeypatch.setattr(SR, "flat_width", lambda mesh: 59.64)
-    monkeypatch.setattr(SR, "_edge_stats", lambda mesh: (np.array([17.3, 17.3, 14.7]),) * 2)
+    monkeypatch.setattr(SR, "sizes_of", lambda mesh: (np.array([17.3, 17.3, 14.7]), np.ones(3)))
     monkeypatch.setattr(SR, "flat_elements", lambda mesh: np.array([False, False, True]))
     assert SR._narrow_flats({}, 20.0, 17.3, None, False) is None
     # the elements away from the edges at the size asked: those beside them are what made it finer
-    monkeypatch.setattr(SR, "_edge_stats", lambda mesh: (np.array([15.0, 15.0, 19.8]),) * 2)
+    monkeypatch.setattr(SR, "sizes_of", lambda mesh: (np.array([15.0, 15.0, 19.8]), np.ones(3)))
     got = SR._narrow_flats({}, 20.0, 15.0, None, False)
     assert got["met"] is None and "finer by design" in got["delivered"]
     # one element across is 30 mm, two are 15 mm: the part's own width
@@ -552,10 +552,12 @@ def test_the_global_size_sets_the_shells_size_field(tmp_path, plate):
         row = rec["requirements"]["rows"][0]
         # FEAREQ-new2: met only within the band (10%) on the flats - the 20 mm plate builds about 16.8 mm, told so
         assert row["field"] == "global" and 0.7 * size <= row["measured"] <= 1.3 * size
-        assert row["met"] is MR.global_met(size, row["measured"])
+        # (or, where no whole number of elements of that size fits across the flats, told as finer than asked)
+        assert row["met"] is MR.global_met(size, row["measured"]) or (row["met"] is None and row["finer_than_asked"])
         assert rec["sizing"]["global_mm"] == size
-    # coarser than our accuracy rules: delivered, and said (never refused)
-    assert "the accuracy rules would pick smaller elements" in coarse["requirements"]["rows"][0]["delivered"]
+    # coarser than our accuracy rules: delivered, and said (never refused); built finer than asked, that is what is said
+    said = coarse["requirements"]["rows"][0]["delivered"]
+    assert "the accuracy rules would pick smaller elements" in said or "finer than the 20 mm asked" in said
 
 
 def test_the_criteria_list_on_a_plate_is_delivered_and_told_row_by_row(tmp_path, plate):
@@ -645,40 +647,6 @@ def test_what_was_not_applied_stays_with_the_result_and_changes_no_mesh(tmp_path
     assert SR.summary(None, 0) == ""
 
 
-def test_a_mixed_run_applies_the_notes_to_its_shell_and_its_solid(tmp_path, monkeypatch):
-    """MIXED + NOTE-7: the shell part takes the user's sizes and limits and reports them; the solid region takes the
-    size; the two still join. With no notes the mixed run is the run it always was (test_mixed_stage_run.py)."""
-    import asyncio
-
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import mixed_run
-
-    class _Run:
-        deadline_s = None
-
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    plain = _stage(sf.plate_with_boss(), tmp_path / "plain")
-    base = asyncio.run(FD.shell_pass(plain, {"fea_mesh_as": "mixed"}, job_id="j", run=_Run()))
-    assert base["made"] is True and "requirements" not in base
-    ws = _stage(sf.plate_with_boss(), tmp_path / "ws")
-    MR.write(ws, MR.section("used", requirements=criteria(0.6)))                 # 6 mm
-    rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "mixed"}, job_id="j", run=_Run()))
-    assert rec["made"] is True, rec.get("why")
-    for f in mixed_run.FILES:
-        assert (ws / f).stat().st_size > 0, f
-    rows = rec["requirements"]["rows"]
-    assert len(rows) == 10 and rows[0]["field"] == "global"
-    # FEAREQ-new2: met only within the band (10%) on the flats; the boss plate's flats build about 0.9 times the size
-    assert 0.7 * 6.0 <= rows[0]["measured"] <= 1.3 * 6.0 and rows[0]["met"] is MR.global_met(6.0, rows[0]["measured"])
-    assert rec["counts"]["links"] > 0 and rec["counts"]["shell_elements"] != base["counts"]["shell_elements"]
-    # the solid region was planned at the size asked for, too - held under the longest edge asked (1.5 x 6 = 9 mm,
-    # FEAREQ-new1), which wins over the 6 mm and is said
-    from meshpipeline.engines import fea_requirements as FR
-    plan = json.loads((ws / mixed_run.FOLDER / "solid" / "fea_plan.json").read_text())
-    assert plan["base_size_m"] == pytest.approx(min(0.006 * FR.SET_PER_BUILT, 0.009 / FR.CAP_RATIO), rel=1e-5)
-    assert plan["user_sizes"]["Part_1"]["whole"] is True
-
-
 def test_a_mesh_past_a_limit_is_set_against_435s_steps_and_the_record_tells_both(tmp_path, plate, monkeypatch):
     """SHMESH-36: both candidate meshes - this PR's steps and #435's - and the one kept, with the rule that chose it,
     are written into the record."""
@@ -691,6 +659,7 @@ def test_a_mesh_past_a_limit_is_set_against_435s_steps_and_the_record_tells_both
         return got if other is not None else (got[0], 0, max(got[2], 1), got[3])      # always "past a limit"
 
     monkeypatch.setattr(SA, "_standing", standing)
+    monkeypatch.setattr(SA, "JUDGE_FINISHED", False)    # (SHMESH-176 sets both against each other finished: below)
     ws = _copy(plate, tmp_path / "ws")
     _run(ws, criteria(0.5))
     kept = json.loads((ws / "shell_quality.json").read_text())["kept"]
@@ -701,6 +670,21 @@ def test_a_mesh_past_a_limit_is_set_against_435s_steps_and_the_record_tells_both
         assert {"elements", "trias", "past_solver", "nastran_past", "lines"} <= set(c) and len(c["lines"]) == 7
         assert all({"id", "asked", "outside", "beyond", "worst", "met"} <= set(r) for r in c["lines"])
     assert kept["why"] and set(kept["standing"]) == set(names)
+
+
+def test_the_finished_meshes_are_set_against_each_other_and_the_record_tells_each(tmp_path, plate):
+    """SHMESH-176: the mesh and #435's steps, both finished, are compared by their figures; the record names each, the
+    one kept and why - and the mesh delivered is that one."""
+    ws = _copy(plate, tmp_path / "ws")
+    rec = _run(ws, criteria(0.5))
+    judge = json.loads((ws / "shell_quality.json").read_text())["quality"]["judge"]
+    assert judge["rule"] == "SHMESH-176" and judge["why"]
+    by_name = {c["mesh"]: c for c in judge["candidates"]}
+    assert "#435's steps" in by_name and len(by_name) >= 2 and judge["kept"] in by_name
+    for c in by_name.values():
+        assert {"invalid", "solver_past", "outer_past", "elements", "trias", "knots", "rows_bent_pct"} <= set(c)
+    assert by_name[judge["kept"]]["elements"] == rec["elements"]
+    assert by_name[judge["kept"]]["invalid"] == 0 or all(c["invalid"] for c in by_name.values())
 
 
 def test_a_quad_between_a_target_and_its_outer_limit_stays_a_quad():

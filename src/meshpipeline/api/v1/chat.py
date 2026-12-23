@@ -13,6 +13,7 @@ from meshpipeline.agents.intake.agent import _extract_reply
 from meshpipeline.api.schemas.chat import AttachmentOut, ChatMessageIn, ChatResponse
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.application.intake_brief import build_brief
+from meshpipeline.contracts.mesh_execution import user_at_work
 from meshpipeline.errors import classify_api_failure, user_message_for
 from meshpipeline.persistence.session import get_db
 
@@ -130,7 +131,7 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
             return None
         await asyncio.to_thread(RS.settled, sid, row, RS.DONE)
         logger.info("chat: Opus set the route (%s, %s) - session=%s", row.get("analysis"),
-                    "Opus meshes it" if row.get("opus", True) else "an older route answers", session_id)
+                    "Opus meshes it", session_id)
         follow = RS.follow_text(row)
         due = await asyncio.to_thread(_follow_due, sid, str(key), row) if follow else False
         if due and not await asyncio.to_thread(EC.busy, sid):
@@ -215,12 +216,7 @@ async def _brief(session, owner_id: str, card: dict | None = None):
     if getattr(session, "id", None) and _fea(getattr(session, "purpose", None)):
         # the stage's own sizing, for the plan card's numbers until a typed ask is costed (NOTE-xx)
         from meshpipeline.application import fea_check
-        from meshpipeline.application import plan_cost as PC
         stage_plan = await asyncio.to_thread(fea_check.planned_sizes, str(session.id))
-        # ...and a shell's own count with nothing typed, by the function the check card and the shell mesh use
-        shell = await asyncio.to_thread(PC.shell_planned, str(session.id))
-        if shell:
-            stage_plan = {**stage_plan, "shell": shell}
     brief = build_brief(session, part_matches=pm, stage_plan=stage_plan)
     if brief is not None and _waits(card):
         # the line that points at the card's Proceed (a "Repair CAD only" plan's asks for no mesh requirements)
@@ -634,7 +630,8 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
     if not key:
         logger.warning("chat: Opus's turn could not be queued - session=%s", session_id)
     async with get_db() as db:
-        failed = EC.NO_PLAN_YET if not running and await _no_card_yet(session) else EC.NO_ANSWER
+        failed = (EC.NO_PLAN_YET if not running and await _no_card_yet(session) else EC.NO_ANSWER) \
+            if key or await asyncio.to_thread(EC.missed, str(session_id)) else EC.NOT_SENT
         if not key:
             await session_repo.append_message(db, session_id, "assistant", failed)
             await db.commit()
@@ -924,6 +921,7 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     mine = await _opus_turn(outcome, body, session_repo, owner_id, session_id, organization_id, faces)
     if mine is not None:
         return mine
+    faces = [f for f in faces if f["id"]]        # (a place on no face is Opus's to read; the replies below name faces)
     # ----- from here on, only the routes with no Opus path (shell, shell + solid, 2D, analysis decks, ECXML thermal,
     # drawings, electronics cooling, no upload yet): their own replies. ONE tripwire covers every reply below
     import asyncio as _aio
@@ -1042,9 +1040,11 @@ async def chat_attachment(session_id: uuid.UUID = Form(...), file: UploadFile = 
 
     data = await file.read(ca.TEXT_MAX_BYTES + 1)
     try:
-        return await ca.accept(session_id, owner_id, name=file.filename, data=data,
+        kept = await ca.accept(session_id, owner_id, name=file.filename, data=data,
                                session_repo=SessionRepository(), db_factory=get_db,
                                organization_id=organization_id)
+        user_at_work(session_id)
+        return kept
     except LookupError:
         raise HTTPException(404, "Session not found") from None
     except ca.Refused as refused:

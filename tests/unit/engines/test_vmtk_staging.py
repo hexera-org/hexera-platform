@@ -653,13 +653,13 @@ def test_an_undeclared_surface_upload_is_still_staged_as_the_lumen_vmtk_inspects
 
 
 def test_a_step_whose_brep_cannot_be_opened_is_staged_from_its_own_surface(tmp_path, monkeypatch):
-    """A faceted STEP (a shell of triangles, not a solid) fails the B-rep path; its staged
+    """A faceted STEP (a shell of triangles, not a solid) has no CAD solid to close; its staged
     surface is closed at the confirmed openings instead of the lumen never being written."""
     from meshpipeline.cad import cad_tessellate
     _open_tube_stl(tmp_path / "input.stl")
 
     def no_solid(*_a, **_k):
-        raise RuntimeError("internal-flow input is not a watertight SOLID")
+        raise cad_tessellate.ReadFromTriangles("internal-flow input is not a watertight SOLID")
     monkeypatch.setattr(cad_tessellate, "tessellate_internal", no_solid)
     rec = LS.stage_lumen(tmp_path, tmp_path / "faceted.stp", prepared=None, intake_patches=_TUBE_PORTS)
     assert rec is not None and {p["name"] for p in rec["ports"]} == {"inlet", "outlet"}

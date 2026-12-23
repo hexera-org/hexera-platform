@@ -6,7 +6,7 @@
  *
  *   add(box, {kind: "image" | "file" | "face", label, value, thumb?, title?, pending?, onRemove?}) -> key
  *   update(box, key, patch), remove(box, key), clear(box), items(box)
- *   payload(box) -> {attachments: [id...], faces: [{id, label}...], context?}  (what the send carries; `context`
+ *   payload(box) -> {attachments: [id...], faces: [{id, label, point_m?, view_m?}...], context?}  (what the send carries; `context`
  *                   is the "About" chip's, on the chat box only)
  *   busy(box) -> a chip is still uploading (the send waits)
  *   active() / setActive(box): the box the user used last - a picked face goes under it (the chat box by default)

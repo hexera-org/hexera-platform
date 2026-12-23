@@ -2,7 +2,8 @@
 #   "Shaft family v1": Opus could read family builds #4 and #5 but its number check could not, so it would not say their
 #   cell counts): each build of the part as the Builds list holds it - a single mesh, a rebuild, a study or family
 #   worker's point alike - with every fact, check and its summary; each study or family with its rounds and best; the
-#   card in front, approved or not, with its rows; the part's check list. Given to the session's turn_facts hook point,
+#   card in front, approved or not, with every row it shows and whose each is (a build has it whole: the_pipeline step 4); the
+#   gaps the part check found, in a build; the part's check list. Given to the session's turn_facts hook point,
 #   which says each item in the turn's input the first time it exists and again when it changes, in every turn of every
 #   route and mode, for the lead and the workers - and so every number in them is one the number check accepts.
 # Boundaries: reads only, decides nothing, never raises out (a source that cannot be read is logged and left out; the
@@ -79,11 +80,18 @@ def study_item(st: dict[str, Any]) -> dict[str, Any]:
     return {"key": f"study:{st.get('id')}", "text": f"{head}: {_js(keep)}"}
 
 
-def card_item(row: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The card in front, with its rows, whether it waits for its Proceed or was approved (and what it started)."""
+#: behind a row of the card whose value the user set on it themselves (card_form.told_rows)
+THEIRS = " (the user set this on the card)"
+
+
+def card_item(row: dict[str, Any] | None, session_id: str = "") -> dict[str, Any] | None:
+    """The card in front, with every row its page draws (card_form.told_rows: the sizes, layers, limits and files, a flow's
+    direction, ground, far field and reference length) and which of them the user set, whether it waits for its Proceed or was
+    approved (and what it started)."""
     if not row or row.get("state") == "withdrawn":
         return None
-    rows = "; ".join(f"{r[0]}: {r[1]}" for r in row.get("rows") or [] if isinstance(r, list | tuple) and len(r) >= 2)
+    from meshpipeline.application.card_form import told_rows
+    rows = "; ".join(f"{a}: {b}" + (THEIRS if mine else "") for a, b, mine in told_rows(row, session_id))
     state = "approved with its Proceed button" if row.get("state") == "approved" else "waiting for its Proceed"
     started = row.get("started") or {}
     what = ", ".join(f"{k} {v}" for k, v in started.items() if k in ("job_id", "study_id") and v)
@@ -96,6 +104,28 @@ def card_item(row: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"key": "card", "text": f"THE CARD: “{row.get('title')}” (revision {row.get('revision')}, {state}"
                                    + (f", started {what}" if what else "") + ")" + (f". {rows}" if rows else "")
                                    + by_run}
+
+
+def of_this_worker(row: dict[str, Any] | None, brief: dict[str, Any] | None) -> bool:
+    """Whether the card in front is the one a study's or family's worker builds for: a card put up since, for something else,
+    is not what its user approved for this build."""
+    mine = str((brief or {}).get("study_id") or "")
+    started = str(((row or {}).get("started") or {}).get("study_id") or "")
+    return not row or not mine or started == mine or str(row.get("ref") or "") == mine \
+        or (row.get("kind") == "family" and row.get("state") == "starting")
+
+
+def gaps_item(sid: str, row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """WHAT IS BROKEN IN THE CAD THIS RUN MESHES, as the part check found it, and what the card says to do with it: a fact of
+    every build (a chat turn has it from card_rule.repair_fact, with what to tell the user)."""
+    from meshpipeline.application import card_rule as CR
+    from meshpipeline.application.card_press import repair_hint
+    found, said = repair_hint(sid)
+    if not found:
+        return None
+    done = ("the CAD is repaired before it is meshed" if row and CR.repair_of(row)["choice"] == CR.REPAIR else
+            "the CAD is meshed as it is")
+    return {"key": "gaps", "text": f"GAPS IN THE CAD: {said} The card's choice: {done}."}
 
 
 def checks_item(checks: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -136,7 +166,11 @@ async def part_facts(session: Any) -> list[dict[str, Any]]:
     checks = await _read("part checks", BL.apart_checks, sid) or []
     studies = await _read("studies", lambda s: asyncio.to_thread(_studies, s), sid) or []
     card = await _read("card", lambda s: asyncio.to_thread(_card, s), sid)
-    items = [checks_item(list(checks)), card_item(card)]
+    if str(getattr(session, "role", "")) == "worker" and not of_this_worker(card, getattr(session, "brief", None)):
+        card = None
+    items = [checks_item(list(checks)), await _read("card's rows", lambda s: asyncio.to_thread(card_item, card, s), sid)]
+    if (getattr(session, "t", None) or {}).get("mode") == "build":
+        items.append(await _read("gaps", lambda s: asyncio.to_thread(gaps_item, s, card), sid))
     items += [study_item(s) for s in studies]
     for b in builds:
         row = b.model_dump(mode="json", by_alias=True) if hasattr(b, "model_dump") else dict(b)

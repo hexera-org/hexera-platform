@@ -105,11 +105,11 @@ def test_the_words_decide_change_or_review():
 
 
 def _parent_payload():
-    """A KEPT ROUTE'S RUN (2D plane stress: pipeline/opus_run.owns is False on it). The send-back's session row is not
-    found here, and a run whose row is gone is read by its payload - a 3D solid's would be Opus's (wave 6 decision 4),
-    which never reaches the older change path these tests cover."""
+    """THE KEPT ROUTE'S RUN (a thermal model: pipeline/opus_run.owns is False on it). The send-back's session row is not
+    found here, and a run whose row is gone is read by its payload: an FEA or CFD run's would be Opus's, which never
+    reaches the older change path these tests cover."""
     from meshpipeline.application.dispatch_contract import build
-    return build(job_id=str(_PARENT), owner_id="owner", session_id=_SESSION, purpose="structural", dimensionality="2D",
+    return build(job_id=str(_PARENT), owner_id="owner", session_id=_SESSION, purpose="conjugate_heat_transfer", dimensionality="3D",
                  mesh_engine="gmsh", review_brief_txt="BRIEF", meshing_standard={"text": "team standard"},
                  user_notes=[{"text": "3 mm elements on the flange", "source": "chat", "at": ""}])
 
@@ -224,12 +224,11 @@ async def test_a_change_request_starts_a_new_run_without_asking_the_reviewer():
     assert "user_dispute" not in payload, "the change went to the reviewer as a dispute"
     assert payload["user_notes"][-1]["text"] == _OWNER_WORDS
     assert [f["id"] for f in payload["user_notes"][-1]["faces"]] == ["Face_1", "Face_2"]
-    # the model is down: the code sentence, which says where, the size step ("finer": half what the last mesh had
-    # there, PLAN-fea-36 on a change request), the rest promised nothing before the run (the result measures it),
-    # the new run and its time
-    assert got["reply"] == ("Finer on the flat face, 100 × 100 mm, the flat face, 10 × 10 mm only, about half "
-                            "the size the last mesh had there. " + CR.REST_SAID + " It's on the card: press Proceed "
-                            "to start it; the last run took 29 min.")
+    # the model is down: the code sentence, which says where, the rest promised nothing before the run (the result
+    # measures it), the new run and its time
+    assert got["reply"].startswith("That change is made on the flat face, 100 × 100 mm, the flat face, 10 × 10 mm only. "
+                                   + CR.REST_SAID)
+    assert "press Proceed" in got["reply"] and got["reply"].endswith("the last run took 29 min.")
     # VER-9: the note carries the run it was asked on, so "finer" is against that mesh
     assert payload["user_notes"][-1]["change_of"] == str(_PARENT)
     assert "meets your brief" not in got["reply"]

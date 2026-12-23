@@ -60,6 +60,15 @@ def test_the_far_field_box_takes_each_side_and_the_far_cells_asked(tmp_path):
     assert rows["C1"]["done"] and "300 mm upstream, 1000 mm downstream" in rows["C1"]["note"]
 
 
+def test_the_cells_behind_the_body_are_the_ones_asked_finer_than_the_wall_too(tmp_path):
+    plan, _rows = _plan(tmp_path, [FLOW])
+    wall = plan["wall_m"] * 1e3
+    for asked, cube in ((1.7 * wall, wall), (0.4 * wall, 0.25 * wall)):
+        got, rows = _plan(tmp_path, [FLOW, {"id": "C1", "op": "domain", "wake_cell_mm": asked, "sources": {}}])
+        assert abs(got["wake_m"] * 1e3 - asked) < 1e-6 and rows["C1"]["done"], rows["C1"]
+        assert f"cubes of {cube:.4g} mm" in rows["C1"]["note"]
+
+
 def test_a_box_in_body_lengths_is_kept_in_the_length_along_the_flow(tmp_path):
     plan, rows = _plan(tmp_path, [FLOW, {"id": "C1", "op": "domain", "unit": "lengths", "upstream": 3, "sources": {}}])
     assert abs((plan["body_min"][0] - plan["domain_min"][0]) * 1e3 - 3 * plan["ruler_m"] * 1e3) < 1
@@ -108,25 +117,30 @@ def test_several_regions_each_refine_the_cubes_and_the_tetrahedra():
     spec = {**plan, "domain_min": [-1, -1, -1], "domain_max": [2, 1, 1], "growth_rate": 0.3}
     core = HX.plan_core(spec)
     assert core["region_levels"] == [4, 4, 4, 4]                           # 128 mm cubes halved 4 times: 8 mm
-    text = HB.castellate_dict(spec, core)
-    assert "searchableSphere" in text and "searchableCylinder" in text and text.count("engineer_region_") == 8
+    far = np.zeros((1, 3, 3)) + [[-0.9, -0.9, -0.9], [-0.89, -0.9, -0.9], [-0.9, -0.89, -0.9]]      # a wall out of the way
+    size = np.array([3.0, 2.0, 2.0]) / core["block_counts"]
+    top, smaller = HB.cube_steps(spec, {**core, "distance_levels": [], "levels": 0}, far, size)
+    P = np.array([[0.05, 0.02, 0.01], [0.05, 0.0, 0.029], [0.19, 0.0, 0.014], [0.01, 0.01, 0.006], [0.5, 0.5, 0.5],
+                  [0.21, 0.0, 0.0]])
+    assert top == 4 and smaller(3, P, np.full(len(P), 1.0)).tolist() == [True] * 4 + [False] * 2
+    assert not smaller(4, P, np.full(len(P), 1.0)).any()
     gmsh = pytest.importorskip("gmsh")
     from meshpipeline.engines.bodyfit.bodyfit_mesh import region_fields
     gmsh.initialize()
     try:
         ids = region_fields(gmsh.model.mesh.field, spec, 128.0)
-        assert len(ids) == 4 and gmsh.model.mesh.field.getType(ids[2]) == "Cylinder"
+        assert [gmsh.model.mesh.field.getType(i) for i in ids] == ["Box", "Ball", "MathEval", "Ball"]
     finally:
         gmsh.finalize()
 
 
 def test_a_region_is_measured_in_the_air_cells_when_the_route_gave_them(tmp_path):
     from meshpipeline.engineer.mesh_facts import MeshFacts
-    (tmp_path / "f.json").write_text(json.dumps({"elements": 4}))
+    (tmp_path / "f.json").write_text(json.dumps({"elements": 4, "cfd": {}}))
     np.savez(tmp_path / "f.npz", C=np.zeros((1, 3)), H=np.array([0.5]), O=np.array([1]),
-             VC=np.array([[0, 0, 0], [5, 0, 0], [50, 0, 0], [100, 0, 0]], float), VH=np.array([1.0, 2.0, 8.0, 9.0]))
+             VC=np.array([[0, 0, 0], [5, 0, 0], [50, 0, 0], [100, 0, 0]], float), VH=np.array([1.0, 2.0, 8.0, 9.0]), VW=np.array([1.0, 8.0, 512.0, 729.0]))
     mf = MeshFacts(tmp_path / "f.json")
-    assert mf.size_of({"cylinder": [-1, 0, 0, 10, 0, 0, 2]})["median"] == 1.5
+    assert mf.size_of({"cylinder": [-1, 0, 0, 10, 0, 0, 2]})["median"] == 2.0         # (by volume: most of it is of 2 mm cells)
     assert mf.size_of({"box": [40, -1, -1, 110, 1, 1]})["count"] == 2
 
 
@@ -160,10 +174,10 @@ def test_sharp_edge_and_thin_refinement_switch_off():
 
 def test_a_cone_region_refines_the_cubes_and_the_tetrahedra_inside_it():
     """A cone round a nose or a jet: the command check takes [x1, y1, z1, x2, y2, z2, r1, r2]; the hex core makes it a
-    region (snappyHexMesh's searchableCone for the cubes, cylinder slices for the tetrahedra); its volume, its words,
+    region (the cubes whose middle it holds, cylinder slices for the tetrahedra); its volume, its words,
     how deep a point is in it and which cells it holds are the cone's."""
     from meshpipeline.engineer.controls import _region_problem
-    from meshpipeline.engineer.mesh_facts import MeshFacts
+    from meshpipeline.engineer.mesh_facts import inside_region
     from meshpipeline.engineer.routes.hexcore import _depth_inside, cone_volume
     from meshpipeline.engines.bodyfit import hexcore as HX
     from meshpipeline.engines.bodyfit import hexcore_block as HB
@@ -186,42 +200,47 @@ def test_a_cone_region_refines_the_cubes_and_the_tetrahedra_inside_it():
     spec = {**plan, "domain_min": [-1, -1, -1], "domain_max": [2, 1, 1], "growth_rate": 0.3}
     core = HX.plan_core(spec)
     assert core["region_levels"] == [4]
-    text = HB.castellate_dict(spec, core)
-    assert ("type searchableCone; point1 (0 0 0); radius1 0.03; innerRadius1 0; point2 (0.2 0 0); radius2 0.005; "
-            "innerRadius2 0;") in text and "engineer_region_0 { mode inside; levels ((1e15 4)); }" in text
+    held = HB.region_holds(spec["regions"][0], np.array([[0.01, 0.028, 0], [0.19, 0.028, 0], [0.19, 0.005, 0], [-0.01, 0, 0]]))
+    assert held.tolist() == [True, False, True, False]
     # depth inside (mm): on the axis at the middle the radius is 17.5; half way out it is 8.75 radially, less along
     # the slanted side's normal
     C = np.array([[100.0, 0, 0], [100.0, 8.75, 0], [100.0, 30.0, 0], [-1.0, 0, 0]])
     d = _depth_inside({"cone": [0, 0, 0, 200, 0, 0, 30, 5]}, C)
     assert d[0] == pytest.approx(17.5 * 200 / np.hypot(200, 25)) and 0 < d[1] < 8.75 and d[2] < 0 and d[3] < 0
-    mf = MeshFacts.__new__(MeshFacts)
-    inside = mf._inside({"cone": [0, 0, 0, 200, 0, 0, 30, 5]}, np.array([[10, 25, 0], [190, 25, 0], [100, 0, 0.]]))
+    inside = inside_region({"cone": [0, 0, 0, 200, 0, 0, 30, 5]}, np.array([[10, 25, 0], [190, 25, 0], [100, 0, 0.]]))
     assert inside.tolist() == [True, False, True]
     gmsh = pytest.importorskip("gmsh")
-    from meshpipeline.engines.bodyfit.bodyfit_mesh import CONE_SLICES, region_fields
+    from meshpipeline.engines.bodyfit.bodyfit_mesh import region_fields
     gmsh.initialize()
     try:
         ids = region_fields(gmsh.model.mesh.field, spec, 128.0)
-        assert len(ids) == CONE_SLICES and {gmsh.model.mesh.field.getType(i) for i in ids} == {"Cylinder"}
+        assert [gmsh.model.mesh.field.getType(i) for i in ids] == ["MathEval"]
     finally:
         gmsh.finalize()
 
 
 def test_a_cube_at_the_asked_size_is_not_coarser_than_asked(tmp_path, monkeypatch):
     """The cubes are fitted to the domain: a 4 mm level builds 4.003 mm cubes. Those hold the ask (18 Dec, a 4 mm
-    cone said "38.78% coarser" when every one of them was a 4.003 mm cube); an 8 mm cell inside does not."""
-    from meshpipeline.engineer.routes.hexcore import _air_cells, region_built_words
+    cone said "38.78% coarser" when every one of them was a 4.003 mm cube); a third too coarse they do not."""
+    from tests.cell_shapes import cubes
+
+    from meshpipeline.engineer.routes.hexcore import _air_cells, _deep, region_built_words
     from meshpipeline.engines import cfd_cell_measures as CM
 
-    C = np.array([[1.0 + i, 5.0, 5.0] for i in range(8)] + [[50.0, 50.0, 50.0]]) * 1e-3
-    h = np.array([4.003] * 8 + [9.0]) * 1e-3
-    monkeypatch.setattr(CM, "read", lambda ws: object())
-    monkeypatch.setattr(CM, "volumes_and_centres", lambda mesh: (h ** 3, C))
+    h = 4.003e-3
+    mesh = cubes([[h * i, h, h] for i in range(8)] + [[0.05, 0.05, 0.05]], [h] * 8 + [9e-3])
+    monkeypatch.setattr(CM, "read", lambda ws: mesh)
     plan = {"wall_m": 0.002, "body_min": [0, 0, 0], "body_max": [0.001, 0.001, 0.001],
-            "regions": [{"cone": [0, 0.005, 0.005, 0.01, 0.005, 0.005, 0.004, 0.004], "m": 0.004, "id": "C2"}]}
-    reg = _air_cells(tmp_path, plan)[2]["regions"][0]
+            "regions": [{"cone": [0, 0.006, 0.006, 0.033, 0.006, 0.006, 0.004, 0.004], "m": 0.004, "id": "C2"}]}
+    reg = _air_cells(tmp_path, plan)[1]["regions"][0]
     assert reg["built"]["count"] == 8 and reg["over_asked_pct"] == 0 and reg["held"], reg
-    assert " 0% of its 8 cells coarser than asked" in region_built_words(reg)
-    plan["regions"][0]["m"] = 0.0039          # 4.003 mm cubes are 2.6% past a 3.9 mm ask: coarser
-    reg = _air_cells(tmp_path, plan)[2]["regions"][0]
-    assert reg["over_asked_pct"] == 100.0 and not reg["held"]
+    assert "built in the air: 4 mm in the middle by volume against 4 mm asked" in region_built_words(reg)
+    plan["regions"][0]["m"] = 0.003
+    reg = _air_cells(tmp_path, plan)[1]["regions"][0]
+    assert reg["over_asked_pct"] == 0 and reg["built"]["median"] == 4.003 and not reg["held"]
+    plan["regions"][0]["m"] = 0.0025          # (nearer twice the ask than the ask: cells of the size beside it)
+    assert _air_cells(tmp_path, plan)[1]["regions"][0]["over_asked_pct"] == 100.0
+    # the half of the fluid farthest from the wall's cells: here the one cell of 9 mm
+    air = _air_cells(tmp_path, plan)[0]
+    deep = _deep(air["VC"], air["VH"], air["VW"], np.array([[4.0, 4.0, 4.0]]))
+    assert deep["off_wall_mm"] > 60 and deep["size_mm"] == pytest.approx(9.0, rel=1e-3)

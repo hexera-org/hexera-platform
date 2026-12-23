@@ -39,7 +39,6 @@ from pathlib import Path
 from meshpipeline.contracts import flow_conditions as _FC
 from meshpipeline.contracts.event_stream import StaleExecutionPublish
 from meshpipeline.engines import mesh_requirements as MR
-from meshpipeline.engines import verdict_limits as _VL
 
 logger = logging.getLogger(__name__)
 
@@ -1333,8 +1332,8 @@ def _openings_words(openings: list[str], roles: Mapping[str, str]) -> str:
 @guarded(lambda ask, strategy, **_k: dict(strategy))
 def cfmesh_strategy(ask: Ask, strategy: Mapping, *, length_m: float | None = None) -> dict:
     """The plan with the user's layers in it: their count, their growth (thicknessRatio) and their first layer
-    (maxFirstLayerThickness; a y+ turned into one). cfMesh sizes the stack from the wall cells: a stack thickness
-    is not a setting it has."""
+    (a y+ turned into one, or the one a stack of the thickness asked starts from), built at that height by
+    engines/cfmesh/layer_heights."""
     out = dict(strategy)
     if ask.n_layers is not None:
         out["n_layers"] = int(ask.n_layers)
@@ -1347,12 +1346,19 @@ def cfmesh_strategy(ask: Ask, strategy: Mapping, *, length_m: float | None = Non
     if length_m and not ask.length_m:
         ask.length_m, ask.length_from = float(length_m), "the body's length"
     first = ask.first_layer(length_m=ask.length_m, length_from=ask.length_from)
+    if ask.total_m is not None:
+        from meshpipeline.engines.cfmesh.cfmesh_runner import DEFAULT_LAYER_GROWTH
+        g, many = float(out.get("thickness_ratio") or DEFAULT_LAYER_GROWTH), max(n, 1)
+        whole = (g ** many - 1.0) / (g - 1.0) if g > 1.0001 else float(many)
+        if first is None:
+            first = float(ask.total_m) / whole
+            ask.done("layers:total_thickness", f"the layers are {_mm(ask.total_m)} high together, the first {_mm(first)}")
+        else:
+            ask.nearest("layers:total_thickness", f"the layers are {_mm(first * whole)} high together: their first height, "
+                                                  "count and growth set that")
     if first is not None:
         out["first_layer_thickness"] = float(first)
-        ask.done("layers:first_height", f"first layer at most {_mm(first)} high")
-    if ask.total_m is not None:
-        ask.not_here("layers:total_thickness", "this mesher sizes the layer stack from the wall cells; it has no "
-                                               "setting for the stack's thickness")
+        ask.done("layers:first_height", f"first layer {_mm(first)} high")
     if n == 0 and (first is not None or ask.layer_growth is not None) and ask.n_layers is None:
         out["n_layers"] = 3
         for f in ("layers:first_height", "layers:growth", "layers:y_plus"):
@@ -1361,7 +1367,6 @@ def cfmesh_strategy(ask: Ask, strategy: Mapping, *, length_m: float | None = Non
                 ask.rows[rid]["note"] = "3 layers were added for it: the plan had none"
     if ask.growth is not None:
         ask.not_here("growth", "this mesher halves cells from one size to the next and has no growth setting")
-    cfmesh_limits(ask)
     return out
 
 
@@ -1388,8 +1393,8 @@ CFMESH_LAYER_OPTIMISATION = {"nSmoothNormals": 3, "maxNumIterations": 5, "featur
 def cfmesh_layer_fit(ask: Ask | None, strategy: Mapping, wall_cell_m: float) -> dict:
     """CFDREQ-13 on cfMesh, once its wall cell is settled: the wall treatment's first layer fitted to it (wall_fit;
     its thickest first layer is the whole stack it splits, half the wall cell), and the layers counted so the stack
-    starts at that height (maxFirstLayerThickness caps it; fewer layers make the first one thicker). Unchanged with no
-    wall treatment's y+, a height of the user's own, or no layers."""
+    starts at that height (engines/cfmesh/layer_heights builds it so). Unchanged with no wall treatment's y+, a height
+    of the user's own, or no layers."""
     out = dict(strategy)
     first = out.get("first_layer_thickness")
     if ask is None or not ask.treatment or ask.first_m is not None or first is None or not wall_cell_m:
@@ -1422,10 +1427,7 @@ def cfmesh_layer_fit(ask: Ask | None, strategy: Mapping, wall_cell_m: float) -> 
         out["thickness_ratio"] = g
     n = int(out.get("n_layers") or 0)
     out["first_layer_thickness"] = float(fit["first_m"])
-    natural = stack * (g - 1.0) / (g ** max(n, 1) - 1.0) if g > 1.0001 else stack / max(n, 1)
-    built = min(float(fit["first_m"]), natural)
-    yp = y_plus_of(built, ask.how, float(ask.y_plus or 1.0)) if ask.how else fit["y_plus"]
-    _say_wall(ask, dict(fit, first_m=built, y_plus=yp), n, g)
+    _say_wall(ask, fit, n, g)
     return out
 
 
@@ -1438,33 +1440,6 @@ THINNER_THAN_ASKED = 0.85
 #: CFDREQ-16/19: a built first cell under this share of the asked one is NOT the layer asked (the row is missed, with
 #: the y+ it gives), on any wall; on a wall-function ask (y+ 30 or more) already under THINNER_THAN_ASKED
 FIRST_CELL_MISSED = 0.5
-#: cfMesh's own edge (engines/cfmesh/rescue.NEAR_EDGE_NON_ORTHO): past it the engine's optimiser is tried. LAD-cfd-15:
-#: the verdict's own max_non_ortho for cfMesh, read from engines/verdict_limits, never a copy
-CFMESH_EDGE_NON_ORTHO = float(_VL.production_limit("max_non_ortho", "cfmesh"))
-
-
-def non_ortho_limit(workspace) -> float | None:
-    """CFDREQ-5 on cfMesh: the non-orthogonality the user asked for when it is under the engine's own edge (its
-    optimiser and a protective re-mesh are then tried for theirs too), else None."""
-    try:
-        req = requirements_for(workspace)
-    except Exception:  # noqa: BLE001
-        return None
-    lim = next((x for x in (req or {}).get("limits") or [] if x.get("measure") == "non_orthogonality"), None)
-    if lim is None or float(lim["target"]) >= CFMESH_EDGE_NON_ORTHO:
-        return None
-    return float(lim["target"])
-
-
-def cfmesh_limits(ask: Ask) -> None:
-    """What cfMesh does with the user's quality limits: no setting while meshing; a non-orthogonality under its own
-    edge sends the mesh through its optimiser (and a protective re-mesh) when it comes out past it."""
-    lim = ask.limit("non_orthogonality")
-    if lim is not None and float(lim["target"]) < CFMESH_EDGE_NON_ORTHO:
-        ask.done(lim["id"], "if a cell comes out past it, the mesher's own optimiser and a re-mesh that protects the "
-                            "layers are tried for it")
-
-
 @guarded(lambda ask, max_cell, volume: max_cell)
 def cfmesh_max_cell(ask: Ask, max_cell: float, volume: float) -> float:
     """maxCellSize for the user's global size (or largest cell): theirs, unless the background alone would pass half
@@ -1495,13 +1470,13 @@ def cfmesh_wall(ask: Ask, wall_cell: float, max_cell: float, floor: float) -> tu
     its time, the background cell) for the user's size at the walls and their smallest cell. cfMesh lands on
     max / 2^n: with no background size of the user's, the background is nudged (under 1.42 times either way) to the
     wall size times a whole power of two, so the walls land on the size asked; with one, the nearest halving, said."""
-    from meshpipeline.engines.cfmesh.cfmesh_runner import octree_cell, snap_to_octree
+    from meshpipeline.engines.cfmesh.cfmesh_runner import background_for, octree_cell, snap_to_octree
 
     fit = True
     if ask.wall_m is not None:
         w = float(ask.wall_m)
         if ask.global_m is None and ask.max_m is None and 0 < w < max_cell:
-            max_cell = w * 2.0 ** round(math.log2(max_cell / w))
+            max_cell = background_for(max_cell, w)
         n = max(0, round(math.log2(max_cell / w))) if w < max_cell else 0
         target = max_cell / 2.0 ** n
         wall_cell, fit = snap_to_octree(max_cell, target), False
@@ -3389,7 +3364,7 @@ def built_first_cells(workspace, q: Mapping, planned_m: float) -> dict:
     CFDREQ-19: measured on the walls of the body being studied, never on the ground plane the domain lays (the
     box's floor, a wall on background cells): abc 00034783_002's ground set the median first cell to 422 mm, y+
     about 5709, and the row read missed at 96% layer coverage. cfMesh's own census leaves the ground out too."""
-    if q.get("layer_coverage_basis") in ("height", WF_BASIS) and q.get("layer_first_planned_m"):
+    if q.get("layer_first_planned_m"):
         try:
             if abs(float(q["layer_first_planned_m"]) - float(planned_m)) <= 0.01 * float(planned_m):
                 return {k: q.get(k) for k in ("layer_area_at_plan_pct", "layer_first_cell_m", "layer_first_vs_plan",
@@ -3570,9 +3545,13 @@ def stack_lost(workspace, quality: Mapping | None) -> dict | None:
     if got is None:
         return None
     stack, cover = got
+    # (a stack whose first cell is far taller than planned is not the stack planned, however many layers it has)
+    tall = _num_or_none((quality or {}).get("layer_coverage_at_plan_pct"))
+    if thick := (tall is not None and tall < cover and (quality or {}).get("layer_coverage_basis") != WF_BASIS):
+        cover = float(tall or 0.0)
     if cover >= STACK_KEPT_PCT:
         return None
-    return {"coverage_pct": round(cover, 1), "layers": int(stack["layers"]),
+    return {**({"at_plan": True} if thick else {}), "coverage_pct": round(cover, 1), "layers": int(stack["layers"]),
             "treatment": str(stack.get("treatment") or ""), "first_m": float(stack["first_m"])}
 
 
@@ -3680,6 +3659,13 @@ def _wrap_per_spot(q: Mapping, asked: int) -> tuple[float, float, str] | None:
     return mean, round(full, 1), said
 
 
+def _cover_said(q: Mapping) -> str:
+    """The wall by its layers in the page's words, inside a sentence."""
+    from meshpipeline.contracts.narration import layer_cover_words
+    said = layer_cover_words(q) or ""
+    return said[:1].lower() + said[1:]
+
+
 def _layers_row(req: Mapping, q: Mapping, built: str, p: Mapping | None = None) -> dict:
     asked = int((req.get("layers") or {}).get("count") or 0)
     cover = q.get("layer_coverage_pct")
@@ -3725,7 +3711,7 @@ def _layers_row(req: Mapping, q: Mapping, built: str, p: Mapping | None = None) 
         # CFDREQ-new12: said once, measured once - where the number comes from (the census on the built mesh) and the
         # one number, not the plan's count again; the step into the core when the stack stops far under it
         return {"applied": True, "met": bool(cover >= STACK_KEPT_PCT), "measured": float(cover),
-                "delivered": f"counted on the built mesh, the layers stand on {MR._g(cover)}% of the wall"
+                "delivered": f"counted on the built mesh: {_cover_said(q)}"
                              + (f"; {jump}" if jump else "")}
     return {"applied": True, "met": None, "delivered": said}
 

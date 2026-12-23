@@ -80,8 +80,9 @@ async def test_the_holder_gives_the_job_back_to_the_queue(fence):
     # released-but-not-yet-queued: the message goes out after this commits, and until the launch
     # is confirmed the reaper can find a job whose message never left
     assert values["lease_expires_at"] == NOW
-    # the run's budget keeps counting from its first start, whatever machine it moves to
-    assert "started_at" not in values and "pipeline_deadline_at" not in values
+    # the wait for the next worker is bounded, and never by what the job had already run
+    assert "started_at" not in values
+    assert values["pipeline_deadline_at"] == NOW + timedelta(seconds=rtcfg.PIPELINE_TOTAL_TIMEOUT_SECONDS)
     sql, params = _where(stmt)
     # only the HOLDER: this generation AND this token, and only while running - a cancel or a
     # takeover that landed first leaves the row alone

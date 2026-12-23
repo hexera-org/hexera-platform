@@ -18,7 +18,7 @@ CASE = ("addLayersControls { relativeSizes true; layers { wall { nSurfaceLayers 
 
 def _ask(monkeypatch, *controls):
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda *a, **k: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda *a, **k: {"base_cell": 0.016, "afford_level": 2})
     route, applied = F.SnappyCfd.__new__(F.SnappyCfd), []
     got = route.strategy([{"op": "layers", "where": ["all"], **c} for c in controls], SCENE, {}, applied, [])
     return route, got, applied
@@ -56,30 +56,69 @@ def test_heights_that_cannot_all_hold_are_not_said_as_done(monkeypatch, ask):
     assert not rows[0]["done"] and "the first layer was kept" in rows[0]["note"]
 
 
-@pytest.mark.parametrize(("layers", "high", "faces", "done"),
-                         [(4.0, 2.0e-3, 100, True), (3.9, 1.9e-3, 100, False), (4.0, 0.7e-3, 100, False), (1.0, 1.9e-3, 100, False), (0, 0, 0, False)])
-def test_the_row_says_what_was_built_and_is_done_only_when_it_is_what_was_asked(monkeypatch, layers, high, faces, done):
+def test_the_row_carries_what_was_asked_for_the_finished_mesh_to_answer(monkeypatch):
+    """(what stands on the wall is said from the mesh itself, for every mesher: engines/test_layer_walls)"""
     route, _s, rows = _ask(monkeypatch, {"id": "l", "count": 4, "total_mm": 2.0})
-    route.built_rows({"per_patch_layers": {"wall": {"faces": faces, "layers_target": 4, "layers": layers,
-                                                    "thickness_m": high}}}, rows)
-    assert rows[0]["done"] is done and "built" in rows[0]["note"]
-    if faces:
-        assert rows[0]["asked"] == {"layers": 4, "height_mm": 2.0}
-        assert rows[0]["built"] == {"layers": layers, "height_mm": high * 1e3}
+    route.built_rows({}, rows)
+    assert rows[0]["done"] and rows[0]["asked"] == {"layers": 4, "height_mm": 2.0} and "built" not in rows[0]
 
 
 def test_the_row_says_where_the_layers_fell_short(monkeypatch, tmp_path):
     import numpy as np
 
-    from meshpipeline.engines.snappy.stages import SHORT
-    here, there = [[k * 1e-3, 0, 0] for k in range(5)], [[0.5, k * 1e-3, 0] for k in range(3)]
-    np.savez(tmp_path / SHORT, X=np.array(here + there), N=np.array([0] * 5 + [2] * 3), W=np.full(8, 4), total=100)
-    route, _s, rows = _ask(monkeypatch, {"id": "l", "count": 4, "total_mm": 2.0})
-    route.built_rows({"case": str(tmp_path), "per_patch_layers": {"wall": {"faces": 100, "layers_target": 4, "layers": 4.0,
-                                                                           "thickness_m": 2e-3}}}, rows)
+    from meshpipeline.engineer.routes import foam_cfd as FC
+    from meshpipeline.engines import layer_walls as LW
+    from meshpipeline.engines.bodyfit import polymesh_surface as PS
+    here, there = [[k, 0, 0] for k in range(5)], [[500, k, 0] for k in range(3)]
+    C = np.array(here + there + [[k, 90, 0] for k in range(92)], float)
+    np.savez(tmp_path / LW.FACES_FILE, ids=np.arange(100), count=np.r_[[0] * 5, [2] * 3, [4] * 92], area=np.ones(100))
+    monkeypatch.setattr(PS, "read_boundary_patches", lambda _pm: [{"name": "wall", "start_face": 0, "n_faces": 100}])
+    _r, _s, rows = _ask(monkeypatch, {"id": "l", "count": 4, "total_mm": 2.0})
+    rows[0]["asked"] = {"layers": 4}
+    FC._layers_short(rows, tmp_path, ["wall"], 4, C)
     assert rows[0]["short"] == {"faces": 8, "of": 100, "with_none": 5, "places": 2, "most_at": [
-        {"at_mm": [2.0, 0.0, 0.0], "faces": 5}, {"at_mm": [500.0, 1.0, 0.0], "faces": 3}]}
-    assert not rows[0]["done"] and "8 of 100 wall faces" in rows[0]["note"]
+        {"at_mm": [2.0, 0.0, 0.0], "how_many": 5, "across_mm": 4.0}, {"at_mm": [500.0, 1.0, 0.0], "how_many": 3, "across_mm": 2.0}]}
+    del rows[0]["short"]
+    FC._layers_short(rows, tmp_path, ["wall"], 2, C[:7])                       # (another mesh's count is not this wall's)
+    assert "short" not in rows[0]
+
+
+def test_each_cad_face_is_told_the_layers_it_got_itself(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from meshpipeline.engineer.acceptance import measure
+    from meshpipeline.engineer.routes import built_sizes as BS
+    from meshpipeline.engineer.routes import foam_cfd as FC
+    from meshpipeline.engines import layer_walls as LW
+    from meshpipeline.engines.bodyfit import polymesh_surface as PS
+    # one wall patch over three CAD faces: F1 lost a corner (two of ten bare, two at 3 of 6), F2 has them all on faces ten times
+    # as large, F3 has none at all; the middle of the wall has all 6
+    area = np.r_[np.full(10, 1.0), np.full(10, 10.0), np.full(5, 2.0)]
+    np.savez(tmp_path / LW.FACES_FILE, ids=np.arange(7, 32), count=np.r_[0, 0, 3, 3, np.full(16, 7), np.zeros(5, int)], area=area)
+    monkeypatch.setattr(PS, "read_boundary_patches", lambda _pm: [{"name": "far", "start_face": 0, "n_faces": 7},
+                                                                  {"name": "wall", "start_face": 7, "n_faces": 25}])
+    owner, asked = np.repeat([1, 2, 3], [10, 10, 5]), {"layers_requested": 6}
+    scene = {"faces": [{"id": f"F{k}"} for k in (1, 2, 3)], "parts": [{"id": "P1"}, {"id": "P2"}]}
+    got = BS.by_cad_face(tmp_path, asked, ["wall"], owner, scene)
+    assert got == {"F1": {"layers": 4.2, "of": 6, "fewer_pct": 20.0, "none_pct": 20.0, "area": 10.0, "each": {0: 20.0, 3: 20.0, 6: 60.0}},
+                   "F2": {"layers": 6.0, "of": 6, "fewer_pct": 0.0, "none_pct": 0.0, "area": 100.0, "each": {6: 100.0}},
+                   "F3": {"layers": 0.0, "of": 6, "fewer_pct": 0.0, "none_pct": 100.0, "area": 10.0, "each": {0: 100.0}}}
+    facts = {"part_faces": {"P1": ["F1", "F2"], "P2": ["F3"]}}
+    assert BS.layers_onto(facts, 6.0, got, scene) is got
+    assert facts["layers"] == {"all": 6.0, "P1": 5.84, "P2": 0.0, "F1": 4.2, "F2": 6.0, "F3": 0.0}
+    assert facts["layer_cover"] == {"F1": 80.0, "F2": 100.0, "F3": 0.0} and facts["layer_shares"]["F3"] == {0: 100.0}
+    rows = [{"op": "layers", "built": {"layers": 5.1}, "note": "6 layers"}]
+    FC._by_wall(got, rows)
+    assert rows[0]["note"] == "6 layers; wall by wall: F3 0 of 6, F1 4.2 of 6, all of them on the other 1"
+    assert rows[0]["walls"][1] == {"face": "F1", "layers": 4.2, "of": 6, "fewer_pct": 20.0, "none_pct": 20.0}
+    # a wall that was not counted, or another mesh's count: no face is given the whole wall's number, and none is read as measured
+    assert LW.by_face(tmp_path, ["ground"]) is None and BS.by_cad_face(tmp_path, asked, ["wall", "far"], owner, scene) == {}
+    BS.layers_onto(facts, 6.0, {}, scene)
+    assert facts["layers"] == {"all": 6.0}
+    said = lambda *at: measure({"measure": {"what": "layer_count", "where": list(at)}}, SimpleNamespace(facts=facts), "bodyfit")      # noqa: E731
+    assert said("all") == 6.0 and said("F3") is None and said("all", "F3") is None
 
 
 def test_only_the_last_layers_command_is_said_as_done(monkeypatch):

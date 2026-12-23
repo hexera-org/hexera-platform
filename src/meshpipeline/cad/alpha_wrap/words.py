@@ -67,10 +67,10 @@ def why_wrapped(reason: str) -> str:
         "stl_direct": "its own triangles could not be re-meshed into a clean wall",
         "folded": "faces of it lie flat on each other or pieces of it touch along a line",
         "crossing": "faces of it cross each other",
-        # LAD-cfd-tmp6 (engines/bodyfit/bodyfit_mesh.join_solids, _mesh_wall_or_mend)
+        # LAD-cfd-tmp6 (engines/bodyfit/bodyfit_mesh.join_solids, _mesh_whole_wall)
         "join": "its separate solids could not be joined into one body as drawn",
         "faces": "some of its faces could not be meshed as drawn (their edges do not close)",
-        # WALL-tmp1 (engines/bodyfit/runner._surface_or_heal): the surface step stopped making progress on its faces
+        # WALL-tmp1 (engines/bodyfit/runner._surface_step): the surface step stopped making progress on its faces
         # (its progress watch - INT-tmp48: never a time share), or stopped on the file
         "wall_slow": "the step that meshes its faces as drawn stopped making progress",
         "wall_died": "the surface step stopped on its faces as drawn",
@@ -83,7 +83,7 @@ def delivered_words(rec: Mapping, *, bare_spots: int | None = None, bare_share: 
     n = int(rec.get("wall_pieces") or 1)
     skins = "one closed skin" if n <= 1 else f"{n} closed skins, one over each separate part of it,"
     if rec.get("reason_words"):
-        # WALL-tmp30: the faces that sent the part to the wrap, named (count, size, where)
+        # the faces that sent the part to the wrap, named (count, size, where)
         parts = [f"{str(rec['reason_words']).rstrip('.')}: the mesh was built on {skins} laid over it."]
     else:
         parts = [f"Your file could not be meshed as drawn because {why_wrapped(str(rec.get('reason') or ''))}, so the "
@@ -271,42 +271,38 @@ def _names(names) -> str:
 
 
 def inside_refused_words(code: str, **kw) -> str:
-    """WRAP-8: why the inside wrap could not build the fluid's wall, in plain words, and what to do - with the place
-    (millimetres, the file's frame) and the size where it is known. A refusal the user (or the CAD) has to settle says
-    what to change; one of ours says only that this way did not work."""
+    """WRAP-8: why the inside wrap could not build the fluid's wall, in plain words, with the place (millimetres, the
+    file's frame) and the size where it is known: what was found, never what to do about it."""
     if code == "leak":
         w = kw.get("width_mm")
         size = f", about {_mm(w)} wide" if w else ""
         if kw.get("lid"):
             return (f"The fluid gets out past the lid on {kw['lid']}{_at(kw.get('at'))}{size}: the opening's rim "
-                    f"does not lie in one plane with it, or the opening is not where it is marked. Check where "
-                    f"{kw['lid']} is marked on the picture.")
+                    "does not lie in one plane with it, or the opening is not where it is marked.")
         return (f"The fluid inside your part gets out through a hole that is not marked as an opening"
-                f"{_at(kw.get('at'))}{size}. Mark that hole on the picture as an opening, or as not an opening to "
-                "close it.")
+                f"{_at(kw.get('at'))}{size}.")
     if code == "no_way_through":
         where = _at(kw.get("at"))
         wall = kw.get("wall_mm")
         if kw.get("seam"):
             return (f"{_cap(kw.get('inlet'))} does not reach {_names(kw.get('others'))}: two bodies of your part "
-                    f"touch{where} with no gap between them, and that seam closes the passage. Join the bodies into "
-                    "one in the CAD (or move the openings).")
+                    f"touch{where} with no gap between them, and that seam closes the passage.")
         thick = f" (a wall about {_mm(wall)} thick)" if wall else ""
         return (f"{_cap(kw.get('inlet'))} does not reach {_names(kw.get('others'))}: a wall or a closed valve is "
-                f"in the way{where}{thick}. Check the openings on the picture, or open the passage in the CAD.")
+                f"in the way{where}{thick}.")
     if code == "separate_spaces":
         groups = "; ".join(", ".join(g) for g in kw.get("groups") or [])
         return (f"The inside of your part is {len(kw.get('groups') or [])} separate spaces ({groups}), so "
                 f"{_names(kw.get('others'))} cannot be reached from {kw.get('inlet')}: they come nearest"
                 f"{_at(kw.get('at'))}"
                 + (f", with a wall about {_mm(kw.get('wall_mm'))} thick between them" if kw.get("wall_mm") else "")
-                + ". Mesh each space as its own job, or open the way between them in the CAD.")
+                + ".")
     if code == "not_reached":
         return (f"The wrap could not get into {_names(kw.get('names'))} from just inside "
                 f"{'it' if len(kw.get('names') or []) == 1 else 'them'}: the opening is not where it is marked, or "
-                "its inside is closed. Check it on the picture.")
+                "its inside is closed.")
     if code == "too_few_openings":
-        return "The fluid needs at least one inlet and one outlet, each marked on the picture with its place and size."
+        return "The fluid needs at least one inlet and one outlet with a place and a size, and there are fewer."
     if code == "too_big":
         return (f"Your part is too big against its smallest opening ({_mm(kw.get('d_min'))}) to wrap its inside "
                 f"finely enough: it would need about {float(kw.get('faces') or 0) / 1e6:.0f} million triangles.")
@@ -321,9 +317,7 @@ def inside_refused_words(code: str, **kw) -> str:
         return "The wrapped fluid wall could not be made clean enough to mesh (it crossed itself or did not close)."
     if code == "touching_spaces":
         return ("The fluid inside your part could not be built as one clean wall: "
-                + inside_apart_words(str(kw.get("inlet") or "the inlet"), list(kw.get("apart") or []))
-                + " Join those bodies in the CAD (or open the way between them), or mark the openings of each space "
-                  "for it.")
+                + inside_apart_words(str(kw.get("inlet") or "the inlet"), list(kw.get("apart") or [])))
     if code == "too_far":
         return (f"The wrapped fluid wall would sit up to {_mm(kw.get('p95'))} from your part's inside faces over 5% of "
                 "it, too far to stand for them.")
@@ -370,13 +364,6 @@ def inside_delivered_words(rec: Mapping, why: str = "") -> str:
     if isinstance(fh, Mapping) and fh.get("words"):
         # WALL-join1: flat folds or needles on the inside wall, handed on to be mended there, placed
         parts.append(str(fh["words"]))
-    gap = rec.get("small_gap_closed") or {}
-    if gap:
-        at = gap.get("at_mm")
-        where = f" at about ({', '.join(f'{float(x):.1f}' for x in at)}) mm" if at else ""
-        parts.append(f"The fluid got out by a gap{where}, about {_mm(gap.get('width_mm'))} wide, that is not marked as "
-                     "an opening; it is narrow against your openings, so it was closed with the others under "
-                     f"{_mm(rec.get('sealed_gap_mm'))}. If it is an opening, it can be marked as one on the picture.")
     for h in rec.get("sealed_holes") or []:
         if h.get("reached"):
             parts.append(f"The {_mm(h.get('size_mm'))} hole{_at(h.get('at_mm'))} was closed, as you marked it not an "
@@ -406,17 +393,8 @@ def inside_delivered_words(rec: Mapping, why: str = "") -> str:
         parts.append(f"Your part is large against its smallest opening ({_mm(coarse.get('d_min_mm'))}), so it was "
                      f"wrapped coarser than usual (about {_mm(coarse.get('alpha_mm'))} instead of "
                      f"{_mm(coarse.get('from_mm'))}) to keep the wall to a size that can be meshed.")
-    for said in (rec.get("left_out") or {}).values():
-        # INT-tmp19: an opening the wrap could not get into is left as wall and told
-        parts.append(str(said)[:1].upper() + str(said)[1:] + ".")
     parts.append("A mesh on your exact faces needs the CAD repaired so its fluid closes.")
     return " ".join(parts)
-
-
-def not_reached_left_words(name: str) -> str:
-    """INT-tmp19: the sentence for an opening the inside wrap could not get into from just inside it, left as wall."""
-    return (f"the wrap could not get into {name} from just inside it (it is not where it is marked, or its inside is "
-            "closed), so it was left as wall and the rest of the part was meshed. Check it on the picture to use it")
 
 
 __all__ = ["CLOCK_CUT", "CLOCK_REFUSED", "RULE", "delivered_words",

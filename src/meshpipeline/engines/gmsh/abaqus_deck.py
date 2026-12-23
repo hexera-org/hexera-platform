@@ -38,9 +38,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import IO
+from typing import BinaryIO
 
 import numpy as np
+
+from meshpipeline.engines.deck_rows import COORD_DIGITS, inp_elements, inp_nodes
+from meshpipeline.engines.number_text import listed, write_lines
 
 #: The corner nodes (0-based, solver order) of tet face labels S1..S4.
 TET_FACE_CORNERS: tuple[tuple[int, int, int], ...] = ((0, 1, 2), (0, 3, 1), (1, 3, 2), (2, 3, 0))
@@ -381,35 +384,13 @@ def face_sets(mesh: SolidMesh) -> list[FaceSet]:
     return out
 
 
-#: CalculiX reads every number of a data line as a Fortran f20.0 field: a value written in more than
-#: 20 characters is cut, silently ("-5.76226301486252e-18" was read as -0.576, which turned a
-#: groove's elements inside out - FEA build step 7's accuracy suite found it). 13 significant
-#: figures fit any value in 20 characters, and still resolve a nanometre on a 10 km part.
-COORD_DIGITS = 13
-
-
 def _coord(v: float) -> str:
     s = f"{float(v):.{COORD_DIGITS}g}"
     return "0" if s in ("-0", "0") else s
 
 
-#: THE MOST ENTRIES ON ONE DATA LINE: CalculiX stops on more ("*ERROR in splitline: there should not be more than
-#: 16 entries in a line") and Abaqus reads 16 a line too. A 20-node brick (C3D20, and a pyramid written as one) is its
-#: number and 20 nodes, so it goes on over a second line: the first ends with a comma.
-MAX_ENTRIES = 16
-
-
-def element_lines(e: int, conn) -> str:
-    """One element's data lines: its number and nodes, at most MAX_ENTRIES a line, a line that goes on ending in a
-    comma."""
-    vals = [str(int(e)), *(str(int(n)) for n in conn)]
-    return ",\n".join(", ".join(vals[i:i + MAX_ENTRIES]) for i in range(0, len(vals), MAX_ENTRIES)) + "\n"
-
-
-def _write_ids(fh: IO[str], values, per: int = _PER_LINE) -> None:
-    v = np.asarray(values, dtype=np.int64)
-    for i in range(0, len(v), per):
-        fh.write(", ".join(map(str, v[i:i + per].tolist())) + "\n")
+def _write_ids(fh: BinaryIO, values, per: int = _PER_LINE) -> None:
+    fh.write(listed(values, per).data)
 
 
 def _alias_names(fsets: list[FaceSet], vols: list[int], aliases: dict[str, list[int]],
@@ -515,10 +496,9 @@ def write_inp(path: Path | str, mesh: SolidMesh, aliases: dict[str, list[int]] |
     used[elements.ravel()] = True
     keep = used[ids]
     num = np.arange(1, len(elements) + 1)
-    with open(path, "w", encoding="ascii", newline="\n") as fh:
-        fh.write("\n".join(head) + "\n*NODE\n")
-        fh.writelines(f"{int(i)}, {_coord(x)}, {_coord(y)}, {_coord(z)}\n"
-                      for i, (x, y, z) in zip(ids[keep].tolist(), xyz[keep].tolist(), strict=True))
+    with open(path, "wb") as fh:
+        write_lines(fh, [*head, "*NODE"])
+        inp_nodes(fh, ids[keep], xyz[keep])
         vol_ranges = []
         for k, v in enumerate(vols, start=1):
             sel = vol == v
@@ -529,32 +509,27 @@ def write_inp(path: Path | str, mesh: SolidMesh, aliases: dict[str, list[int]] |
             for n in ([None] if en is None else [n for n in KINDS if (sel & (en == n)).any()]):
                 part = sel if n is None else sel & (en == n)
                 rows = elements[part] if n is None else elements[part][:, list(KINDS[n].deck_nodes)]
-                fh.write(f"*ELEMENT, TYPE={etype if n is None else KINDS[n].abaqus}, ELSET={elset}\n")
-                fh.writelines(element_lines(e, conn)
-                              for e, conn in zip(num[part].tolist(), rows.tolist(),
-                                                 strict=True))
+                write_lines(fh, [f"*ELEMENT, TYPE={etype if n is None else KINDS[n].abaqus}, ELSET={elset}"])
+                inp_elements(fh, int(num[part][0]), rows)        # (deck_order: a block is one run of numbers)
         if len(vols) > 1:
-            fh.write("*ELSET, ELSET=solid, GENERATE\n")
-            fh.writelines(f"{a}, {b}, 1\n" for a, b in vol_ranges)
+            write_lines(fh, ["*ELSET, ELSET=solid, GENERATE", *(f"{a}, {b}, 1" for a, b in vol_ranges)])
         labels = range(1, 7) if mixed else range(1, 5)
         for f in fsets:
             for lab in labels:
                 sel = np.sort(f.elements[f.labels == lab])
                 if len(sel):
-                    fh.write(f"*ELSET, ELSET={f.name}_S{lab}\n")
+                    write_lines(fh, [f"*ELSET, ELSET={f.name}_S{lab}"])
                     _write_ids(fh, sel)
-            fh.write(f"*SURFACE, NAME={f.name}, TYPE=ELEMENT\n")
-            fh.writelines(f"{f.name}_S{lab}, S{lab}\n" for lab in labels
-                          if (f.labels == lab).any())
-            fh.write(f"*NSET, NSET={f.name}\n")
+            write_lines(fh, [f"*SURFACE, NAME={f.name}, TYPE=ELEMENT",
+                             *(f"{f.name}_S{lab}, S{lab}" for lab in labels if (f.labels == lab).any()),
+                             f"*NSET, NSET={f.name}"])
             _write_ids(fh, f.nodes)
         by_name = {f.name: f for f in fsets}
         for name, members in alias_out.items():
             mem = [by_name[m] for m in members]
-            fh.write(f"*SURFACE, NAME={name}, TYPE=ELEMENT\n")
-            fh.writelines(f"{f.name}_S{lab}, S{lab}\n" for f in mem for lab in labels
-                          if (f.labels == lab).any())
-            fh.write(f"*NSET, NSET={name}\n")
+            write_lines(fh, [f"*SURFACE, NAME={name}, TYPE=ELEMENT",
+                             *(f"{f.name}_S{lab}, S{lab}" for f in mem for lab in labels if (f.labels == lab).any()),
+                             f"*NSET, NSET={name}"])
             _write_ids(fh, np.unique(np.concatenate([f.nodes for f in mem])))
     return {"element_type": etype, "elements": int(len(elements)), "units": units,
             **({"element_types": {abq[k]: c for k, c in counts.items()}} if mixed else {}),

@@ -267,6 +267,15 @@ def _snappy_boundary(ws: Path) -> CaseBoundary | None:
                         engine_owned=frozenset(box) if internal else frozenset())
 
 
+def patch_surface_files(ws: Path) -> set[str]:
+    """The files under constant/triSurface whose surfaces snappyHexMesh makes patches of, as the case says it: its
+    refinementSurfaces. A surface that only sizes cells lies there too and is no patch. Empty when the case says none."""
+    shm = Path(ws) / "system" / "snappyHexMeshDict"
+    text = _strip_comments(shm.read_text(errors="replace")) if shm.exists() else ""
+    named = {n for n, _body in _entries(_block(text, "refinementSurfaces") or "")}
+    return {_word(body, "file") or key for key, body in _entries(_block(text, "geometry") or "") if (_word(body, "name") or key) in named}
+
+
 def _passage_solids(ws: Path) -> list[str]:
     """The solids of every further passage's surface a cfMesh case lists in its passages record."""
     from meshpipeline.cad.fluid_passages import passage_surface_files

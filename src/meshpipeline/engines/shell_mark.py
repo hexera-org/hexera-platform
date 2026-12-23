@@ -1,5 +1,5 @@
 # Responsibility: A MARK ON A FINISHED SHELL MESH CHANGES THE MESH THERE (VER-shmark1..4): what a mark asks is sized from what the finished mesh really had there, the change run keeps the finished run's plan for everything else, a mark-only change is made on the finished mesh itself (the area round the mark redone, everything else frozen), and every change is told as measured.
-# Boundaries: reads the change's marks (written by engines/fea_driver as MARKS_FILE), the finished run's own files (its delivered shell.bdf, shell_run.json, fea_plan.json, kept under mark_measure.PREV_DIR) and the shell route's mid-surface; redoes areas only through engines/gmsh/shell_region_tools.apply_tool. Never raises to the route: every failure is a fall back to the rebuild, said.
+# Boundaries: reads the change's marks (written by engines/fea_driver as MARKS_FILE), the finished run's own files (its delivered shell.bdf, shell_run.json, fea_plan.json, kept under mark_measure.PREV_DIR) and the shell route's mid-surface; redoes areas only through engines/gmsh/shell_region_tools.apply_tool. What cannot be made there leaves the finished mesh as it was and is told with the reason: no code meshes the whole sheet again.
 # Collaborates with: engines/shell_run (calls prepare / local / facts), engines/shell_places + engines/gmsh/shell_adapter (the rebuild's spot sizes and kept plan), engines/fea_driver (writes the marks, fetches the finished run's files), application/mark_asks (the asks), engines/mark_measure (where the finished mesh is kept).
 """A MARK ON A FINISHED SHELL MESH CHANGES THE MESH THERE, AND NOWHERE ELSE (docs/RULES.md VER-shmark1..VER-shmark4).
 
@@ -36,11 +36,13 @@ from __future__ import annotations
 import json
 import logging
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from meshpipeline.engines.gmsh import shell_split as SPLIT
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +50,10 @@ RULE_FACTS = "VER-shmark4"
 
 #: the change's marks, as engines/fea_driver writes them for the shell run (read by `marks_in`)
 MARKS_FILE = "shell_marks.json"
-#: the finished run's files the change reads (out of its delivered case bundle)
-PARENT_FILES = ("shell.bdf", "shell_run.json", "fea_plan.json")
+#: the sheet as it was made, before it was joined to any solid part and to the last digit (a deck rounds it): what a later
+#: change starts from
+KEPT_FILE = "sheet_as_made.npz"
 BUNDLE = "gmsh_case.tar.gz"
-#: the most of a bundle read to find those files (compressed bytes), and the largest one file kept
-READ_MAX = 768 * 1024 * 1024
-FILE_MAX = 256 * 1024 * 1024
-
 #: VER-shmark1: the steps of a relative ask, as shares of the size measured at the mark
 FINER = 0.5
 BIT_FINER = 0.7
@@ -72,52 +71,16 @@ HOLE_SHARE = 0.25
 #: VER-shmark5: a hole asked only finer / coarser (no size typed) may come out this share off the count asked
 SHARE_SLACK = 0.25
 #: VER-shmark3: the kinds a mark may ask for the local route
-LOCAL_KINDS = ("finer", "coarser", "size", "quality")
+#: a face lies under picked points when they fall on it at least this share as often as on the one they fall on most
+FACE_SHARE = 0.1
+#: a node of the sheet's rim stands on a picked wall within this share of the rim's own spacing
+ON_WALL = 0.1
+LOCAL_KINDS = ("finer", "coarser", "size", "quality", "script")
 
 
 # #
 # the change's marks
 # #
-
-def marks_from_notes(notes: Iterable[Any] | None) -> tuple[list[dict], int]:
-    """(the change's marks, the change's notes that carry no mark) from a run's notes (contracts/user_notes): each mark
-    {ordinal, ask, center_m, radius_m, picked, faces, change_of, words}; a note of the change is one with `change_of`."""
-    from meshpipeline.contracts.user_notes import mark_of
-
-    marks: list[dict] = []
-    other = 0
-    for n in notes or ():
-        if not isinstance(n, Mapping) or not n.get("change_of"):
-            continue
-        m = mark_of(n)
-        if not m:
-            other += 1
-            continue
-        marks.append({"ordinal": int(m.get("ordinal") or len(marks) + 1), "ask": dict(m.get("ask") or {}),
-                      "center_m": m.get("center_m"), "radius_m": m.get("radius_m"), "picked": bool(m.get("picked")),
-                      "faces": [str(f.get("id")) for f in n.get("faces") or () if isinstance(f, Mapping)],
-                      "change_of": str(n.get("change_of") or ""), "words": str(n.get("text") or "")[:400]})
-    return marks, other
-
-
-def write_marks(ws, notes, *, whole: str = "") -> dict | None:
-    """The change's marks kept for the shell run (MARKS_FILE): {"job", "marks", "other_notes", "whole"?}; None (and no
-    file) for a run that is no change with marks. `whole`: why the whole part is meshed again whatever the marks ask
-    (VER-any3: the change's words set something of the model). Never raises."""
-    try:
-        marks, other = marks_from_notes(notes)
-        path = Path(ws) / MARKS_FILE
-        if not marks:
-            path.unlink(missing_ok=True)
-            return None
-        got = {"job": next((m["change_of"] for m in marks if m["change_of"]), ""), "marks": marks,
-               "other_notes": int(other), **({"whole": str(whole)} if whole else {})}
-        path.write_text(json.dumps(got, indent=1, default=float))
-        return got
-    except Exception:  # noqa: BLE001 - no marks kept: the run is the rebuild it always was
-        logger.warning("shell mark: the marks were not kept", exc_info=True)
-        return None
-
 
 def marks_in(ws) -> dict | None:
     try:
@@ -139,25 +102,16 @@ def _kinds(m: Mapping) -> list[str]:
     return [str(a.get("kind") or "") for a in asks_of(m.get("ask") or {})]
 
 
-def local_reasons(change: Mapping | None, *, parts: int = 1, parent: bool = True) -> str:
-    """VER-shmark3: "" when the local route is for this change, else why not, in plain words."""
-    if not change or not change.get("marks"):
-        return "no mark was sent"
-    if change.get("whole"):
-        # VER-any3: the change's words set something of the model (a shell, hex, an order...): never a local change
-        return str(change["whole"])
-    if int(change.get("other_notes") or 0):
-        return "a note speaks of the whole part, so the whole part was meshed again"
-    for m in change["marks"]:
+def not_there(change: Mapping, *, parent: bool = True) -> str:
+    """"" when every ask of the change is one a finished sheet takes at a place, else the plain reason."""
+    if not parent:
+        return "the finished mesh could not be read"
+    for m in change.get("marks") or []:
         k = _kinds(m)
         if len(k) != 1:
-            return "one mark asks two things, so the whole part was meshed again"
+            return "one place asks two things at once"
         if k[0] not in LOCAL_KINDS:
-            return "a mark asks for something only a new mesh can give, so the whole part was meshed again"
-    if parts > 1:
-        return "the model has several bodies, so the whole part was meshed again"
-    if not parent:
-        return "the finished mesh could not be read, so the whole part was meshed again"
+            return "a finished sheet takes a size or better shapes at a place"
     return ""
 
 
@@ -173,70 +127,6 @@ def parent_dir(ws, job: str) -> Path | None:
     return d if (d / "shell.bdf").is_file() else None
 
 
-def _from_tar(fileobj, dest: Path) -> int:
-    import tarfile
-    got = 0
-    with tarfile.open(fileobj=fileobj, mode="r|gz") as tar:
-        for m in tar:
-            name = m.name.rsplit("/", 1)[-1]
-            if m.isfile() and name in PARENT_FILES and m.size <= FILE_MAX:
-                f = tar.extractfile(m)
-                if f is not None:
-                    (dest / name).write_bytes(f.read())
-                    got += 1
-                    if got == len(PARENT_FILES):
-                        break
-    return got
-
-
-class _Capped:
-    def __init__(self, raw, cap: int):
-        self.raw, self.left = raw, int(cap)
-
-    def read(self, n: int = -1) -> bytes:
-        if self.left <= 0:
-            return b""
-        n = self.left if n is None or n < 0 else min(n, self.left)
-        b = self.raw.read(n)
-        self.left -= len(b)
-        return b
-
-
-def fetch_parent(ws, job: str) -> Path | None:
-    """The finished run's shell files (PARENT_FILES), out of its delivered case bundle, kept under
-    mark_measure.PREV_DIR/<job>; the folder, or None when its shell.bdf cannot be had. Never raises."""
-    from meshpipeline.engines.mark_measure import PREV_DIR
-    if not job:
-        return None
-    have = parent_dir(ws, job)
-    if have is not None:
-        return have
-    d = Path(ws) / PREV_DIR / str(job)[:64]
-    key = f"jobs/{job}/{BUNDLE}"
-    try:
-        from meshpipeline.contracts.object_storage import get_object_store
-        d.mkdir(parents=True, exist_ok=True)
-        store = get_object_store()
-        try:
-            import urllib.request
-            from datetime import timedelta
-            url = store.create_download_url(object_key=key, expires_in=timedelta(minutes=15))
-            with urllib.request.urlopen(url, timeout=60) as resp:  # noqa: S310 - the store's own signed URL
-                _from_tar(_Capped(resp, READ_MAX), d)
-        except Exception as exc:  # noqa: BLE001 - not streamable here: whole, when small enough
-            logger.info("shell mark: the bundle of %s was not streamed (%s)", job, type(exc).__name__)
-            if int(store.stat_object(object_key=key).size_bytes or 0) <= READ_MAX:
-                import tempfile
-                with tempfile.TemporaryDirectory(prefix="prev_shell_") as tmp:
-                    dest = Path(tmp) / BUNDLE
-                    store.download_file(object_key=key, destination=dest)
-                    with dest.open("rb") as fh:
-                        _from_tar(fh, d)
-    except Exception as exc:  # noqa: BLE001 - no finished mesh: the rebuild, said
-        logger.info("shell mark: the finished shell of %s was not read (%s)", job, type(exc).__name__)
-    return parent_dir(ws, job)
-
-
 def parent_record(pdir: Path | None) -> dict:
     try:
         got = json.loads((Path(pdir) / "shell_run.json").read_text()) if pdir else {}
@@ -245,46 +135,43 @@ def parent_record(pdir: Path | None) -> dict:
         return {}
 
 
+def keep(folder, mesh) -> None:
+    """The sheet as made kept in its work folder (KEPT_FILE)."""
+    more = {k: np.asarray(v) for k in ("node_wall", "varies", "zoffs") if (v := getattr(mesh, k)) is not None}
+    np.savez_compressed(Path(folder) / KEPT_FILE, xyz=mesh.xyz, quads=mesh.quads, trias=mesh.trias, wall=mesh.wall,
+                        mid=np.asarray(list(mesh.mid), dtype=str), part=np.asarray(list(mesh.part), dtype=str),
+                        said=json.dumps({"groups": {k: np.asarray(v).tolist() for k, v in mesh.groups.items()},
+                                         "notes": list(mesh.notes), "part_names": dict(mesh.part_names)}), **more)
+
+
+def kept(folder):
+    """The sheet kept in a work folder, or None (made before it was kept)."""
+    from meshpipeline.engines.shell_mesh import ShellMesh
+    path = Path(folder) / KEPT_FILE
+    if not path.is_file():
+        return None
+    with np.load(path, allow_pickle=False) as z:
+        said = json.loads(str(z["said"]))
+        return ShellMesh(xyz=z["xyz"], quads=z["quads"].reshape(-1, 4), trias=z["trias"].reshape(-1, 3), wall=z["wall"],
+                         mid=z["mid"].tolist(), part=z["part"].tolist(),
+                         groups={k: np.asarray(v, dtype=np.int64) for k, v in said["groups"].items()}, notes=said["notes"],
+                         part_names=said["part_names"], **{k: z[k] for k in ("node_wall", "varies", "zoffs") if k in z.files})
+
+
 def parent_mesh(pdir: Path | None):
-    """The finished run's shell mesh (millimetres) from its shell.bdf, or None."""
+    """The finished run's shell mesh (millimetres): as it was kept, else from its shell.bdf; None when there is neither."""
     if pdir is None:
         return None
     try:
+        from meshpipeline.engines.shell_run import FOLDER
+        if (mesh := kept(Path(pdir) / FOLDER)) is not None:
+            return mesh
         from meshpipeline.engines.gmsh import shell_region_tools as RT
         mesh, _cad = RT.load_run(pdir)
         return mesh if mesh.n_elements else None
     except Exception:  # noqa: BLE001 - not read: the rebuild, said
         logger.warning("shell mark: the finished mesh was not read", exc_info=True)
         return None
-
-
-def plan_rows(applied: Mapping | None) -> list[dict]:
-    """VER-shmark2: the plan as built - each mid-face's size (and its curves' size), for the run's record, so a change on
-    this mesh keeps it."""
-    out = []
-    for r in (applied or {}).get("faces") or []:
-        if isinstance(r, Mapping) and r.get("mid") and r.get("size_mm"):
-            out.append({"mid": str(r["mid"]), "size_mm": float(r["size_mm"]),
-                        **({"curve_mm": float(r["curve_mm"])} if r.get("curve_mm") else {})})
-    return out
-
-
-def keep_rows(rows: list[dict], owners: list[str], kept: list[Mapping] | None) -> int:
-    """VER-shmark2: each plan row (`owners[k]` its mid-face) set to the size the finished run built it at; how many were
-    set. Rows of mid-faces the finished run did not have stay as planned."""
-    by = {str(r.get("mid")): r for r in kept or () if isinstance(r, Mapping) and r.get("size_mm")}
-    n = 0
-    for k, r in enumerate(rows):
-        p = by.get(str(owners[k]))
-        if p is None:
-            continue
-        r["size_mm"] = float(p["size_mm"])
-        if p.get("curve_mm"):
-            r["curve_mm"] = float(p["curve_mm"])
-        else:
-            r.pop("curve_mm", None)
-        n += 1
-    return n
 
 
 # #
@@ -310,10 +197,10 @@ def size_at(mesh, centre_mm, radius_mm: float, C: np.ndarray | None = None) -> f
     if mesh is None or not mesh.n_elements:
         return None
     C = centres(mesh) if C is None else C
-    d = np.linalg.norm(C - np.asarray(centre_mm, dtype=float), axis=1)
-    ids = np.nonzero(d <= float(radius_mm))[0]
+    ids = _ball(mesh, C, centre_mm, float(radius_mm))
     if len(ids) < 3:
-        ids = np.argsort(d)[:3]
+        d = np.linalg.norm(C - np.asarray(centre_mm, dtype=float), axis=1)
+        ids = np.argsort(d)[:3].tolist()
     return _edge_mean(mesh.xyz, _conn(mesh), ids)
 
 
@@ -341,10 +228,17 @@ def holes(mesh) -> list[dict]:
 
 
 def hole_at(mesh, centre_mm, radius_mm: float) -> dict | None:
-    """The hole whose rim comes within the mark's radius of its centre (the nearest), or None."""
+    """The hole whose rim comes within the mark's radius of its centre (the nearest), on the sheet the mark is on; or None."""
     c = np.asarray(centre_mm, dtype=float)
     best = None
+    own: set[int] | None = None
     for h in holes(mesh):
+        if own is None:
+            conn = _conn(mesh)
+            C = centres(mesh)
+            own = {v for e in SPLIT.linked(conn, range(len(conn)), int(np.argmin(np.linalg.norm(C - c, axis=1)))) for v in conn[e]}
+        if h["nodes"][0] not in own:
+            continue
         d = float(np.min(np.linalg.norm(mesh.xyz[h["nodes"]] - c, axis=1)))
         if d <= float(radius_mm) and (best is None or d < best[0]):
             best = (d, h)
@@ -423,13 +317,50 @@ def _grading(mesh, ids: Iterable[int]) -> float:
     return worst
 
 
-def _ball(C: np.ndarray, centre, r: float) -> list[int]:
-    return [int(e) for e in np.nonzero(np.linalg.norm(C - np.asarray(centre, dtype=float), axis=1) <= r)[0]]
+def _ball(mesh, C: np.ndarray, centre, r: float) -> list[int]:
+    """The elements within `r` of a place that hang together with the one nearest it: a wall that stands close to the one marked,
+    and another part beside it, are no part of the place."""
+    d = np.linalg.norm(C - np.asarray(centre, dtype=float), axis=1)
+    near = np.nonzero(d <= r)[0]
+    return SPLIT.linked(_conn(mesh), near.tolist(), int(np.argmin(d))) if len(near) else []
 
 
-def _badness(mesh, ids) -> float:
-    """The mean shape badness of the elements: each element's worst corner angle off square (quad) or off 60 (triangle),
-    in degrees."""
+def _under(mesh, C: np.ndarray, m: Mapping) -> tuple[set[str], dict | None, list[int]]:
+    """What picked faces are on a sheet that knows them by no name, from the triangles of their surface (`on_tris`, mm): (the
+    sheet's own faces that lie under them, None, []); else they are walls that stand on its lines, the rim or a joint of two
+    faces: (nothing, the hole they are the wall of, the elements along them)."""
+    from scipy.spatial import cKDTree
+
+    from meshpipeline.engines.shell_mesh import _normal
+    from meshpipeline.engines.shell_places import tri_dist
+    tris = np.asarray(m["on_tris"], dtype=float).reshape(-1, 3, 3)
+    _d, at = cKDTree(C).query(tris.mean(axis=1))
+    conn = _conn(mesh)
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    big = np.linalg.norm(n, axis=1)
+    N = np.asarray([_normal(mesh.xyz, np.asarray(conn[int(e)])) for e in at])
+    flat = np.abs(np.einsum("ij,ij->i", N, n)) > 0.5 * big
+    if 2.0 * float(big[flat].sum()) >= float(big.sum()):
+        hit, times = np.unique([mesh.mid[int(e)] for e in at[flat]], return_counts=True)
+        return set(hit[times >= FACE_SHARE * times.max()].tolist()), None, []
+    faces: dict[tuple[int, int], list[str]] = {}
+    for e, c in enumerate(conn):
+        for a, b in zip(c, [*c[1:], c[0]], strict=True):
+            faces.setdefault((a, b) if a < b else (b, a), []).append(mesh.mid[e])
+    lines = [k for k, fs in faces.items() if len(fs) == 1 or len(set(fs)) > 1]
+    nodes = np.unique(np.asarray(lines, np.int64).reshape(-1, 2))
+    if not len(nodes):
+        return set(), None, []
+    long = float(np.median([np.linalg.norm(mesh.xyz[a] - mesh.xyz[b]) for a, b in lines]))
+    on = set(nodes[tri_dist(mesh.xyz[nodes], tris) <= ON_WALL * long].tolist())
+    hole = next((h for h in holes(mesh) if on >= set(h["nodes"])), None)
+    along = {k for k in lines if k[0] in on and k[1] in on}
+    return set(), hole, [] if hole is not None else [e for e, c in enumerate(conn) if any(
+        ((a, b) if a < b else (b, a)) in along for a, b in zip(c, [*c[1:], c[0]], strict=True))]
+
+
+def _off_ideal(mesh, ids) -> list[float]:
+    """Each element's worst corner angle off its ideal (90 in a quad, 60 in a triangle), in degrees."""
     conn = _conn(mesh)
     X = mesh.xyz
     out = []
@@ -443,24 +374,131 @@ def _badness(mesh, ids) -> float:
             cosv = float(u @ v / max(np.linalg.norm(u) * np.linalg.norm(v), 1e-300))
             worst = max(worst, abs(math.degrees(math.acos(max(-1.0, min(1.0, cosv)))) - ideal))
         out.append(worst)
-    return float(np.mean(out)) if out else 0.0
+    return out
+
+
+def shape_there(before, after, place: Iterable[int]) -> dict[str, list]:
+    """What a change made of the shapes at a place (`place`: its elements in the mesh before), [before, after], read on the two
+    meshes: the worst corner angle off its ideal and the mean of the elements' worst (degrees, to the digit they are told
+    with; an element that stayed counts on both sides), the triangles and irregular points, and the elements past the
+    solver's limits."""
+    from meshpipeline.engines.gmsh import shell_region_tools as RT
+    new, gone = RT.changed_elements(before, after)
+    stayed = _off_ideal(before, sorted({int(e) for e in place} - set(gone)))
+    sides = [[*stayed, *_off_ideal(before, gone)], [*stayed, *_off_ideal(after, new)]]
+    return {"worst_deg": [round(max(v, default=0.0), 1) for v in sides], "mean_deg": [round(float(np.mean(v or [0.0])), 1) for v in sides],
+            "flaws": [RT._flaws_of(before, gone), RT._flaws_of(after, new)],
+            "past": [RT._limits(before)["past"], RT._limits(after)["past"]]}
+
+
+def shape_better(s: Mapping[str, list]) -> bool:
+    """Whether the shapes at a place are better by what is told of them (shape_there): fewer triangles and irregular points,
+    or, with as many, fewer elements past the limits, then a smaller worst angle, then a smaller mean."""
+    was, now = ([s[k][n] for k in ("flaws", "past", "worst_deg", "mean_deg")] for n in (0, 1))
+    return now < was
+
+
+#: what a corner angle is told against
+IDEAL = "degrees off the ideal (90 in a quad, 60 in a triangle)"
+
+
+def shape_words(s: Mapping[str, list]) -> str:
+    """The shapes at a changed place in words, every figure before and after."""
+    (w0, w1), (m0, m1), (f0, f1), (p0, p1) = s["worst_deg"], s["mean_deg"], s["flaws"], s["past"]
+    said = f"worst corner angle there {w0:.1f} -> {w1:.1f} {IDEAL}, {m0:.1f} -> {m1:.1f} on average"
+    if f0 != f1:
+        said = f"triangles and points without four elements round them there {f0} -> {f1}; {said}"
+    return said + (f"; elements past the solver's limits {p0} -> {p1}" if p0 != p1 else "")
+
+
+def _ways(mesh, ids: Iterable[int]) -> dict | None:
+    """The two sizes of these elements where one number is not true of them (engines/cell_ways.of); else None."""
+    from meshpipeline.engines import cell_ways as CW
+    ids = np.asarray(sorted({int(e) for e in ids}), np.int64)
+    n = len(mesh.quads)
+    quads, trias = np.asarray(mesh.quads, np.int64).reshape(-1, 4), np.asarray(mesh.trias, np.int64).reshape(-1, 3)
+    return CW.of(np.asarray(mesh.xyz, float), quads[ids[ids < n]], trias[ids[ids >= n] - n]) if len(ids) else None
+
+
+def _two_there(mesh, ids: Iterable[int]) -> str:
+    """These two sizes in words, with the rows counted; "" where one number says it."""
+    from meshpipeline.engines import cell_ways as CW
+    got = _ways(mesh, ids)
+    return "; ".join(w for w in (CW.words(got), CW.rows_said(got)) if w) if got else ""
+
+
+def _made(before, after, place: Iterable[int], new_ids: Sequence[int]) -> list[int]:
+    """The new elements that stand where `place` stood: those nearest one of its own, not the rows round them that lead to the kept
+    mesh's size."""
+    from scipy.spatial import cKDTree
+    place, new = {int(e) for e in place}, list(new_ids)
+    was = cKDTree(centres(before)).query(centres(after)[new])[1].tolist() if new else []
+    return [e for e, old in zip(new, was, strict=True) if old in place] or new
 
 
 def _apply(mesh, cad, name: str, args: dict, limit_s: float = 240.0):
-    """One mark tool, bounded in time (the AI loop's own guard); the ToolResult, never raises."""
+    """One mark tool, bounded in time; the ToolResult, never raises."""
     from meshpipeline.engines.gmsh import shell_region_tools as RT
     try:
-        from meshpipeline.engines.shell_ai_loop import guarded_apply
-
-        class _TB:
-            apply = staticmethod(RT.apply_tool)
-
-        got = guarded_apply(_TB, mesh, cad, name, args, limit_s)
+        got = RT.apply_bounded(mesh, cad, name, args, limit_s)
     except Exception as exc:  # noqa: BLE001 - a tool that fails leaves the mesh as it was
         return RT.ToolResult(False, mesh, note=f"the step stopped ({type(exc).__name__})")
-    if not isinstance(got, RT.ToolResult):
+    if got is None:
         return RT.ToolResult(False, mesh, note="the step took too long and was stopped")
     return got
+
+
+def _held(C: np.ndarray, box: Sequence[float]) -> np.ndarray:
+    """Which of these points lie in a box (its two corners, mm)."""
+    return ((C >= np.asarray(box[:3], float)) & (C <= np.asarray(box[3:], float))).all(axis=1)
+
+
+def _in_box(mesh, C: np.ndarray, box: Sequence[float], centre, r_mark: float) -> list[int]:
+    """The elements that stand in a box, where the box is not about one hole whose rim is all in it (its rings are laid anew then); []
+    where none does. The ball round a box over a long bend holds the holes beside it: 1.5 mm asked for the bend was given to a
+    hole's 1 mm ring 20 mm away, and the bend stood as it was (22 Dec)."""
+    hole = hole_at(mesh, centre, r_mark)
+    if hole is not None and _held(np.asarray(mesh.xyz, float)[list(hole["nodes"])], box).all():
+        return []
+    return np.flatnonzero(_held(C, box)).tolist()
+
+
+def _there(before, after, place: Iterable[int], new_ids: Sequence[int], measured: float | None, box: Sequence[float] | None,
+           asked: float | None = None) -> dict:
+    """The size a place had and has now, as it is told: a box's from every element that stands in it. With a size `asked`: whether that
+    stands there now (`as_asked`, SIZE_BAND) and how far off it is (`off`, 0 at it), both sizes where the elements have two."""
+    from meshpipeline.engines import cell_ways as CW
+    place = [int(e) for e in place]
+    now = np.flatnonzero(_held(centres(after), box)).tolist() if box else []
+    now = now or _made(before, after, place, new_ids)
+    mean = _edge_mean(after.xyz, _conn(after), now)
+    out = {"there_mm": [measured, mean], "there_two": [_two_there(before, place), _two_there(after, now)]}
+    if not asked or not mean:
+        return out
+    two = _ways(after, now)
+
+    def is_met(v: float) -> bool:
+        return SIZE_BAND[0] * asked <= v <= SIZE_BAND[1] * asked
+    return {**out, "as_asked": CW.met(two, asked, is_met) if two else is_met(mean),
+            "off": max(abs(math.log(v / asked)) for v in (CW.held(two) if two else [mean]))}
+
+
+def _rim_there(mesh, hole: Mapping, base: float, asked: float | None) -> dict:
+    """The same of a hole's edge: the size along it."""
+    now = _rim_mm(mesh, hole)
+    return {"there_mm": [base, now], **({"as_asked": SIZE_BAND[0] * asked <= now <= SIZE_BAND[1] * asked, "off": abs(math.log(now / asked))}
+                                        if asked and now else {})}
+
+
+def _nearer(mesh, cad, got: tuple[Any, dict], h: float, src: str, measured: float | None, **at) -> tuple[Any, dict]:
+    """The way that made the size asked at a place, by what each measures there: the elements laid anew (`got`), or, where that size does
+    not stand there, the old ones cut where they stand; the nearer of the two where neither has it. With fixed neighbours Gmsh laid
+    5.09 mm for 2.5 mm asked on one processor and nothing usable on another, and the first was told as done (22 Dec)."""
+    if got[1].get("as_asked") is not False or not measured or h >= float(measured):
+        return got
+    cut = _cut_there(mesh, cad, {k: v for k, v in got[1].items() if k in ("kind", "ordinal", "where", "measured_mm", "size_mm", "asked_mm", "source")}
+                     | {"ok": False}, h, src, measured, "the elements laid anew there did not have the size asked", **at)
+    return cut if cut[1].get("ok") and cut[1].get("off", math.inf) < got[1]["off"] else got
 
 
 def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tuple[Any, dict]:
@@ -474,18 +512,33 @@ def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tu
     r_mark = float(m.get("radius_m") or 0.0) * 1000.0
     info: dict = {"ok": False, "kind": kind, "ordinal": m.get("ordinal")}
     region: list[int] = []
+    along: list[int] = []
+    wall_of = None
+    triangles = not len(mesh.quads)                     # (a sheet of triangles)
     if m.get("picked") and mids:
         # a face part: the elements of the mid-faces the picked CAD faces lie on
         want = {str(f) for f in m.get("faces") or ()}
         on = {mid for mid, fs in mids.items() if want & set(fs)}
-        region = [e for e, mid in enumerate(mesh.mid) if mid in on]
-        info["where"] = "face"
+        if not on and m.get("on_tris"):
+            # (faces the sheet knows by no name, a surface file's or a mix's: what of the sheet lies under them)
+            on, wall_of, along = _under(mesh, C, m)
+        region = along or [e for e, mid in enumerate(mesh.mid) if mid in on]
+        info["where"] = "edge" if along else "face"
+        if wall_of is not None:
+            centre = np.asarray(wall_of["centre"], dtype=float)
         if region and centre is None:
             centre = C[region].mean(axis=0)
     if centre is None:
         info["note"] = "the mark has no place on the mesh"
         return mesh, info
-    here = size_at(mesh, centre, max(r_mark, 1e-6), C)
+    box = m.get("box_mm") if not region and kind != "quality" and not m.get("places") else None
+    if box:
+        region = _in_box(mesh, C, box, centre, r_mark)
+        box = box if region else None
+        if box:
+            info["where"] = "box"
+    at_hole = float(wall_of["across_mm"]) / 2.0 if wall_of is not None else 0.0
+    here = _edge_mean(mesh.xyz, _conn(mesh), region) if region else size_at(mesh, centre, max(r_mark, at_hole, 1e-6), C)
     if not region:
         r_spot = max(r_mark, SPOT_ELEMENTS * (here or 0.0) / 2.0)
         info["where"] = "spot"
@@ -495,13 +548,29 @@ def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tu
     # about that hole - snapped to it from further out
     wall = bool(mids) and any(str(f) not in {x for fs in (mids or {}).values() for x in fs} for f in m.get("faces") or ())
     snap = max(r_mark, 0.5 * (here or 0.0)) * (3.0 if wall else 1.0)
-    hole = hole_at(mesh, centre, snap) if not region else None
+    hole = wall_of or (hole_at(mesh, centre, snap) if not region else None)
     measured = here
+    if kind == "script":
+        around = [(np.asarray(p["center_m"], dtype=float) * 1000.0, float(p.get("radius_m") or 0.0) * 1000.0, p.get("box_mm"))
+                  for p in m.get("places") or [m] if p.get("center_m")]
+        area = region or sorted({e for at, r, box in around for e in (box and _in_box(mesh, C, box, at, r))
+                                 or _ball(mesh, C, at, max(r, 0.5 * float(size_at(mesh, at, 1e-6, C) or 0.0)))})
+        if not area:
+            info["note"] = "no element of the sheet lies at that place"
+            return mesh, info
+        got = _apply(mesh, cad, "script", {"area": area, "code": ask.get("code"), "cores": int(m.get("cores") or 1)}, 0)
+        if not got.ok:
+            info["note"] = got.note
+            return mesh, info
+        new_ids, gone = RT.changed_elements(mesh, got.mesh)
+        info.update(ok=True, region=gone, note=got.note, laid=got.facts["laid"], made=[len(gone), len(new_ids)],
+                    there_mm=[_edge_mean(mesh.xyz, _conn(mesh), gone) if gone else None,
+                              _edge_mean(got.mesh.xyz, _conn(got.mesh), new_ids) if new_ids else None],
+                    there_two=[_two_there(mesh, gone), _two_there(got.mesh, new_ids)])
+        return got.mesh, info
     if kind == "quality":
-        reg = region or _ball(C, centre, r_spot + 1.5 * (here or 0.0))
+        reg = region or _ball(mesh, C, centre, max(r_spot, at_hole) + 1.5 * (here or 0.0))
         reg_r = RT.grow(mesh, RT.region_from_elements(reg), 1).elements
-        before = _badness(mesh, reg_r)
-        lb = RT._limits(mesh)["past"]
         got, how = _quality_steps(mesh, cad, reg_r, centre, hole)
         if got is None:
             # (nothing laid there had fewer triangles and knots: the mesh kept as it was there and said - meshing the
@@ -509,12 +578,12 @@ def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tu
             ids = sorted(reg_r)
             n_tri = sum(1 for e in ids if e >= len(mesh.quads))
             n_knot = max(0, RT._flaws_of(mesh, ids) - n_tri)
-            info.update(ok=True, how="kept", unchanged=True, region=[], badness=[round(before, 2), round(before, 2)],
-                        note=quality_kept_words(n_tri, n_knot, hole is not None))
+            worst = max(_off_ideal(mesh, ids), default=0.0)
+            info.update(ok=True, how="kept", unchanged=True, region=[],
+                        note=triangles_kept_words(worst) if triangles else quality_kept_words(n_tri, n_knot, hole is not None, worst))
             return mesh, info
-        new_ids, gone = RT.changed_elements(mesh, got.mesh)
-        info.update(ok=True, how=how, region=gone, badness=[round(before, 2), round(_badness(got.mesh, new_ids), 2)],
-                    past=[lb, RT._limits(got.mesh)["past"]], size_mm=measured, measured_mm=measured, note=got.note,
+        _new, gone = RT.changed_elements(mesh, got.mesh)
+        info.update(ok=True, how=how, region=gone, shape=shape_there(mesh, got.mesh, reg_r), size_mm=measured, measured_mm=measured, note=got.note,
                     laid=got.facts.get("laid") or ("rows" if how in QUALITY_ROWS else "free"))
         return got.mesh, info
     if hole is not None:
@@ -526,24 +595,41 @@ def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tu
             return mesh, info
         # (the washer laid again at the size asked: one concentric ring by default, then graded into the panel)
         rings = int(ask.get("rings") or WASHER_RINGS)
+        rim = set(hole["nodes"])
+        round_it = [e for e, c in enumerate(_conn(mesh)) if rim & set(c)]
+        if triangles and h < base:
+            return _cut_there(mesh, cad, info, h, src, base, "", area=round_it, hole=hole)
         got = _apply(mesh, cad, "hole_size", {"hole": [int(hole["nodes"][0])], "size_mm": h, "rings": rings,
                                               "count_slack": 0.1 if src == "typed" else SHARE_SLACK})
+        why = got.note
         if got.ok:
             new_ids, gone = RT.changed_elements(mesh, got.mesh)
+            why = worse_why(mesh, gone, got.mesh, new_ids, got.facts.get("laid", "free"))
+        if got.ok and not why:
             info.update(ok=True, size_mm=round(h, 4), source=src, region=gone, note=got.note, rings=rings,
-                        laid=got.facts.get("laid", "free"), rim=[int(hole["count"]), None],
+                        **_rim_there(got.mesh, hole, base, h if src == "typed" else None), laid=got.facts.get("laid", "free"), rim=[int(hole["count"]), None],
                         grading=round(_grading(got.mesh, new_ids), 3))
             return got.mesh, info
-        info["note"] = got.note
-        return mesh, info
+        # (no rings fit there: the elements round the hole cut in place)
+        return _cut_there(mesh, cad, info, h, src, base, why, area=round_it, hole=hole)
     h, src = resolve(ask, measured)
     if h is None:
         info["note"] = "no size could be read for the mark"
         return mesh, info
     info.update(measured_mm=round(float(measured or 0.0), 4), size_mm=round(h, 4), asked_mm=round(h, 4), source=src)
+    asked = h if src == "typed" else None
+    if along or (triangles and measured and h < float(measured)):
+        # (along the sheet's own edge the edge is what is asked about, and a refill keeps it; triangles cut in four stay
+        #  as good as they were)
+        return _cut_there(mesh, cad, info, h, src, measured, "the edge itself cannot be laid coarser in place"
+                          if along and measured and h >= float(measured) else "",
+                          centre=None if region else centre, reach=r_mark, area=region)
     last = ""
-    best = None
-    core = region or _ball(C, centre, r_spot)
+    best, tried = None, list[int]()
+    core = region or _ball(mesh, C, centre, r_spot)
+    # (a place filled without rows never takes in most of the part, unless the place asked does: then no further than this)
+    half = max(r_spot, float(np.sort(np.linalg.norm(C - centre, axis=1))[len(C) // 2]))
+    most = math.inf
     widen = 1.0
     reach = r_spot + 2.0 * float(here or h)
     for _ in range(3):
@@ -553,18 +639,20 @@ def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tu
             # (the spot's ball, and room round it for the size to change at most GROWTH a row out to the kept mesh:
             # the room set from the kept mesh's own spacing where the area ends)
             for _k in range(5):
-                reg = _ball(C, centre, reach)
+                reach = min(reach, most)
+                reg = _ball(mesh, C, centre, reach)
                 loops = RT._region_boundary(mesh, reg) if reg else []
                 outer = next((lp for lp in loops if lp.outer), None)
                 edge = RT._loop_spacing(mesh.xyz, list(outer.nodes)) if outer is not None else float(here or h)
                 # (VER-shmark5: room for a band of rows growing at most GROWTH a row, the spot laid as a grid)
                 need = widen * (max(r_spot, RT.grid_core(h, measured) * h) + sum(RT._band_widths(h, edge, GROWTH))
                                 + edge)
-                if reach >= need:
+                if reach >= min(need, most):
                     break
                 reach = need
-        if not reg:
+        if not reg or (last and reg == tried):
             break
+        tried = reg
         got = _apply(mesh, cad, "remesh_sized", {"region": reg, "size_mm": h, "growth": GROWTH,
                                                  "centre_mm": [float(x) for x in centre], "core_mm": r_spot or None})
         if not got.ok:
@@ -581,6 +669,9 @@ def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tu
         new_ids, gone = RT.changed_elements(mesh, got.mesh)
         g = _grading(got.mesh, new_ids)
         laid = got.facts.get("laid", "free")
+        if laid == "free" and not region and 2 * len(gone) > mesh.n_elements and most > half:
+            most, reach, last = half, half, "the change would take in most of the part"
+            continue
         worse = worse_why(mesh, gone, got.mesh, new_ids, laid)
         if worse:
             # (more triangles or knots than stood there, or skewed rows: the area one row wider and tried again; the
@@ -600,29 +691,73 @@ def _one_mark(mesh, cad, m: Mapping, mids: Mapping[str, list[str]] | None) -> tu
             continue
         if info.get("curve_held"):
             got.note += "; the size kept as coarse as the curve there allows (coarser would stand off the surface)"
-        info.update(ok=True, region=gone, note=got.note, grading=round(g, 3), core=len(core), laid=laid)
-        return got.mesh, info
+        info.update(ok=True, region=gone, note=got.note, grading=round(g, 3), core=len(core), laid=laid,
+                    **_there(mesh, got.mesh, core, new_ids, measured, box, asked))
+        return _nearer(mesh, cad, (got.mesh, info), h, src, measured, centre=centre, reach=r_mark, area=region, box=box)
     if best is not None and best[0] <= STEP_SOFT:
         # (no room to grade it gentler: the gentlest kept, its step at the edge said)
         g, got, gone = best
         info.update(ok=True, region=gone, grading=round(g, 3), core=len(core), laid=got.facts.get("laid", "free"),
-                    note=got.note + f"; the size changes by up to {g:.2f} a row where it meets the kept mesh")
-        return got.mesh, info
-    info["note"] = last or "the area round the mark could not be redone"
-    return mesh, info
+                    note=got.note + f"; the size changes by up to {g:.2f} a row where it meets the kept mesh",
+                    **_there(mesh, got.mesh, core, RT.changed_elements(mesh, got.mesh)[0], measured, box, asked))
+        return _nearer(mesh, cad, (got.mesh, info), h, src, measured, centre=centre, reach=r_mark, area=region, box=box)
+    return _cut_there(mesh, cad, info, h, src, measured, last or "the area round the mark could not be redone", centre=centre,
+                      reach=r_mark, area=region, box=box)
 
 
-def quality_kept_words(n_tri: int, n_knot: int, at_hole: bool) -> str:
+def _rim_mm(mesh, hole: Mapping) -> float | None:
+    """The spacing along a hole's edge on the mesh as it is now."""
+    now = min(holes(mesh), key=lambda h: float(np.linalg.norm(h["centre"] - hole["centre"])), default=None)
+    return float(now["spacing_mm"]) if now is not None and float(np.linalg.norm(now["centre"] - hole["centre"])) \
+        < 0.5 * float(hole["across_mm"]) else None
+
+
+def _cut_there(mesh, cad, info: dict, h: float, src: str, measured: float | None, why: str, *, centre=None, reach: float = 0.0,
+               area: Iterable[int] = (), hole: Mapping | None = None, box: Sequence[float] | None = None) -> tuple[Any, dict]:
+    """A finer size where no clean rows can be laid: the elements that stand there cut in place, one row round them fitted in
+    quads (gmsh/shell_split) - or the mesh as it was, with both reasons."""
+    from meshpipeline.engines.gmsh import shell_region_tools as RT
+    info["note"] = why
+    if not measured or h >= float(measured):
+        return mesh, info
+    area = sorted(int(e) for e in area)
+    got = _apply(mesh, cad, "split_in_place", {"centre_mm": None if area or centre is None else [float(x) for x in centre],
+                                               "core_mm": float(reach), "area": area, "ratio": float(measured) / h})
+    if not got.ok:
+        info["note"] = f"{why}{'; and ' if why else ''}cut where they stand, {got.note}"
+        return mesh, info
+    new_ids, gone = RT.changed_elements(mesh, got.mesh)
+    C = centres(mesh)
+    if worse := worse_why(mesh, gone, got.mesh, new_ids, got.facts["laid"]):
+        info["note"] = f"{why}{'; and ' if why else ''}cut where they stand, {worse}"
+        return mesh, info
+    info.update(ok=True, size_mm=round(h, 4), source=src, region=gone, note=got.note, laid=got.facts["laid"],
+                **(_rim_there(got.mesh, hole, float(measured), h if src == "typed" else None) if hole is not None else
+                   _there(mesh, got.mesh, area or _ball(mesh, C, centre, max(reach, float(measured) / 2.0)), new_ids, measured, box,
+                          float(info.get("asked_mm") or h) if src == "typed" else None)),
+                cut_by=got.facts["by"], instead_of=why, grading=round(_grading(got.mesh, new_ids), 3))
+    return got.mesh, info
+
+
+#: "better quality here" on a sheet of triangles that changed nothing
+def triangles_kept_words(worst: float) -> str:
+    """The same of a sheet of triangles, whose shapes evening out made no better (`worst`: the worst corner angle there)."""
+    return (f"Nothing was changed at the mark: the shapes there were as good already, evening out the triangles made them no better "
+            f"(worst corner angle {worst:.1f} {IDEAL}). A finer size there or a wider marked area is what could change it")
+
+
+def quality_kept_words(n_tri: int, n_knot: int, at_hole: bool, worst: float) -> str:
     """VER-shmark6: what is said when "better quality here" changed nothing - that nothing changed, why, and what the
-    user can try."""
+    user can try. `worst`: the worst corner angle there, off its ideal."""
     had = []
     if n_tri:
         had.append(f"{n_tri} triangle{'s' if n_tri != 1 else ''}")
     if n_knot:
         had.append(f"{n_knot} point{'s' if n_knot != 1 else ''} where more or fewer than four elements meet")
     tried = "rows, " + ("rings round the hole, " if at_hole else "") + "and smoothing"
-    why = (f"none of the ways tried ({tried}) gave fewer than the {' and '.join(had)} there" if had else
-           "the elements there are already all four-sided and regular")
+    why = (f"none of the ways tried ({tried}) gave fewer than the {' and '.join(had)} there, or better angles than they have" if had else
+           "the shapes there were as good already, all four-sided and regular")
+    why += f" (worst corner angle {worst:.1f} {IDEAL})"
     # (a plain fact on the kept route: no ask to type - re-audit 8 fea D16)
     return (f"Nothing was changed at the mark: {why}. A finer size there or a wider marked area is what could change "
             "it")
@@ -641,12 +776,13 @@ def _quality_steps(mesh, cad, reg, centre, hole) -> tuple[Any, str]:
     ids = sorted(int(e) for e in reg)
     C = centres(mesh)
     seed = ids[int(np.argmin(np.linalg.norm(C[ids] - np.asarray(centre, dtype=float), axis=1)))]
-    fs = RT.four_sided_area(mesh, cad, pick=RT.region_from_elements(ids), seed_element=seed)
+    fs = RT.four_sided_area(mesh, cad, pick=RT.region_from_elements(ids), seed_element=seed) if len(mesh.quads) else ""
     if not isinstance(fs, str):
         steps.append(("rows", "remesh_rows", {"region": fs.region, "corners": list(fs.corners)}))
-    steps.append(("strip rows", "strip_rows", {"point_xyz": [float(x) for x in centre]}))
-    steps.append(("junction rows", "junction_rows", {"region": ids}))
-    if hole is not None:
+    if len(mesh.quads):                                 # (rows are quads: a sheet of triangles is evened out)
+        steps.append(("strip rows", "strip_rows", {"point_xyz": [float(x) for x in centre]}))
+        steps.append(("junction rows", "junction_rows", {"region": ids}))
+    if hole is not None and len(mesh.quads):
         steps.append(("hole zone", "set_hole_rings", {"hole": [int(hole["nodes"][0])], "rings": 2}))
     steps.append(("evened out", "smooth", {"region": ids, "iterations": 10}))
     for how, name, args in steps:
@@ -656,10 +792,12 @@ def _quality_steps(mesh, cad, reg, centre, hole) -> tuple[Any, str]:
         new_ids, gone = RT.changed_elements(mesh, got.mesh)
         if not new_ids:
             continue
+        was, now = (_edge_mean(q.xyz, _conn(q), i) or 0.0 for q, i in ((mesh, gone), (got.mesh, new_ids)))
+        if not was / STEP_MAX <= now <= was * STEP_MAX:
+            continue                                    # (better shapes are asked, not another size)
         if how == "evened out":
-            # (smoothing moves nodes only: kept when the shapes there come out better, no more past the limits)
-            if (RT._limits(got.mesh)["past"], _badness(got.mesh, new_ids)) < (RT._limits(mesh)["past"],
-                                                                               _badness(mesh, gone)):
+            # (smoothing moves nodes only: kept when the shapes there are better by what is told of them, no more past the limits)
+            if shape_better(shape_there(mesh, got.mesh, reg)):
                 return got, how
             continue
         if RT._flaws_of(got.mesh, new_ids) < RT._flaws_of(mesh, gone):
@@ -669,7 +807,7 @@ def _quality_steps(mesh, cad, reg, centre, hole) -> tuple[Any, str]:
 
 #: VER-shmark5: how a mark tool may have laid its area in rows (a hole zone, a grid with 2:1 rows, rows): its knots are
 #: the layout's own (corners, 2:1 cells), so only its triangles are held to what stood there
-LAID_IN_ROWS = ("zone", "rings", "grid", "rows")
+LAID_IN_ROWS = ("zone", "rings", "grid", "rows", "split")
 
 
 def flaws_rise(before, gone, after, new_ids, laid: str = "free") -> bool:
@@ -677,6 +815,8 @@ def flaws_rise(before, gone, after, new_ids, laid: str = "free") -> bool:
     them), in the area it changed than that area had. VER-shmark5: an area laid in rows (LAID_IN_ROWS) only may not
     leave more triangles."""
     from meshpipeline.engines.gmsh import shell_region_tools as RT
+    if not len(before.quads):
+        return False                                    # (a sheet of triangles: its shapes are what counts, held by the limits)
     if laid in LAID_IN_ROWS:
         q_a, q_b = len(after.quads), len(before.quads)
         return sum(1 for e in new_ids if e >= q_a) > sum(1 for e in gone if e >= q_b)
@@ -697,48 +837,49 @@ def worse_why(before, gone, after, new_ids, laid: str = "free") -> str:
 #: VER-shmark7: the rings of the washer a hole asked a new size is laid with, unless the user says (his picture: one)
 WASHER_RINGS = 1
 #: VER-shmark7: a mark the local change could not make without making the mesh worse there
-KEPT_WORDS = ("this could not be made there without making the elements worse, so the mesh there was kept exactly "
-              "as it was")
+KEPT_WORDS = "nothing was changed there: the mesh is as it was"
 
 
 def local(mesh, cad, change: Mapping, record: Mapping | None = None) -> tuple[Any, dict]:
-    """VER-shmark3: every mark of the change made on the finished mesh `mesh` (mm), its mid-surface `cad`. (the new mesh,
-    {"route": "local", "marks": [...], "region": the finished mesh's element ids redone}) when every mark was made;
-    (None, {"route": "rebuild", "why"}) when one could not be (the caller rebuilds). Never raises."""
-    try:
-        mids = {str(m.get("id")): [str(f) for f in m.get("faces") or ()] for m in (record or {}).get("mids") or []}
-        cur = mesh
-        done = []
-        region: set[int] = set()
-        base = mesh
-        for m in change.get("marks") or []:
+    """VER-shmark3: every mark of the change made on the finished mesh `mesh` (mm), its mid-surface `cad`: (the new mesh,
+    {"marks": [...], "region": the finished mesh's element ids redone}). A mark that cannot be made there leaves the mesh
+    as it was, with why."""
+    from meshpipeline.engines.gmsh import shell_region_tools as RT
+    from meshpipeline.engines.gmsh import shell_split as SS
+
+    mids = {str(m.get("id")): [str(f) for f in m.get("faces") or ()] for m in (record or {}).get("mids") or []}
+    cur = mesh
+    done = []
+    region: set[int] = set()
+    for m in change.get("marks") or []:
+        try:
             new, info = _one_mark(cur, cad, m, mids)
             if info.get("ok") and new is not cur:
-                from meshpipeline.engines.gmsh import shell_region_tools as RT
+                if not len(cur.quads):
+                    new = SS.in_triangles(new)          # (a sheet of triangles stays one)
                 new_ids, gone = RT.changed_elements(cur, new)
-                worse = worse_why(cur, gone, new, new_ids, str(info.get("laid") or "free"))
+                worse = "" if info.get("kind") == "script" and (new_ids or gone) else \
+                    worse_why(cur, gone, new, new_ids, str(info.get("laid") or "free")) if new_ids else \
+                    "no other elements came out there"
                 if worse:
                     info = {**info, "ok": False, "note": worse}
-            if not info.get("ok"):
-                # VER-shmark7: a mark that could not be made without making the mesh worse leaves the finished mesh
-                # there as it was, said - never the whole part meshed again (c05/c11: everything else moved)
-                logger.info("shell mark: mark %s kept as it was (%s)", m.get("ordinal"), str(info.get("note"))[:300])
-                done.append({**info, "ok": True, "kept": True, "unchanged": True, "region": [],
-                             "note": KEPT_WORDS})
-                continue
-            if cur is not base:
-                # (ids of a later mark are on the mesh after the earlier ones: told as elements of the finished mesh)
-                _n, gone0 = _gone_in(base, cur, new)
-                region |= set(gone0)
-            else:
-                region |= set(info.get("region") or [])
-            done.append(info)
-            cur = new
-        return cur, {"route": "local", "marks": done, "region": sorted(region)}
-    except Exception as exc:  # noqa: BLE001 - one bad spot never fails the run: the rebuild, said
-        logger.warning("shell mark: the local change did not run (%s: %s)", type(exc).__name__, str(exc)[:300])
-        return None, {"route": "rebuild", "why": "the change could not be made on the finished mesh, so the whole part "
-                                                 "was meshed again"}
+        except Exception as exc:  # noqa: BLE001 - that place stays as it was, with the tool's own words; the other marks go on
+            logger.warning("shell mark: mark %s was not made", m.get("ordinal"), exc_info=True)
+            new, info = cur, {"ordinal": m.get("ordinal"), "ok": False, "note": f"{type(exc).__name__}: {str(exc)[:300]}"}
+        if not info.get("ok"):
+            # VER-shmark7: the finished mesh stays there as it was, said - never the whole part meshed again
+            logger.info("shell mark: mark %s kept as it was (%s)", m.get("ordinal"), str(info.get("note"))[:300])
+            done.append({**info, "ok": True, "kept": True, "unchanged": True, "region": [],
+                         "note": KEPT_WORDS, "why": str(info.get("note") or "")})
+            continue
+        if cur is not mesh:
+            # (ids of a later mark are on the mesh after the earlier ones: told as elements of the finished mesh)
+            region |= set(_gone_in(mesh, cur, new)[1])
+        else:
+            region |= set(info.get("region") or [])
+        done.append(info)
+        cur = new
+    return cur, {"marks": done, "region": sorted(region)}
 
 
 def _gone_in(base, before, after) -> tuple[list[int], list[int]]:
@@ -755,14 +896,13 @@ def _gone_in(base, before, after) -> tuple[list[int], list[int]]:
 # VER-shmark4: the facts of a change, measured
 # #
 
-def facts(before, after, change: Mapping | None, *, route: str, region: Iterable[int] | None = None,
-          why: str = "", cad=None) -> dict:
+def facts(before, after, change: Mapping | None, *, region: Iterable[int] | None = None, cad=None) -> dict:
     """The measured facts of one change run: per mark the size there before -> after (and a hole's count round), the
     elements changed outside the marked areas, the element count before -> after, the size at three other features
     before -> after, the gap of the new elements to the mid-surface, the elements past Nastran's limits before -> after,
     whether "everything else stays as it was" holds, and the count of things asked."""
     from meshpipeline.engines.gmsh import shell_region_tools as RT
-    out: dict[str, Any] = {"rule": RULE_FACTS, "route": route, "why": why, "asked": asked_count(change),
+    out: dict[str, Any] = {"rule": RULE_FACTS, "asked": asked_count(change),
                            "elements": [int(before.n_elements), int(after.n_elements)]}
     Cb, Ca = centres(before), centres(after)
     new, gone = RT.changed_elements(before, after)
@@ -774,21 +914,24 @@ def facts(before, after, change: Mapping | None, *, route: str, region: Iterable
             continue
         c = np.asarray(m["center_m"], dtype=float) * 1000.0
         r = max(float(m.get("radius_m") or 0.0) * 1000.0, 1e-6)
-        row = {"ordinal": m.get("ordinal"), "kind": (_kinds(m) or [""])[0],
-               "size_mm": [size_at(before, c, r, Cb), size_at(after, c, r, Ca)]}
+        row = {"ordinal": m.get("ordinal"), "kind": (_kinds(m) or [""])[0]}
+        if m.get("box_mm") and (held := _in_box(before, Cb, m["box_mm"], c, r)):
+            # (what stands in the box, as it was changed: the ball round it holds what lies beside it)
+            now = np.flatnonzero(_held(Ca, m["box_mm"])).tolist()
+            rows.append({**row, "size_mm": [_edge_mean(before.xyz, _conn(before), held), _edge_mean(after.xyz, _conn(after), now)]})
+            continue
+        row["size_mm"] = [size_at(before, c, r, Cb), size_at(after, c, r, Ca)]
         hb, ha = hole_at(before, c, r), hole_at(after, c, r)
         if hb is not None:
             row["hole_round"] = [int(hb["count"]), int(ha["count"]) if ha else None]
             # (VER-shmark8: the spacing along the hole's edge before -> after, told with the size asked)
             row["hole_mm"] = [round(float(hb["spacing_mm"]), 4), round(float(ha["spacing_mm"]), 4) if ha else None]
-        if route != "local":
-            marked |= set(_ball(Cb, c, r))
         rows.append(row)
     out["marks"] = rows
     outside = [e for e in gone if e not in marked]
     out["changed_outside"] = len(outside)
     out["changed"] = [len(gone), len(new)]
-    out["rest_kept"] = bool(route == "local" and not outside)
+    out["rest_kept"] = not outside
     out["past"] = [RT._limits(before)["past"], RT._limits(after)["past"]]
     out["trias"] = [int(len(before.trias)), int(len(after.trias))]
     # three other features: the holes nearest the first mark that are not at a mark, their spacing before -> after
@@ -828,99 +971,41 @@ def facts(before, after, change: Mapping | None, *, route: str, region: Iterable
 # the shell route's two calls (engines/shell_run)
 # #
 
-def with_measured(requirements: dict | None, pmesh) -> dict | None:
-    """VER-shmark1: each spot of the places reading given the size measured there on the finished mesh (at_mark_mm), so
-    "finer" there is a share of what stood, never of a plan's size. The requirements as they are when nothing applies."""
-    places = (requirements or {}).get("places")
-    if pmesh is None or not isinstance(places, Mapping) or not places.get("entries"):
-        return requirements
-    C = centres(pmesh)
-    entries = []
-    for e in places["entries"]:
-        e = dict(e)
-        if e.get("spot_m") and not e.get("at_mark_mm"):
-            x, y, z, r = (float(v) for v in list(e["spot_m"])[:4])
-            got = size_at(pmesh, [x * 1000.0, y * 1000.0, z * 1000.0], max(r * 1000.0, 1e-6), C)
-            if got:
-                e["at_mark_mm"] = round(float(got), 4)
-        entries.append(e)
-    return {**dict(requirements or {}), "places": {**dict(places), "entries": entries}}
-
-
-def prepare(ws, out, record: Mapping | None, requirements: dict | None, target: dict | None) -> dict:
-    """VER-shmark1..3, before the shell is meshed: for a change asked by marks on a finished shell, the local route's
-    mesh when it is for this change and holds ({"mesh", "applied"}), else the requirements the rebuild meshes with (the
-    finished run's plan kept, each spot's measured size). Always {"requirements", "target", "change", "parent",
-    "local"}; a run that is no such change comes back as it was. Never raises."""
-    got: dict[str, Any] = {"requirements": requirements, "target": target, "change": None, "parent": None,
-                           "local": None}
-    try:
-        change = marks_in(ws)
-        if not change:
-            return got
-        got["change"] = change
-        pdir = parent_dir(ws, str(change.get("job") or ""))
-        pmesh = parent_mesh(pdir)
-        got["parent"] = pmesh
-        parts = len((record or {}).get("bodies") or []) or 1
-        why = local_reasons(change, parts=parts, parent=pmesh is not None)
-        if not why:
-            from meshpipeline.engines.gmsh import shell_region_tools as RT
-            brep = Path(out) / "midsurface.brep"
-            cad = RT.MidSurface(brep) if brep.exists() else None
-            new, info = local(pmesh, cad, change, record)
-            got["local"] = info
-            if new is not None:
-                got.update(mesh=new, applied={"quality": {}, "mark_local": {k: v for k, v in info.items()
-                                                                              if k != "region"}}, cad=cad)
-                return got
-            why = str(info.get("why") or "")
-        got["why"] = why
-        kept = plan_rows(_parent_applied(pdir))
-        req = dict(requirements or {})
-        if kept:
-            # VER-shmark2: the finished run's plan as built (its count already in it: not counted again)
-            req["parent_plan"] = kept
-            got["target"] = None if not target or target.get("unread") or target.get("source") == "ai" else target
-        got["requirements"] = with_measured(req, pmesh) if req else requirements
-    except Exception:  # noqa: BLE001 - the rebuild, as it always was
-        logger.warning("shell mark: the change was not prepared", exc_info=True)
-    return got
-
-
-def _parent_applied(pdir: Path | None) -> dict:
-    """The finished run's shell record as built (its plan rows), from its shell_run.json ("plan_rows") or shell_quality.
-    json ("faces"); {} when neither is there."""
-    rec = parent_record(pdir)
-    if rec.get("plan_rows"):
-        return {"faces": [{"mid": r.get("mid"), **r} for r in rec["plan_rows"]]}
-    try:
-        got = json.loads((Path(pdir) / "shell_quality.json").read_text()) if pdir else {}
-        return got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
-        return {}
+def prepare(ws, out, record: Mapping | None) -> dict | None:
+    """VER-shmark3, before the shell is meshed: a change asked by marks on a finished shell, made on that mesh ({"mesh",
+    "applied", "change", "parent", "local", "cad"}); None when the run is no such change. A change that cannot be made there
+    ends with the reason (ValueError): the finished mesh stands and nothing else is meshed."""
+    change = marks_in(ws)
+    if not change:
+        return None
+    pdir = parent_dir(ws, str(change.get("job") or ""))
+    pmesh = parent_mesh(pdir)
+    if why := not_there(change, parent=pmesh is not None):
+        raise ValueError(why)
+    from meshpipeline.engines.gmsh import shell_region_tools as RT
+    brep = Path(out) / "midsurface.brep"
+    cad = RT.MidSurface(brep) if brep.exists() else None
+    new, info = local(pmesh, cad, change, record)
+    if all(d.get("kept") for d in info["marks"]):
+        raise ValueError("; ".join(dict.fromkeys(str(d.get("why") or d.get("note")) for d in info["marks"])))
+    return {"mesh": new, "applied": {"quality": {}, "mark_local": {k: v for k, v in info.items() if k != "region"}},
+            "change": change, "parent": pmesh, "local": info, "cad": cad}
 
 
 def finish(rec: dict, mark: Mapping, mesh, applied: Mapping | None) -> None:
-    """VER-shmark2/4, after the shell is meshed: the plan as built kept in the run's record (a later change keeps it),
-    and for a change asked by marks the measured facts (rec["mark_change"]). Never raises."""
+    """VER-shmark4: the measured facts of a change made on the finished shell (rec["mark_change"]). Never raises."""
     try:
-        rows = plan_rows(applied)
-        if rows:
-            rec["plan_rows"] = rows
-        change, pmesh = mark.get("change"), mark.get("parent")
-        if not change or pmesh is None or mesh is None:
-            return
-        info = mark.get("local") or {}
-        local_used = mark.get("mesh") is not None
-        rec["mark_change"] = facts(pmesh, mesh, change, route="local" if local_used else "rebuild",
-                                   region=info.get("region") if local_used else None,
-                                   why="" if local_used else str(mark.get("why") or ""), cad=mark.get("cad"))
-        if local_used:
-            rec["mark_change"]["marks_done"] = [{k: v for k, v in m.items() if k != "region"}
-                                                for m in info.get("marks") or []]
-            # VER-shmark8: each mark's row of the asks says what the local route made there, measured
-            local_rows(applied, rec["mark_change"])
+        rows = (mark.get("local") or {}).get("marks") or []
+        rec["mark_change"] = facts(mark["parent"], mesh, mark["change"], region=mark["local"].get("region"), cad=mark.get("cad"))
+        told = {r.get("ordinal"): r for r in rec["mark_change"].get("marks") or []}
+        rec["mark_change"]["marks_done"] = [
+            {**{k: v for k, v in m.items() if k != "region"},
+             # (a size judged as asked or not is told by the numbers it was judged by)
+             "there_mm": m["there_mm"] if "as_asked" in m else
+             (told.get(m.get("ordinal")) or {}).get("hole_mm" if m.get("where") == "hole" else "size_mm") or m.get("there_mm")}
+            for m in rows]
+        # VER-shmark8: each mark's row of the asks says what was made there, measured
+        local_rows(applied, rec["mark_change"])
     except Exception:  # noqa: BLE001 - the facts are lost, never the mesh
         logger.warning("shell mark: the change's facts were not measured", exc_info=True)
 
@@ -982,7 +1067,7 @@ def local_rows(applied: Mapping | None, fx: Mapping | None) -> int:
     there; the met / missed counts follow. How many rows were set. Never raises."""
     try:
         rep = (applied or {}).get("requirements") if isinstance(applied, Mapping) else None
-        if not isinstance(rep, dict) or not fx or fx.get("route") != "local":
+        if not isinstance(rep, dict) or not fx:
             return 0
         by_mark = {m.get("ordinal"): m for m in fx.get("marks") or [] if isinstance(m, Mapping)}
         done_by = {d.get("ordinal"): d for d in fx.get("marks_done") or [] if isinstance(d, Mapping)}
@@ -1009,86 +1094,12 @@ def local_rows(applied: Mapping | None, fx: Mapping | None) -> int:
         return 0
 
 
-def rows_with_facts(rows: list[dict], fx: Mapping | None) -> list[dict]:
-    """The marks' result rows (one per mark: duplicates of a mark merged) with the measured size there before and after
-    from the facts (VER-shmark4), and the status the two numbers give."""
-    from meshpipeline.engines.mark_measure import judge
-    by = {}
-    for r in rows or []:
-        k = (r.get("ordinal"), r.get("kind"))
-        if k not in by:
-            by[k] = dict(r)
-    out = list(by.values())
-    if not fx:
-        return out
-    seen = {r.get("ordinal") for r in out}
-    done_by = {d.get("ordinal"): d for d in fx.get("marks_done") or [] if isinstance(d, Mapping)}
-    for m in fx.get("marks") or []:
-        before, after = (m.get("size_mm") or [None, None])[:2]
-        kind = m.get("kind")
-        mine = [r for r in out if r.get("ordinal") == m.get("ordinal")]
-        if not mine and m.get("ordinal") not in seen:
-            mine = [{"ordinal": m.get("ordinal"), "kind": "coarser" if kind == "coarser" else
-                     ("quality" if kind == "quality" else "size"), "rule": RULE_FACTS}]
-            out.append(mine[0])
-        for r in mine:
-            r["measured"] = [{"what": "element size at the mark", "before": before, "after": after, "unit": "mm"}]
-            r["facts"] = {"route": fx.get("route"), "changed_outside": fx.get("changed_outside"),
-                          "elements": fx.get("elements"), "rest_kept": fx.get("rest_kept"),
-                          **({"hole_round": m["hole_round"]} if m.get("hole_round") else {})}
-            if kind in ("finer", "coarser", "size") and before and after:
-                v = judge(before, after, "coarser" if kind == "coarser" else "finer")
-                if kind == "size":
-                    # (a typed size measured off it stays partly: VER-shmark8 local_row)
-                    v = "short" if r.get("status") == "partly" else "changed"
-                r["status"] = "done" if v == "changed" else "not_done" if v == "other_way" else r.get("status", "partly")
-            done = done_by.get(m.get("ordinal")) or {}
-            if done.get("kept"):
-                # (VER-shmark7: not made, the mesh there as it was - said once, in plain words)
-                r.update(status="not_done", said=KEPT_WORDS, why=KEPT_WORDS)
-            elif kind == "quality" and done.get("unchanged"):
-                # (VER-shmark4: "better quality" that changed nothing is never told as done)
-                r.update(status="not_done", said=str(done.get("note") or ""), why=str(done.get("note") or ""))
-            elif kind == "quality" and done.get("how") == "evened out":
-                # (only nodes moved: hardly visible, said as it is)
-                b0, b1 = (list(done.get("badness") or []) + [None, None])[:2]
-                said = ("Only smoothed: the elements there were evened out"
-                        + (f" (corners {b0:.0f} -> {b1:.0f} degrees off square on average)" if b0 is not None
-                           and b1 is not None else "")
-                        + ", but no way tried gave fewer triangles there. A finer size there or a wider marked "
-                          "area is what could change more")
-                r.update(status="partly", said=said)
-            elif kind in ("finer", "coarser") and r.get("status") in ("done", "partly"):
-                short = short_words(kind, before, after, done.get("asked_mm") or done.get("size_mm"),
-                                    bool(done.get("curve_held")), done.get("measured_mm"))
-                if short:
-                    r.update(status="partly", said=short)
-    return out
-
-
 #: VER-shmark4: a size change that reaches less than this share of the way asked (in ratio, log scale) is told as
 #: partly done, with how far it got
 SHORT_SHARE = 0.75
 
 
-def short_words(kind: str, before: float | None, after: float | None, asked: float | None, curve: bool = False,
-                base: float | None = None) -> str:
-    """VER-shmark4: when a "finer" / "coarser" mark got clearly less far than asked, the plain words of how far it got
-    and why ("made about 1.5 times coarser (2 asked); the area is too small for more"); "" when it got there. base: the
-    size the ask was read from (a hole's spacing round its rim), else `before`."""
-    if not before or not after or not asked or before <= 0 or after <= 0 or asked <= 0:
-        return ""
-    base = float(base) if base and float(base) > 0 else float(before)
-    want, got = math.log(float(asked) / base), math.log(float(after) / float(before))
-    if abs(want) < 1e-9 or got / want >= SHORT_SHARE:
-        return ""
-    times = math.exp(abs(got))
-    why = ("the surface curves there, and coarser elements would stand off it" if curve and kind == "coarser" else
-           "the area is too small for more")
-    return (f"made about {times:.1f} times {kind} ({math.exp(abs(want)):.1f} times asked); {why}")
-
-
 __all__ = ["BIT_FINER", "COARSER", "FINER", "GROWTH", "MARKS_FILE", "RULE_FACTS",
-           "asked_count", "facts", "fetch_parent", "finish", "hole_at", "holes", "keep_rows", "local",
-           "local_reasons", "local_row", "local_rows", "marks_in", "parent_dir", "parent_mesh", "parent_record", "plan_rows",
-           "prepare", "resolve", "rows_with_facts", "size_at", "with_measured", "write_marks"]
+           "asked_count", "facts", "finish", "hole_at", "holes", "local",
+           "not_there", "local_row", "local_rows", "marks_in", "parent_dir", "parent_mesh", "parent_record",
+           "prepare", "resolve", "size_at"]

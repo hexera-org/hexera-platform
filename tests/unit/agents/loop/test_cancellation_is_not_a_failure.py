@@ -383,7 +383,7 @@ async def test_tool_cleanup_runs_on_cancellation_and_cancellation_still_wins(pro
     assert probe.cleanups == ["tool"], "teardown did not run"
 
 
-async def test_a_failing_cleanup_never_replaces_the_cancellation(probe):
+async def test_a_failing_cleanup_never_replaces_the_cancellation(probe, caplog):
     started = asyncio.Event()
 
     async def _broken_cleanup(inv):
@@ -403,6 +403,7 @@ async def test_a_failing_cleanup_never_replaces_the_cancellation(probe):
         "the loop would then record it as an executor failure")
     assert probe.cleanups == ["attempted"], "cleanup did not run"
     assert probe.records == [], "a broken cleanup produced an authoritative record"
+    assert "failed while it cleaned up (RuntimeError: cleanup itself failed)" in caplog.text
     assert probe.tasks_after == 0
 
 

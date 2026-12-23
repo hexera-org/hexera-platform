@@ -6,18 +6,21 @@
 
 1. DIRECTION. Each wall node grows its stack along the area-weighted normal turned until it points out of every
    face around it by at least VISIBLE_COS (the visibility cone). A node with no such direction (a knife edge
-   sharper than the cone allows) gets no layers. Away from sharp edges the direction is smoothed over a few rings.
+   sharper than the cone allows) gets no layers. Away from sharp edges the direction is smoothed over a few rings, and
+   round an edge, a corner or a tight curve the turn is spread along the wall over the stack's own height
+   (spread_directions), so the stack stands there whatever the size of the wall's cells.
 2. HEIGHT. One stack (first height, growth, count) scaled per node: cut where two nodes' directions converge (a
    concave corner, at CONVERGE_SHARE of where the tops would meet), where a ray along the direction meets the wall
    again (a gap, a fin root: GAP_SHARE of the gap, and - LAD-cfd-26, THE SLOT - no more than leaves the filler a core
    of SLOT_CORE x the wall edge between the two tops, never under SLOT_FLOOR of the gap - a thin stack, not a bare
    wall; the floor of a grounded body counts as a wall with no stack), and where a layer-top triangle would fold; then no node more
    than NEIGHBOUR_RATIO times its layered neighbour's height. A node under MIN_SCALE gets no layers.
-   Then two shape rules, each a lower height rather than a bare wall: the top layer no taller than FLAT_TOP of the
-   width of the smallest wall face at the node (a taller cell is not a layer cell - the layer census reads it so -
-   and it is the stretched cell the filler then has to meet), and every layer-top triangle within TOP_SHAPE_AREA of
-   its wall triangle's area with its smallest angle at least TOP_SHAPE_ANGLE of the wall triangle's (on a sharp
-   convex edge the tops fan out, in a concave corner they crowd: the stack there is lowered, TOP_SHAPE_CUT a pass).
+   THE FIRST LAYER ASKED IS THE ONE BUILT WHEREVER THE STACK HAS ROOM: a lowered column keeps it and grows more slowly
+   (profile_table); only a column with less room than its count of first layers has them thinner.
+   Then two shape rules: the top layer no taller than the first cell the filler makes on it (FLAT_TOP of the width of
+   the wall there: the layers stop growing at that height, and never go under the first one for it), and every
+   layer-top triangle within TOP_SHAPE_AREA of its wall triangle's area with its smallest angle at least
+   TOP_SHAPE_ANGLE of the wall triangle's (a lower height rather than a bare wall, TOP_SHAPE_CUT a pass).
 3. TAPER AND COLLAPSE. A wall triangle carries layer cells when any of its nodes has a stack; a node with none is a
    collapsed column (every level is the wall node itself), so the triangle's cells are pyramids or tetrahedra that
    fan down to it, and the layer top comes down to the wall without a cliff (STEP_FOOT keeps that slope gentle).
@@ -41,9 +44,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
+
+from meshpipeline.engines.bodyfit.crossings import Crossings, crossing_triangles
+from meshpipeline.engines.bodyfit.edge_sizing import TRI_AREA
+from meshpipeline.engines.bodyfit.hexcore import FIRST_CELL_PER_SIZE
+from meshpipeline.engines.bodyfit.wall_net import WallNet, ends_at, net_of, spans
+from meshpipeline.engines.in_order import Rows, in_order, row_order
+from meshpipeline.engines.vec3 import cross, dot, length, unit
 
 RULE = "LAD-cfd-19"
 RULE_SLOT = "LAD-cfd-26"
@@ -63,9 +75,14 @@ MAX_REPAIRS = 12
 UNTANGLE_PASSES = 12
 UNTANGLE_CUT = 0.6
 STEP_BAND_SHARE = 0.6       # a step band is at least this share of the step's median edge long
-FLAT_TOP = 0.45             # the top layer's height against the width (square root of the area) of its wall face
+#: the top layer's height at most this share of the width (square root of the area) of the wall under it: the height of
+#: the first cell the filler makes on it (hexcore.FIRST_CELL_PER_SIZE of the wall cell's edge), so the step from the last
+#: layer to the first cell outside is smooth both ways. It was 0.45, 0.30 of an edge, while the plan ends its stack at
+#: 0.40 of the wall cell (plan.LAST_LAYER_REL): every column of every wall was lowered, and all its layers with it
+FLAT_TOP = FIRST_CELL_PER_SIZE / TRI_AREA ** 0.5
+STEP_BACK_FLAT = 0.45       # ...and the lower share a column steps back to where a face between its cells is out of square
 TOP_SHAPE_AREA = (0.5, 2.0)
-TOP_SHAPE_ANGLE = 0.6
+TOP_SHAPE_ANGLE = 0.4
 TOP_SHAPE_CUT = 0.75
 TOP_SHAPE_PASSES = 10
 STEP_FOOT = 0.15           # a layered node beside a node with no layers: at most this share of the stack (a taper)
@@ -117,7 +134,8 @@ class LayerStack:
     """The built stack on one closed wall (millimetres)."""
     V: np.ndarray                 # (nv, 3) wall nodes
     T: np.ndarray                 # (nt, 3) wall triangles, facing into the fluid
-    D: np.ndarray                 # (nv, 3) unit growth direction per node
+    D: np.ndarray                 # (nv, 3) growth direction per node, as long as a column leans (upright_length): a
+                                  # height h along it stands h off the wall
     s: np.ndarray                 # (nv,) height scale per node, 0 = no layers
     H: np.ndarray                 # (n + 1,) the stack's level heights, H[0] = 0
     layered: np.ndarray           # (nt,) bool: the triangle carries prisms
@@ -139,27 +157,36 @@ class LayerStack:
     #: by the angle (build's `taper_to`: those faces' edges left out, so STEP_FOOT never ramps the stack there); None =
     #: every wall edge
     ratio_edges: np.ndarray | None = None
+    #: THE ENGINEER'S FEWER LAYERS AT A PLACE (cut_to, 22 Dec): (nv,) the most layers each column holds - the first of its
+    #: own, each as high as it was, its levels above them at its top. The other columns are not touched: `stepped` is the
+    #: whole wall's way, and asking it for one place made 5 layers 2 everywhere (b001_015, b003_003). None = no limit
+    cut: np.ndarray | None = None
+    #: THE LAYERS LIE ON A CURVED OPENING, NOT ON A CHORD OF IT (lid_surface.Lid.bend): (nv, 2, 3) what a level's point
+    #: moves per its height and per its height squared, zero but on such an opening's rim; None = every column straight
+    bend: np.ndarray | None = None
 
     @property
     def varied(self) -> bool:
         """Whether a column may hold fewer levels than the stack (its levels over its count at its top)."""
-        return self.stepped
+        return self.stepped or self.cut is not None
 
     def heights(self, nodes) -> np.ndarray:
         """(len(nodes), n + 1) the level heights of these nodes' columns (mm)."""
         s = self.s[np.asarray(nodes, dtype=np.int64)]
         out = stepped_heights(self.H, s) if self.stepped else scaled_heights(self.H, s, self.table)
-        if self.own is not None and self.table is None:
+        if self.own is not None:
             out = own_heights(self.H, self.s[np.asarray(nodes, dtype=np.int64)], out,
                               self.own[np.asarray(nodes, dtype=np.int64)], self.stepped)
+        if self.cut is not None:
+            most = np.minimum(self.cut[np.asarray(nodes, dtype=np.int64)], self.n)
+            out = np.minimum(out, np.take_along_axis(out, np.atleast_1d(most)[:, None], axis=1))
         return out
 
     def counts(self) -> np.ndarray:
         """(nv,) the layers each node's column holds: 0 with no column; stepped, the whole asked layers under its scale
-        (at least 1); else the whole stack."""
-        if not self.stepped:
-            return np.where(self.s > 0, self.n, 0).astype(np.int64)
-        return stepped_count(self.H, self.s)
+        (at least 1); else the whole stack - and never more than its own limit (`cut`)."""
+        k = stepped_count(self.H, self.s) if self.stepped else np.where(self.s > 0, self.n, 0).astype(np.int64)
+        return k if self.cut is None else np.minimum(k, self.cut)
 
     def prism_live(self) -> np.ndarray:
         """(n * m,) per prism of `prisms()`: whether it is a cell - a stepped column's levels above every corner's count
@@ -195,8 +222,9 @@ class LayerStack:
 
     def live_nodes(self) -> np.ndarray:
         """The nodes with a column of their own: in a layered triangle, with a stack."""
-        nodes = np.unique(self.T[self.layered].ravel())
-        return nodes[self.s[nodes] > 0]
+        on = np.zeros(len(self.V), bool)
+        on[self.T[self.layered]] = True
+        return np.flatnonzero(on & (self.s > 0))
 
     def column_ids(self) -> np.ndarray:
         """(nv, n + 1) point id of each node's level; level 0 is the wall node itself, and every level of a node with
@@ -219,29 +247,43 @@ class LayerStack:
             ids[rest, lev] = ids[rest, lev - 1]
         return ids
 
-    def points(self) -> np.ndarray:
-        """Every point of the stack: the wall nodes, then each layered node's levels 1..n."""
-        ids = self.column_ids()
+    def points(self, ids: np.ndarray | None = None) -> np.ndarray:
+        """Every point of the stack: the wall nodes, then each layered node's levels 1..n (`ids`: column_ids)."""
+        ids = self.column_ids() if ids is None else ids
         P = np.zeros((int(ids.max()) + 1, 3))
         P[: len(self.V)] = self.V
         nodes = self.live_nodes() if self.n else np.zeros(0, dtype=np.int64)
         Hn = self.heights(nodes)
         for lev in range(1, self.n + 1):
-            P[ids[nodes, lev]] = self.V[nodes] + self.D[nodes] * Hn[:, lev][:, None]
+            P[ids[nodes, lev]] = self.at(nodes, Hn[:, lev])
         return P
+
+    def at(self, nodes, h) -> np.ndarray:
+        """The points of these nodes' columns at the heights h (one per node)."""
+        P = self.V[nodes] + self.D[nodes] * h[:, None]
+        if self.bend is not None:
+            b = self.bend[nodes]
+            P += b[:, 0] * h[:, None] + b[:, 1] * (h ** 2)[:, None]
+        return P
+
+    def columns(self, nodes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """((n + 1, len(nodes), 3) the points of these nodes' columns, level by level, (len(nodes), n) whether the level
+        above each stands off it) - of nodes that are in a layered triangle."""
+        up = self.heights(nodes)
+        live = self.s[nodes] > 0
+        P = np.empty((self.n + 1, len(nodes), 3))
+        P[0] = self.V[nodes]
+        for lev in range(1, self.n + 1):
+            P[lev] = self.at(nodes, np.where(live, up[:, lev], 0.0))
+        own = np.arange(self.n)[None, :] < self.counts()[nodes][:, None] if self.varied else np.ones((1, self.n), bool)
+        return P, own & live[:, None]
 
     def border_edges(self) -> np.ndarray:
         """(m, 2) directed edges (a, b) of layered triangles, in their winding, whose other triangle is bare."""
-        E = np.vstack([self.T[:, [0, 1]], self.T[:, [1, 2]], self.T[:, [2, 0]]])
-        tri = np.tile(np.arange(len(self.T)), 3)
-        key = np.sort(E, axis=1)
-        order = np.lexsort((key[:, 1], key[:, 0]))
-        ks, ts, es = key[order], tri[order], E[order]
-        i = np.where(np.all(ks[1:] == ks[:-1], axis=1))[0]
-        L1, L2 = self.layered[ts[i]], self.layered[ts[i + 1]]
+        t1, t2, e1, e2 = net_of(self.T, len(self.V)).pairs
+        L1, L2 = self.layered[t1], self.layered[t2]
         first = L1 & ~L2
-        pick = first | (L2 & ~L1)
-        return np.where(first[:, None], es[i], es[i + 1])[pick].astype(np.int64).reshape(-1, 2)
+        return np.where(first[:, None], e1, e2)[first | (L2 & ~L1)].astype(np.int64).reshape(-1, 2)
 
     def _border_per_side(self, border: np.ndarray) -> np.ndarray:
         """(m, 3) bool per layered triangle: its edge (a,b), (b,c), (c,a), as wound, is one of the `border` edges."""
@@ -282,7 +324,7 @@ class LayerStack:
     def filler_surface_owned(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """`filler_surface` and, per triangle, the wall triangle it stands on."""
         ids = self.column_ids()
-        P = self.points()
+        P = self.points(ids)
         n = self.n
         tl = np.where(self.layered)[0]
         tops = ids[self.T[tl]][:, :, n] if n else self.T[tl]
@@ -393,31 +435,29 @@ def stack_heights(first: float, growth: float, n: int) -> np.ndarray:
     return np.concatenate([[0.0], np.cumsum(float(first) * float(growth) ** np.arange(int(n)))])
 
 
-#: CFDREQ-904 (placeholder id), THE FIRST LAYER IS KEPT WHERE THE STACK IS LOWERED. A node whose stack must stand lower
-#: than the plan (a concave corner, a gap, a top layer too tall for its wall face) keeps the planned first layer and
-#: every layer: the growth comes down until the stack fits, and only a stack lower than the layer count times the first
-#: layer is thinned evenly. Scaling the whole column instead thinned the first cell with it: the Windsor body's first
-#: cell came out at 0.57 of the one asked (0.52 for 0.90 mm, dev 2 Dec) because its top layer (4.95 mm) was a shade
-#: over FLAT_TOP of its 16.5 mm wall cells - so every node was lowered, the first layer most of all.
-KEEP_FIRST = True
-#: Internal walls (engines/bodyfit/internal_mesh) build with keep_first=False for now: on the lab's 32 mm tee the
-#: kept-first route iP missed a check and the run took route iA (full stack 92.6 -> 93.7% but worst non-orthogonality
-#: 65.9 -> 66.9), and a rectangular bend's full stack read 97.7 -> 84.2% (lab, 3 Dec) - measured, not yet mended
+#: CFDREQ-904, THE FIRST LAYER IS KEPT WHERE THE STACK IS LOWERED. A node whose stack must stand lower than the plan (a
+#: concave corner, a gap, a top layer too tall for its wall) keeps the planned first layer and every layer: the growth
+#: comes down until the stack fits, and only a stack lower than the layer count times the first layer is thinned evenly.
+#: Scaling the whole column instead thinned the first cell with it: a fan asked for 1.2 mm got 0.36 mm in the middle of
+#: its wall and 0.18 at a tenth of it (22 Dec), y+ about 6 where 20 was asked.
 #: the scale grid the kept-first heights are tabled on (interpolated between)
 _PROFILE_STEPS = 2048
 
 
-def profile_table(H: np.ndarray, keep_first: bool | None = None, first_floor: float = 1.0) -> np.ndarray | None:
+def profile_table(H: np.ndarray) -> np.ndarray | None:
     """CFDREQ-904: (steps + 1, n + 1) level heights per stack scale s on np.linspace(0, 1, steps + 1) - the stack s x
-    the planned height tall; scaled whole (s x every height) while its first layer stays at least `first_floor` of the
-    planned one, then that first layer kept and the growth lowered to fit; a stack under n such first layers is n even
-    layers. None: the old rule (every height scaled by s), or a stack with no growth to give."""
-    H = np.asarray(H, dtype=float)
+    the planned height tall, its first layer the planned one and its growth lowered to fit; a stack under n first layers
+    is n even layers. None: a stack with no growth to give (every height scaled by s is then the same thing)."""
+    return _profile(tuple(np.asarray(H, dtype=float).tolist()))
+
+
+@lru_cache(maxsize=64)
+def _profile(levels: tuple[float, ...]) -> np.ndarray | None:
+    H = np.asarray(levels, dtype=float)
     n = len(H) - 1
-    if not (KEEP_FIRST if keep_first is None else keep_first) or n < 2:
+    if n < 2:
         return None
-    ff = float(min(1.0, max(float(first_floor), 1e-6)))
-    first, total = ff * float(H[1]), float(H[-1])
+    first, total = float(H[1]), float(H[-1])
     if total <= n * first * (1.0 + 1e-9):
         return None
     S = np.linspace(0.0, 1.0, _PROFILE_STEPS + 1)
@@ -426,9 +466,6 @@ def profile_table(H: np.ndarray, keep_first: bool | None = None, first_floor: fl
     g_hi = float((H[2] - H[1]) / max(float(H[1]), 1e-300))
     for i, sv in enumerate(S):
         want = sv * total
-        if sv >= ff:
-            tab[i] = sv * H
-            continue
         if want <= n * first:
             tab[i] = lev * (want / n)
             continue
@@ -441,6 +478,7 @@ def profile_table(H: np.ndarray, keep_first: bool | None = None, first_floor: fl
         tab[i] = np.concatenate([[0.0], np.cumsum(first * g ** np.arange(n))])
         tab[i] *= want / max(tab[i][-1], 1e-300)  # exact total (the bisection's last digits)
     tab[-1] = H
+    tab.setflags(write=False)
     return tab
 
 
@@ -505,8 +543,9 @@ def own_heights(H: np.ndarray, s: np.ndarray, planned: np.ndarray, own: np.ndarr
     """(len(s), n + 1) the level heights of group columns (RULE_OWN_STACK): `planned` the columns' heights from the
     planned stack H at scales `s` (stepped_heights / scaled_heights), `own` (len(s), 2) each column's group first layer
     (mm, 0 = none: kept as planned) and growth. A stepped column of count c holds the group's own levels 0..c, its
-    levels above at its top; a scaled one (not stepped) the group's whole stack at its scale. Never above the planned
-    column's top (a taller own stack is scaled under it); a stepped column thinner than one planned layer is kept."""
+    levels above at its top; a lowered one (not stepped) the group's own first layer and count, its growth lowered to its
+    scale (profile_table). Never above the planned column's top (a taller own stack is scaled under it); a stepped column
+    thinner than one planned layer is kept."""
     out = np.asarray(planned, dtype=float).copy()
     own = np.asarray(own, dtype=float).reshape(-1, 2)
     s = np.clip(np.atleast_1d(np.asarray(s, dtype=float)), 0.0, 1.0)
@@ -531,7 +570,10 @@ def own_heights(H: np.ndarray, s: np.ndarray, planned: np.ndarray, own: np.ndarr
     lev = np.where(np.abs(gm)[:, None] > 1e-12, f[:, None] * (g[:, None] ** j - 1.0) / safe[:, None],
                    f[:, None] * j)
     if not stepped:
-        lev = lev * s[rows][:, None]
+        for fg in np.unique(own[rows], axis=0):
+            r = (own[rows] == fg).all(axis=1)
+            Hg = stack_heights(fg[0], max(float(fg[1]), 1.0), n)
+            lev[r] = scaled_heights(Hg, s[rows][r], profile_table(Hg))
     cap = out[rows, -1]
     over = lev[:, -1] > cap * (1.0 + 1e-9)
     if over.any():
@@ -581,15 +623,14 @@ def stepped_snap(H: np.ndarray, s: np.ndarray, E: np.ndarray | None = None) -> n
 
 def scale_for_top(H: np.ndarray, top, table: np.ndarray | None = None, stepped: bool = False) -> np.ndarray:
     """The largest stack scale (0..1) per entry whose top layer is at most `top` (mm): FLAT_TOP's bound. `stepped`
-    (LAD-cfd-tmp25): the whole asked layers whose top layer (first x growth^(k-1)) is at most `top`; under one, one
-    layer `top` tall."""
+    (LAD-cfd-tmp25): the whole asked layers whose top layer (first x growth^(k-1)) is at most `top`, at least one."""
     top = np.atleast_1d(np.asarray(top, dtype=float))
     H = np.asarray(H, dtype=float)
     if stepped:
         tot = max(float(H[-1]), 1e-300)
         dl = np.maximum.accumulate(np.diff(H))         # the tallest of the first k asked layers
         k = np.searchsorted(dl, top * (1.0 + 1e-9), side="right")     # layers whose own height fits
-        return np.where(k >= 1, H[np.clip(k, 0, len(H) - 1)] / tot, np.maximum(top, 0.0) / tot).clip(0.0, 1.0)
+        return (H[np.clip(k, 1, len(H) - 1)] / tot).clip(0.0, 1.0)
     if table is None:
         return np.minimum(1.0, top / max(float(H[-1] - H[-2]), 1e-300))
     tops = table[:, -1] - table[:, -2]            # rises with the scale
@@ -598,58 +639,278 @@ def scale_for_top(H: np.ndarray, top, table: np.ndarray | None = None, stepped: 
 
 
 def _face_normals(V, T):
-    fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-    area = 0.5 * np.linalg.norm(fn, axis=1)
-    return fn, area
+    A = V[T[:, 0]]
+    fn = cross(V[T[:, 1]] - A, V[T[:, 2]] - A)
+    return fn, 0.5 * length(fn)
 
 
 def _edges(T):
-    return np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0)
+    return net_of(T, 0).edges
+
+
+def _at_nodes(nodes: np.ndarray, x: np.ndarray, nv: int) -> np.ndarray:
+    """(nv, 3) the rows of `x` (k, 3) added up at their nodes."""
+    return np.stack([np.bincount(nodes, x[:, j], nv) for j in range(3)], axis=1)
+
+
+class _Cone:
+    """The least cosine between a direction per node and the normals of the node's faces (2 where it has none)."""
+
+    def __init__(self, net: WallNet, fh: np.ndarray) -> None:
+        self.start, self.faces = net.faces_at
+        self.count = np.diff(self.start)
+        self.normal = fh
+
+    def worst(self, d: np.ndarray, nodes: np.ndarray) -> np.ndarray:
+        """At these nodes, each on its own (`d`: a row per node of the wall)."""
+        out = np.full(len(nodes), 2.0)
+        has = self.count[nodes] > 0
+
+        def of(lo: int, hi: int) -> np.ndarray:
+            i = nodes[lo:hi][has[lo:hi]]
+            if not len(i):
+                return np.zeros(0)
+            n = self.count[i]
+            f = self.faces[spans(self.start, i)]
+            dots = sum(np.repeat(d[i, j], n) * self.normal[f, j] for j in range(3))
+            return np.minimum.reduceat(dots, np.cumsum(n) - n)
+        with Rows(len(nodes)) as rows:
+            out[has] = np.concatenate(rows(of))
+        return out
 
 
 def directions(V, T, rec: dict) -> tuple[np.ndarray, np.ndarray]:
     """(unit direction per node, visible per node): the area-weighted normal turned into the visibility cone, then
     smoothed over SMOOTH_PASSES rings where the wall is smooth (a smoothing that would leave the cone is undone)."""
     fn, _area = _face_normals(V, T)
-    fh = fn / np.maximum(np.linalg.norm(fn, axis=1)[:, None], 1e-300)
-    n = np.zeros_like(V)
-    for k in range(3):
-        np.add.at(n, T[:, k], fn)
-    n /= np.maximum(np.linalg.norm(n, axis=1)[:, None], 1e-300)
-
-    def worst(d):
-        dots = np.einsum("tkj,tj->tk", d[T], fh)
-        w = np.full(len(d), 2.0)
-        for k in range(3):
-            np.minimum.at(w, T[:, k], dots[:, k])
-        return w
-    rec["nodes_leaning"] = int((worst(n) < VISIBLE_COS).sum())
+    fh = unit(fn)
+    nv = len(V)
+    net = net_of(T, nv)
+    corner = T.T.ravel()
+    n = unit(_at_nodes(corner, np.tile(fn, (3, 1)), nv))
+    cone, every = _Cone(net, fh), np.arange(nv)
+    w = cone.worst(n, every)
+    rec["nodes_leaning"] = int((w < VISIBLE_COS).sum())
     for _ in range(100):
-        dots = np.einsum("tkj,tj->tk", n[T], fh)
-        bad = dots < VISIBLE_COS
-        if not bad.any():
+        low = np.flatnonzero(w < VISIBLE_COS)
+        if not len(low):
             break
-        push = np.zeros_like(n)
-        for k in range(3):
-            m = bad[:, k]
-            np.add.at(push, T[m, k], fh[m] * (VISIBLE_COS - dots[m, k] + 0.02)[:, None])
-        n = n + push
-        n /= np.maximum(np.linalg.norm(n, axis=1)[:, None], 1e-300)
+        # (only the faces round a node out of its cone push it)
+        t = net.faces_of(low)
+        dots = np.stack([dot(n[T[t, k]], fh[t]) for k in range(3)], axis=1)
+        i, k = np.nonzero(dots < VISIBLE_COS)
+        push = _at_nodes(T[t[i], k], fh[t[i]] * (VISIBLE_COS - dots[i, k] + 0.02)[:, None], nv)
+        n[low] = unit(n[low] + push[low])
+        w[low] = cone.worst(n, low)
     # smoothing over a few rings where every face around a node is within SMOOTH_COS of the node's direction
-    E = _edges(T)
-    smooth = worst(n) >= SMOOTH_COS
+    E = net.edges
+    ends = np.concatenate([E[:, 0], E[:, 1]])
+    smooth = w >= SMOOTH_COS
     for _ in range(SMOOTH_PASSES):
-        acc = np.zeros_like(n)
-        np.add.at(acc, E[:, 0], n[E[:, 1]])
-        np.add.at(acc, E[:, 1], n[E[:, 0]])
-        m = n + 0.5 * acc / np.maximum(np.linalg.norm(acc, axis=1)[:, None], 1e-300)
-        m /= np.maximum(np.linalg.norm(m, axis=1)[:, None], 1e-300)
-        cand = np.where(smooth[:, None], m, n)
-        ok = worst(cand) >= VISIBLE_COS
-        n = np.where(ok[:, None], cand, n)
-    visible = worst(n) >= VISIBLE_COS
+        cand = np.where(smooth[:, None], unit(n + 0.5 * unit(_at_nodes(ends, np.concatenate([n[E[:, 1]], n[E[:, 0]]]),
+                                                                       nv))), n)
+        n = np.where((cone.worst(cand, every) >= VISIBLE_COS)[:, None], cand, n)
+    visible = cone.worst(n, every) >= VISIBLE_COS
     rec["nodes_without_direction"] = int((~visible).sum())
     return n, visible
+
+
+#: the layer tops' edges at most this many times the wall's edges under them (TOP_SHAPE_AREA's own most, in one direction)
+SPREAD_MOST = TOP_SHAPE_AREA[1]
+#: the spreading goes on while a pass takes at least this share off what is still turned too fast
+SPREAD_GAIN = 1e-3
+#: the nodes of a piece of the wall a core turns at a time
+SPREAD_ROWS = 15_000
+
+
+def _mean_normal(V, T) -> np.ndarray:
+    """(nv, 3) the area-weighted mean of the unit normals of each node's faces (shorter than one where they turn)."""
+    fn, area = _face_normals(V, T)
+    corner = T.T.ravel()
+    N = _at_nodes(corner, np.tile(0.5 * fn, (3, 1)), len(V))
+    return N / np.maximum(np.bincount(corner, np.tile(area, 3), len(V)), 1e-300)[:, None]
+
+
+def upright_length(D, N) -> np.ndarray:
+    """How much longer than its height a column along the unit direction D is: 1 over the cosine it leans at from its
+    faces (their mean normal N). A layer's height is its distance off the wall - what y+ and the asked first layer are
+    about - so a column leaning 45 degrees at an edge is 1.41 times as long. Never past the visibility cone's own lean."""
+    return 1.0 / np.clip(dot(D, N), VISIBLE_COS, 1.0)
+
+
+def spread_directions(V, T, D, reach: float, *, hold=None, out=None, rec: dict | None = None) -> np.ndarray:
+    """THE COLUMNS TURN OVER THE STACK'S OWN HEIGHT, NOT OVER ONE WALL CELL. At an edge, a corner or a curve tighter than
+    the stack the directions of two neighbours differ by the whole turn, so their tops (`reach` mm up) crowd inside a
+    corner and fan out round an edge - within one row of wall cells, and the finer the wall the worse: the stack there had
+    to be cut to about one wall cell's height, its first layer with it. Here the turn is spread along the wall: a node on
+    (or next to) an edge whose tops would meet (CONVERGE_SHARE of the height where they do) or stretch past SPREAD_MOST
+    takes the mean direction of its neighbours, over and over, until no such edge is left or nothing is gained - never out
+    of the visibility cone (VISIBLE_COS). A wall that turns slowly against the stack is left as it was. `hold`: nodes that
+    keep their direction (a rim's, in its plane); `out`: nodes with no stack."""
+    D = np.asarray(D, dtype=float).copy()
+    nv = len(V)
+    hold = np.zeros(nv, bool) if hold is None else np.asarray(hold, dtype=bool)
+    out = np.zeros(nv, bool) if out is None else np.asarray(out, dtype=bool)
+    E = net_of(T, nv).edges
+    E = E[~(out[E[:, 0]] | out[E[:, 1]])]
+    if reach <= 0 or not len(E):
+        return D
+    from scipy.sparse import csr_matrix
+    # every node's edges, one node after another: the far end, the pull (one over the length), how fast is too fast
+    at, far, _edge = ends_at(E, nv)
+    own = np.repeat(np.arange(nv), np.diff(at))
+    d = V[far] - V[own]
+    l2 = np.maximum(dot(d, d), 1e-300)
+    w = 1.0 / np.sqrt(l2)
+    meet, stretch = -reach / CONVERGE_SHARE / l2, w * reach / (SPREAD_MOST - 1.0)
+    fn, _area = _face_normals(V, T)
+    net = net_of(T, nv)
+    f_at, faces = net.faces_at
+    normal, corner = unit(fn)[faces], np.repeat(np.arange(net.nv), np.diff(f_at))
+    pull = np.bincount(own, w, nv)
+    turns = ~hold & ~out & (pull > 0)
+    on, moved = np.zeros(nv, bool), np.ones(nv, bool)
+    first = last = np.inf
+    start, passes = D, 0
+    # (an axis at a time: the passes are many and each reads every column's neighbours)
+    X = D.T.copy()
+    with Rows(nv, SPREAD_ROWS) as rows:
+        # a pass works on the pieces of the wall where something still turns: what a piece reads of the others is as the
+        # pass before left it
+        def cut(lo: int, hi: int) -> SimpleNamespace:
+            p, q = slice(at[lo], at[hi]), slice(f_at[lo], f_at[hi])
+            return SimpleNamespace(
+                far=far[p], own=own[p] - lo, d=d[p].T.copy(), meet=meet[p], stretch=stretch[p], corner=corner[q] - lo,
+                normal=normal[q].T.copy(), over=0.0, pull=np.maximum(pull[lo:hi], 1e-300),
+                near=csr_matrix((w[p], far[p], at[lo:hi + 1] - at[lo]), shape=(hi - lo, nv)))
+        piece = {lo: cut(lo, hi) for lo, hi in rows.spans}
+
+        def fast(lo: int, hi: int) -> float:
+            g = piece[lo]
+            if moved[lo:hi].any() or moved[g.far].any():
+                along, apart = np.zeros((2, len(g.far)))
+                for x, dj in zip(X, g.d, strict=True):
+                    dn = x[g.far] - x[lo:hi][g.own]
+                    along += dn * dj
+                    apart += dn * dn
+                f = np.where(along < 0, along * g.meet, np.sqrt(apart) * g.stretch)
+                hot = np.flatnonzero(f > 1.0)
+                on[lo:hi] = False
+                on[lo:hi][g.own[hot]] = True
+                g.over = 0.5 * float((f[hot] - 1.0).sum())        # (an edge is told at both its ends)
+            return g.over
+
+        def turned(lo: int, hi: int) -> tuple[np.ndarray, np.ndarray]:
+            g = piece[lo]
+            turn = on[lo:hi].copy()
+            turn[g.own[on[g.far]]] = True
+            turn &= turns[lo:hi]
+            if not turn.any():
+                return np.zeros(0, np.int64), np.zeros((3, 0))
+            new = np.stack([x[lo:hi] + (g.near @ x) / g.pull for x in X])
+            new /= np.maximum(np.sqrt(new[0] ** 2 + new[1] ** 2 + new[2] ** 2), 1e-300)
+            seen = new[0][g.corner] * g.normal[0] + new[1][g.corner] * g.normal[1] + new[2][g.corner] * g.normal[2]
+            turn[g.corner[seen < VISIBLE_COS]] = False
+            go = np.flatnonzero(turn)
+            return go + lo, new[:, go]
+        while True:
+            over = float(sum(rows(fast)))
+            if not passes:
+                first = over
+            if over <= 0.0 or over > last * (1.0 - SPREAD_GAIN):
+                break
+            last = over
+            got = rows(turned)
+            moved[:] = False
+            for go, new in got:
+                X[:, go], moved[go] = new, True
+            passes += 1
+            if not moved.any():
+                break
+    D = X.T.copy()
+    if rec is not None:
+        c = np.clip(dot(start, D), -1.0, 1.0)
+        leans = c < 1.0 - 1e-6
+        rec["spread_passes"], rec["spread_nodes"] = passes, int(leans.sum())
+        rec["spread_over"] = [round(first, 3), round(min(last, over), 3)] if passes else [0.0, 0.0]
+        rec["spread_turn_most_deg"] = round(float(np.degrees(np.arccos(c.min()))), 1) if leans.any() else 0.0
+    return D
+
+
+def lean_back(V, T, D0, D1, up, *, out=None, rec: dict | None = None) -> np.ndarray:
+    """A COLUMN LEANS ONLY AS FAR AS ITS OWN CELLS STAY GOOD. `D1`: the directions as spread (spread_directions), `D0`:
+    the ones they came from, `up` (nv, m + 1): the heights of the first levels as asked (0 where a node has no stack).
+    Every face the lowest cells would get - between two neighbours' columns and between a column's own two cells - is
+    measured before anything is built, as checkMesh will: one past CELL_ANGLE_MAX or CELL_SKEW_MAX that the spreading
+    made worse takes PRISM_CUT of the turn from the columns of its two cells, over and over, there and nowhere else; at
+    most back to `D0`. No height mends a lean (the cells of a squashed stack lean as far), so it is settled here; what
+    the height does is the later passes'."""
+    D0, D1, up = np.asarray(D0, float), np.asarray(D1, float), np.asarray(up, float)
+    nv, m = len(V), up.shape[1] - 1
+    turn = np.linalg.norm(D1 - D0, axis=1) > 1e-9
+    if m < 1 or not turn.any():
+        return D1
+    N = _mean_normal(V, T)
+    out = np.zeros(nv, bool) if out is None else np.asarray(out, dtype=bool)
+    lay = ~out[T].all(axis=1)
+    t1, t2, e, _e2 = net_of(T, nv).pairs
+    turned = turn[T].any(axis=1)
+    ps = np.flatnonzero(lay[t1] & lay[t2] & (turned[t1] | turned[t2]))
+    pl = np.flatnonzero(lay & turned) if m > 1 else np.zeros(0, dtype=np.int64)
+
+    def measured(D, js, jl):
+        def columns(nodes):
+            U = D[nodes] * upright_length(D[nodes], N[nodes])[:, None]
+            return (np.stack([V[nodes] + U * up[nodes, k:k + 1] for k in range(m + 1)]),
+                    np.ones((len(nodes), m), bool))
+        return [x.max(axis=0) if len(x) else np.zeros(w)
+                for x, w in zip(_face_measures(columns, T, t1[js], t2[js], e[js], jl, m),
+                                (len(js), len(js), len(jl), len(jl)), strict=True)]
+    share = np.ones(nv)
+    D, passes, left = D1.copy(), 0, 0
+    js, jl = ps, pl
+    while len(js) or len(jl):
+        got = measured(D, js, jl)
+        over = [(got[0] > CELL_ANGLE_MAX) | (got[1] > CELL_SKEW_MAX), (got[2] > CELL_ANGLE_MAX) | (got[3] > CELL_SKEW_MAX)]
+        ks, kl = js[over[0]], jl[over[1]]
+        if not len(ks) and not len(kl):
+            break
+        was = measured(D0, ks, kl)
+        now = [got[0][over[0]], got[1][over[0]], got[2][over[1]], got[3][over[1]]]
+        hs = ((now[0] > CELL_ANGLE_MAX) & (now[0] > was[0])) | ((now[1] > CELL_SKEW_MAX) & (now[1] > was[1]))
+        hl = ((now[2] > CELL_ANGLE_MAX) & (now[2] > was[2])) | ((now[3] > CELL_SKEW_MAX) & (now[3] > was[3]))
+        ks, kl = ks[hs], kl[hl]
+        back = np.zeros(nv, bool)
+        back[T[t1[ks]].ravel()] = True
+        back[T[t2[ks]].ravel()] = True
+        back[T[kl].ravel()] = True
+        back &= turn & (share > 0)
+        left = len(ks) + len(kl)
+        if not back.any():
+            break
+        share[back] *= PRISM_CUT
+        share[share < MIN_SCALE] = 0.0
+        C = D0[back] + share[back, None] * (D1[back] - D0[back])
+        D[back] = unit(C)
+        passes += 1
+        near = back[T].any(axis=1)
+        js = ps[near[t1[ps]] | near[t2[ps]]]
+        jl = pl[near[pl]]
+        left = 0
+    if rec is not None:
+        rec["lean_back_passes"], rec["lean_back_nodes"] = passes, int((share < 1.0).sum())
+        rec["lean_back_faces_left"] = int(left)
+        c = np.clip(dot(D0, D), -1.0, 1.0)
+        rec["lean_most_deg"] = round(float(np.degrees(np.arccos(c.min()))), 1)
+    return D
+
+
+def settle_directions(V, T, D, up, reach: float, *, hold=None, out=None, rec: dict | None = None) -> np.ndarray:
+    """The columns a stack is built on, from `directions`' own: the turn round an edge or a corner spread over the
+    stack's height `reach` (spread_directions), taken back where the lowest cells, at the heights `up` asked, would lean
+    too far (lean_back), and each as long as makes a height stand off the wall (upright_length)."""
+    D = lean_back(V, T, D, spread_directions(V, T, D, reach, hold=hold, out=out, rec=rec), up, out=out, rec=rec)
+    return D * upright_length(D, _mean_normal(V, T))[:, None]
 
 
 def _gap_limits(V, T, D, reach: float, extra=None) -> np.ndarray:
@@ -657,34 +918,33 @@ def _gap_limits(V, T, D, reach: float, extra=None) -> np.ndarray:
     cast by GAP_WORKERS processes, each over its own share of the nodes (the same locator, the same answers)."""
     Vw, Tw = (V, T) if extra is None else extra
     n = len(V)
+    loc = _gap_locator(Vw, Tw)
     workers = max(1, min(int(GAP_WORKERS), n // GAP_PER_WORKER))
     if workers > 1:
         import multiprocessing
-        _GAP_JOB.clear()
-        _GAP_JOB.update(Vw=Vw, Tw=Tw, V=V, D=D, reach=reach)
+        # (the locator is made before the processes are: each reads the one)
+        _GAP_JOB.update(loc=loc, V=V, D=D, reach=reach)
         cuts = np.linspace(0, n, 4 * workers + 1).astype(np.int64)
         try:
             with multiprocessing.get_context("fork").Pool(workers) as pool:
-                parts = pool.map(_gap_share, list(zip(cuts[:-1].tolist(), cuts[1:].tolist(), strict=True)))
+                parts = pool.map(_gap_share, list(zip(cuts[:-1].tolist(), cuts[1:].tolist(), strict=True)), chunksize=1)
             return np.concatenate(parts)
         except OSError:
             pass
         finally:
             _GAP_JOB.clear()
-    return _gap_rays(_gap_locator(Vw, Tw), V, D, reach, 0, n)
+    return _gap_rays(loc, V, D, reach, 0, n)
 
 
 #: processes casting the gap rays (bodyfit_mesh sets the stage's threads); a process takes at least GAP_PER_WORKER
 GAP_WORKERS = 1
-GAP_PER_WORKER = 20_000
+GAP_PER_WORKER = 2_000
 _GAP_JOB: dict = {}
 
 
 def _gap_share(span: tuple[int, int]) -> np.ndarray:
-    """A worker's share of the gap rays (nodes span[0] .. span[1]); its locator built once."""
+    """A worker's share of the gap rays (nodes span[0] .. span[1])."""
     job = _GAP_JOB
-    if "loc" not in job:
-        job["loc"] = _gap_locator(job["Vw"], job["Tw"])
     return _gap_rays(job["loc"], job["V"], job["D"], job["reach"], span[0], span[1])
 
 
@@ -724,209 +984,65 @@ def _prism_ok(P0, P1) -> np.ndarray:
     """(m,) whether each prism (bottom P0 (m,3,3), top P1) is sound: every corner tetrahedron positive, the top facing
     as the bottom, the top's area within TOP_AREA_BAND of the bottom's. A collapsed corner (top = bottom: a pyramid or
     a tetrahedron) is left out of the corner test; a prism with every corner collapsed is not sound."""
-    live = np.linalg.norm(P1 - P0, axis=2) > 0
-    nb = np.cross(P0[:, 1] - P0[:, 0], P0[:, 2] - P0[:, 0])
-    nt = np.cross(P1[:, 1] - P1[:, 0], P1[:, 2] - P1[:, 0])
-    ab, at = np.linalg.norm(nb, axis=1), np.linalg.norm(nt, axis=1)
+    live = (P1 != P0).any(axis=2)
+    nb = cross(P0[:, 1] - P0[:, 0], P0[:, 2] - P0[:, 0])
+    nt = cross(P1[:, 1] - P1[:, 0], P1[:, 2] - P1[:, 0])
+    ab, at = length(nb), length(nt)
     ok = (ab > 0) & (at > 0)
-    ok &= np.einsum("ij,ij->i", nb, nt) > TOP_FACING_COS * ab * at
+    ok &= dot(nb, nt) > TOP_FACING_COS * ab * at
     r = at / np.maximum(ab, 1e-300)
     ok &= (r > TOP_AREA_BAND[0]) & (r < TOP_AREA_BAND[1])
     ok &= live.any(axis=1)
     for j in range(3):
-        ok &= ~live[:, j] | (np.einsum("ij,ij->i", nb, P1[:, j] - P0[:, 0]) > 0)
-        ok &= ~live[:, j] | (np.einsum("ij,ij->i", nt, P0[:, j] - P1[:, 0]) < 0)
+        ok &= ~live[:, j] | (dot(nb, P1[:, j] - P0[:, 0]) > 0)
+        ok &= ~live[:, j] | (dot(nt, P0[:, j] - P1[:, 0]) < 0)
     return ok
 
 
-def _seg_hits_tri(A, B, P0, P1, P2) -> np.ndarray:
-    """(k,) whether segment A-B crosses triangle (P0, P1, P2) strictly inside both (Moller-Trumbore, vectorised)."""
-    d = B - A
-    e1, e2 = P1 - P0, P2 - P0
-    h = np.cross(d, e2)
-    det = np.einsum("ij,ij->i", e1, h)
-    ok = np.abs(det) > 1e-14
-    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
-    s = A - P0
-    u = inv * np.einsum("ij,ij->i", s, h)
-    q = np.cross(s, e1)
-    v = inv * np.einsum("ij,ij->i", d, q)
-    w = inv * np.einsum("ij,ij->i", e2, q)
-    eps = 1e-9
-    return ok & (u > eps) & (v > eps) & (u + v < 1 - eps) & (w > eps) & (w < 1 - eps)
+class _PrismCheck:
+    """The layered triangles with a prism that is not sound (_prism_ok), as the stack stands: a prism's answer comes from
+    its three columns alone, so a triangle is judged again only when one of them changed."""
+
+    def __init__(self) -> None:
+        self.s: np.ndarray | None = None
+        self.wrong = np.zeros(0, bool)
+
+    def __call__(self, stack: LayerStack) -> np.ndarray:
+        T = stack.T
+        if self.s is None:
+            self.wrong, look = np.zeros(len(T), bool), np.flatnonzero(stack.layered)
+        else:
+            look = np.flatnonzero(stack.layered & (stack.s != self.s)[T].any(axis=1))
+        self.s = stack.s.copy()
+        if len(look):
+            nodes, (Tl,) = _numbered([T[look]], len(stack.V))
+            P, up = stack.columns(nodes)
+
+            def of(lo: int, hi: int) -> np.ndarray:
+                bad = np.zeros(hi - lo, bool)
+                t = Tl[lo:hi]
+                for k in range(stack.n):
+                    # (a level over every corner's column - a stepped stack - is no prism)
+                    bad |= up[t, k].any(axis=1) & ~_prism_ok(P[k][t], P[k + 1][t])
+                return bad
+            with Rows(len(look)) as rows:
+                self.wrong[look] = np.concatenate(rows(of))
+        return np.flatnonzero(self.wrong & stack.layered)
 
 
-#: candidate pairs judged at once by crossing_triangles (its memory: about 0.4 KB a pair)
-CROSS_BLOCK = 500_000
-#: crossing_triangles also judges two triangles that share one corner (the far edge of each through the other): on
-#: thin parts a step side reached through the bare wall triangle next to it at a knife edge, the check read 0 and
-#: gmsh's HXT stopped ("Two facets intersect", glider wrap wall at (56.01, 16.66, 0.76) mm; lab 1 Dec)
+def _numbered(tables: list[np.ndarray], n: int) -> tuple[np.ndarray, list[np.ndarray]]:
+    """(the ids the tables hold, each once, in order; the tables with each id's place among them)."""
+    on = np.zeros(n, bool)
+    for t in tables:
+        on[t] = True
+    ids = np.flatnonzero(on)
+    at = np.empty(n, dtype=np.int64)
+    at[ids] = np.arange(len(ids))
+    return ids, [at[t] for t in tables]
+
+
 #: rows (faces, cells, points) the stitch handles at once where it can go a block at a time
-BLOCK_ROWS = 1_000_000
-
-
-def _grid_cells(lo, hi, origin, s, dims, off) -> tuple[np.ndarray, np.ndarray]:
-    """(cell key, row) of every cell of the grid (origin, cell size s, dims cells a side) that the boxes cover."""
-    i0 = np.floor((lo - origin) / s).astype(np.int64)
-    i1 = np.floor((hi - origin) / s).astype(np.int64)
-    keys, who = [], []
-    for d in off:
-        c = i0 + d
-        ok = (c <= i1).all(axis=1)
-        keys.append(((c[ok, 0] * dims[1]) + c[ok, 1]) * dims[2] + c[ok, 2])
-        who.append(np.where(ok)[0])
-    return np.concatenate(keys), np.concatenate(who)
-
-
-def _box_pairs(lo: np.ndarray, hi: np.ndarray, block: int = CROSS_BLOCK):
-    """Every pair (a, b), a < b, of boxes (lo, hi per row) that meet - and some that only nearly meet - in blocks of
-    about `block` pairs, each pair once. Boxes go into size classes (largest side within a power of two of the
-    median's); a class's boxes and every smaller box go into a grid of that class's size, where a box covers at most
-    three cells a side, and a pair is told in the one cell that holds the low corner of the two boxes' overlap."""
-    n = len(lo)
-    if n < 2:
-        return
-    span = float(np.max(hi.max(axis=0) - lo.min(axis=0))) or 1.0
-    tol = 1e-9 * span
-    lo = lo - tol
-    hi = hi + tol
-    origin = lo.min(axis=0)
-    ext = (hi - lo).max(axis=1)
-    s0 = max(float(np.median(ext)), span * 1e-6)
-    level = np.ceil(np.log2(np.maximum(ext, s0) / s0)).astype(np.int64)
-    off = np.array([(i, j, k) for i in range(3) for j in range(3) for k in range(3)], dtype=np.int64)
-    pend_a: list = []
-    pend_b: list = []
-    pend_n = 0
-    for lev in np.unique(level):
-        s = s0 * 2.0 ** int(lev)
-        while (span / s + 4) ** 3 > 2.0 ** 62:     # a cell's key fits an int64
-            s *= 2.0
-        dims = np.floor((hi.max(axis=0) - origin) / s).astype(np.int64) + 3
-        cls = np.where(level == lev)[0]
-        kc, wc = _grid_cells(lo[cls], hi[cls], origin, s, dims, off)
-        rest = np.where(level < lev)[0]
-        kr, wr = (_grid_cells(lo[rest], hi[rest], origin, s, dims, off) if len(rest)
-                  else (np.zeros(0, np.int64), np.zeros(0, np.int64)))
-        if len(kr):
-            # only the cells the class's own boxes are in
-            uk = np.unique(kc)
-            pos = np.minimum(np.searchsorted(uk, kr), len(uk) - 1)
-            m = uk[pos] == kr
-            kr, wr = kr[m], wr[m]
-        mem = np.concatenate([cls, rest])
-        big = np.concatenate([np.ones(len(cls), bool), np.zeros(len(rest), bool)])
-        key = np.concatenate([kc, kr])
-        w = np.concatenate([wc, wr + len(cls)])
-        del kc, wc, kr, wr
-        # within a cell: the class's own boxes first, then the smaller ones; a box of the class pairs with every box
-        # after it in its cell
-        o = np.lexsort((mem[w], ~big[w], key))
-        key, w = key[o], w[o]
-        start = np.ones(len(key), bool)
-        start[1:] = key[1:] != key[:-1]
-        gstart = np.maximum.accumulate(np.where(start, np.arange(len(key)), 0))
-        gend = np.empty(len(key), dtype=np.int64)
-        st = np.where(start)[0]
-        gend[st] = np.append(st[1:], len(key))
-        gend = gend[gstart]
-        cnt = np.where(big[w], gend - np.arange(len(key)) - 1, 0)
-        cum = np.cumsum(cnt)
-        p0 = 0
-        while p0 < len(key):
-            base = cum[p0 - 1] if p0 else 0
-            p1 = int(np.searchsorted(cum, base + block, side="right"))
-            p1 = max(p1, p0 + 1)
-            c_ = cnt[p0:p1]
-            tot = int(c_.sum())
-            if tot:
-                p = np.repeat(np.arange(p0, p1), c_)
-                first = np.repeat(np.cumsum(c_) - c_, c_)
-                q = p + 1 + (np.arange(tot) - first)
-                a_, b_ = mem[w[p]], mem[w[q]]
-                a, b = np.minimum(a_, b_), np.maximum(a_, b_)
-                corner = np.floor((np.maximum(lo[a], lo[b]) - origin) / s).astype(np.int64)
-                ck = ((corner[:, 0] * dims[1]) + corner[:, 1]) * dims[2] + corner[:, 2]
-                keep = (ck == key[p]) & (a != b)
-                keep &= np.all((lo[a] <= hi[b]) & (lo[b] <= hi[a]), axis=1)     # the boxes meet
-                pend_a.append(a[keep])
-                pend_b.append(b[keep])
-                pend_n += int(keep.sum())
-                if pend_n >= block:
-                    yield np.concatenate(pend_a), np.concatenate(pend_b)
-                    pend_a, pend_b, pend_n = [], [], 0
-            p0 = p1
-    if pend_n:
-        yield np.concatenate(pend_a), np.concatenate(pend_b)
-
-
-def crossing_triangles(P, F) -> np.ndarray:
-    """Indices of the triangles of surface (P, F) that cross another triangle: one they share no corner with (an
-    edge through the other's inside), or one they share a single corner with whose far edge - the edge away from
-    that corner - goes through the other's inside (a step side over a knife edge through
-    the bare wall triangle beside it, which gmsh's HXT stops on as "segment and facet intersect"). The candidate pairs
-    (boxes that meet: `_box_pairs`) are judged a block at a time, so the memory stays bounded on a surface of millions
-    of triangles."""
-    F = np.asarray(F, dtype=np.int64)
-    if len(F) < 2:
-        return np.zeros(0, dtype=np.int64)
-    lo = P[F].min(axis=1)
-    hi = P[F].max(axis=1)
-    out = []
-    for a, b in _box_pairs(lo, hi):
-        eq = F[a][:, :, None] == F[b][:, None, :]
-        nshare = eq.sum(axis=(1, 2))
-        one = np.where(nshare == 1)[0]
-        if len(one):
-            a1, b1 = a[one], b[one]
-            ka = eq[one].any(axis=2).argmax(axis=1)            # the shared corner's place in each row
-            kb = eq[one].any(axis=1).argmax(axis=1)
-            hit = np.zeros(len(one), bool)
-            r = np.arange(len(one))
-            for x, kx, y in ((a1, ka, b1), (b1, kb, a1)):
-                T0 = P[F[y]]
-                hit |= _seg_hits_tri(P[F[x][r, (kx + 1) % 3]], P[F[x][r, (kx + 2) % 3]], T0[:, 0], T0[:, 1],
-                                     T0[:, 2])
-            out += [a1[hit], b1[hit]]
-        a, b = a[nshare == 0], b[nshare == 0]
-        hit = np.zeros(len(a), bool)
-        for x, y in ((a, b), (b, a)):
-            T0 = P[F[y]]
-            for e0, e1 in ((0, 1), (1, 2), (2, 0)):
-                hit |= _seg_hits_tri(P[F[x][:, e0]], P[F[x][:, e1]], T0[:, 0], T0[:, 1], T0[:, 2])
-        out += [a[hit], b[hit]]
-    if not out:
-        return np.zeros(0, dtype=np.int64)
-    return np.unique(np.concatenate(out))
-
-
-#: lower_at: the filler triangles nearest each point gmsh reported (their columns cut by UNTANGLE_CUT)
-LOWER_AT_NEAREST = 12
-
-
-def lower_at(stack: LayerStack, points, rec: dict | None = None) -> int:
-    """Where gmsh's HXT stopped on the filler surface ("segment and facet intersect" / "two facets intersect" at a
-    point it names) - a crossing the builder's own check did not see: the columns of the layered triangles under the
-    LOWER_AT_NEAREST filler triangles nearest each point are cut by UNTANGLE_CUT, as the untangle passes do (a node
-    cut under MIN_SCALE has no layers; the neighbour ratio kept). How many columns were lowered (0: nothing layered
-    there - lowering cannot mend it)."""
-    from scipy.spatial import cKDTree
-    pts = np.asarray(points, dtype=float).reshape(-1, 3)
-    if not len(pts) or stack.n == 0 or not stack.layered.any():
-        return 0
-    Pf, F = stack.filler_surface()
-    owners = _owners_of_filler(stack)
-    _d, near = cKDTree(Pf[F].mean(axis=1)).query(pts, k=min(LOWER_AT_NEAREST, len(F)))
-    tri = np.unique(owners[np.asarray(near).ravel()])
-    tri = tri[stack.layered[tri]]
-    nodes = np.unique(stack.T[tri].ravel())
-    nodes = nodes[stack.s[nodes] > 0]
-    if not len(nodes):
-        return 0
-    set_scale(stack, nodes, stack.s[nodes] * UNTANGLE_CUT)
-    if rec is not None:
-        rec["lowered_at_points_nodes"] = int(rec.get("lowered_at_points_nodes", 0)) + int(len(nodes))
-    return int(len(nodes))
+BLOCK_ROWS = 250_000
 
 
 def set_scale(stack: LayerStack, nodes, to) -> None:
@@ -937,9 +1053,12 @@ def set_scale(stack: LayerStack, nodes, to) -> None:
     total = float(stack.H[-1])
     ds = (SLOPE_MAX * np.linalg.norm(V[E[:, 1]] - V[E[:, 0]], axis=1) / total) if total > 0 and SLOPE_MAX else None
     ms = MIN_SCALE * float(stack.H[1]) / max(total, 1e-300) if stack.stepped else MIN_SCALE
-    stack.s[nodes] = to
-    stack.s[stack.s < ms] = 0.0
-    stack.s = _ratio_limit(stack.s, E, ds, stack.stepped)
+    # (the taper of these columns alone: one that stood already, by whatever rule it was grown, is as it was past it)
+    top = np.ones(len(V))
+    top[nodes] = to
+    top[top < ms] = 0.0
+    top = _ratio_limit(top, E, ds, stack.stepped)
+    stack.s = np.minimum(stack.s, top)
     stack.s[stack.s < ms] = 0.0
     if stack.stepped:
         stack.s = stepped_snap(stack.H, stack.s, E)
@@ -950,10 +1069,64 @@ def set_scale(stack: LayerStack, nodes, to) -> None:
     stack.s = np.where(used, stack.s, 0.0)
 
 
-def _owners_of_filler(stack: LayerStack) -> np.ndarray:
-    """The wall triangle each filler triangle stands on: a top its layered triangle, a step side the layered triangle
-    of its border edge, a bare triangle itself."""
-    return stack.filler_surface_owned()[2]
+def graded_counts(k: np.ndarray, E: np.ndarray, most: int) -> np.ndarray:
+    """Layer counts per wall node lowered so that no node holds more than STEP_GRADE layers over a neighbour's (`E`: the edges
+    between the nodes that hold layers); `most`: the largest count there is."""
+    for _ in range(most):
+        new = k.copy()
+        np.minimum.at(new, E[:, 0], k[E[:, 1]] + STEP_GRADE)
+        np.minimum.at(new, E[:, 1], k[E[:, 0]] + STEP_GRADE)
+        if np.array_equal(new, k):
+            break
+        k = new
+    return k
+
+
+def cut_to(stack: LayerStack, nodes, count: int) -> None:
+    """These columns hold at most the first `count` (1 or more) of their layers, each as high as it was, and the ones round
+    them step up from it a layer at a time (STEP_GRADE): no other column is touched."""
+    E = _edges(stack.T)
+    live = stack.s > 0
+    k = np.full(len(stack.V), stack.n, dtype=np.int64) if stack.cut is None else stack.cut.copy()
+    k[nodes] = np.minimum(k[nodes], count)
+    stack.cut = graded_counts(k, E[live[E].all(axis=1)], stack.n)
+
+
+class OwnColumns:
+    """WHAT STANDS ON EACH WALL NODE OF A WALL OF GROUPS: its own group's stack (first layer and growth, `own`) up to the
+    layers it holds (`counts`; None: all n). Every height rule asks here how high a column stands at a scale and what
+    scale keeps it under a height, never the tallest stack of the wall (22 Dec: a face of 0.29 mm layers was judged by
+    another face's 0.42 mm ones, and 90 % of a bracket came out lower than it had to)."""
+
+    def __init__(self, H: np.ndarray, own: np.ndarray, counts: np.ndarray | None) -> None:
+        n = len(H) - 1
+        k = np.full(len(own), n) if counts is None else np.where(counts > 0, counts, n)
+        what, self.of = np.unique(np.column_stack([own[:, 0], np.maximum(own[:, 1], 1.0), k]), axis=0, return_inverse=True)
+        self.of = self.of.reshape(-1)
+        self.tables = []
+        for first, growth, c in what:
+            Hg = stack_heights(first, growth, n) if first > 0 else np.asarray(H, dtype=float)
+            table = profile_table(Hg)
+            if table is None:                       # (no growth to give: every height times the scale)
+                table = np.linspace(0.0, 1.0, 2)[:, None] * Hg[None, :]
+            c = int(c)
+            self.tables.append((table[:, c], table[:, c] - table[:, c - 1]))
+
+    def _each(self, x, read) -> np.ndarray:
+        x = np.broadcast_to(np.asarray(x, dtype=float), self.of.shape)
+        out = np.zeros(len(self.of))
+        for i, table in enumerate(self.tables):
+            on = self.of == i
+            out[on] = read(x[on], table)
+        return out
+
+    def top(self, s) -> np.ndarray:
+        """How high (mm) each column stands at the scale `s`."""
+        return self._each(np.clip(s, 0.0, 1.0), lambda x, t: np.interp(x, np.linspace(0.0, 1.0, len(t[0])), t[0]))
+
+    def under(self, h, last: bool = False) -> np.ndarray:
+        """The largest scale at which each column stands at most `h` (mm) high; `last`: at which its last layer is that high."""
+        return self._each(h, lambda x, t: np.interp(x, t[last], np.linspace(0.0, 1.0, len(t[0])), left=0.0, right=1.0))
 
 
 def step_bands(stack: LayerStack, rec: dict) -> np.ndarray:
@@ -979,38 +1152,28 @@ def step_bands(stack: LayerStack, rec: dict) -> np.ndarray:
     return np.array(out, dtype=np.int64)
 
 
-def _pairs(T) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(t1, t2, edge (a, b) as wound in t1) of every edge two triangles share."""
-    E = np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
-    tri = np.tile(np.arange(len(T)), 3)
-    key = np.sort(E, axis=1)
-    order = np.lexsort((key[:, 1], key[:, 0]))
-    ks, ts, es = key[order], tri[order], E[order]
-    same = np.where(np.all(ks[1:] == ks[:-1], axis=1))[0]
-    return ts[same], ts[same + 1], es[same]
-
-
 def _skew(corners, n, c1, c2) -> np.ndarray:
     """checkMesh's face skewness (OpenFOAM primitiveMeshTools::faceSkewness): how far the face centre is from where
     the line between the two cell centres crosses the face, against the face's own reach in that direction (at
     least 0.2 of the line). `corners` (m, k, 3): the face's points. A thin side face between two skinny wall
     triangles whose columns differ in height reads skewed though its angle is small (rotor, lab 30 Nov: 4.2 at 7
     degrees)."""
-    fc = corners.mean(axis=1)
+    q = [corners[:, j] for j in range(corners.shape[1])]
+    fc = sum(q[1:], start=q[0]) / len(q)
     d = c2 - c1
     cpf = fc - c1
-    den = np.einsum("ij,ij->i", n, d)
-    sv = cpf - (np.einsum("ij,ij->i", n, cpf) / np.where(np.abs(den) > 1e-300, den, 1e-300))[:, None] * d
-    svh = sv / np.maximum(np.linalg.norm(sv, axis=1), 1e-300)[:, None]
-    fd = 0.2 * np.linalg.norm(d, axis=1)
-    for j in range(corners.shape[1]):
-        fd = np.maximum(fd, np.abs(np.einsum("ij,ij->i", svh, corners[:, j] - fc)))
-    return np.linalg.norm(sv, axis=1) / np.maximum(fd, 1e-300)
+    den = dot(n, d)
+    sv = cpf - (dot(n, cpf) / np.where(np.abs(den) > 1e-300, den, 1e-300))[:, None] * d
+    far = length(sv)
+    svh = sv / np.maximum(far, 1e-300)[:, None]
+    fd = 0.2 * length(d)
+    for p in q:
+        fd = np.maximum(fd, np.abs(dot(svh, p - fc)))
+    return far / np.maximum(fd, 1e-300)
 
 
 def _angle(n, d) -> np.ndarray:
-    c = np.abs(np.einsum("ij,ij->i", n, d)) / np.maximum(np.linalg.norm(n, axis=1) * np.linalg.norm(d, axis=1),
-                                                         1e-300)
+    c = np.abs(dot(n, d)) / np.maximum(length(n) * length(d), 1e-300)
     return np.degrees(np.arccos(np.clip(c, 0.0, 1.0)))
 
 
@@ -1018,65 +1181,72 @@ def cell_angles(stack: LayerStack) -> tuple[np.ndarray, np.ndarray, np.ndarray, 
     """The out-of-square angle (checkMesh's non-orthogonality, degrees) and the skewness of every face between two
     layer cells: (angles, the wall nodes of the two cells either side (k, 6), side face or not, skewness), side faces
     then level faces."""
-    n = stack.n
-    T = stack.T
-    if n == 0 or not stack.layered.any():
+    n, T, lay = stack.n, stack.T, stack.layered
+    if n == 0 or not lay.any():
         return np.zeros(0), np.zeros((0, 6), dtype=np.int64), np.zeros(0, bool), np.zeros(0)
-    lay = stack.layered
-    t1, t2, e = _pairs_cached(T)
+    t1, t2, e, _e2 = net_of(T, len(stack.V)).pairs
     both = lay[t1] & lay[t2]
-    t1, t2, e = t1[both], t2[both], e[both]
-    tl = np.where(lay)[0]
-    sa, ss, la, ls = _face_measures(stack.points(), stack.column_ids(), T, t1, t2, e, tl, n)
-    ang, skw = sa + la, ss + ls
+    t1, t2, tl = t1[both], t2[both], np.flatnonzero(lay)
+    sa, ss, la, ls = _face_measures(stack.columns, T, t1, t2, e[both], tl, n)
     who = [np.hstack([T[t1], T[t2]])] * n + [np.hstack([T[tl], T[tl]])] * (n - 1)
-    side = np.concatenate([np.full(len(a), i < n) for i, a in enumerate(ang)])   # the first n blocks: side faces
-    return np.concatenate(ang), np.vstack(who), side, np.concatenate(skw)
+    return (np.concatenate([sa.ravel(), la.ravel()]), np.vstack(who), np.arange(sa.size + la.size) < sa.size,
+            np.concatenate([ss.ravel(), ls.ravel()]))
 
 
-#: _pairs(T) of the last wall asked (build asks for it twice a pass, on one wall)
-_PAIRS_LAST: list = [None, None]
+#: what measuring one face of a level holds, bytes (its corners, its cells' centres, the terms of its skewness)
+FACE_BYTES = 1000
+#: the faces a core measures at a time
+FACE_ROWS = 20_000
 
 
-def _pairs_cached(T) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    if _PAIRS_LAST[0] is not T:
-        _PAIRS_LAST[0], _PAIRS_LAST[1] = T, _pairs(T)
-    return _PAIRS_LAST[1]
+def _face_measures(columns, T, t1, t2, e, tl, n) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """cell_angles' numbers for the side faces between layered triangles t1 | t2 on edge e (a row to a level k < n) and
+    for the level faces of layered triangles tl (a row to a level k < n - 1): (side angles, side skewness, level angles,
+    level skewness). A face's numbers come from its two cells' columns alone, and only those are asked for (`columns`, as
+    LayerStack.columns)."""
+    tris, (i1, i2, il) = _numbered([t1, t2, tl], len(T))
+    nodes, (Tr, e) = _numbered([T[tris], e], int(T.max()) + 1 if len(T) else 0)
+    P, up = columns(nodes)
+    m = np.empty((n + 1, len(tris), 3))
+    sa, ss = np.zeros((2, n, len(t1)))
+    la, ls = np.zeros((2, max(n - 1, 0), len(tl)))
 
+    def middle(k: int, lo: int, hi: int) -> None:
+        t = Tr[lo:hi]
+        m[k, lo:hi] = (P[k][t[:, 0]] + P[k][t[:, 1]] + P[k][t[:, 2]]) / 3
 
-def _face_measures(P, ids, T, t1, t2, e, tl, n) -> tuple[list, list, list, list]:
-    """cell_angles' numbers for the side faces between layered triangles t1 | t2 on edge e (a list over the levels
-    k < n) and for the level faces of layered triangles tl (k < n - 1): (side angles, side skewness, level angles,
-    level skewness). A face's numbers come from its two cells' columns alone."""
-    rows = np.unique(np.concatenate([t1, t2, tl]))
-    at = np.full(len(T), -1, dtype=np.int64)
-    at[rows] = np.arange(len(rows))
-    Tr = T[rows]
-    m = [P[ids[Tr, k]].mean(axis=1) for k in range(n + 1)]
-    cen = [m[k] * 0.5 + m[k + 1] * 0.5 for k in range(n)]
-    del m
-    i1, i2, il = at[t1], at[t2], at[tl]
-    sa, ss, la, ls = [], [], [], []
-    for k in range(n):
-        a0, b0, a1, b1 = P[ids[e[:, 0], k]], P[ids[e[:, 1], k]], P[ids[e[:, 0], k + 1]], P[ids[e[:, 1], k + 1]]
-        nq = np.cross(b1 - a0, a1 - b0)                    # the quad's normal (its diagonals)
-        live = np.linalg.norm(nq, axis=1) > 0
-        sa.append(np.where(live, _angle(nq, cen[k][i2] - cen[k][i1]), 0.0))
-        ss.append(np.where(live, _skew(np.stack([a0, b0, b1, a1], axis=1), nq, cen[k][i1], cen[k][i2]), 0.0))
-    Tl = T[tl]
-    for k in range(n - 1):
-        q = P[ids[Tl, k + 1]]
-        nt = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+    def centre(k: int, t: np.ndarray) -> np.ndarray:
+        return m[k][t] * 0.5 + m[k + 1][t] * 0.5
+
+    def side(k: int, lo: int, hi: int) -> None:
+        a, b = e[lo:hi, 0], e[lo:hi, 1]
+        a0, b0, a1, b1 = P[k][a], P[k][b], P[k + 1][a], P[k + 1][b]
+        nq = cross(b1 - a0, a1 - b0)                       # the quad's normal (its diagonals)
+        live = length(nq) > 0
+        c1, c2 = centre(k, i1[lo:hi]), centre(k, i2[lo:hi])
+        sa[k, lo:hi] = np.where(live, _angle(nq, c2 - c1), 0.0)
+        ss[k, lo:hi] = np.where(live, _skew(np.stack([a0, b0, b1, a1], axis=1), nq, c1, c2), 0.0)
+
+    def level(k: int, lo: int, hi: int) -> None:
+        r = il[lo:hi]
+        t = Tr[r]
+        q = P[k + 1][t]
+        nt = cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
         # LAD-cfd-tmp25: over every corner's column (a stepped stack) the level is the top - no face between cells
-        face = (ids[Tl, k + 1] != ids[Tl, k + 2]).any(axis=1)
-        la.append(np.where(face, _angle(nt, cen[k + 1][il] - cen[k][il]), 0.0))
-        ls.append(np.where(face, _skew(q, nt, cen[k][il], cen[k + 1][il]), 0.0))
+        face = up[t, k + 1].any(axis=1)
+        c1, c2 = centre(k, r), centre(k + 1, r)
+        la[k, lo:hi] = np.where(face, _angle(nt, c2 - c1), 0.0)
+        ls[k, lo:hi] = np.where(face, _skew(q, nt, c1, c2), 0.0)
+    # (every level, a piece of the wall at a time, on this process's cores)
+    for jobs in ([(middle, k, len(tris)) for k in range(n + 1)],
+                 [(side, k, len(t1)) for k in range(n)] + [(level, k, len(tl)) for k in range(n - 1)]):
+        pieces = [(f, k, lo, min(lo + FACE_ROWS, w)) for f, k, w in jobs for lo in range(0, w, FACE_ROWS)]
+        if sum(w for _f, _k, w in jobs) < FACE_ROWS:
+            for f, *at in pieces:
+                f(*at)
+        else:
+            list(in_order(lambda j: j[0](*j[1:]), pieces, piece_bytes=FACE_BYTES * FACE_ROWS, room_bytes=float("inf")))
     return sa, ss, la, ls
-
-
-def _levels(x: list, width: int) -> np.ndarray:
-    """A list of per-level arrays as one (levels, width) array."""
-    return np.array(x).reshape(len(x), width) if len(x) else np.zeros((0, width))
 
 
 class _FaceCheck:
@@ -1091,31 +1261,38 @@ class _FaceCheck:
         self.flat: list[np.ndarray] = []
 
     def update(self, stack: LayerStack) -> None:
-        T, n = stack.T, stack.n
+        T, lay = stack.T, stack.layered
         # (a stepped stack squashed keeps every level: the reference for the faces the real one has)
-        flat = replace(stack, s=stack.s * 1e-3, stepped=False)
-        if self.s is None or self.layered is None or not np.array_equal(self.layered, stack.layered):
-            lay = stack.layered
-            t1, t2, e = _pairs_cached(T)
+        flat = replace(stack, s=stack.s * 1e-3, stepped=False, cut=None)
+        if self.s is None or self.layered is None or (lay & ~self.layered).any():
+            t1, t2, e, _e2 = net_of(T, len(stack.V)).pairs
             both = lay[t1] & lay[t2]
-            self.t1, self.t2, self.e = t1[both], t2[both], e[both]
-            self.tl = np.where(lay)[0]
+            self.t1, self.t2, self.e, self.tl = t1[both], t2[both], e[both], np.flatnonzero(lay)
             for st, out in ((stack, self.real), (flat, self.flat)):
-                got = _face_measures(st.points(), st.column_ids(), T, self.t1, self.t2, self.e, self.tl, n)
-                out[:] = [_levels(x, w) for x, w in zip(got, (len(self.t1),) * 2 + (len(self.tl),) * 2, strict=True)]
+                out[:] = _face_measures(st.columns, T, self.t1, self.t2, self.e, self.tl, stack.n)
         else:
-            ch = stack.s != self.s
-            ps = ch[T[self.t1]].any(axis=1) | ch[T[self.t2]].any(axis=1)
-            pl = ch[T[self.tl]].any(axis=1)
-            if ps.any() or pl.any():
+            if not np.array_equal(lay, self.layered):
+                # (the faces of a triangle made bare are none now)
+                ks, kl = lay[self.t1] & lay[self.t2], lay[self.tl]
+                self.t1, self.t2, self.e, self.tl = self.t1[ks], self.t2[ks], self.e[ks], self.tl[kl]
+                for out in (self.real, self.flat):
+                    out[:] = [out[0][:, ks], out[1][:, ks], out[2][:, kl], out[3][:, kl]]
+            ch = (stack.s != self.s)[T].any(axis=1)
+            ps, pl = np.flatnonzero(ch[self.t1] | ch[self.t2]), np.flatnonzero(ch[self.tl])
+            if len(ps) or len(pl):
                 for st, out in ((stack, self.real), (flat, self.flat)):
-                    got = _face_measures(st.points(), st.column_ids(), T, self.t1[ps], self.t2[ps], self.e[ps],
-                                         self.tl[pl], n)
-                    for j, sel in enumerate((ps, ps, pl, pl)):
-                        if len(got[j]):
-                            out[j][:, sel] = np.array(got[j])
+                    got = _face_measures(st.columns, T, self.t1[ps], self.t2[ps], self.e[ps], self.tl[pl], stack.n)
+                    for old, new, sel in zip(out, got, (ps, ps, pl, pl), strict=True):
+                        old[:, sel] = new
         self.s = stack.s.copy()
-        self.layered = stack.layered.copy()
+        self.layered = lay.copy()
+
+    def past(self, limit: float, T: np.ndarray) -> tuple[int, np.ndarray]:
+        """(how many faces are out of square past `limit`, the wall nodes of their two cells)."""
+        sa, la = self.real[0] > limit, self.real[2] > limit
+        js, jl = sa.any(axis=0), la.any(axis=0)
+        return int(sa.sum() + la.sum()), np.unique(np.concatenate([T[self.t1[js]].ravel(), T[self.t2[js]].ravel(),
+                                                                   T[self.tl[jl]].ravel()]))
 
     def bad(self, T: np.ndarray) -> tuple[np.ndarray, int, int]:
         """(the wall nodes (k, 6) of the two cells of every face past the limits, how many such faces, level faces
@@ -1193,20 +1370,24 @@ def _ratio_limit(s: np.ndarray, E: np.ndarray, ds: np.ndarray | None = None, ste
     more than that against the wall, so its faces stay parallel to the wall's. `stepped` (LAD-cfd-tmp25): two layered
     neighbours are graded by their counts instead (stepped_snap: one layer at a time) - a ratio would take a whole
     region down to the one layer of its thinnest node (one layer to two is a ratio of 1 + growth)."""
+    e0, e1 = E[:, 0], E[:, 1]
+    look: np.ndarray | slice = slice(None)
     for _ in range(2000):
-        a, b = s[E[:, 0]], s[E[:, 1]]
-        both = (a > 0) & (b > 0) & (not stepped)
+        a, b = e0[look], e1[look]
+        sa, sb = s[a], s[b]
         new = s.copy()
-        np.minimum.at(new, E[(a > 0) & (b == 0), 0], STEP_FOOT)
-        np.minimum.at(new, E[(b > 0) & (a == 0), 1], STEP_FOOT)
-        np.minimum.at(new, E[both, 0], NEIGHBOUR_RATIO * b[both])
-        np.minimum.at(new, E[both, 1], NEIGHBOUR_RATIO * a[both])
-        if ds is not None:
-            np.minimum.at(new, E[:, 0], b + ds)
-            np.minimum.at(new, E[:, 1], a + ds)
-        if np.allclose(new, s):
+        for x, sx, sy in ((a, sa, sb), (b, sb, sa)):
+            cap = np.where(sy > 0, np.inf if stepped else NEIGHBOUR_RATIO * sy, STEP_FOOT)
+            if ds is not None:
+                cap = np.minimum(cap, sy + ds[look])
+            k = np.flatnonzero(sx > cap)
+            np.minimum.at(new, x[k], cap[k])
+        moved = new != s
+        if np.allclose(new[moved], s[moved]):
             break
         s = new
+        # (an edge with neither end moved holds as it did)
+        look = np.flatnonzero(moved[e0] | moved[e1])
     return s
 
 
@@ -1214,18 +1395,27 @@ def _min_angle(P0, P1, P2) -> np.ndarray:
     out = np.full(len(P0), np.pi)
     for a, b, c in ((P0, P1, P2), (P1, P2, P0), (P2, P0, P1)):
         u, v = b - a, c - a
-        cos = np.einsum("ij,ij->i", u, v) / np.maximum(np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1), 1e-300)
+        cos = dot(u, v) / np.maximum(length(u) * length(v), 1e-300)
         out = np.minimum(out, np.arccos(np.clip(cos, -1.0, 1.0)))
     return out
 
 
-#: LAD-cfd-tmp27, THE STACK WRAPS ROUND A CONVEX CURVE: a convex curve only fans the stack out - the top layer's own
-#: face is wider than the wall's, so FLAT_TOP is held against that width, the top may grow up to
+#: LAD-cfd-tmp27, THE STACK WRAPS ROUND A CONVEX CURVE: a convex curve only fans the stack out - the top may grow up to
 #: TOP_FAN_AREA times its wall triangle with its shape kept (the prism check holds 5), and the shape rules never take a
 #: column to nothing: they stop at the least stack. A wing's nose (3.2 mm radius, 0.6 mm rows, an
 #: 18 mm stack) had no layers - tetrahedra on the wall, 91.9% coverage - and Windsor's rounded edges the same
-RULE_CONVEX = "LAD-cfd-tmp27"
 TOP_FAN_AREA = 4.5
+
+
+#: a layer or a stack is as asked down to this share of it (thinner is said, with why); the ONE rule, by the wall's area.
+#: Counted at 0.999 of it at a triangle's lowest corner, a wall read as far lower than it is: most of it stands
+#: at 95% or more, and what is lower lies at its edges and roots
+FIRST_SHORT = 0.95
+
+
+def _node_area(T, area, n: int) -> np.ndarray:
+    """Each wall node's share of the wall: a third of every triangle on it."""
+    return np.bincount(np.asarray(T).ravel(), np.repeat(np.asarray(area) / 3.0, 3), n)
 
 
 #: LAD-cfd-tmp31, THE CURVE RULE STEPS DOWN WHERE IT BREAKS THE LIMIT: where a face between two layer cells kept or
@@ -1252,105 +1442,110 @@ def _floor_shape(s: np.ndarray, live0: np.ndarray, ms: float, plain: bool = Fals
 
 
 def _shape_heights(V, T, D, s, H, E, rec, ds=None, table=None, stepped: bool = False,
-                   ms: float = MIN_SCALE, plain: bool = False, mean_width: bool = False,
-                   room_cap: bool = False) -> np.ndarray:
-    """The two shape rules (FLAT_TOP, TOP_SHAPE_*): the stack lowered where its top cell would not be flat or its top
-    triangle would be stretched, crowded or turned. `table`: CFDREQ-904's kept-first heights (the top layer of a
-    lowered column is then its own, not the planned one scaled). `plain`: the rules as they were before LAD-cfd-tmp27
-    (no fan, no floor) - the height tmp31 steps a column back down to."""
+                   ms: float = MIN_SCALE, plain: bool = False, even=1.0, cols: OwnColumns | None = None) -> np.ndarray:
+    """The two shape rules (FLAT_TOP, TOP_SHAPE_*): the layers stop growing where the next would stand taller than the
+    first cell on it, and the stack is lowered where its top triangle would be stretched, crowded or turned. `table`:
+    CFDREQ-904's kept-first heights. `even`: the scale of a column of its count of first layers - the width of the wall
+    never takes a column under it, so the first layer stays the one asked. `plain`: lower rules (STEP_BACK_FLAT, no
+    fan, no floor) - the height tmp31 steps a column back down to where a face between its cells is out of square.
+    `cols`: a wall of groups, each column judged by its own last layer and its own top."""
     n = len(H) - 1
     if n == 0:
         return s
     _, area = _face_normals(V, T)
-    root = np.full(len(V), np.inf)
-    np.minimum.at(root, T.ravel(), np.repeat(np.sqrt(area), 3))
-    if (stepped or mean_width) and not plain:
-        root = node_width(V, T)               # LAD-cfd-tmp35 / tmp36: the spot's own width (NODE_WIDTH)
-    flat = scale_for_top(H, FLAT_TOP * np.where(np.isfinite(root), root, 1e300), table, stepped)
-    if room_cap and not plain:
-        # LAD-cfd-tmp40: no cap from the wall cell's width - the room rules and the checks hold the column
-        flat = np.ones(len(V))
-        rec["cap_rule"] = RULE_ROOM_CAP
+    if plain:
+        root = np.full(len(V), np.inf)
+        np.minimum.at(root, T.ravel(), np.repeat(np.sqrt(area), 3))
+    else:
+        root = node_width(V, T)               # LAD-cfd-tmp35: the spot's own width (NODE_WIDTH), not its one sliver's
+    room = (STEP_BACK_FLAT if plain else FLAT_TOP) * np.where(np.isfinite(root), root, 1e300)
+    flat = scale_for_top(H, room, table, stepped) if cols is None else cols.under(room, last=True)
+
+    def tops() -> np.ndarray:
+        return s * H[-1] if cols is None else cols.top(s)
+    if not plain and not stepped:
+        flat = np.maximum(flat, np.minimum(1.0, even))
     live0 = s > 0
-    if not plain and table is None and not stepped and float(H[-1]) > 0:
-        # LAD-cfd-tmp27: on a convex curve the top layer stands on a face wider than the wall's - FLAT_TOP is held
-        # against that face (its width grows as the square root of the top's area over the wall's, about linearly in
-        # the height: 1 + s q), so the stack wraps round a tight nose instead of being cut to nothing there
-        Pt = V + D * float(H[-1])
-        _, a_top = _face_normals(Pt, T)
-        q_t = np.maximum(a_top / np.maximum(area, 1e-300) - 1.0, 0.0)
-        q = np.full(len(V), np.inf)
-        np.minimum.at(q, T.ravel(), np.repeat(q_t, 3))
-        q = np.where(np.isfinite(q), q, 0.0)
-        c = FLAT_TOP * np.where(np.isfinite(root), root, 1e300)
-        dl = max(float(H[-1] - H[-2]), 1e-300)
-        fan = (c * c * q + np.sqrt((c * c * q) ** 2 + 4.0 * dl * dl * c * c)) / (2.0 * dl * dl)
-        grown = np.minimum(1.0, fan) > flat + 1e-12
-        rec["nodes_flat_top_fanned"] = int(grown.sum())
-        rec["convex_rule"] = RULE_CONVEX
-        flat = np.maximum(flat, np.minimum(1.0, fan))
-    rec["nodes_on_the_wall"], rec["flat_top"] = int(live0.sum()), FLAT_TOP
-    rec["nodes_lowered_flat_top"] = int((flat < s - 1e-12).sum())
+    rec["flat_top"] = round(FLAT_TOP, 4)
+    # (the share of the WALL, by area: most of a part's points can be a small part of its wall: its small cells are many)
+    its = _node_area(T, area, len(V)) * live0
+    low = (flat < FIRST_SHORT * s) & (its > 0)
+    rec["wall_share_lowered_flat_top"] = round(float(its[low].sum() / max(float(its.sum()), 1e-300)), 4)
+    if low.any():
+        # (what the stack comes down to there, of its height: the growth it is built with)
+        from meshpipeline.engines.cell_size import middle
+        rec["lowered_flat_top_to"] = round(float(middle(flat[low] / s[low], its[low])), 4)
     s = _ratio_limit(np.minimum(s, flat), E, ds, stepped)
     s = _floor_shape(s, live0, ms, plain)
     if stepped:
         s = stepped_snap(H, s, E)
     base_ang = _min_angle(V[T[:, 0]], V[T[:, 1]], V[T[:, 2]])
     lowered = 0
+    # LAD-cfd-tmp27: a top grown wider than its wall triangle with its shape kept is a convex curve fanning the
+    # stack out - held only to TOP_FAN_AREA (under the prism check's own band), never to TOP_SHAPE_AREA's 2
+    hi = TOP_FAN_AREA if not plain else TOP_SHAPE_AREA[1]
+    bad = np.zeros(len(T), bool)
+    look = np.arange(len(T))
+
+    def shape_lost(lo: int, up: int) -> np.ndarray:
+        r = look[lo:up]
+        t = T[r]
+        A, B, C = (V[t[:, k]] + D[t[:, k]] * high[t[:, k]][:, None] for k in range(3))
+        grown = 0.5 * length(cross(B - A, C - A)) / np.maximum(area[r], 1e-300)
+        return (s[t] > 0).any(axis=1) & ((grown < TOP_SHAPE_AREA[0]) | (grown > hi)
+                                         | (_min_angle(A, B, C) < TOP_SHAPE_ANGLE * base_ang[r]))
     for it in range(TOP_SHAPE_PASSES):
-        Ptop = V + D * (s * H[-1])[:, None]
-        live = (s[T] > 0).any(axis=1)
-        _, a_top = _face_normals(Ptop, T)
-        r = a_top / np.maximum(area, 1e-300)
-        ang = _min_angle(Ptop[T[:, 0]], Ptop[T[:, 1]], Ptop[T[:, 2]])
-        # LAD-cfd-tmp27: a top grown wider than its wall triangle with its shape kept is a convex curve fanning the
-        # stack out - held only to TOP_FAN_AREA (under the prism check's own band), never to TOP_SHAPE_AREA's 2
-        hi = TOP_FAN_AREA if not plain else TOP_SHAPE_AREA[1]
-        bad = live & ((r < TOP_SHAPE_AREA[0]) | (r > hi) | (ang < TOP_SHAPE_ANGLE * base_ang))
+        high = tops()
+        with Rows(len(look)) as rows:
+            bad[look] = np.concatenate(rows(shape_lost))
         rec[f"top_shape_bad_pass_{it}"] = int(bad.sum())
         if not bad.any():
             break
         nodes = np.unique(T[bad].ravel())
         lowered += len(nodes)
+        was = s.copy()
         s[nodes] *= TOP_SHAPE_CUT
         s = _floor_shape(s, live0, ms, plain)
         s = _ratio_limit(s, E, ds, stepped)
         if stepped:
             s = stepped_snap(H, s, E)
+        look = np.flatnonzero((s != was)[T].any(axis=1))         # (the others' tops stand as they did)
     rec["nodes_lowered_top_shape"] = int(lowered)
     # a wrinkled layer top hands the filler a wrinkled surface: the peaks are lowered (never a node raised)
     before = s.copy()
     # a stepped stack's steps are graded one layer at a time already (stepped_snap): no peaks to lower
+    live = E[(s[E[:, 0]] > 0) & (s[E[:, 1]] > 0)]
+    a, b = live[:, 0], live[:, 1]
+    cnt = (np.bincount(a, minlength=len(s)) + np.bincount(b, minlength=len(s))).astype(float)
     for _ in range(0 if stepped else SMOOTH_HEIGHT_PASSES):
-        both = (s[E[:, 0]] > 0) & (s[E[:, 1]] > 0)
-        tot = np.zeros(len(s))
-        cnt = np.zeros(len(s))
-        np.add.at(tot, E[both, 0], s[E[both, 1]])
-        np.add.at(tot, E[both, 1], s[E[both, 0]])
-        np.add.at(cnt, E[both, 0], 1.0)
-        np.add.at(cnt, E[both, 1], 1.0)
-        cap = (1.0 + SMOOTH_HEIGHT_SLACK) * tot / np.maximum(cnt, 1.0)
-        s = np.where(cnt > 0, np.minimum(s, cap), s)
+        tot = np.bincount(a, s[b], len(s)) + np.bincount(b, s[a], len(s))
+        s = np.where(cnt > 0, np.minimum(s, (1.0 + SMOOTH_HEIGHT_SLACK) * tot / np.maximum(cnt, 1.0)), s)
     s = _floor_shape(s, live0, ms, plain)
     if stepped:
         s = stepped_snap(H, s, E)
     rec["nodes_lowered_smooth"] = int((s < before - 1e-12).sum())
-    rec["top_wrinkle_p99_deg"] = _wrinkle(V, T, D, s, H)
+    rec["top_wrinkle_p99_deg"] = _wrinkle(V, T, D, tops() / max(float(H[-1]), 1e-300), H)
     return s
 
 
-def _fan_local_undo(stack: LayerStack, s_plain: np.ndarray, E, ds, ms: float, carries, rec: dict) -> None:
+def _fan_local_undo(stack: LayerStack, s_plain: np.ndarray, E, ds, ms: float, carries, rec: dict,
+                    faces: _FaceCheck) -> None:
     """LAD-cfd-tmp31: the faces between layer cells measured as built; where one is past FAN_FACE_MAX and a column of
     its two cells stands higher than the pre-tmp27 rules let it (s_plain), those columns step back down to that height
-    - there alone, a pass at a time. Recorded: the nodes stepped down, the faces past before and after, and where."""
+    - there alone, a pass at a time. Recorded: the nodes stepped down, the faces past before and after, and where.
+    `faces`: the stack's faces as last measured."""
     undone = np.zeros(len(stack.s), bool)
-    ang, who, _side, _skw = cell_angles(stack) if stack.layered.any() else (np.zeros(0), None, None, None)
-    bad = ang > FAN_FACE_MAX
-    first = left = int(bad.sum())
+
+    def past() -> tuple[int, np.ndarray]:
+        if not stack.layered.any():
+            return 0, np.zeros(0, np.int64)
+        faces.update(stack)
+        return faces.past(FAN_FACE_MAX, stack.T)
+    left, nodes = past()
+    first = left
     for _ in range(FAN_UNDO_PASSES):
         if not left:
             break
-        nodes = np.unique(who[bad].ravel())
         nodes = nodes[stack.s[nodes] > s_plain[nodes] + 1e-12]
         if not len(nodes):
             break
@@ -1362,14 +1557,13 @@ def _fan_local_undo(stack: LayerStack, s_plain: np.ndarray, E, ds, ms: float, ca
         if stack.stepped:
             stack.s = stepped_snap(stack.H, stack.s, E)
         stack.layered = carries(stack.s)
-        ang2, who2, _side, _skw = cell_angles(stack) if stack.layered.any() else (np.zeros(0), None, None, None)
-        bad2 = ang2 > FAN_FACE_MAX
-        if int(bad2.sum()) >= left:
+        left2, nodes2 = past()
+        if left2 >= left:
             # a face skewed already on the wall itself: stepping down does not square it - the pass is taken back
             stack.s, stack.layered = keep_s, keep_lay
             break
         undone[nodes] = True
-        ang, who, bad, left = ang2, who2, bad2, int(bad2.sum())
+        left, nodes = left2, nodes2
     rec["fan_rule"] = RULE_FAN_LOCAL
     rec["fan_undo_nodes"] = int(undone.sum())
     rec["fan_faces_past_before"] = int(first or 0)
@@ -1389,34 +1583,23 @@ def _wrinkle(V, T, D, s, H) -> float:
     Ptop = V + D * (s * H[-1])[:, None]
     live = (s[T] > 0).any(axis=1)
 
-    def normals(P):
-        n = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
-        return n / np.maximum(np.linalg.norm(n, axis=1)[:, None], 1e-300)
-    nw, nt = normals(V), normals(Ptop)
-    E = np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
-    tri = np.tile(np.arange(len(T)), 3)
-    key = np.sort(E, axis=1)
-    order = np.lexsort((key[:, 1], key[:, 0]))
-    ks, ts = key[order], tri[order]
-    same = np.where(np.all(ks[1:] == ks[:-1], axis=1))[0]
-    a, b = ts[same], ts[same + 1]
+    a, b, _e1, _e2 = net_of(T, len(V)).pairs
     ok = live[a] & live[b]
     if not ok.any():
         return 0.0
-    aw = np.degrees(np.arccos(np.clip(np.einsum("ij,ij->i", nw[a[ok]], nw[b[ok]]), -1, 1)))
-    at = np.degrees(np.arccos(np.clip(np.einsum("ij,ij->i", nt[a[ok]], nt[b[ok]]), -1, 1)))
-    return round(float(np.percentile(at - aw, 99)), 2)
+    a, b = a[ok], b[ok]
+
+    def turn(P):
+        n = unit(_face_normals(P, T)[0])
+        return np.degrees(np.arccos(np.clip(dot(n[a], n[b]), -1, 1)))
+    return round(float(np.percentile(turn(Ptop) - turn(V), 99)), 2)
 
 
 def _node_edge(V, E) -> np.ndarray:
     """The mean length of the wall edges at each node (the size the filler's first cells take there)."""
-    L = np.linalg.norm(V[E[:, 1]] - V[E[:, 0]], axis=1)
-    tot = np.zeros(len(V))
-    cnt = np.zeros(len(V))
-    for k in range(2):
-        np.add.at(tot, E[:, k], L)
-        np.add.at(cnt, E[:, k], 1.0)
-    return tot / np.maximum(cnt, 1.0)
+    ends = np.concatenate([E[:, 0], E[:, 1]])
+    L = length(V[E[:, 1]] - V[E[:, 0]])
+    return np.bincount(ends, np.tile(L, 2), len(V)) / np.maximum(np.bincount(ends, minlength=len(V)), 1.0)
 
 
 def _slot_height(gap, edge, sides: float) -> np.ndarray:
@@ -1457,6 +1640,8 @@ def _floor_gap(V, D, floor) -> np.ndarray:
 #: leaves the visibility cone (the wall meets the plane at a shallow angle: about 25 degrees and under) has no layers
 #: (the taper, as before); the stack in the plane is held to the room across the rim (the slot rule, LAD-cfd-26, on the
 #: rim's own polygon); and a column whose top passes through the plane inside the rim is cut like a crossing.
+#: A lid that is not flat (on a round pipe's outside, across a skew mouth) is met the same way along its own surface
+#: (lid_surface.Lid, the meet's "lid").
 #: a point this share of the first layer past the plane is through it
 MEET_THROUGH_SHARE = 0.01
 
@@ -1549,6 +1734,16 @@ def _meet_room(V: np.ndarray, D: np.ndarray, m: dict) -> np.ndarray:
     return out
 
 
+def _lid_bend(meets: list[dict], V, D, reach: float) -> np.ndarray | None:
+    """LayerStack.bend of the rims whose opening is curved; None with none."""
+    out = None
+    for m in meets:
+        if m.get("lid") is not None:
+            out = np.zeros((len(V), 2, 3)) if out is None else out
+            out[m["nodes"]] = m["lid"].bend(V[m["nodes"]], D[m["nodes"]], reach)
+    return out
+
+
 def _through_meets(stack: LayerStack) -> np.ndarray:
     """The live nodes whose top stands past a meet's plane (MEET_THROUGH_SHARE of the first layer) over the inside of
     that meet's rim or within the stack's height of the rim (a wall meeting the plane at a shallow angle: the columns
@@ -1557,14 +1752,20 @@ def _through_meets(stack: LayerStack) -> np.ndarray:
     if not stack.meets or stack.n == 0:
         return np.zeros(0, np.int64)
     live = stack.live_nodes()
-    top = stack.V[live] + stack.D[live] * (stack.s[live] * stack.H[-1])[:, None]
+    top = stack.at(live, stack.s[live] * stack.H[-1])
     tol = MEET_THROUGH_SHARE * float(stack.H[1])
     reach = float(stack.H[-1])
     out = []
     for m in stack.meets:
         nn, u, v = _plane_frame(m["normal"])
-        sd = (top - m["origin"]) @ nn
-        cand = np.where(sd > tol)[0]
+        lid = m.get("lid")
+        if lid is None:
+            cand = np.where((top - m["origin"]) @ nn > tol)[0]
+        else:
+            # (the lid is closed anew through the tops of its own rim's columns: what stands past those, not they)
+            sd, own_ = lid.past(top), np.isin(live, m["nodes"])
+            off = float(np.abs(sd[own_]).max()) if own_.any() else 0.0
+            cand = np.where((sd > tol + off) & ~own_)[0]
         if not len(cand):
             continue
         polys = [np.c_[stack.V[lp] @ u, stack.V[lp] @ v] for lp in m["loops"]]
@@ -1582,11 +1783,9 @@ def _through_meets(stack: LayerStack) -> np.ndarray:
     return np.unique(np.concatenate(out)) if out else np.zeros(0, np.int64)
 
 
-#: CFDREQ-56: the local plan's top layer sits this far under FLAT_TOP of the node's smallest wall face, and no node's
-#: plan is more than LOCAL_PLAN_GRADE times its neighbour's (under NEIGHBOUR_RATIO, so the taper never fights it)
+#: CFDREQ-56: a counted column's top layer sits this far under FLAT_TOP of the node's own width
 RULE_LOCAL_PLAN = "CFDREQ-56"
 LOCAL_PLAN_MARGIN = 0.9
-LOCAL_PLAN_GRADE = 1.3
 
 
 #: LAD-cfd-tmp35, THE COUNT FROM THE SPOT'S OWN WIDTH, AND THE GROWTH BEFORE THE COUNT: on a wrapped wall a node's room was
@@ -1598,29 +1797,14 @@ RULE_LOCAL_COUNT = "LAD-cfd-tmp35"
 NODE_WIDTH = "mean"
 GROWTH_FLOOR = 1.1
 
-#: LAD-cfd-tmp36, THE ASKED COUNT IS KEPT SPOT BY SPOT; THE STACK IS MADE THINNER TO FIT: on a wrapped wall every column
-#: keeps every asked layer, each height scaled down by the same share where the spot's cells are smaller than the plan's
-#: (the first layer thinner there: its y+ is measured and said, with the all-y+ advice), so the top layer stays
-#: FLAT_TOP of the spot's own width (node_width) and the stack about two of its cells deep. A column holds no layer only
-#: where even that stack does not fit (a gap, a sharp inside corner, a column the checks took down) or its first layer
-#: would be under KEEP_COUNT_MIN_SCALE of the planned one - there alone, said with where and how much (first_cells).
-#: Before (tmp25) each spot kept the asked HEIGHTS and dropped layers: the plan's first layer was taller than the room
-#: on most of a wrapped wall (a vehicle: planned 2.88 mm on 9.7 mm cells, wrapped cells 0.3-0.6 mm), so 72-99% of it
-#: held one thin layer of the 3-7 asked (joined rerun, 5 Dec: 8 external parts)
+#: LAD-cfd-tmp36, THE ASKED COUNT IS KEPT SPOT BY SPOT: on a wrapped wall a column holds no layer only where its first
+#: would be under KEEP_COUNT_MIN_SCALE of the planned one (a gap, a sharp inside corner, a column the checks took down) -
+#: there alone, said with where and how much (first_cells). Its heights follow the one rule of every wall: the asked first
+#: layer wherever there is room (CFDREQ-904), growing until a layer is as tall as the first cell on it (FLAT_TOP)
 RULE_KEEP_COUNT = "LAD-cfd-tmp36"
 KEEP_COUNT_MIN_SCALE = 0.01
-#: LAD-cfd-tmp40, THE STACK'S HEIGHT IS THE FLOW'S, HELD BY THE ROOM ROUND IT: on a count-kept wall (tmp36) the columns
-#: get no cap from the width of the wall cell they stand on (no plan scale, no FLAT_TOP) - the stack is the planned
-#: one (first height, growth, count) wherever it has room, and is held only by the rules that measure room and
-#: smoothness: the gap to a facing wall (GAP_SHARE, the slot rule), inside corners (CONVERGE_SHARE), the neighbours
-#: (NEIGHBOUR_RATIO, SLOPE_MAX), the top's own shape and the prism and face checks. Where a face between layer cells is
-#: still past FAN_FACE_MAX once built, those columns step down to the width rule's height there alone
-#: (_fan_local_undo). tmp36's width-scaled stack on a wrapped vehicle wall of 0.33 mm cells was about 0.13 mm tall
-RULE_ROOM_CAP = "LAD-cfd-tmp40"
 #: ...and the bare spots first_cells names (largest first)
 BARE_SPOTS_SAID = 5
-#: LAY-tmp1: the full-stack share is said against the count ASKED (build's `asked`), the count built apart
-RULE_FULL_ASKED = "LAY-tmp1"
 
 
 def node_width(V, T) -> np.ndarray:
@@ -1633,10 +1817,7 @@ def node_width(V, T) -> np.ndarray:
         root = np.full(len(V), np.inf)
         np.minimum.at(root, T.ravel(), np.repeat(w, 3))
         return root
-    num = np.zeros(len(V))
-    den = np.zeros(len(V))
-    np.add.at(num, T.ravel(), np.repeat(w * area, 3))
-    np.add.at(den, T.ravel(), np.repeat(area, 3))
+    num, den = (np.bincount(T.ravel(), np.repeat(x, 3), len(V)) for x in (w * area, area))
     return np.where(den > 0, num / np.maximum(den, 1e-300), np.inf)
 
 
@@ -1673,43 +1854,6 @@ def fit_growth(V, T, *, first: float, growth: float, n: int) -> tuple[float, dic
                     "mean_layers_asked_growth": round(float((k0 * na).sum()) / tot, 3),
                     "mean_layers_used_growth": round(float((k1 * na).sum()) / tot, 3),
                     "full_share_used_growth": round(float(na[k1 >= n].sum()) / tot, 4)}
-
-
-def local_plan_scale(V, T, *, first: float, growth: float, n: int, stepped: bool = False,
-                     mean_width: bool = False) -> np.ndarray:
-    """CFDREQ-56, THE PLAN THAT FOLLOWS THE LOCAL WALL SIZE (a wrapped wall: its triangles are far smaller on thin parts
-    and edges than the body plan's, and a body-sized stack is cut nearly everywhere there - lab 30 Nov: the glider's
-    full stack on 0% of its wall). Per node the share of the asked stack whose top layer is LOCAL_PLAN_MARGIN x
-    FLAT_TOP of the node's smallest wall face's width (the square root of its area) - the same count and growth, every
-    height scaled - graded so no node's share is over LOCAL_PLAN_GRADE x a neighbour's. 1 where the asked stack fits.
-    `stepped` (LAD-cfd-tmp25): the whole asked layers whose top layer is within that bound, at their asked heights
-    (one thinner layer where not even one is), counts graded one layer at a time. `mean_width` (LAD-cfd-tmp36): the
-    node's room from its own faces' mean width (node_width), every asked layer kept and scaled."""
-    V = np.asarray(V, dtype=float)
-    T = np.asarray(T, dtype=np.int64)
-    H = stack_heights(first, growth, n)
-    if n <= 0 or len(H) < 2:
-        return np.ones(len(V))
-    top = float(H[-1] - H[-2])
-    _nrm, area = _face_normals(V, T)
-    root = np.full(len(V), np.inf)
-    np.minimum.at(root, T.ravel(), np.repeat(np.sqrt(np.maximum(area, 0.0)), 3))
-    if mean_width and not stepped:
-        root = node_width(V, T)
-    E = _edges(T)
-    if stepped:
-        root = node_width(V, T)               # LAD-cfd-tmp35: the spot's own width (NODE_WIDTH)
-        room = LOCAL_PLAN_MARGIN * FLAT_TOP * np.where(np.isfinite(root), root, 1e300)
-        return stepped_snap(H, scale_for_top(H, room, stepped=True), E)
-    sp = np.minimum(1.0, LOCAL_PLAN_MARGIN * FLAT_TOP * root / max(top, 1e-300))
-    for _ in range(2000):
-        new = sp.copy()
-        np.minimum.at(new, E[:, 0], LOCAL_PLAN_GRADE * sp[E[:, 1]])
-        np.minimum.at(new, E[:, 1], LOCAL_PLAN_GRADE * sp[E[:, 0]])
-        if np.allclose(new, sp):
-            break
-        sp = new
-    return sp
 
 
 def first_cells(stack: LayerStack, first: float) -> dict:
@@ -1771,7 +1915,7 @@ def bare_spots(V, T, bare: np.ndarray, area: np.ndarray | None = None, most: int
         return out
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    t1, t2, _e = _pairs(T)
+    t1, t2, _e1, _e2 = net_of(T, len(V)).pairs
     both = bare[t1] & bare[t2]
     pos = np.full(len(T), -1, np.int64)
     pos[idx] = np.arange(len(idx))
@@ -1790,11 +1934,55 @@ def bare_spots(V, T, bare: np.ndarray, area: np.ndarray | None = None, most: int
     return out
 
 
+#: why a column has a thinner first layer than asked: the rule that first took it under its count of first layers
+SHORT_WHY = ("", "corner", "facing", "beside", "top", "lean", "cross", "bare")
+
+
+class _Short:
+    """WHERE AND WHY THE FIRST LAYER IS THINNER THAN ASKED: after each rule that lowers columns, the ones it took under
+    their count of first layers (`even`, the scale where a column is n first layers) are noted with that rule."""
+
+    def __init__(self, nv: int, even):
+        self.under = np.broadcast_to(np.asarray(even, dtype=float), (nv,)) * FIRST_SHORT
+        self.why = np.zeros(nv, np.int8)
+
+    def note(self, s: np.ndarray, why: str) -> None:
+        self.why[(self.why == 0) & (s < self.under)] = SHORT_WHY.index(why)
+
+    def say(self, stack: LayerStack, first: np.ndarray, area: np.ndarray) -> dict:
+        """{asked_mm, wall_share (of the wall, by area, with a thinner first layer), by: [{why, wall_share, first_mm (its
+        middle), least_mm, at_mm (where the least is)}], most first}: a wall triangle by its corners' mean, its reason
+        its lowest corner's. `first`: the first layer asked per node (mm)."""
+        T = stack.T
+        got = stack.heights(np.arange(len(stack.V)))[:, 1]
+        ask = first[T].mean(axis=1)
+        tri = np.where(stack.layered, got[T].mean(axis=1), 0.0)
+        low = stack.layered & (tri < FIRST_SHORT * ask)
+        tot = max(float(area.sum()), 1e-300)
+        share = np.where(first > 0, got / np.where(first > 0, first, 1.0), 1.0)
+        corner = T[np.arange(len(T)), np.argmin(share[T], axis=1)]
+        why = np.where(stack.s[corner] > 0, self.why[corner], SHORT_WHY.index("bare"))
+        why = np.where(why == 0, SHORT_WHY.index("beside"), why)
+        by = []
+        for w in np.unique(why[low]):
+            k = np.flatnonzero(low & (why == w))
+            o = k[np.argsort(tri[k])]
+            c = np.cumsum(area[o])
+            i = int(o[0])
+            by.append({"why": SHORT_WHY[int(w)], "wall_share": round(float(c[-1]) / tot, 4),
+                       "first_mm": round(float(tri[o[min(int(np.searchsorted(c, 0.5 * c[-1])), len(o) - 1)]]), 5),
+                       "least_mm": round(float(tri[i]), 5),
+                       "at_mm": [round(float(v), 3) for v in stack.V[T[i]].mean(axis=0)]})
+        return {"asked_mm": round(float(stack.H[1]), 6), "wall_share": round(float(area[low].sum()) / tot, 4),
+                "by": sorted(by, key=lambda r: -r["wall_share"])}
+
+
 def _room_limits(V, T, D, E, total: float, rec: dict, *, gap_wall=None, floor=None,
-                 kept_meets=()) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                 kept_meets=(), short: _Short | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(scale per node, slot-cut nodes, the gap that cut them): the stack held by its room alone - where two nodes'
     directions converge (CONVERGE_SHARE), where a ray meets the wall again or the floor (GAP_SHARE, the slot rule)
-    and across a meet's rim. Every later rule only lowers these."""
+    and across a meet's rim. Every later rule only lowers these. D as built (upright_length): the room along a leaning
+    column is measured along it."""
     s = np.ones(len(V))
     slot_cut = np.zeros(len(V), bool)               # LAD-cfd-26 bound tighter than GAP_SHARE here
     slot_gap = np.full(len(V), np.inf)
@@ -1808,26 +1996,34 @@ def _room_limits(V, T, D, E, total: float, rec: dict, *, gap_wall=None, floor=No
     lim = np.minimum(1.0, CONVERGE_SHARE * tstar / total)
     np.minimum.at(s, E[:, 0], lim)
     np.minimum.at(s, E[:, 1], lim)
+    if short is not None:
+        short.note(s, "corner")
     edge = _node_edge(V, E)
+    long = np.maximum(np.linalg.norm(D, axis=1), 1e-300)
+    D = D / long[:, None]
+    tall = total * long                            # the stack's own length along each column
+    most = float(tall.max())
     # the rays reach as far as a slot can bind: two stacks and the core
-    reach = 3.0 * total if SLOT_CORE is None else max(3.0 * total, 2.0 * total + SLOT_CORE * float(edge.max()))
-    gap = _gap_limits(V, T, D, reach, gap_wall)
+    reach = 3.0 * most if SLOT_CORE is None else max(3.0 * most, 2.0 * most + SLOT_CORE * float(edge.max()))
+    gap = net_of(T, len(V)).once("gap", lambda: _gap_limits(V, T, D, reach, gap_wall), V, D, reach, gap_wall)
     gaps = [(gap, 2.0)]
     if floor is not None:
         # the floor has no layers of its own: the core is what this stack leaves
         gaps.append((_floor_gap(V, D, floor), 1.0))
     for g_, sides in gaps:
         hs = _slot_height(g_, edge, sides)
-        cut = hs < np.minimum(GAP_SHARE * g_, total) - 1e-12
+        cut = hs < np.minimum(GAP_SHARE * g_, tall) - 1e-12
         slot_cut |= cut
         slot_gap = np.where(cut, np.minimum(slot_gap, g_), slot_gap)
-        s = np.minimum(s, hs / total)
+        s = np.minimum(s, hs / tall)
     for m in kept_meets or ():
         # the room across the rim, in the plane: the slot rule on the rim's own polygon (stacks on both sides)
         room = _meet_room(V, D, m)
         hs = _slot_height(room, edge[m["nodes"]], 2.0)
-        s[m["nodes"]] = np.minimum(s[m["nodes"]], hs / total)
-        rec["meet_nodes_room_cut"] = rec.get("meet_nodes_room_cut", 0) + int((hs < total).sum())
+        s[m["nodes"]] = np.minimum(s[m["nodes"]], hs / tall[m["nodes"]])
+        rec["meet_nodes_room_cut"] = rec.get("meet_nodes_room_cut", 0) + int((hs < tall[m["nodes"]]).sum())
+    if short is not None:
+        short.note(s, "facing")
     rec["nodes_cut_slot_core"] = int(slot_cut.sum())
     return s, slot_cut, slot_gap
 
@@ -1837,22 +2033,23 @@ def _room_limits(V, T, D, E, total: float, rec: dict, *, gap_wall=None, floor=No
 #: and the columns behind it rise from there by at most TAPER_RISE x their distance along the wall to the border - the
 #: layer top slopes up at atan(TAPER_RISE) - so the taper is (1 - STEP_FOOT) x stack height / TAPER_RISE long, in as
 #: many wall cells as that takes, and the stack stands full, its first layer the asked one, beyond it. The rise is the
-#: flatness every top cell is held to (FLAT_TOP: a cell's height at most that share of its width), here for the cells
+#: flatness a stepped-back cell is held to (STEP_BACK_FLAT: a cell's height at most that share of its width), here for the cells
 #: of the slope over one wall cell. Measured on the wing groups case (local OpenFOAM 11; worst non-orthogonality /
 #: worst skewness / faces skewed past 3): no foot, the slope alone at a rise of 2.5 (68 deg) 67.7 / 3.88 / 1,331 -
 #: the full stack leaning over the 90-degree end faces; 0.58 67.4 / 3.70 / 1,406; FLAT_TOP 68.1 / 3.55 / 293; 0.27
 #: 67.0 / 2.93 / 0 over a 3.4 mm band. Before, STEP_FOOT then NEIGHBOUR_RATIO (1.5 a node) made a fixed ramp of about
 #: 5 wall cells - 7.5 mm on the wing's F1/F4 border, its first layer thinner than asked all along it (66.8 / 2.93 / 0)
 RULE_TAPER = "CFDREQ-64"
-TAPER_RISE = FLAT_TOP
+TAPER_RISE = STEP_BACK_FLAT
 
 
 def taper_caps(V: np.ndarray, E: np.ndarray, s: np.ndarray, tops: np.ndarray, free: np.ndarray,
-               rec: dict | None = None, rise: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+               rec: dict | None = None, rise: float | None = None, cols: OwnColumns | None = None) -> tuple[np.ndarray, np.ndarray]:
     """RULE_TAPER: (the scales `s` capped, the columns capped). A column beside a `free` (bare) node stands at most
     STEP_FOOT of its full top (`tops` is its top at scale s, mm); one behind it at most that plus `rise` (TAPER_RISE)
     x its distance along the wall to the nearest such border column; s is lowered in proportion (the column's own
-    levels at a lower scale). Recorded: the rise, its angle and the columns capped."""
+    levels at a lower scale; `cols`: at the scale that brings its own top down to it). Recorded: the rise, its angle and
+    the columns capped."""
     s = np.asarray(s, dtype=float).copy()
     r = TAPER_RISE if rise is None else float(rise)
     free = np.asarray(free, dtype=bool)
@@ -1863,10 +2060,11 @@ def taper_caps(V: np.ndarray, E: np.ndarray, s: np.ndarray, tops: np.ndarray, fr
         line[E[f0 & live[E[:, 1]], 1]] = True
         line[E[f1 & live[E[:, 0]], 0]] = True
     d = wall_distance(V, E, line)
-    full = np.where(live, np.asarray(tops, dtype=float) / np.maximum(s, 1e-300), 0.0)
+    tops = np.asarray(tops, dtype=float)
+    full = np.where(live, tops / np.maximum(s, 1e-300) if cols is None else cols.top(1.0), 0.0)
     allow = STEP_FOOT * full + r * d
-    over = live & np.isfinite(d) & (s * full > allow * (1.0 + 1e-9))
-    s[over] = allow[over] / np.maximum(full[over], 1e-300)
+    over = live & np.isfinite(d) & (tops > allow * (1.0 + 1e-9))
+    s[over] = (allow / np.maximum(full, 1e-300) if cols is None else cols.under(np.where(over, allow, 0.0)))[over]
     if rec is not None:
         rec.update(taper_rule=RULE_TAPER, taper_rise=float(r), taper_slope_deg=round(float(np.degrees(np.arctan(r))), 2),
                    taper_foot=float(STEP_FOOT), taper_columns_capped=int(over.sum()),
@@ -1876,10 +2074,8 @@ def taper_caps(V: np.ndarray, E: np.ndarray, s: np.ndarray, tops: np.ndarray, fr
 
 def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
           gap_wall=None, floor: tuple[int, float, int] | None = None, bare_nodes=None,
-          plan_scale=None, closing=None, meets=None, keep_first: bool | None = None,
-          first_floor: float = 1.0, stepped: bool = False, keep_count: bool = False,
-          room_cap: bool = False,
-          asked: int | None = None, own=None, taper_to=None) -> LayerStack:
+          plan_scale=None, closing=None, meets=None, stepped: bool = False, keep_count: bool = False,
+          asked: int | None = None, own=None, taper_to=None, counts=None) -> LayerStack:
     """The stack on a closed wall (V, T facing into the fluid; millimetres). `gap_wall` (V, T): the surface the gap rays
     meet, when it is not the wall itself. `floor` (axis, place, +1 or -1 as the fluid is on the floor's + or - side):
     a body on the ground, its wall open where it meets the floor - the nodes on the floor get no layers (the stack
@@ -1887,25 +2083,25 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
     per wall node): any other nodes with no layers, the stack tapering to them the same way (an internal wall's rims,
     where staged caps close the filler surface; a wrapped wall's spots under checkMesh's bad cells, LAD-cfd-30). None:
     unchanged. `plan_scale` (float per wall node, 0..1): the stack's plan at each node as a share of the asked one
-    (CFDREQ-56, a wrapped wall: local_plan_scale) - a cap on the node's scale before every other rule; None: the asked
+    (groups of faces: bodyfit_mesh.group_layers) - a cap on the node's scale before every other rule; None: the asked
     stack everywhere. `closing` (points, triangles): the triangles that close the filler surface beyond the stack (an
     internal wall's opening caps), a corner under len(V) the wall node, one at or past it `points[i - len(V)]`; the
     filler surface may not cross them either (LAD-cfd-25: 157383, 157702 - a wall meeting its opening almost along it
     lifts the layer top through the cap and no filler could fill). `meets` [{"nodes": wall node ids on the wall's
-    open rim in a plane, "normal": the plane's normal out of the fluid, "origin": a point of it}]: THE STACK MEETS THAT
-    PLANE (MEET_THROUGH_SHARE's rule above) - those nodes keep their stack, turned into the plane; the stack's
+    open rim in a plane, "normal": the plane's normal out of the fluid, "origin": a point of it, "lid": the surface there
+    when it is not that plane (lid_surface.Lid)}]: THE STACK MEETS THAT PLANE (MEET_THROUGH_SHARE's rule above) - those nodes keep their stack, turned into the plane; the stack's
     `meet_rings()` are the loops the caller closes inside. A meet whose rim is not simple loops is dropped (its nodes
     bare, as `bare_nodes`). None: unchanged. `stepped` (LAD-cfd-tmp25, a wrapped wall): each column holds the whole
     asked layers that fit it, at their asked heights (RULE_STEPPED) - not every height scaled. `keep_count`
-    (LAD-cfd-tmp36, a wrapped wall): every column keeps every asked layer, all its heights scaled to fit the spot (its
-    room from its faces' mean width), none only under KEEP_COUNT_MIN_SCALE of the stack. `room_cap` (LAD-cfd-tmp40,
-    with keep_count): no cap from the wall cell's width - the room rules alone hold the column. `asked` (LAY-tmp1): the count asked when the
-    caller builds fewer (`n`, e.g. after a memory fit) - the full-stack share is said against it (RULE_FULL_ASKED);
-    None: `n` is the count asked. `own`
+    (LAD-cfd-tmp36, a wrapped wall): a column holds no layer only under KEEP_COUNT_MIN_SCALE of the stack (else
+    MIN_SCALE). `asked` (LAY-tmp1): the count asked when the caller builds fewer (`n`, e.g. after a memory fit) - the
+    layers are said against it (layers_said); None: `n` is the count asked. `own`
     ((nv, 2), CFDREQ-64): each node's group first layer (mm) and growth, its column that stack cut at its count
     (own_heights); None: the planned stack everywhere. `taper_to` (bool per node, CFDREQ-64): bare nodes the stack
     comes down to by its slope alone (taper_caps), as short as TAPER_RISE lets it, not by STEP_FOOT's ramp; None:
-    every bare node as above."""
+    every bare node as above. `counts` (int per node): the layers ASKED at each node where the faces ask different numbers.
+    A column holds that many, stepped down a layer at a time only beside a node asked for fewer; no height rule takes one
+    away (22 Dec: a bracket asked for 4, 2 and none got 1 to 3 on the faces of 4), they lower its heights as with one count."""
     rec = {} if rec is None else rec
     V = np.asarray(V, dtype=float)
     T = np.asarray(T, dtype=np.int64)
@@ -1913,24 +2109,39 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
     total = float(H[-1])
     stepped = bool(stepped) and n >= 2
     keep_count = bool(keep_count) and not stepped
-    room_cap = bool(room_cap) and keep_count
     # a stepped stack's one thin layer may come down to ms of ONE asked layer, as a one-layer stack's does
     ms = MIN_SCALE * float(H[1]) / max(total, 1e-300) if stepped else MIN_SCALE
     if stepped:
         rec["stepped_rule"] = RULE_STEPPED
-        keep_first = False
     if keep_count:
-        # LAD-cfd-tmp36: the count kept, the heights scaled - down to KEEP_COUNT_MIN_SCALE of the stack before none
+        # LAD-cfd-tmp36: the count kept - down to KEEP_COUNT_MIN_SCALE of the stack before none
         ms = KEEP_COUNT_MIN_SCALE
         rec["keep_count_rule"] = RULE_KEEP_COUNT
-        keep_first = False
-    # CFDREQ-904: a lowered column keeps its first layer (`keep_first`: None = KEEP_FIRST)
-    table = profile_table(H, keep_first, first_floor)
-    rec["keep_first"] = table is not None
-    if table is not None:
-        rec["keep_first_share"] = round(float(first_floor), 4)
-    D, visible = directions(V, T, rec)
-    E = _edges(T)
+    # CFDREQ-904: a lowered column keeps its first layer (a stepped one holds whole asked layers)
+    table = None if stepped else profile_table(H)
+    even = n * float(H[1]) / max(total, 1e-300) if n else 1.0
+    firsts = np.full(len(V), float(H[1]) if n else 0.0)
+    if own is not None and n:
+        f_, g_ = np.asarray(own, dtype=float).reshape(-1, 2).T
+        g_ = np.maximum(g_, 1.0)
+        tot_ = np.where(g_ - 1.0 > 1e-12, (g_ ** n - 1.0) / np.where(g_ - 1.0 > 1e-12, g_ - 1.0, 1.0), float(n))
+        even = np.where(f_ > 0, n / tot_, even)         # type: ignore[assignment]
+        firsts = np.where(f_ > 0, f_, firsts)
+    net = net_of(T, len(V))
+    most = cols = None
+    if counts is not None and n:
+        most = np.clip(np.asarray(counts, dtype=np.int64).reshape(-1), 0, n)
+        most = graded_counts(most, net.edges[(most[net.edges] > 0).all(axis=1)], n)
+    if n and not stepped and (own is not None or most is not None):
+        cols = OwnColumns(H, np.zeros((len(V), 2)) if own is None else np.asarray(own, dtype=float).reshape(-1, 2), most)
+
+    def looked() -> tuple[np.ndarray, np.ndarray, dict]:
+        said: dict = {}
+        return (*directions(V, T, said), said)
+    D, visible, seen = net.once("directions", looked, V)
+    D = D.copy()
+    rec.update(seen)
+    E = net.edges
     kept_meets: list[dict] = []
     meet_bare = np.zeros(len(V), bool)
     if meets:
@@ -1945,15 +2156,15 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
             except ValueError:
                 meet_bare[nodes] = True
                 continue
-            nn = _plane_frame(m["normal"])[0]
-            d = D[nodes] - (D[nodes] @ nn)[:, None] * nn
+            nn, lid = _plane_frame(m["normal"])[0], m.get("lid")
+            d = D[nodes] - (D[nodes] @ nn)[:, None] * nn if lid is None else lid.along(V, D, nodes, total)
             L = np.linalg.norm(d, axis=1)
             good = L > 1e-6
             D[nodes[good]] = d[good] / L[good, None]
             meet_bare[nodes[~good]] = True
             on[nodes] = True
             kept_meets.append({"nodes": nodes, "normal": nn, "origin": np.asarray(m["origin"], float),
-                               "loops": loops})
+                               "loops": loops, "lid": lid})
         dots = np.einsum("tkj,tj->tk", D[T], fh)
         w = np.full(len(V), 2.0)
         for k in range(3):
@@ -1963,8 +2174,39 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
         rec["meet_nodes"] = int(on.sum())
         rec["meet_nodes_out_of_cone"] = int((on & ~visible).sum())
         rec["meets_dropped"] = len(meets) - len(kept_meets)
+    # the columns turn over the stack's own height round an edge, a corner or a tight curve, never within one wall cell
+    # (a rim's columns stay in their plane; a node with no stack turns nothing)
+    none = ~visible | meet_bare
+    if bare_nodes is not None:
+        none |= np.asarray(bare_nodes, dtype=bool)
+    if floor is not None:
+        none |= _on_floor(V, floor)
+    held = np.zeros(len(V), bool)
+    for m in kept_meets:
+        held[m["nodes"]] = True
+        none[m["nodes"]] = False
+    none |= ~visible
+    if n > 0:
+        # the lowest cells (two, so the face between a column's own cells is one of them) at the heights asked
+        gr = np.full(len(V), float(growth))
+        if own is not None:
+            gr = np.where(f_ > 0, g_, gr)
+        lv = np.cumsum(firsts[:, None] * gr[:, None] ** np.arange(min(n, 2)), axis=1)
+        lv[none] = 0.0
+        up = np.hstack([np.zeros((len(V), 1)), lv])
+
+        def settled() -> tuple[np.ndarray, dict]:
+            said: dict = {}
+            return settle_directions(V, T, D, up, total, hold=held, out=none, rec=said), said
+        D, seen = net.once("columns", settled, V, D, up, total, held, none)
+        rec.update(seen)
+    # (a stepped column holds whole asked layers: only one lower than a layer has a thinner first)
+    short = _Short(len(V), float(H[1]) / max(total, 1e-300) if stepped and n else even)
     s, slot_cut, slot_gap = _room_limits(V, T, D, E, total, rec, gap_wall=gap_wall, floor=floor,
-                                         kept_meets=kept_meets)
+                                         kept_meets=kept_meets, short=short)
+    if cols is not None:
+        # (the room there is, for the stack that stands there)
+        s = np.where(s > 0, np.where(s >= 1.0, 1.0, cols.under(s * total)), 0.0)
     if plan_scale is not None:
         # CFDREQ-56: the plan that follows the local wall size - a cap before every rule below
         sp = np.clip(np.asarray(plan_scale, dtype=float).reshape(-1), 0.0, 1.0)
@@ -1992,9 +2234,12 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
         # CFDREQ-64 amended: the stack comes down to these bare faces over its own slope (taper_caps), its foot on the
         # border; the taper's edges are left out of the neighbour rules, so NEIGHBOUR_RATIO never stretches it
         free = np.asarray(taper_to, dtype=bool) & (s <= 0)
-        planned = stepped_heights(H, s) if stepped else scaled_heights(H, s, table)
-        tops = (own_heights(H, s, planned, own, stepped) if own is not None else planned)[:, -1]
-        s, band = taper_caps(V, E, s, tops, free, rec)
+        if cols is not None:
+            tops = cols.top(s)
+        else:
+            planned = stepped_heights(H, s) if stepped else scaled_heights(H, s, table)
+            tops = (own_heights(H, s, planned, own, stepped) if own is not None else planned)[:, -1]
+        s, band = taper_caps(V, E, s, tops, free, rec, cols=cols)
         out = free | band
         E = E[~(out[E[:, 0]] | out[E[:, 1]])]
         ratio_edges = E
@@ -2002,46 +2247,37 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
     ds =(SLOPE_MAX * np.linalg.norm(V[E[:, 1]] - V[E[:, 0]], axis=1) / total) if total > 0 and SLOPE_MAX else None
     s = _ratio_limit(s, E, ds, stepped)
     s[s < ms] = 0.0
-    s_in = s.copy()
-    s = _shape_heights(V, T, D, s, H, E, rec, ds, table, stepped=stepped, ms=ms, mean_width=keep_count,
-                       room_cap=room_cap)
+    short.note(s, "beside")
     # LAD-cfd-tmp31: the heights the shape rules gave before tmp27 - what a column steps back down to where tmp27's
     # stack breaks the limit
-    s_plain = None
-    if n > 0:
-        s_plain = _shape_heights(V, T, D, s_in, H, E, {}, ds, table, stepped=stepped, ms=ms, plain=True)
-    del s_in
+    s, s_plain = in_order(lambda r: _shape_heights(V, T, D, s, H, E, r[0], ds, table, stepped=stepped, ms=ms, even=even,
+                                                   plain=r[1], cols=cols), [(rec, False), ({}, True)], piece_bytes=1.0,
+                          room_bytes=float("inf"))
+    short.note(s, "top")
     forced = np.zeros(len(T), bool)                  # triangles made bare: a stair-step is left there
 
     def carries(s_):
         return (s_[T] > 0).any(axis=1) & ~forced
     stack = LayerStack(V=V, T=T, D=D, s=s, H=H, layered=carries(s), record=rec, meets=kept_meets or None,
-                       table=table, stepped=stepped,
+                       table=table, stepped=stepped, cut=most,
                        # CFDREQ-64: each group's column its own stack, cut at its count (own_heights)
                        own=None if own is None else np.asarray(own, dtype=float).reshape(-1, 2),
-                       ratio_edges=ratio_edges)
+                       ratio_edges=ratio_edges, bend=_lid_bend(kept_meets, V, D, total) if n else None)
     # every prism checked as it is built; a failing prism's column is lowered (PRISM_CUT), and on the last pass a
     # triangle with a failing prism is bare
+    unsound = _PrismCheck()
     for it in range(MAX_REPAIRS):
         if not stack.layered.any() or n == 0:
             break
-        P = stack.points()
-        ids = stack.column_ids()
-        tl = np.where(stack.layered)[0]
-        bad = np.zeros(len(tl), bool)
-        for k in range(n):
-            P0 = P[ids[T[tl], k]]
-            P1 = P[ids[T[tl], k + 1]]
-            # a level over every corner's column (a stepped stack) is no prism
-            bad |= (ids[T[tl], k] != ids[T[tl], k + 1]).any(axis=1) & ~_prism_ok(P0, P1)
-        rec[f"prisms_failed_pass_{it}"] = int(bad.sum())
-        if not bad.any():
+        bad = unsound(stack)
+        rec[f"prisms_failed_pass_{it}"] = len(bad)
+        if not len(bad):
             break
         if it == MAX_REPAIRS - 1:
-            forced[tl[bad]] = True
+            forced[bad] = True
             stack.layered = carries(stack.s)
             break
-        nodes = np.unique(T[tl[bad]].ravel())
+        nodes = np.unique(T[bad].ravel())
         stack.s[nodes] *= PRISM_CUT
         stack.s[stack.s < ms] = 0.0
         stack.s = _ratio_limit(stack.s, E, ds, stepped)
@@ -2106,27 +2342,28 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
             stack.s = stepped_snap(H, stack.s, E)
         stack.layered = carries(stack.s)
     rec["nodes_lowered_cell_angle"] = int(lowered)
-    del faces_now
     if sharp_nodes.any():
         _sharp_edge_record(V, np.unique(np.sort(np.vstack(sharp_edges), axis=1), axis=0), sharp_nodes, rec)
-    if s_plain is not None:
-        _fan_local_undo(stack, s_plain, E, ds, ms, carries, rec)
-    _PAIRS_LAST[:] = [None, None]
+    if n > 0:
+        _fan_local_undo(stack, s_plain, E, ds, ms, carries, rec, faces_now)
+    del faces_now
     stack.bands = step_bands(stack, rec)
     # the filler surface may not cross itself: where it does (two layer tops meeting across a slot, a top through a
     # step), the stack is cut on the triangles involved, and a node cut under ms has no layers
+    short.note(stack.s, "lean")
     prev_at: np.ndarray | None = None
+    crossing = Crossings()
     for it in range(UNTANGLE_PASSES):
         if not stack.layered.any() or n == 0:
             break
-        Pf, F = stack.filler_surface()
+        Pf, F, owners = stack.filler_surface_owned()
         if closing is not None:
             cT = np.asarray(closing[1], dtype=np.int64)
             cT = np.where(cT < len(V), cT, cT - len(V) + len(Pf))
-            bad = crossing_triangles(np.vstack([Pf, np.asarray(closing[0], float).reshape(-1, 3)]), np.vstack([F, cT]))
+            bad = crossing(np.vstack([Pf, np.asarray(closing[0], float).reshape(-1, 3)]), np.vstack([F, cT]))
             bad = bad[bad < len(F)]                 # a cap is not the stack's: the triangles crossing it are cut
         else:
-            bad = crossing_triangles(Pf, F)
+            bad = crossing(Pf, F)
         rec[f"filler_crossings_pass_{it}"] = int(len(bad))
         through = _through_meets(stack) if kept_meets else np.zeros(0, np.int64)
         if kept_meets:
@@ -2140,8 +2377,7 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
             rec["filler_crossings_not_the_stack"] = int(len(bad))
             break
         prev_at = at
-        owners = _owners_of_filler(stack)[bad]
-        nodes = np.unique(np.concatenate([stack.T[owners].ravel(), through]))
+        nodes = np.unique(np.concatenate([stack.T[owners[bad]].ravel(), through]))
         stack.s[nodes] *= UNTANGLE_CUT
         stack.s[stack.s < ms] = 0.0
         stack.s = _ratio_limit(stack.s, E, ds, stepped)
@@ -2149,13 +2385,7 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
         if stepped:
             stack.s = stepped_snap(H, stack.s, E)
         stack.layered = carries(stack.s)
-        P = stack.points()
-        ids = stack.column_ids()
-        tl = np.where(stack.layered)[0]
-        bad_p = np.zeros(len(tl), bool)
-        for k in range(n):
-            bad_p |= (ids[T[tl], k] != ids[T[tl], k + 1]).any(axis=1) & ~_prism_ok(P[ids[T[tl], k]], P[ids[T[tl], k + 1]])
-        forced[tl[bad_p]] = True
+        forced[unsound(stack)] = True
         stack.layered = carries(stack.s)
     # a node left in no layered triangle has no column
     used = np.zeros(len(V), bool)
@@ -2168,17 +2398,10 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
     rec["wall_bare_share"] = float(area[~stack.layered].sum() / tot)
     rec["wall_collapsed_share"] = float(area[stack.layered & (smin == 0) & (smax > 0)].sum() / tot)
     rec["wall_stepped_share"] = float(area[forced].sum() / tot)
-    # LAY-tmp1: ONE "FULL STACK" - against the count asked, everywhere it is said. The share with every BUILT layer is
-    # kept apart (wall_full_built_share) beside the count built: a stack built short of the asked count has no full
-    # stack (a hull of 5 Dec: "58.6% full" at the 12 built of 15 asked, 0.14% by the census at 15)
-    full_built = float(area[stack.layered & (smin >= 0.999)].sum() / tot)
+    # LAY-tmp1: the layers are said against the count asked (a hull of 5 Dec: "58.6% full" at the 12 built of 15 asked)
     n_asked = max(int(asked or n), int(n))
-    rec["full_stack_rule"] = RULE_FULL_ASKED
     rec["stack_layers_asked"] = n_asked
     rec["stack_layers_built"] = int(n)
-    rec["wall_full_built_share"] = full_built
-    rec["wall_full_stack_share"] = full_built if int(n) >= n_asked else 0.0
-    rec["wall_reduced_share"] = float(area[stack.layered & (smin < 0.999)].sum() / tot)
     rec["layers_said"] = layers_said(stack, area, n_asked)
     rec["prisms"] = int(stack.prism_live().sum())
     # LAD-cfd-26 for the user and the first-cell judgement: where a slot thinned the layers or left them out, how
@@ -2186,15 +2409,17 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
     in_slot = slot_cut[T].any(axis=1)
     live = slot_cut & (stack.s > 0)
     rec["slot_rule"] = RULE_SLOT
-    rec["wall_slot_thinned_share"] = float(area[in_slot & stack.layered & (smin < 0.999)].sum() / tot)
+    rec["wall_slot_thinned_share"] = float(_node_area(T, area, len(V))[live & (stack.s < FIRST_SHORT)].sum() / tot)
     rec["wall_slot_bare_share"] = float(area[in_slot & (smax == 0)].sum() / tot)
     rec["slot_scale_min"] = float(stack.s[live].min()) if live.any() else None
     rec["slot_first_layer_min_mm"] = (float(stack.heights(np.flatnonzero(live))[:, 1].min())
                                       if live.any() and n else None)
     if n:
+        short.note(stack.s, "cross")
+        rec["first_short"] = short.say(stack, firsts, area)
         # CFDREQ-904: the wall whose first layer is the planned one (within 1%), every layer there
         f_node = stack.heights(np.arange(len(V)))[:, 1]
-        kept = stack.layered & (f_node[T].min(axis=1) >= 0.99 * float(H[1]))
+        kept = stack.layered & (f_node >= 0.99 * firsts)[T].all(axis=1)
         rec["wall_first_kept_share"] = float(area[kept].sum() / tot)
     rec["slot_gap_max_mm"] = float(slot_gap[slot_cut].max()) if slot_cut.any() else None
     return stack
@@ -2245,7 +2470,7 @@ def fill_angles(Pall: np.ndarray, tets: np.ndarray, stack: LayerStack | None = N
     fv = np.concatenate([tets[:, [1, 2, 3]], tets[:, [0, 2, 3]], tets[:, [0, 1, 3]], tets[:, [0, 1, 2]]])
     owner = np.tile(np.arange(len(tets)), 4)
     key = np.sort(fv, axis=1)
-    order = np.lexsort(key.T[::-1])
+    order = row_order(key)
     key, fv, owner = key[order], fv[order], owner[order]
     same = np.zeros(len(key), bool)
     same[:-1] = (key[1:] == key[:-1]).all(axis=1)
@@ -2263,7 +2488,7 @@ def fill_angles(Pall: np.ndarray, tets: np.ndarray, stack: LayerStack | None = N
         P = stack.points()
         pc = 0.5 * (P[tops].mean(axis=1) + P[ids[stack.T[tl]][:, :, stack.n - 1]].mean(axis=1))
         tk = np.sort(tops, axis=1)
-        to = np.lexsort(tk.T[::-1])
+        to = row_order(tk)
         tk, pc = tk[to], pc[to]
         sk = key[single]
         # each single face found among the layer tops (sorted rows: a search on the packed key)
@@ -2386,7 +2611,7 @@ def stitch(P, tets, prisms, split: np.ndarray, patch_of, cells: dict | None = No
     key = R.copy()
     key[key < 0] = np.iinfo(key.dtype).max
     key.sort(axis=1)
-    order = np.lexsort(key.T[::-1])
+    order = row_order(key)
     start = np.ones(len(order), bool)
     for s in range(1, len(order), BLOCK_ROWS):
         e = min(s + BLOCK_ROWS, len(order))
@@ -2430,7 +2655,8 @@ def _orient(P, faces, owner, cc, inplace: bool = False) -> np.ndarray:
     of BLOCK_ROWS faces at a time (`inplace`: in `faces` itself)."""
     W = faces.shape[1]
     out = faces if inplace else faces.copy()
-    for s in range(0, len(faces), BLOCK_ROWS):
+
+    def turn(s: int) -> None:
         fb = faces[s:s + BLOCK_ROWS].copy() if inplace else faces[s:s + BLOCK_ROWS]
         n = np.zeros((len(fb), 3))
         ln = (fb >= 0).sum(axis=1)
@@ -2445,6 +2671,9 @@ def _orient(P, faces, owner, cc, inplace: bool = False) -> np.ndarray:
         for L in np.unique(ln[flip]):
             sel = flip & (ln == L)
             ob[sel, :L] = fb[sel][:, L - 1::-1]
+    for _ in in_order(turn, range(0, len(faces), BLOCK_ROWS), piece_bytes=FACE_BYTES * BLOCK_ROWS,
+                      room_bytes=float("inf")):
+        pass
     return out
 
 
@@ -2529,9 +2758,9 @@ def merge_shared_faces(P, faces: np.ndarray, own: np.ndarray, nei: np.ndarray, f
         return faces
     key = own[inner].astype(np.int64) * (int(nei.max()) + 1) + nei[inner]
     order = np.argsort(key, kind="stable")
-    ks = key[order]
-    cut = np.flatnonzero(np.diff(ks)) + 1
-    groups = [g for g in np.split(inner[order], cut) if len(g) > 1]
+    cut = np.concatenate([[0], np.flatnonzero(np.diff(key[order])) + 1, [len(order)]])
+    many = np.flatnonzero(np.diff(cut) > 1)
+    groups = [inner[order[a:b]] for a, b in zip(cut[many], cut[many + 1], strict=True)]
     merged: dict[int, list[int]] = {}
     drop: list[int] = []
     cos_min = np.cos(np.radians(MERGE_PLANE_DEG))
@@ -2578,9 +2807,11 @@ def write_layer_cells(polymesh_dir, *, first: int, count: int, samples: dict) ->
 
 def write_polymesh(out_dir, P, tets, prisms, split: np.ndarray, patch_of, patch_names: list[str],
                    patch_types: list[str], scale: float = 1e-3, cells: dict | None = None) -> dict:
-    """Stitch tets (k,4) and prisms (m,6) over points P (millimetres) into an ascii OpenFOAM polyMesh in `out_dir`,
-    in metres (`scale`). `cells` (`LayerStack.step_cells`) bands the step. Returns the counts and the stitch's
-    problems."""
+    """Stitch tets (k,4) and prisms (m,6) over points P (millimetres) into an OpenFOAM polyMesh in `out_dir`, in metres
+    (`scale`): as text, or as raw numbers when it is the band the cubes are sewn to next (one of its patches is the join).
+    `cells` (`LayerStack.step_cells`) bands the step. Returns the counts and the stitch's problems."""
+    from meshpipeline.engines import foam_write
+    from meshpipeline.engines.bodyfit.hexcore import JOIN_BAND
     tets = np.asarray(tets, dtype=np.int64).reshape(-1, 4)
     prisms = np.asarray(prisms, dtype=np.int64).reshape(-1, 6)
     split = np.asarray(split, dtype=bool).reshape(-1, 3)
@@ -2615,50 +2846,26 @@ def write_polymesh(out_dir, P, tets, prisms, split: np.ndarray, patch_of, patch_
         if gone.any():
             faces, own, nei, patch = faces[~gone], own[~gone], nei[~gone], patch[~gone]
     internal = np.where(nei >= 0)[0]
-    internal = internal[np.lexsort((nei[internal], own[internal]))]
+    internal = internal[row_order(np.column_stack([own[internal], nei[internal]]))]
     bnd = [np.where((nei < 0) & (patch == p))[0] for p in range(len(patch_names))]
     order = np.concatenate([internal, *bnd])
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    note = f"nPoints:{len(P)}  nCells:{ncell}  nFaces:{len(order)}  nInternalFaces:{len(internal)}"
-
-    def hdr(cls, obj, with_note=False):
-        extra = f"    note        \"{note}\";\n" if with_note else ""
-        return (f"FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       {cls};\n"
-                f"    location    \"constant/polyMesh\";\n{extra}    object      {obj};\n}}\n\n")
-    # written a block at a time (the same text as one "%.12g" / "%d" per number; no whole-file string in memory)
-    with open(out / "points", "w") as fh:
-        fh.write(hdr("vectorField", "points") + f"{len(P)}\n(\n")
-        for s in range(0, len(P), BLOCK_ROWS):
-            pb = P[s:s + BLOCK_ROWS] * scale
-            fh.write("(%.12g %.12g %.12g)\n" * len(pb) % tuple(pb.ravel().tolist()))
-        fh.write(")\n")
-    with open(out / "faces", "w") as fh:
-        fh.write(hdr("faceList", "faces") + f"{len(order)}\n(\n")
-        fmt = ["%d(" + " ".join(["%d"] * L) + ")\n" if L else "" for L in range(faces.shape[1] + 1)]
-        for s in range(0, len(order), BLOCK_ROWS):
-            fs = faces[order[s:s + BLOCK_ROWS]]
-            ln = (fs >= 0).sum(axis=1)
-            vals = np.concatenate([ln[:, None], fs], axis=1)
-            vals = vals[np.concatenate([np.ones((len(fs), 1), bool), fs >= 0], axis=1)]
-            fh.write("".join([fmt[L] for L in ln.tolist()]) % tuple(vals.tolist()))
-        fh.write(")\n")
-    for name, idx, n_ in (("owner", order, len(order)), ("neighbour", internal, len(internal))):
-        col = own if name == "owner" else nei
-        with open(out / name, "w") as fh:
-            fh.write(hdr("labelList", name, True) + f"{n_}\n(\n")
-            for s in range(0, len(idx), BLOCK_ROWS):
-                vb = col[idx[s:s + BLOCK_ROWS]]
-                fh.write("%d\n" * len(vb) % tuple(vb.tolist()))
-            fh.write(")\n")
-    start = len(internal)
-    rows = []
+    # (a face's corners stand first in its row, the rest of the row is -1)
+    sizes = np.empty(len(order), np.int8)
+    flat = []
+    for s in range(0, len(order), BLOCK_ROWS):
+        fs = faces[order[s:s + BLOCK_ROWS]]
+        has = fs >= 0
+        sizes[s:s + len(fs)] = has.sum(axis=1)
+        flat.append(fs[has].astype(np.int32, copy=False))
+    del faces
+    patches, start = [], len(internal)
     for name, typ, idx in zip(patch_names, patch_types, bnd, strict=True):
-        rows.append(f"    {name}\n    {{\n        type            {typ};\n        nFaces          {len(idx)};\n"
-                    f"        startFace       {start};\n    }}\n")
+        patches.append({"name": name, "type": typ, "startFace": start, "nFaces": len(idx)})
         start += len(idx)
-    with open(out / "boundary", "w") as fh:
-        fh.write(hdr("polyBoundaryMesh", "boundary") + f"{len(rows)}\n(\n" + "".join(rows) + ")\n")
+    foam_write.write(out, {"points": P * scale, "verts": np.concatenate(flat) if flat else np.zeros(0, np.int32),
+                           "size": sizes, "owner": own[order], "neighbour": nei[internal], "n_cells": ncell,
+                           "patches": patches}, raw=JOIN_BAND in patch_names)
     if npc:
         # LAD-cfd-tmp38: the layer cells as this extrusion numbered them, for the census to count by (layer_census)
         write_layer_cells(out, first=len(tets), count=npc, samples={
@@ -2671,6 +2878,6 @@ def write_polymesh(out_dir, P, tets, prisms, split: np.ndarray, patch_of, patch_
 
 
 __all__ = ["LayerStack", "RULE", "RULE_LOCAL_PLAN", "RULE_MEET", "build", "cell_angles", "crossing_triangles",
-           "fill_angles", "first_cells", "local_plan_scale", "stack_heights", "step_bands", "stitch", "taper_caps",
+           "fill_angles", "first_cells", "stack_heights", "step_bands", "stitch", "taper_caps",
            "own_heights", "wall_distance",
            "write_polymesh"]

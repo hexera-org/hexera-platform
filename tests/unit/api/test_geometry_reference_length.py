@@ -135,7 +135,8 @@ def confirming(monkeypatch):
     # the CRM's STEP upload (kept_part.session): a flow round a 3D body is Opus's part, so the confirm is told to Opus as
     # a turn nobody typed (engineer_chat.ask, stood in for here) and no chat turn runs in the user's name
     asked: list = []
-    session = kept_part.session(sid=SID, geometry_interpretation_id=uuid.uuid4())
+    session = kept_part.session(sid=SID, geometry_interpretation_id=uuid.uuid4(),
+                                geometry_source=kept_part.step_upload("part.step"))
     monkeypatch.setattr(EC, "ask", lambda sess, **kw: asked.append(kw) or "k-confirmed")
 
     async def _owned(session_id, owner_id, organization_id):
@@ -163,7 +164,8 @@ def confirming(monkeypatch):
 
     def _with(scout: dict, *, kept: bool = True):
         # (a kept route's part - a 2D flow Opus handed on - unless said: on Opus's own a confirm stores no copy)
-        session.messages = kept_part.opus_off_2d([{"role": "user", "content": "a 2D section"}], "external_cfd") if kept else []
+        session.geometry_source = kept_part.step_upload("part.ecxml" if kept else "part.step")
+        session.messages = [{"role": "user", "content": "cool this box"}] if kept else []
         store = _Store({"scout.json": scout})
         monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
         return store

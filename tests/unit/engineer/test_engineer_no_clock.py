@@ -73,7 +73,7 @@ def test_a_stalled_build_comes_back_failed_with_the_reason(tmp_path, monkeypatch
     from meshpipeline.engineer.routes import gmsh_fea as GF
     monkeypatch.setattr(GF, "run_child", lambda *a, **k: (B.STALLED, 1.0, "meshing 3D..."))
     res = GF.GmshFea(tmp_path / "part.step").build(tmp_path, "b1", [], stall_s=1.0)
-    assert not res.ok and "no progress" in res.error and "time" not in res.error
+    assert not res.ok and "was silent" in res.error and "time" not in res.error
 
 
 def test_no_turn_or_build_has_a_time_limit():
@@ -81,8 +81,8 @@ def test_no_turn_or_build_has_a_time_limit():
     from meshpipeline.engineer.routes import gmsh_fea, hexcore
     caps = {f.name for f in dataclasses.fields(S.Caps)}
     assert not caps & {"time_budget_s", "build_budget_s"} and "stall_s" in caps
-    # the counts stay: rebuilds, review send-backs, rounds
-    assert {"rebuilds", "checker_sendbacks", "rounds"} <= caps
+    # and no number of rebuilds or of the review's send-backs ends a turn: Opus judges
+    assert S.Caps().rebuilds is None and "checker_sendbacks" not in caps and "rounds" in caps
     assert S.Caps().stall_s == B.STALL_S == 20 * 60.0
     for route in (gmsh_fea.GmshFea, hexcore.HexCore):
         assert "budget_s" not in inspect.signature(route.build).parameters
@@ -96,4 +96,57 @@ def test_a_build_killed_for_memory_is_not_called_a_stall(tmp_path):
     code, _s, _tail = B.run_watched([sys.executable, "-c", "import os; os.kill(os.getpid(), 9)"], log=tmp_path / "x.log",
                                     poll_s=0.1)
     assert code == -9 != B.STALLED
-    assert "memory" in B.exit_words(code) and B.exit_words(-11) == "exit -11"
+    assert B.exit_words(code) == "ended by signal 9 (SIGKILL)" and B.exit_words(-11) == "ended by signal 11 (SIGSEGV)"
+
+
+def test_a_killed_build_is_told_with_the_memory_it_was_seen_with_and_no_reason(tmp_path):
+    import sys
+
+    from meshpipeline.engineer.routes import base as B
+    from meshpipeline.sandbox import liveness
+
+    log = tmp_path / "build.log"
+    hold = "import os, time\nheld = bytearray(300 * 1024 ** 2)\nprint('Meshing 3D', flush=True)\ntime.sleep(4)\nos.kill(os.getpid(), 9)"
+    code, _s, _tail = B.run_watched([sys.executable, "-c", hold], log=log, poll_s=0.1, stall_s=10.0)
+    said = B.ended("gmsh", code, log, step="volume")
+    assert code == -9 and said.startswith("gmsh ended by signal 9 (SIGKILL) in its volume step. It held 0.")
+    if liveness.memory_in_use():
+        assert "its machine had " in said and " GiB in use" in said
+    assert "looks like" not in said and "ran out" not in said and said.endswith("The last of its log: Meshing 3D")
+    code, _s, _tail = B.run_watched([sys.executable, "-c", "raise SystemExit(3)"], log=log, poll_s=0.1)
+    assert code == 3 and "GiB" not in B.ended("gmsh", code, log)            # (it ended by itself, and says why in its log)
+
+
+def test_how_a_mesher_ended_is_told_by_what_is_known_and_by_its_last_whole_line(tmp_path):
+    """22 Dec, forced failures with real Opus: a mesher killed while filling was told by a piece of its log that began inside a
+    word, a silent one without its step or how long; the user was then told a cause nobody had measured."""
+    import os
+    import sys
+    import time
+
+    from meshpipeline.contracts import fix_spot as FX
+    from meshpipeline.engineer import surface_fix as SF
+    from meshpipeline.engineer.routes import base as B
+
+    log = tmp_path / "build.log"
+    say = "import os, sys\nprint('Info    : Meshing 3D...')\nprint('Info    : 1200 nodes in P1')\nsys.stdout.write('Info    : it. 40')\nsys.stdout.flush()\n"
+    code, _s, _tail = B.run_watched([sys.executable, "-c", say + "os.kill(os.getpid(), 9)"], log=log, poll_s=0.1)
+    said = B.ended("gmsh", code, log, step="volume")
+    assert said.startswith("gmsh ended by signal 9 (SIGKILL)") and " in its volume step. " in said
+    assert said.endswith("The last of its log: Info    : 1200 nodes in P1"), said
+    then = time.time() - 130
+    os.utime(log, (then, then))
+    said = B.ended("gmsh", B.STALLED, log, step="surface")
+    assert said.startswith("gmsh was silent for 130 s in its surface step"), said
+    code, _s, _tail = B.run_watched([sys.executable, "-c", "raise ValueError('no curve on E7')"], log=log, poll_s=0.1)
+    assert B.ended("gmsh", code, log).endswith("ValueError: no curve on E7") and "exit code 1" in B.ended("gmsh", code, log)
+    log.write_text("")
+    assert B.ended("gmsh", -9, log).endswith("Its log is empty")
+    # the flow meshers' own record says the same
+    kind, why, _more = SF._cut_short({"rc": -9, "log_tail": "Refining\nLayer 3 of 5\nLay"}, "cfMesh", None)
+    assert kind == "crashed" and "signal 9 (SIGKILL)" in why and why.endswith("Layer 3 of 5")
+    kind, why, _more = SF._cut_short({"rc": -1, "stalled": True, "stalled_stage": "snappyHexMesh", "log_tail": "Layer 3 of 5\n"}, "snappyHexMesh", None)
+    assert kind == "stalled" and "silent for" in why and "Layer 3 of 5" in why
+    # a long reason is cut between words
+    first, last = FX.ends(" ".join(f"word{i}" for i in range(400))).split(" ... ")
+    assert all(w.startswith("word") for w in (*first.split(), *last.split()))

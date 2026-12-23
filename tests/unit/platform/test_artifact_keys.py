@@ -97,13 +97,16 @@ async def test_artifact_uploader_publishes_the_mesh_under_its_key(monkeypatch, t
     ws = build_workspace(tmp_path, "gmsh")   # a complete gmsh deliverable, per its own contract
 
     uploaded: dict = {}
+    held: dict = {}
 
     class _FakeStore:
         def upload_file(self, *, local_path, object_key, content_type):
             from pathlib import Path as _P
             uploaded[object_key] = content_type
-            return type("SO", (), {"object_key": object_key,
-                                   "size_bytes": _P(local_path).stat().st_size, "checksum": "x"})()
+            held[object_key] = type("SO", (), {"object_key": object_key, "content_type": content_type,
+                                               "size_bytes": _P(local_path).stat().st_size, "checksum": "x"})()
+            return held[object_key]
+        def stat_object(self, *, object_key): return held[object_key]
         def delete_object(self, *, object_key): pass
 
     class _FakeArtifactRepo:

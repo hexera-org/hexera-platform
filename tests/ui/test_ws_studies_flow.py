@@ -232,14 +232,14 @@ def test_a_two_round_study_plays_in_time_order_with_no_card_moving(live):
     assert cards["h2"] == "Study · Best shape under 20 M · round 2 · 3 workers", cards
     assert cards["rows1"] == [
         "Build 9 Passed 3.4 M · worst shape 0.21 · y+ estimate 0.90",
-        "Build 10 Passed with notes 6.1 M · worst shape 0.12 · y+ estimate 1.00",
+        "Build 10 Delivered with notes 6.1 M · worst shape 0.12 · y+ estimate 1.00",
         "Build 11 Passed 2.9 M · worst shape 0.19 · y+ estimate 1.10",
         "Build 12 Not delivered layers collapsed at the trailing edge",
     ], cards
     assert cards["rows2"][1] == "Build 14 Passed 3.4 M · worst shape 0.23 · y+ estimate 0.90", cards
     assert cards["foot1"] == cards["foot2"] == "Best Build 14 · 7 of 8 builds used", cards
     # status colour on the word only, by its meaning
-    assert [w[1].split()[-1] for w in cards["words"]] == ["ws-st-ok", "ws-st-warn", "ws-st-ok", "ws-st-bad"], cards
+    assert [w[1].split()[-1] for w in cards["words"]] == ["ws-st-ok", "ws-st-ok", "ws-st-ok", "ws-st-bad"], cards
     assert cards["startFolded"] and cards["start"].startswith("Start a study?"), cards
     assert cards["start"].endswith("Approved Show the study"), cards
     assert cards["end"].startswith("Study ended · Best shape under 20 M"), cards

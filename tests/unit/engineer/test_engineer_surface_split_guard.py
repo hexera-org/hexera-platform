@@ -4,8 +4,16 @@ in time leaves the part one face of its triangles."""
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from meshpipeline.engineer import gmsh_facts as GF
+
+
+@pytest.fixture(autouse=True)
+def _own_answers(tmp_path_factory, monkeypatch):
+    # gmsh's answer is kept by the surface's content: each test keeps its own
+    own = tmp_path_factory.mktemp("answers")
+    monkeypatch.setattr(GF.tempfile, "gettempdir", lambda: str(own))
 
 
 def _tet() -> np.ndarray:
@@ -56,12 +64,12 @@ def test_the_split_runs_in_a_child_that_is_stopped_at_its_limit(tmp_path, monkey
     cube = _cube()
     assert GF.closed_surface(cube)
     GF._write_stl(stl, cube)
-    assert GF.splits_in_time(stl, 120.0)
+    assert GF.split_reason(stl, 120.0) is None
 
     def slow(*a, **kw):
         raise subprocess.TimeoutExpired(a[0], kw.get("timeout"))
     monkeypatch.setattr(subprocess, "run", slow)
-    assert GF.splits_in_time(stl, 0.01) is False
+    assert GF.split_reason(stl, 0.01) is not None
 
 
 def test_a_split_that_raises_is_said_with_gmsh_s_error_not_as_a_time_limit(tmp_path, monkeypatch):
@@ -75,4 +83,4 @@ def test_a_split_that_raises_is_said_with_gmsh_s_error_not_as_a_time_limit(tmp_p
     monkeypatch.setattr(subprocess, "run", raised)
     why = GF.split_reason(stl, 120.0)
     assert why is not None and "exit 1" in why and "Wrong topology" in why and "within" not in why
-    assert GF.splits_in_time(stl, 120.0) is False
+    assert GF.split_reason(stl, 120.0) is not None

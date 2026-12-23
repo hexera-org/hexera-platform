@@ -2,8 +2,8 @@
 #       checks each sentence of a finding against the run's own measurement and the sentence that fails gives way to
 #       the measured figure, said once.
 # Owns: the guard (`check`), the measured sentence (`measured_words`), and the rewrite (`one_figure`).
-# Boundaries: pure text in, text out; the figures are the run's quality record (engines/*/finalize: layer_coverage_pct,
-#       per_patch_layers). Nothing here decides a verdict: the finding is shown, labelled, as before.
+# Boundaries: pure text in, text out; the figures are the run's quality record (engines/layer_walls.record: the shares of the
+#       wall with every layer, fewer and none, layer_coverage_pct, per_patch_layers). Nothing here decides a verdict: the finding is shown, labelled, as before.
 """WHY (S09-12, C-10, 3 Dec): a reviewer note read "93.32% requested-cell coverage, mean 14.541 of 15 layers, and at
 least one layer over 100% of wall area ... all 15 layers occur over 92.57%", and on a car "all 10 occur on 74.83% of
 wall area and at least one layer on 90.42%" beside the chat's "26% of the wall". An engineer cannot tell how much of
@@ -12,10 +12,11 @@ the wall has a proper layer stack, and "over 100%" means nothing.
 The model's words are kept where they hold. What a sentence may say about layer coverage is held to the facts:
 
 - a share of the wall over 100% is refused;
-- a coverage share that is not the run's measured figure (layer_coverage_pct, or one wall's own coverage_pct, within
-  half a point) is refused - unless it is a bar the sentence states ("the check needs 80%");
-- each refused sentence is dropped and the measured figure is said once, after what is kept: "Measured: wall layers
-  cover 26% of the wall (body 24%, wheels 31%)." A kept sentence that states a coverage share goes too, so the
+- a coverage share that is not one the run measured (the wall with every layer, with fewer, with any or with none, the
+  layers built of those asked, or one wall's own, within half a point) is refused - unless it is a bar the sentence
+  states ("the check needs 80%");
+- each refused sentence is dropped and the measured figures are said once, after what is kept: "Measured: all 10 wall
+  layers on 26% of the walls, fewer on 64%, none on 10% (every layer: body 24%, wheels 31%)." A kept sentence that states a coverage share goes too, so the
   figure is not said twice ("only 25.47%" beside "25%"). Which check refused is logged.
 """
 from __future__ import annotations
@@ -45,20 +46,26 @@ def _num(v) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def _walls(q: Mapping) -> dict[str, float]:
+def _walls(q: Mapping, key: str = "coverage_pct", scale: float = 1.0) -> dict[str, float]:
     raw = q.get("per_patch_layers")
     per: Mapping = raw if isinstance(raw, Mapping) else {}
     out: dict[str, float] = {}
     for name, v in per.items():
-        if isinstance(v, Mapping) and (_num(v.get("target")) or 0) > 0 and _num(v.get("coverage_pct")) is not None:
-            out[str(name)] = float(v["coverage_pct"])
+        if isinstance(v, Mapping) and (_num(v.get("target")) or 0) > 0 and _num(v.get(key)) is not None:
+            out[str(name)] = scale * float(v[key])
     return out
 
 
 def facts(quality: Mapping | None) -> dict:
-    """What the run measured: {"overall": the coverage the checks judge, or None; "walls": {wall: its coverage}}."""
+    """What the run measured: {"overall": the coverage the checks judge, or None; "walls": {wall: its coverage}; "every":
+    {wall: its share with every layer}; "shares": the whole wall's shares with every layer, any, fewer and none; "said": all
+    of it in the page's words}."""
+    from meshpipeline.contracts.narration import layer_cover_words
     q = quality if isinstance(quality, Mapping) else {}
-    return {"overall": _num(q.get("layer_coverage_pct")), "walls": _walls(q)}
+    full, some = _num(q.get("layer_area_full_pct")), _num(q.get("layer_area_any_pct"))
+    return {"overall": _num(q.get("layer_coverage_pct")), "walls": _walls(q), "said": layer_cover_words(q) or "",
+            "every": _walls(q, "area_with_full_layers", 100.0),
+            "shares": [] if full is None or some is None else [full, some, some - full, 100.0 - some]}
 
 
 def _pct_words(v: float) -> str:
@@ -66,18 +73,18 @@ def _pct_words(v: float) -> str:
 
 
 def measured_words(f: Mapping) -> str:
-    """The one measured sentence: "Measured: wall layers cover 26% of the wall (body 24%, wheels 31%)." "" with no
-    measured figure."""
-    overall = f.get("overall")
-    if overall is None:
+    """The one measured sentence, in the page's own words with each wall beside them. "" with no measured figure."""
+    said = str(f.get("said") or "")
+    if not said:
         return ""
-    walls = f.get("walls") or {}
+    every = f.get("every") or {}
+    walls = every or f.get("walls") or {}
     each = ""
     if len(walls) > 1:
         named = sorted(walls.items(), key=lambda kv: kv[1])[:WALLS_NAMED]
-        each = " (" + ", ".join(f"{n.replace('_', ' ')} {_pct_words(v)}" for n, v in named) \
+        each = f" ({'every layer: ' if every else ''}" + ", ".join(f"{n.replace('_', ' ')} {_pct_words(v)}" for n, v in named) \
             + (f", and {len(walls) - WALLS_NAMED} more" if len(walls) > WALLS_NAMED else "") + ")"
-    return f"Measured: wall layers cover {_pct_words(float(overall))} of the wall{each}."
+    return f"Measured: {said[0].lower()}{said[1:]}{each}."
 
 
 def check(sentence: str, f: Mapping) -> str:
@@ -85,7 +92,8 @@ def check(sentence: str, f: Mapping) -> str:
     layer coverage with a share in it is held to the facts."""
     if not _ABOUT_LAYERS.search(sentence):
         return ""
-    known = [x for x in [f.get("overall"), *(f.get("walls") or {}).values()] if x is not None]
+    known = [x for x in [f.get("overall"), *(f.get("shares") or ()), *(f.get("walls") or {}).values(),
+                         *(f.get("every") or {}).values()] if x is not None]
     for m in _PCT.finditer(sentence):
         v = float(m.group(1).replace(",", "."))
         if v > 100.0:

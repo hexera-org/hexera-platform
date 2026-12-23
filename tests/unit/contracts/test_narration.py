@@ -50,7 +50,7 @@ LEAKY = [
 
 PLAIN = [
     "Filling the volume",
-    "Meshing on a 32-core machine",
+    N.MESHER_STARTS,
     "The 26 fillets and 3 holes carry the stress, so they get the finest cells.",
     "Two parts sit 0.2 mm apart, which reads as a weld. Joining them.",
     "Quality looks good: worst element 0.25, every wall at least 2 cells thick.",
@@ -104,19 +104,17 @@ def test_an_unknown_stage_still_narrates_and_never_as_its_label():
     assert N.stage_words("brand_new_phase") == N.UNKNOWN_STAGE
 
 
-def test_the_machine_is_told_by_its_cores_never_its_name():
-    # RUN-10: a big FEA mesh goes to more cores, so the cores are what the line names
+def test_a_machine_is_told_by_its_cores_never_its_name():
+    from meshpipeline.contracts.mesh_machine import phrase
     # a VM's vCPU is half a core: n2-highmem-32 has 16 cores, n2-highmem-16 8
-    assert N.machine_words({"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}) == \
-        "Meshing on a 16-core machine"
-    assert N.machine_words({"where": "gce", "machine": "n2-highmem-16", "memory_gib": 128}) == \
-        "Meshing on an 8-core machine"
+    assert phrase({"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}) == "a 16-core machine"
+    assert phrase({"where": "gce", "machine": "n2-highmem-16", "memory_gib": 128}) == "an 8-core machine"
     fast = {"where": "gce", "machine": "c2d-standard-32", "memory_gib": 128, "why": "speed"}
-    assert N.machine_words(fast) == "Meshing on a faster machine (16 cores)"
-    assert N.machine_words({"where": "cloud_run", "memory_gib": 32}) == "Meshing on the standard machine"
-    assert N.machine_words(None) == "Meshing on the standard machine"
+    assert phrase(fast) == "a faster machine (16 cores)"
+    assert phrase({"where": "cloud_run", "memory_gib": 32}) == "the standard machine"
+    assert phrase(None) == "the standard machine"
     for m in (fast, {"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}):
-        assert not any(t in N.machine_words(m) for t in ("n2", "c2d", "highmem", "standard-32"))
+        assert not any(t in phrase(m) for t in ("n2", "c2d", "highmem", "standard-32"))
 
 
 def test_the_heartbeat_reads_as_still_working():
@@ -226,19 +224,23 @@ def test_the_size_jump_note_says_where_and_rides_with_the_reviews_numbers():
 
 
 def test_the_wall_layer_figure_is_named_as_what_it_is_in_the_run_box():
-    """RESULT-9: snappy's figure (its log's "Added N out of M cells") is the layer cells built of those asked - never
-    said as a share of the walls; its per-wall fallback is a thickness; another route's figure is a share of the
-    walls and keeps its words."""
+    """RESULT-9: the wall is said by its layers - all asked, fewer, none, which add up to it; a record with the one figure
+    of the layers built says that, never a share of the walls."""
     from meshpipeline.contracts.narration import layer_cover_words, quality_facts
 
     def facts(**q):
         return {r["label"]: r["why"] for r in quality_facts({"cells": 590131, **q})}.get("Wall layers")
-    assert layer_cover_words({"layer_coverage_pct": 98.3373, "layer_coverage_source": "overall"}) \
-        == "98% of the wall-layer cells asked were built"
-    assert facts(layer_coverage_pct=98.3373, layer_coverage_source="overall", layers=8) \
-        == "8 wall layers asked: 98% of the wall-layer cells asked were built"
-    assert "of the walls" not in facts(layer_coverage_pct=61.0, layer_coverage_source="per_patch_min", layers=5)
-    assert facts(layer_coverage_pct=93.0, layers=5) == "5 wall layers on 93% of the walls"      # a share of the walls
+
+    def wall(full, some, asked=12, **q):
+        return facts(layer_coverage_pct=full, layers_requested=asked, layer_area_full_pct=full, layer_area_any_pct=some, **q)
+    assert wall(97.61, 97.61) == "All 12 wall layers on 97.6% of the walls, none on 2.4%"
+    assert wall(82.0, 98.26, 6) == "All 6 wall layers on 82% of the walls, fewer on 16.3%, none on 1.7%"
+    assert wall(100.0, 100.0) == "All 12 wall layers on 100% of the walls" and wall(100.0, 100.0, 1).startswith("The wall layer on 100%")
+    assert wall(99.98, 99.98) == "All 12 wall layers on 99.9% of the walls, none on under 0.1%"      # (never a whole wall that is not)
+    assert wall(0.0, 0.0) == "No wall layers on the walls"
+    assert wall(100.0, 100.0, layer_group_walls={"every_pct": 100.0}) == "Every wall layer on 100% of the faces given layers"
+    assert facts(layer_coverage_pct=98.3373, layers=8) == "98.3% of the wall layers asked were built"
+    assert facts(layer_coverage_pct=70.0, layer_coverage_basis="first_cell") == "The first cell is as asked on 70% of the walls"
     assert layer_cover_words({}) is None
 
 

@@ -28,7 +28,7 @@ def _outcome(result, status=JobStatus.cancelled, reason=None):
 
 
 def _authority(outcome):
-    return patch.object(job_cancel, "cancel_job", new=AsyncMock(return_value=outcome))
+    return patch.object(job_cancel, "stop_job", new=AsyncMock(return_value=outcome))
 
 
 async def test_a_cancel_answers_200_with_the_jobs_new_status():
@@ -37,7 +37,7 @@ async def test_a_cancel_answers_200_with_the_jobs_new_status():
             resp = await c.post(_URL, json={"reason": "wrong file"})
     assert resp.status_code == 200
     assert resp.json() == {"job_id": str(_JOB_ID), "status": "cancelled",
-                           "cancel_reason": "wrong file", "already_cancelled": False}
+                           "cancel_reason": "wrong file", "already_cancelled": False, "finishing": False}
     kw = fn.await_args.kwargs
     assert fn.await_args.args == (_JOB_ID,)
     assert kw["reason"] == "wrong file" and "owner_id" in kw and "organization_id" in kw
@@ -167,3 +167,12 @@ async def test_a_cancelled_job_cannot_be_disputed():
                                 json={"flags": [], "comment": "finer wake", "mode": "rebuild"})
     assert resp.status_code == 409
     assert "cancelled" in resp.json()["detail"], "the refusal says 'not finished' for a stopped run"
+
+
+async def test_a_run_that_hands_its_mesh_over_is_answered_as_still_running():
+    with _authority(_outcome(job_cancel.CancelResult.finishing, status=JobStatus.running)) as fn:
+        async with _client() as c:
+            resp = await c.post(_URL, json={"at_once": False})
+            await c.post(_URL, json={"at_once": True})
+    assert resp.status_code == 200 and resp.json()["finishing"] is True and resp.json()["status"] == "running"
+    assert [kw.kwargs["at_once"] for kw in fn.await_args_list] == [False, True]

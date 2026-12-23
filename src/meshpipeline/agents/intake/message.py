@@ -828,7 +828,7 @@ async def _restage(inbound: InboundMessage, db, *, locked, messages: list, sessi
     if getattr(locked, "request_txt", None):
         await session_repo.set_request_txt(db, inbound.session_id, "")
     _reading = pm.reading_for(kept)
-    reply = gh.hold_reply(False, "", _reading, solid=pm.solid_fea(_reading, kept))
+    reply = gh.hold_reply(False, "", _reading)
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
     return reply
 
@@ -1073,7 +1073,7 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
 
         # in the words the part is being checked under: the ones before this message
         _reading = None if thermal else pm.reading_for(messages[:-1])
-        reply = gh.wait_reply(thermal, _reading, solid=pm.solid_fea(_reading, messages))
+        reply = gh.wait_reply(thermal, _reading)
         if note:
             reply = f"{note} {reply}"           # a note this turn owes (UNIT-6) is never swallowed by the hold
         if not note and _words_owed_an_answer(inbound.content):
@@ -1086,8 +1086,7 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
         logger.info("intake message: still held for the geometry check - session=%s", inbound.session_id)
         return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply)
     # WHAT THE MESH IS FOR, as the conversation holds it (application/purpose_map). Every part that reaches this
-    # turn off Opus carries a route Opus set (set_route with opus_meshes false, a 2D hand-off, an FEA route whose stage
-    # then settled a shell) or is a whole thermal model, so no purpose question is asked here (re-audit 4 PROGRESS L,
+    # turn off Opus is a whole thermal model, so no purpose question is asked here (re-audit 4 PROGRESS L,
     # wave 5: the question_for branch could not be reached once an unknown owner is Opus's, decision 2).
     reading = None
     if not thermal:
@@ -1098,9 +1097,7 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
                                                      inbound.organization_id)
     if not gh.queue_naming(session_id, inbound.owner_id, gh.purpose_from(messages), interpretation):
         return None
-    from meshpipeline.application import purpose_map as _pm
-    solid = not thermal and _pm.solid_fea(reading, messages)
-    reply = gh.hold_reply(thermal, headline, reading, solid=solid)
+    reply = gh.hold_reply(thermal, headline, reading)
     if note:
         reply = f"{reply} {note}"
     if reading is not None and typed_purpose_answer(inbound.content, messages):
@@ -1116,8 +1113,8 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
             analysis=reading.analysis, analysis_label=pm.ANALYSIS_LABELS.get(reading.analysis, ""),
             the_file=await _asyncio.to_thread(_file_fact, session_id, messages)),
             session_id=session_id, user_id=inbound.owner_id, session=locked)
-        # ON THE ENGINEER'S FEA SOLID the model's sentence is the whole line (with any note owed): no stage words after it
-        plain_hold = solid and pm.fea_hold_text(reading, solid=True) == pm.FEA_SOLID_HOLD
+        # ON AN FEA PART the model's sentence is the whole line (with any note owed): no stage words after it
+        plain_hold = reading.route == pm.ROUTE_FEA and pm.fea_hold_text(reading) == pm.FEA_SOLID_HOLD
         reply = (f"{gh.DRAWING_MARK} {said}" + (f" {note}" if note else "")) if plain_hold and said \
             else SA.before_stage_line(reply, said)
     try:
@@ -1474,6 +1471,16 @@ async def under_session_lock(session_id, do, *, session_repo, db_factory) -> Any
     return got
 
 
+async def point_at_run(session_id, job_id: str, *, session_repo, db_factory) -> None:
+    """The conversation's run is this one, under its row's lock: a run that waited for its repair's review goes on, and a
+    message sent meanwhile had let it go."""
+    async with db_factory() as db:
+        locked = await session_repo.get_for_update(db, session_id)
+        if locked is not None and str(getattr(locked, "job_id", None) or "") != str(job_id):
+            locked.job_id = uuid.UUID(str(job_id))
+            await db.commit()
+
+
 async def after_the_run(session_id, owner_id: str, do, *, session_repo, db_factory, job_repo=None) -> tuple[bool, Any]:
     """One short step (`do`, in a worker thread) on a conversation whose run is over, under its row's lock: the ended run
     is let go with it, as a typed message or a press lets it go, so the part is set for the next run as it was for the
@@ -1517,7 +1524,9 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         owns = await asyncio.to_thread(EC.owns, locked)
         if owns:
             approval = await _engineer_approval(db, locked, str(owner_id), gate, plan or {}, session_repo=session_repo)
-        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED):
+        # (a plan the user's correction withdrew is never armed again, also when the press waited here for that message)
+        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED) \
+                or approval.get("status") == ap.INVALIDATED:
             return NO_PLAN_AT_PRESS, None
         if run is not None and getattr(locked, "job_id", None):
             await session_repo.release_job(db, session_id)
@@ -1580,13 +1589,14 @@ async def _engineer_approval(db, locked, owner_id: str, gate: dict, run: dict, *
         "source_id": str(getattr(locked, "geometry_source_id", "") or "")})
     # (what the pressed card gave the run, in one line: a run is checked against its card from the log)
     logging.getLogger(__name__).info("intake message: the run is made from the card - session=%s %s", locked.id, json.dumps(
-        {k: payload.get(k) for k in ("purpose", "input_kind", "patches", "flow_axis", "reference_length_m",
+        {k: payload.get(k) for k in ("purpose", "mesh_engine", "input_kind", "patches", "flow_axis", "reference_length_m",
                                      "requested_extents") if payload.get(k)}, default=str, sort_keys=True))
     return snap
 
 
-async def engineer_unit_change(session_id, unit, *, session_repo, db_factory) -> dict:
-    """THE UNIT THE USER GAVE THE AI MESH ENGINEER (its set_unit, application/engineer_part): recorded through
+async def engineer_unit_change(session_id, unit, *, session_repo, db_factory, where: str = "") -> dict:
+    """THE UNIT THE USER GAVE THE AI MESH ENGINEER (its set_unit, application/engineer_part) or set on the plan's card
+    (`where`: unit_change.WHERE_CARD; application/card_press): recorded through
     application/unit_change.change_unit under the session's lock, as a typed "it's in inches" is here
     (_settle_unit_change) - the confirmed sizes re-read, a run proposed in the old unit withdrawn by this authority.
     {"change": UnitChange or None} when recorded; {"refused": words} when nothing changed (the converter fixed the
@@ -1605,7 +1615,7 @@ async def engineer_unit_change(session_id, unit, *, session_repo, db_factory) ->
         try:
             change = await change_unit(db, locked, owner_id=str(locked.owner_id),
                                        organization_id=str(org) if org else "", unit=unit,
-                                       session_repo=session_repo, where=WHERE_OPUS)
+                                       session_repo=session_repo, where=where or WHERE_OPUS)
         except UnitFixed as fixed:
             await db.rollback()
             return {"refused": fixed.facts()}
@@ -1892,11 +1902,13 @@ async def keep_one_place_ask(db, session: Any, waiting: dict, *, session_repo) -
 
 def _carried_here(session: Any, attachments: Sequence[Any], faces: Sequence[Any]) -> dict:
     """What a message or note carries, kept: the attachment ids the session holds, as their public rows (an id it
-    does not hold is dropped), and the faces as sent (contracts/user_notes.carried)."""
+    does not hold is dropped), and the faces as sent (contracts/user_notes.carried). A place clicked on no face is kept
+    beside them (`places`), never among them: everything else that reads a message's faces reads their names."""
     from meshpipeline.application.chat_attachments import resolve
     from meshpipeline.contracts.user_notes import carried
     rows = resolve(session, attachments) if attachments else []
-    return carried({"attachments": rows, "faces": list(faces or ())})
+    places = [dict(f) for f in faces or () if isinstance(f, Mapping) and not f.get("id")]
+    return {**carried({"attachments": rows, "faces": list(faces or ())}), **({"places": places} if places else {})}
 
 
 async def _with_text(session: Any, extra: dict) -> dict:
@@ -1917,32 +1929,20 @@ def _reply_of(result: dict) -> str:
 
 async def keep_route_set(session_id, row: dict, *, session_repo, db_factory) -> bool:
     """WHAT ONLY THE DATABASE'S SIDE CAN DO FOR A ROUTE OPUS OR THE CARD SET (`row`: engineer/ws_tools/route_set's note; the
-    route itself is on the plan's record already), under the session's row lock. A part Opus handed over (`opus` False)
-    is marked so on the user's own message (purpose_map.with_route_set), a 2D case with its dimensionality, where the
-    older routes read them. A part it meshes: a 2D hand-off of its own is taken back, and a part check that waited for
-    the route is queued. False when the session is gone."""
-    from meshpipeline.application import purpose_map as pm
+    route itself is on the plan's record already), under the session's row lock: a part check that waited for the route is
+    queued. False when the session is gone."""
     async with db_factory() as db:
         locked = await session_repo.get_for_update(db, session_id)
         if locked is None:
             return False
         messages = list(getattr(locked, "messages", None) or [])
-        if not row.get("opus", True):
-            dim = str(row.get("dimensionality") or "")
-            await session_repo.set_messages(db, session_id, pm.with_route_set(
-                messages, str(row.get("analysis") or ""), opus=False, dimensionality=dim))
-            if dim.upper() == pm.TWO_D:
-                # A 2D CASE OPUS HANDED OVER (wave 4 decision 4): recorded on the part, as the kept 2D route reads it
-                await session_repo.set_dimensionality(db, session_id, pm.TWO_D)
-        else:
-            if str(getattr(locked, "dimensionality", "") or "").upper() == pm.TWO_D and any(
-                    isinstance(m, dict) and m.get(pm.DIMENSIONALITY_SET) == pm.TWO_D for m in messages):
-                # (Opus set another route over its own 2D hand-off: the 2D it recorded goes with it)
-                await session_repo.set_dimensionality(db, session_id, "")
-            if not getattr(locked, "job_id", None):
-                await _part_check_bookkeeping(db, locked, owner_id=str(locked.owner_id),
-                                              organization_id=str(getattr(locked, "organization_id", "") or ""),
-                                              messages=messages)
+        if str(getattr(locked, "dimensionality", "") or "").upper() == "2D":
+            # (2D is a setting of the plan's now, never the session's: an older record of it goes)
+            await session_repo.set_dimensionality(db, session_id, "")
+        if not getattr(locked, "job_id", None):
+            await _part_check_bookkeeping(db, locked, owner_id=str(locked.owner_id),
+                                          organization_id=str(getattr(locked, "organization_id", "") or ""),
+                                          messages=messages)
         await db.commit()
     return True
 

@@ -14,6 +14,7 @@
  * liftable onto a CDN.
  */
 import { fmtBytes } from "./format.js";
+import { moves } from "./run_rows.js";
 
 /** The verdict line the timeline shows. Kept here, not in the renderer, because it is a
  *  statement about the run rather than a piece of layout. Module-private: only the `verdict`
@@ -24,7 +25,7 @@ function verdictText(verdict) {
     : "The reviewer asked for changes.";
 }
 
-/** How many attempts a finished run made, as its timeline counts them. Only an attempt in which a
+/** How many tries a finished run made, as its timeline counts them. Only an attempt in which a
  *  mesher RAN counts - the `meshing` event is published just before the mesher starts, after every
  *  refusal - so a run whose every attempt was refused before meshing says that nothing was built,
  *  where it used to say "2 attempts". `opened` is whether the timeline saw any attempt at all; when
@@ -32,7 +33,7 @@ function verdictText(verdict) {
  *  Pure: (opened, built, serverCount) -> the words beside the verdict. */
 export function attemptsLabel(opened, built, serverCount) {
   const n = opened ? built : Number(serverCount) || 0;
-  if (n > 0) return `${n} attempt${n !== 1 ? "s" : ""}`;
+  if (n > 0) return n === 1 ? "1 try" : `${n} tries`;
   return opened ? "no mesh was built" : "";
 }
 
@@ -43,6 +44,8 @@ function resolveStage(ev, cursor) {
   // A REPAIR'S PROGRESS is always the repair's: its own `stage` field names the repair's step (checking,
   // repairing, ...), not a lane, and it must not move the cursor the next stage-less event joins
   if (ev.type === "repair_progress") return { stage: "repair", cursor };
+  // THE RUN MOVED TO ANOTHER MACHINE: it is in no step, and the next one is said by that machine
+  if (moves(ev)) return { stage: "", cursor: null };
   const stage = ev.stage || cursor;
   return { stage, cursor: ev.stage || cursor };
 }
@@ -53,12 +56,12 @@ function resolveStage(ev, cursor) {
  *  separate literal inventories. This registry is the whole inventory; there is no second
  *  list of type names anywhere, so none can fall out of step with it. */
 const HANDLERS = {
-  attempt:     (ev, r) => r.attempt(ev.n, ev.of),
+  attempt:     (ev, r) => r.attempt(ev.n),
   stage:       (ev, r, st) => r.node(ev.stage || st),
   // `detail`, when sent: what a check that did not pass measured, in the user's words with its number
   check:       (ev, r, st) => r.check(st, ev.statement, ev.ok, ev.detail || ""),
   // the tone travels too: an error marks its lane failed, a warning marks it warned
-  note:        (ev, r, st) => r.info(st, ev.text, ev.tone !== "info", ev.tone),
+  note:        (ev, r, st) => (moves(ev) ? r.moved(ev.text) : r.info(st, ev.text, ev.tone !== "info", ev.tone)),
   action:      (ev, r, st) => (ev.actions || []).forEach((a) => r.tool(st, a)),
   search:      (ev, r, st) => r.mcp(st, ev.query),
   // a picture the reviewer looked at, with what it shows in a few words; an old run's replay has no bytes

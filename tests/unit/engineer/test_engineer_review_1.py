@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 from tests.unit.engineer.recorded import Recorded, reply
+from tests.unit.said_route import said_route
 
 from meshpipeline.engineer import numbers as NUM
 
@@ -122,21 +123,18 @@ def test_a_reply_quotes_only_meshes_the_user_was_given(tmp_path):
 
 
 @gmsh_needed
-def test_said_again_and_again_the_invented_numbers_never_reach_the_user(tmp_path):
+def test_a_number_in_no_record_is_sent_back_with_the_measured_one_and_opus_puts_it_right(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
     from tests.unit.engineer.recorded import checker_passes, session
-    bad = reply(("reply", {"message": "About 111,000 elements at 8.49 mm, our default.",
-                           "plan": "8.49 mm everywhere, about 111k elements."}))
-    eng = Recorded([bad, bad, bad])
+    bad = {"message": "It has about 111,000 elements at 8.49 mm.", "plan": "8.49 mm everywhere, about 111k elements."}
+    good = "It has 22,398 elements."
+    eng = Recorded([reply(("reply", bad)), reply(("reply", {"message": good}))])
     s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes())
     _delivered_and_a_try(s)
-    out = asyncio.run(s.talk("how many elements will it be?"))
-    said = " ".join(out.messages)
-    assert "111" not in said and "8.49" not in said, said
-    assert "22,398" in said                                       # the record-only reply
-    assert not s.s.get("card_plan")
-    kept = s.s["turns"][-1]["unchecked_numbers"][-1]
-    assert "number 111,000" in kept["wrong"] and kept["sent"] == said
+    out = asyncio.run(s.talk("how many elements does it have?"))
+    told = [m for m in eng.requests[1][0] if m.get("role") == "tool"][-1]["content"]
+    assert "111,000 is not in the record" in told and "22398" in told
+    assert out.messages == [good] and not s.s.get("card_plan") and not s.t.get("unchecked_numbers")
 
 
 # ------------------------------------------------------------------------- 4. under the floor: a fix first
@@ -163,22 +161,22 @@ def test_an_under_floor_mesh_goes_out_when_opus_decides_with_a_note_to_weigh_and
     def strict(rec, facts):
         # the product's check catches every build (as a worst element of 0.0003 at F3 would be caught)
         return [{"what": "element quality (SICN)", "measured": 0.0003, "floor": 0.1, "op": ">=",
-                 "where": {"touches": ["F3"]}, "under_floor": 2}]
+                 "where": {"touches": ["F3"]}, "under_floor": 2, "said_only": True}]
     line = {"id": "A1", "says": "about 5 mm", "kind": "asked",
             "measure": {"what": "element_size", "where": ["all"]}, "target": 5.0, "tolerance_pct": 40}
     eng = Recorded([
         reply(("set_size", {"where": ["all"], "size_mm": 5.0, "sources": {"size_mm": derived("20 mm / 4")}}),
               ("state_plan", {"message": "5 mm everywhere.", "acceptance": [line]}), ("build", {})),
         reply(decide("deliver")),                                  # look at it first
-        reply(decide("deliver")),                                  # the review's send-back, with the note
+        reply(("look_views", {"show": ["iso"]}), decide("deliver")),    # the review's send-back, with the note
         reply(decide("deliver")),                                  # delivered
     ], when_empty=reply(("report", {"message": "Done: 5 mm everywhere."})))
     s = session(tmp_path, cad, eng, checker_passes(), rounds=6)
     s.final_check = strict
     out = asyncio.run(s.turn("5 mm"))
     said = json.dumps([m for r in eng.requests for m in r[0] if m.get("role") == "tool"])
-    assert "no fix was tried at those spots yet" in said and "0.0003" in said and "your call" in said
-    assert "Try a fix there first" not in said
+    assert "found places past a limit" in said and "0.0003" in said and "while a way you have not tried can cure it" in said
+    assert "with their numbers, first in the report" in said
     t = s.s["turns"][-1]
     assert {d["action"] for d in t["decisions"]} == {"deliver"} and t["rebuilds"] == 0
     assert not t.get("stopped_by")
@@ -203,14 +201,10 @@ def _opus_session(monkeypatch, *later, **kw):
     from tests.unit.agents.intake import kept_part
 
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     base = _session()
     held = kept_part.session(sid=base.id, owner_id="u1", purpose=base.purpose, dimensionality=base.dimensionality,
                              intake_gate=base.intake_gate, request_txt=base.request_txt,
-                             messages=[*pm.with_route_set([{"role": "user", "content": "static stress of this bracket"}],
-                                                          "fea"), *later], **kw)
+                             messages=[*said_route([{"role": "user", "content": "static stress of this bracket"}], "fea"), *later], **kw)
     assert EC.owns(held) and EC.applies(held)
     return held
 

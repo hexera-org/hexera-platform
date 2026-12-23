@@ -108,19 +108,6 @@ def read_asks(ws) -> list[dict]:
         return []
 
 
-def add_results(ws, rows: list[dict]) -> None:
-    """VER-mark12: the solid and shell routes' rows for the marks (mesh_requirements.mark_rows) kept beside the flow
-    route's, each mark's row replacing an earlier one of the same mark and kind. Never raises."""
-    if not ws or not rows:
-        return
-    try:
-        new = {(x.get("ordinal"), x.get("kind")) for x in rows}
-        keep = [r for r in read_results(ws) if (r.get("ordinal"), r.get("kind")) not in new]
-        (Path(ws) / RESULTS).write_text(json.dumps([*keep, *rows], indent=1, default=float))
-    except (OSError, TypeError, ValueError):
-        logger.warning("mark rows not kept", exc_info=True)
-
-
 def read_results(ws) -> list[dict]:
     try:
         got = json.loads((Path(ws) / RESULTS).read_text())
@@ -213,11 +200,12 @@ def _bashrc(bashrc: str | None) -> str:
 
 
 def _run(case: Path, cmd: str, bashrc: str, log: str) -> int:
-    import subprocess
-
+    """An OpenFOAM program in `case`, its words in `log`, under the progress watch: silence stops it (StepStopped, told by
+    the mark it was for), never a clock. Its exit code."""
+    from meshpipeline.engines.watched_step import run_step
     from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
-    p = subprocess.run(["bash", "-lc", f"source {bashrc} >/dev/null 2>&1 && {cmd} > {log} 2>&1"], cwd=str(case),
-                       env=scrubbed_subprocess_env(), check=False)
+    p = run_step(["bash", "-lc", f"source {bashrc} >/dev/null 2>&1 && {cmd}"], "mesher", cwd=case, env=scrubbed_subprocess_env(),
+                 log_path=Path(case) / log, log_mode="w", poll_s=1.0)
     return int(p.returncode)
 
 
@@ -239,12 +227,12 @@ def _cellset(case: Path, name: str, cells: np.ndarray) -> None:
 
 def _checks(case: Path, bashrc: str) -> tuple[bool, int]:
     import re
-    _run(case, "checkMesh -constant", bashrc, "log.markcheck")
+    code = _run(case, "checkMesh -constant", bashrc, "log.markcheck")
     try:
         out = (case / "log.markcheck").read_text(errors="replace")
     except OSError:
         return False, NO_CHECK
-    if "Checking geometry" not in out:
+    if code < 0 or code >= 128 or "Checking geometry" not in out:         # (killed or crashed: no check was made)
         return False, NO_CHECK
     m = re.search(r"Failed\s+(\d+)\s+mesh\s+checks", out)
     return "Mesh OK" in out, int(m.group(1)) if m else 0
@@ -803,7 +791,7 @@ def _one(ws: Path, case: Path, mk: dict, a: dict, rc: str) -> dict:
             row.update(rule=RULE_LAYERS, **got)
     except Exception as exc:  # noqa: BLE001 - VER-mark11: the cells there stay as built; what was measured is said
         logger.warning("mark rework step failed at mark %s", mk.get("ordinal"), exc_info=True)
-        row.update(kept=False, why="the change at this mark could not be made", error=type(exc).__name__)
+        row.update(kept=False, why=f"the change at this mark could not be made: {str(exc)[:300]}", error=type(exc).__name__)
     if row.get("kept"):
         row["status"] = "partly" if row.get("short") else "done"
         row["said"] = _words_of(row) + (f" ({row['short']})" if row.get("short") else "")

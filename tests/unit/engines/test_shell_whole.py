@@ -22,8 +22,9 @@ from meshpipeline.engines.gmsh import shell_adapter as SA  # noqa: E402
 from meshpipeline.sandbox import picture_jail as JAIL  # noqa: E402
 
 jailed = pytest.mark.skipif(not JAIL.available()[0], reason="no jail on this machine")
-QUADS = ("gmsh.option.setNumber('Mesh.MeshSizeMax', 10)\ngmsh.option.setNumber('Mesh.Algorithm', 8)\n"
-         "gmsh.option.setNumber('Mesh.RecombineAll', 1)\n")
+SETTINGS = ("gmsh.option.setNumber('Mesh.MeshSizeMax', 10)\ngmsh.option.setNumber('Mesh.Algorithm', 8)\n"
+            "gmsh.option.setNumber('Mesh.RecombineAll', 1)\n")
+QUADS = SETTINGS + "gmsh.model.mesh.generate(2)\n"
 
 
 def sheet_at(z: float, dx: float = 100.0) -> str:
@@ -34,7 +35,7 @@ def _lone(tmp_path, a) -> object:
     face = _face(tmp_path, 0, 50, 0, 30)
     spot = {**S.face_spot(RECORD, centre=(25.0, 15.0, 0.0), area=1500.0, mid="Mid_1", why="it stopped", mm=1.0),
             **S.edges_of(face, (25.0, 15.0, 0.0), 1500.0, 1.0)}
-    assert spot["only_face"] and {"fill", "script"} <= set(spot["can_use"])
+    assert spot["only_face"] and not S.ways(spot)["script"].cannot
     assert S.wrong({"how": "leave_out"}, spot)
     return spot, face, W.alone(face, RECORD, spot, a)
 
@@ -50,6 +51,8 @@ def test_a_surface_of_one_face_is_filled_over_its_own_edges(tmp_path):
 
 @jailed
 def test_a_surface_of_one_face_is_meshed_by_a_script(tmp_path):
+    # (settings alone leave the face empty: that is a script that looked, told as such and no mesh)
+    assert "left every one of its FACES empty" in _lone(tmp_path, {"how": "script", "code": SETTINGS, "why": "x"})[2]
     _spot, _f, mesh = _lone(tmp_path, {"how": "script", "code": QUADS, "why": "x"})
     assert isinstance(mesh, W.ShellMesh), mesh
     assert len(mesh.quads) >= 15 and len(mesh.mid) == mesh.n_elements
@@ -90,7 +93,7 @@ def test_a_part_with_no_mid_surface_is_meshed_from_its_metal_by_a_script(tmp_pat
     assert rec["quads"] >= 60 and rec["walls_mm"] == [2.0] and rec["parts"]
     said = [t["then"] for t in asked[-1][1]]
     assert "off the middle of its 2 mm wall" in said[0] and "walls are missing" in said[1]
-    assert "not inside the metal" in said[2] and "no surface of its own" in said[3]
+    assert "not inside the metal" in said[2] and "no surface stands that is not the part's own" in said[3]
     assert [f["how"] for f in rec["spots"]] == ["script"] * 5
 
 
@@ -119,6 +122,8 @@ def test_two_walls_that_meet_and_a_part_in_another_unit_are_measured_right(tmp_p
     free = [1 for els in _shared(mesh).values() if els == 1]
     assert sum(1 for v in _shared(mesh).values() if v == 2) and len(free) < 60      # (joined along the corner)
     assert np.isfinite(mesh.xyz).all() and mesh.xyz[:, 0].max() == pytest.approx(100.0)
+    # (the mesh's own size, not the part's 100 x 60 x 50: no node is left of what the script was given)
+    assert np.ptp(mesh.xyz, axis=0) == pytest.approx([99.0, 60.0, 48.5])
 
 
 def _shared(mesh) -> dict:

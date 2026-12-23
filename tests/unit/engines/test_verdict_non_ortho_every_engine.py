@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.contracts.decision_record import OUTCOME_CLEAN, OUTCOME_CONCERNS, OUTCOME_FAIL, verdict
+from meshpipeline.contracts.decision_record import OUTCOME_CLEAN, OUTCOME_CONCERNS, OUTCOME_FAIL, missed_limits, verdict
 from meshpipeline.engines import verdict_limits as VL
 
 FLOW = ("snappy", "cfmesh", "snappy_multiregion", "netgen", "vmtk", "bodyfit", "snapgrid", "gmsh")
@@ -13,7 +13,7 @@ FLOW = ("snappy", "cfmesh", "snappy_multiregion", "netgen", "vmtk", "bodyfit", "
 @pytest.mark.parametrize("engine", FLOW)
 def test_every_flow_engine_is_held_to_70(engine):
     for topology in ("external", "internal"):
-        assert VL.production_limit("max_non_ortho", engine, topology) == 70.0
+        assert next(r.limit for r in VL.limits_for(engine, topology, layers_planned=False) if r.key == "max_non_ortho") == 70.0
 
 
 def _row(engine, quality):
@@ -28,7 +28,16 @@ def test_a_cad_fitted_mesh_past_85_is_not_a_pass_and_says_why():
     assert row["measured"] == 86.6 and row["limit"] == 70.0
     assert row["said"].startswith("Worst face non-orthogonality: measured 86.6, limit at most 70 (462 faces past it)")
     assert "past 85 degrees" in row["said"]
-    # LAD-cfd-11 (amended 19 Dec): past 85 a flow mesh is solver-unsafe - the verdict fails it, never "concerns"
+    # LAD-cfd-11 (amended 22 Dec): a solver reads it, so it is delivered with the number said, never refused
+    assert verdict(got)[0] == OUTCOME_CONCERNS
+
+
+@pytest.mark.parametrize("engine", FLOW)
+def test_a_few_faces_past_85_never_cost_the_user_the_mesh_and_broken_cells_do(engine):
+    """A mesh as asked with two steep cells in it left nothing to download."""
+    got, _row_ = _row(engine, {"max_non_ortho": 86.4, "mesh_ok": True, "cells": 900_000, "min_quality": 0.05, "regions": 1})
+    assert verdict(got)[0] == OUTCOME_CONCERNS and "max_non_ortho" in [r["key"] for r in missed_limits(got)]
+    got, _row_ = _row(engine, {"max_non_ortho": 86.4, "fatal": ["negative volume cells"], "cells": 900_000})
     assert verdict(got)[0] == OUTCOME_FAIL
 
 

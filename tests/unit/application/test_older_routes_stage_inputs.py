@@ -378,3 +378,21 @@ def test_what_the_user_set_on_the_part_is_what_the_card_gives_the_run(store, too
     # (a name alone is not a role: Opus still sets that, and the name stays the user's)
     T.user_openings(SID, [{"id": 2, "name": "far end"}], 0.001)
     assert T.set_stage_openings(said("mesh it"), {"why": "x", "openings": [{"id": 2, "name": "other"}]})["refused"]
+
+
+def test_a_question_nobody_answered_is_said_as_the_default_and_the_holes_the_run_closes_are_named():
+    """It read "answered: Yes" though nobody had answered."""
+    from meshpipeline.engineer.ws_tools import stage_inputs as T
+    plate = {"flow": "internal", "openings": [{"id": 1, "role": "inlet", "set": True}, {"id": 2, "role": "outlet", "set": True},
+                                              {"id": 3, "role": "not_an_opening"}],
+             "perforated": {"question": "Is each hole an opening?", "answers": ["No, one plate", "Yes, each"]}}
+    said = T.stage_text(plate)
+    assert "not answered by anyone yet; built as the default: No, one plate" in said and "answered: Yes" not in said
+    assert "answered: Yes, each" in T.stage_text({**plate, "perforated_answer": 1})
+    assert "the run closes #3 for the mesh, never in the file" in said
+    air = {"flow": "external", "air_region": {"line": "The file is the air round a part.", "answers": ["Yes", "No"]}}
+    assert "built as the default: Yes" in T.stage_text(air)
+    assert "answered: Yes" in T.stage_text({**air, "air_region": {**air["air_region"], "answer": 0}})
+    # (while an inlet is missing each hole is still asked about on the card)
+    asked = {**plate, "openings": [{"id": 2, "role": "outlet", "set": True}, {"id": 3, "role": "not_an_opening"}]}
+    assert "STILL NEEDED before Proceed" in T.stage_text(asked) and "the run closes" not in T.stage_text(asked)

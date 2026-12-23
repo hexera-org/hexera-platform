@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 # The rule RUN-12 (docs/RULES.md): the wall priced from what the case refines; the brake judged at castellation's end.
-#: The surfaceFeatureExtract angle when the case's dict cannot be read (snappy_runner's external default).
+#: The surfaceFeatureExtract angle when the case's dict cannot be read (snappy_runner.SHARP_EDGE_DEG).
 DEFAULT_INCLUDED_ANGLE = 150.0
 #: A side of a feature edge: the plain wall on each face that meets there.
 SIDES = 2

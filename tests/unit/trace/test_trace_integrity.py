@@ -192,6 +192,9 @@ PASS_THROUGH = [
     "aircraft wall farfield inlet outlet symmetry",
     "3,907,590 cells and 12,230,050 faces in 1 region",
     "the base mesh is fine and the wake is refined",
+    "Joining the pieces back together",
+    "a vertex on the sharp edge, together with its two faces",
+    "hyperbolic growth towards the bedrock",
 ]
 
 #: Model or provider identity that must never reach a public page.
@@ -199,6 +202,7 @@ MUST_REDACT = [
     "GLM 5.2", "GLM-5.2", "zai-org/GLM-5.2", "GPT-5.6", "gpt-4o-mini-2024",
     "claude opus 4.5", "deepseek-v4-pro", "moonshotai/Kimi-K2.5",
     "phi-4", "grok-2", "nova-pro-1", "openai", "anthropic", "fp_44709d6fcb",
+    "together.ai", "TogetherAI", "Together AI", "fireworks-ai", "Vertex AI", "AWS Bedrock", "hyperbolic labs",
 ]
 
 

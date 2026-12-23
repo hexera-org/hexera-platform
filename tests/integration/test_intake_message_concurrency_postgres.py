@@ -2,7 +2,7 @@
 # The seeded session is a kept route's (re-audit 2 tests R9; re-audit 8 tests ROUTE 18): a 2D flow through a duct on
 # gmsh, from a real STEP upload whose unit is confirmed (a geometry_sources row and its geometry_interpretations row, as
 # api/v1/upload.py and the unit confirmation leave them), with Opus's set_route on the user's first message saying
-# two_d / opus_meshes false (tests/unit/agents/intake/kept_part.opus_off_2d). The real ownership check
+# two_d / opus_meshes false (tests/unit/agents/intake/kept_part.opus_off). The real ownership check
 # (engineer_chat.owns, through kept_part.assert_kept on the row as stored) says it is not Opus's, so the message
 # authority's word rules are the ones a real session of that route gets. On a 3D flow every message is Opus's
 # (message.opus_reads) and no word invalidates.
@@ -101,7 +101,7 @@ async def _upload(s) -> tuple[uuid.UUID, uuid.UUID]:
 
 async def _seed(SessionLocal, *, with_approval: bool = True):
     # Opus read the first message as a 2D flow and handed it to the kept 2D route (set_route two_d, opus_meshes false)
-    msgs = kept_part.opus_off_2d([{"role": "user", "content": "hi"}])
+    msgs = kept_part.opus_off([{"role": "user", "content": "hi"}])
     async with SessionLocal() as s:
         source_id, unit_id = await _upload(s)
         row = ChatSession(owner_id=OWNER, messages=msgs, llm_metadata=[],
@@ -260,8 +260,8 @@ async def test_4_5_every_kind_of_correction_invalidates(SessionLocal, correction
 
 
 async def test_4_5b_a_mesh_requirement_is_kept_and_the_plan_waits_for_a_fresh_go(SessionLocal):
-    # NOTE-18: "finer" is a requirement kept as the user's note, not a plan change: the plan stands, but the
-    # message that said it can never start the run - only a NEXT message read as a go can
+    # NOTE-18: "finer" is a requirement kept as the user's note, not a plan change: the plan stands, and the
+    # message that said it starts nothing - only the card's Proceed does (18 Dec), with the note kept for that run
     sid, _, _ = await _seed(SessionLocal)
     out = await _accept(SessionLocal, sid, "use a finer mesh please")
     after = await _state(SessionLocal, sid)
@@ -270,8 +270,9 @@ async def test_4_5b_a_mesh_requirement_is_kept_and_the_plan_waits_for_a_fresh_go
     async with SessionLocal() as s:
         row = await repo.get_for_owner(s, sid, OWNER)
     assert [n.get("text") for n in (row.user_notes or [])] == ["use a finer mesh please"]
-    assert await _dispatch(SessionLocal, sid) != "dispatched", "the old approval started a run on a correction"
-    assert after["jobs"] == 0 and after["linked_job"] is None
+    assert after["jobs"] == 0 and after["linked_job"] is None, "the requirement itself started a run"
+    assert await _press(SessionLocal, sid) == "dispatched"
+    assert (await _state(SessionLocal, sid))["jobs"] == 1
 
 
 async def test_6_the_user_selected_engine_is_never_changed_by_the_message_authority(SessionLocal):
@@ -441,6 +442,16 @@ async def test_9_a_correction_racing_a_confirmation_never_lets_the_stale_snapsho
     assert after["jobs"] <= 1
 
 
+async def test_9b_a_press_that_waited_for_a_correction_does_not_start_the_plan_it_withdrew(SessionLocal):
+    # The order the race above meets only now and then: the correction has the session first.
+    sid, _, _ = await _seed(SessionLocal)
+    out = await _accept(SessionLocal, sid, "no, change the engine to cfMesh")
+    assert out.status is msg.MessageStatus.approval_invalidated
+    assert await _press(SessionLocal, sid) == msg.NO_PLAN_AT_PRESS
+    after = await _state(SessionLocal, sid)
+    assert after["jobs"] == 0 and after["approval_status"] == ap.INVALIDATED
+
+
 async def test_10_a_message_arriving_after_dispatch_is_recorded_and_changes_nothing(SessionLocal):
     sid, _, _ = await _seed(SessionLocal)
     assert await _press(SessionLocal, sid) == "dispatched"
@@ -479,10 +490,10 @@ async def test_12_a_deferred_snapshot_still_answers_the_users_next_clear_reply(S
     assert hedge.status is msg.MessageStatus.approval_deferred
     assert mid["revision"] != before["revision"], "the conversation revision did not advance"
     assert mid["approval_status"] == ap.AWAITING, "a hedge invalidated the snapshot"
-    assert await _dispatch(SessionLocal, sid) != "dispatched", (
-        "the deferred snapshot dispatched without a press")
 
     assert (await _accept(SessionLocal, sid, "yes, proceed")).status is msg.MessageStatus.approval_deferred
+    said = await _state(SessionLocal, sid)
+    assert said["jobs"] == 0 and said["approval_status"] == ap.AWAITING, "a typed yes started a run without a press"
     assert await _press(SessionLocal, sid) == "dispatched"
     assert (await _state(SessionLocal, sid))["jobs"] == 1
 

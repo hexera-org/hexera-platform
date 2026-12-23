@@ -179,9 +179,9 @@ class _Conversation:
         if not any(m["role"] == "user" for m in self.messages[:-1]):
             # (re-audit 6 tests R4: Opus read the first message as a 2D case and handed the part to the kept 2D route -
             # its set_route two_d, opus_meshes false; the "2D" in the user's words alone hands nothing on)
-            self.messages = KP.opus_off_2d(self.messages)
+            self.messages = KP.opus_off(self.messages)
         state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(self.messages),
-                 "geometry": {"ref": KP.upload_ref("section.step")}}
+                 "geometry": {"ref": KP.upload_ref("section.ecxml")}}
         KP.assert_kept_turn(state)
         if self.gate is not None:
             state["intake_gate"] = self.gate
@@ -203,43 +203,6 @@ class _Conversation:
 
 def _names_an_engine(text: str) -> bool:
     return bool(_vocab.engines_named_in(text))
-
-
-def test_the_nozzle_conversation_replayed_on_the_kept_2d_route_never_asks_the_engine():
-    # (the shared-dev nozzle session, replayed on the kept 2D flow route: every 3D flow is Opus's from the upload, so
-    # the intake turn runs on a 2D section with gmsh / cfMesh only)
-    c = _Conversation()
-    # 1. The model carries the engine as an assumption (the real first reply). It is sent back and
-    #    proposes instead - the application selects the engine with no question (Areen, 2026-11-13),
-    #    and the user reads the model's next clear ask.
-    reply = c.turn("2D CFD of the air flow through this nozzle section.", _Model(
-        _resp(content=_CARRYING[0].format(e="cfMesh")), clean=_CLEAN[0]))
-    assert reply == _CLEAN[0]
-    assert c.notes == [turn.ENGINE_UNSETTLED_NUDGE]
-    assert c.selection["state"] == es.CONFIRMED and c.selection["engine"] == "cfmesh"
-    assert c.selection["via"] == es.VIA_AUTO
-    selected = c.selection["id"]
-
-    # 3. The model restates the engine (the real third reply). Sent back; the user reads the clean ask.
-    reply = c.turn("yes, but 20 m/s", _Model(
-        _resp(content=_CARRYING[2].format(e="cfMesh")), clean=_CLEAN[1]))
-    assert reply == _CLEAN[1]
-    assert c.notes[-1] == turn.ENGINE_SETTLED_NUDGE
-
-    # 4. The model proposes the engine the user already confirmed. Nothing is asked and nothing moves.
-    reply = c.turn("fine", _Model(
-        _resp([_tc("propose_engine_selection", {"engine": "cfmesh", "reason": _REASON})]), clean=_CLEAN[2]))
-    assert reply == _CLEAN[2]
-    assert c.selection["state"] == es.CONFIRMED and c.selection["id"] == selected
-
-    # No engine question at all, and no reply names the engine or narrates an assumption.
-    said = c.assistant()
-    assert [t for t in said if _names_an_engine(t)] == []
-    assert not any(w in t.lower() for t in said for w in _BOOKKEEPING)
-
-    # 5. Asked about it, the model may talk about it.
-    answer = "cfMesh grows even layers along the curved wall; Gmsh would not. Keep it?"
-    assert c.turn("why cfMesh and not Gmsh?", _Model(_resp(content=answer))) == answer
 
 
 def _settled_conversation() -> _Conversation:

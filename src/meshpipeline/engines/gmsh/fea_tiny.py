@@ -42,6 +42,8 @@ from __future__ import annotations
 import math
 import sys
 
+from meshpipeline.engines.gmsh.flat_face import own_way
+
 #: MESH-9: a face narrower, or an edge shorter, than this share of the local planned element size is
 #: meshed through - Ansys's default Defeature Size Factor (Mechanical and CFD alike).
 TINY_SHARE = 0.005
@@ -454,8 +456,10 @@ def apply(gmsh, merges: dict) -> None:
         regions.setdefault(int(n), [int(n)]).append(int(s))
     for ss in regions.values():
         gmsh.model.mesh.setCompound(2, sorted(ss))
+        own_way(gmsh, ss)
     for s in merges.get("alone") or []:
         gmsh.model.mesh.setCompound(2, [int(s)])
+        own_way(gmsh, [int(s)])
     for ch in merges.get("chains") or []:
         gmsh.model.mesh.setCompound(1, sorted(int(c) for c in ch))
     print(f"[GMSH-FEA] tiny faces meshed as part of a neighbour ({RULE}): {merges['faces']}; "

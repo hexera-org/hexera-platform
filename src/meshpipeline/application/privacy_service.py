@@ -38,6 +38,7 @@ from meshpipeline.persistence.models import (
     PartCheckList,
     SimulationJob,
     SourceObjectCleanup,
+    Study,
     User,
 )
 from meshpipeline.persistence.repositories import tenant_scope
@@ -51,6 +52,7 @@ OWNER_SCOPED: tuple = (
     GeometrySource, SimulationJob, ChatSession, CadRepairJob, GeometryInterpretationRow,
     CaptureOperation, ArtifactReconciliation, SourceObjectCleanup, ApiKey,
     PartBuild, PartCheckList,  # the workspace's builds and check lists (0028)
+    Study,                     # ... and its studies (0029)
 )
 
 #: Columns an export never carries. A credential's hash is not the subject's data, it is ours -
@@ -400,11 +402,13 @@ async def _erase_bytes(db: AsyncSession, store, org_id: uuid.UUID, at: datetime)
     # A REPAIR HELD FOR REVIEW (application/repair_held.py) has no artifact row - it is no
     # deliverable until approved - so its objects are found by the job id they are kept under,
     # whether or not the park naming them ever committed.
-    from meshpipeline.artifact_keys import held_keys
+    from meshpipeline.artifact_keys import finished_mesh_key, finished_mesh_word_key, held_keys
     held = (await db.execute(select(SimulationJob.id, SimulationJob.execution_generation)
                              .where(_erased_rows(SimulationJob, org_id)))).all()
     for job_id, generation in held:
-        for key in held_keys(str(job_id), int(generation or 0)):
+        # (and the finished mesh's own files, which have no row either: engineer/finished_mesh)
+        for key in (*held_keys(str(job_id), int(generation or 0)), finished_mesh_key(str(job_id)),
+                    finished_mesh_word_key(str(job_id))):
             _delete_if_present(store, key)
     # Upload intents that never became a source still name a stored object each.
     keys = (await db.execute(select(ArtifactReconciliation.object_key).distinct().where(
