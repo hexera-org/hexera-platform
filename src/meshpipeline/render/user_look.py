@@ -260,6 +260,10 @@ def _font(size: int):
         return ImageFont.load_default()
 
 
+#: The most a label plate's corner is rounded (px).
+LABEL_RADIUS_MAX = 6
+
+
 def label(img, text: str, xy: tuple[int, int], *, size: int = 18, anchor_bottom: bool = False):
     """Words drawn into a picture (a PIL image, changed in place): light text on a dark see-through plate with rounded
     corners. `xy` is the plate's top-left corner, or its bottom-left with `anchor_bottom`."""
@@ -278,7 +282,9 @@ def label(img, text: str, xy: tuple[int, int], *, size: int = 18, anchor_bottom:
         y -= h
     over = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(over)
-    d.rounded_rectangle((x, y, x + w, y + h), radius=max(h // 4, 3), fill=LABEL_PLATE)
+    # the corner's radius is capped: Pillow's FreeType default font (Pillow >= 10.1) makes a taller plate than its old
+    # bitmap one, and a quarter of that rounds the plate's corner past the inset its words start at
+    d.rounded_rectangle((x, y, x + w, y + h), radius=min(max(h // 4, 3), LABEL_RADIUS_MAX), fill=LABEL_PLATE)
     d.text((x + pad_x - x0, y + pad_y - y0), text, font=font, fill=(*LABEL_TEXT, 255))
     base = img.convert("RGBA")
     base.alpha_composite(over)
@@ -287,14 +293,21 @@ def label(img, text: str, xy: tuple[int, int], *, size: int = 18, anchor_bottom:
     return img
 
 
+#: The transfer the renderer averages its samples through: a PURE 2.2 POWER, not the piecewise sRGB curve. Measured on
+#: VTK 9.6 (MSAA resolve, macOS and the CI's headless GL alike): copper (176, 101, 58) a quarter covered reads back
+#: (94, 54, 31) - the 2.2 power's numbers exactly; the sRGB curve predicts (94, 51, 27) and so unpremultiplies the
+#: edge to (178, 107, 66), a fringe.
+RENDER_GAMMA = 2.2
+
+
 def _to_linear(x):
     import numpy as np
-    return np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+    return np.power(np.clip(x, 0.0, None), RENDER_GAMMA)
 
 
 def _to_srgb(x):
     import numpy as np
-    return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1.0 / 2.4) - 0.055)
+    return np.power(np.clip(x, 0.0, None), 1.0 / RENDER_GAMMA)
 
 
 def unpremultiply(rgba):
