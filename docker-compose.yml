@@ -314,7 +314,8 @@ services:
 
   # Worker (the chat) - one turn of the engineer's chat per task, on the `engineer_talk` queue: the same image as the
   # geometry worker, because the engineer reads and looks at the part. A queue and slots of its own, so a message
-  # never waits behind an upload's check; eight of them, because a turn mostly waits on the model.
+  # never waits behind an upload's check; many of them, because a turn mostly waits on the model. The part itself is read
+  # here too, in a program of its own.
   worker-talk:
     build:
       context: .

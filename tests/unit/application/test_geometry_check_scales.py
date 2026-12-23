@@ -261,22 +261,6 @@ def test_pictures_that_cannot_be_drawn_never_fail_the_check(store, monkeypatch, 
     assert any("pictures could not be drawn" in n for n in result["facts"]["notes"])
 
 
-def test_the_naming_waits_for_the_full_reading_not_the_preview(store, monkeypatch):
-    monkeypatch.setattr(gc, "NAMING_WAIT_S", 0.0)
-    monkeypatch.setattr(gc, "naming_limits_for", lambda sid: (120, 420))
-    gc.write_status("n-1", "scouted", preview=gc.PREVIEW_RUNNING, facts={})
-    calls = []
-    real = gc.read_check
-
-    def read(sid):
-        calls.append(sid)
-        if len(calls) == 2:      # the full reading lands while the naming waits
-            gc.write_status("n-1", "scouted", facts={"full": True})
-        return real(sid)
-    monkeypatch.setattr(gc, "read_check", read)
-    monkeypatch.setattr(gc.time, "sleep", lambda s: None)
-    assert gc._wait_for_scout("n-1")["facts"] == {"full": True}
-
 
 def test_the_progress_line_says_the_part_is_shown_while_it_is_measured():
     stored = {"status": "scouted", "written_at": T0 + 50, "preview": "running"}
@@ -400,38 +384,6 @@ def _full_facts():
             "openings": [{"id": 1, "name": "inlet", "role": "inlet", "centroid_mm": [0, 0, 0], "normal": [1, 0, 0]}]}
 
 
-def test_a_naming_on_the_preview_is_merged_onto_a_full_reading_that_landed_meanwhile(store):
-    preview = _preview_record()
-    named = {k: v for k, v in preview.items() if k != "status"}
-    named.update(named=True, vision={}, facts={**preview["facts"], "fea_measure": {"measured": True}},
-                 purpose_text="FEA", naming_seconds=1.0)
-    gc.write_status("m-1", "scouted", facts=_full_facts(), snapshots=[], skin_key="k")   # the full reading
-    landed = gc._land_named("m-1", named, preview)
-    stored = gc.read_check("m-1")
-    assert landed["status"] == "ready" and stored["status"] == "ready"
-    assert stored["facts"]["validity"]["clean"] is True and stored["facts"]["solids"] == 3   # the full reading's
-    assert stored["facts"]["fea_measure"] == {"measured": True}                          # what the naming added
-    assert stored["proposal"]["openings"][0]["name"] == "inlet" and "preview" not in stored
-
-
-def test_a_full_reading_landing_after_the_naming_is_merged_under_its_answer(store, monkeypatch, tmp_path):
-    _triangle_check(monkeypatch, tmp_path)
-    real_publish = gc._Preview.publish
-
-    def publish_then_name(self, **kw):
-        real_publish(self, **kw)
-        # the naming names the preview before the full reading lands
-        current = gc.read_check(self.session_id)
-        named = {k: v for k, v in current.items() if k not in ("status", "written_at", "session_id")}
-        named.update(named=True, vision={}, facts={**current["facts"], "fea_measure": {"measured": True}})
-        gc._land_named(self.session_id, named, current)
-    monkeypatch.setattr(gc._Preview, "publish", publish_then_name)
-    gc.write_status("m-2", "pending")
-    gc.run_geometry_check(session_id="m-2", owner_id="o1", source=_triangle_source())
-    stored = gc.read_check("m-2")
-    assert stored["status"] == "ready" and not stored.get("named_on_preview")
-    assert stored["facts"]["fea_measure"] == {"measured": True}
-    assert stored["facts"]["validity"]["kind"] != "unchecked"          # the full reading's clean check
 
 
 def test_the_naming_beats_while_it_works(store, monkeypatch):

@@ -27,7 +27,9 @@ def stages(chat, tmp_path, monkeypatch):
     def basics(folder, read):
         shutil.copytree(folder, tmp_path / "basics")
         kept["waiting"] = list(read.get("waiting") or [])
-    end, _loaded = EP._read_and_keep(get_object_store(), str(SID), "alice", None, basics=basics, step=lambda words: None)
+    (tmp_path / "read").mkdir()
+    end, _loaded = EP._read_and_keep(get_object_store(), str(SID), "alice", None, tmp_path / "read", basics=basics,
+                                     step=lambda words: None)
     assert end["state"] == "done" and kept["waiting"], (end, kept)
     assert EP._fetch_scene(get_object_store(), str(SID), tmp_path / "all")
 

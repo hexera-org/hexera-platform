@@ -277,8 +277,9 @@ docker run -d --name hexera-geometry-worker --restart always --stop-timeout "${G
 # on `engineer_talk` (celery_app.py task_routes). On the geometry queue's two slots a message waited behind scouts,
 # namings and part readings: 60 to 388 s measured on dev, with a person watching. No chat waits for another: a turn
 # mostly waits on the model, so its turns are THREADS of one process (`--pool threads`), as many at once as the template
-# says (`talk-worker-slots`, create-worker-fleet.sh), default 128; the part is read on the geometry queue and pictures
-# are drawn in processes of their own (runtime/drawing_child.py). Prefetch 1: a turn is acknowledged when it ends, so a busy container must not hold turns another VM
+# says (`talk-worker-slots`, create-worker-fleet.sh), default 128; pictures are
+# drawn and parts read in processes of their own (runtime/drawing_child.py, runtime/reading_child.py: behind the chats, and
+# never behind a check or a naming). Prefetch 1: a turn is acknowledged when it ends, so a busy container must not hold turns another VM
 # could start. Same image, settings, mounts, healthcheck and stop budget as the geometry container. COUNTED by the
 # autoscaler (queue_depth_publisher.demand, TALK_SLOTS_PER_INSTANCE), which asks for another VM when the chats fill half
 # of this one's, so a message wakes a fleet at zero and the fleet grows before a chat could wait; and an

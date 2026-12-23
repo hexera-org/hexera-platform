@@ -170,7 +170,7 @@ async def set_route(session, args: dict[str, Any]) -> dict[str, Any]:
         "commands you would build with and give the whole plan - it goes on the card with its Proceed. "
         + ("Set every opening's role first (set_stage_openings; as_suggested true when the suggestions fit what they "
            "said): the card's Proceed waits for an inlet and an outlet. " if analysis == PLAN.INTERNAL else "")
-        + "If the part is still being read, say what you understood, that you are still reading it and roughly how long, "
+        + "If the part is still being read, say what you understood, that you are still reading it and at which step, "
           "and that the plan comes as soon as it is read: it then comes by itself. Never say the plan comes next in any "
           "other case.")}
 

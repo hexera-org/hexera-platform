@@ -1,7 +1,7 @@
 """NOTE-17: PICKING A FACE ON THE MODEL. The geometry check keeps a face map of every upload (cad/face_map, stored as
-`faces.npz` beside the check by the naming, and - NOTE-17b, render first - as `faces_<digest>.npz` by the scout the
-moment the part is measured, before anything is said); a click on the settled stage is resolved here to the face under it, named the way the
-engines name it (Face_k, Part_k_Face_j, Region_k), with its plain label for the chip and its triangles for the
+`faces_<digest>.npz` beside the check - NOTE-17b, render first - the moment the part is measured, before anything is said;
+`faces.npz`, with a token in the facts, is the naming's of a check made before 23 Dec 2026); a click on the part is resolved here
+to the face under it, named the way the engines name it (Face_k, Part_k_Face_j, Region_k), with its plain label for the chip and its triangles for the
 highlight. On send, the picked faces are verified against the same map (an unknown or changed face is dropped, never
 guessed)."""
 from __future__ import annotations
@@ -10,13 +10,12 @@ import base64
 import logging
 import tempfile
 import threading
-import uuid
 from collections import OrderedDict
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-#: The check's facts key that says a face map is kept: {"token", "faces", "triangles", "basis"}.
+#: The facts key of a check made before 23 Dec 2026 that says the naming kept a face map of its own: {"token", ...}.
 FACT_KEY = "face_map"
 OBJECT_NAME = "faces.npz"
 #: Picks allowed on one message or note.
@@ -46,8 +45,8 @@ def erasure_keys(session_id: str, scout: dict | None) -> list[str]:
     return [object_key(session_id, name)] if name else []
 
 
-def keep(session_id: str, fm, name: str = OBJECT_NAME) -> dict | None:
-    """Store a face map for the session's check; what the facts keep (FACT_KEY), or None. Never raises."""
+def keep(session_id: str, fm, name: str) -> bool:
+    """Store a face map for the session's check. Never raises."""
     try:
         from meshpipeline.cad import face_map as FM
         from meshpipeline.contracts.object_storage import get_object_store
@@ -56,11 +55,10 @@ def keep(session_id: str, fm, name: str = OBJECT_NAME) -> dict | None:
             path = Path(tmp) / OBJECT_NAME
             path.write_bytes(FM.to_bytes(fm))
             get_object_store().upload_file(local_path=path, object_key=object_key(session_id, name))
-        return {"token": uuid.uuid4().hex, "faces": len(fm.names), "triangles": int(len(fm.tris)),
-                "basis": fm.basis}
+        return True
     except Exception as exc:  # noqa: BLE001 - no face pick, never a failed check
         logger.warning("face pick: the face map was not kept (%s: %s)", type(exc).__name__, str(exc)[:200])
-        return None
+        return False
 
 
 def _load(session_id: str, token: str, name: str = OBJECT_NAME):
@@ -93,8 +91,7 @@ def current(session_id: str):
     if isinstance(kept, dict) and kept.get("token"):
         fm = _load(str(session_id), str(kept["token"]))
     else:
-        # NOTE-17b (render first): no naming yet - the part is on screen and nothing was said. The scout kept the
-        # upload's face map by itself, so a click picks a face before the first word
+        # NOTE-17b (render first): the scout kept the upload's face map, so a click picks a face before the first word
         name = early_name(str((stored.get("source") or {}).get("sha256") or "")) \
             if isinstance(stored.get("source"), dict) else ""
         fm = _load(str(session_id), name, name) if name else None

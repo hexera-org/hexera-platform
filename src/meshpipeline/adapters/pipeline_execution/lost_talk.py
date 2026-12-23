@@ -1,9 +1,10 @@
-# Responsibility: Ask a chat turn again, from the start, whenever the machine running it was taken away mid-turn.
+# Responsibility: Ask a chat turn, or a part's reading, again whenever the machine running it was taken away.
 # Owns: the turns in flight (one Redis hash: task id -> its kwargs and attempt), the attempt fence a re-asked turn's
 #   earlier message is refused by, and the sweep that finds a turn whose running mark stopped and asks it again.
 # Boundaries: an adapter (it talks to Redis). The liveness it reads is the running mark geometry_running.running keeps
 #   for every talk turn (refreshed every RUNNING_REFRESH_S, gone RUNNING_TTL_S after its process stops): measured, never
-#   a guess of how long a turn takes. What a turn does is application/engineer_chat's; this only queues it again.
+#   a guess of how long a turn takes. What a turn does is application/engineer_chat's; this only queues it again. A
+#   reading's own record (application/engineer_part) says how it goes on; this only tells that its machine went away.
 # Collaborates with: adapters/pipeline_execution/celery.engineer_talk (claimed, superseded), geometry_running.py (the
 #   mark), runtime/celery_worker.py (runs sweep on every worker), application/engineer_chat.py (tell_lost).
 """A LOST TALK TURN IS ASKED AGAIN (20 Dec). The talk task is acknowledged late, but the broker gives an unacknowledged
@@ -38,6 +39,8 @@ logger = logging.getLogger(__name__)
 
 #: every talk turn running now: field = its task id, value = {"kwargs", "attempt"}
 CLAIMS_KEY = "fleet:talk-claims"
+#: every reading of a part running now, kept the same way (its running mark is a check's, as the fleet counts it)
+READINGS_KEY = "fleet:reading-claims"
 #: the newest attempt of a re-asked turn (its earlier attempts are refused)
 ATTEMPT_KEY_TEMPLATE = "fleet:talk-attempt:{task_id}"
 #: how long the fence is kept: past the broker's visibility window, the longest an old message can come back after
@@ -58,15 +61,15 @@ def _text(v: Any) -> str:
 
 
 @contextlib.contextmanager
-def claimed(task_id: str, kwargs: dict, attempt: int, *, client_factory: Callable[[], Any] | None = None,
-            prefix: str | None = None) -> Iterator[None]:
-    """Record the turn as in flight for the block (inside its running mark, so while the record exists the mark is kept
-    fresh by the same process). Never raises."""
+def claimed(task_id: str, kwargs: dict, attempt: int = 1, *, among: str = CLAIMS_KEY,
+            client_factory: Callable[[], Any] | None = None, prefix: str | None = None) -> Iterator[None]:
+    """Record the turn (`among` READINGS_KEY: the reading) as in flight for the block (inside its running mark, so while the
+    record exists the mark is kept fresh by the same process). Never raises."""
     pre = _prefix() if prefix is None else prefix
     client = None
     try:
         client = _client(client_factory)
-        client.hset(pre + CLAIMS_KEY, task_id, json.dumps({"kwargs": kwargs, "attempt": int(attempt)}, default=str))
+        client.hset(pre + among, task_id, json.dumps({"kwargs": kwargs, "attempt": int(attempt)}, default=str))
     except Exception as exc:  # noqa: BLE001 - the turn runs whatever Redis says (it is then not re-asked if lost)
         logger.info("lost talk: the turn was not recorded (%s)", type(exc).__name__)
         client = None
@@ -78,7 +81,7 @@ def claimed(task_id: str, kwargs: dict, attempt: int, *, client_factory: Callabl
     finally:
         if client is not None:
             with contextlib.suppress(Exception):
-                client.hdel(pre + CLAIMS_KEY, task_id)
+                client.hdel(pre + among, task_id)
 
 
 def superseded(task_id: str, attempt: int, *, client_factory: Callable[[], Any] | None = None,
@@ -102,6 +105,21 @@ def holds_place(client: Any, task_id: str, *, prefix: str | None = None) -> bool
                     or client.exists(pre + REASKED_KEY_TEMPLATE.format(task_id=task_id)))
     except Exception:  # noqa: BLE001 - unknown: the turn is taken as gone after GONE_S, as before
         return False
+
+
+def lost_readings(*, client_factory: Callable[[], Any] | None = None, prefix: str | None = None) -> list[dict]:
+    """The arguments of every recorded reading whose running mark is gone, each given to one sweep only. Never raises."""
+    pre = _prefix() if prefix is None else prefix
+    out: list[dict] = []
+    try:
+        client = _client(client_factory)
+        for field, raw in (client.hgetall(pre + READINGS_KEY) or {}).items():
+            task_id = _text(field)
+            if not client.exists(running_key(pre, task_id)) and client.hdel(pre + READINGS_KEY, task_id):
+                out.append(dict(json.loads(_text(raw)).get("kwargs") or {}))
+    except Exception as exc:  # noqa: BLE001 - the next sweep reads again, and the page asks too (read_again_if_lost)
+        logger.info("lost readings: the readings in flight were not read (%s)", type(exc).__name__)
+    return out
 
 
 def sweep(*, enqueue: Callable[[dict, int, str], None], client_factory: Callable[[], Any] | None = None,
@@ -139,4 +157,5 @@ def sweep(*, enqueue: Callable[[dict, int, str], None], client_factory: Callable
     return out
 
 
-__all__ = ["ATTEMPT_ARG", "ATTEMPT_KEY_TEMPLATE", "ATTEMPT_TTL_S", "CLAIMS_KEY", "REASKED_KEY_TEMPLATE", "claimed", "holds_place", "superseded", "sweep"]
+__all__ = ["ATTEMPT_ARG", "ATTEMPT_KEY_TEMPLATE", "ATTEMPT_TTL_S", "CLAIMS_KEY", "READINGS_KEY", "REASKED_KEY_TEMPLATE", "claimed", "holds_place",
+           "lost_readings", "superseded", "sweep"]

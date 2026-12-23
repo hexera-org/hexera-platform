@@ -371,7 +371,7 @@ async def _nothing_remains(db: AsyncSession, org_id: uuid.UUID) -> bool:
 
 #: The geometry check's fixed records under `sessions/<id>/geometry_check/`. The pictures are not
 #: fixed-named; their keys are read out of scout.json below.
-_CHECK_RECORDS = ("scout.json", "naming.json", "confirmed.json", "skin.json", "upright.png",
+_CHECK_RECORDS = ("scout.json", "naming.json", "naming_waits.json", "confirmed.json", "skin.json", "upright.png",
                   "faces.npz",  # NOTE-17: the face map (application/face_pick)
                   "model_spec.json",  # NOTE-spec1: the model spec read from the user's words (application/model_spec)
                   "edge_health.json")  # VIEW-1: the part's edges by class (cad/edge_health)

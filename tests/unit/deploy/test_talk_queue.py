@@ -31,11 +31,11 @@ def test_a_chat_turn_is_not_on_the_geometry_queue():
     from meshpipeline.runtime import celery_worker
     routes = celery_app.conf.task_routes
     assert routes["worker.tasks.engineer_talk"] == {"queue": QUEUE}
-    # (beside the turns only the word that keeps a conversation's mesh machine: a moment, never work on a part)
-    assert [t for t, r in routes.items() if r["queue"] == QUEUE] == ["worker.tasks.engineer_talk", "worker.tasks.keep_machine"]
+    # (beside the turns the word that keeps a conversation's mesh machine, a moment, and the part's own reading, which Proceed waits
+    # for: in a program of its own that gives way to the turns, tests/unit/runtime/test_reading_child.py)
+    assert [t for t, r in routes.items() if r["queue"] == QUEUE] == ["worker.tasks.engineer_talk", "worker.tasks.keep_machine",
+                                                                     "worker.tasks.engineer_preread"]
     assert celery_worker.TALK_QUEUE == QUEUE
-    # the part's first reading stays with the checks: it is work on the part, not an answer
-    assert routes["worker.tasks.engineer_preread"] == {"queue": "geometry_checks"}
 
 
 def test_every_vm_runs_a_talk_container_on_the_talk_queue_alone():
@@ -128,6 +128,25 @@ def test_a_message_wakes_a_fleet_at_zero_and_a_running_turn_is_still_demand(monk
     assert seen({f"dev-x:{QUEUE}": 2}, ["dev-x:fleet:talk-running:a", "dev-x:fleet:talk-running:b"]) == 1
     assert seen({f"dev-x:{QUEUE}": 3}, ["dev-x:fleet:talk-running:a", "dev-x:fleet:talk-running:b"]) == 2
     assert seen({}, []) == 0
+
+
+def test_a_running_reading_counts_as_a_checks_work_and_is_recorded_until_it_ends(monkeypatch):
+    """It takes the machine's cores as a check does, so the fleet grows for it as for one; and a machine that goes away under it
+    leaves the record the sweep finds (lost_talk.lost_readings)."""
+    from tests.unit.runtime.talk_worker_drive import Redis
+
+    from meshpipeline.adapters.pipeline_execution import celery as tasks
+    from meshpipeline.adapters.pipeline_execution import geometry_running as gr
+    from meshpipeline.adapters.pipeline_execution import lost_talk
+    from meshpipeline.application import engineer_part, reading_stop
+    client, during = Redis(), {}
+    monkeypatch.setattr(gr, "_default_client", lambda: client)
+    monkeypatch.setattr(lost_talk, "_default_client", lambda: client)
+    monkeypatch.setattr(reading_stop, "stopped", lambda sid: False)
+    monkeypatch.setattr(engineer_part, "read_part", lambda **kw: during.update(client.keys, **client.hashes) or {"state": "done"})
+    assert tasks.engineer_preread(session_id="s1", sha="a") == {"state": "done"}
+    assert set(during) == {gr.running_key(gr._prefix(), "engineer-preread-s1"), gr._prefix() + lost_talk.READINGS_KEY}
+    assert client.keys == {} and not any(client.hashes.values())
 
 
 def test_a_running_turn_takes_no_check_slot_in_the_count(monkeypatch):

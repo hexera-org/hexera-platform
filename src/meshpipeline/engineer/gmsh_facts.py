@@ -1005,6 +1005,28 @@ _NONE = np.zeros(0, dtype=np.int64)
 
 #: beside a scene that is being read: the folder of its basics (scene_facts), and the file that says the step it is at
 BASICS, STEP = "basics", "step"
+#: beside the folder of a scene: the basics an earlier go at the same reading had read, whose program had to end
+READ_BEFORE = "basics_before"
+
+
+def read_before(folder: Path, unit_to_mm: float) -> tuple[dict[str, Any], dict[str, np.ndarray]] | None:
+    """The basics an earlier go at this reading left in `folder` (READ_BEFORE), read in the same unit; None when there are none."""
+    try:
+        facts = json.loads((folder / "scene.json").read_text(encoding="utf-8"))
+        if float(facts["loaded"]["unit_to_mm"]) != float(unit_to_mm):
+            return None
+        with np.load(folder / "scene.npz") as z:
+            return facts, {n: z[n] for n in ("L", "Lc")}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _rows_before(known: tuple[dict[str, Any], dict[str, np.ndarray]] | None, vols: list[int], kinds: dict[int, str],
+                 curves: list[int]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Its parts, faces and edges when they are the ones the CAD has now, by their numbers and kinds; empty lists else."""
+    parts, faces, edges = ([], [], []) if known is None else (known[0]["parts"], known[0]["faces"], known[0]["edges"])
+    same = [p["tag"] for p in parts] == vols and {f["tag"]: f["kind"] for f in faces} == kinds and [e["tag"] for e in edges] == curves
+    return (parts, faces, edges) if same else ([], [], [])
 
 
 def say_step(folder: Path | None, words: str) -> None:
@@ -1019,12 +1041,13 @@ MEASURED_LATER = ("wall thickness", "narrow gaps", "corner angles")
 
 
 def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
-                basics: Callable[[dict[str, Any], dict[str, np.ndarray]], None] | None = None
-                ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+                basics: Callable[[dict[str, Any], dict[str, np.ndarray]], None] | None = None,
+                known: tuple[dict[str, Any], dict[str, np.ndarray]] | None = None) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     """Every part, face and edge with what it is and how big, in mm: the LOOK tools read this. `surface`: the part
     was loaded as a triangle surface (load_surface) - measured on its own triangles, with no exact radii. `basics`: given
     the same facts as soon as what the CAD itself says is known (sizes, kinds, areas, volumes, radii, lengths, what touches
-    what), with none for all that takes lines through the part (MEASURED_LATER), and the part drawn to look at."""
+    what), with none for all that takes lines through the part (MEASURED_LATER), and the part drawn to look at. `known`: these
+    basics as an earlier go had read them (read_before): not asked of the CAD again."""
     k = float(unit_to_mm)
     vols = [t for _d, t in gmsh.model.getEntities(3)]
     surfs = [t for _d, t in gmsh.model.getEntities(2)]
@@ -1114,8 +1137,8 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         return _r(1.0 / kk * k) if kk > 1e-9 else None
     kinds = {s: gmsh.model.getType(2, s) for s in surfs}
     # THE BASICS: what the CAD itself says. The rows are completed in place once the part is drawn and measured
-    parts: list[dict[str, Any]] = []
-    for v in vols:
+    parts, faces, edges = _rows_before(known, vols, kinds, curves)
+    for v in vols[len(parts):]:
         mass, centre = part_mass(v, part_faces[v])
         parts.append({
             "id": f"P{v}", "tag": v, "name": gmsh.model.getEntityName(3, v) or "",
@@ -1125,8 +1148,7 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
             "faces": [f"F{s}" for s in part_faces[v]],
             "touches": sorted({f"P{o}" for s in part_faces[v] for o in face_parts.get(s, []) if o != v}),
         })
-    faces: list[dict[str, Any]] = []
-    for s in surfs:
+    for s in surfs[len(faces):]:
         area = area_of(s)
         perim = sum(length_of(c) for c in face_edges.get(s, []))
         faces.append({
@@ -1141,9 +1163,9 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
             "edges": [f"E{c}" for c in face_edges.get(s, [])],
             "neighbours": sorted({f"F{o}" for c in face_edges.get(s, []) for o in edge_faces.get(c, []) if o != s}),
         })
-    edges: list[dict[str, Any]] = []
     lines, line_owner = [], []          # (the polyline of each edge: pictures draw and label it)
-    for c in curves:
+    drawn_before = known[1] if known is not None and edges else {}
+    for c in curves[len(edges):]:
         kind = gmsh.model.getType(1, c)
         radius = None
         if surface:
@@ -1178,6 +1200,7 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         "X": X * k, "T": T, "F": F,
         "L": np.vstack(lines) * k if lines else np.zeros((0, 3)),
         "Lc": np.concatenate(line_owner) if line_owner else np.zeros(0, dtype=np.int64),
+        **drawn_before,
     }
     if basics is not None:
         whole = [_r(x * k) for x in round_of(surfs, 2, 0)] if boxes_drawn else [_r(x * k) for x in [*lo, *hi]]

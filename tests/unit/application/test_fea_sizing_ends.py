@@ -136,18 +136,6 @@ def test_an_interrupted_wait_stops_the_child_with_it(monkeypatch):
     assert proc.poll() is not None                     # stopped, not left sizing on its own
 
 
-def test_a_yielded_naming_keeps_the_sizings_time(monkeypatch):
-    from meshpipeline.adapters.pipeline_execution import celery as tasks
-    from meshpipeline.adapters.pipeline_execution import geometry_running as GR
-    queued: list = []
-    monkeypatch.setattr(gc, "scout_still_running", lambda sid: True)
-    monkeypatch.setattr(GR, "waiting", lambda **_k: 1)
-    monkeypatch.setattr(gc, "naming_limits_for", lambda sid: (100, 120))
-    monkeypatch.setattr(tasks.name_geometry, "apply_async", lambda **kw: queued.append(kw), raising=False)
-    tasks.name_geometry(session_id="s1", owner_id="o", purpose_text="FEA", interpretation=None)
-    (again,) = queued
-    assert (again["soft_time_limit"], again["time_limit"]) == gc.naming_task_limits("s1")
-
 
 def test_the_joins_budget_holds_inside_a_pair_of_parts(monkeypatch):
     pytest.importorskip("OCP.BRepPrimAPI")

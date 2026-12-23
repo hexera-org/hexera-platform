@@ -73,7 +73,8 @@ ALLOWED: dict[tuple[str, str], str] = {
     # -- pictures, files to look at, and the job itself
     ("application.repair_viewer", "_build_in_child"): "the picture of a repaired part: without it the card has no picture",
     ("render.stage_views", "_read_msh_apart"): "the picture of a step: raises UnreadableMesh, the step says it has none",
-    ("runtime.drawing_child", "_context"): "a picture for Opus or the chat: raises PictureFailed",
+    ("runtime.drawing_child", "programs"): "a picture for Opus or the chat raises PictureFailed; a part's reading (runtime.reading_child) is "
+                                           "asked for again, and what it had read stays",
     ("sandbox.render_child", "ChildRenderSession.start"): "the reviewer's pictures: raises ReviewRenderError",
     ("sandbox.capture", "SessionCapture.assemble_video"): "the old review video (feat/clean-docs takes it out)",
     ("agents.builder.tools.research", "run_python"): "a small calculation the older builder asks for: its error is its answer",

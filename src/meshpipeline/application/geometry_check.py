@@ -19,6 +19,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -76,11 +77,6 @@ def limits_of(stored: dict | None, step: str = "scout") -> tuple[float, float]:
     except (TypeError, ValueError):
         soft, hard = float(soft0), float(hard0)
     return soft, hard
-#: How long the naming step waits for a scout that is still running before giving up. Under its
-#: own soft limit on purpose: a wait that outlived the limit was ended by the worker with a
-#: `failed` written over the scout's `pending`, instead of the request being withdrawn so the
-#: next chat turn can ask again once the scout has landed.
-NAMING_WAIT_S = float(NAMING_SOFT_LIMIT_S - 60)
 #: The plain reasons a time-boxed check reports, and the step a retry runs again.
 SCOUT_TOO_LONG = "the drawing took too long"
 NAMING_TOO_LONG = "the naming step did not answer"
@@ -426,6 +422,47 @@ def naming_requested(session_id: str) -> dict | None:
         return None
 
 
+#: the naming of a part that is still being measured, as it was asked for: the scout's end queues it
+NAMING_WAITS = "naming_waits.json"
+
+
+def naming_waits(session_id: str, **asked: Any) -> bool:
+    """A NAMING ASKED FOR WHILE ITS PART IS STILL BEING MEASURED HOLDS NO SLOT (23 Dec: it slept in one of the worker's two until
+    then, and another user's part stood in the queue for minutes): True when it is left for the scout's end to queue
+    (_name_what_waited), False when the part is measured, or never was, and is to be named now."""
+    def measuring() -> bool:
+        stored = read_check(session_id)
+        return stored is not None and (stored.get("status") == STATUS_PENDING or is_preview(stored))
+    if not measuring():
+        return False
+    _store_json(check_object_key(session_id, NAMING_WAITS), asked)
+    # (one that ended meanwhile has queued it, or looked before it was there: whoever takes it off the session names, once)
+    return measuring() or _naming_left(session_id) is None
+
+
+def _naming_left(session_id: str) -> dict | None:
+    """The naming left for the scout's end, taken off the session; None when there is none."""
+    from meshpipeline.contracts.object_storage import get_object_store
+    store, key = get_object_store(), check_object_key(session_id, NAMING_WAITS)
+    if not store.exists(object_key=key):
+        return None
+    asked = json.loads(store.get_bytes(object_key=key))
+    store.delete_object(object_key=key)
+    return dict(asked)
+
+
+def _name_what_waited(session_id: str, measured: bool) -> None:
+    """At the scout's end: the naming that waited for it, queued with its clock beginning now; dropped when there is nothing to
+    name. Never raises."""
+    from meshpipeline.contracts.geometry_check import enqueue_naming
+    try:
+        asked = _naming_left(session_id)
+        if asked is not None and measured and enqueue_naming(session_id=session_id, **asked):
+            mark_naming_requested(session_id, str(asked.get("purpose_text") or ""))
+    except Exception:  # noqa: BLE001 - the next message asks for it again once its clock is over
+        logger.warning("geometry scout: the naming that waited was not queued - session=%s", session_id, exc_info=True)
+
+
 def mark_naming_requested(session_id: str, purpose_text: str) -> None:
     soft, hard = naming_limits_for(session_id)
     _store_json(check_object_key(session_id, "naming.json"),
@@ -473,7 +510,10 @@ def clear_naming_request(session_id: str) -> None:
     from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
 
     try:
-        get_object_store().delete_object(object_key=check_object_key(session_id, "naming.json"))
+        for name in ("naming.json", NAMING_WAITS):
+            store = get_object_store()
+            if store.exists(object_key=check_object_key(session_id, name)):
+                store.delete_object(object_key=check_object_key(session_id, name))
     except ObjectNotFound:
         pass
     except Exception as exc:  # noqa: BLE001 - said, not raised: the naming's own outcome matters more
@@ -699,22 +739,10 @@ def _run_scout(session_id: str, owner_id: str, source: dict, interpretation: dic
     result["seconds"] = round(time.time() - started, 1)
     if preview.record is not None and result.get("status") == STATUS_SCOUTED:
         moved_on = preview.moved_on()
-        if moved_on is not None and moved_on.get("status") == STATUS_READY and moved_on.get("named_on_preview"):
-            # the naming named the preview before this full reading landed: the full reading is
-            # merged under the naming's answer, never dropped
-            full = {**result, "status": STATUS_SCOUTED}
-            merged = merged_onto_full({k: v for k, v in moved_on.items() if k not in _STAMPED_KEYS},
-                                      {"facts": (preview.record or {}).get("facts") or {}}, full)
-            stored = store_status(session_id, STATUS_READY, RETRY_NAMING, **merged)
-            tracker.finish(ok=True)
-            logger.info("geometry scout: the full reading merged under the naming - session=%s in %.1fs",
-                        session_id, result["seconds"])
-            return stored
         if moved_on is not None:
-            # something else moved the check on (a failed naming the user is acting on): it is not
-            # replaced under them
+            # something else moved the check on (the user stopped it): it is not replaced under them
             tracker.finish(ok=True)
-            logger.info("geometry scout: the full reading landed after the naming - kept the %s record, "
+            logger.info("geometry scout: the full reading landed too late - kept the %s record, "
                         "session=%s in %.1fs", moved_on.get("status"), session_id, result["seconds"])
             return moved_on
     # THE WRITE IS PART OF THE TASK: a result that cannot be stored is stored as a failure, so the
@@ -735,6 +763,7 @@ def _run_scout(session_id: str, owner_id: str, source: dict, interpretation: dic
         from meshpipeline.application.engineer_part import queue_preread
 
         queue_preread(session_id, owner_id, source)
+    _name_what_waited(session_id, stored.get("status") == STATUS_SCOUTED)
     if stored.get("status") == STATUS_SCOUTED and not stored.get("preview") and read_opus_stage(session_id) is None:
         # CHAT-llm9: THE PART, AS SEEN - after the record is stored, so the stage never waits on it; a re-upload of the
         # same bytes reuses the earlier look with no call. Never fatal (application/part_seen). NOT ON OPUS'S PART
@@ -755,7 +784,7 @@ PREVIEW_RUNNING, PREVIEW_KEPT = "running", "kept"
 
 def scout_still_running(session_id: str) -> bool:
     """The session's scout has not landed its full reading yet (nothing stored, still pending, or only the
-    preview): a naming started now could only wait for it (the naming queue's yield reads this)."""
+    preview)."""
     try:
         stored = read_check(session_id)
     except Exception:  # noqa: BLE001 - the store unread: the naming runs as it always did
@@ -2987,17 +3016,19 @@ def _shot_of(record: dict, path: Path) -> _Shot:
 
 def run_geometry_naming(*, session_id: str, owner_id: str, purpose_text: str,
                         interpretation: dict | None = None) -> dict:
-    """The naming task body, run once the user has said what the part is. Waits for the scout
-    when it is still measuring, brings the pictures back, asks the model with the user's words,
-    and stores the proposal as `ready`. A scout that failed stays failed; the naming never
-    invents a check that was not made. A naming that breaks is stored as `failed` where it can
+    """The naming task body, run once the user has said what the part is: brings the pictures back, asks
+    the model with the user's words, and stores the proposal as `ready`. Asked for while the scout is still
+    measuring, it is left for the scout's end to queue (naming_waits). A scout that failed stays failed; the
+    naming never invents a check that was not made. A naming that breaks is stored as `failed` where it can
     be, so the conversation stops waiting for a stage that will not come."""
     from meshpipeline.application import geometry_progress as gp
 
+    if naming_waits(session_id, owner_id=owner_id, purpose_text=purpose_text, interpretation=interpretation):
+        logger.info("geometry naming: left for the end of the part's measuring - session=%s", session_id)
+        return {"status": STATUS_PENDING, "named": False, "waits": True}
     tracker = gp.Tracker(session_id, "naming")
     tracker.begin()
-    # the naming's heartbeat: an FEA measurement of a big assembly runs for minutes with nothing
-    # new to say, and must not be taken for a dead worker (time_boxed)
+    # (a model that takes its time is not a dead worker: time_boxed)
     tracker.start_heartbeat()
     token = gp.track(tracker)
     try:
@@ -3031,7 +3062,7 @@ def run_geometry_naming(*, session_id: str, owner_id: str, purpose_text: str,
 
 def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: dict | None) -> dict:
     started = time.time()
-    stored = _wait_for_scout(session_id)
+    stored = read_check(session_id)
     from meshpipeline.application import geometry_progress as gp
     from meshpipeline.contracts.geometry_source import GeometryInterpretationRef
     from meshpipeline.contracts.object_storage import get_object_store
@@ -3039,9 +3070,8 @@ def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: 
     if stored is None or stored.get("status") not in (STATUS_SCOUTED, STATUS_READY):
         status = (stored or {}).get("status") or "missing"
         if status in (STATUS_PENDING, "missing"):
-            # the scout never finished in time: the request is marked withdrawn, so the chat
-            # asks again once the part is measured - and not before, so a scout that never
-            # comes cannot trap the conversation a second time
+            # nobody measured the part: the request is marked withdrawn, so the chat asks again once somebody
+            # has - and not before, so a scout that never comes cannot trap the conversation a second time
             mark_naming_withdrawn(session_id)
         logger.info("geometry naming skipped - session=%s scout status=%s", session_id, status)
         return {"status": status, "named": False}
@@ -3076,9 +3106,12 @@ def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: 
         result = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}
         result.update(named=True, facts=facts, vision={}, proposal=proposal,
                       purpose_text=purpose_text[:2000], naming_seconds=round(time.time() - started, 1))
-        landed = _land_named(session_id, result, stored)
+        landed = _land_named(session_id, result)
         logger.info("geometry naming %s - session=%s (a thermal model names itself)", landed["status"], session_id)
         return landed
+    if stored.get("preview"):
+        # NOTE-17b: the faces a click can pick, which the scout keeps when its reading of the part comes to its end
+        keep_early_face_map(session_id, stored, interpretation)
     # ON A PART OPUS OWNS (the OPUS_STAGE marker) the route is the one ownership stands on (naming_is_fea), never a
     # second word reading of the naming's own; off it, the user's words (application/purpose_map)
     opus = read_opus_stage(session_id)
@@ -3099,15 +3132,12 @@ def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: 
         facts[FACT_KEY] = {"measured": False, "why": OPUS_NOT_MEASURED}
         if not _has_solid(facts):
             gp.note_work(sheet=False)
-        # NOTE-17: the faces a click on the settled stage can pick
-        keep_face_map(session_id, stored, facts, interpretation)
         # (what the part is meshed as is a setting of Opus's plan, engineer/mesh_as: nothing is read of it here)
-        # (Opus's marker goes on the record, as the flow branch's does: merged_onto_full then reads no word rule on it)
         proposal = _proposal(facts, {}, opus=opus)
         result = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}
         result.update(named=True, facts=facts, vision={}, proposal=proposal, opus_stage=opus,
                       purpose_text=purpose_text[:2000], naming_seconds=round(time.time() - started, 1))
-        landed = _land_named(session_id, result, stored)
+        landed = _land_named(session_id, result)
         logger.info("geometry naming %s - session=%s (an FEA part: nothing to name)", landed["status"], session_id)
         return landed
     # ON A PART OPUS OWNS nothing but Opus reads the user's words (flow_kind FLOW-10, setup_words.from_opus; wave 4,
@@ -3145,8 +3175,6 @@ def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: 
     gp.note_work(doing=gp.NAMING_MEASURES)            # Y2: our own measuring on this worker from here on
     if opus is None:
         _keep_flow_parts(session_id, stored, facts, interpretation)
-    # NOTE-17: the faces a click on the settled stage can pick
-    keep_face_map(session_id, stored, facts, interpretation)
     proposal = _proposal(facts, vision, words=rule_words, opus=opus)
     # THE FLOW KIND THE INTAKE READS (facts["flow_kind"]): now with the user's words and the pictures - and
     # what the part is (facts["understanding"]), the same the stage shows
@@ -3165,47 +3193,14 @@ def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: 
                   purpose_text=purpose_text[:2000], naming_seconds=round(time.time() - started, 1))
     # the write is part of the step: a result the store refuses is stored as a failure over the
     # scout's record, so the stage stops waiting and keeps the part
-    landed = _land_named(session_id, result, stored)
+    landed = _land_named(session_id, result)
     logger.info("geometry naming %s - session=%s in %.1fs (model %s)", landed["status"], session_id,
                 result["naming_seconds"], "answered" if "error" not in vision else "unavailable")
     return landed
 
 
-#: PLAN-fea-22: THE SIZING'S OWN TIME. It runs after the stage is shown (the naming has landed), for up to
-#: fea_plan_options.BUDGET_S whatever the naming itself took - the naming task is given that much more
-#: (naming_task_limits) - and stores what it made; a run started before it is done sizes its own mesh. This is what
-#: the task keeps back for storing the result.
-SIZING_MARGIN_S = 120.0
-
-
-def naming_task_limits(session_id: str) -> tuple[int, int]:
-    """The naming TASK's (soft, hard) limits: the naming's own (naming_limits_for), plus the FEA sizing's budget and
-    its margin, which run after the stage is shown (the check's own time box still holds the naming to its limits:
-    once the stage is ready, nothing waits on the sizing)."""
-    from meshpipeline.engines.fea_plan_options import BUDGET_S
-    soft, hard = naming_limits_for(session_id)
-    extra = int(BUDGET_S + SIZING_MARGIN_S)
-    return soft + extra, hard + extra
-
-
-def _land_named(session_id: str, result: dict, named_from: dict) -> dict:
-    """Store the naming's `ready` record. A naming made on a PREVIEW (it waited for the full reading
-    as long as its limit allowed) is merged onto the full reading when that has landed meanwhile -
-    its facts (read in the naming's unit), its openings and pictures, with what the naming added -
-    so the measured part is never lost under a ready record built from the quick drawing. When the
-    full reading has not landed, the record says it was named on the preview, and the scout merges
-    its full reading in when it lands (run_geometry_check)."""
-    result = dict(result)
-    on_preview = result.pop("preview", None) == PREVIEW_RUNNING or bool(result.get("named_on_preview"))
-    if on_preview:
-        try:
-            full = read_check(session_id)
-        except Exception:  # noqa: BLE001 - unreadable: the naming's record stands as it is
-            full = None
-        if full is not None and full.get("status") == STATUS_SCOUTED and not is_preview(full) and full.get("facts"):
-            result = merged_onto_full(result, named_from, full)
-        else:
-            result["named_on_preview"] = True
+def _land_named(session_id: str, result: dict) -> dict:
+    """Store the naming's `ready` record."""
     landed = store_status(session_id, STATUS_READY, RETRY_NAMING, **result)
     if landed.get("status") == STATUS_READY:
         # CHAT-N13: notes kept while the part was still measured are read now it is - the card's numbers follow in
@@ -3213,40 +3208,6 @@ def _land_named(session_id: str, result: dict, named_from: dict) -> dict:
         from meshpipeline.application import part_matches
         part_matches.read_owed(session_id)
     return landed
-
-
-def merged_onto_full(named: dict, named_from: dict, full: dict) -> dict:
-    """A ready record the naming built on the preview `named_from`, re-made on the scout's `full`
-    reading: the full facts in the unit the naming settled (`scale_to_m`), plus every fact the naming
-    added (an FEA part's measurement), the proposal drawn again from them with the model's answer,
-    and the full reading's pictures and openings. Pure."""
-    named_facts = dict(named.get("facts") or {})
-    base_facts = (named_from or {}).get("facts") or {}
-    facts = dict(full.get("facts") or {})
-    try:
-        k = float(named_facts.get("scale_to_m") or 0.0) / float(facts.get("scale_to_m") or 0.0)
-    except (TypeError, ValueError, ZeroDivisionError):
-        k = 1.0
-    if k > 0 and abs(k - 1.0) > 1e-9:
-        facts = _rescaled(facts, k)
-        facts["scale_to_m"] = named_facts.get("scale_to_m")
-        facts["unit_assumed"] = named_facts.get("unit_assumed", False)
-        facts["notes"] = [n for n in facts.get("notes", []) if "assume millimetres" not in n]
-    facts.update({key: v for key, v in named_facts.items() if key not in base_facts})
-    vision = named.get("vision")
-    out = {key: v for key, v in full.items() if key not in _STAMPED_KEYS + _FAILURE_KEYS + ("preview",)}
-    out.update({key: named[key] for key in ("named", "vision", "purpose_text", "naming_seconds", "opus_stage")
-                if key in named})
-    opus = named.get("opus_stage")
-    proposal = _proposal(facts, vision, words="" if opus is not None else str(named.get("purpose_text") or ""),
-                         opus=opus)
-    if not _is_thermal(facts):
-        stamp_flow_kind(facts, proposal["flow_kind"])
-        if proposal.get("understanding"):
-            facts["understanding"] = proposal["understanding"]
-    out.update(facts=facts, proposal=proposal)
-    out.pop("named_on_preview", None)
-    return out
 
 
 #: An upload larger than this is not measured for FEA in the naming step (the record says so; the
@@ -3454,26 +3415,6 @@ def _fea_measure_cad(path: Path, interp_ref, ref):
     return shape, record, surface
 
 
-def keep_face_map(session_id: str, stored: dict, facts: dict, interpretation: dict | None) -> None:
-    """NOTE-17: THE FACE MAP of every upload (cad/face_map), kept beside the check as faces.npz so a click on the
-    settled stage can name the face under it (application/face_pick): a CAD file's faces as the FEA deck numbers
-    them (Face_k, Part_k_Face_j), a triangle file's smooth regions (Region_k), in the skin's coordinates. Bounded:
-    a part over cad/face_map.MAX_TRIANGLES keeps none. Never fails the naming."""
-    started = time.time()
-    try:
-        from meshpipeline.application import face_pick
-
-        if not session_id or not isinstance(stored.get("source"), dict):
-            return
-        kept = face_pick.keep(session_id, _face_map_of(stored, facts, interpretation))
-        if kept is not None:
-            kept["seconds"] = round(time.time() - started, 2)
-            facts[face_pick.FACT_KEY] = kept
-    except Exception as exc:  # noqa: BLE001 - no face pick, never a failed naming
-        logger.info("geometry naming: no face map kept (%s: %s)", type(exc).__name__, str(exc)[:200])
-    logger.info("geometry naming: face map in %.1fs", time.time() - started)
-
-
 def _face_map_of(stored: dict, facts: dict, interpretation: dict | None):
     """The upload's face map (cad/face_map), in the skin's coordinates. Raises what the reading raises."""
     from meshpipeline.cad import face_map as FM
@@ -3502,12 +3443,13 @@ def _face_map_of(stored: dict, facts: dict, interpretation: dict | None):
 
 
 def keep_early_face_map(session_id: str, stored: dict, interpretation: dict | None) -> bool:
-    """NOTE-17b (RENDER FIRST, 11 Dec): THE FACE MAP IS KEPT THE MOMENT THE PART IS MEASURED. The part is on screen
-    before anything is said, and a click on it is a face pick - but the map was only made by the naming, which waits
-    for the user's first words, so every click before them found no face (the real console, 11 Dec: 404 on each).
-    The scout keeps it by itself, after its result is stored (the part is never drawn later for it), under the
-    upload's own digest (application/face_pick.early_name); the naming still keeps its own. True when kept. Never
-    raises, never fails the scout: a part with no map picks no face, as before."""
+    """NOTE-17: THE FACE MAP of every upload (cad/face_map), so a click on the part names the face under it
+    (application/face_pick): a CAD file's faces as the FEA deck numbers them (Face_k, Part_k_Face_j), a triangle file's
+    smooth regions (Region_k), in the skin's coordinates. NOTE-17b (RENDER FIRST, 11 Dec): kept the moment the part is
+    measured, after the scout's result is stored (the part is never drawn later for it), under the upload's own digest
+    (application/face_pick.early_name), and never made a second time: a unit said since moves it (face_pick.current).
+    Bounded: a part over cad/face_map.MAX_TRIANGLES keeps none. True when kept. Never raises, never fails the scout: a
+    part with no map picks no face."""
     started = time.time()
     try:
         from meshpipeline.application import face_pick
@@ -3520,8 +3462,8 @@ def keep_early_face_map(session_id: str, stored: dict, interpretation: dict | No
         kept = face_pick.keep(session_id, _face_map_of(stored, facts, interpretation), name)
         logger.info("geometry scout: early face map %s in %.1fs - session=%s", "kept" if kept else "not kept",
                     time.time() - started, session_id)
-        return kept is not None
-    except Exception as exc:  # noqa: BLE001 - no face pick before the naming, never a failed scout
+        return kept
+    except Exception as exc:  # noqa: BLE001 - no face pick, never a failed scout
         logger.info("geometry scout: no early face map (%s: %s) in %.1fs - session=%s", type(exc).__name__,
                     str(exc)[:200], time.time() - started, session_id)
         return False
@@ -3627,29 +3569,6 @@ def _fea_suspects(shape, record: dict, validity) -> list:
 
 def _same_json(a, b) -> bool:
     return json.dumps(jsonable(a), sort_keys=True) == json.dumps(jsonable(b), sort_keys=True)
-
-
-def _wait_for_scout(session_id: str) -> dict | None:
-    """The stored scout, once it is no longer pending. The user's first answer can land while the
-    worker is still drawing; the naming waits rather than answering from nothing."""
-    # as long as this naming's own soft limit allows (sized to the file), less a minute to land
-    wait_s = max(NAMING_WAIT_S, float(naming_limits_for(session_id)[0] - 60))
-    deadline = time.time() + wait_s
-    while True:
-        stored = read_check(session_id)
-        # A PREVIEW is not the measured part: the scout is still at work on it, so the naming waits
-        # for the full reading - and names the preview only if that does not come in time
-        if stored is not None and stored.get("status") != STATUS_PENDING and not is_preview(stored):
-            return stored
-        if time.time() >= deadline:
-            if stored is None or stored.get("status") == STATUS_PENDING:
-                # a guard (docs/RULES.md TIME-4): the step fails and is retried, never answered
-                # from less
-                from meshpipeline.engines.determinism import note_guard_trip
-                note_guard_trip("geometry_check.naming", rule="TIME-4",
-                                guard_s=float(wait_s))
-            return stored
-        time.sleep(2.0)
 
 
 def rescaled_lengths(value, k: float):

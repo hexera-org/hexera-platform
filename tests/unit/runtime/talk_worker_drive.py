@@ -20,7 +20,7 @@ class Redis:
     """The few commands the marks and the line use, on one dict."""
 
     def __init__(self):
-        self.keys, self.lists, self.lock = {}, {}, threading.Lock()
+        self.keys, self.lists, self.hashes, self.lock = {}, {}, {}, threading.Lock()
 
     def set(self, key, value, ex=None):
         self.keys[key] = value
@@ -30,6 +30,15 @@ class Redis:
 
     def delete(self, key):
         self.keys.pop(key, None)
+
+    def hset(self, key, field, value):
+        self.hashes.setdefault(key, {})[field] = value
+
+    def hgetall(self, key):
+        return {k.encode(): v.encode() for k, v in self.hashes.get(key, {}).items()}
+
+    def hdel(self, key, field):
+        return int(self.hashes.get(key, {}).pop(field, None) is not None)
 
     def rpush(self, key, value):
         with self.lock:

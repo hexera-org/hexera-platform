@@ -180,10 +180,3 @@ def test_the_plans_key_is_the_staged_solid_the_answers_and_the_code(tmp_path):
     assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "k") == {"x": 1}
     assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "j") is None
     assert PO.kept_plan(None, "k") is None
-
-
-def test_the_sizing_has_its_own_time_beyond_the_naming(monkeypatch):
-    from meshpipeline.application import geometry_check as GC
-    monkeypatch.setattr(GC, "naming_limits_for", lambda _s: (600, 900))
-    soft, hard = GC.naming_task_limits("s")
-    assert soft == 600 + int(PO.BUDGET_S + GC.SIZING_MARGIN_S) and hard == 900 + int(PO.BUDGET_S + GC.SIZING_MARGIN_S)

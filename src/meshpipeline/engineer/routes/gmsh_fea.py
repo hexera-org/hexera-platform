@@ -362,7 +362,8 @@ def _scene(job: dict[str, Any]) -> None:
             reader["reading"] = PI.ONE_FACE.format(why=read["geometry_note"])
         loaded.update(read, **reader)
         GF.say_step(out, "taking the sizes of its faces")
-        write(out, *GF.scene_facts(gmsh, surface=bool(loaded.get("surface")), basics=basics))
+        write(out, *GF.scene_facts(gmsh, surface=bool(loaded.get("surface")), basics=basics,
+                                   known=GF.read_before(out.parent / GF.READ_BEFORE, float(loaded.get("unit_to_mm") or 0.0))))
     finally:
         gmsh.finalize()
 

@@ -1,5 +1,5 @@
 # Responsibility: The part a chat turn's engineer reads (17 Dec, Areen: "it needs to work for every file"): the session's upload, the geometry check's facts and stored skin, and what the check's pictures showed, gathered for engineer/part_input.ensure_scene - and the route for the job's purpose made from what it reads.
-# Owns: TalkPart (the route, its name, the final check and the upload), the check's skin written back as an STL, and reading_eta (how far the part's reading has got and roughly how long is left, from measured progress or past timings - never a fixed number).
+# Owns: TalkPart (the route, its name, the final check and the upload), the check's skin written back as an STL, and reading_stands (the step the part's reading is at, since when, and what the file holds).
 # Boundaries: gathers and hands over; the reading ladder and its plain lines are engineer/part_input's. Never raises: a part that cannot be read, or is not read yet, leaves the turn answering from the facts there are.
 # Read at upload: queue_preread (the upload, and the check's end) and preread (the worker's step) read the part into a scene kept beside the record; a talk turn takes it (chat_part, take_reading) or answers from the facts so far - it never waits.
 # Collaborates with: application/engineer_chat (_talk, wake_reading), application/study_workers (talk_part), application/geometry_check (start_scout and the scout's end queue the reading; read_check), application/geometry_reuse (the same file again), application/geometry_materializer (session_upload_path), application/part_seen (load).
@@ -11,7 +11,6 @@ import functools
 import hashlib
 import json
 import logging
-import math
 import re
 import shutil
 import tarfile
@@ -156,8 +155,7 @@ def chat_part(here: Path, session_id: str, owner_id: str, source: dict | None, p
             return talk_part(here, session_id, source, purpose, doing, owner_id=owner_id, flow=flow)
     make_route, name, check = _route_for(here, session_id, owner_id, source, purpose, flow)
     if reading["state"] == "running":
-        # (how far it has got and roughly how long is left, for Opus to say: reading_eta)
-        reading["eta"] = reading_eta(session_id, source)
+        reading["stands"] = reading_stands(session_id, source)
     if reading["state"] == "done" or reading.get("basics"):
         PI.with_check(scene, facts)
         upload = _upload(session_id, source)
@@ -323,6 +321,31 @@ _BASICS = ("basics", "waiting", "scale_to_m", "reader", "read_as")
 OPENING = "opening the file"
 #: how often the reading's folder is looked at for its basics and its step
 LOOK_S = 0.5
+
+
+#: what a reading says while it waits for the memory other readings hold (runtime/reading_child)
+FOR_ROOM = "waiting for the parts read before it: this machine's memory is full"
+
+
+# WHERE A PART IS READ. The chat's worker reads it, so that it never stands behind a check or a naming; a hundred conversations share
+# that one process, so it sets a reader that reads in a program of its own (runtime/reading_child). Any other host reads in place.
+_read: Callable[..., dict] | None = None
+_end: Callable[[str], int] | None = None
+
+
+def set_reader(read: Callable[..., dict] | None, end: Callable[[str], int] | None) -> None:
+    global _read, _end
+    _read, _end = read, end
+
+
+def read_part(**asked: Any) -> dict:
+    """The worker's step queued at the upload (preread), where this host reads parts."""
+    return preread(**asked) if _read is None else _read(**asked)
+
+
+def end_reading(session_id: str) -> int:
+    """The readings of this conversation at work here ended, with every program they started: how many."""
+    return 0 if _end is None else _end(str(session_id))
 
 
 def _preread_keys(session_id: str) -> tuple[str, str]:
@@ -499,12 +522,43 @@ def read_again_if_lost(session_id: str, m: dict) -> dict:
         return m
 
 
-def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, sha: str = "") -> dict:
+def lost(session_id: str, owner_id: str | None = "", source: dict | None = None, *, here: bool = False) -> None:
+    """THE PROGRAM, OR THE MACHINE, READING THE PART WENT AWAY: its mark gives no sign of life from now on, and the part is read again
+    (queue_preread, which counts how often in a row). `here`: it ran on this worker, so one marked as still in the queue is this
+    one, which ended before it marked anything. Never raises."""
+    try:
+        from meshpipeline.contracts.object_storage import get_object_store
+        store = get_object_store()
+        m = _marker(store, session_id) or {}
+        if m.get("state") in (("reading", "queued") if here else ("reading",)) and m.get("sha") == _sha(source):
+            _put_marker(store, session_id, {**m, "state": "reading", "beat": 1.0})      # (0 is "never marked")
+            queue_preread(session_id, str(owner_id or ""), source)
+    except Exception:  # noqa: BLE001 - a mark with no beat is taken as lost, and read again when it is next asked for
+        logger.warning("engineer part: a lost reading was not asked for again - session=%s", session_id, exc_info=True)
+
+
+def waits_for_room(session_id: str, sha: str) -> None:
+    """The reading is alive and waits for memory (FOR_ROOM). Never raises."""
+    try:
+        from meshpipeline.contracts.object_storage import get_object_store
+        store = get_object_store()
+        m = _marker(store, session_id) or {}
+        if m.get("state") == "reading" and m.get("sha") == sha:
+            now = time.time()
+            _put_marker(store, session_id, {**m, "step": FOR_ROOM, "beat": now,
+                                            "step_at": m.get("step_at", now) if m.get("step") == FOR_ROOM else now})
+    except Exception:  # noqa: BLE001 - said again at the next look
+        logger.info("engineer part: a reading that waits for room was not marked - session=%s", session_id, exc_info=True)
+
+
+def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, sha: str = "", folder: str = "") -> dict:
     """THE WORKER'S STEP queued at the upload: the part read (talk_part) in the unit in force, again if that changed
     while it was read, and its scene kept beside the record, marked done - or failed, said to whoever asked meanwhile.
     THE BASICS FIRST (Areen, 23 Dec: the card must not wait for what takes long on a big part): what the CAD itself says is
     kept and marked as soon as it is read, with what is not measured yet, and stays whatever becomes of the rest. A chat that
-    was answered without them goes on by itself then, and once more at the end (_wake). Never raises."""
+    was answered without them goes on by itself then, and once more at the end (_wake). `folder`: where it is read; what an earlier
+    go at the same reading left there, whose program had to end, is not measured again. Never raises."""
+    import meshpipeline.settings.runtime as rtcfg
     from meshpipeline.contracts.object_storage import get_object_store
 
     sha = sha or _sha(source)
@@ -521,6 +575,8 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
             return {"state": "done"}       # (an earlier upload's reading was taken over while this waited)
         if was.get("state") == "queued":
             waited = round(started - float(was.get("since") or started), 1)
+        elif was.get("state") == "reading" and was.get("sha") == sha and folder and any(Path(folder).iterdir()):
+            started = float(was.get("since") or started)       # (it goes on)
         if was.get("sha") == sha:
             kept.update({k: was[k] for k in _ASKED_BY if k in was}, **_basics_of(was, _scale_now(session_id)))
 
@@ -536,15 +592,24 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
                     mark()
 
         def basics(folder: Path, read: dict) -> None:
+            waiting = list(read.get("waiting") or [])
+            if kept.get("basics") and set(kept.get("waiting") or ()) <= set(waiting):
+                return                          # (read before this program began: whoever waits for them has them)
             _keep_scene(store, session_id, folder)
-            mark(basics=True, waiting=list(read.get("waiting") or []), scale_to_m=read.get("scale_to_m"), reader=_reader(),
+            mark(basics=True, waiting=waiting, scale_to_m=read.get("scale_to_m"), reader=_reader(),
                  read_as=read.get("read_as"))
             logger.info("engineer part: the part's basics are read after %.1fs - session=%s", time.time() - started, session_id)
             _wake(store, session_id, sha, "basics")
-        mark(step=OPENING)
+        mark(step=OPENING, step_at=started)
         beat = threading.Thread(target=say_alive, name="engineer-preread-beat", daemon=True)
         beat.start()
-        end, loaded = _read_and_keep(store, session_id, owner_id, source, basics=basics, step=lambda words: mark(step=words))
+        with contextlib.ExitStack() as own:
+            if not folder:
+                root = Path(rtcfg.JOBS_DIR) / str(session_id)
+                root.mkdir(parents=True, exist_ok=True)
+                folder = own.enter_context(tempfile.TemporaryDirectory(prefix="engineer-preread-", dir=root, ignore_cleanup_errors=True))
+            end, loaded = _read_and_keep(store, session_id, owner_id, source, Path(folder), basics=basics,
+                                         step=lambda words: mark(step=words, step_at=time.time()))
     except Exception as exc:  # noqa: BLE001 - said to the chat as a part that could not be read
         logger.warning("engineer part: the part was not read at upload - session=%s", session_id, exc_info=True)
         end = {"state": "failed", "why": type(exc).__name__}
@@ -554,15 +619,14 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
             beat.join(timeout=30)
     try:
         store = get_object_store()
-        kept.pop("step", None)
+        for k in ("step", "step_at"):
+            kept.pop(k, None)
         _put_marker(store, session_id, {**(kept if end["state"] == "waits_check" else _basics_of(kept, _scale_now(session_id))),
                                         "sha": sha, "since": started, "queued_s": waited,
                                         "seconds": round(time.time() - started, 1), **end})
         if end["state"] == "done":
             from meshpipeline.application.geometry_reuse import remember_scene
             remember_scene(owner_id, sha, str(session_id), {"loaded": loaded})
-            # (how long this file took, for the next part's estimate while it is read: reading_eta)
-            _remember_timing(store, time.time() - started, _reading_work(session_id, source))
         if end["state"] == "waits_check":
             if not _check_running(session_id):      # (it ended while this was being marked: its skin is there now)
                 queue_preread(session_id, owner_id, source)
@@ -574,39 +638,38 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
     return {"state": end["state"]}
 
 
-def _read_and_keep(store: Any, session_id: str, owner_id: str, source: dict | None, *,
+def _read_and_keep(store: Any, session_id: str, owner_id: str, source: dict | None, here: Path, *,
                    basics: Callable[[Path, dict], None], step: Callable[[str], None]) -> tuple[dict, dict]:
-    """(how the reading ended, what it read): the part read in a folder of its own and its scene put beside the record.
+    """(how the reading ended, what it read): the part read in the folder `here` and its scene put beside the record.
     `basics`: given the folder of its basics and what was read, once, as soon as they lie there; `step`: what it is doing now,
     whenever that changes."""
-    import meshpipeline.settings.runtime as rtcfg
     from meshpipeline.engineer import part_input as PI
+    from meshpipeline.engineer.gmsh_facts import BASICS, READ_BEFORE
 
-    root = Path(rtcfg.JOBS_DIR) / str(session_id)
-    root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="engineer-preread-", dir=root, ignore_cleanup_errors=True) as tmp:
-        here = Path(tmp)
-        scene = here / "scene"
-        for _ in range(3):
-            with _looked_at(scene, session_id, basics, step):
-                talk_part(here, str(session_id), source, "fea", fresh=True, owner_id=owner_id)
-            loaded = _loaded(scene / "scene.json")
-            if not _other_unit(loaded.get("scale_to_m"), _scale_now(session_id)):
-                break                      # (else the check, or the user, gave another unit meanwhile)
-        if loaded.get("read_as") == "facts":
-            # (no reading worked: the check's own skin may yet, once it is there)
-            return ({"state": "waits_check"} if _check_running(session_id)
-                    else {"state": "failed", "why": str(loaded.get("why") or "")}), loaded
-        if not (scene / "scene.json").exists():
-            return {"state": "failed", "why": "nothing was read"}, loaded
-        _keep_scene(store, session_id, scene)
-        waiting = [str(w) for w in loaded.get("waiting") or []]
-        as_read = {"scale_to_m": loaded.get("scale_to_m"), "reader": _reader(), "read_as": loaded.get("read_as") or PI.CAD,
-                   "basics": True, "waiting": waiting}
-        if waiting:
-            # (the program that measured the rest ended: the basics are the part, and the build measures what it needs)
-            return {"state": "failed", "why": f"{PI.listed(waiting)} could not be measured", **as_read}, loaded
-        return {"state": "done", **as_read}, loaded
+    scene = here / "scene"
+    if (scene / BASICS).exists():          # (an earlier go had read these: they are not measured again)
+        shutil.rmtree(here / READ_BEFORE, ignore_errors=True)
+        (scene / BASICS).rename(here / READ_BEFORE)
+    for _ in range(3):
+        with _looked_at(scene, session_id, basics, step):
+            talk_part(here, str(session_id), source, "fea", fresh=True, owner_id=owner_id)
+        loaded = _loaded(scene / "scene.json")
+        if not _other_unit(loaded.get("scale_to_m"), _scale_now(session_id)):
+            break                      # (else the check, or the user, gave another unit meanwhile)
+    if loaded.get("read_as") == "facts":
+        # (no reading worked: the check's own skin may yet, once it is there)
+        return ({"state": "waits_check"} if _check_running(session_id)
+                else {"state": "failed", "why": str(loaded.get("why") or "")}), loaded
+    if not (scene / "scene.json").exists():
+        return {"state": "failed", "why": "nothing was read"}, loaded
+    _keep_scene(store, session_id, scene)
+    waiting = [str(w) for w in loaded.get("waiting") or []]
+    as_read = {"scale_to_m": loaded.get("scale_to_m"), "reader": _reader(), "read_as": loaded.get("read_as") or PI.CAD,
+               "basics": True, "waiting": waiting}
+    if waiting:
+        # (the program that measured the rest ended: the basics are the part, and the build measures what it needs)
+        return {"state": "failed", "why": f"{PI.listed(waiting)} could not be measured", **as_read}, loaded
+    return {"state": "done", **as_read}, loaded
 
 
 def _keep_scene(store: Any, session_id: str, scene: Path) -> None:
@@ -735,191 +798,11 @@ def take_done(here: Path, session_id: str, source: dict | None, scale: float | N
         return False
 
 
-# ------------------------------------------------------------------------------- how long the reading takes
-# WHAT OPUS SAYS WHILE THE PART IS STILL BEING READ (Areen, 19 Dec: "roughly how long, from the reading's real progress
-# or size, never a fixed number"). Every estimate is derived from something measured:
-#   measured      - the reading waits on the geometry check (waits_check), whose own steps say how far it has got
-#                   (application/geometry_progress), extrapolated from the time it took to get there;
-#   past_readings - how long this deployment's earlier readings took per face (or per MB) of their files, the median of
-#                   the last READING_TIMINGS_KEPT (written by preread as each reading ends);
-#   check_timing  - how long the geometry check took to read and measure these same bytes.
-# Nothing else: with none of these, no time is said. (Live walk, 20 Dec, session b18633c2: a 596 kB five-plate STEP was
-# said "about a minute" and read in 10.4 s. Its basis was the file's size through geometry_progress.soft_limit_s -
-# 20 + 2/MB s reading plus 30 + 4/MB s measuring = 53.6 s - which is the check's generous "still working" threshold,
-# not a measured time; it is no longer an estimate.) Past readings are taken from like files: the same format, open or
-# closed like this one, nearest in faces (or bytes).
-#: where the finished readings' timings are kept (one list for the deployment: numbers only, nothing of the part)
-READING_TIMINGS_KEY = "engineer_readings/timings.json"
-#: how many finished readings the rate is taken from, and the fewest that make a rate
-READING_TIMINGS_KEPT = 200
-READING_TIMINGS_MIN = 3
-#: the most like files a rate is taken from: the nearest in faces (or bytes) of the same format and openness
-READING_TIMINGS_NEAREST = 7
-#: the reading's format by the upload's file ending (STEP and IGES read through different translators)
-_FORMATS = {".step": "step", ".stp": "step", ".igs": "iges", ".iges": "iges", ".brep": "brep", ".stl": "stl",
-            ".x_t": "parasolid", ".x_b": "parasolid", ".3dm": "rhino", ".sat": "acis", ".msh": "msh", ".obj": "obj"}
-
-
-def _format_of(source: dict | None) -> str:
-    name = str((source or {}).get("original_filename") or (source or {}).get("filename") or "").lower()
-    return next((f for end, f in _FORMATS.items() if name.endswith(end)), "")
-
-
-def _reading_work(session_id: str, source: dict | None, stored: dict | None = None) -> dict[str, Any]:
-    """What the reading has to read, as far as anything has measured it: the file's bytes, and from the check's clean
-    check its faces, edges, open edges or open boundaries, faces joined to no shell, and solids. Never raises."""
-    out: dict[str, Any] = {}
-    try:
-        stored = stored if stored is not None else (_stored_check(session_id) or {})
-        size = (source or {}).get("size_bytes")
-        if not size:
-            from meshpipeline.application.geometry_check import checked_size_bytes
-            size = checked_size_bytes(stored)
-        if size:
-            out["size_bytes"] = int(size)
-        if _format_of(source):
-            out["format"] = _format_of(source)
-        facts = dict(stored.get("facts") or {})
-        validity: dict = facts["validity"] if isinstance(facts.get("validity"), dict) else {}
-        measured: dict = validity["measured"] if isinstance(validity.get("measured"), dict) else {}
-        for key, name in (("faces", "faces"), ("edges", "edges"), ("open_edges", "open_edges"),
-                          ("faces_outside_shells", "loose_faces")):
-            n = measured.get(key)
-            if isinstance(n, (int, float)) and n >= 0:
-                out[name] = int(n)
-        open_reason = [r for r in validity.get("reasons") or []
-                       if isinstance(r, dict) and r.get("code") in ("open_shell", "open_boundary")]
-        if open_reason:
-            out["open_boundaries"] = int(sum(int(r.get("count") or 0) for r in open_reason))
-        if facts.get("solids"):
-            out["solids"] = int(facts["solids"])
-    except Exception:  # noqa: BLE001 - what is known so far
-        logger.info("engineer part: the reading's work was not measured - session=%s", session_id, exc_info=True)
-    return out
-
-
-def _is_open(work: dict) -> bool:
-    return bool(work.get("open_edges") or work.get("open_boundaries") or work.get("loose_faces"))
-
-
-def _remember_timing(store: Any, seconds: float, work: dict) -> None:
-    """A finished reading's time and what it read, kept for the next estimate. Never raises."""
-    try:
-        if not work or seconds <= 0:
-            return
-        kept = (_get_json(store, READING_TIMINGS_KEY) or {}).get("readings") or []
-        kept = [r for r in kept if isinstance(r, dict)][-(READING_TIMINGS_KEPT - 1):]
-        kept.append({"seconds": round(float(seconds), 2), "at": round(time.time(), 1), **work})
-        _put_json(store, READING_TIMINGS_KEY, {"readings": kept})
-    except Exception:  # noqa: BLE001 - a courtesy to the next estimate
-        logger.info("engineer part: the reading's time was not kept", exc_info=True)
-
-
-def _median(values: list[float]) -> float:
-    v = sorted(values)
-    n = len(v)
-    return v[n // 2] if n % 2 else 0.5 * (v[n // 2 - 1] + v[n // 2])
-
-
-def _from_past(kept: list[dict], work: dict) -> tuple[float, str] | None:
-    """(expected seconds, how) from the readings of like files: the same format and open (or closed) like this one
-    when there are enough of them, and of those the READING_TIMINGS_NEAREST nearest in faces when this file's faces
-    are known, else in bytes - their median seconds per face (or per MB) times this file's."""
-    for unit, scale, words in (("faces", 1.0, "face"), ("size_bytes", 1e6, "MB")):
-        amount = float(work.get(unit) or 0) / scale
-        if amount <= 0:
-            continue
-        rows = [r for r in kept if float(r.get(unit) or 0) > 0 and float(r.get("seconds") or 0) > 0]
-        like = "earlier readings"
-        if work.get("format"):
-            same = [r for r in rows if r.get("format") == work["format"]]
-            if len(same) >= READING_TIMINGS_MIN:
-                rows, like = same, f"earlier {str(work['format']).upper()} readings"
-        alike = [r for r in rows if _is_open(r) == _is_open(work)]
-        rows = alike if len(alike) >= READING_TIMINGS_MIN else rows
-        if len(rows) < READING_TIMINGS_MIN:
-            continue
-        rows = sorted(rows, key=lambda r: abs(math.log(float(r[unit]) / scale / amount)))[:READING_TIMINGS_NEAREST]
-        rate = _median([float(r["seconds"]) / (float(r[unit]) / scale) for r in rows])
-        return rate * amount, f"the {len(rows)} nearest {like} took a median {rate:.3g} s per {words}"
-    return None
-
-
-def _check_steps(progress: dict | None) -> tuple[dict, dict]:
-    scout = (progress or {}).get("scout")
-    scout = scout if isinstance(scout, dict) else {}
-    return dict(scout.get("steps") or {}), dict(scout.get("work") or {})
-
-
-def _check_measured_s(progress: dict | None) -> float | None:
-    """How long the geometry check took to read and measure these same bytes, once both steps ended."""
-    from meshpipeline.application import geometry_progress as GP
-    steps, _work = _check_steps(progress)
-    got = [steps.get(k) for k in (GP.READING, GP.MEASURING)]
-    if not all(isinstance(s, dict) and s.get("at") is not None and s.get("end") is not None for s in got):
-        return None
-    total = 0.0
-    for s in got:
-        total += max(0.0, float(s["end"]) - float(s["at"]))  # type: ignore[index]
-    return total
-
-
-def _check_fraction(progress: dict | None, work: dict, now: float) -> float | None:
-    """How far the geometry check's scout has got, 0..1: its steps weighted by what each should take for this file
-    (geometry_progress.soft_limit_s), the running one counted up to its share as its time runs. None without steps."""
-    from meshpipeline.application import geometry_progress as GP
-    steps, cwork = _check_steps(progress)
-    if not steps:
-        return None
-    scout = (progress or {}).get("scout") or {}
-    if scout.get("ended_at") is not None:
-        return 1.0
-    w = {**cwork, **({"size_bytes": work["size_bytes"]} if work.get("size_bytes") else {})}
-    keys = [k for k in GP.SCOUT_STEPS if k != GP.QUEUED]
-    weight = {k: GP.soft_limit_s(k, w) for k in keys}
-    done = 0.0
-    for k in keys:
-        s = steps.get(k)
-        if not isinstance(s, dict) or s.get("at") is None:
-            continue
-        if s.get("end") is not None:
-            done += weight[k]
-        else:
-            done += weight[k] * min(0.9, max(0.0, now - float(s["at"])) / weight[k])
-    return max(0.0, min(0.99, done / sum(weight.values())))
-
-
-def _soon_words(seconds: float) -> str:
-    s = max(0.0, float(seconds))
-    if s < 15:
-        return "a few seconds"
-    if s < 45:
-        return "under a minute"
-    if s < 90:
-        return "about a minute"
-    return f"about {round(s / 60.0)} minutes"
-
-
-def _why_slow(work: dict, kept: list[dict]) -> list[str]:
-    """What about this file makes its reading slow, in plain words, measured against the earlier readings."""
-    from meshpipeline.application.geometry_progress import BIG_FILE_MB
-    out: list[str] = []
-    if work.get("open_edges"):
-        out.append(f"{work['open_edges']} open edges (its surface is not closed, so it is sewn before it can be read)")
-    elif work.get("open_boundaries"):
-        out.append(f"{work['open_boundaries']} open boundaries in the CAD (it is sewn before it can be read)")
-    if work.get("loose_faces"):
-        out.append(f"{work['loose_faces']} faces joined to no shell")
-    faces = [float(r["faces"]) for r in kept if float(r.get("faces") or 0) > 0]
-    if work.get("faces") and len(faces) >= READING_TIMINGS_MIN and work["faces"] > 2 * _median(faces):
-        out.append(f"many faces ({work['faces']}; most parts read here have about {round(_median(faces))})")
-    mb = float(work.get("size_bytes") or 0) / 1e6
-    if mb >= BIG_FILE_MB:
-        out.append(f"a big file ({mb:.0f} MB)")
-    return out
-
-
-#: THE READING'S STEP AS OPUS SAYS IT (Areen, 21 Dec: never "still being read" with no time)
+# ------------------------------------------------------------------------------- where the reading stands
+# WHAT OPUS SAYS WHILE THE PART IS STILL BEING READ: what is measured on this part - the step, since when, what the file holds. No time
+# that is left: one made from the file's size, or from how long other parts took, was wrong by minutes (23 Dec: "roughly 3 minutes",
+# and the card was up 70 s later). No guess is better than a wrong one.
+#: the reading's step in plain words, where it does not say its own
 STATE_WORDS = {"queued": "waiting for a free worker", "reading": "reading the part's bodies and faces",
                "waits_check": "waiting on the geometry check"}
 
@@ -937,75 +820,45 @@ def _step_words(state: str, progress: dict | None, step: str = "") -> str:
     return said
 
 
-def reading_eta(session_id: str, source: dict | None = None, *, now: float | None = None) -> dict[str, Any]:
-    """WHERE THE PART'S READING STANDS AND ROUGHLY HOW LONG IS LEFT, for Opus to say while the part is read (and for
-    whoever else asks: application/engineer_chat). Pure read; never raises. Keys:
-    state (queued | reading | waits_check | done | failed | none), started_at, elapsed_s, progress (0..1, the measured
-    share when there is one, else None), expected_s (the whole reading), remaining_s (None when nothing can say, or
-    once past the estimate - past_estimate True), remaining_words ("about 2 minutes"), basis (measured |
-    past_readings | check_timing | none), basis_words, work (what the file holds, as measured) and why_slow
-    (plain facts that explain a long reading, e.g. many open edges), step (where the reading is, in plain words)."""
+def _holds(session_id: str, source: dict | None) -> list[str]:
+    """What the file holds, as far as anything has measured it (its bytes, and the check's clean check), in plain words."""
+    from meshpipeline.application.geometry_check import checked_size_bytes
+    stored = _stored_check(session_id) or {}
+    facts = dict(stored.get("facts") or {})
+    validity: dict = facts["validity"] if isinstance(facts.get("validity"), dict) else {}
+    n: dict = validity["measured"] if isinstance(validity.get("measured"), dict) else {}
+    size = (source or {}).get("size_bytes") or checked_size_bytes(stored)
+    said = ((facts.get("solids"), "body", "bodies", ""), (n.get("faces"), "face", "faces", ""),
+            (n.get("open_edges"), "open edge", "open edges", " (its surface is not closed: it is sewn before it can be read)"),
+            (n.get("faces_outside_shells"), "face", "faces", " joined to no shell"))
+    return [f"{int(k)} {one if k == 1 else many}{more}" for k, one, many, more in said if isinstance(k, int | float) and k > 0] + \
+        ([f"{float(size) / 1e6:.1f} MB"] if size else [])
+
+
+def reading_stands(session_id: str, source: dict | None = None, *, now: float | None = None) -> dict[str, Any]:
+    """WHERE THE PART'S READING STANDS, for Opus to say while the part is read: {"state": queued | reading | waits_check | done | failed |
+    none, "step": in plain words, "elapsed_s": since it began, "step_s": since that step began, "holds": what the file holds}. Never
+    raises."""
     at = time.time() if now is None else float(now)
-    out: dict[str, Any] = {"state": "none", "started_at": None, "elapsed_s": None, "progress": None,
-                           "expected_s": None, "remaining_s": None, "remaining_words": "", "past_estimate": False,
-                           "basis": "none", "basis_words": "nothing has measured the file yet", "work": {},
-                           "why_slow": [], "step": ""}
+    out: dict[str, Any] = {"state": "none", "step": "", "elapsed_s": None, "step_s": None, "holds": []}
     try:
         from meshpipeline.application.geometry_progress import read_progress
         from meshpipeline.contracts.object_storage import get_object_store
 
-        store = get_object_store()
-        sha = _sha(source)
-        m = _marker(store, session_id) or {}
+        sha, m = _sha(source), _marker(get_object_store(), session_id) or {}
         if sha and m.get("sha") and m.get("sha") != sha:
             m = {}
-        state = str(m.get("state") or "none")
-        out["state"] = state
+        out["state"] = state = str(m.get("state") or "none")
         if m.get("since"):
-            out["started_at"] = float(m["since"])
             out["elapsed_s"] = round(max(0.0, at - float(m["since"])), 1)
         if state in ("done", "failed"):
-            out.update(progress=1.0 if state == "done" else None, remaining_s=0.0 if state == "done" else None,
-                       basis="done" if state == "done" else "none",
-                       basis_words="the reading has ended" if state == "done" else "the reading failed")
-            if m.get("seconds") is not None:
-                out["expected_s"] = float(m["seconds"])
             return out
-        stored = _stored_check(session_id) or {}
-        work = _reading_work(session_id, source, stored)
-        progress = read_progress(str(session_id))
-        if not work.get("size_bytes"):
-            _steps, cwork = _check_steps(progress)
-            if cwork.get("size_bytes"):
-                work["size_bytes"] = int(cwork["size_bytes"])
-        kept = [r for r in ((_get_json(store, READING_TIMINGS_KEY) or {}).get("readings") or []) if isinstance(r, dict)]
-        out["work"], out["why_slow"] = work, _why_slow(work, kept)
-        out["step"] = _step_words(state, progress, str(m.get("step") or ""))
-        elapsed = float(out["elapsed_s"] or 0.0)
-        expected: float | None = None
-        fraction = _check_fraction(progress, work, at) if state == "waits_check" else None
-        if fraction is not None and fraction > 0.0 and elapsed > 0.0:
-            expected = elapsed / fraction
-            out.update(progress=round(fraction, 3), basis="measured",
-                       basis_words=f"the geometry check this reading waits on is {round(100 * fraction)}% through")
-        elif (past := _from_past(kept, work)) is not None:
-            expected = past[0]
-            out.update(basis="past_readings", basis_words=past[1])
-        elif (check_s := _check_measured_s(progress)) is not None:
-            expected = check_s
-            out.update(basis="check_timing", basis_words=f"the geometry check read and measured this file in "
-                                                         f"{check_s:.0f} s")
-        if expected is not None:
-            out["expected_s"] = round(expected, 1)
-            left = expected - elapsed
-            if left > 0:
-                out["remaining_s"] = round(left, 1)
-                out["remaining_words"] = _soon_words(left)
-            else:
-                out["past_estimate"] = True
-                out["remaining_words"] = "longer than expected; no new estimate"
-    except Exception:  # noqa: BLE001 - nothing to say of how long
-        logger.info("engineer part: the reading's time was not estimated - session=%s", session_id, exc_info=True)
+        out["step"] = _step_words(state, read_progress(str(session_id)), str(m.get("step") or ""))
+        if state == "reading" and m.get("step_at"):
+            out["step_s"] = round(max(0.0, at - float(m["step_at"])), 1)
+        out["holds"] = _holds(session_id, source)
+    except Exception:  # noqa: BLE001 - what is known so far
+        logger.info("engineer part: where the reading stands was not looked up - session=%s", session_id, exc_info=True)
     return out
 
 
@@ -1081,5 +934,5 @@ def _check_skin(stored: dict | None, folder: Path) -> Path | None:
     return out
 
 
-__all__ = ["LOOKING", "READING_TIMINGS_KEY", "TalkPart", "bound_unit", "chat_part", "preread", "queue_preread", "read_again_if_lost",
-           "reading_eta", "take_done", "take_reading", "talk_part", "unit_changer"]
+__all__ = ["LOOKING", "TalkPart", "bound_unit", "chat_part", "end_reading", "lost", "preread", "queue_preread", "read_again_if_lost",
+           "read_part", "reading_stands", "set_reader", "take_done", "take_reading", "talk_part", "unit_changer", "waits_for_room"]

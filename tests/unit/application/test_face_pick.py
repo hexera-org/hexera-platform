@@ -54,14 +54,13 @@ def _serve(monkeypatch, path):
     monkeypatch.setattr(gc, "_fetch", fetch)
 
 
-def _checked(store, monkeypatch, path, scale=0.001) -> dict:
-    """The face map kept for `path` as the naming keeps it, and the check stored with its facts."""
+def _checked(store, monkeypatch, path, scale=0.001) -> None:
+    """The face map kept for `path` as the scout keeps it, and the check stored with its facts."""
     _serve(monkeypatch, path)
     stored = {"source": {**SOURCE, "suffix_hint": path.suffix, "original_filename": f"part{path.suffix}"}}
-    facts = {"scale_to_m": scale}
-    gc.keep_face_map(SID, stored, facts, None)
-    store.objects[gc.check_object_key(SID, "scout.json")] = json.dumps({"status": "ready", "facts": facts}).encode()
-    return facts
+    stored["facts"] = {"scale_to_m": scale}
+    assert gc.keep_early_face_map(SID, stored, None)
+    store.objects[gc.check_object_key(SID, "scout.json")] = json.dumps({**stored, "status": "ready"}).encode()
 
 
 def _plate_step(tmp_path):
@@ -70,10 +69,10 @@ def _plate_step(tmp_path):
 
 
 def test_a_single_body_cad_upload_keeps_its_face_map(store, monkeypatch, tmp_path):
-    facts = _checked(store, monkeypatch, _plate_step(tmp_path))
-    kept = facts[face_pick.FACT_KEY]
-    assert kept["basis"] == "cad" and kept["faces"] >= 7 and kept["triangles"] > 0 and kept["token"]
-    assert gc.check_object_key(SID, "faces.npz") in store.objects
+    _checked(store, monkeypatch, _plate_step(tmp_path))
+    kept, _scale = face_pick.current(SID)
+    assert kept.basis == "cad" and len(kept.names) >= 7 and len(kept.tris) > 0
+    assert gc.check_object_key(SID, face_pick.early_name(SOURCE["sha256"])) in store.objects
 
 
 def test_a_click_on_the_bore_answers_its_face_label_and_triangles(store, monkeypatch, tmp_path):
@@ -95,10 +94,10 @@ def test_a_click_on_nothing_names_nothing_and_no_map_answers_none(store, monkeyp
 
 
 def test_a_unit_confirmed_after_the_map_was_made_is_followed(store, monkeypatch, tmp_path):
-    facts = _checked(store, monkeypatch, _plate_step(tmp_path))
+    _checked(store, monkeypatch, _plate_step(tmp_path))
     # the user confirmed inches: the skin and the facts were rescaled by 25.4, the map was not
-    facts["scale_to_m"] = 0.0254
-    store.objects[gc.check_object_key(SID, "scout.json")] = json.dumps({"status": "ready", "facts": facts}).encode()
+    check = gc.check_object_key(SID, "scout.json")
+    store.objects[check] = json.dumps({**json.loads(store.objects[check]), "facts": {"scale_to_m": 0.0254}}).encode()
     got = face_pick.face_at(SID, [0.0675 * 25.4, 0.030 * 25.4, 0.002 * 25.4], [1, 0, 0])
     assert got["label"].endswith("round Ø15 mm")         # the label says the map's own millimetres
     assert got["sig"]["centroid_m"][0] == pytest.approx(0.060 * 25.4, rel=1e-3)
@@ -112,8 +111,8 @@ def test_a_triangle_upload_keeps_its_regions(store, monkeypatch, tmp_path):
     tris = fx.stl_triangles(fx.plate_with_hole()) / 1000.0        # written in metres, read at scale 1
     stl = tmp_path / "plate.stl"
     write_stl_binary(stl, [(t[0].tolist(), t[1].tolist(), t[2].tolist()) for t in tris])
-    facts = _checked(store, monkeypatch, stl, scale=1.0)
-    assert facts[face_pick.FACT_KEY]["basis"] == "triangles"
+    _checked(store, monkeypatch, stl, scale=1.0)
+    assert face_pick.current(SID)[0].basis == "triangles"
     got = face_pick.face_at(SID, [0.010, 0.010, 0.004], [0, 0, 1])
     assert got["id"].startswith("Region_") and got["label"].endswith("flat 120 × 60 mm")
 
@@ -125,13 +124,6 @@ def test_picked_faces_are_reread_against_the_map(store, monkeypatch, tmp_path):
                                            {"id": "Face_999", "label": "Face 999 · gone"}])
     assert [f["id"] for f in kept] == [hit["id"]] and kept[0]["label"] == hit["label"]
     assert kept[0]["sig"] == hit["sig"] and dropped == ["Face 999 · gone"]
-
-
-def test_a_part_that_cannot_be_read_keeps_no_map_and_never_fails(store, monkeypatch, tmp_path):
-    bad = tmp_path / "bad.step"
-    bad.write_text("not a step file")
-    facts = _checked(store, monkeypatch, bad)
-    assert face_pick.FACT_KEY not in facts
 
 
 def test_the_erasure_deletes_the_face_map():
@@ -173,9 +165,14 @@ def test_an_early_map_is_only_read_for_the_bytes_it_was_made_from(store, monkeyp
     assert face_pick.face_at(SID, [0.0675, 0.030, 0.002], [1, 0, 0]) is None
 
 
-def test_the_naming_map_is_the_one_read_once_there_is_one(store, monkeypatch, tmp_path):
-    _scouted(store, monkeypatch, _plate_step(tmp_path))
-    _checked(store, monkeypatch, _plate_step(tmp_path))                  # the naming kept its own, with a token
+def test_the_map_the_naming_kept_for_an_older_check_is_still_read(store, monkeypatch, tmp_path):
+    _checked(store, monkeypatch, _plate_step(tmp_path))
+    kept = store.objects.pop(gc.check_object_key(SID, face_pick.early_name(SOURCE["sha256"])))
+    store.objects[gc.check_object_key(SID, face_pick.OBJECT_NAME)] = kept
+    check = gc.check_object_key(SID, "scout.json")
+    store.objects[check] = json.dumps({**json.loads(store.objects[check]),
+                                       "facts": {"scale_to_m": 0.001, face_pick.FACT_KEY: {"token": "t"}}}).encode()
+    face_pick._cache.clear()
     assert face_pick.face_at(SID, [0.0675, 0.030, 0.002], [1, 0, 0])["label"].endswith("round Ø15 mm")
 
 

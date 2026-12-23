@@ -171,22 +171,20 @@ def test_the_naming_is_handed_only_opus_s_analysis_line_on_opus_s_part(store, mo
 
 
 # ---------------------------------------------------------- the FEA naming keeps the marker (R2) ----
-def test_an_fea_part_s_named_record_carries_opus_s_marker_and_is_drawn_again_without_word_rules(store, monkeypatch):
+def test_an_fea_part_s_named_record_carries_opus_s_marker_and_no_word_rule_s_flow(store, monkeypatch):
     from meshpipeline.cad.fea_measure import FACT_KEY
     store({gc.OPUS_STAGE: {}})
     monkeypatch.setattr(gc, "naming_is_fea", lambda sid, text, opus: True)
     monkeypatch.setattr(gc, "fea_measurements", lambda *a, **k: {"measured": False})
-    monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
-    monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
-    stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
-    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
-    landed = gc._name(session_id=SID, owner_id="alice", purpose_text="stress it, internal flow too", interpretation=None)
-    # (on Opus's part nothing is measured: Areen, 21 Dec - its plan and build read Opus's own reading)
-    assert landed["opus_stage"] == {}
-    assert landed["facts"][FACT_KEY] == {"measured": False, "why": gc.OPUS_NOT_MEASURED}
 
     def _read(*a, **k):
         raise AssertionError("a word rule read the user's words on a part Opus owns")
     monkeypatch.setattr(fk, "words_reading", _read)
-    out = gc.merged_onto_full(landed, stored, {"status": "ready", "facts": copy.deepcopy(BAR)})
-    assert out["opus_stage"] == {} and out["proposal"]["flow_kind"]["by"] != "words"
+    monkeypatch.setattr(gc, "_land_named", lambda sid, result: {**result, "status": "ready"})
+    stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
+    monkeypatch.setattr(gc, "read_check", lambda sid: stored)
+    landed = gc._name(session_id=SID, owner_id="alice", purpose_text="stress it, internal flow too", interpretation=None)
+    # (on Opus's part nothing is measured: Areen, 21 Dec - its plan and build read Opus's own reading)
+    assert landed["opus_stage"] == {}
+    assert landed["facts"][FACT_KEY] == {"measured": False, "why": gc.OPUS_NOT_MEASURED}
+    assert landed["proposal"]["flow_kind"]["by"] != "words"

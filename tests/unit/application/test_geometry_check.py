@@ -439,24 +439,19 @@ def test_the_naming_re_reads_a_declared_units_facts_in_the_unit_in_force(monkeyp
         assert abs(pts[3] - 0.001) < 1e-7 and abs(new_skin["rescaled_by"] - k) < 1e-12
 
 
-def test_a_naming_that_finds_no_scout_in_time_marks_its_request_withdrawn(monkeypatch):
+def test_a_naming_with_nobody_measuring_the_part_marks_its_request_withdrawn(monkeypatch):
     """The marker stays, marked withdrawn: the chat hands the words on again once the part is
-    measured, and never holds again for a scout that is still not there."""
+    measured, and never holds again for a scout that is not there."""
     import json
 
     from meshpipeline.application.geometry_hold import hold_decision
     from meshpipeline.contracts import object_storage
 
     sid = "abcdef12-3333"
-    store = _NamingStore({f"sessions/{sid}/geometry_check/scout.json": json.dumps({"status": "pending"}).encode(),
-                          f"sessions/{sid}/geometry_check/naming.json": json.dumps({"requested_at": 1.0, "purpose_text": "a pipe"}).encode()})
+    store = _NamingStore({f"sessions/{sid}/geometry_check/naming.json": json.dumps({"requested_at": 1.0, "purpose_text": "a pipe"}).encode()})
     monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
-    monkeypatch.setattr(gc, "NAMING_WAIT_S", 0.0)
-    # the wait is the larger of NAMING_WAIT_S and the naming's own soft limit less a minute: both at nothing,
-    # or this test sleeps nine minutes (it did, and pushed its CI shard past its 25-minute limit)
-    monkeypatch.setattr(gc, "naming_limits_for", lambda sid: (60, 120))
     result = gc.run_geometry_naming(session_id=sid, owner_id="o1", purpose_text="a pipe")
-    assert result == {"status": "pending", "named": False}
+    assert result == {"status": "missing", "named": False}
     marker = json.loads(store.objects[f"sessions/{sid}/geometry_check/naming.json"])
     assert marker["withdrawn"] is True and marker["purpose_text"] == "a pipe"
     assert gc.naming_pending(marker) is False
@@ -611,7 +606,6 @@ def test_the_worker_tasks_take_the_limits_the_time_box_reads():
         return (opts["soft_time_limit"], opts["time_limit"]) if opts else (task.soft_time_limit, task.time_limit)
     assert limits(tasks.scout_geometry) == (gc.SCOUT_SOFT_LIMIT_S, gc.SCOUT_HARD_LIMIT_S)
     assert limits(tasks.name_geometry) == (gc.NAMING_SOFT_LIMIT_S, gc.NAMING_HARD_LIMIT_S)
-    assert gc.NAMING_WAIT_S < gc.NAMING_SOFT_LIMIT_S       # the naming withdraws before the worker ends it
 
 
 def test_a_status_write_that_breaks_still_stores_a_failed_check(tmp_path, monkeypatch):

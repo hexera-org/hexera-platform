@@ -1,8 +1,10 @@
 # Responsibility: Draw one of the engineer's pictures in a process of its own, for the chat's worker.
-# Owns: the child of each picture (started, waited for, ended) and how many are drawn at once (the machine's CPUs).
+# Owns: the child of each picture (started, waited for, ended), how many are drawn at once (the machine's CPUs), and the server
+#   process that starts this worker's children (programs).
 # Boundaries: it knows nothing of what is drawn. A child that dies, or never ends, is an error of that one picture: the
 #   tool that asked for it says so to Opus, and no other conversation notices.
-# Collaborates with: engineer/drawing.py (set_runner), runtime/celery_worker.py (which sets it on the chat's worker).
+# Collaborates with: engineer/drawing.py (set_runner), runtime/celery_worker.py (which sets it on the chat's worker),
+#   runtime/reading_child.py (a part's reading, started by the same server).
 from __future__ import annotations
 
 import logging
@@ -24,10 +26,11 @@ class PictureFailed(RuntimeError):
     """The picture's own process ended without it."""
 
 
-def _context() -> Any:
+def programs() -> Any:
     # (a server process forks each child: the worker's own threads are never forked, and a child starts in milliseconds)
     ctx = multiprocessing.get_context("forkserver")
-    ctx.set_forkserver_preload(["meshpipeline.engineer.picture_set"])
+    ctx.set_forkserver_preload(["meshpipeline.engineer.picture_set", "meshpipeline.application.engineer_part",
+                                "meshpipeline.engineer.part_input", "meshpipeline.cad.scout", "meshpipeline.runtime.composition"])
     return ctx
 
 
@@ -42,7 +45,7 @@ def _child(conn: Any, fn: Callable[..., Any], args: tuple, kwargs: dict) -> None
 
 def in_child(fn: Callable[..., Any], args: tuple, kwargs: dict) -> Any:
     """fn(*args, **kwargs) run in a process of its own; PictureFailed when it raised, died or never ended."""
-    ctx = _context()
+    ctx = programs()
     with _at_once:
         mine, theirs = ctx.Pipe(duplex=False)
         child = ctx.Process(target=_child, args=(theirs, fn, args, kwargs), daemon=True)
@@ -72,4 +75,4 @@ def in_child(fn: Callable[..., Any], args: tuple, kwargs: dict) -> Any:
     return got
 
 
-__all__ = ["PictureFailed", "in_child"]
+__all__ = ["PictureFailed", "in_child", "programs"]

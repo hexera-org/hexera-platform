@@ -152,26 +152,9 @@ def name_geometry(**kwargs) -> dict:
     # waiting on this one too.
     if _reading_stopped(kwargs):
         return {"status": "stopped"}
-    from meshpipeline.adapters.pipeline_execution.geometry_running import running, waiting
-    from meshpipeline.application.geometry_check import run_geometry_naming, scout_still_running
-    yielded = int(kwargs.pop(NAMING_YIELDED, 0) or 0)
-    task_id = _task_id(name_geometry, f"geometry-naming-{kwargs.get('session_id', '')}")
-    # A NAMING THAT COULD ONLY WAIT GIVES ITS SLOT TO A TASK THAT IS WAITING (shared dev, 2 Nov: the stud
-    # punch's scout and its naming - waiting on that scout - held both of the worker's two slots for four
-    # minutes, while the Camaro's naming, a half-minute model call on a part already scouted, sat queued
-    # behind them until the user gave up on it). Its own scout still at work and another task in the queue,
-    # it goes back to the end of the queue and the slot takes the next task; bounded, so it never starves.
-    if yielded < NAMING_YIELD_MAX and scout_still_running(str(kwargs.get("session_id") or "")) and waiting() > 0:
-        # the same limits it was queued with (runtime/composition): the naming's own plus the FEA sizing that runs
-        # after the stage is shown - the naming's own alone stopped a yielded naming's sizing mid-way (TIME-11)
-        from meshpipeline.application.geometry_check import naming_task_limits
-        soft, hard = naming_task_limits(str(kwargs.get("session_id") or ""))
-        name_geometry.apply_async(kwargs={**kwargs, NAMING_YIELDED: yielded + 1}, task_id=task_id,
-                                  soft_time_limit=soft, time_limit=hard)
-        logger.info("geometry naming: its scout is still running and a task is waiting - back in the queue "
-                    "(%d) - session=%s", yielded + 1, kwargs.get("session_id"))
-        return {"status": "yielded", "yielded": yielded + 1}
-    with running(task_id):
+    from meshpipeline.adapters.pipeline_execution.geometry_running import running
+    from meshpipeline.application.geometry_check import run_geometry_naming
+    with running(_task_id(name_geometry, f"geometry-naming-{kwargs.get('session_id', '')}")):
         return run_geometry_naming(**kwargs)
 
 
@@ -242,8 +225,8 @@ def ask_talk_again(kwargs: dict, attempt: int, task_id: str) -> None:
 
 def sweep_lost_work() -> dict:
     """THE LOST-MACHINE SWEEP every worker runs (runtime/celery_worker): study builds whose heartbeat stopped
-    (application/study_service.sweep_lost) and talk turns whose running mark stopped (lost_talk.sweep), each picked up
-    again from the start. Never raises."""
+    (application/study_service.sweep_lost), talk turns whose running mark stopped (lost_talk.sweep), and parts whose reading
+    lost its machine (application/engineer_part.lost), each picked up again. Never raises."""
     from meshpipeline.adapters.pipeline_execution import lost_talk
     from meshpipeline.application import study_service
     out: dict = {}
@@ -252,6 +235,10 @@ def sweep_lost_work() -> dict:
     except Exception:  # noqa: BLE001 - the next sweep tries again
         logger.warning("lost work: the study sweep failed", exc_info=True)
     out["talk"] = lost_talk.sweep(enqueue=ask_talk_again)
+    from meshpipeline.application.engineer_part import lost
+    out["readings"] = lost_talk.lost_readings()
+    for asked in out["readings"]:
+        lost(**{k: asked.get(k) for k in ("session_id", "owner_id", "source")})
     return out
 
 
@@ -332,19 +319,19 @@ _install_study_starter()
     bind=False,
     max_retries=0,
     acks_late=True,
-    # the part's first reading (a 255-face IGES: about 100 s on a busy worker) and the store besides
-    soft_time_limit=600,
-    time_limit=660,
 )
 def engineer_preread(**kwargs) -> dict:
-    # THE ENGINEER READS THE PART WHEN THE CHECK FINISHES (17 Dec): the scene a talk turn needs, kept beside the record,
-    # so the first question is not answered after the part's first reading. The geometry queue, as the talk turn.
+    # THE PART READ FROM THE UPLOAD ON: Proceed waits for it, so it waits behind nothing (23 Dec: 155 s in the queue behind
+    # the two check slots). On the chat's worker, in a program of its own (engineer_part.read_part); counted as a check's work,
+    # because it takes the machine's cores as one does. No limit of its own: it ends when it shows no sign of life.
     if _reading_stopped(kwargs):
         return {"status": "stopped"}
     from meshpipeline.adapters.pipeline_execution.geometry_running import running
-    from meshpipeline.application.engineer_part import preread
-    with running(_task_id(engineer_preread, f"engineer-preread-{kwargs.get('session_id', '')}")):
-        return preread(**kwargs)
+    from meshpipeline.adapters.pipeline_execution.lost_talk import READINGS_KEY, claimed
+    from meshpipeline.application.engineer_part import read_part
+    task_id = _task_id(engineer_preread, f"engineer-preread-{kwargs.get('session_id', '')}")
+    with running(task_id), claimed(task_id, kwargs, among=READINGS_KEY):
+        return read_part(**kwargs)
 
 
 @celery_app.task(
@@ -361,12 +348,6 @@ def measure_walls(**kwargs) -> dict:
     from meshpipeline.application.geometry_check import measure_if_missing
     with running(_task_id(measure_walls, f"measure-walls-{kwargs.get('session_id', '')}")):
         return {"measured": measure_if_missing(str(kwargs.get("session_id") or ""), str(kwargs.get("owner_id") or ""))}
-
-
-#: the naming's yields so far (a task argument the naming body never sees), and how many it may make: each
-#: one lets a waiting task run first, so a busy queue can never keep a naming from its turn for long
-NAMING_YIELDED = "naming_yielded"
-NAMING_YIELD_MAX = 12
 
 
 def _reading_stopped(kwargs: dict) -> bool:

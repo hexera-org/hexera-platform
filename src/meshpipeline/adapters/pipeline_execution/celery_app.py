@@ -123,8 +123,9 @@ celery_app.conf.update(
         "worker.tasks.engineer_talk": {"queue": "engineer_talk"},
         # the conversation's mesh machine asked for by the app (RUN-20): a moment's work on the chat's worker
         "worker.tasks.keep_machine": {"queue": "engineer_talk"},
-        # its first reading of a checked part, queued when the check finishes (application/engineer_part.preread)
-        "worker.tasks.engineer_preread": {"queue": "geometry_checks"},
+        # the part's own reading (application/engineer_part), which Proceed waits for: at once, beside whatever the two check
+        # slots hold, in a program of its own that gives way to the chats (runtime/reading_child)
+        "worker.tasks.engineer_preread": {"queue": "engineer_talk"},
         # WORKSPACE STUDIES (package 04): each worker Opus of a study builds on a queue of its own, so a study never
         # slows another user's chat; its fleet is sized apart (deploy/gcp/worker/study_workers.md)
         "worker.tasks.study_worker_turn": {"queue": "study_workers"},

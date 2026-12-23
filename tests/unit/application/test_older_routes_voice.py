@@ -190,11 +190,11 @@ def test_on_opus_s_part_the_naming_and_up_axis_models_read_the_geometry_only(sto
         return {}
     monkeypatch.setattr(gc, "_name_with_vision", vision)
     monkeypatch.setattr(gc, "_upright_by_pictures", upright)
-    for name in ("_keep_flow_parts", "keep_face_map", "_keep_shape_traits"):
+    for name in ("_keep_flow_parts", "_keep_shape_traits"):
         monkeypatch.setattr(gc, name, lambda *a, **k: None)
-    monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
+    monkeypatch.setattr(gc, "_land_named", lambda sid, result: {**result, "status": "ready"})
     words = "external aero of this car at 30 m/s, the wheels on the ground"
     stored = {"status": "scouted", "facts": copy.deepcopy(CAR), "snapshots": []}
-    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    monkeypatch.setattr(gc, "read_check", lambda sid: stored)
     gc._name(session_id=SID, owner_id="alice", purpose_text=words, interpretation=None)
     assert seen == ({"naming": "", "up": ""} if owned else {"naming": words, "up": words})

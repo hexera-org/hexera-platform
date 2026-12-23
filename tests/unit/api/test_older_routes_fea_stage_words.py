@@ -186,11 +186,10 @@ def test_the_naming_measures_the_old_intake_s_shape_traits_only_off_opus_s_part(
     kept = []
     monkeypatch.setattr(gc, "_name_with_vision", lambda *a, **k: {"error": "no model in this test"})
     monkeypatch.setattr(gc, "_keep_flow_parts", lambda *a, **k: None)
-    monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_keep_shape_traits", lambda *a, **k: kept.append(a))
-    monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
+    monkeypatch.setattr(gc, "_land_named", lambda sid, result: {**result, "status": "ready"})
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
-    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    monkeypatch.setattr(gc, "read_check", lambda sid: stored)
     gc._name(session_id=str(SID), owner_id="alice", purpose_text="internal flow, CFD", interpretation=None)
     assert bool(kept) is (not owned)
 

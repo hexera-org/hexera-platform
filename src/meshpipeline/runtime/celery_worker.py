@@ -113,17 +113,20 @@ def _pictures_self_test() -> None:
 def _compose_thread_worker() -> None:
     """THE CHAT'S WORKER (18 Dec, Areen: a chat never waits for another): its turns are threads of this one process, a
     hundred and more at once, because a turn mostly waits on the model. There is no fork to compose, so the main process
-    is; the pictures are drawn in processes of their own, so that no turn holds the others up or takes them down; and
-    the model's SDK is loaded now, not in the first message."""
+    is; the pictures are drawn and the parts read in processes of their own, so that no turn holds the others up or takes
+    them down; and the model's SDK is loaded now, not in the first message."""
     import threading
 
     from meshpipeline.adapters.model_inference.providers import load_sdks
+    from meshpipeline.application.engineer_part import set_reader
     from meshpipeline.engineer.drawing import set_runner
+    from meshpipeline.runtime import reading_child
     from meshpipeline.runtime.drawing_child import in_child
     _compose_process()
     _pictures_self_test()
     _load_chat()
     set_runner(in_child)
+    set_reader(reading_child.read, reading_child.end)
     threading.Thread(target=load_sdks, name="model-sdk", daemon=True).start()
 
 

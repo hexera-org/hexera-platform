@@ -87,7 +87,7 @@ def test_notes_kept_while_the_part_is_measured_are_read_the_moment_it_lands(queu
     _confirm_turn(s)
     assert PM.view(s)["status"] == "waiting" and not queued     # nothing to tie the words to yet: nothing read
     # the naming lands (the part measured, its sizing under way) - no message from the user
-    landed = GC._land_named(s.id, _landing(s.id), {})
+    landed = GC._land_named(s.id, _landing(s.id))
     assert landed["status"] == GC.STATUS_READY
     assert len(queued) == 1, queued                             # was: nothing until the user's next message
     assert queued[0]["key"] == _key(s) and queued[0]["owner_id"] == "u1" and queued[0]["session_id"] == s.id
@@ -95,7 +95,7 @@ def test_notes_kept_while_the_part_is_measured_are_read_the_moment_it_lands(queu
     # the card's checklist is being read: the console's poll keeps asking (and the sizing re-cost, N8, follows)
     assert PM.view(s)["status"] == "reading"
     # read once: a later landing (the full reading merged, a re-sizing) reads nothing again
-    GC._land_named(s.id, _landing(s.id), {})
+    GC._land_named(s.id, _landing(s.id))
     assert len(queued) == 1
 
 
@@ -134,14 +134,14 @@ def test_words_the_plan_does_not_hold_are_never_read_by_themselves(queued, sessi
     _measuring(session.id)
     assert PM.read_kept(session, owner_id="u1") in ({"status": "waiting"}, None)
     assert PM._read(session.id, PM.OWED) is None
-    GC._land_named(session.id, _landing(session.id), {})
+    GC._land_named(session.id, _landing(session.id))
     assert not queued
 
 
 def test_a_landing_with_nothing_owed_reads_nothing(queued):
     s = _session()
     _measuring(s.id)
-    GC._land_named(s.id, _landing(s.id), {})
+    GC._land_named(s.id, _landing(s.id))
     assert not queued and not PM.read_owed(s.id)
 
 
@@ -161,7 +161,7 @@ def test_notes_owed_on_a_part_that_became_opus_s_are_never_read_when_it_lands(qu
     _confirm_turn(s)
     assert PM.view(s)["status"] == "waiting" and PM._read(s.id, PM.OWED)
     assert GC.keep_opus_stage(s.id, {})                         # the part is Opus's now
-    GC._land_named(s.id, _landing(s.id), {})
+    GC._land_named(s.id, _landing(s.id))
     assert not queued
     assert not PM._read(s.id, PM.OWED)                          # dropped, never read later either
     assert not PM.read_owed(s.id)

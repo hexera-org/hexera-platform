@@ -188,11 +188,10 @@ def test_the_naming_on_opus_s_part_hands_the_rules_no_words(store, monkeypatch):
         return {"error": "no model in this test"}
     monkeypatch.setattr(gc, "_name_with_vision", vision)
     monkeypatch.setattr(gc, "_keep_flow_parts", lambda *a, **k: None)
-    monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_keep_shape_traits", lambda *a, **k: None)
-    monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
+    monkeypatch.setattr(gc, "_land_named", lambda sid, result: {**result, "status": "ready"})
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
-    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    monkeypatch.setattr(gc, "read_check", lambda sid: stored)
     landed = gc._name(session_id=SID, owner_id="alice", purpose_text="it's internal flow, CFD", interpretation=None)
     assert seen == {"model": "", "rules": ""}
     assert landed["opus_stage"] == {} and landed["proposal"]["flow_kind"]["by"] != "words"
@@ -216,11 +215,10 @@ def test_the_flow_naming_keeps_the_parts_checklist_only_off_opus_s_part(store, m
     kept: list = []
     monkeypatch.setattr(gc, "_name_with_vision", lambda *a, **k: {"error": "no model in this test"})
     monkeypatch.setattr(gc, "_keep_flow_parts", lambda *a, **k: kept.append(a[0]))
-    monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
     monkeypatch.setattr(gc, "_keep_shape_traits", lambda *a, **k: None)
-    monkeypatch.setattr(gc, "_land_named", lambda sid, result, stored: {**result, "status": "ready"})
+    monkeypatch.setattr(gc, "_land_named", lambda sid, result: {**result, "status": "ready"})
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
-    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid: stored)
+    monkeypatch.setattr(gc, "read_check", lambda sid: stored)
     gc._name(session_id=SID, owner_id="alice", purpose_text="2D flow over this section", interpretation=None)
     assert kept == ([] if owned else [SID])
 

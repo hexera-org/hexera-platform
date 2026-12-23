@@ -79,7 +79,7 @@ def test_a_part_that_cannot_be_measured_says_why_and_the_check_lands(monkeypatch
 def test_the_naming_step_measures_no_fea_part_opus_reads_it_itself(monkeypatch):
     stored = _stored(None, ".step")
     landed: dict = {}
-    monkeypatch.setattr(gc, "_wait_for_scout", lambda sid, **_k: stored)
+    monkeypatch.setattr(gc, "read_check", lambda sid, **_k: stored)
     monkeypatch.setattr(gc, "store_status", lambda sid, status, step, **kw: landed.update(status=status, **kw) or landed)
     monkeypatch.setattr(gc, "fea_measurements", lambda *a, **k: pytest.fail("the naming measured the part"))
     out = gc._name(session_id="s1", owner_id="o", purpose_text="stress testing", interpretation=None)

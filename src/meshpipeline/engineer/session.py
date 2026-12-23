@@ -1399,7 +1399,7 @@ class EngineerSession:
         reading, was = self.part_reading, str(self.s.get("part_reading") or "done")
         now, basics = str(reading.get("state") or "done"), bool(reading.get("basics"))
         self.s["part_reading"] = "basics" if basics and now == "running" else now
-        from meshpipeline.engineer.part_input import READING_SAID, eta_said, listed
+        from meshpipeline.engineer.part_input import READING_SAID, listed, stands_said
         known, waiting = json.dumps(sc.summary()), [str(w) for w in reading.get("waiting") or []]
         if waiting:
             self.s["part_waited"] = waiting
@@ -1409,9 +1409,8 @@ class EngineerSession:
         if now == "failed" and basics:
             return "" if was == "failed" else READING_SAID["basics_only"].format(known=known, waiting=listed(waiting))
         if now == "running" or (now == "failed" and was != "failed"):
-            # (while it runs: how far it has got and roughly how long is left - application/engineer_part.reading_eta)
             return READING_SAID[now].format(known=known, why=str(reading.get("why") or "unknown")[:200],
-                                            eta=eta_said(reading.get("eta")))
+                                            stands=stands_said(reading.get("stands")))
         if now != "done" or was == "done":
             return ""
         waited = self.s.pop("part_waited", None) or []
