@@ -64,14 +64,19 @@ def _whole_wall(where: Any, scene: dict[str, Any]) -> bool:
     return _wall_place(list(where or ["all"]), scene) == "wall"
 
 
+def _flow_of(controls: list[dict[str, Any]], ff: dict[str, Any]) -> str:
+    """The flow's direction: the engineer's last flow command, else the run's own."""
+    return next((str(c["direction"]) for c in reversed(controls) if c.get("op") == "flow" and c.get("direction")),
+                "") or str(ff.get("flow_axis") or "")
+
+
 def far_box(analysis: dict[str, Any], controls: list[dict[str, Any]], ff: dict[str, Any],
-            applied: list[dict[str, Any]], notes: list[str]) -> tuple[list[float], list[float]]:
+            applied: list[dict[str, Any]], notes: list[str], *, up: str | None = None) -> tuple[list[float], list[float]]:
     """The far-field box, by the platform's one far-field rule (engines/far_field), on the commanded flow axis and
-    margins - else the run's declared flow axis and the rule's own margins, said."""
+    margins - else the run's declared flow axis and the rule's own margins, said. `up`: which way is up in the file."""
     from meshpipeline.engines import far_field as FF
     bmin, bmax = list(analysis["bbox_min"]), list(analysis["bbox_max"])
-    flow = next((str(c["direction"]) for c in reversed(controls) if c.get("op") == "flow" and c.get("direction")),
-                "") or str(ff.get("flow_axis") or "")
+    flow = _flow_of(controls, ff)
     for c in controls:
         if c.get("op") == "flow":
             _rows(applied, c, True, f"the far-field box is laid along {flow}")
@@ -93,7 +98,7 @@ def far_box(analysis: dict[str, Any], controls: list[dict[str, Any]], ff: dict[s
         notes.append("far field: the platform's own margins in body lengths (" + ", ".join(
             f"{k} {v:g}" for k, v in margins.items() if isinstance(v, (int, float))) + f"; {ruler_words})")
     dmin, dmax = FF.far_field_box(bmin, bmax, margins, flow_axis=flow or None, reference_length_m=ref_m,
-                                  up_axis=ff.get("up_axis"))
+                                  up_axis=up or ff.get("up_axis"))
     return list(dmin), list(dmax)
 
 
@@ -182,6 +187,8 @@ class FoamCfd(GmshCfd):
         build). Round a body: the far-field box and the mesher's strategy from the engineer's commands."""
         import meshpipeline.settings.policy as polcfg
         from meshpipeline.cad.analysis import analyze_surface
+        from meshpipeline.engines.far_field import flow_axis_of
+        from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, into_the_ground
         from meshpipeline.engines.runtime import get_engine
         from meshpipeline.engines.workspace_facts import contract_patches, contract_wall_patch, read_far_field_request
         self._stage(case, job)
@@ -190,15 +197,39 @@ class FoamCfd(GmshCfd):
         surface = self._surface(case)
         analysis = analyze_surface(surface)
         ff = read_far_field_request(case) or {}
-        dmin, dmax = far_box(analysis, controls, ff, applied, notes)
+        patches, up = self.ground(controls, contract_patches(case), ff.get("up_axis") or self.state.get("up_axis"), applied)
+        floor, flow = floor_of(up), _flow_of(controls, ff)
+        name = ground_patch_name(patches)
+        if name and flow and (why := into_the_ground(name, floor, flow_axis_of(flow)[0])):
+            return {"success": False, "error": why}, {"engine": self.name}
+        dmin, dmax = far_box(analysis, controls, ff, applied, notes, up=up)
         strategy = self.strategy(controls, scene, analysis, applied, notes)
         self._last_rows(controls, applied)
         wall = contract_wall_patch(case) or "wall"
         got = get_engine(self.name).configure_mesh(
             case, geometry_file=SURFACE, strategy=strategy, wall_patch=wall,
-            contract_patches=contract_patches(case), args={"domain_min": dmin, "domain_max": dmax},
+            contract_patches=patches, args={"domain_min": dmin, "domain_max": dmax, "up_axis": up},
             cell_budget=int(strategy.pop("_cells", 0) or polcfg.CELL_HARD_LIMIT), surface=surface)
         return got, {"engine": self.name, "strategy": strategy, "wall": wall, "domain_min": dmin, "domain_max": dmax}
+
+    def ground(self, controls: list[dict[str, Any]], patches: list[dict[str, Any]], up: str | None,
+               applied: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str | None]:
+        """The run's boundaries and which way is up, with the engineer's ground command over them as the hex core takes one
+        (hexcore._with_ground); said as not done on a mesher that lays no ground."""
+        from meshpipeline.engineer.routes.hexcore import _with_ground
+        from meshpipeline.engines.ground_plane import floor_of, up_word
+        from meshpipeline.engines.registry import ENGINE_CATALOG
+        for c in (c for c in controls if c.get("op") == "ground"):
+            on = bool(c.get("on", True))
+            if on and not ENGINE_CATALOG[self.name].supports_ground_plane:
+                _rows(applied, c, False, f"{self.makes.split(':')[0]} cannot stand the body on a ground: it is meshed in "
+                                         "free air, with the box's floor away from it")
+                continue
+            got = _with_ground({"intake_patches": patches, "up_axis": up}, c, None)
+            patches, up = got["intake_patches"], got["up_axis"]
+            _rows(applied, c, True, f"the body stands on the ground: the box's floor lies under it (up is {up_word(floor_of(up))})"
+                  if on else "no ground: the body is in free air")
+        return patches, up
 
     def _scripts(self, run_dir: Path, surface: Path, applied: list[dict[str, Any]]) -> None:
         """Opus's scripts at the spots, on the triangles this mesher will read (engineer/surface_fix)."""

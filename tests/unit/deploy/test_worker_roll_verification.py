@@ -1,6 +1,6 @@
 # Responsibility: Verify a fleet deploy is only green once every running worker VM is on the new template, runs the new
-#                 digest in both containers and reports healthy - that VMs which did not move themselves are replaced
-#                 with a surge, and that a roll that cannot land fails the stage loudly.
+#                 digest in both containers and reports healthy - that a VM which does not work or does not move is
+#                 recreated, and that a roll that cannot land fails the stage loudly. (A busy worker: test_busy_worker_stays.)
 # Boundaries: the fleet stage against a fake gcloud that holds the group's instances and their guest attributes;
 #             nothing reaches a cloud.
 from __future__ import annotations
@@ -32,7 +32,6 @@ with open(os.path.join(state, "calls.log"), "a") as fh:
     fh.write(args + "\n")
 def has(s): return s in args
 def out(s): sys.stdout.write(s + "\n"); sys.exit(0)
-forced = os.path.join(state, "forced")
 recreated = os.path.join(state, "recreated")
 def after_recreate(key): return key + "_RECREATED" if os.path.exists(recreated) and key + "_RECREATED" in os.environ else key
 if has("recreate-instances"):
@@ -53,9 +52,6 @@ if has("instance-templates create"):
 if has("instance-templates describe"):
     if has("properties.labels.self-retire"): out(os.environ.get("FAKE_CURRENT_LABEL", ""))
     sys.exit(1)
-if has("instance-groups managed update") and has("--update-policy-type proactive") \
-        and not has("--update-policy-max-surge"):
-    open(forced, "w").write("1"); sys.exit(0)
 if has("instance-groups managed list-instances"):
     spec = os.environ.get(after_recreate("FAKE_INSTANCES"), "[]")
     if "FAKE_INSTANCES_SEQ" in os.environ:                     # the group, one entry per look
@@ -64,8 +60,6 @@ if has("instance-groups managed list-instances"):
         n = int(open(looks).read()) if os.path.exists(looks) else 0
         open(looks, "w").write(str(n + 1))
         spec = json.dumps(seq[min(n, len(seq) - 1)])
-    elif os.path.exists(forced):
-        spec = os.environ.get("FAKE_INSTANCES_AFTER", spec)     # unset: the replacement changed nothing
     tpl = open(os.path.join(state, "template")).read() if os.path.exists(os.path.join(state, "template")) else "?"
     rows = [{"name": i["name"], "instanceStatus": i.get("status", "RUNNING"),
              "currentAction": i.get("action", "NONE"), "id": i.get("id", ""),
@@ -75,13 +69,13 @@ if has("instance-groups managed list-instances"):
 if has("get-guest-attributes") and os.environ.get("FAKE_GA_DENIED"):
     print("ERROR: (gcloud.compute.instances.get-guest-attributes) PERMISSION_DENIED", file=sys.stderr); sys.exit(1)
 if has("get-guest-attributes"):
-    spec = os.environ.get("FAKE_GA_AFTER" if os.path.exists(forced) and "FAKE_GA_AFTER" in os.environ
-                          else after_recreate("FAKE_GA"), "{}")
+    spec = os.environ.get(after_recreate("FAKE_GA"), "{}")
     values = {k: v.replace("IMAGE", os.environ["FAKE_APP_IMAGE"]).replace("NOW", str(int(time.time())))
               for k, v in json.loads(spec).items()}
     out(json.dumps([{"namespace": "hexera", "key": k, "value": v} for k, v in values.items()]))
 if has("instance-groups managed describe"):
     if has("autoscalingPolicy.mode"): out("ONLY_SCALE_OUT")
+    if has("updatePolicy.type"): out(os.environ.get("FAKE_POLICY", "OPPORTUNISTIC"))
     if has("status.autoscaler"): out("zones/us-central1-a/autoscalers/t-workers-eyms")
     if has("instanceTemplate"): out(os.environ.get("FAKE_LIVE_TEMPLATE", "t-workers-tpl-old"))
     sys.exit(0)
@@ -105,13 +99,13 @@ _ENV = {
     "WORKER_ENV_URI": "gs://fake-bucket/worker.env", "WORKER_MIG": "t-workers",
     "MIGRATE_DB_HOST": "10.0.0.5",  # the fleet stage refuses a database it cannot place (#541)
     "WORKER_MIG_ZONE": "us-central1-a", "WORKER_SERVICE_ACCOUNT": "t-worker",
-    # a fast clock for the test: replace after 0 s, give up after 3 s, look every second
+    # a fast clock for the test: recreate after 0 s, give up after 3 s, look every second
     "WORKER_ROLL_FORCE_AFTER_SECONDS": "0", "WORKER_ROLL_TIMEOUT_SECONDS": "3",
     "WORKER_ROLL_POLL_SECONDS": "1",
 }
 
 _HEALTHY = {"worker-image": "IMAGE", "geometry-image": "IMAGE", "worker-health": "healthy",
-            "geometry-health": "healthy", "heartbeat": "NOW"}
+            "geometry-health": "healthy", "worker-held": "0", "geometry-held": "0", "heartbeat": "NOW"}
 
 
 @pytest.fixture
@@ -123,7 +117,7 @@ def run(tmp_path):
         (bin_dir / name).chmod(0o755)
     counter = {"n": 0}
 
-    def _run(instances, ga=None, *, after=None, ga_after=None, extra=None, seq=None, fake_env=None):
+    def _run(instances, ga=None, *, extra=None, seq=None, fake_env=None):
         counter["n"] += 1
         state = tmp_path / f"state{counter['n']}"
         env_file = tmp_path / f"generated{counter['n']}.env"
@@ -131,10 +125,6 @@ def run(tmp_path):
                             encoding="utf-8")
         fake = {"FAKE_INSTANCES": json.dumps(instances), "FAKE_GA": json.dumps(ga or {}),
                 "FAKE_APP_IMAGE": _APP_IMAGE, "FAKE_CURRENT_LABEL": "v1"}
-        if after is not None:
-            fake["FAKE_INSTANCES_AFTER"] = json.dumps(after)
-        if ga_after is not None:
-            fake["FAKE_GA_AFTER"] = json.dumps(ga_after)
         if seq is not None:
             fake["FAKE_INSTANCES_SEQ"] = json.dumps(seq)
         fake.update(fake_env or {})
@@ -148,8 +138,8 @@ def run(tmp_path):
 
 
 def _forced(calls: str) -> list[str]:
-    return [ln for ln in calls.splitlines()
-            if "rolling-action start-update" in ln and "--type proactive" in ln]
+    """Any call that would let the group itself pick the VMs to replace."""
+    return [ln for ln in calls.splitlines() if "proactive" in ln]
 
 
 def test_a_group_at_zero_is_done_at_once(run):
@@ -166,25 +156,25 @@ def test_a_vm_on_the_new_digest_and_healthy_is_done_without_replacing_anything(r
     assert not _forced(calls)
 
 
-def test_the_2026_10_19_vm_is_replaced_with_a_surge_and_then_verified(run):
-    # tjj1: still on the old template, and nothing will ever move it
-    done, calls = run([{"name": "t-workers-tjj1", "tpl": "t-workers-tpl-09518cf25b23-231924"}], {},
-                      after=[{"name": "t-workers-k2v9", "tpl": "NEW"}], ga_after=_HEALTHY,
-                      extra={"WORKER_ROLL_TIMEOUT_SECONDS": "20"})
+def test_the_2026_10_19_vm_is_recreated_and_then_verified(run):
+    # tjj1: still on the old template, saying nothing, and nothing will ever move it
+    done, calls = run([{"name": "t-workers-tjj1", "tpl": "t-workers-tpl-09518cf25b23-231924", "id": "1"}], {},
+                      extra={"WORKER_ROLL_TIMEOUT_SECONDS": "20"}, fake_env={
+        "FAKE_INSTANCES_RECREATED": json.dumps([{"name": "t-workers-tjj1", "tpl": "NEW", "id": "2"}]),
+        "FAKE_GA_RECREATED": json.dumps(_HEALTHY)})
     assert done.returncode == 0, done.stderr
-    (force,) = _forced(calls)
-    # the replacement is created first and must be ready before the old VM goes
-    assert "--max-surge 1" in force and "--max-unavailable 0" in force
-    assert "--replacement-method substitute" in force
-    assert "t-workers-tjj1" in done.stderr          # the warning names who is being replaced
-    assert "t-workers-k2v9: on the new digest" in done.stdout
+    (recreate,) = _recreates(calls)
+    assert "--instances t-workers-tjj1" in recreate
+    assert "t-workers-tjj1 has reported nothing for" in done.stderr
+    assert "t-workers-tjj1: on the new digest" in done.stdout
+    assert not _forced(calls)                       # one VM, never the group
 
 
 def test_a_roll_that_never_lands_fails_the_stage_loudly(run):
     done, calls = run([{"name": "t-workers-tjj1", "tpl": "t-workers-tpl-old"}])
     assert done.returncode != 0
-    assert _forced(calls)                             # it tried the replacement first
-    assert "did not reach" in done.stderr and "even after a proactive replacement" in done.stderr
+    assert len(_recreates(calls)) == 1 and not _forced(calls)     # it recreated that VM first, once
+    assert "did not reach" in done.stderr and "even after recreating what did not move" in done.stderr
     assert "t-workers-tjj1: on t-workers-tpl-old" in done.stderr
     assert "The deploy is NOT done" in done.stderr
 
@@ -212,7 +202,7 @@ def test_a_vm_still_booting_is_waited_for_not_replaced(run):
     assert not _forced(calls)
 
 
-def test_the_deadline_must_leave_room_for_the_replacement(run):
+def test_the_deadline_must_leave_room_for_the_recreate(run):
     done, calls = run([], extra={"WORKER_ROLL_FORCE_AFTER_SECONDS": "60",
                                  "WORKER_ROLL_TIMEOUT_SECONDS": "60"})
     assert done.returncode != 0

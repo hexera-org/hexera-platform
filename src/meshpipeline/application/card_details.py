@@ -97,7 +97,7 @@ def used(table: Any, op: str) -> list[str] | None:
         return []                            # (a fix of a built mesh: the mesher it was made with)
     if table is None:
         return None
-    mine = [f for f in fields(op) if op in table.details or f"{op}.{f}" in table.details]
+    mine = [f for f in fields(op) if op in table.details or f"{op}.{f}" in table.details | table.stays]
     return mine if mine or op in table.details else None
 
 

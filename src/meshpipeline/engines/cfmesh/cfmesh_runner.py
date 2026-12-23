@@ -1928,12 +1928,10 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
     from meshpipeline.cad.prepared_surface import require_metre_surface
     _metre = require_metre_surface(surface, workspace, geometry_file)
     analysis = analyze_surface(_metre)
-    from meshpipeline.engines.declared_boundary import body_walls, farfield_name
-    _patches = list(contract_patches or [])
-    _farfield = farfield_name(_patches)
-    if not _patches:
-        _patches = [{"name": wall_patch, "type": "wall"},
-                    {"name": _farfield, "type": "farfield"}]
+    from meshpipeline.engines.declared_boundary import body_walls, boundary_of, farfield_name
+    _farfield = farfield_name(contract_patches)
+    _patches = [{"name": n, "type": r} for n, r in
+                boundary_of(contract_patches, {wall_patch: "wall", _farfield: "farfield"}).items()]
     prep = prepare_surface(
         workspace, geometry_file=geometry_file, domain_min=dmin, domain_max=dmax,
         wall_patch=wall_patch, farfield_patch=_farfield,
@@ -1991,17 +1989,17 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
     _patches = list(contract_patches or [])
     _empties = [p["name"] for p in _patches
                 if str(p.get("type") or "").lower() == "empty"]
-    if len(_empties) != 1:
+    if len(_empties) > 1:
         return {"success": False, "error": (
-            "a 2D case needs EXACTLY ONE contracted patch of type 'empty' (the merged "
-            f"front/back plane faces); the contract declares {_empties or 'none'}. Fix "
-            "the patch contract at intake before configuring.")}
+            "a 2D case has one patch of type 'empty', its front and back faces together; "
+            f"{', '.join(_empties)} were named. Name one.")}
+    from meshpipeline.engines.declared_boundary import DEFAULT_EMPTY, DEFAULT_FARFIELD, boundary_of
+    _empties = _empties or [DEFAULT_EMPTY]
     _inplane = [p for p in _patches if str(p.get("type") or "").lower() != "empty"]
     _farfield = next((p["name"] for p in _inplane
-                      if str(p.get("type") or "").lower() != "wall"), "farfield")
-    if not _inplane:
-        _inplane = [{"name": wall_patch, "type": "wall"},
-                    {"name": _farfield, "type": "farfield"}]
+                      if str(p.get("type") or "").lower() != "wall"), DEFAULT_FARFIELD)
+    _inplane = [{"name": n, "type": r} for n, r in
+                boundary_of(_inplane, {wall_patch: "wall", _farfield: "farfield"}).items()]
 
     body = drop_degenerate(read_stl_triangles(ws / geometry_file))
     # the profile's NAMED PARTS, staged under the declared walls exactly as the 3D path does

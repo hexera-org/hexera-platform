@@ -82,7 +82,7 @@ case "$1" in
           *) echo "${FAKE_GEOMETRY_STATE:-true healthy}" ;;
         esac ;;
       *Config.Image*) echo "${FAKE_IMAGE:-app@sha256:c0ffee}" ;;
-      *Health.Log*) echo "the consumer last beat 300s ago" ;;
+      *"range .Log"*) printf '%s\n' "${FAKE_HEALTH_SAID:-the consumer last beat 300s ago}" ;;
     esac ;;
   restart) exit 0 ;;
 esac
@@ -136,6 +136,25 @@ def test_a_healthy_fleet_is_left_alone_and_reported(watchdog):
     assert ga["worker-health"] == ga["geometry-health"] == "healthy"
     assert ga["study-image"] == "app@sha256:c0ffee" and ga["study-health"] == "healthy"
     assert ga["heartbeat"].isdigit()
+
+
+@pytest.mark.parametrize("held", [0, 1, 12])
+def test_what_a_worker_holds_reaches_the_deploy(watchdog, capsys, tmp_path, monkeypatch, held):
+    """The whole way: the worker's own beat, the healthcheck docker runs, the watchdog's guest attribute."""
+    from meshpipeline.runtime import worker_liveness as wl
+    monkeypatch.setattr(wl.tempfile, "gettempdir", lambda: str(tmp_path))
+    wl.beat(node="celery@vm", queues=["simulation_jobs"], held=held, pid=1)
+    assert wl.main(["check", "--pid", "1"]) == 0
+    said = capsys.readouterr().out.strip()
+    _, _, ga, _ = watchdog(FAKE_HEALTH_SAID="the consumer beat 31s ago; holding 7\n\n" + said + "\n")
+    assert {ga[f"{c}-held"] for c in ("worker", "geometry", "talk", "study")} == {str(held)}
+
+
+@pytest.mark.parametrize("said", ["the consumer beat 3s ago", "the consumer last beat 300s ago", "",
+                                  "the consumer beat 31s ago; holding 0\nthe consumer last beat 130s ago"])
+def test_a_worker_that_does_not_say_what_it_holds_is_never_called_free(watchdog, said):
+    _, _, ga, _ = watchdog(FAKE_HEALTH_SAID=said)
+    assert ga["worker-held"] == "unknown"
 
 
 def test_an_unhealthy_study_container_is_restarted_with_the_geometry_budget(watchdog):

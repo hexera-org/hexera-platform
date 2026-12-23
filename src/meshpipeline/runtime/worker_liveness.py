@@ -23,6 +23,10 @@ healthcheck (deploy/gcp/worker/startup.sh): it exits 1 once the beat is older th
 STALE_AFTER_SECONDS. Docker does not restart an unhealthy container by itself, so the VM's
 watchdog restarts it. The healthcheck's start period covers the time before the first beat.
 
+WHAT THE WORKER HOLDS. A beat also carries how many tasks this worker has in hand, and the healthcheck says it
+("holding 1"): the VM's watchdog publishes that number, and a fleet deploy reads it, so it can tell a worker busy
+with a long run from one that does not work (dev-areen, 22 Dec 2026: a deploy could not, and deleted the VM of a run).
+
 PRESENCE. A beat also records which queues the consumer is ACTUALLY consuming right now. A small
 thread copies that into Redis - one key per queue and worker, expiring on its own - only while the
 beat is fresh. deploy/gcp/worker/queue_depth_publisher.py counts those keys, so a queue with work
@@ -95,15 +99,16 @@ def clear_heartbeat(pid: int | None = None) -> None:
         logger.warning("worker liveness: could not clear the old heartbeat (%s)", exc)
 
 
-def beat(*, node: str, queues: Sequence[str], pid: int | None = None,
+def beat(*, node: str, queues: Sequence[str], held: int | None = None, pid: int | None = None,
          clock: Callable[[], float] = time.time) -> None:
-    """Called from the consumer's event loop: this consumer is turning, and consuming `queues`.
+    """Called from the consumer's event loop: this consumer is turning, consuming `queues`, with `held` tasks in
+    hand (None: it could not be told).
 
     Never raises - a liveness beat that broke the loop it reports on would be worse than none."""
     now = clock()
     try:
         path = heartbeat_path(pid)
-        path.write_text(json.dumps({"at": now, "node": node, "queues": list(queues)}),
+        path.write_text(json.dumps({"at": now, "node": node, "queues": list(queues), "held": held}),
                         encoding="utf-8")
     except OSError as exc:
         logger.warning("worker liveness: could not write the heartbeat (%s)", exc)
@@ -119,6 +124,15 @@ def heartbeat_age(pid: int | None = None, *, clock: Callable[[], float] = time.t
         return max(0.0, clock() - heartbeat_path(pid).stat().st_mtime)
     except OSError:
         return None
+
+
+def held_tasks(pid: int | None = None) -> int | None:
+    """How many tasks the worker had in hand at its last beat; None when it did not say."""
+    try:
+        held = json.loads(heartbeat_path(pid).read_text(encoding="utf-8")).get("held")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return held if isinstance(held, int) else None
 
 
 def verdict(age: float | None, stale_after: float = STALE_AFTER_SECONDS) -> tuple[bool, str]:
@@ -208,7 +222,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     check.add_argument("--stale-after", type=float, default=STALE_AFTER_SECONDS)
     args = parser.parse_args(argv)
     healthy, why = verdict(heartbeat_age(args.pid), args.stale_after)
-    print(why)
+    held = held_tasks(args.pid) if healthy else None
+    # (the watchdog reads the number off this line: deploy/gcp/worker/watchdog.sh)
+    print(why if held is None else f"{why}; holding {held}")
     return 0 if healthy else 1
 
 
@@ -217,5 +233,5 @@ if __name__ == "__main__":
 
 
 __all__ = ["BEAT_SECONDS", "PRESENCE_KEY_TEMPLATE", "STALE_AFTER_SECONDS", "beat", "clear_heartbeat",
-           "heartbeat_age", "heartbeat_path", "main", "presence_key", "publish_presence",
+           "heartbeat_age", "heartbeat_path", "held_tasks", "main", "presence_key", "publish_presence",
            "start_presence", "verdict"]
