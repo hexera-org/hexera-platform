@@ -43,7 +43,7 @@ COMMANDS = {"joints": "how the parts are joined", "ground": "the ground under th
 class Miss:
     """One thing asked that the mesh does not show: the command's field, what it is, asked and built as the user reads them. `at`: the
     places it was asked at; `of`: the fields it follows from, where it is no field of its own; `part`: as asked in the middle of the
-    wall, and not everywhere (the command was carried out)."""
+    wall, and not everywhere (the command was carried out); `got`: the measured numbers, for a line of the checklist to judge by its bar."""
     field: str
     what: str
     asked: str
@@ -52,6 +52,7 @@ class Miss:
     at: tuple[Any, ...] = ()
     of: tuple[str, ...] = ()
     part: bool = False
+    got: tuple[float, ...] = ()
 
     @property
     def said(self) -> str:
@@ -63,7 +64,7 @@ class Miss:
         ask = f"{self.asked} {self.what}" if self.field in ("elements", "count") else f"{self.what} {self.asked}"
         return {"field": self.field, "what": ask, "asked": self.asked, "built": self.built, **({"note": self.why} if self.why else {}),
                 **({"at": list(self.at)} if self.at else {}), **({"of": list(self.of)} if self.of else {}),
-                **({"part": True} if self.part else {})}
+                **({"part": True} if self.part else {}), **({"got": list(self.got)} if self.got else {})}
 
 
 def _num(v: Any) -> float | None:
@@ -231,7 +232,8 @@ def _sizes(c: dict[str, Any], mesh: Any) -> list[Miss]:
         return []
     if _whole(c, mesh.facts):
         got = mesh.size_where_asked(["all"], asked)
-        return [Miss("size_mm", "size on the wall", f"{asked:g} mm", f"{got['mm']:.3g} mm", at=("all",))] if got and _off(got["mm"], asked) else []
+        return [Miss("size_mm", "size on the wall", f"{asked:g} mm", f"{got['mm']:.3g} mm", at=("all",),
+                     got=(float(got["mm"]),))] if got and _off(got["mm"], asked) else []
     out = [Miss("size_mm", f"size {IN_REGION[g['of']]} the region", f"{asked:g} mm", f"{g['mm']:.3g} mm", at=(r,))
            for r in c.get("where") or [] if isinstance(r, dict) for g in mesh.sides_where_asked([r], asked)
            if g["mm"] > asked and _off(g["mm"], asked)]
@@ -337,14 +339,14 @@ def _judges(line: dict[str, Any], what: str, at: Sequence[Any]) -> bool:
         [str(a) for a in at] == ["all"] and (not where or any(w == "all" or w.startswith("P") for w in where)))
 
 
-def _same_wish(line: dict[str, Any], what: str, asked: Any, got: Sequence[Any]) -> bool:
+def _same_wish(line: dict[str, Any], what: str, asked: Any, got: Sequence[Any], missed: bool = False) -> bool:
     """Whether a line of the checklist carries this very number for this measure, wherever it is measured, and what was built (`got`, the
-    row's own numbers) is within ITS bar: one wish has one verdict. "About 3 mm" stood met at 2.65 mm in its line (25 %) and missed at
+    row's own numbers) is within ITS bar, or the line is `missed` itself and already says so: one wish has one verdict, said once. "About 3 mm" stood met at 2.65 mm in its line (25 %) and missed at
     2.68 mm in its command's row (10 %), and the user read "1 of the 2 things you asked for was not met" (22 Dec)."""
     from meshpipeline.engineer.acceptance import within
-    return bool(got) and str((line.get("measure") or {}).get("what")) == what and any(
-        line.get(bar) is not None and _as_was(line[bar], asked) for bar in ("target", "at_most", "at_least", "equals")) and all(
-        within(line, v) for v in got)
+    return str((line.get("measure") or {}).get("what")) == what and any(
+        line.get(bar) is not None and _as_was(line[bar], asked) for bar in ("target", "at_most", "at_least", "equals")) and (
+        missed or (bool(got) and all(within(line, v) for v in got)))
 
 
 def on_the_card(build: dict[str, Any], lines: Sequence[tuple[dict[str, Any], str]], planned: Sequence[dict[str, Any]] = ()) -> list[dict[str, Any]]:
@@ -357,6 +359,7 @@ def on_the_card(build: dict[str, Any], lines: Sequence[tuple[dict[str, Any], str
              for source, held in ((AB.WORDS, AB.ASKED), (AB.CARD, AB.ASKED), (AB.PLAN, (*AB.ASKED, AB.PLAN)))}
     cmds = {str(c.get("id")): c for c in build.get("controls") or []}
     told_as = {str(c.get("id")): c for c in planned}
+    off = {i for i, v in (build.get("verdicts") or {}).items() if v is False}
     out = []
     for r in build.get("applied") or []:
         cid = str(r.get("id"))
@@ -365,12 +368,13 @@ def on_the_card(build: dict[str, Any], lines: Sequence[tuple[dict[str, Any], str
             field = m["field"]
             of = m.get("of") or [field]
             source = _whose(c, plan, [f for f in of if f in c])
-            if source in AB.ASKED and any(f not in c for f in of):
-                source = AB.PLAN                    # (it follows from a number nobody gave)
+            if source in AB.ASKED and m.get("of"):
+                source = AB.PLAN                    # (it follows from the user's numbers and is none of theirs: they never said it)
             if not source and plan.get("op") == c.get("op") and (m.get("part") or m.get("of")):
                 source = AB.PLAN                    # (a layer number set otherwise since does not hide what the wall is short of)
             if source and not any(_judges(ln, LINES.get(field, field), m.get("at") or ())
-                                  or _same_wish(ln, LINES.get(field, field), c.get(field), m.get("got") or ()) for ln in stand[source]):
+                                  or _same_wish(ln, LINES.get(field, field), c.get(field), m.get("got") or (),
+                                                "all" in (m.get("at") or ()) and ln.get("id") in off) for ln in stand[source]):
                 out.append({"source": source, "id": f"{cid}.{field}", "what": m["what"], "asked": m["asked"], "built": m["built"],
                             "note": str(m.get("note") or ""),
                             # (as the card has it on the typical wall, in a row the user did not set: told, and no headline of its own)

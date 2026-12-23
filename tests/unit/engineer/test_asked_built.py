@@ -127,7 +127,7 @@ FAN = {"layers": {"all": 14.0}, "wall_layers": {"first_layer_mm": {"built": 0.04
 ROWS = {"op": "layers", "where": ["all"], "count": 14, "first_mm": 0.04, "growth": 1.2}
 
 
-@pytest.mark.parametrize(("typed", "by", "head"), [({}, "user", "Not met"), ({"total_mm": 2.368}, "user", "Not met"),
+@pytest.mark.parametrize(("typed", "by", "head"), [({}, "user", "Not everywhere"), ({"total_mm": 2.368}, "user", "Not met"),
                                                    ({}, "derived", "Not everywhere"), ({"total_mm": 2.368}, "derived", "Not everywhere")])
 def test_layers_lower_than_the_card_on_part_of_the_wall_are_listed_with_the_share_and_the_thinnest(typed, by, head):
     """The message said "It matches the card ... 14 layers on 100% of the wall"; most of the wall had them lower."""
@@ -137,11 +137,13 @@ def test_layers_lower_than_the_card_on_part_of_the_wall_are_listed_with_the_shar
     s.s["builds"]["b1"].update(applied=[row], controls=[{"id": "C1", **ROWS, **typed, "sources": {k: {"from": by} for k in ROWS | typed}}])
     s.t["planned"] = s.s["builds"]["b1"]["controls"]
     got = s.unmet_of("b1")
-    # the typical wall has the 2.37 mm: in the headline and the count only where the user set the row themselves, in the list always
+    # the typical wall has the 2.37 mm: in the headline and the count only where the user gave the height itself, in the list always (a fan with
+    # its count, first layer and growth all built as asked read "1 of the 5 things you asked for was not met", for a height nobody had said)
     assert got["lines"] == [f"{head}: height of all layers 2.37 mm" + (" (measured " if head == "Not met" else "; ")
                             + "lower on 55% of the wall, 0.602 mm at the thinnest (F1)" + (")" if head == "Not met" else "")]
-    assert got["asks"]["missed"] == int(by == "user") and got["broken"] == 0
-    assert [bool(s._not_met("b1")[k]) for k in ("rows", "partly")] == [by == "user", by != "user"]
+    theirs = head == "Not met"
+    assert got["asks"] == {"total": int(theirs), "missed": int(theirs)} and got["broken"] == 0
+    assert [bool(s._not_met("b1")[k]) for k in ("rows", "partly")] == [theirs, not theirs]
 
 
 def test_a_number_set_otherwise_after_the_plan_does_not_hide_what_the_wall_is_short_of():
@@ -283,3 +285,18 @@ def test_a_place_with_two_sizes_hands_over_both_and_a_rework_takes_its_miss_away
     after = plan._since(c, row, now)
     assert after["done"] and "missed" not in after and after["note"].startswith("F6: elements are about 1.5 mm round it")
     assert plan._since(c, row, was)["missed"] == row["missed"]
+
+
+@pytest.mark.parametrize(("tol", "told"), [(40, 0), (25, 1)])
+def test_a_wall_size_of_a_flow_mesh_is_one_wish_too(tol, told):
+    """2.5 mm on the card and 1.7 mm on the wall stood in one list twice, by its line and by its command's row: where the user gave the
+    size, one wish missed counted as two; and a size inside its line's own bar was still said missed by the row's."""
+    c = {"id": "C1", "op": "size", "where": ["all"], "size_mm": 2.5}
+    line = {"id": "L1", "kind": "asked", "says": "2.5 mm cells", "measure": {"what": "element_size", "where": ["F1", "F2"]}, "target": 2.5,
+            "tolerance_pct": tol, "source": "words"}
+    s = _session(c, "user", [line], {"L1": not told})
+    s.s["builds"]["b1"].update(applied=[_row(c, SimpleNamespace(facts={"cells": 1}, size_where_asked=lambda *_: {"mm": 1.7}), by="user")],
+                               measured={"L1": 1.7})
+    assert s.s["builds"]["b1"]["applied"][0]["missed"][0]["built"] == "1.7 mm"
+    got = s.unmet_of("b1")
+    assert (got["asks"], len(got["lines"])) == ({"total": 1, "missed": 1}, 1) if told else got == {}
