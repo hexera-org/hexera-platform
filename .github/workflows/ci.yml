@@ -759,7 +759,13 @@ jobs:
     needs: [preflight]
     if: needs.preflight.outputs.run_python == 'true' && needs.preflight.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 70, not 20: the suite outgrew the wall and this job was CANCELLED on every one of the last six
+    # main runs, which ci-gate counts as red. It is not hung - in run 51278292440 it was steadily
+    # passing and had reached 34% (tests/ui/test_plan_card_words.py) at about 17 minutes, so the whole
+    # suite needs roughly 50. Raising the wall is a holding measure: this tier should be sharded the
+    # way the unit tier is, which is tracked on #663. Note it runs on main only, never on a pull
+    # request, so main is the first place a change to it is ever exercised.
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
