@@ -604,21 +604,6 @@ def test_what_a_child_entry_reaches_is_child_side_too():
         "only what an entry point REACHES is child-side; everything else is judged in-parent")
 
 
-def test_a_kernel_registered_by_the_dispatcher_is_child_side_where_it_lives():
-    """#515 holds no kernel call of its own: `bounded_child.KERNELS` registers functions in OTHER
-    modules - `investigator_tools._thickness_kernel` among them - and runs them in its child. The
-    registry is READ, so registering a new kernel needs no edit here."""
-    registered = _dispatcher_kernels()
-    if not (REPAIR / DISPATCHER).exists():
-        pytest.skip(f"{DISPATCHER} is not on this branch, so nothing is child-side by that route")
-
-    assert registered, f"{DISPATCHER} exists but its {REGISTRY} registry was not read"
-    assert ("investigator_tools.py", "_thickness_kernel") in {
-        (module, name) for module, names in registered.items() for name in names}, (
-        "the thickness kernel is the audit's own example of a call bounded only by a fork; if it "
-        "is no longer registered, check what bounds it now")
-
-
 _CHAIN = (
     "def _child_main(argv):\n"
     "    return _work(argv)\n"

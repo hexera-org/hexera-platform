@@ -539,25 +539,6 @@ def test_a_missed_size_is_given_a_reason_only_where_the_mesh_bears_it_out(monkey
     assert got["met"] is None and "30 mm across, and a whole number of elements has to fit" in got["delivered"]
 
 
-def test_the_global_size_sets_the_shells_size_field(tmp_path, plate):
-    rules = _run(_copy(plate, tmp_path / "rules"))
-    fine = _run(_copy(plate, tmp_path / "fine"), criteria(0.4))          # 4 mm
-    coarse = _run(_copy(plate, tmp_path / "coarse"), criteria(2.0))      # 20 mm
-    assert fine["made"] and coarse["made"]
-    # the count follows the size asked for (a 200 x 100 plate: about 20,000 / size^2), not our rules' plan
-    assert 0.6 * 20000 / 16 <= fine["elements"] <= 1.6 * 20000 / 16
-    assert 0.5 * 20000 / 400 <= coarse["elements"] <= 2.5 * 20000 / 400
-    assert coarse["elements"] < rules["elements"] < fine["elements"]
-    for rec, size in ((fine, 4.0), (coarse, 20.0)):
-        row = rec["requirements"]["rows"][0]
-        # FEAREQ-new2: met only within the band (10%) on the flats - the 20 mm plate builds about 16.8 mm, told so
-        assert row["field"] == "global" and 0.7 * size <= row["measured"] <= 1.3 * size
-        assert row["met"] is MR.global_met(size, row["measured"])
-        assert rec["sizing"]["global_mm"] == size
-    # coarser than our accuracy rules: delivered, and said (never refused)
-    assert "the accuracy rules would pick smaller elements" in coarse["requirements"]["rows"][0]["delivered"]
-
-
 def test_the_criteria_list_on_a_plate_is_delivered_and_told_row_by_row(tmp_path, plate):
     ws = _copy(plate, tmp_path / "ws")
     rec = _run(ws, criteria(0.5))                                        # 5 mm

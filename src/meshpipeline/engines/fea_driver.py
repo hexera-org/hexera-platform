@@ -790,8 +790,10 @@ def spec_sizes(part_sizes: dict | None, state, *, one_part: bool = False) -> dic
     got: dict[str, Any] = dict(part_sizes or {})
     if told:
         got["dropped"] = [*(got.get("dropped") or []), *told]
-    entries = [{"parts": [pid], "ask": "size", "min_mm": float(v), "max_mm": float(v), "rest_parts": [],
-                "quote": f"{float(v):g} mm (Your model)"} for pid, v in bodies.items()]
+    # dict[str, Any], not the dict[str, object] inferred from mixed literals: "parts" is read as a list below
+    entries: list[dict[str, Any]] = [
+        {"parts": [pid], "ask": "size", "min_mm": float(v), "max_mm": float(v), "rest_parts": [],
+         "quote": f"{float(v):g} mm (Your model)"} for pid, v in bodies.items()]
     features = dict(got.get("features") or {})
     held = {(str(f), float(e["min_mm"])) for e in got.get("entries") or [] for f in e.get("picked") or []
             if e.get("min_mm") is not None and e.get("min_mm") == e.get("max_mm")}
