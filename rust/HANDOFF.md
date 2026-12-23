@@ -89,8 +89,10 @@ step at a time through `rust/capped.sh`).
 2. Do step 1 by definition, not by line: where the branch still holds the common ancestor's text of a function (also when it moved
    to another module) take main's, and decide only the rest. Then `rust-anything map .` lists the units whose original changed. For each, in dependency order: `refresh` when a signature
    changed, `record --again`, port the change, `build`, `diff`, `gate`. A crate whose original is gone is deleted with its check.
-3. Regenerate what is generated: `rust/tools/gen_engine_specs.py`, `gen_engine_tables.py`, `gen_python_routes.py`,
-   `gen_export_columns.py`. Then compare every wired route with Python's route list (a route main removed must leave the app too).
+3. Regenerate what is generated: `rust/tools/check_generated.sh` runs `gen_engine_specs.py`, `gen_engine_tables.py`,
+   `gen_python_routes.py` and `gen_export_columns.py` and fails when any output changed (it leaves the new files in place).
+   Skipping this is silent: after main #646-#662 an outdated `python_routes.rs` made the front door answer two new Python
+   routes (`/check/stop`, `/chat/card/{sid}/change`) with its own 404. Then compare every wired route with Python's route list (a route main removed must leave the app too).
 4. Migrate the recording database (check first that the target is the local container), take retired settings out of the recording
    env (`settings/inventory.REMOVED`; Python refuses to start on one), `app record` with only the stack env exported
    (`record.env`'s admin key in the recorder's own environment makes it refuse to save), `narrow_cases.py`, `app replay`.
