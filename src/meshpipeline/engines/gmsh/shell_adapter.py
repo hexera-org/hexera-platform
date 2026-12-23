@@ -7640,14 +7640,14 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
                 def mover(sd: list[int]):
                     """('free', pieces) / ('band', chain) / None: what on this side may take a new count."""
-                    free_s = [x for x in sd if not held(x) and x not in in_grid and x not in ring_c and alone(x)
+                    free_s = [x for x in sd if not held(x) and x not in in_grid and x not in ring_curves and alone(x)
                               and not any(int(f) in stop_f for f in gmsh.model.getAdjacencies(1, x)[0])]
                     if free_s and all(held(x) or x in free_s for x in sd):
                         return "free", free_s
-                    if len(sd) == 1 and sd[0] in known and sd[0] in in_grid and sd[0] not in ring_c \
+                    if len(sd) == 1 and sd[0] in known and sd[0] in in_grid and sd[0] not in ring_curves \
                             and sd[0] not in box_wish:
                         ch = _band_chain(gmsh, sd[0], grids, stop_f)
-                        if ch and not any(x in ring_c or x in box_wish or not alone(x) for x in ch):
+                        if ch and not any(x in ring_curves or x in box_wish or not alone(x) for x in ch):
                             return "band", ch
                     return None
 
