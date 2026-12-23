@@ -184,9 +184,11 @@ fn used_by(table: Option<&Table>, op: &str) -> Option<Vec<String>> {
     }
     let t = table?;
     let whole = t.details.contains(&op);
+    // (`table.details | table.stays`: a line that stays on the card though the mesher cannot make it)
+    let lines = [&t.details[..], &t.stays[..]].concat();
     let mine: Vec<String> = fields_of(op)
         .into_iter()
-        .filter(|f| whole || t.details.contains(&format!("{op}.{f}").as_str()))
+        .filter(|f| whole || lines.contains(&format!("{op}.{f}").as_str()))
         .collect();
     (!mine.is_empty() || whole).then_some(mine)
 }

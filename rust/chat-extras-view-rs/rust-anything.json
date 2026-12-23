@@ -9,7 +9,7 @@
     {
       "name": "clean_context",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 40,
+      "line": 41,
       "params": [
         {
           "name": "raw",
@@ -27,7 +27,7 @@
     {
       "name": "context_text",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 55,
+      "line": 56,
       "params": [
         {
           "name": "ctx",
@@ -45,7 +45,7 @@
     {
       "name": "clean_card",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 75,
+      "line": 76,
       "params": [
         {
           "name": "card",
@@ -63,7 +63,7 @@
     {
       "name": "step_words",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 96,
+      "line": 97,
       "params": [
         {
           "name": "doing",
@@ -88,7 +88,7 @@
     {
       "name": "clean_view",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 116,
+      "line": 117,
       "params": [
         {
           "name": "view",
@@ -106,7 +106,7 @@
     {
       "name": "step_to_add",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 131,
+      "line": 132,
       "params": [
         {
           "name": "steps",
@@ -137,7 +137,7 @@
     {
       "name": "asked_of",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 140,
+      "line": 141,
       "params": [
         {
           "name": "question",
@@ -162,7 +162,7 @@
     {
       "name": "answered_of",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 149,
+      "line": 150,
       "params": [
         {
           "name": "rec",
@@ -186,7 +186,7 @@
     {
       "name": "reply_extras",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 158,
+      "line": 159,
       "params": [
         {
           "name": "rec",
@@ -210,7 +210,7 @@
     {
       "name": "ended_in_order",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 172,
+      "line": 173,
       "params": [
         {
           "name": "rows",
@@ -228,7 +228,7 @@
     {
       "name": "stop_keys",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 179,
+      "line": 180,
       "params": [
         {
           "name": "owed_row",
@@ -252,7 +252,7 @@
     {
       "name": "reply_keys",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 189,
+      "line": 190,
       "params": [
         {
           "name": "messages",
@@ -270,7 +270,7 @@
     {
       "name": "decorated",
       "file": "src/meshpipeline/application/chat_extras_view.py",
-      "line": 194,
+      "line": 195,
       "params": [
         {
           "name": "messages",

@@ -156,9 +156,10 @@ def _method(name, positions, names, json_result):
 
 floor_of = _native.floor_of
 up_word = _native.up_word
+into_the_ground = _native.into_the_ground
 is_ground = _native.is_ground
 ground_patch_name = _native.ground_patch_name
 body_walls = _native.body_walls
 manifest_is_grounded = _native.manifest_is_grounded
 
-__all__ = ['floor_of', 'up_word', 'is_ground', 'ground_patch_name', 'body_walls', 'manifest_is_grounded']
+__all__ = ['floor_of', 'up_word', 'into_the_ground', 'is_ground', 'ground_patch_name', 'body_walls', 'manifest_is_grounded']

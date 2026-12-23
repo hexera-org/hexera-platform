@@ -1,13 +1,13 @@
 {
   "unit": "src/meshpipeline/application/card_rules.py",
   "files": 8,
-  "fingerprint": "bbbbcae8247692ef",
+  "fingerprint": "28b5fde565cbd51c",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/card_details.py": "1351b92448b2118b503a77ae6cea9cd22c79a2504dd8db96cee5c71681e8ccd9",
+    "src/meshpipeline/application/card_details.py": "96b7a06055bf5e1ba86551fa0447b6b94dd7702864d34fc9f9f5fc4f97c33f0b",
     "src/meshpipeline/application/card_form_base.py": "f484b7b2a039144eb41c42a5b38382869c8efa4c01e400fc2866b93d2954ef64",
-    "src/meshpipeline/application/card_form_edit.py": "5fc6f3a0c7aed3604eaf9992d60938d1ba3014389e2e8dc509509ac85436fb11",
+    "src/meshpipeline/application/card_form_edit.py": "dc66594dec25872f57af1032abbb5ce4abec1310627c90bafbc18e8354cf2fa4",
     "src/meshpipeline/application/card_rules.py": "4e0667a159e0e968774a1285089fb9e3e2bd1670d2b8757e9f4a6f7464a24072",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
     "src/meshpipeline/engineer/controls.py": "7a72f4797f4658e61517dec48a7add6d33551a96a19b3b108dd3c0d6ffdc64d6"

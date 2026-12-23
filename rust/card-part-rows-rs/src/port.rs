@@ -126,7 +126,12 @@ fn choice(key: &str, value: &Value, options: &str, can: bool, wh: Option<Value>)
 }
 
 /// `part_rows`.
-pub fn part_rows(stage: Value, unit: String, editable: bool, axis: String) -> R<Vec<Value>> {
+pub fn part_rows(
+    stage: Value,
+    unit: String,
+    editable: bool,
+    axis: String,
+) -> Result<Vec<Value>, String> {
     let mut rows = vec![choice(UNIT, &json!(unit), UNITS, editable, None)?];
     if !truthy(&stage) {
         return Ok(rows);
@@ -196,7 +201,7 @@ fn typed(stage: &Value) -> R<Option<f64>> {
 }
 
 /// `_size`: the part's three sides in mm, None unless all three are lengths.
-pub fn _size(stage: Value) -> R<Option<Vec<f64>>> {
+pub fn _size(stage: Value) -> Result<Option<Vec<f64>>, String> {
     let Value::Array(size) = at(&stage, "size_mm")? else {
         return Ok(None);
     };
@@ -249,7 +254,7 @@ fn ruler(stage: &Value, size: &[f64], axis: &str) -> R<(f64, bool)> {
 }
 
 /// `flow_direction`: the stage's, else along the length of a long or flat body, else +x.
-pub fn flow_direction(stage: Value) -> R<String> {
+pub fn flow_direction(stage: Value) -> Result<String, String> {
     let axis = lower(&str_or_empty(&at(&stage, "flow_axis")?)?);
     if DIRECTIONS.contains(&axis.as_str()) {
         return Ok(axis);
@@ -307,7 +312,7 @@ impl Have {
 }
 
 /// `default_rows`: the direction and the far field a flow around the part is built with when nothing set them.
-pub fn default_rows(form: Value, stage: Value) -> R<Vec<Value>> {
+pub fn default_rows(form: Value, stage: Value) -> Result<Vec<Value>, String> {
     let have = Have::of(&form)?;
     let mesher = match have.get("mesher") {
         Some(r) => at(r, "value")?,
@@ -452,7 +457,7 @@ fn pair(a: &str, b: &str) -> Value {
 }
 
 /// `lacks`: what the card still needs of the part before Proceed, and the row it is set on.
-pub fn lacks(form: Option<Value>, part: Option<Value>) -> R<Value> {
+pub fn lacks(form: Option<Value>, part: Option<Value>) -> Result<Value, String> {
     let (form, part) = (form.unwrap_or_default(), part.unwrap_or_default());
     let to = str_or_empty(&at_or(&part, "analysis")?)?;
     let goal = at_or(&form, "goal")?;
@@ -500,13 +505,13 @@ pub fn lacks(form: Option<Value>, part: Option<Value>) -> R<Value> {
 }
 
 /// `is_part`: an op on one of the part's own rows.
-pub fn is_part(op: Value) -> R<bool> {
+pub fn is_part(op: Value) -> Result<bool, String> {
     Ok(is_mapping(&op) && str_or_empty(&at(&op, "key")?)?.starts_with("part."))
 }
 
 /// `part_size_of`: the part's own size and the narrowest inlet or outlet of a flow through it; what is not known (or
 /// cannot be read) is left out.
-pub fn part_size_of(stage: Value, check: Value) -> R<Value> {
+pub fn part_size_of(stage: Value, check: Value) -> Result<Value, String> {
     let mut out = Map::new();
     let mut read = || -> R<()> {
         let size = match _size(stage.clone())? {
@@ -554,7 +559,11 @@ pub fn part_size_of(stage: Value, check: Value) -> R<Value> {
 }
 
 /// `live_rows_of` (`live_rows` of a session whose run is `job_id`): every row the card shows beside the plan's own.
-pub fn live_rows_of(job_id: Value, form: Option<Value>, part: Option<Value>) -> R<Vec<Value>> {
+pub fn live_rows_of(
+    job_id: Value,
+    form: Option<Value>,
+    part: Option<Value>,
+) -> Result<Vec<Value>, String> {
     let (form, part) = (form.unwrap_or_default(), part.unwrap_or_default());
     if !truthy(&form) || !truthy(&at(&form, "settings")?) || !truthy(&part) {
         return Ok(Vec::new());
@@ -576,6 +585,25 @@ pub fn live_rows_of(job_id: Value, form: Option<Value>, part: Option<Value>) -> 
     };
     // (logged in the original: the plan's own rows stand)
     Ok(rows().unwrap_or_else(|_| Vec::new()))
+}
+
+/// `up_of`: which way is up in the file, as the ground on the card was set with (the last ground command that says
+/// it, as `str`), else the part check's `up_axis` as it stands; None when neither says.
+pub fn up_of(form: Option<Value>, stage: Value) -> Result<Value, String> {
+    let mut said = None;
+    for c in items(&at_or(&form.unwrap_or_default(), "commands")?)? {
+        if is(&at(&c, "op")?, "ground") {
+            let up = at(&c, "up")?;
+            if truthy(&up) {
+                said = Some(up);
+            }
+        }
+    }
+    if let Some(up) = said {
+        return Ok(json!(py_str(&up)?));
+    }
+    let up = at(&stage, "up_axis")?;
+    Ok(if truthy(&up) { up } else { Value::Null })
 }
 
 #[cfg(test)]

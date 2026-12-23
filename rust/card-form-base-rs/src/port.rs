@@ -72,7 +72,8 @@ pub fn among(words: &str, key: &str) -> bool {
 /// engineer/settable's table: engine|flow|its rows (`R`: the refinement pair, `L`: the four layer rows, `B`: the flow
 /// and the far field box)|where a size goes|the commands made on the whole wall|the limits it keeps (`H`: the hex
 /// core's; `<n`: kept at most n)|of a first layer and a total height set together, the one built (blank: the first
-/// layer)|what else of a plan it carries out (the card's closed lines)
+/// layer)|what else of a plan it carries out (the card's closed lines)|the rows and lines that stay on the card though it
+/// cannot make them (Proceed refuses them)
 const MESHERS: &str = "gmsh||volume_mesher elements.kind elements.order size.local growth R \
 refinement.through_thickness auto_refinement@faces|wall faces region||min_quality max_aspect_ratio max_growth||graded_size \
 expression_size small_features structured group joints mesh_faces_as_one optimise
@@ -80,9 +81,9 @@ bodyfit|external|size.local growth R L layers@faces B ground|wall faces region|a
 expression_size mesh_faces_as_one layers.builder auto_refinement.what ground.up domain.far_cell_mm domain.split_box
 bodyfit|internal|elements.kind size.local growth R L|wall faces region|auto_refinement|H||graded_size layers.builder \
 auto_refinement.what
-snappy|external|L B|wall|layers|max_skewness<4||
+snappy|external|L B ground|wall|layers|max_skewness<4||ground.up
 snappy|internal|size.local L|wall region||max_skewness<4||
-cfmesh|external|size.local L B|wall region|layers|max_non_ortho||
+cfmesh|external|size.local L B|wall region|layers|max_non_ortho|||ground ground.up
 cfmesh|internal|size.local L|wall region||max_non_ortho||
 netgen|internal|L|wall|layers|||
 vmtk|internal|layers.count layers.first layers.total|wall|layers||layers.total|";
@@ -98,6 +99,7 @@ pub struct Table {
     pub whole: &'static str,
     pub limits: Vec<(&'static str, Value)>,
     pub details: Vec<&'static str>,
+    pub stays: Vec<&'static str>,
     pub count: bool,
     pub stack: &'static str,
 }
@@ -135,8 +137,8 @@ pub fn meshers() -> impl Iterator<Item = (&'static str, &'static str)> {
 pub fn settable(engine: &str, flow: &str) -> Option<Table> {
     let row = [flow, "external", "", "internal"]
         .iter()
-        .find_map(|f| table_rows::<8>(MESHERS).find(|r| r[0] == engine && r[1] == *f))?;
-    let [_, _, own, sizes, whole, limits, stack, details] = row;
+        .find_map(|f| table_rows::<9>(MESHERS).find(|r| r[0] == engine && r[1] == *f))?;
+    let [_, _, own, sizes, whole, limits, stack, details, stays] = row;
     let long =
         |w: &'static str| row_for::<2>(SHORT, w).map_or(vec![w], |r| r[1].split(' ').collect());
     let mut limited = Vec::new();
@@ -156,6 +158,7 @@ pub fn settable(engine: &str, flow: &str) -> Option<Table> {
         whole,
         limits: limited,
         details: details.split(' ').filter(|d| !d.is_empty()).collect(),
+        stays: stays.split(' ').filter(|d| !d.is_empty()).collect(),
         count: true,
         stack: pick(stack.is_empty(), "layers.first", stack),
     })

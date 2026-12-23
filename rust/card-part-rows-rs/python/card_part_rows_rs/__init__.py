@@ -171,5 +171,6 @@ lacks = _native.lacks
 is_part = _native.is_part
 part_size_of = _native.part_size_of
 live_rows_of = _native.live_rows_of
+up_of = _native.up_of
 
-__all__ = ['part_rows', '_size', 'flow_direction', 'default_rows', 'lacks', 'is_part', 'part_size_of', 'live_rows_of']
+__all__ = ['part_rows', '_size', 'flow_direction', 'default_rows', 'lacks', 'is_part', 'part_size_of', 'live_rows_of', 'up_of']

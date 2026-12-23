@@ -116,16 +116,16 @@ pub fn save_step(
             get(&row, "part")?
         };
         let stage = get(&card_form_edit_rs::port::or_dict(Some(held)), "stage")?;
-        let up = text_or(&get(
-            &card_form_edit_rs::port::or_dict(Some(stage)),
-            "up_axis",
-        )?)?;
-        let up = if up.is_empty() { "+z".to_owned() } else { up };
+        let up = card_part_rows_rs::port::up_of(
+            Some(form.clone()),
+            card_form_edit_rs::port::or_dict(Some(stage)),
+        )?;
+        let up = if truthy(&up) { up } else { json!("+z") };
         let mut ops = Vec::new();
         for op in each_or(&got["ops"])? {
             let ground = is(&get(&op, "key")?, "ground");
             ops.push(if ground {
-                with(&op, &[], vec![("up", json!(up))])?
+                with(&op, &[], vec![("up", up.clone())])?
             } else {
                 op
             });

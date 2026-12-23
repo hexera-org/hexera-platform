@@ -911,7 +911,8 @@ fn op_of(key: &Value) -> R<&'static str> {
 fn not_used(row: &Value, rows: &[Value], table: &Table, places: &Value) -> R<bool> {
     let key = item(row, "key")?;
     if !table.has(&key)? {
-        return Ok(true);
+        // (a row the mesher cannot make that stays on the card: Proceed refuses it, card_part.run_of)
+        return Ok(!key.as_str().is_some_and(|k| table.stays.contains(&k)));
     }
     let op = op_of(&key)?;
     let k = key.as_str().unwrap_or_default();

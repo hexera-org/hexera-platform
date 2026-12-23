@@ -106,7 +106,25 @@ name = "card-form-save-rs"
 version = "0.1.0"
 dependencies = [
  "card-form-edit-rs",
+ "card-part-rows-rs",
  "card-rules-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "card-part-rows-rs"
+version = "0.1.0"
+dependencies = [
+ "card-form-edit-rs",
+ "display-names-rs",
+ "geometry-fields-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
  "mimalloc",
  "pyo3",
  "serde",
@@ -267,6 +285,19 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
+]
+
+[[package]]
+name = "geometry-fields-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]

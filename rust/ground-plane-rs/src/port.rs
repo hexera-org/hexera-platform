@@ -4,7 +4,7 @@
 #![forbid(unsafe_code)]
 
 use serde_json::{Map, Value, json};
-use vocabulary_rs::port::{marker, str_or_empty};
+use vocabulary_rs::port::{marker, str_or_empty, truthy};
 
 /// Python's `str.strip()` whitespace.
 fn strip(s: &str) -> &str {
@@ -103,13 +103,52 @@ pub fn digit(c: char) -> Option<u8> {
     Some(((c as u32 - start) % 10) as u8)
 }
 
+/// `int(f)` of a float: truncated; NaN and the infinities refused as Python refuses them.
+fn float_int(f: f64) -> Result<i128, String> {
+    if f.is_nan() {
+        return Err("ValueError: cannot convert float NaN to integer".into());
+    }
+    if f.is_infinite() {
+        return Err("OverflowError: cannot convert float infinity to integer".into());
+    }
+    Ok(f.trunc() as i128)
+}
+
 /// `int(x)` of one value, as Python reads it (a str: spaces around, a sign, digits of any script with single
 /// underscores between; a float truncated).
-fn int_of(x: &Value) -> Result<i64, String> {
+fn int_of(x: &Value) -> Result<i128, String> {
     match x {
-        Value::Bool(b) => Ok(i64::from(*b)),
-        Value::Number(n) if n.is_i64() => Ok(n.as_i64().unwrap_or(0)),
-        Value::Number(n) if n.is_f64() => Ok(n.as_f64().unwrap_or(0.0).trunc() as i64),
+        Value::Bool(b) => Ok(i128::from(*b)),
+        Value::Number(n) if n.is_i64() => Ok(i128::from(n.as_i64().unwrap_or(0))),
+        Value::Number(n) if n.is_f64() => float_int(n.as_f64().unwrap_or(0.0)),
+        Value::Number(n) => Ok(i128::from(n.as_u64().unwrap_or(u64::MAX))),
+        Value::Object(m) if type_name(x) != "dict" => match marker(m) {
+            Some(("$int", t)) => Ok(t.as_str().map_or(0, |t| {
+                let neg = t.starts_with('-');
+                t.trim_start_matches('-')
+                    .bytes()
+                    .try_fold(0_i128, |v, b| {
+                        v.checked_mul(10)?
+                            .checked_add(i128::from(b.checked_sub(b'0')?))
+                    })
+                    .map_or(if neg { i128::MIN } else { i128::MAX }, |v| {
+                        if neg { -v } else { v }
+                    })
+            })),
+            Some(("$num", t)) => float_int(match t.as_str() {
+                Some("Infinity") => f64::INFINITY,
+                Some("-Infinity") => f64::NEG_INFINITY,
+                Some("-0") => -0.0,
+                _ => f64::NAN,
+            }),
+            Some(("$float", t)) => {
+                float_int(t.as_str().and_then(|s| s.parse().ok()).unwrap_or(f64::NAN))
+            }
+            _ => Err(format!(
+                "TypeError: int() argument must be a string, a bytes-like object or a real number, not '{}'",
+                type_name(x)
+            )),
+        },
         Value::String(s) => {
             let bad = || {
                 format!(
@@ -131,11 +170,11 @@ fn int_of(x: &Value) -> Result<i64, String> {
             {
                 return Err(bad());
             }
-            let mut v: i64 = 0;
+            let mut v: i128 = 0;
             for c in body.chars().filter(|c| *c != '_') {
                 v = v
                     .saturating_mul(10)
-                    .saturating_add(i64::from(digit(c).ok_or_else(bad)?));
+                    .saturating_add(i128::from(digit(c).ok_or_else(bad)?));
             }
             Ok(if neg { -v } else { v })
         }
@@ -146,32 +185,79 @@ fn int_of(x: &Value) -> Result<i64, String> {
     }
 }
 
-/// Port of `up_word`: the up axis a floor stands for ((1, "max") is "-y").
-pub fn up_word(floor: Value) -> Result<String, String> {
-    let kind = type_name(&floor);
-    let parts: Vec<Value> = match &floor {
-        Value::Object(m) if kind == "tuple" => m["$tuple"].as_array().cloned().unwrap_or_default(),
+/// `floor[i]`: a tuple's, list's or bytes' item, a str's character, a dict's key `i`; Python's error otherwise.
+fn item(floor: &Value, i: usize) -> Result<Value, String> {
+    let kind = type_name(floor);
+    let parts: Vec<Value> = match floor {
+        Value::Object(m) if kind == "tuple" || kind == "bytes" => marker(m)
+            .and_then(|(_, a)| a.as_array().cloned())
+            .unwrap_or_default(),
         Value::Array(a) => a.clone(),
         Value::String(t) => t.chars().map(|c| json!(c.to_string())).collect(),
-        Value::Object(_) => return Err("KeyError: 1".into()),
+        Value::Object(_) if kind == "dict" => return Err(format!("KeyError: {i}")),
         _ => return Err(format!("TypeError: '{kind}' object is not subscriptable")),
     };
-    let what = if kind == "str" { "string" } else { kind };
-    let at = |i: usize| {
-        parts
-            .get(i)
-            .ok_or_else(|| format!("IndexError: {what} index out of range"))
+    let what = match kind {
+        "str" => "string ",
+        "bytes" => "",
+        "tuple" => "tuple ",
+        _ => "list ",
     };
-    let sign = if *at(1)? == json!("min") { '+' } else { '-' };
-    let axis = int_of(at(0)?)?;
-    // `"xyz"[i]`, a negative index from the end
-    let i = if axis < 0 { axis + 3 } else { axis };
-    let c = (0..3)
+    parts
+        .get(i)
+        .cloned()
+        .ok_or_else(|| format!("IndexError: {what}index out of range"))
+}
+
+/// `"xyz"[axis]`, a negative index from the end; an index past the machine's word refused as Python refuses it.
+fn letter(axis: i128) -> Result<char, String> {
+    if i64::try_from(axis).is_err() {
+        return Err("IndexError: cannot fit 'int' into an index-sized integer".into());
+    }
+    let i = if axis < 0 {
+        axis.saturating_add(3)
+    } else {
+        axis
+    };
+    (0..3)
         .contains(&i)
-        .then(|| "xyz".as_bytes()[i as usize] as char);
+        .then(|| "xyz".as_bytes()[i as usize] as char)
+        .ok_or_else(|| "IndexError: string index out of range".to_owned())
+}
+
+/// Port of `up_word`: the up axis a floor stands for ((1, "max") is "-y").
+pub fn up_word(floor: Value) -> Result<String, String> {
+    let sign = if item(&floor, 1)? == json!("min") {
+        '+'
+    } else {
+        '-'
+    };
+    Ok(format!("{sign}{}", letter(int_of(&item(&floor, 0)?)?)?))
+}
+
+/// `str(x)` of a name: a str as it is, anything else as Python prints it (for a falsy value its repr, which is its
+/// str but for the empty str).
+fn str_of(x: &Value) -> Result<String, String> {
+    if truthy(x) || x.as_str() == Some("") {
+        return str_or_empty(x);
+    }
+    let r = str_or_empty(&json!([x]))?;
+    Ok(r[1..r.len() - 1].to_owned())
+}
+
+/// Port of `into_the_ground`: why no box can be laid, the flow running into the ground under the body; "" when it
+/// runs along it.
+pub fn into_the_ground(name: Value, floor: Value, flow_axis: Value) -> Result<String, String> {
+    let axis = int_of(&item(&floor, 0)?)?;
+    if int_of(&flow_axis)? != axis {
+        return Ok(String::new());
+    }
+    let letter = letter(axis)?;
     Ok(format!(
-        "{sign}{}",
-        c.ok_or("IndexError: string index out of range")?
+        "The ground '{}' lies under the body, across {letter} (up is {}), but the flow was declared along {letter} \
+         - into the ground, so no box can be laid with that ground under the body.",
+        str_of(&name)?,
+        up_word(floor)?
     ))
 }
 

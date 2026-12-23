@@ -43,9 +43,39 @@
       "uses_instanceof": false
     },
     {
+      "name": "into_the_ground",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 68,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "floor",
+          "ts_type": "tuple",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flow_axis",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "is_ground",
       "file": "src/meshpipeline/engines/ground_plane.py",
-      "line": 62,
+      "line": 86,
       "params": [
         {
           "name": "name",
@@ -69,7 +99,7 @@
     {
       "name": "ground_patch_name",
       "file": "src/meshpipeline/engines/ground_plane.py",
-      "line": 68,
+      "line": 92,
       "params": [
         {
           "name": "patches",
@@ -87,7 +117,7 @@
     {
       "name": "body_walls",
       "file": "src/meshpipeline/engines/ground_plane.py",
-      "line": 93,
+      "line": 117,
       "params": [
         {
           "name": "patches",
@@ -105,7 +135,7 @@
     {
       "name": "manifest_is_grounded",
       "file": "src/meshpipeline/engines/ground_plane.py",
-      "line": 104,
+      "line": 128,
       "params": [
         {
           "name": "manifest",

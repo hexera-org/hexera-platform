@@ -898,8 +898,7 @@ impl Scanner<'_> {
                 .ok_or(Stop::Refused("Invalid \\uXXXX escape", end + 1))?;
             units.push(unit);
             end += 6;
-            // recorded-literal: json.decoder.py_scanstring's own high-surrogate range, `0xd800 <= uni <= 0xdbff`
-            let pair = (0xd800..=0xdbff).contains(&unit)
+            let pair = (0xd800..=0xdbff).contains(&unit) // recorded-literal: json.decoder.py_scanstring's own high-surrogate range, `0xd800 <= uni <= 0xdbff`
                 && end + 6 < self.s.len()
                 && self.at(end) == Some('\\');
             if pair && self.at(end + 1) == Some('u') {

@@ -9,7 +9,7 @@
     {
       "name": "log_of",
       "file": "src/meshpipeline/application/card_form_save.py",
-      "line": 22,
+      "line": 23,
       "params": [
         {
           "name": "got",
@@ -27,7 +27,7 @@
     {
       "name": "log_record",
       "file": "src/meshpipeline/application/card_form_save.py",
-      "line": 27,
+      "line": 28,
       "params": [
         {
           "name": "changes",
@@ -45,7 +45,7 @@
     {
       "name": "save_step",
       "file": "src/meshpipeline/application/card_form_save.py",
-      "line": 32,
+      "line": 33,
       "params": [
         {
           "name": "row",

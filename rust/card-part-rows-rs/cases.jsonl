@@ -1502,6 +1502,213 @@
 {"fn": "live_rows_of", "args": [{"extra": {"keep": "v1"}, "value": 0}, {"a.b": 0}, {"ünï": 0}], "ok": [], "post": true}
 {"fn": "live_rows_of", "args": [[3, 1, 2], {"a.b": 0}, {"ünï": 0}], "ok": [], "post": true}
 {"fn": "live_rows_of", "args": [{}, {"a.b": 0}, {"ünï": 0}], "ok": [], "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {"10": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a.b": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {"a.b": null, "2": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"ünï": {"a": {"b": "c"}}, "title": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": "b"}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"b": true, "home": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"ünï": "x", "a.b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a.b": ["a", 1], "title": {"a": "b"}}, {"😀": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [null, {"10": "x", "ünï": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": null}, {"nav": 0, "a.b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"😀": {}, "ünï": [], "10": true}, {"2": 0, "a": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"home": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"b": 0, "2": "x", "title": "x"}, true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"title": null}, {"nav": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a": [], "10": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"title": true, "a": "x", "nav": {"a": "b"}}, {"😀": true, "10": null, "a": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": "x", "😀": 0, "nav": 0}, 0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"title": null, "home": {"a": {"b": "c"}}}, {"2": "x", "title": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": 0, "10": {}}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [[], {"title": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"home": null, "10": {"a": {"b": "c"}}, "a.b": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"😀": {"a": "b"}, "2": {}}, {"home": {"a": {"b": "c"}}, "ünï": 0, "nav": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {}}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a": [], "ünï": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"home": 0, "b": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"a.b": ["a", 1], "title": {}, "b": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"2": {"a": {"b": "c"}}, "b": ["a", 1], "a": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"title": "x", "b": "x", "ünï": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"2": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"😀": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": {}, "a": 0}, null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a": [], "home": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"home": true, "😀": null, "a.b": true}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": null}, {"b": {"a": "b"}, "home": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"nav": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": true, "ünï": true}, {"nav": null, "a.b": true, "title": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": {"a": {"b": "c"}}}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"home": true, "a.b": ["a", 1]}, {"2": {"a": "b"}, "b": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": [], "ünï": {"a": "b"}, "home": ["a", 1]}, {"a": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"b": {"a": {"b": "c"}}, "title": "x", "nav": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"😀": [], "home": {}, "a.b": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": "x", "b": "x", "ünï": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"2": ["a", 1], "ünï": null}, {"a.b": "x", "title": null, "b": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {"b": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [null, {"10": {"a": {"b": "c"}}, "😀": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"10": []}, {"nav": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"10": []}, {"a.b": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"😀": true}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"nav": null, "😀": null}, {"😀": {}, "a": {"a": "b"}, "nav": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [true, {"10": null}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"home": 0, "a": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": []}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a.b": {"a": "b"}, "title": "x"}, {"2": null, "a.b": {"a": {"b": "c"}}, "title": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": ["x", {"home": true, "a.b": null, "10": ["a", 1]}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"ünï": 0, "home": 0}, {"home": [], "2": ["a", 1], "😀": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"😀": {"a": {"b": "c"}}, "home": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a.b": [], "2": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [["a", 1], {"a": null}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"title": "x"}, {"10": 0, "a": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"title": {"a": {"b": "c"}}}, {"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"10": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"😀": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"10": {}, "title": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"2": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"nav": true, "a.b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {"title": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": ["a", 1]}, {"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": ["a", 1]}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"10": {"a": "b"}}, {"title": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {"a.b": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"a": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"b": 0, "home": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [[], {"a": "b"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": ["a", 1]}, {"10": {"a": "b"}, "2": {"a": {"b": "c"}}, "title": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"home": 0, "nav": {"a": "b"}, "a.b": ["a", 1]}, {"😀": [], "2": {"a": "b"}, "ünï": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [0, {"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"nav": ["a", 1], "title": "x", "ünï": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [null, {"10": ["a", 1], "ünï": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"😀": true, "ünï": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": ["x", {"a": {"b": "c"}}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {"nav": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": null, "2": {}}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"2": 0, "a.b": {}, "title": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": []}, {"nav": {}, "a": ["a", 1], "2": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"10": {"a": "b"}, "home": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"2": {"a": {"b": "c"}}, "😀": {"a": {"b": "c"}}, "10": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"title": {"a": {"b": "c"}}, "10": ["a", 1]}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"home": {"a": {"b": "c"}}, "a": true, "nav": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": {}, "nav": {"a": {"b": "c"}}}, []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"b": []}, {"nav": true, "10": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"2": 0}, {"a": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"a": "b"}, "home": ["a", 1], "nav": true}, {"10": [], "b": [], "nav": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"😀": "x", "a": {}}, {"a": {}, "2": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": 0}, {"a.b": {"a": {"b": "c"}}, "2": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"b": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [null, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": "x"}, {"a": 0, "b": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"title": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"title": {"a": {"b": "c"}}, "😀": []}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"a.b": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"home": "x"}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"10": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"home": true, "a.b": true, "😀": []}, {"😀": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"ünï": "x", "b": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"😀": "x"}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": {"a": {"b": "c"}}}, {"a.b": ["a", 1], "b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": ["a", 1], "b": {"a": {"b": "c"}}}, {"ünï": true, "😀": null, "b": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"b": {}, "😀": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"home": "x", "10": 0}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"b": {"a": "b"}, "nav": ["a", 1], "title": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"10": "x", "😀": true, "a": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": null, "title": []}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"home": {"a": "b"}, "nav": []}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"nav": ["a", 1], "a.b": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [["a", 1], {"nav": true, "a": []}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": ["x", {"a.b": 0, "nav": {"a": {"b": "c"}}, "ünï": []}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a.b": true, "😀": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [["a", 1], {"title": ["a", 1], "b": null, "ünï": 0}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"ünï": []}, {"title": {}, "10": {"a": {"b": "c"}}, "nav": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a.b": {"a": {"b": "c"}}, "😀": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, 0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a": "b"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"title": ["a", 1], "a.b": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"b": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"😀": "x", "2": null, "b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"home": "x", "ünï": []}, {"nav": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"nav": {"a": "b"}, "😀": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"😀": true, "nav": true, "ünï": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, "x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"b": {"a": "b"}}, {"b": {"a": {"b": "c"}}, "nav": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{}, {"home": {"a": {"b": "c"}}, "nav": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"b": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": {}, "😀": "x", "a": "x"}, {"a.b": null, "😀": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": 0}, {"title": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a.b": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"2": null, "home": null, "a": {"a": "b"}}, 0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [true, []], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"a": ["a", 1], "b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": null, "home": true}, {"10": {"a": {"b": "c"}}, "ünï": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"2": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": true, "a": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": ["x", {"😀": []}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [0, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"b": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"2": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": {}}, {"b": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"title": [], "10": 0}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": null, "home": null, "a.b": []}, {"title": "x", "10": {"a": "b"}, "😀": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [null, "x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": [], "😀": {"a": "b"}, "a.b": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": ["a", 1], "b": []}, {"10": true, "a.b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"home": []}, true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"b": ["a", 1], "nav": {"a": {"b": "c"}}, "10": 0}, {"b": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"title": 0}, {"10": 0, "😀": [], "title": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"b": true, "10": {"a": {"b": "c"}}}, {"title": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {"home": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"a.b": "x", "😀": []}, {"a.b": [], "b": {"a": {"b": "c"}}, "ünï": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"2": {"a": {"b": "c"}}, "ünï": [], "home": true}, {"b": [], "ünï": 0, "title": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": "b"}, {"b": 0, "2": "x", "nav": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"😀": ["a", 1], "a": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"ünï": []}, {"title": [], "b": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"home": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": true, "10": {"a": "b"}}, {"😀": {"a": "b"}, "a.b": null, "10": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"2": {}, "a.b": true}, {"😀": {}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, 0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"home": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": []}, {"a": 0, "2": ["a", 1], "title": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": null}, {"title": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"nav": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": 0, "a.b": null, "home": "x"}, {"home": null, "a": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": {}, "10": "x", "b": ["a", 1]}, {"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": 0}, {}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"😀": {"a": {"b": "c"}}, "title": {"a": {"b": "c"}}}, {"home": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": {"a": "b"}, "a": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"b": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": ["a", 1], "home": {"a": "b"}}, {"10": 0, "ünï": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"10": 0, "😀": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"2": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{}, {"2": {"a": "b"}, "nav": {"a": "b"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": {}}, {"10": {}, "b": ["a", 1]}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": "x", "ünï": [], "😀": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"a": {"b": "c"}}, {"b": [], "a.b": true, "home": "x"}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"$undefined": true}, {"title": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"2": {"a": {"b": "c"}}, "nav": ["a", 1], "a": 0}, {"10": {"a": {"b": "c"}}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"b": 0}, {"a": true}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {"extra": {"keep": "v1"}}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {"extra": {"keep": "v1"}, "value": null}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {"extra": {"keep": "v1"}, "value": false}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {"extra": {"keep": "v1"}, "value": 0}], "ok": null, "post": true}
+{"fn": "up_of", "args": [{"nav": true}, {}], "ok": null, "post": true}
 {"fn": "_size", "args": [{"flow": "around", "part": "duct", "input_kind": null, "size_mm": [1e-09, 1e-09, 1e-09], "scale_to_m": 0.01, "up_axis": null, "flow_axis": "y", "grounded": false, "reference_length_mm": 0, "reference_length_typed": 1, "openings": {"1": {"role": "inlet"}}}], "ok": [1e-09, 1e-09, 1e-09], "post": true,"from":{"source":"inputs","line":1,"file":"card-part-rows-rs/inputs.jsonl"}}
 {"fn": "flow_direction", "args": [{"flow": "around", "part": "duct", "input_kind": null, "size_mm": [1e-09, 1e-09, 1e-09], "scale_to_m": 0.01, "up_axis": null, "flow_axis": "y", "grounded": false, "reference_length_mm": 0, "reference_length_typed": 1, "openings": {"1": {"role": "inlet"}}}], "ok": "+x", "post": true,"from":{"source":"inputs","line":2,"file":"card-part-rows-rs/inputs.jsonl"}}
 {"fn": "part_rows", "args": [{"flow": "around", "part": "duct", "input_kind": null, "size_mm": [1e-09, 1e-09, 1e-09], "scale_to_m": 0.01, "up_axis": null, "flow_axis": "y", "grounded": false, "reference_length_mm": 0, "reference_length_typed": 1, "openings": {"1": {"role": "inlet"}}}, "cm"], "kwargs": {"editable": false}, "ok": [{"stage": "Part", "key": "part.unit", "label": "Unit", "value": "cm", "unit": "", "editable": false, "allowed": [{"value": "mm", "label": "Millimetres"}, {"value": "cm", "label": "Centimetres"}, {"value": "m", "label": "Metres"}, {"value": "in", "label": "Inches"}]}, {"stage": "Part", "key": "part.file", "label": "File", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "body-surface", "label": "Hollow wall"}, {"value": "fluid-domain", "label": "Fluid volume"}, {"value": "solid-body", "label": "Solid body"}, {"value": "solid-assembly", "label": "Assembly"}]}, {"stage": "Part", "key": "part.flow", "label": "Flow", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "external", "label": "Around the part"}, {"value": "internal", "label": "Through the part"}]}], "post": true,"from":{"source":"inputs","line":3,"file":"card-part-rows-rs/inputs.jsonl"}}
@@ -3614,3 +3821,44 @@
 {"fn": "part_rows", "args": [{"flow": "through", "part": "manifold", "input_kind": "step", "size_mm": [180.0, 60.0, 45.0], "scale_to_m": 0.001, "up_axis": null, "flow_axis": "x", "grounded": false, "openings": [{"id": 1, "role": "not_an_opening", "moved": 1}, {"id": 2, "role": "outlet", "set": true, "moved": true}]}, "mm"], "kwargs": {"editable": false}, "ok": [{"stage": "Part", "key": "part.unit", "label": "Unit", "value": "mm", "unit": "", "editable": false, "allowed": [{"value": "mm", "label": "Millimetres"}, {"value": "cm", "label": "Centimetres"}, {"value": "m", "label": "Metres"}, {"value": "in", "label": "Inches"}]}, {"stage": "Part", "key": "part.file", "label": "File", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "body-surface", "label": "Hollow wall"}, {"value": "fluid-domain", "label": "Fluid volume"}, {"value": "solid-body", "label": "Solid body"}, {"value": "solid-assembly", "label": "Assembly"}]}, {"stage": "Part", "key": "part.flow", "label": "Flow", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "external", "label": "Around the part"}, {"value": "internal", "label": "Through the part"}]}, {"stage": "Openings", "key": "part.opening", "label": "Opening 2", "value": "outlet", "unit": "", "editable": true, "allowed": [{"value": "inlet", "label": "Inlet"}, {"value": "outlet", "label": "Outlet"}, {"value": "not_an_opening", "label": "Not an opening"}], "where": ["2"], "place": ""}], "post": true,"from":{"source":"inputs","line":2110,"file":"card-part-rows-rs/inputs.jsonl"}}
 {"fn": "part_rows", "args": [{"flow": "through", "part": "manifold", "input_kind": "step", "size_mm": [180.0, 60.0, 45.0], "scale_to_m": 0.001, "up_axis": null, "flow_axis": "x", "grounded": false, "openings": [{"id": 7, "role": "not_an_opening", "moved": ""}, {"id": 8, "role": "not_an_opening", "set": true}]}, "mm"], "kwargs": {"editable": true}, "ok": [{"stage": "Part", "key": "part.unit", "label": "Unit", "value": "mm", "unit": "", "editable": true, "allowed": [{"value": "mm", "label": "Millimetres"}, {"value": "cm", "label": "Centimetres"}, {"value": "m", "label": "Metres"}, {"value": "in", "label": "Inches"}]}, {"stage": "Part", "key": "part.file", "label": "File", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "body-surface", "label": "Hollow wall"}, {"value": "fluid-domain", "label": "Fluid volume"}, {"value": "solid-body", "label": "Solid body"}, {"value": "solid-assembly", "label": "Assembly"}]}, {"stage": "Part", "key": "part.flow", "label": "Flow", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "external", "label": "Around the part"}, {"value": "internal", "label": "Through the part"}]}, {"stage": "Openings", "key": "part.opening", "label": "Opening 7", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "inlet", "label": "Inlet"}, {"value": "outlet", "label": "Outlet"}, {"value": "not_an_opening", "label": "Not an opening"}], "where": ["7"], "place": ""}, {"stage": "Openings", "key": "part.opening", "label": "Opening 8", "value": "not_an_opening", "unit": "", "editable": true, "allowed": [{"value": "inlet", "label": "Inlet"}, {"value": "outlet", "label": "Outlet"}, {"value": "not_an_opening", "label": "Not an opening"}], "where": ["8"], "place": ""}], "post": true,"from":{"source":"inputs","line":2111,"file":"card-part-rows-rs/inputs.jsonl"}}
 {"fn": "part_rows", "args": [{"flow": "through", "part": "manifold", "input_kind": "step", "size_mm": [180.0, 60.0, 45.0], "scale_to_m": 0.001, "up_axis": null, "flow_axis": "x", "grounded": false, "openings": [{"id": 7, "role": "not_an_opening", "moved": ""}, {"id": 8, "role": "not_an_opening", "set": true}]}, "mm"], "kwargs": {"editable": false}, "ok": [{"stage": "Part", "key": "part.unit", "label": "Unit", "value": "mm", "unit": "", "editable": false, "allowed": [{"value": "mm", "label": "Millimetres"}, {"value": "cm", "label": "Centimetres"}, {"value": "m", "label": "Metres"}, {"value": "in", "label": "Inches"}]}, {"stage": "Part", "key": "part.file", "label": "File", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "body-surface", "label": "Hollow wall"}, {"value": "fluid-domain", "label": "Fluid volume"}, {"value": "solid-body", "label": "Solid body"}, {"value": "solid-assembly", "label": "Assembly"}]}, {"stage": "Part", "key": "part.flow", "label": "Flow", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "external", "label": "Around the part"}, {"value": "internal", "label": "Through the part"}]}, {"stage": "Openings", "key": "part.opening", "label": "Opening 7", "value": "", "unit": "", "editable": true, "allowed": [{"value": "", "label": "Choose"}, {"value": "inlet", "label": "Inlet"}, {"value": "outlet", "label": "Outlet"}, {"value": "not_an_opening", "label": "Not an opening"}], "where": ["7"], "place": ""}, {"stage": "Openings", "key": "part.opening", "label": "Opening 8", "value": "not_an_opening", "unit": "", "editable": true, "allowed": [{"value": "inlet", "label": "Inlet"}, {"value": "outlet", "label": "Outlet"}, {"value": "not_an_opening", "label": "Not an opening"}], "where": ["8"], "place": ""}], "post": true,"from":{"source":"inputs","line":2112,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "-y", "on": true}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "-y", "post": true,"from":{"source":"inputs","line":2113,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2114,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"flow": "around", "up_axis": null}], "ok": null, "post": true,"from":{"source":"inputs","line":2115,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"flow": "around"}], "ok": null, "post": true,"from":{"source":"inputs","line":2116,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": ""}], "ok": null, "post": true,"from":{"source":"inputs","line":2117,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": 0}], "ok": null, "post": true,"from":{"source":"inputs","line":2118,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": 2}], "ok": 2, "post": true,"from":{"source":"inputs","line":2119,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": ["+z"]}], "ok": ["+z"], "post": true,"from":{"source":"inputs","line":2120,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+x"}, {"id": "C2", "op": "layers", "count": 5}, {"id": "C1", "op": "ground", "up": "+z"}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+z", "post": true,"from":{"source":"inputs","line":2121,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+x"}, {"id": "C1", "op": "ground", "up": ""}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+x", "post": true,"from":{"source":"inputs","line":2122,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+x"}, {"id": "C1", "op": "ground", "up": null, "on": false}]}, {}], "ok": "+x", "post": true,"from":{"source":"inputs","line":2123,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C2", "op": "size", "up": "+x", "value_mm": 4.0}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2124,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": 1}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "1", "post": true,"from":{"source":"inputs","line":2125,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": true}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "True", "post": true,"from":{"source":"inputs","line":2126,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": ["+z"]}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "['+z']", "post": true,"from":{"source":"inputs","line":2127,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": {"axis": "z"}}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "{'axis': 'z'}", "post": true,"from":{"source":"inputs","line":2128,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": 0}]}, {"up_axis": "-z"}], "ok": "-z", "post": true,"from":{"source":"inputs","line":2129,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": 2.5}]}, {}], "ok": "2.5", "post": true,"from":{"source":"inputs","line":2130,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+y"}]}, null], "ok": "+y", "post": true,"from":{"source":"inputs","line":2131,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": []}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2132,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": null}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2133,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2134,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [null, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2135,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [null, {}], "ok": null, "post": true,"from":{"source":"inputs","line":2136,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{}, null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2137,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [null, null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2138,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [null, {"up_axis": "+z"}], "ok": "+z", "post": true,"from":{"source":"inputs","line":2139,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [null, "+z"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2140,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [null, [["up_axis", "+z"]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2141,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+y"}]}, "x"], "ok": "+y", "post": true,"from":{"source":"inputs","line":2142,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [[], {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2143,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": ["form", {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2144,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [[["commands", []]], {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2145,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": "ground"}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2146,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [null]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2147,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": ["ground"]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2148,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "-x"}, 5]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2149,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": {"C1": {"id": "C1", "op": "ground", "up": "+y"}}}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":2150,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": {"$tuple": [{"id": "C1", "op": "ground", "up": "-z"}]}}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}], "ok": "-z", "post": true,"from":{"source":"inputs","line":2151,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"settings": [{"key": "ground", "value": true}], "commands": [{"id": "C1", "op": "ground", "up": "+z", "on": true, "sources": {"up": {"from": "derived", "how": "+z fits the part"}}}]}, {"up_axis": "+y"}], "ok": "+z", "post": true,"from":{"source":"inputs","line":2152,"file":"card-part-rows-rs/inputs.jsonl"}}
+{"fn": "up_of", "args": [{"commands": [{"op": "GROUND", "up": "+x"}]}, {"up_axis": "+y"}], "ok": "+y", "post": true,"from":{"source":"inputs","line":2153,"file":"card-part-rows-rs/inputs.jsonl"}}

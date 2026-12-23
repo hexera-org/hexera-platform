@@ -111,3 +111,70 @@
 {"fn": "up_word", "args": [[-562949953421312.2, "max"]]}
 {"fn": "up_word", "args": [{"$tuple": [1125899906842622.8, "x"]}]}
 {"fn": "up_word", "args": [{"$tuple": ["\u0663", "x"]}]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [0, "min"]}, 0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [0, "min"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [0, "min"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [0, "max"]}, 0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [0, "max"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [0, "max"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [1, "min"]}, 0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [1, "min"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [1, "min"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [1, "max"]}, 0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [1, "max"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [1, "max"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, 0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "max"]}, 0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "max"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "max"]}, 2]}
+{"fn": "into_the_ground", "args": ["Road", [2, "min"], 2]}
+{"fn": "into_the_ground", "args": ["Road", [2, "min"], 0]}
+{"fn": "into_the_ground", "args": ["floor 'A'", {"$tuple": [1, "max"]}, 1]}
+{"fn": "into_the_ground", "args": ["", {"$tuple": [2, "min"]}, 2]}
+{"fn": "into_the_ground", "args": [null, {"$tuple": [2, "min"]}, 2]}
+{"fn": "into_the_ground", "args": [0, {"$tuple": [1, "min"]}, 1]}
+{"fn": "into_the_ground", "args": [false, {"$tuple": [0, "max"]}, 0]}
+{"fn": "into_the_ground", "args": [[], {"$tuple": [0, "min"]}, 0]}
+{"fn": "into_the_ground", "args": [["g"], {"$tuple": [0, "min"]}, 0]}
+{"fn": "into_the_ground", "args": [3.5, {"$tuple": [0, "min"]}, 0]}
+{"fn": "into_the_ground", "args": ["Bodenplatte Straße", {"$tuple": [2, "max"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [-1, "max"]}, -1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [-1, "max"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [3, "min"]}, 3]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [-4, "min"]}, -4]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2]}, 0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": []}, 2]}
+{"fn": "into_the_ground", "args": ["ground", [], 2]}
+{"fn": "into_the_ground", "args": ["ground", "", 2]}
+{"fn": "into_the_ground", "args": ["ground", "2m", 2]}
+{"fn": "into_the_ground", "args": ["ground", "1min", 0]}
+{"fn": "into_the_ground", "args": ["ground", null, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"axis": 2}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$set": [2]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", 5, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": ["2", "min"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [" 1 ", "max"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": ["z", "min"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2.9, "min"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [true, "min"]}, 1]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [null, "min"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, "2"]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, "two"]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, null]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, 2.0]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, true]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [1, "min"]}, true]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, {"$num": "NaN"}]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, {"$num": "Infinity"}]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, {"$int": "12345678901234567890123"}]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "min"]}, [2]]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [2, "MIN"]}, 2]}
+{"fn": "into_the_ground", "args": ["ground", {"$tuple": [0, "min"]}, {"$num": "-0"}]}
+{"fn": "up_word", "args": [{"$set": [1]}]}
+{"fn": "up_word", "args": [[{"$num": "NaN"}, "min"]]}
+{"fn": "up_word", "args": [[{"$num": "-Infinity"}, "max"]]}
+{"fn": "up_word", "args": [[{"$int": "12345678901234567890123"}, "min"]]}
+{"fn": "up_word", "args": [[{"$int": "-12345678901234567890123"}, "min"]]}

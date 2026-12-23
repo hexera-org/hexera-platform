@@ -2110,3 +2110,44 @@
 {"fn": "part_rows", "args": [{"flow": "through", "part": "manifold", "input_kind": "step", "size_mm": [180.0, 60.0, 45.0], "scale_to_m": 0.001, "up_axis": null, "flow_axis": "x", "grounded": false, "openings": [{"id": 1, "role": "not_an_opening", "moved": 1}, {"id": 2, "role": "outlet", "set": true, "moved": true}]}, "mm"], "kwargs": {"editable": false}}
 {"fn": "part_rows", "args": [{"flow": "through", "part": "manifold", "input_kind": "step", "size_mm": [180.0, 60.0, 45.0], "scale_to_m": 0.001, "up_axis": null, "flow_axis": "x", "grounded": false, "openings": [{"id": 7, "role": "not_an_opening", "moved": ""}, {"id": 8, "role": "not_an_opening", "set": true}]}, "mm"], "kwargs": {"editable": true}}
 {"fn": "part_rows", "args": [{"flow": "through", "part": "manifold", "input_kind": "step", "size_mm": [180.0, 60.0, 45.0], "scale_to_m": 0.001, "up_axis": null, "flow_axis": "x", "grounded": false, "openings": [{"id": 7, "role": "not_an_opening", "moved": ""}, {"id": 8, "role": "not_an_opening", "set": true}]}, "mm"], "kwargs": {"editable": false}}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "-y", "on": true}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"flow": "around", "up_axis": null}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"flow": "around"}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": ""}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": 0}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": 2}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "on": true}]}, {"up_axis": ["+z"]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+x"}, {"id": "C2", "op": "layers", "count": 5}, {"id": "C1", "op": "ground", "up": "+z"}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+x"}, {"id": "C1", "op": "ground", "up": ""}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+x"}, {"id": "C1", "op": "ground", "up": null, "on": false}]}, {}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C2", "op": "size", "up": "+x", "value_mm": 4.0}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": 1}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": true}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": ["+z"]}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": {"axis": "z"}}]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": 0}]}, {"up_axis": "-z"}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": 2.5}]}, {}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+y"}]}, null]}
+{"fn": "up_of", "args": [{"commands": []}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": null}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [null, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [null, {}]}
+{"fn": "up_of", "args": [{}, null]}
+{"fn": "up_of", "args": [null, null]}
+{"fn": "up_of", "args": [null, {"up_axis": "+z"}]}
+{"fn": "up_of", "args": [null, "+z"]}
+{"fn": "up_of", "args": [null, [["up_axis", "+z"]]]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "+y"}]}, "x"]}
+{"fn": "up_of", "args": [[], {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": ["form", {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [[["commands", []]], {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": "ground"}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [null]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": ["ground"]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": [{"id": "C1", "op": "ground", "up": "-x"}, 5]}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": {"C1": {"id": "C1", "op": "ground", "up": "+y"}}}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"commands": {"$tuple": [{"id": "C1", "op": "ground", "up": "-z"}]}}, {"flow": "around", "part": "car", "up_axis": "+y", "size_mm": [4200.0, 1500.0, 1800.0]}]}
+{"fn": "up_of", "args": [{"settings": [{"key": "ground", "value": true}], "commands": [{"id": "C1", "op": "ground", "up": "+z", "on": true, "sources": {"up": {"from": "derived", "how": "+z fits the part"}}}]}, {"up_axis": "+y"}]}
+{"fn": "up_of", "args": [{"commands": [{"op": "GROUND", "up": "+x"}]}, {"up_axis": "+y"}]}
