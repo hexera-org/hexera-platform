@@ -100,6 +100,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.application",
             "meshpipeline.application.card_form_edit",
             "meshpipeline.application.card_part",
+            "meshpipeline.application.card_rules",
             "meshpipeline.contracts",
             "meshpipeline.contracts.engine_text",
             "typing",
@@ -201,33 +202,43 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                 .ok()?
                 .call_method1("__set__", (&value, &tuple))
                 .ok()?;
-            if value.is_instance_of::<pyo3::exceptions::PyOSError>() {
-                for key in ["filename", "filename2", "winerror"] {
-                    if let Some(v) = error.get(key) {
-                        // Resolve the actual field without running getters or
-                        // __setattr__. A subclass may override a slot with a property.
-                        let lookup = py.import("inspect").ok()?.getattr("getattr_static").ok()?;
-                        let field = lookup.call1((value.get_type(), key, py.None())).ok()?;
-                        let setter = lookup
-                            .call1((field.get_type(), "__set__", py.None()))
+            // OSError strips its paths from args; a codec's error handler may move a Unicode
+            // error's start, end and reason after its args were set. Both render those fields.
+            let fields: &[&str] = if value.is_instance_of::<pyo3::exceptions::PyOSError>() {
+                &["filename", "filename2", "winerror"]
+            } else if value.is_instance_of::<pyo3::exceptions::PyUnicodeDecodeError>()
+                || value.is_instance_of::<pyo3::exceptions::PyUnicodeEncodeError>()
+                || value.is_instance_of::<pyo3::exceptions::PyUnicodeTranslateError>()
+            {
+                &["encoding", "object", "start", "end", "reason"]
+            } else {
+                &[]
+            };
+            for &key in fields {
+                if let Some(v) = error.get(key) {
+                    // Resolve the actual field without running getters or
+                    // __setattr__. A subclass may override a slot with a property.
+                    let lookup = py.import("inspect").ok()?.getattr("getattr_static").ok()?;
+                    let field = lookup.call1((value.get_type(), key, py.None())).ok()?;
+                    let setter = lookup
+                        .call1((field.get_type(), "__set__", py.None()))
+                        .ok()?;
+                    let restored = pyconv::to_py(py, v).ok()?;
+                    if setter.is_none() {
+                        // On Unix, winerror can be an ordinary instance attribute.
+                        builtins
+                            .getattr("BaseException")
+                            .ok()?
+                            .getattr("__dict__")
+                            .ok()?
+                            .get_item("__dict__")
+                            .ok()?
+                            .call_method1("__get__", (&value,))
+                            .ok()?
+                            .set_item(key, restored)
                             .ok()?;
-                        let restored = pyconv::to_py(py, v).ok()?;
-                        if setter.is_none() {
-                            // On Unix, winerror can be an ordinary instance attribute.
-                            builtins
-                                .getattr("BaseException")
-                                .ok()?
-                                .getattr("__dict__")
-                                .ok()?
-                                .get_item("__dict__")
-                                .ok()?
-                                .call_method1("__get__", (&value,))
-                                .ok()?
-                                .set_item(key, restored)
-                                .ok()?;
-                        } else {
-                            setter.call1((&field, &value, restored)).ok()?;
-                        }
+                    } else {
+                        setter.call1((&field, &value, restored)).ok()?;
                     }
                 }
             }
@@ -272,6 +283,7 @@ fn error(message: String) -> PyErr {
         "meshpipeline.application",
         "meshpipeline.application.card_form_edit",
         "meshpipeline.application.card_part",
+        "meshpipeline.application.card_rules",
         "meshpipeline.contracts",
         "meshpipeline.contracts.engine_text",
         "typing",
@@ -540,6 +552,8 @@ fn live_card_inner(
     hint: Option<Bound<'_, PyAny>>,
     live: Option<Bound<'_, PyAny>>,
     due: Option<Bound<'_, PyAny>>,
+    note: Option<Bound<'_, PyAny>>,
+    changeable: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let row: Option<serde_json::Value> = match &row {
         None => None,
@@ -562,13 +576,21 @@ fn live_card_inner(
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::live_card(row, extra, missing, hint, live, due)?;
+    let note: Option<serde_json::Value> = match &note {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let changeable: Option<serde_json::Value> = match &changeable {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::live_card(row, extra, missing, hint, live, due, note, changeable)?;
     Ok(out)
 }
 
 /// `live_card`.
 #[pyfunction]
-#[pyo3(name = "live_card", signature = (row, extra, missing=None, hint=None, live=None, due=None))]
+#[pyo3(name = "live_card", signature = (row, extra, missing=None, hint=None, live=None, due=None, note=None, changeable=None))]
 fn live_card_py(
     py: Python<'_>,
     row: Option<Bound<'_, PyAny>>,
@@ -577,8 +599,10 @@ fn live_card_py(
     #[pyo3(from_py_with = crate::pyconv::given)] hint: Option<Bound<'_, PyAny>>,
     live: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] due: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] note: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] changeable: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    live_card_inner(row, extra, missing, hint, live, due)
+    live_card_inner(row, extra, missing, hint, live, due, note, changeable)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -1045,6 +1069,32 @@ fn saved_line_py(py: Python<'_>, v: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn missing_of_inner(
+    row: Option<Bound<'_, PyAny>>,
+    facts: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let row: Option<serde_json::Value> = match &row {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let facts: serde_json::Value = crate::pyconv::FromPy::from_py(&facts)?;
+    let out = port::missing_of(row, facts)?;
+    Ok(out)
+}
+
+/// `missing_of`.
+#[pyfunction]
+#[pyo3(name = "missing_of", signature = (row, facts))]
+fn missing_of_py(
+    py: Python<'_>,
+    row: Option<Bound<'_, PyAny>>,
+    facts: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    missing_of_inner(row, facts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -1075,5 +1125,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::study_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::family_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::saved_line_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::missing_of_py, m)?)?;
     Ok(())
 }

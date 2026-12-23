@@ -1,12 +1,16 @@
 {
   "unit": "src/meshpipeline/application/card_rules.py",
-  "files": 4,
-  "fingerprint": "a61f82b92b5c3e8b",
+  "files": 8,
+  "fingerprint": "bbbbcae8247692ef",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/card_form_edit.py": "48b9724a20f1d3c2d886ac66f5d64e2d10a2b10441cdb8eaeef080aa14e94192",
-    "src/meshpipeline/application/card_rules.py": "b948248d4318bcc417ae0d9747b0963211851c8ee43c98358b49da58d2565906"
+    "src/meshpipeline/application/card_details.py": "1351b92448b2118b503a77ae6cea9cd22c79a2504dd8db96cee5c71681e8ccd9",
+    "src/meshpipeline/application/card_form_base.py": "f484b7b2a039144eb41c42a5b38382869c8efa4c01e400fc2866b93d2954ef64",
+    "src/meshpipeline/application/card_form_edit.py": "5fc6f3a0c7aed3604eaf9992d60938d1ba3014389e2e8dc509509ac85436fb11",
+    "src/meshpipeline/application/card_rules.py": "4e0667a159e0e968774a1285089fb9e3e2bd1670d2b8757e9f4a6f7464a24072",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/controls.py": "7a72f4797f4658e61517dec48a7add6d33551a96a19b3b108dd3c0d6ffdc64d6"
   },
   "closure": 2,
   "loosened": {
@@ -25,21 +29,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 6830,
-  "cases_hash": "1da2251b6b2cfe42",
+  "cases": 9538,
+  "cases_hash": "c86cdf7c46aca9ea",
   "coverage": {
-    "lines": 206,
-    "reached": 206,
+    "lines": 232,
+    "reached": 232,
     "files": [
       {
         "file": "src/meshpipeline/application/card_rules.py",
-        "lines": 206,
-        "reached": 206,
+        "lines": 232,
+        "reached": 232,
         "missed": ""
       }
     ]
   },
-  "generated": 6830,
+  "generated": 9538,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -47,7 +51,11 @@
   "ran": [
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/application/__init__.py",
-    "src/meshpipeline/application/card_form_edit.py"
+    "src/meshpipeline/application/card_details.py",
+    "src/meshpipeline/application/card_form_base.py",
+    "src/meshpipeline/application/card_form_edit.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/controls.py"
   ],
   "runtime": {
     "program": "python3",
@@ -56,11 +64,11 @@
   "invocation": {
     "args": [
       "record",
-      "rust/card-rules-rs",
+      "card-rules-rs",
       "--messages",
       "--inputs",
-      "rust/card-rules-rs/inputs.jsonl"
+      "card-rules-rs/inputs.jsonl"
     ],
-    "cwd": "../.."
+    "cwd": ".."
   }
 }

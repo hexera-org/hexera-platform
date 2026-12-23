@@ -437,9 +437,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "card-details-rs"
+version = "0.1.0"
+dependencies = [
+ "card-form-base-rs",
+ "controls-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "card-form-base-rs"
+version = "0.1.0"
+dependencies = [
+ "controls-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "card-form-edit-rs"
 version = "0.1.0"
 dependencies = [
+ "card-details-rs",
+ "card-form-base-rs",
+ "controls-rs",
  "display-names-rs",
  "ground-plane-rs",
  "measured-setup-rs",
@@ -491,6 +532,7 @@ name = "card-rules-rs"
 version = "0.1.0"
 dependencies = [
  "card-form-edit-rs",
+ "controls-rs",
  "display-names-rs",
  "ground-plane-rs",
  "mimalloc",
@@ -510,6 +552,7 @@ version = "0.1.0"
 dependencies = [
  "card-form-edit-rs",
  "card-rules-rs",
+ "controls-rs",
  "display-names-rs",
  "engine-text-rs",
  "ground-plane-rs",
@@ -724,6 +767,22 @@ name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8"
+
+[[package]]
+name = "controls-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "core-foundation-sys"
@@ -942,8 +1001,6 @@ dependencies = [
 name = "engineer-owner-rs"
 version = "0.1.0"
 dependencies = [
- "card-rules-rs",
- "card-view-rs",
  "display-names-rs",
  "ground-plane-rs",
  "intake-formats-rs",

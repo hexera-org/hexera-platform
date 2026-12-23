@@ -42,9 +42,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "card-details-rs"
+version = "0.1.0"
+dependencies = [
+ "card-form-base-rs",
+ "controls-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "card-form-base-rs"
+version = "0.1.0"
+dependencies = [
+ "controls-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "card-form-edit-rs"
 version = "0.1.0"
 dependencies = [
+ "card-details-rs",
+ "card-form-base-rs",
+ "controls-rs",
  "display-names-rs",
  "ground-plane-rs",
  "measured-setup-rs",
@@ -65,6 +106,7 @@ name = "card-rules-rs"
 version = "0.1.0"
 dependencies = [
  "card-form-edit-rs",
+ "controls-rs",
  "display-names-rs",
  "ground-plane-rs",
  "mimalloc",
@@ -84,6 +126,7 @@ version = "0.1.0"
 dependencies = [
  "card-form-edit-rs",
  "card-rules-rs",
+ "controls-rs",
  "display-names-rs",
  "engine-text-rs",
  "ground-plane-rs",
@@ -121,6 +164,22 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-general-category",
+]
+
+[[package]]
+name = "controls-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "user-notes-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]

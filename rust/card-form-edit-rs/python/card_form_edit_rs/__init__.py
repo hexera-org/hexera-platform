@@ -154,8 +154,6 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
-effective = _native.effective
-place_words = _native.place_words
 plan_line_off = _native.plan_line_off
 plan_line = _native.plan_line
 plan_form = _native.plan_form
@@ -168,9 +166,10 @@ def plan_form(s, *, purpose, facts=_UNSET, flow=_UNSET):
     return _native_plan_form(**{k: v for k, v in (('s', s), ('purpose', purpose), ('facts', facts), ('flow', flow), ) if v is not _UNSET})
 
 
+options = _native.options
+with_commands = _effects(_native.with_commands, ((0, 'form'), ))
 page_form = _native.page_form
 with_live = _native.with_live
-setting_id = _native.setting_id
 finish = _effects(_native.finish, ((0, 'form'), ))
 study_form = _native.study_form
 _native_study_form = study_form
@@ -199,4 +198,4 @@ def edit_result(form, ops, *, kind, part=_UNSET):
 
 
 
-__all__ = ['effective', 'place_words', 'plan_line_off', 'plan_line', 'plan_form', 'page_form', 'with_live', 'setting_id', 'finish', 'study_form', 'family_form', 'edit_form', 'actions', 'edit_result']
+__all__ = ['plan_line_off', 'plan_line', 'plan_form', 'options', 'with_commands', 'page_form', 'with_live', 'finish', 'study_form', 'family_form', 'edit_form', 'actions', 'edit_result']

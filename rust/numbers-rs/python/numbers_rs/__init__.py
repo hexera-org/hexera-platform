@@ -154,8 +154,9 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
+nearest = _native.nearest
 numbers_in = _native.numbers_in
 derived = _native.derived
 unknown = _native.unknown
 
-__all__ = ['numbers_in', 'derived', 'unknown']
+__all__ = ['nearest', 'numbers_in', 'derived', 'unknown']

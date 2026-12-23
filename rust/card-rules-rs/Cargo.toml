@@ -17,6 +17,7 @@ mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 num-bigint = "0.4"
 sha2 = "0.10"
 card-form-edit-rs = { path = "../card-form-edit-rs", default-features = false }
+controls-rs = { path = "../controls-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }

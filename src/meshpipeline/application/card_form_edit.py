@@ -14,6 +14,22 @@ import re
 from typing import Any
 
 from meshpipeline.application import card_details as DETAILS
+from meshpipeline.application.card_form_base import (  # noqa: F401 - moved there; every caller reads them here
+    _PLACED,
+    BASE,
+    SETTINGS,
+    WHOLE,
+    _choice_label,
+    _clean,
+    _mesher,
+    _num,
+    _row_of,
+    _said_value,
+    _where_key,
+    effective,
+    place_words,
+    setting_id,
+)
 
 #: ops one Save may carry
 MAX_OPS = 40
@@ -33,44 +49,8 @@ class RowErrors(ValueError):
         self.rows = rows
 
 
-# ------------------------------------------------------------------------------------------------- what can be set
-#: key -> (stage, label, the record's op, its field, unit, range). "mesher" is the record's engine, not a command.
-SETTINGS: dict[str, tuple[str, str, str, str, str, dict[str, Any] | None]] = {
-    # (the part's own: kept by the part check's stage, never commands - application/card_part)
-    "part.unit": ("Part", "Unit", "", "", "", None),
-    "part.file": ("Part", "File", "", "", "", None),
-    "part.flow": ("Part", "Flow", "", "", "", None),
-    "part.reference": ("Part", "Reference length", "", "", "mm", {"gt": 0}),
-    "part.opening": ("Openings", "Opening", "", "", "", None),
-    "mesher": ("Mesher", "Mesher", "", "", "", None),
-    "volume_mesher": ("Mesher", "Volume mesher", "volume_mesher", "algorithm", "", None),
-    "elements.kind": ("Elements", "Element type", "elements", "kind", "", None),
-    "elements.order": ("Elements", "Order", "elements", "order", "", None),
-    "size.base": ("Sizes", "Base size", "size", "size_mm", "mm", {"gt": 0}),
-    "size.local": ("Sizes", "Local size", "size", "size_mm", "mm", {"gt": 0}),
-    "growth": ("Sizes", "Growth", "growth", "rate", "", {"gt": 1}),
-    "refinement": ("Sizes", "Automatic refinement", "auto_refinement", "on", "", None),
-    "refinement.points_per_circle": ("Sizes", "Elements round a circle", "auto_refinement", "points_per_circle", "",
-                                     {"min": 1, "whole": True}),
-    "refinement.through_thickness": ("Sizes", "Elements through thin walls", "auto_refinement",
-                                     "elements_through_thickness", "", {"min": 1, "whole": True}),
-    "layers.count": ("Layers", "Layers", "layers", "count", "", {"min": 0, "whole": True}),
-    "layers.first": ("Layers", "First layer", "layers", "first_mm", "mm", {"gt": 0}),
-    "layers.growth": ("Layers", "Layer growth", "layers", "growth", "", {"gt": 1}),
-    "layers.total": ("Layers", "Total height", "layers", "total_mm", "mm", {"gt": 0}),
-    "flow.direction": ("Flow", "Direction", "flow", "direction", "", None),
-    "ground": ("Flow", "On the ground", "ground", "on", "", None),
-    # (in the command's own unit: mm, or body lengths along the flow)
-    "domain.upstream": ("Far field", "Ahead", "domain", "upstream", "mm", {"gt": 0}),
-    "domain.downstream": ("Far field", "Behind", "domain", "downstream", "mm", {"gt": 0}),
-    "domain.sides": ("Far field", "Sides", "domain", "sides", "mm", {"gt": 0}),
-    "domain.top": ("Far field", "Above and below", "domain", "top", "mm", {"gt": 0}),
-}
 #: the ways a flow can run, as set_flow takes them
 _FLOWS = ("+x", "-x", "+y", "-y", "+z", "-z")
-#: the per-place keys (a setting of a command that names its places)
-_PLACED = ("part.opening", "size.local", "refinement", "refinement.points_per_circle", "refinement.through_thickness",
-           "layers.count", "layers.first", "layers.growth", "layers.total")
 #: a limit's metric -> (label, operator, unit, range). The quality ones are engineer/controls.QUALITY_LIMITS (each kept
 #: within what its check takes); "elements" is the count target (aimed at, never exact: "~").
 LIMITS: dict[str, tuple[str, str, str, dict[str, Any]]] = {
@@ -85,11 +65,6 @@ LIMITS: dict[str, tuple[str, str, str, dict[str, Any]]] = {
 COUNT = "elements"
 
 
-BASE = "size.base"
-
-
-#: a place that is the whole part, in words
-WHOLE = "Whole part"
 #: the words of a solver file the FEA route writes, by its suffix
 FILE_WORDS = {"inp": "Abaqus / CalculiX .inp", "bdf": "Nastran .bdf", "cdb": "Ansys .cdb", "msh": "gmsh .msh",
               "unv": "I-DEAS universal .unv", "k": "LS-DYNA .k", "med": "MED", "cgns": "CGNS"}
@@ -100,34 +75,6 @@ _PLACE_RE = re.compile(r"^[FPE]\d+$")
 def _nth(key: str) -> int:
     """Where a row stands on the card: in SETTINGS' order, one it does not have last."""
     return next((i for i, k in enumerate(SETTINGS) if k == key), len(SETTINGS))
-
-
-def _num(v: Any) -> float | None:
-    if isinstance(v, bool):
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
-
-
-def _clean(x: Any) -> Any:
-    """A number as the form shows it: a whole float as an int."""
-    if isinstance(x, float) and x.is_integer() and abs(x) < 1e15:
-        return int(x)
-    return x
-
-
-def _where_key(where: Any) -> str:
-    return json.dumps(where, sort_keys=True, default=str)
-
-
-def effective(controls: Any) -> list[dict[str, Any]]:
-    """The commands that build: a later command of the same kind on the same places replaces the earlier, in the order
-    each was last set (engineer/controls.latest: what a build is given too)."""
-    from meshpipeline.engineer.controls import latest
-    return latest(controls)
 
 
 def _last(controls: list[dict[str, Any]], op: str, where: Any = None, *, any_where: bool = False) -> dict | None:
@@ -145,19 +92,6 @@ def _group_names(controls: Any) -> dict[str, str]:
             places = [*(c.get("faces") or []), *(c.get("parts") or [])]
             names[_where_key(sorted(str(p) for p in places))] = str(c["name"])
     return names
-
-
-def place_words(where: Any, names: dict[str, str] | None = None) -> str:
-    """Where a setting applies, in the user's terms: the whole part, a group's name, or the places' ids."""
-    items = where if isinstance(where, list) else [where] if where else []
-    if items == ["all"]:
-        return WHOLE
-    if all(isinstance(w, str) for w in items):
-        named = (names or {}).get(_where_key(sorted(items)))
-        if named:
-            return named
-        return ", ".join(items)
-    return "A region" if len(items) == 1 else f"{len(items)} regions"
 
 
 def _choice(value: Any, label: str) -> dict[str, Any]:
@@ -240,8 +174,6 @@ def _engines(purpose: str, flow: str = "") -> list[dict[str, Any]]:
     from meshpipeline.engineer import settable as ST
     return [_choice(n, str(e.get("name_user_reads") or n)) for n, e in CAT.ENGINES.items()
             if purpose in (e.get("purposes") or []) and (purpose != "cfd" or not flow or (n, flow) in ST.MESHERS)]
-
-
 
 
 def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -396,14 +328,6 @@ def page_form(form: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in form.items() if k not in KEPT}
 
 
-def _mesher(form: dict[str, Any]) -> tuple[str, str, Any]:
-    """(the mesher set, its name as the user reads it, what it carries out: engineer/settable)."""
-    from meshpipeline.engineer import settable as ST
-    row = _row_of(form, "mesher", None) or {}
-    engine = str(row.get("value") or "")
-    return engine, _choice_label(row, engine), ST.of(engine, str((form.get("goal") or {}).get("flow") or ""))
-
-
 def _kind_of(row: dict[str, Any], places: dict[str, str]) -> str:
     from meshpipeline.engineer import settable as ST
     where = row.get("where")
@@ -538,14 +462,6 @@ def _without_live(form: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str,
                                         and not (r["id"] in read and read[r["id"]] == r.get("value"))]})
 
 
-def setting_id(key: str, where: Any = None) -> str:
-    """A settings row's id: its key, and for a setting on places, the places ("size.local@F12,F13")."""
-    if key not in _PLACED or where is None:
-        return key
-    items = where if isinstance(where, list) else [where]
-    return key + "@" + ",".join(w if isinstance(w, str) else json.dumps(w, sort_keys=True) for w in items)
-
-
 def finish(form: dict[str, Any]) -> dict[str, Any]:
     """Every row's id, and `saved`: each row's value as saved (a limit's value, a file's tick, a range's ends), so the
     page lights Save on any difference and dims it when the old value is put back."""
@@ -655,29 +571,6 @@ def _places(where: Any) -> list[str]:
             or not all(isinstance(w, str) and _PLACE_RE.match(w) for w in where):
         raise EditError("Pick the faces, parts or edges the size goes on.")
     return list(dict.fromkeys(where))
-
-
-def _said_value(v: Any, unit: str = "") -> str:
-    if isinstance(v, bool):
-        return "on" if v else "off"
-    if isinstance(v, (int, float)):
-        txt = f"{v:,}" if isinstance(v, int) and abs(v) >= 10000 else f"{v:g}"
-        return f"{txt} {unit}".strip()
-    return f"{v} {unit}".strip()
-
-
-def _choice_label(row: dict[str, Any], v: Any) -> str:
-    for c in row.get("allowed") or []:
-        if c.get("value") == v and type(c.get("value")) is type(v):
-            return str(c.get("label"))
-    return _said_value(v, str(row.get("unit") or ""))
-
-
-def _row_of(form: dict[str, Any], key: str, where: Any) -> dict[str, Any] | None:
-    for r in form.get("settings") or []:
-        if r.get("key") == key and (key not in _PLACED or _where_key(r.get("where")) == _where_key(where)):
-            return r
-    return None
 
 
 def _check_op(op: Any) -> dict[str, Any]:

@@ -11,6 +11,7 @@ use card_rules_rs::port::{
     arg_or, each, each_or, float_or0, get, go, int_or, is, is_number, kind, locked_words, mark,
     minus, pairs_of, shown_card, strip, subscript, text, text_or, words,
 };
+use controls_rs::port::holds;
 use display_names_rs::port::lower;
 use serde_json::{Value, json};
 use turn_rs::port::carry::unlone;
@@ -38,6 +39,12 @@ pub const OLD_CARD: &str =
 pub const NO_CARD: &str = "There is no plan to start yet.";
 pub const STILL_STARTING: &str = "It is starting. Give it a moment.";
 pub const READING_FIRST: &str = "The part is still being read. Proceed opens when it is done.";
+/// The plan on it is from an older version that can't be read now (application/card_older).
+pub const OLDER_PLAN: &str =
+    "This plan is from an older version. Ask Opus in the chat to plan it again.";
+/// The user stopped Opus on it: said beside Proceed, which still starts it.
+pub const OPUS_STOPPED: &str =
+    "You stopped Opus on your last message, so this card may not have it.";
 /// `NOT_STARTED` and `REPAIR_FIXED`, filled with their reason as `.format(why=...)` fills them.
 const NOT_STARTED: &str =
     "It did not start: {why}. Nothing is running. Press Proceed to try again.";
@@ -170,6 +177,8 @@ pub fn live_card(
     hint: Option<Value>,
     live: Option<Value>,
     due: Option<Value>,
+    note: Option<Value>,
+    changeable: Option<Value>,
 ) -> Result<Value, String> {
     let (no, none) = (json!({"$tuple": [false, ""]}), json!({"$tuple": ["", ""]}));
     go((|| {
@@ -197,7 +206,8 @@ pub fn live_card(
                 }
             }
         }
-        shown_card(&row, &missing, &there, &hint)
+        let said = (arg_or(note, json!(""))?, arg_or(changeable, json!(false))?);
+        shown_card(&row, &missing, &there, (&said.0, &said.1), &hint)
     })())
 }
 
@@ -550,10 +560,12 @@ pub fn busy_after(row: Option<Value>, card_id: Value, revision: Value) -> Result
 /// Port of `answer_of` (`src/meshpipeline/application/card_view.py:229`).
 pub fn answer_of(row: Value, what: Value) -> Result<Value, String> {
     go((|| {
+        let no = (&json!(""), &json!(false));
         let card = shown_card(
             &unlone(row)?,
             &json!(""),
             &json!(""),
+            no,
             &json!({"$tuple": [false, ""]}),
         )?;
         let w = unlone(what)?;
@@ -666,9 +678,100 @@ pub fn saved_line(v: Value) -> Result<Value, String> {
     })())
 }
 
+/// `a > x` for a float `x`: a number exactly by value (a bool is one), Python's TypeError for anything else.
+fn greater(a: &Value, x: f64) -> R<bool> {
+    match kind(a) {
+        "float" => Ok(number(a)? > x),
+        "int" | "bool" if x.is_nan() => Ok(false),
+        "int" | "bool" if x.is_infinite() => Ok(x < 0.0),
+        // (an int is above a float when it is above the float's floor)
+        "int" | "bool" => Ok(py_int(a)? > py_int(&json!(x.floor()))?),
+        k => Err(format!(
+            "TypeError: '>' not supported between instances of '{k}' and 'float'"
+        )),
+    }
+}
+
+/// `missing_of`: card_press.missing's decision over the facts read so far - `{"say": text}` once decided, `{"read":
+/// fact}` for the next fact it needs.
+fn missing_on(row: &Value, facts: &Value) -> R<Value> {
+    macro_rules! read {
+        ($key:literal) => {
+            match holds(facts, &json!($key))? {
+                true => subscript(facts, &json!($key))?,
+                false => return Ok(json!({ "read": $key })),
+            }
+        };
+    }
+    let say = |t: &str| Ok(json!({ "say": t }));
+    if row.is_null() || is(&get(row, "state")?, APPROVED) {
+        return say("");
+    }
+    if truthy(&get(row, "unread")?) {
+        return say(OLDER_PLAN);
+    }
+    let kind = get(row, "kind")?;
+    let opus = read!("opus");
+    if truthy(&opus) {
+        if truthy(&read!("answering")) {
+            return say(OPUS_ANSWERING);
+        }
+        let missed = read!("missed");
+        if greater(&missed, float_or0(&get(row, "at")?)?)? {
+            return say(OPUS_MISSED);
+        }
+    }
+    if ["plan", "study", "family"].iter().any(|k| is(&kind, k)) {
+        let reading = read!("reading");
+        if !reading.is_null() && is(&subscript(&reading, &json!("state"))?, "running") {
+            return say(READING_FIRST);
+        }
+        let lacks = read!("lacks");
+        if truthy(&lacks) {
+            return Ok(json!({ "say": lacks }));
+        }
+    }
+    if !(is(&kind, "plan") || is(&kind, "change")) {
+        return say("");
+    }
+    if truthy(&read!("run")) {
+        return say(RUN_GOING);
+    }
+    let going = read!("study");
+    if truthy(&going) {
+        return say(&STUDY_GOING.replace("{name}", &text(&going)?));
+    }
+    if is(&kind, "plan") && truthy(&read!("unit")) {
+        return say(if truthy(&opus) {
+            UNIT_TO_OPUS
+        } else {
+            UNIT_FIRST
+        });
+    }
+    say("")
+}
+
+/// Port of `missing_of` (`src/meshpipeline/application/card_view.py:280`).
+pub fn missing_of(row: Option<Value>, facts: Value) -> Result<Value, String> {
+    go((|| missing_on(&arg(row)?, &unlone(facts)?))())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_card_asks_for_its_facts_in_order() {
+        let row = Some(json!({"state": "waiting", "kind": "plan"}));
+        assert_eq!(
+            missing_of(row.clone(), json!({})),
+            Ok(json!({"read": "opus"}))
+        );
+        let facts =
+            json!({"opus": false, "reading": null, "lacks": "", "run": false, "study": "S"});
+        let said = missing_of(row, facts).unwrap();
+        assert_eq!(said["say"], json!(STUDY_GOING.replace("{name}", "S")));
+    }
 
     #[test]
     fn a_tenth_rounds_as_python_rounds() {

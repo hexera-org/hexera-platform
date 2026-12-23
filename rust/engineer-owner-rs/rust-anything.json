@@ -9,7 +9,7 @@
     {
       "name": "owns_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 55,
+      "line": 46,
       "params": [
         {
           "name": "session",
@@ -45,7 +45,7 @@
     {
       "name": "unknown_owner_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 72,
+      "line": 63,
       "params": [
         {
           "name": "session",
@@ -69,7 +69,7 @@
     {
       "name": "applies_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 84,
+      "line": 75,
       "params": [
         {
           "name": "session",
@@ -105,7 +105,7 @@
     {
       "name": "handed_off_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 94,
+      "line": 85,
       "params": [
         {
           "name": "session",
@@ -129,7 +129,7 @@
     {
       "name": "route_read_fields",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 112,
+      "line": 103,
       "params": [
         {
           "name": "session",
@@ -147,7 +147,7 @@
     {
       "name": "route_state_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 120,
+      "line": 111,
       "params": [
         {
           "name": "session",
@@ -165,7 +165,7 @@
     {
       "name": "solid_path_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 130,
+      "line": 121,
       "params": [
         {
           "name": "session",
@@ -189,7 +189,7 @@
     {
       "name": "cfd_path_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 140,
+      "line": 131,
       "params": [
         {
           "name": "session",
@@ -213,7 +213,7 @@
     {
       "name": "flow_through_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 149,
+      "line": 140,
       "params": [
         {
           "name": "session",
@@ -231,7 +231,7 @@
     {
       "name": "purpose_of_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 165,
+      "line": 156,
       "params": [
         {
           "name": "session",
@@ -267,7 +267,7 @@
     {
       "name": "generic_upload",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 177,
+      "line": 168,
       "params": [
         {
           "name": "source",
@@ -285,7 +285,7 @@
     {
       "name": "stage_says_solid",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 185,
+      "line": 176,
       "params": [
         {
           "name": "choice",
@@ -303,7 +303,7 @@
     {
       "name": "early_route_data",
       "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 191,
+      "line": 182,
       "params": [
         {
           "name": "session",
@@ -331,30 +331,6 @@
         }
       ],
       "returns": "string | undefined",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "missing_of",
-      "file": "src/meshpipeline/application/engineer_owner.py",
-      "line": 224,
-      "params": [
-        {
-          "name": "row",
-          "ts_type": "dict | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "facts",
-          "ts_type": "dict",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "dict",
       "is_async": false,
       "is_generator": false,
       "type_params": [],

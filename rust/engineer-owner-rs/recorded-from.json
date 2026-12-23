@@ -1,13 +1,13 @@
 {
   "unit": "src/meshpipeline/application/engineer_owner.py",
   "files": 39,
-  "fingerprint": "010199812585dcb4",
+  "fingerprint": "8133ae029109ba82",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/card_rules.py": "b948248d4318bcc417ae0d9747b0963211851c8ee43c98358b49da58d2565906",
-    "src/meshpipeline/application/card_view.py": "9afc31109c7cbaf18c304b50f7460f723e259a80e6ee6bb9c90e6db39f02ef42",
-    "src/meshpipeline/application/engineer_owner.py": "f146bc33c8ce5fdfa69b27b2a23df171d045ff213139fd490e26eb3f0f3ac4bb",
+    "src/meshpipeline/application/card_rules.py": "4e0667a159e0e968774a1285089fb9e3e2bd1670d2b8757e9f4a6f7464a24072",
+    "src/meshpipeline/application/card_view.py": "cd532f5102e79a6b945015452d993beee19777c50acf7ccda2e5ec598c71de13",
+    "src/meshpipeline/application/engineer_owner.py": "6e4dc38837179942fc59d9fa7f0000f7a885b1ad8366117876fd3737f9d08104",
     "src/meshpipeline/application/flow_kind.py": "53198ef5600f5acd1e68ecfd2e35aa6aacbca52d9d1ff52190bbc3d32bce9663",
     "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
     "src/meshpipeline/application/plan_record.py": "34ccdfb269eabd11ca355c69b8f2bcbcc4b13298842adffcf98cd087835c4db4",
@@ -29,9 +29,9 @@
     "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f",
     "src/meshpipeline/contracts/spec_file.py": "27ffaefbbb076c1fc7c742b358134f8941aae9079ece36a3a627f6a707fcd4e9",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
-    "src/meshpipeline/engineer/record.py": "5c0c8b5999036234b7b107047aed64e9b81673e35e6b43a8c8b6b72535f491ca",
+    "src/meshpipeline/engineer/record.py": "1ee44d0f7331599f2bd31390d392a692511caba4856efe581735b374262a5db1",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/cfd_engineer.py": "4f5392c20e77aa9a23d497a43494e67372bfa63b6fb4be973ef9b85d007d4de5",
+    "src/meshpipeline/engines/cfd_engineer.py": "626c238c8edee37bbe37e56fa23457ec72fe0c2f6a61b5ae6c63d4fd0e50a09e",
     "src/meshpipeline/engines/fea_ai.py": "8684e2abcef10b82b902004f29e682b4cbcf416d0020b1e12b7bc6761876c1e6",
     "src/meshpipeline/engines/fea_driver.py": "d74a40d1705e9f4d88fcfb7a4240881537ef643bb717a8343f0af68427caf356",
     "src/meshpipeline/engines/fea_engineer.py": "a580180535cd47a26315ed489e2ce83f8e30ffb31f6b98a32b77e7c995cb3d3f",
@@ -60,21 +60,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 17216,
-  "cases_hash": "6eab8af794b69049",
+  "cases": 17241,
+  "cases_hash": "ec443cd24c0880b7",
   "coverage": {
-    "lines": 162,
-    "reached": 162,
+    "lines": 119,
+    "reached": 119,
     "files": [
       {
         "file": "src/meshpipeline/application/engineer_owner.py",
-        "lines": 162,
-        "reached": 162,
+        "lines": 119,
+        "reached": 119,
         "missed": ""
       }
     ]
   },
-  "generated": 17216,
+  "generated": 17241,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -126,11 +126,11 @@
   "invocation": {
     "args": [
       "record",
-      "rust/engineer-owner-rs",
+      "engineer-owner-rs",
       "--messages",
       "--inputs",
-      "rust/engineer-owner-rs/inputs.jsonl"
+      "engineer-owner-rs/inputs.jsonl"
     ],
-    "cwd": "../.."
+    "cwd": ".."
   }
 }

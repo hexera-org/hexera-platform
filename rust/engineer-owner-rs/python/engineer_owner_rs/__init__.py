@@ -167,6 +167,5 @@ purpose_of_data = _native.purpose_of_data
 generic_upload = _native.generic_upload
 stage_says_solid = _native.stage_says_solid
 early_route_data = _native.early_route_data
-missing_of = _native.missing_of
 
-__all__ = ['route_read_fields', 'route_state_data', 'owns_data', 'unknown_owner_data', 'applies_data', 'handed_off_data', 'solid_path_data', 'cfd_path_data', 'flow_through_data', 'purpose_of_data', 'generic_upload', 'stage_says_solid', 'early_route_data', 'missing_of']
+__all__ = ['route_read_fields', 'route_state_data', 'owns_data', 'unknown_owner_data', 'applies_data', 'handed_off_data', 'solid_path_data', 'cfd_path_data', 'flow_through_data', 'purpose_of_data', 'generic_upload', 'stage_says_solid', 'early_route_data']

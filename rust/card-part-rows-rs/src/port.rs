@@ -170,7 +170,7 @@ pub fn part_rows(stage: Value, unit: String, editable: bool, axis: String) -> R<
     let short = open < 2;
     for o in &openings {
         let (role, set) = (at(o, "role")?, truthy(&at(o, "set")?));
-        if is(&role, CLOSED) && !set && !short {
+        if is(&role, CLOSED) && (truthy(&at(o, "moved")?) || !set && !short) {
             continue;
         }
         let id = py_str(&at(o, "id")?)?;

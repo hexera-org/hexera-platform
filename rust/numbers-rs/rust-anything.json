@@ -25,6 +25,37 @@
       "uses_instanceof": false
     },
     {
+      "name": "nearest",
+      "file": "src/meshpipeline/engineer/numbers.py",
+      "line": 138,
+      "params": [
+        {
+          "name": "number",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "record",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "most",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "2"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "derived",
       "file": "src/meshpipeline/engineer/numbers.py",
       "line": 148,
@@ -74,6 +105,18 @@
       "file": "src/meshpipeline/engineer/numbers.py",
       "line": 104,
       "reason": "generator: returns a lazy iterator"
+    },
+    {
+      "name": "named",
+      "file": "src/meshpipeline/engineer/numbers.py",
+      "line": 125,
+      "reason": "generator: returns a lazy iterator (nearest, which reads it, is ported)"
+    },
+    {
+      "name": "worked",
+      "file": "src/meshpipeline/engineer/numbers.py",
+      "line": 157,
+      "reason": "evaluates Opus's arithmetic with engineer/formula.evaluate (a numpy evaluator over Python's ast), which has no port yet"
     }
   ],
   "messages": true,

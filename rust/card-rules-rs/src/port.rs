@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 use card_form_edit_rs::port::or_dict;
+use controls_rs::port::{no_attr, pick};
 use display_names_rs::port::{lower, title_case};
 use ground_plane_rs::port::type_name;
 use serde_json::{Value, json};
@@ -36,7 +37,7 @@ pub const NONE: &str = "none";
 pub const LOCKED: &str = "locked";
 pub const OF_DELIVERED: &str = "of_delivered";
 /// `KIND_WORDS`: every card's title starts with its kind's words.
-const KIND_WORDS: [(&str, &str); 5] = [
+pub const KIND_WORDS: [(&str, &str); 5] = [
     ("plan", "Single mesh"),
     ("family", "Mesh family"),
     ("study", "Study"),
@@ -57,6 +58,8 @@ pub const REPAIR_LOCKED: [(&str, &str); 4] = [
     ),
 ];
 const NOT_TYPED: &str = "not typed by the user";
+/// What a card coming back for the next run leaves behind (again_step).
+const GONE: [&str; 4] = ["started", "approved_at", "pressed_at", "repair_next"];
 const NOBODY_TYPED: &str = "[Nobody typed this";
 
 /// `int(v.get("revision") or 1) + 1`, as the bindings carry an int.
@@ -152,7 +155,13 @@ fn same(row: &Value, kind: &Value, r#ref: &Value) -> R<bool> {
 }
 
 /// `shown(row, missing=, missing_row=, suggest=)`.
-pub fn shown_card(row: &Value, missing: &Value, missing_row: &Value, suggest: &Value) -> R<Value> {
+pub fn shown_card(
+    row: &Value,
+    missing: &Value,
+    missing_row: &Value,
+    said: (&Value, &Value),
+    suggest: &Value,
+) -> R<Value> {
     if row.is_null() || is(&get(row, "state")?, WITHDRAWN) {
         return Ok(Value::Null);
     }
@@ -165,11 +174,7 @@ pub fn shown_card(row: &Value, missing: &Value, missing_row: &Value, suggest: &V
         ("", _) => why,
         _ => locked.to_owned(),
     };
-    let choice = if locked.is_empty() {
-        choice
-    } else {
-        json!(DIRECT)
-    };
+    let choice = pick(locked.is_empty(), choice, json!(DIRECT));
     let repair = json!({"choice": choice, "suggested": suggested, "why": why, "locked": !locked.is_empty() || approved});
     let (id, revision) = (
         text(&get(row, "id")?)?,
@@ -192,8 +197,10 @@ pub fn shown_card(row: &Value, missing: &Value, missing_row: &Value, suggest: &V
     if truthy(missing_row) && !approved {
         p.push((json!("missing_row"), missing_row.clone()));
     }
+    let note = pick(approved || truthy(missing), json!(""), said.0.clone());
+    let can_change = pick(approved, said.1.clone(), json!(false));
     p.extend(spread(
-        &json!({"button": BUTTON, "started": started, "repair": repair}),
+        &json!({"button": BUTTON, "note": note, "can_change": can_change, "started": started, "repair": repair}),
     )?);
     if truthy(&get(row, "form")?) {
         let form = card_form_edit_rs::port::page(&subscript(row, &json!("form"))?)?;
@@ -207,7 +214,7 @@ pub fn shown_card(row: &Value, missing: &Value, missing_row: &Value, suggest: &V
 
 /// `as_front(session_id, got)`.
 fn front_of(session_id: &Value, got: &Value) -> R<Value> {
-    if !truthy(got) || !truthy(&get(got, "kind")?) {
+    if !truthy(got) || !get(got, "kind")?.is_string() {
         return Ok(Value::Null);
     }
     if truthy(&get(got, "id")?) {
@@ -274,7 +281,8 @@ fn same_as(prev: &Value, mark: &Value, repair: &Value) -> R<bool> {
     Ok(!prev.is_null()
         && is(&get(prev, "state")?, WAITING)
         && equal(&get(prev, "finger")?, mark)
-        && same_repair)
+        && same_repair
+        && !truthy(&get(prev, "unread")?))
 }
 
 /// `put_refresh(prev, turn, data)`.
@@ -441,16 +449,20 @@ fn back_again(row: &Value, why: &Value, job_id: &Value, now: Value) -> R<Value> 
 
 /// `hold_part_row(row, card_id, revision, part)`: the waiting card holding `part`, at its next revision when it held one.
 fn holding(row: &Value, card_id: &Value, revision: &Value, part: Value) -> R<Value> {
-    if row.is_null()
-        || !is(&get(row, "state")?, WAITING)
-        || !equal(&get(row, "id")?, card_id)
-        || int_or(&get(row, "revision")?, 0)? != py_int(revision)?
-    {
+    if !read_now(row, card_id, revision)? {
         return Ok(Value::Null);
     }
     let held = truthy(&get(&or_dict(Some(get(row, "part")?)), "analysis")?);
     let revision = turn_rs::port::int(&(py_int(revision)? + i32::from(held)));
     with(row, &[], vec![("part", part), ("revision", revision)])
+}
+
+/// The waiting card is the one read (its id, at this revision).
+fn read_now(row: &Value, card_id: &Value, revision: &Value) -> R<bool> {
+    Ok(!row.is_null()
+        && is(&get(row, "state")?, WAITING)
+        && equal(&get(row, "id")?, card_id)
+        && int_or(&get(row, "revision")?, 0)? == py_int(revision)?)
 }
 
 /// `over_row(row, why)`: the started card keeping the repair its run is to end with.
@@ -543,6 +555,13 @@ fn form_said(form: &Value) -> R<String> {
             val(&lim)?
         ));
     }
+    for d in each_or(&get(form, "details")?)? {
+        rows.push(format!(
+            "{}: {}",
+            text(&get(&d, "label")?)?,
+            text(&get(&d, "says")?)?
+        ));
+    }
     let mut files = Vec::new();
     for o in each_or(&get(form, "outputs")?)? {
         if truthy(&get(&o, "ticked")?) {
@@ -580,6 +599,17 @@ fn said_on(row: &Value) -> R<String> {
         .map(|(a, b)| Ok(format!("{}: {}", text(a)?, text(b)?)))
         .collect::<R<Vec<_>>>()?
         .join("; ");
+    let rows = if rows.is_empty() {
+        rows
+    } else {
+        format!(". {rows}")
+    };
+    if truthy(&get(row, "unread")?) {
+        let head = format!(
+            "THE CARD IN FRONT, not started: {name}{rows}. It is from an older version and can't "
+        );
+        return Ok(head + "start as it is: make the plan again, as the user asked for it.");
+    }
     let (choice, why, _) = repair_kept(row)?;
     let repair = if locked_kind(&get(row, "kind")?)? {
         String::new()
@@ -606,11 +636,6 @@ fn said_on(row: &Value) -> R<String> {
             form_said(&get(row, "form")?)?
         ),
         false => String::new(),
-    };
-    let rows = if rows.is_empty() {
-        rows
-    } else {
-        format!(". {rows}")
     };
     let head = format!(
         "THE CARD IN FRONT, not started: {name}{rows}.{repair}{form} It starts only when the user "
@@ -675,6 +700,8 @@ pub fn shown(
     row: Option<Value>,
     missing: Option<Value>,
     missing_row: Option<Value>,
+    note: Option<Value>,
+    changeable: Option<Value>,
     suggest: Option<Value>,
 ) -> Result<Value, String> {
     let no = json!({"$tuple": [false, ""]});
@@ -684,7 +711,14 @@ pub fn shown(
             arg_or(missing, json!(""))?,
             arg_or(missing_row, json!(""))?,
         );
-        shown_card(&row, &missing, &missing_row, &arg_or(suggest, no)?)
+        let said = (arg_or(note, json!(""))?, arg_or(changeable, json!(false))?);
+        shown_card(
+            &row,
+            &missing,
+            &missing_row,
+            (&said.0, &said.1),
+            &arg_or(suggest, no)?,
+        )
     })())
 }
 
@@ -862,6 +896,95 @@ pub fn hold_part_row(
             &unlone(revision)?,
             unlone(part)?,
         )
+    })())
+}
+
+/// Port of `hold_form_row` (`src/meshpipeline/application/card_rules.py:266`).
+pub fn hold_form_row(
+    row: Option<Value>,
+    card_id: Value,
+    revision: Value,
+    form: Value,
+) -> Result<Value, String> {
+    go((|| {
+        let (row, card_id, revision) = (arg(row)?, unlone(card_id)?, unlone(revision)?);
+        if !read_now(&row, &card_id, &revision)? {
+            return Ok(Value::Null);
+        }
+        let next = turn_rs::port::int(&(py_int(&revision)? + 1));
+        with(&row, &[], vec![("form", unlone(form)?), ("revision", next)])
+    })())
+}
+
+/// `can_change(row)`: a started plan with its form can come back for the next run.
+fn changes(row: &Value) -> R<bool> {
+    Ok(truthy(row)
+        && is(&get(row, "state")?, APPROVED)
+        && is(&get(row, "kind")?, "plan")
+        && truthy(&get(row, "form")?))
+}
+
+/// Port of `can_change` (`src/meshpipeline/application/card_rules.py:275`).
+pub fn can_change(row: Option<Value>) -> Result<Value, String> {
+    go(arg(row).and_then(|r| Ok(json!(changes(&r)?))))
+}
+
+/// Port of `again_step` (`src/meshpipeline/application/card_rules.py:281`).
+pub fn again_step(
+    row: Option<Value>,
+    card_id: Value,
+    revision: Value,
+    part: Value,
+    new_id: String,
+) -> Result<Value, String> {
+    go((|| {
+        let (row, card_id, revision, part) = (
+            arg(row)?,
+            unlone(card_id)?,
+            unlone(revision)?,
+            unlone(part)?,
+        );
+        if row.is_null() || is(&get(&row, "state")?, WITHDRAWN) {
+            return Ok(step(NONE, &Value::Null, false));
+        }
+        let back = text_or(&get(&row, "again_of")?)? == text(&card_id)?;
+        let other = is(&get(&row, "state")?, APPROVED) && other_card(&row, &card_id, &revision)?;
+        let found = match is(&get(&row, "state")?, APPROVED) {
+            false => pick(back, OK, OLD),
+            true if other => OLD,
+            true => pick(changes(&row)?, OK, LOCKED),
+        };
+        if !is(&get(&row, "state")?, APPROVED) || found != OK {
+            return Ok(step(found, &row, false));
+        }
+        if !truthy(&part) {
+            iterate(&part).ok_or_else(|| {
+                format!("TypeError: '{}' object is not iterable", type_name(&part))
+            })?;
+        }
+        let data = or_dict(Some(get(&row, "data")?));
+        let kept = turn_rs::port::dicts::items_of(&data).ok_or_else(|| no_attr(&data, "items"))?;
+        let data = dict_value(
+            kept.into_iter()
+                .filter(|(k, _)| !is(k, OF_DELIVERED))
+                .collect(),
+        );
+        let part = dict_value(py_dict(&Some(part))?);
+        let set = vec![
+            ("id", json!(new_id)),
+            ("revision", json!(1)),
+            ("state", json!(WAITING)),
+        ];
+        let set = [
+            set,
+            vec![
+                ("again_of", json!(text(&card_id)?)),
+                ("part", part),
+                ("data", data),
+            ],
+        ]
+        .concat();
+        Ok(step(OK, &with(&row, &GONE, set)?, true))
     })())
 }
 

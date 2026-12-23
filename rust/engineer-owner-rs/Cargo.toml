@@ -16,8 +16,6 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 purpose-map-rs = { path = "../purpose-map-rs", default-features = false }
 intake-formats-rs = { path = "../intake-formats-rs", default-features = false }
-card-view-rs = { path = "../card-view-rs", default-features = false }
-card-rules-rs = { path = "../card-rules-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }

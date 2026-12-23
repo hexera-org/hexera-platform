@@ -1,0 +1,135 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engineer/controls.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "controls-rs",
+  "exports": [
+    {
+      "name": "base_size",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 49,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "aimed",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "latest",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 76,
+      "params": [
+        {
+          "name": "controls",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "in_force",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 87,
+      "params": [
+        {
+          "name": "controls",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "one_size",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 109,
+      "params": [
+        {
+          "name": "controls",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Checker",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 205,
+      "reason": "class: public attribute `cards` set by `__init__`, public attribute `diag` set by `__init__`, public attribute `engines` set by `__init__`, public attribute `exists` set by `__init__`, public attribute `looks` set by `__init__`, public attribute `said` set by `__init__`"
+    },
+    {
+      "name": "cells_need_ok",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 124,
+      "reason": "reads settings/policy.CELL_BUILD_WITHOUT_ASKING (configuration, not a value)"
+    },
+    {
+      "name": "quote_found",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 131,
+      "reason": "kept with check_source until the engineer's Checker is ported"
+    },
+    {
+      "name": "check_source",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 142,
+      "reason": "the engineer's Checker reads it; kept with it"
+    },
+    {
+      "name": "spot_modules",
+      "file": "src/meshpipeline/engineer/controls.py",
+      "line": 166,
+      "reason": "returns Python modules"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

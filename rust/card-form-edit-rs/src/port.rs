@@ -8,15 +8,24 @@
 
 #![forbid(unsafe_code)]
 
+pub use card_form_base_rs::port::{
+    BASE, PLACED, SETTINGS, Table, WHOLE, among, choice_label, clean, mesher, num, place,
+    place_words, range_of, row_for, row_id, row_of, said_value, settable, setting_id,
+};
+use card_form_base_rs::port::{SHORT, meshers, table_rows as rows};
+pub use controls_rs::port::{R, strip, where_key};
+use controls_rs::port::{
+    is_dict, latest_of, marker_of, one_size_of, pick, py_order, repr, starred, text, text_or,
+    text_or_empty,
+};
 use display_names_rs::port::{known_case, lower, py_space};
 use ground_plane_rs::port::{digit, iterate, type_name};
-use measured_setup_rs::port::{float, float_caught};
+use measured_setup_rs::port::float;
 use num_bigint::BigInt;
-use num_traits::Signed;
 use num_traits::ToPrimitive;
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
-use turn_rs::port::carry::{answer, call, out_err, point, relone, unlone};
+use turn_rs::port::carry::{answer, call, out_err, relone, unlone};
 use turn_rs::port::dicts::py_dict;
 use turn_rs::port::dicts::{dict_value, hashable, items_of};
 use turn_rs::port::either;
@@ -26,38 +35,8 @@ use turn_rs::port::{
 use user_notes_rs::port::py::{get, is};
 use vocabulary_rs::port::truthy;
 
-pub type R<T> = Result<T, String>;
-
-/// `SETTINGS`: key|stage|label|the record's op|its field|unit|range (see [`range_of`]).
-pub const SETTINGS: &str = "part.unit|Part|Unit||||
-part.file|Part|File||||
-part.flow|Part|Flow||||
-part.reference|Part|Reference length|||mm|gt0
-part.opening|Openings|Opening||||
-mesher|Mesher|Mesher||||
-volume_mesher|Mesher|Volume mesher|volume_mesher|algorithm||
-elements.kind|Elements|Element type|elements|kind||
-elements.order|Elements|Order|elements|order||
-size.base|Sizes|Base size|size|size_mm|mm|gt0
-size.local|Sizes|Local size|size|size_mm|mm|gt0
-growth|Sizes|Growth|growth|rate||gt1
-refinement|Sizes|Automatic refinement|auto_refinement|on||
-refinement.points_per_circle|Sizes|Elements round a circle|auto_refinement|points_per_circle||min1
-refinement.through_thickness|Sizes|Elements through thin walls|auto_refinement|elements_through_thickness||min1
-layers.count|Layers|Layers|layers|count||min0
-layers.first|Layers|First layer|layers|first_mm|mm|gt0
-layers.growth|Layers|Layer growth|layers|growth||gt1
-layers.total|Layers|Total height|layers|total_mm|mm|gt0
-flow.direction|Flow|Direction|flow|direction||
-ground|Flow|On the ground|ground|on||
-domain.upstream|Far field|Ahead|domain|upstream|mm|gt0
-domain.downstream|Far field|Behind|domain|downstream|mm|gt0
-domain.sides|Far field|Sides|domain|sides|mm|gt0
-domain.top|Far field|Above and below|domain|top|mm|gt0";
 /// `_FLOWS`: the ways a flow can run.
 const FLOWS: [&str; 6] = ["+x", "-x", "+y", "-y", "+z", "-z"];
-pub const PLACED: &str = "part.opening size.local refinement refinement.points_per_circle \
-    refinement.through_thickness layers.count layers.first layers.growth layers.total";
 /// `LIMITS`: metric|label|operator|unit (the ranges are in [`own_range`]).
 pub const LIMITS: &str = "min_quality|Min element shape|>=|
 max_aspect_ratio|Max aspect ratio|<=|
@@ -66,10 +45,12 @@ max_skewness|Max skewness|<=|
 max_non_ortho|Max non-orthogonality|<=|°
 elements|Elements|~|";
 pub const COUNT: &str = "elements";
-pub const BASE: &str = "size.base";
-pub const WHOLE: &str = "Whole part";
-const KEPT: [&str; 3] = ["other", "places", "order"];
-const ABOVE: &str = "Above";
+const KEPT: [&str; 6] = ["other", "places", "order", "earlier", "commands", "about"];
+/// What a card from an older version said that nothing takes now (application/card_older).
+const NOT_USED_NOW: &str = "Not used any more: {what}.";
+/// application/card_older.ROWS_WERE: a row's key once, and the row that says it now.
+pub const ROWS_WERE: (&str, &str) = ("domain.bottom", "domain.top");
+pub const ABOVE: &str = "Above";
 const FILE_WORDS: &str =
     "inp|Abaqus / CalculiX .inp\nbdf|Nastran .bdf\ncdb|Ansys .cdb\nmsh|gmsh .msh
 unv|I-DEAS universal .unv\nk|LS-DYNA .k\nmed|MED\ncgns|CGNS";
@@ -127,37 +108,8 @@ pub const CFD_EXPORTS: &str =
     "export_openfoam_case|OpenFOAM case (.zip)\nexport_fluent|Ansys Fluent mesh (.msh)
 export_ensight|EnSight case (.case) - not yet tested in EnSight";
 
-/// A table's rows: one per line, fields split by `|`.
-pub fn rows<const N: usize>(table: &'static str) -> impl Iterator<Item = [&'static str; N]> {
-    table.lines().map(|l| {
-        let mut fields = l.split('|');
-        std::array::from_fn(|_| fields.next().unwrap_or_default())
-    })
-}
-
-/// The table's row for `key` (its first field).
-pub fn row_for<const N: usize>(table: &'static str, key: &str) -> Option<[&'static str; N]> {
-    rows(table).find(|r| r[0] == key)
-}
-
-/// `key in WORDS`, for a table of space-separated words.
-pub fn among(words: &str, key: &str) -> bool {
-    words.split(' ').any(|w| w == key)
-}
-
-/// A setting's range, as `SETTINGS` writes it.
-pub fn range_of(code: &str) -> Option<Value> {
-    match code {
-        "gt0" => Some(json!({"gt": 0})),
-        "gt1" => Some(json!({"gt": 1})),
-        "min0" => Some(json!({"min": 0, "whole": true})),
-        "min1" => Some(json!({"min": 1, "whole": true})),
-        _ => None,
-    }
-}
-
 /// A limit's own range (`LIMITS[metric][3]`).
-fn own_range(metric: &str) -> Value {
+pub fn own_range(metric: &str) -> Value {
     match metric {
         "min_quality" => json!({"gt": 0, "max": 1}),
         "max_aspect_ratio" => json!({"min": 1}),
@@ -171,86 +123,6 @@ fn own_range(metric: &str) -> Value {
 // ------------------------------------------------------------------------------------------------
 // what each mesher carries out (engineer/settable)
 
-/// engineer/settable's table: engine|flow (`i` internal, `e` external, `-` either)|its rows (`R`: the refinement pair,
-/// `L`: the four layer rows, `B`: the flow and the far field box)|where a size goes|the commands made on the whole wall|
-/// the limits it keeps (`H`: the hex core's; `<n`: kept at most n, engines/snappy/snappy_runner.MAX_INTERNAL_SKEWNESS)|
-/// of a first layer and a total height set together, the one built (blank: the first layer)
-const MESHERS: &str = "gmsh|-|volume_mesher elements.kind elements.order size.local growth R \
-refinement.through_thickness auto_refinement@faces|wall faces region||min_quality max_aspect_ratio max_growth|
-bodyfit|i|elements.kind size.local growth R L|wall faces region|auto_refinement|H|
-bodyfit|e|size.local growth R L layers@faces B ground|wall faces region|auto_refinement|H|
-snappy|i|size.local L|wall region||max_skewness<4|
-snappy|e|L B|wall|layers|max_skewness<4|
-cfmesh|i|size.local L|wall region||max_non_ortho|
-cfmesh|e|size.local L B|wall region|layers|max_non_ortho|
-netgen|-|L|wall|layers||
-vmtk|-|layers.count layers.first layers.total|wall|layers||layers.total";
-const SHORT: &str = "R|refinement refinement.points_per_circle
-L|layers.count layers.first layers.growth layers.total
-B|flow.direction domain.upstream domain.downstream domain.sides domain.top
-H|max_growth max_non_ortho max_skewness max_aspect_ratio";
-
-/// `settable.Settable`: one mesher's part of the card.
-pub struct Table {
-    rows: Vec<&'static str>,
-    sizes: &'static str,
-    whole: &'static str,
-    limits: Vec<(&'static str, Value)>,
-    count: bool,
-    pub stack: &'static str,
-}
-
-impl Table {
-    /// `takes_place`: whether a command of kind `op` on this kind of place is carried out.
-    pub fn takes_place(&self, op: &str, kind: &str) -> bool {
-        kind == "wall"
-            || among(self.whole, op)
-            || (op == "size" && among(self.sizes, kind))
-            || (kind == "faces" && self.rows.contains(&format!("{op}@faces").as_str()))
-    }
-
-    /// `key in table.rows` (a frozenset: the key must hash).
-    fn has(&self, key: &Value) -> R<bool> {
-        hashable(key)?;
-        Ok(key.as_str().is_some_and(|k| self.rows.contains(&k)))
-    }
-
-    fn limit(&self, metric: &str) -> Option<&Value> {
-        self.limits
-            .iter()
-            .find(|(m, _)| *m == metric)
-            .map(|(_, r)| r)
-    }
-}
-
-/// `settable.of(engine, flow)`: the mesher's row of the table; None for one the card sets nothing on.
-pub fn settable(engine: &str, flow: &str) -> Option<Table> {
-    let inside = pick(flow == "internal", "i", "e");
-    let [_, _, own, sizes, whole, limits, stack] =
-        rows::<7>(MESHERS).find(|r| r[0] == engine && (r[1] == "-" || r[1] == inside))?;
-    let long =
-        |w: &'static str| row_for::<2>(SHORT, w).map_or(vec![w], |r| r[1].split(' ').collect());
-    let mut limited = Vec::new();
-    for l in limits.split(' ').filter(|l| !l.is_empty()).flat_map(long) {
-        let (m, most) = l
-            .split_once('<')
-            .map_or((l, None), |(m, n)| (m, n.parse::<i64>().ok()));
-        limited.push((m, most.map_or_else(|| json!({}), |n| json!({"max": n}))));
-    }
-    Some(Table {
-        rows: [
-            vec!["mesher", BASE],
-            own.split(' ').flat_map(long).collect(),
-        ]
-        .concat(),
-        sizes,
-        whole,
-        limits: limited,
-        count: true,
-        stack: pick(stack.is_empty(), "layers.first", stack),
-    })
-}
-
 /// `contracts/mesh_machine.ceiling_cells()`: the most flow cells the largest machine carries - the larger of
 /// settings/policy.CELL_HARD_LIMIT (its default, 8,000,000) and USABLE_SHARE 0.9 of m1-ultramem-40's 961 GiB at
 /// FLOW_GIB_PER_MCELL 2.5.
@@ -261,91 +133,6 @@ pub fn ceiling_cells() -> f64 {
 
 // ------------------------------------------------------------------------------------------------
 // Python's values
-
-/// Two strs in Python's order (by code point).
-pub fn py_order(a: &str, b: &str) -> Ordering {
-    a.chars().map(point).cmp(b.chars().map(point))
-}
-
-pub fn marker_of(v: &Value) -> Option<(&str, &Value)> {
-    v.as_object().and_then(vocabulary_rs::port::marker)
-}
-
-/// `isinstance(v, dict)`.
-pub fn is_dict(v: &Value) -> bool {
-    items_of(v).is_some()
-}
-
-/// `repr(v)`.
-pub fn repr(v: &Value) -> R<String> {
-    let list = py_str(&json!([v]))?;
-    Ok(list[1..list.len() - 1].to_owned())
-}
-
-/// `repr(b)` of bytes.
-fn bytes_repr(b: &[u8]) -> String {
-    let quote = pick(b.contains(&b'\'') && !b.contains(&b'"'), '"', '\'');
-    let mut out = format!("b{quote}");
-    for &c in b {
-        match c {
-            b'\\' => out.push_str("\\\\"),
-            b'\t' => out.push_str("\\t"),
-            b'\n' => out.push_str("\\n"),
-            b'\r' => out.push_str("\\r"),
-            c if char::from(c) == quote => out.extend(['\\', quote]),
-            0x20..=0x7e => out.push(char::from(c)),
-            c => out.push_str(&format!("\\x{c:02x}")),
-        }
-    }
-    out.push(quote);
-    out
-}
-
-fn bytes_of(v: &Value) -> Option<Vec<u8>> {
-    match marker_of(v)? {
-        ("$bytes", Value::Array(a)) => a.iter().map(|b| u8::try_from(b.as_u64()?).ok()).collect(),
-        _ => None,
-    }
-}
-
-/// `str(v)`.
-pub fn text(v: &Value) -> R<String> {
-    if let Some(b) = bytes_of(v) {
-        return Ok(bytes_repr(&b));
-    }
-    match marker_of(v) {
-        Some(("$set", Value::Array(a))) if a.is_empty() => Ok("set()".into()),
-        Some(("$set", Value::Array(a))) => {
-            let all: R<Vec<String>> = a.iter().map(repr).collect();
-            Ok(format!("{{{}}}", all?.join(", ")))
-        }
-        _ => py_str(v),
-    }
-}
-
-/// `a if yes else b`, for two values already at hand.
-pub fn pick<T>(yes: bool, a: T, b: T) -> T {
-    if yes { a } else { b }
-}
-
-/// `str(v or "")`.
-pub fn text_or_empty(v: &Value) -> R<String> {
-    text_or(v, "")
-}
-
-/// `str(v or default)`.
-pub fn text_or(v: &Value, default: &str) -> R<String> {
-    if truthy(v) {
-        text(v)
-    } else {
-        Ok(default.into())
-    }
-}
-
-/// `str.strip()`.
-pub fn strip(s: &str) -> String {
-    s.trim_matches(py_space).to_owned()
-}
 
 /// A float as the bindings carry it.
 pub fn fv(x: f64) -> Value {
@@ -468,16 +255,6 @@ pub fn list_of(v: &Value) -> R<Value> {
     Ok(Value::Array(iterate(v)?))
 }
 
-/// `[*v]`: Python's own words for what is no iterable.
-pub fn starred(v: &Value) -> R<Vec<Value>> {
-    iterate(v).map_err(|_| {
-        format!(
-            "TypeError: Value after * must be an iterable, not {}",
-            type_name(v)
-        )
-    })
-}
-
 /// `[*(v or [])]`.
 pub fn starred_or(v: &Value) -> R<Vec<Value>> {
     if truthy(v) {
@@ -490,56 +267,6 @@ pub fn starred_or(v: &Value) -> R<Vec<Value>> {
 /// `v or {}`.
 pub fn or_dict(v: Option<Value>) -> Value {
     v.filter(truthy).unwrap_or_else(|| json!({}))
-}
-
-/// `_num`: a finite float of `v`, None for a bool or what `float()` refuses.
-pub fn num(v: &Value) -> R<Option<f64>> {
-    if type_name(v) == "bool" {
-        return Ok(None);
-    }
-    let got = match bytes_of(v) {
-        Some(b) => String::from_utf8(b)
-            .ok()
-            .filter(|t| t.is_ascii())
-            .and_then(|t| float(&json!(t))),
-        None => float_caught(v)?,
-    };
-    Ok(got.filter(|x| x.is_finite()))
-}
-
-/// `_clean`: a whole float as an int.
-pub fn clean(x: &Value) -> Value {
-    if type_name(x) == "float"
-        && let Some(f) = float(x).filter(|f| f.fract() == 0.0 && f.abs() < 1e15)
-    {
-        return json!(f as i64);
-    }
-    x.clone()
-}
-
-/// `_where_key`: `json.dumps(where, sort_keys=True, default=str)`.
-pub fn where_key(wh: &Value) -> R<String> {
-    dumps_sorted(&set_words(wh)?, true)
-}
-
-/// The value with each set as `default=str` writes it (`str(v)`), for `json.dumps`.
-fn set_words(v: &Value) -> R<Value> {
-    Ok(match (marker_of(v), v) {
-        (Some(("$set", _)), _) => json!(text(v)?),
-        (None, Value::Array(a)) => Value::Array(a.iter().map(set_words).collect::<R<_>>()?),
-        (Some(("$tuple", Value::Array(a))), _) => {
-            json!({"$tuple": a.iter().map(set_words).collect::<R<Vec<_>>>()?})
-        }
-        (None | Some(("$dict" | "$object", _)), Value::Object(_)) => {
-            let pairs = items_of(v).unwrap_or_default().into_iter();
-            dict_value(
-                pairs
-                    .map(|(k, x)| Ok((k, set_words(&x)?)))
-                    .collect::<R<_>>()?,
-            )
-        }
-        _ => v.clone(),
-    })
 }
 
 /// `str.upper()` of a first letter.
@@ -590,7 +317,7 @@ pub fn set_number(d: &mut Numbers, key: Value, x: f64) -> R<()> {
 /// `_set_numbers`: every number the commands set that has a row or a limit on the card.
 fn set_numbers(controls: &Value) -> R<Numbers> {
     let mut out = Vec::new();
-    for c in commands(controls)? {
+    for c in latest_of(controls)? {
         for [op, fields] in rows::<2>(SET_FIELDS) {
             for field in fields.split(' ') {
                 if is(&get(&c, "op")?, op)
@@ -622,15 +349,18 @@ pub fn gone(text: &str, was: &Numbers, now: &Numbers) -> R<Vec<f64>> {
 }
 
 /// `plan_line_off`: what the plan's line says that the commands do not, in words.
-fn line_off(line: &Value, controls: &Value, was: &Value) -> R<String> {
-    if strip(&text_or_empty(line)?).is_empty() || was.is_null() {
+fn line_off(line: &Value, controls: &Value, was: &Value, since: &Value) -> R<String> {
+    if strip(&text_or_empty(line)?).is_empty() {
         return Ok(String::new());
     }
-    let words = text(line)?;
-    let (then, now) = (set_numbers(was)?, set_numbers(controls)?);
     let mut said = Vec::new();
-    for v in gone(&words, &then, &now)? {
-        said.push(format!("{} is not set any more", text(&clean(&fv(v)))?));
+    if !was.is_null() {
+        for v in gone(&text(line)?, &set_numbers(was)?, &set_numbers(controls)?)? {
+            said.push(format!("{} is not set any more", text(&clean(&fv(v)))?));
+        }
+    }
+    for w in items(since)? {
+        said.push(format!("changed on the card: {}", text(&w)?));
     }
     Ok(said.join("; "))
 }
@@ -642,70 +372,13 @@ fn line_of(s: &Value) -> R<String> {
         &json!(words),
         &get(s, "controls")?,
         &get(s, "card_plan_controls")?,
+        &get(s, "card_plan_since")?,
     )?;
     Ok(pick(off.is_empty(), words, String::new()))
 }
 
 // ------------------------------------------------------------------------------------------------
 // the rows
-
-/// Port of `effective`: the commands that build, each kind on the same places only once, in the order last set.
-pub fn commands(controls: &Value) -> R<Vec<Value>> {
-    let mut seen: Vec<(String, Value)> = Vec::new();
-    for c in items(controls)? {
-        if !is_dict(&c) || !truthy(&get(&c, "op")?) {
-            continue;
-        }
-        let key = where_key(&json!([get(&c, "op")?, get(&c, "where")?]))?;
-        seen.retain(|(k, _)| *k != key);
-        seen.push((key, c));
-    }
-    Ok(seen.into_iter().map(|(_, c)| c).collect())
-}
-
-/// `engineer/controls.one_size`'s commands kept: of a base size and a count, only the one in force.
-fn one_size(controls: &[Value]) -> R<Vec<Value>> {
-    let base_size = |c: &Value| -> R<bool> {
-        Ok(is(&get(c, "op")?, "size") && equal(&get(c, "where")?, &json!(["all"])))
-    };
-    let counts = |c: &Value| -> R<bool> { Ok(is(&get(c, "op")?, "count_target")) };
-    let users = |c: &Value| -> R<bool> {
-        let sources = or_dict(Some(get(c, "sources")?));
-        let kind = type_name(&sources);
-        let all = items_of(&sources)
-            .ok_or_else(|| format!("AttributeError: '{kind}' object has no attribute 'values'"))?;
-        let by = |s: &Value| {
-            is_dict(s)
-                && ["user", FROM_CARD]
-                    .iter()
-                    .any(|w| is(&get(s, "from").unwrap_or_default(), w))
-        };
-        Ok(all.iter().any(|(_, s)| by(s)))
-    };
-    let last_of = |test: &dyn Fn(&Value) -> R<bool>| -> R<Option<usize>> {
-        for i in (0..controls.len()).rev() {
-            if test(&controls[i])? {
-                return Ok(Some(i));
-            }
-        }
-        Ok(None)
-    };
-    let (Some(size), Some(count)) = (last_of(&base_size)?, last_of(&counts)?) else {
-        return Ok(controls.to_vec());
-    };
-    let count_wins = users(&controls[count])? && (!users(&controls[size])? || count > size);
-    let mut kept = Vec::new();
-    for c in controls {
-        if !(if count_wins {
-            base_size(c)?
-        } else {
-            counts(c)?
-        }) {
-            kept.push(c.clone());
-        }
-    }
-    Ok(kept)
-}
 
 /// `_last`.
 pub fn last(controls: &[Value], op: &str, wh: &Value, any_where: bool) -> R<Option<Value>> {
@@ -739,32 +412,6 @@ fn group_names(controls: &Value) -> R<Value> {
         names.insert(where_key(&json!(places))?, json!(text(&item(&c, "name")?)?));
     }
     Ok(Value::Object(names))
-}
-
-/// Port of `place_words`.
-pub fn place(wh: &Value, names: &Value) -> R<Value> {
-    let all: Vec<Value> = match wh {
-        Value::Array(a) => a.clone(),
-        _ if truthy(wh) => vec![wh.clone()],
-        _ => Vec::new(),
-    };
-    if all.len() == 1 && is(&all[0], "all") {
-        return Ok(json!(WHOLE));
-    }
-    if let Some(strs) = all.iter().map(Value::as_str).collect::<Option<Vec<&str>>>() {
-        let mut sorted = strs.clone();
-        sorted.sort_by(|a, b| py_order(a, b));
-        let named = at_or(names, &where_key(&json!(sorted))?)?;
-        if truthy(&named) {
-            return Ok(named);
-        }
-        return Ok(json!(strs.join(", ")));
-    }
-    Ok(json!(pick(
-        all.len() == 1,
-        "A region".to_owned(),
-        format!("{} regions", all.len())
-    )))
 }
 
 fn choice(value: Value, label: &str) -> Value {
@@ -833,7 +480,7 @@ fn limit_choice(metric: &str) -> Value {
 }
 
 /// `_outputs`: the files the build writes.
-fn outputs(engine: &str, controls: &[Value]) -> R<Vec<Value>> {
+pub fn outputs(engine: &str, controls: &[Value]) -> R<Vec<Value>> {
     let words =
         |f: &str| row_for::<2>(FILE_WORDS, f).map_or_else(|| format!(".{f}"), |w| w[1].to_owned());
     let file = |f: &str, ticked: bool, editable: bool| json!({"format": f, "label": words(f), "ticked": ticked, "editable": editable});
@@ -929,6 +576,32 @@ fn hxt_keeps_quality(cls: &str) -> bool {
     !mine.is_empty() && mine.iter().all(|(_, d, h)| keeps(d, h))
 }
 
+/// `options`: what a setting with a choice may be ([] for one that takes a number).
+pub fn options_of(key: &str, purpose: &str, flow: &str) -> Vec<Value> {
+    let shown = |k: &str| pick(k == "hxt", "HXT".into(), capitalize(k));
+    let words = |all: &str, say: &dyn Fn(&str) -> String| {
+        all.split(' ').map(|k| choice(json!(k), &say(k))).collect()
+    };
+    match key {
+        "mesher" => rows::<3>(ENGINES)
+            .filter(|[n, _, p]| {
+                *p == purpose
+                    && (purpose != "cfd" || flow.is_empty() || meshers().any(|m| m == (*n, flow)))
+            })
+            .map(|[n, shown, _]| choice(json!(n), if shown.is_empty() { n } else { shown }))
+            .collect(),
+        "volume_mesher" => words(VOLUME_MESHERS, &shown),
+        "elements.kind" => words(ELEMENT_KINDS, &|k| capitalize(&k.replace('_', " "))),
+        "elements.order" => vec![choice(json!(1), "Linear"), choice(json!(2), "Quadratic")],
+        "refinement" => vec![choice(json!(true), "On"), choice(json!(false), "Off")],
+        "flow.direction" => FLOWS
+            .map(|w| choice(json!(w), &w.replace('-', "\u{2212}")))
+            .into(),
+        "ground" => vec![choice(json!(true), "Yes"), choice(json!(false), "No")],
+        _ => Vec::new(),
+    }
+}
+
 /// `_gmsh_rows`: the FEA solid route's volume mesher, element type and order, as set or the route's own answers.
 fn gmsh_rows(ctl: &[Value], facts: &Value) -> R<Vec<Value>> {
     let vm = or_dict(last(ctl, "volume_mesher", &Value::Null, true)?);
@@ -939,25 +612,19 @@ fn gmsh_rows(ctl: &[Value], facts: &Value) -> R<Vec<Value>> {
     } else {
         default_mesher(facts).into()
     });
-    let shown = |k: &str| pick(k == "hxt", "HXT".into(), capitalize(k));
-    let meshers = VOLUME_MESHERS
-        .split(' ')
-        .map(|k| choice(json!(k), &shown(k)))
-        .collect();
     let first = ELEMENT_KINDS.split(' ').next().unwrap_or_default();
     let kind = json!(text_or(&get(&el, "kind")?, first)?);
-    let kinds = ELEMENT_KINDS
-        .split(' ')
-        .map(|k| choice(json!(k), &capitalize(&k.replace('_', " "))));
     let order = match num(&get(&el, "order")?)? {
         Some(n) if n != 0.0 => int_of(n)?,
         _ => json!(DEFAULT_ORDER),
     };
-    let orders = vec![choice(json!(1), "Linear"), choice(json!(2), "Quadratic")];
+    let row = |key: &str, v: &Value| -> R<Value> {
+        Ok(chosen(setting(key, v, true)?, options_of(key, "fea", "")))
+    };
     Ok(vec![
-        chosen(setting("volume_mesher", &algorithm, true)?, meshers),
-        chosen(setting("elements.kind", &kind, true)?, kinds.collect()),
-        chosen(setting("elements.order", &order, true)?, orders),
+        row("volume_mesher", &algorithm)?,
+        row("elements.kind", &kind)?,
+        row("elements.order", &order)?,
     ])
 }
 
@@ -967,7 +634,7 @@ fn plan(s: &Value, purpose: &str, facts: &Value, flow: &str) -> R<Value> {
     let engine = text_or_empty(&get(s, "engine")?)?;
     let raw = get(s, "controls")?;
     let all = items(&raw)?;
-    let ctl = commands(&Value::Array(one_size(&all)?))?;
+    let ctl = latest_of(&one_size_of(&Value::Array(all))?.0)?;
     let names = group_names(&raw)?;
     let given = if is_dict(facts) {
         get(facts, "parts")?
@@ -992,12 +659,9 @@ fn plan(s: &Value, purpose: &str, facts: &Value, flow: &str) -> R<Value> {
             place(wh, &names)
         }
     };
-    let engines = rows::<3>(ENGINES).filter(|e| e[2] == purpose);
-    let engines =
-        engines.map(|[n, shown, _]| choice(json!(n), if shown.is_empty() { n } else { shown }));
     let mut settings = vec![chosen(
         setting("mesher", &json!(engine), true)?,
-        engines.collect(),
+        options_of("mesher", purpose, flow),
     )];
     let mut goal = json!({"analysis": purpose, "text": line_of(s)?});
     if purpose == "cfd" && !flow.is_empty() {
@@ -1011,6 +675,22 @@ fn plan(s: &Value, purpose: &str, facts: &Value, flow: &str) -> R<Value> {
     } else if truthy(&get(&el, "kind")?) {
         let kind = json!(text(&item(&el, "kind")?)?);
         settings.push(setting("elements.kind", &kind, false)?);
+    }
+    if purpose != "fea" {
+        // (set all the same: named as not used, `_fit`. Flow cells are linear)
+        let vm = or_dict(last(&ctl, "volume_mesher", &Value::Null, true)?);
+        let order = match num(&get(&el, "order")?)? {
+            Some(n) if n != 0.0 => int_of(n)?,
+            _ => json!(1),
+        };
+        for (key, v) in [
+            ("volume_mesher", get(&vm, "algorithm")?),
+            ("elements.order", order),
+        ] {
+            if truthy(&v) && !equal(&v, &json!(1)) {
+                settings.push(chosen(setting(key, &v, true)?, options_of(key, "fea", "")));
+            }
+        }
     }
     for c in &ctl {
         let (op, wh) = (get(c, "op")?, get(c, "where")?);
@@ -1035,8 +715,10 @@ fn plan(s: &Value, purpose: &str, facts: &Value, flow: &str) -> R<Value> {
         } else if is(&op, "auto_refinement") && type_name(&get(c, "on")?) == "bool" {
             let w = pick(truthy(&wh), wh.clone(), json!(["all"]));
             let at = place_of(&w)?;
-            let on_off = vec![choice(json!(true), "On"), choice(json!(false), "Off")];
-            let on = chosen(setting("refinement", &item(c, "on")?, true)?, on_off);
+            let on = chosen(
+                setting("refinement", &item(c, "on")?, true)?,
+                options_of("refinement", purpose, ""),
+            );
             settings.push(placed(on, &w, &at, false)?);
             for (key, field) in [
                 ("refinement.points_per_circle", "points_per_circle"),
@@ -1059,15 +741,14 @@ fn plan(s: &Value, purpose: &str, facts: &Value, flow: &str) -> R<Value> {
         } else if is(&op, "flow")
             && let Some(d) = get(c, "direction")?.as_str().filter(|d| FLOWS.contains(d))
         {
-            let ways = FLOWS.map(|w| choice(json!(w), &w.replace('-', "\u{2212}")));
-            settings.push(chosen(
-                setting("flow.direction", &json!(d), true)?,
-                ways.into(),
-            ));
+            let ways = options_of("flow.direction", purpose, "");
+            settings.push(chosen(setting("flow.direction", &json!(d), true)?, ways));
         } else if is(&op, "ground") && truthy(&get(c, "up")?) {
             let on = found(c, "on")?.is_none_or(|v| truthy(&v));
-            let yes_no = vec![choice(json!(true), "Yes"), choice(json!(false), "No")];
-            settings.push(chosen(setting("ground", &json!(on), true)?, yes_no));
+            settings.push(chosen(
+                setting("ground", &json!(on), true)?,
+                options_of("ground", purpose, ""),
+            ));
         } else if is(&op, "domain") {
             // (every box here reaches the same distance above and below, `top` before `bottom`: one row)
             let top = get(c, "top")?;
@@ -1112,8 +793,75 @@ fn plan(s: &Value, purpose: &str, facts: &Value, flow: &str) -> R<Value> {
     form["settings"] = Value::Array(settings);
     form["limits"] = Value::Array(limits);
     form["places"] = dict_value(places);
+    with_commands_of(&form, s, facts)
+}
+
+/// `with_commands`: the form with everything else the plan's record holds (application/card_details).
+fn with_commands_of(form: &Value, s: &Value, facts: &Value) -> R<Value> {
+    let ctl = latest_of(&get(s, "controls")?)?;
+    user_notes_rs::port::py::spread(form)?;
+    let mut shown = Vec::new();
+    for c in ctl {
+        if card_details_rs::port::is_shown(&c)? {
+            shown.push(c);
+        }
+    }
+    let about = card_details_rs::port::about_of(facts, &group_names(&get(s, "controls")?)?)?;
+    let mut form = merged(form, &json!({"commands": shown, "about": about}))?;
     fit(&mut form)?;
     Ok(form)
+}
+
+/// What `with_commands` leaves of the caller's own form: `{**form}` shares its rows, limits, files and variables, so
+/// the ones the form kept come back with their ids (and a row with its place and label) as the result has them.
+fn shared(was: &mut Value, new: &Value) {
+    let bare = |v: &Value, drop: &[&str]| {
+        let mut v = v.clone();
+        if let Value::Object(m) = &mut v {
+            m.retain(|k, _| !drop.contains(&k.as_str()));
+        }
+        v
+    };
+    for list in ["settings", "limits"] {
+        let drop: &[&str] = pick(list == "settings", &["id", "place", "label"], &["id"]);
+        let all = new[list].as_array().cloned().unwrap_or_default();
+        let mut used = vec![false; all.len()];
+        let mut own = was
+            .get_mut(list)
+            .and_then(Value::as_array_mut)
+            .map(std::mem::take)
+            .unwrap_or_default();
+        let other = was
+            .get_mut("other")
+            .and_then(|o| o.get_mut(list))
+            .and_then(Value::as_array_mut);
+        for r in own
+            .iter_mut()
+            .chain(other.into_iter().flatten())
+            .filter(|r| r.is_object())
+        {
+            if let Some(i) =
+                (0..all.len()).find(|&i| !used[i] && bare(&all[i], drop) == bare(r, drop))
+            {
+                used[i] = true;
+                *r = all[i].clone();
+            }
+        }
+        if let Some(slot) = was.get_mut(list).filter(|v| v.is_array()) {
+            *slot = Value::Array(own);
+        }
+    }
+    for list in ["outputs", "variables"] {
+        let fresh = new[list]
+            .as_array()
+            .is_some_and(|n| n.len() == was[list].as_array().map_or(0, Vec::len));
+        if truthy(&was[list])
+            && fresh
+            && let Some(slot) = was.get_mut(list)
+        {
+            *slot = new[list].clone();
+        }
+    }
 }
 
 /// `d[key] = x` in a dict held as its items.
@@ -1128,16 +876,6 @@ pub fn set_pair(d: &mut Vec<(Value, Value)>, key: &Value, x: Value) -> R<()> {
 
 // ------------------------------------------------------------------------------------------------
 // the form fitted to the mesher
-
-/// `_mesher`: (the mesher set, its name as the user reads it, what it carries out).
-pub fn mesher(form: &Value) -> R<(String, String, Option<Table>)> {
-    let row = or_dict(row_of(form, "mesher", &Value::Null)?.map(|(_, r)| r));
-    let engine = text_or_empty(&get(&row, "value")?)?;
-    let name = choice_label(&row, &json!(engine))?;
-    let flow = text_or_empty(&get(&or_dict(Some(get(form, "goal")?)), "flow")?)?;
-    let table = settable(&engine, &flow);
-    Ok((engine, name, table))
-}
 
 /// `_kind_of`: the kind of place a row is set on.
 fn kind_of(row: &Value, places: &Value) -> R<&'static str> {
@@ -1225,7 +963,10 @@ pub fn fit(form: &mut Value) -> R<()> {
     let mut limits = starred(&item(form, "limits")?)?;
     let other = get(&held, "limits")?;
     limits.extend(starred_or(&other)?);
-    if engine == "gmsh" && !any_key(&rows, "volume_mesher")? {
+    let gmsh = table
+        .as_ref()
+        .is_some_and(|t| t.rows.contains(&"volume_mesher"));
+    if gmsh && !any_key(&rows, "volume_mesher")? {
         rows.extend(gmsh_rows(&[], &Value::Null)?);
     }
     // (the order the commands were set in, kept beside the rows)
@@ -1249,7 +990,7 @@ pub fn fit(form: &mut Value) -> R<()> {
             starts(&key, &["layers."])?,
             json!("layers.count"),
             key.clone(),
-        ))?;
+        ));
         let id = row_id(&key, &get(&r, "where")?)?;
         ranked.push((
             (
@@ -1323,20 +1064,37 @@ pub fn fit(form: &mut Value) -> R<()> {
     }
     put(form, "settings", Value::Array([mine_rows, kept].concat()))?;
     put(form, "limits", Value::Array(taken))?;
-    let left = left_out(&name, table.as_ref(), &out, &dropped, &places)?;
     put(form, "other", json!({"settings": out, "limits": dropped}))?;
-    put(form, "left_out", json!(left))?;
+    let commands = items(&get(form, "commands")?)?;
+    let about = get(form, "about")?;
+    let (details, unused) = card_details_rs::port::lines_in(&commands, &about, table.as_ref())?;
+    put(form, "details", Value::Array(details))?;
+    let mut said = vec![left_out(
+        &name,
+        table.as_ref(),
+        &out,
+        &dropped,
+        &places,
+        &unused,
+    )?];
+    if truthy(&get(form, "earlier")?) {
+        let earlier = controls_rs::port::join(", ", &iterate(&item(form, "earlier")?)?)?;
+        said.push(NOT_USED_NOW.replace("{what}", &earlier));
+    }
+    let said: Vec<String> = said.into_iter().filter(|x| !x.is_empty()).collect();
+    put(form, "left_out", json!(said.join(" ")))?;
     let faces = table
         .as_ref()
         .is_some_and(|t| t.rows.contains(&"size.local") && among(t.sizes, "faces"));
     put(form, "add_local_size", json!(faces))?;
     let offered = choices(form, table.as_ref())?;
     put(form, "limit_choices", Value::Array(offered))?;
-    if table.is_none() {
-        put(form, "outputs", json!([]))?;
-    } else if !truthy(&item(form, "outputs")?) || (engine != "gmsh" && !among(CFD_ENGINES, &engine))
-    {
-        put(form, "outputs", Value::Array(outputs(&engine, &[])?))?;
+    let offered = match table {
+        Some(_) => outputs(&engine, &[])?,
+        None => Vec::new(),
+    };
+    if !truthy(&item(form, "outputs")?) || offered.is_empty() {
+        put(form, "outputs", Value::Array(offered))?;
     }
     finish_in(form)
 }
@@ -1358,10 +1116,11 @@ fn left_out(
     rows: &[Value],
     limits: &[Value],
     places: &Value,
+    unused: &[String],
 ) -> R<String> {
     let name = upper_first(name);
     if table.is_none() {
-        let any = !rows.is_empty() || !limits.is_empty();
+        let any = !rows.is_empty() || !limits.is_empty() || !unused.is_empty();
         return Ok(pick(
             any,
             format!("{name} takes your words from the chat, not settings."),
@@ -1386,6 +1145,7 @@ fn left_out(
         );
         said.push(concat(&item(r, "label")?, &on)?);
     }
+    said.extend(unused.iter().cloned());
     for lim in limits {
         let label = text(&item(lim, "label")?)?;
         said.push(format!(
@@ -1451,17 +1211,12 @@ fn merged(r: &Value, more: &Value) -> R<Value> {
     Ok(dict_value(all))
 }
 
-/// The key's place in SETTINGS (`order.index(key)`).
-fn rank(key: &Value) -> R<usize> {
+/// `_nth`: where a row stands on the card, in SETTINGS' order; one it does not have last.
+fn rank(key: &Value) -> usize {
     let at = key
         .as_str()
         .and_then(|k| rows::<7>(SETTINGS).position(|r| r[0] == k));
-    at.ok_or_else(|| {
-        format!(
-            "ValueError: {} is not in list",
-            repr(key).unwrap_or_default()
-        )
-    })
+    at.unwrap_or_else(|| rows::<7>(SETTINGS).count())
 }
 
 /// `with_live`: the form with the rows read as the card is drawn.
@@ -1508,7 +1263,7 @@ pub fn live(form: &Value, rows: &Value) -> R<Value> {
     }
     let mut ranked = Vec::new();
     for r in last {
-        ranked.push((rank(&item(&r, "key")?)?, r));
+        ranked.push((rank(&item(&r, "key")?), r));
     }
     ranked.sort_by_key(|(k, _)| *k);
     settings.extend(ranked.into_iter().map(|(_, r)| r));
@@ -1547,28 +1302,6 @@ pub fn without_live(form: &Value, rows: &Value) -> R<Value> {
     Ok(new)
 }
 
-/// A settings row's id (`setting_id`): the key itself when it is not a placed one or names no places.
-pub fn row_id(key: &Value, wh: &Value) -> R<Value> {
-    let Some(k) = key.as_str().filter(|k| among(PLACED, k)) else {
-        return Ok(key.clone());
-    };
-    if wh.is_null() {
-        return Ok(key.clone());
-    }
-    let all = match wh {
-        Value::Array(a) => a.clone(),
-        _ => vec![wh.clone()],
-    };
-    let mut parts = Vec::new();
-    for w in &all {
-        parts.push(match w.as_str() {
-            Some(s) => s.to_owned(),
-            None => dumps_sorted(w, false)?,
-        });
-    }
-    Ok(json!(format!("{k}@{}", parts.join(","))))
-}
-
 /// Port of `finish`: every row's id and the saved values, in place.
 pub fn finish_in(form: &mut Value) -> R<()> {
     let mut saved: Vec<(Value, Value)> = Vec::new();
@@ -1576,6 +1309,14 @@ pub fn finish_in(form: &mut Value) -> R<()> {
         let id = row_id(&item(r, "key")?, &get(r, "where")?)?;
         put(row_mut(form, "settings", i)?, "id", id.clone())?;
         set_pair(&mut saved, &id, get(r, "value")?)?;
+    }
+    for d in items(&get(form, "details")?)? {
+        for i in iterate(&item(&d, "items")?)? {
+            set_pair(&mut saved, &item(&i, "id")?, json!(true))?;
+        }
+    }
+    for r in card_details_rs::port::rows_in(form)? {
+        set_pair(&mut saved, &item(&r, "id")?, get(&r, "value")?)?;
     }
     let tagged: [(&str, &str, &str); 3] = [
         ("limits", "limit:", "metric"),
@@ -1597,74 +1338,24 @@ pub fn finish_in(form: &mut Value) -> R<()> {
     put(form, "saved", dict_value(saved))
 }
 
-/// `_said_value`.
-pub fn said_value(v: &Value, unit: &str) -> R<String> {
-    let txt = match type_name(v) {
-        "bool" => return Ok((if truthy(v) { "on" } else { "off" }).into()),
-        "int" => {
-            let n = py_int(v)?;
-            if n.abs() >= BigInt::from(10000) {
-                commas(&n)
-            } else {
-                general(v)?
-            }
-        }
-        "float" => general(v)?,
-        _ => text(v)?,
-    };
-    Ok(strip(&format!("{txt} {unit}")))
-}
-
-/// `_choice_label`.
-pub fn choice_label(row: &Value, v: &Value) -> R<String> {
-    for c in items(&get(row, "allowed")?)? {
-        let cv = get(&c, "value")?;
-        if equal(&cv, v) && type_name(&get(&c, "value")?) == type_name(v) {
-            return text(&get(&c, "label")?);
-        }
-    }
-    said_value(v, &text_or_empty(&get(row, "unit")?)?)
-}
-
-/// `_row_of`: the settings row's place in the list.
-pub fn row_of(form: &Value, key: &str, wh: &Value) -> R<Option<(usize, Value)>> {
-    for (i, r) in items(&get(form, "settings")?)?.into_iter().enumerate() {
-        if is(&get(&r, "key")?, key)
-            && (!among(PLACED, key) || where_key(&get(&r, "where")?)? == where_key(wh)?)
-        {
-            return Ok(Some((i, r)));
-        }
-    }
-    Ok(None)
-}
-
 // ------------------------------------------------------------------------------------------------
 // the exports
 
-/// Port of `effective` (`src/meshpipeline/application/card_form_edit.py:119`).
-pub fn effective(controls: Value) -> Result<Vec<Value>, String> {
-    let _call = call();
-    let got = unlone(controls)
-        .and_then(|c| commands(&c))
-        .map_err(out_err)?;
-    Ok(got.into_iter().map(relone).collect())
-}
-
-/// Port of `place_words` (`src/meshpipeline/application/card_form_edit.py:149`).
-pub fn place_words(r#where: Value, names: Option<Value>) -> Result<Value, String> {
-    let _call = call();
-    let names = unlone(names.unwrap_or_default());
-    answer(unlone(r#where).and_then(|w| place(&w, &names?)))
-}
-
-/// Port of `plan_line_off` (`src/meshpipeline/application/card_form_edit.py:216`).
-pub fn plan_line_off(text: Value, controls: Value, was: Value) -> Result<Value, String> {
+/// Port of `plan_line_off` (`src/meshpipeline/application/card_form_edit.py:217`).
+pub fn plan_line_off(
+    text: Value,
+    controls: Value,
+    was: Value,
+    since: Option<Value>,
+) -> Result<Value, String> {
     let _call = call();
     answer((|| {
+        let since = unlone(since.unwrap_or_else(|| json!({"$tuple": []})))?;
         Ok(json!(line_off(
             &unlone(text)?,
             &unlone(controls)?,
-            &unlone(was)?
+            &unlone(was)?,
+            &since
         )?))
     })())
 }
@@ -1694,6 +1385,23 @@ pub fn plan_form(
     })())
 }
 
+/// Port of `options` (`src/meshpipeline/application/card_form_edit.py:269`).
+pub fn options(key: String, purpose: String, flow: String) -> Result<Vec<Value>, String> {
+    Ok(options_of(&key, &purpose, &flow))
+}
+
+/// Port of `with_commands` (`src/meshpipeline/application/card_form_edit.py:375`).
+pub fn with_commands(form: &mut Value, s: Value, facts: Value) -> Result<Value, String> {
+    let _call = call();
+    let mut held = unlone(form.clone()).map_err(out_err)?;
+    let got = (|| with_commands_of(&held, &unlone(s)?, &unlone(facts)?))();
+    if let Ok(new) = &got {
+        shared(&mut held, new);
+        *form = relone(held);
+    }
+    answer(got)
+}
+
 /// Port of `page_form` (`src/meshpipeline/application/card_form_edit.py:358`).
 pub fn page_form(form: Value) -> Result<Value, String> {
     let _call = call();
@@ -1718,12 +1426,6 @@ pub fn with_live(form: Value, rows: Value) -> Result<Value, String> {
     answer((|| live(&unlone(form)?, &unlone(rows)?))())
 }
 
-/// Port of `setting_id` (`src/meshpipeline/application/card_form_edit.py:506`).
-pub fn setting_id(key: String, r#where: Option<Value>) -> Result<Value, String> {
-    let _call = call();
-    answer(unlone(r#where.unwrap_or_default()).and_then(|w| row_id(&json!(key), &w)))
-}
-
 /// Port of `finish` (`src/meshpipeline/application/card_form_edit.py:514`).
 pub fn finish(form: &mut Value) -> Result<Value, String> {
     let _call = call();
@@ -1739,7 +1441,7 @@ pub fn finish(form: &mut Value) -> Result<Value, String> {
 const EDIT_ERROR: &str = "meshpipeline.application.card_form_edit.EditError";
 const ROW_ERRORS: &str = "meshpipeline.application.card_form_edit.RowErrors";
 const MAX_OPS: usize = 40;
-const OPS: &str = "set add_limit remove_limit add_local_size remove_local_size tick_output";
+const OPS: &str = "set add_limit remove_limit add_local_size remove_local_size set_detail remove_detail tick_output";
 const OP_WORDS: &str = "<=|≤\n>=|≥\n<|<\n>|>\n==|=\n~|about";
 /// A Save that sets both.
 const ONE_SIZE: &str = "Set the base size or the element count, not both: they set the same thing.";
@@ -2064,6 +1766,7 @@ fn op_row_id(op: &Value) -> R<String> {
             json!(format!("limit:{}", text(&get(op, "metric")?)?))
         }
         Some("tick_output") => json!(format!("output:{}", text(&get(op, "format")?)?)),
+        Some("set_detail" | "remove_detail") => json!(text_or_empty(&get(op, "id")?)?),
         _ => json!(""),
     };
     text(&id)
@@ -2120,6 +1823,184 @@ fn set_op(form: &mut Value, op: &mut Value) -> Result<String, Fail> {
         choice_label(&row, &was)?,
         choice_label(&row, &v)?
     ))
+}
+
+/// Where `target` found its line, item and row on the form: (the line's place, "items" or "others" and the item's place
+/// there, the row's place in the item), so an edit changes them in place.
+type Spot = (usize, &'static str, usize, Option<usize>);
+
+/// `card_details.target` on the form being edited, with where it found them.
+fn spot_of(form: &Value, id: &str) -> R<Option<(Value, Value, Value, Spot)>> {
+    let Some((d, i, r)) = card_details_rs::port::target_in(form, id)? else {
+        return Ok(None);
+    };
+    let details = items(&get(form, "details")?)?;
+    let di = details.iter().position(|x| *x == d).unwrap_or_default();
+    let own = iterate(&d["items"]).unwrap_or_default();
+    let at = [own.clone(), iterate(&d["others"]).unwrap_or_default()]
+        .concat()
+        .iter()
+        .position(|x| *x == i);
+    let at = at.unwrap_or_default();
+    let (list, ii) = pick(
+        at < own.len(),
+        ("items", at),
+        ("others", at.saturating_sub(own.len())),
+    );
+    let ri = iterate(&i["rows"])
+        .unwrap_or_default()
+        .iter()
+        .position(|x| !r.is_null() && *x == r);
+    Ok(Some((d, i, r, (di, list, ii, ri))))
+}
+
+/// The item (`row` None) or its row at `spot`, to change in place.
+fn spot_mut(form: &mut Value, spot: Spot, row: bool) -> R<&mut Value> {
+    let item = form["details"][spot.0][spot.1].get_mut(spot.2);
+    let got = match (row, spot.3) {
+        (true, Some(ri)) => item.and_then(|i| i["rows"].get_mut(ri)),
+        _ => item,
+    };
+    // INFALLIBLE: target found it on this very form a moment before
+    got.ok_or_else(|| "SystemError: the card's line is gone".into())
+}
+
+/// `' on ' + item['place'] if item['place'] else ''`.
+fn on_place(it: &Value) -> R<String> {
+    let place = item(it, "place")?;
+    if !truthy(&place) {
+        return Ok(String::new());
+    }
+    match place.as_str() {
+        Some(p) => Ok(format!(" on {p}")),
+        None => Err(format!(
+            "TypeError: can only concatenate str (not \"{}\") to str",
+            type_name(&place)
+        )),
+    }
+}
+
+/// `_set_detail`: a row inside one of the card's closed lines; "" is the mesher's own answer.
+fn set_detail(form: &mut Value, op: &mut Value) -> Result<String, Fail> {
+    let found = spot_of(form, &text_or_empty(&get(op, "id")?)?)?;
+    let Some((line, it, row, spot)) = found.filter(|f| !f.2.is_null()) else {
+        return refuse("That setting is not on the card.");
+    };
+    let label = item(&row, "label")?;
+    if !truthy(&get(&row, "editable")?) {
+        return refuse(format!("{} can't be changed on the card.", text(&label)?));
+    }
+    let key = text(&item(&row, "key")?)?;
+    let (kind, field) = key.split_once('.').ok_or_else(|| {
+        Fail::Py("ValueError: not enough values to unpack (expected 2, got 1)".into())
+    })?;
+    let what = format!(
+        "{}{}, {}",
+        text(&item(&line, "label")?)?,
+        on_place(&it)?,
+        lower(&text(&label)?)
+    );
+    let (v, was) = (get(op, "value")?, get(&row, "value")?);
+    let open = get(&row, "allowed")?.is_null();
+    let v = if open && strip(&pick(v.is_null(), Ok(String::new()), text(&v))?).is_empty() {
+        if card_details_rs::port::required_of(kind)
+            .iter()
+            .any(|f| f == field)
+        {
+            let what = pick(truthy(&get(&row, "range")?), "number", "value");
+            return refuse(format!("{} needs a {what}.", text(&label)?));
+        }
+        json!("")
+    } else if open && get(&row, "range")?.is_null() {
+        json!(strip(&text(&v)?))
+    } else {
+        value_for(&row, &v, &text(&label)?)?
+    };
+    let of = card_details_rs::port::named_in(form, &it, kind)?;
+    let member = if card_details_rs::port::is_member(&row)? {
+        text(&item(&row, "id")?)?
+            .rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .to_owned()
+    } else {
+        String::new()
+    };
+    if !member.is_empty() && !truthy(&v) {
+        let mut other = false;
+        for (k, r) in iterate(&item(&it, "rows")?)?.iter().enumerate() {
+            if equal(&item(r, "key")?, &item(&row, "key")?)
+                && Some(k) != spot.3
+                && truthy(&item(r, "value")?)
+            {
+                other = true;
+                break;
+            }
+        }
+        if !other {
+            return refuse("Keep at least one of these.");
+        }
+    }
+    *op = json!({"op": "set_detail", "of": of, "field": field, "value": v});
+    if !member.is_empty() {
+        op["member"] = json!(member);
+    }
+    changed(form, op, spot)?;
+    put(spot_mut(form, spot, true)?, "value", v.clone())?;
+    let mut row = row;
+    put(&mut row, "value", v.clone())?;
+    let said = |x: &Value| {
+        pick(
+            x.is_null() || is(x, ""),
+            Ok("automatic".to_owned()),
+            choice_label(&row, x),
+        )
+    };
+    Ok(format!(
+        "{what}: {} → {}",
+        said(&was)?,
+        pick(
+            is(&v, ""),
+            Ok("automatic".to_owned()),
+            choice_label(&row, &v)
+        )?
+    ))
+}
+
+/// `_remove_detail`: a line's item off the card.
+fn remove_detail(form: &mut Value, op: &mut Value) -> Result<String, Fail> {
+    let found = spot_of(form, &text_or_empty(&get(op, "id")?)?)?;
+    let Some((line, it, _, spot)) = found else {
+        return refuse("That is not on the card.");
+    };
+    if !truthy(&get(&it, "removable")?) {
+        return refuse("That is not on the card.");
+    }
+    let of = card_details_rs::port::named_in(form, &it, &text(&item(&line, "id")?)?)?;
+    *op = json!({"op": "remove_detail", "of": of});
+    changed(form, op, spot)?;
+    Ok(format!(
+        "Removed {}{}",
+        lower(&text(&item(&line, "label")?)?),
+        on_place(&it)?
+    ))
+}
+
+/// `_changed`: the edit on the form's own commands, as a run makes it on the record's (card_details.change).
+fn changed(form: &mut Value, op: &Value, spot: Spot) -> R<()> {
+    let commands = get(form, "commands")?;
+    let commands = pick(truthy(&commands), commands, json!([]));
+    let (gone, come) = card_details_rs::port::change_in(&commands, op, &json!({}))?;
+    let mut kept = items(&commands)?;
+    for g in &gone {
+        if let Some(at) = kept.iter().position(|c| c == g) {
+            kept.remove(at);
+        }
+    }
+    kept.extend(come.iter().cloned());
+    put(form, "commands", Value::Array(kept))?;
+    let kind = text(&get(&item(op, "of")?, "op")?)?;
+    card_details_rs::port::moved_in(spot_mut(form, spot, false)?, &kind, &Value::Array(come))
 }
 
 /// `_limit_spec`.
@@ -2509,6 +2390,7 @@ fn numbers_of(f: &Value) -> R<Numbers> {
     let all = [
         starred_or(&get(f, "settings")?)?,
         starred_or(&get(f, "limits")?)?,
+        card_details_rs::port::rows_in(f)?,
     ]
     .concat();
     for r in all {
@@ -2560,6 +2442,8 @@ fn edit(
                 "remove_limit" => remove_limit(&mut new, &mut op),
                 "add_local_size" => add_local(&mut new, &mut op),
                 "remove_local_size" => remove_local(&mut new, &mut op),
+                "set_detail" => set_detail(&mut new, &mut op),
+                "remove_detail" => remove_detail(&mut new, &mut op),
                 _ => tick(&mut new, &mut op),
             }?;
             Ok((words, op))
@@ -2629,7 +2513,11 @@ fn edit(
     let goal = or_dict(Some(get(&new, "goal")?));
     let (was, now) = (numbers_of(form)?, numbers_of(&new)?);
     let said = get(&goal, "text")?;
-    if truthy(&said) && !gone(&text(&said)?, &was, &now)?.is_empty() {
+    let mut in_words = false;
+    for op in &done {
+        in_words = in_words || card_details_rs::port::said_in_words(&op.2)?;
+    }
+    if truthy(&said) && (!gone(&text(&said)?, &was, &now)?.is_empty() || in_words) {
         // (it says a value the user just changed: the rows say the plan)
         let mut goal = item(&new, "goal")?;
         put(&mut goal, "text", json!(""))?;
@@ -2704,17 +2592,25 @@ fn remove(op: &str, wh: Value) -> R<Vec<Value>> {
 
 /// `actions` for a setting.
 fn set_action(ctl: &[Value], op: &Value, src: &Value) -> R<Vec<Value>> {
-    let key = text(&get(op, "key")?)?;
+    let mut key = text(&get(op, "key")?)?;
     if key == "mesher" {
         return Ok(vec![
             json!({"$tuple": ["engine", text(&get(op, "value")?)?]}),
         ]);
     }
-    if key.starts_with("part.") {
-        return Ok(Vec::new());
+    if key == ROWS_WERE.0 {
+        // (saved on an older card: its row is another one's now)
+        let [_, _, _, cop, field, ..] = row_for::<7>(SETTINGS, ROWS_WERE.1).unwrap_or_default();
+        key = ROWS_WERE.1.to_owned();
+        if !get(&or_dict(last(ctl, cop, &Value::Null, true)?), field)?.is_null() {
+            return Ok(Vec::new());
+        }
     }
-    let no_key = || format!("KeyError: {}", repr(&json!(key)).unwrap_or_default());
-    let [_, _, _, cop, field, _, rng] = row_for(SETTINGS, &key).ok_or_else(no_key)?;
+    let Some([_, _, _, cop, field, _, rng]) =
+        row_for(SETTINGS, &key).filter(|_| !key.starts_with("part."))
+    else {
+        return Ok(Vec::new());
+    };
     let wh = match key.as_str() {
         BASE => json!(["all"]),
         k if among(PLACED, k) => get(op, "where")?,
@@ -2766,6 +2662,9 @@ fn set_action(ctl: &[Value], op: &Value, src: &Value) -> R<Vec<Value>> {
 /// `actions` for a limit added or taken off.
 fn limit_action(ctl: &[Value], op: &Value, src: Value, adds: bool) -> R<Vec<Value>> {
     let metric = text(&get(op, "metric")?)?;
+    if row_for::<4>(LIMITS, &metric).is_none() {
+        return Ok(Vec::new());
+    }
     if metric == COUNT {
         if !adds {
             return remove("count_target", Value::Null);
@@ -2796,7 +2695,7 @@ fn limit_action(ctl: &[Value], op: &Value, src: Value, adds: bool) -> R<Vec<Valu
 }
 
 fn record_actions(s: &Value, op: &Value, change_id: &str) -> R<Vec<Value>> {
-    let ctl = commands(&get(s, "controls")?)?;
+    let ctl = latest_of(&get(s, "controls")?)?;
     let src = json!({"from": FROM_CARD, "change": change_id});
     match get(op, "op")?.as_str() {
         Some("set") => set_action(&ctl, op, &src),
@@ -2813,6 +2712,14 @@ fn record_actions(s: &Value, op: &Value, change_id: &str) -> R<Vec<Value>> {
         Some("remove_local_size") => remove("size", list_of(&item(op, "where")?)?),
         Some(which @ ("add_limit" | "remove_limit")) => {
             limit_action(&ctl, op, src, which == "add_limit")
+        }
+        Some("set_detail" | "remove_detail") => {
+            let controls = get(s, "controls")?;
+            let controls = pick(truthy(&controls), controls, json!([]));
+            let (gone, come) = card_details_rs::port::change_in(&controls, op, &src)?;
+            Ok(vec![
+                json!({"$tuple": ["change", {"$tuple": [gone, come]}]}),
+            ])
         }
         Some("tick_output") => {
             let ex = or_dict(last(&ctl, "exports", &Value::Null, true)?);

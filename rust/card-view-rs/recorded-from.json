@@ -1,24 +1,29 @@
 {
   "unit": "src/meshpipeline/application/card_view.py",
-  "files": 16,
-  "fingerprint": "88fea0b52e6baeaf",
+  "files": 21,
+  "fingerprint": "520f9ac0872870e1",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
-    "src/meshpipeline/agents/intake/approval.py": "df86ea2cb4b915349d8580b5cccae5f2492278cbb36c5b77ba22c141512195f5",
+    "src/meshpipeline/agents/intake/approval.py": "c2f24fa62bf01f9f12544daa8c59181ebd00a1cd0662912d3b0275cb0e17791d",
     "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
     "src/meshpipeline/agents/intake/question.py": "33dc5d3680968aff46aab716022337f17b47ecf983d85fd57081959d5f3771b9",
     "src/meshpipeline/agents/intake/vocabulary.py": "d0a230b9a0b4892d330ae7913ea1b78b615ed1f025fdba31b3a14e281e0e1d95",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/card_form_edit.py": "48b9724a20f1d3c2d886ac66f5d64e2d10a2b10441cdb8eaeef080aa14e94192",
-    "src/meshpipeline/application/card_part.py": "ad4c746c47c3d7e70b26a34a2bc55dd7da7cbc95d0729e0c0c3908dce96ea833",
-    "src/meshpipeline/application/card_rules.py": "b948248d4318bcc417ae0d9747b0963211851c8ee43c98358b49da58d2565906",
-    "src/meshpipeline/application/card_view.py": "9afc31109c7cbaf18c304b50f7460f723e259a80e6ee6bb9c90e6db39f02ef42",
+    "src/meshpipeline/application/card_details.py": "1351b92448b2118b503a77ae6cea9cd22c79a2504dd8db96cee5c71681e8ccd9",
+    "src/meshpipeline/application/card_form_base.py": "f484b7b2a039144eb41c42a5b38382869c8efa4c01e400fc2866b93d2954ef64",
+    "src/meshpipeline/application/card_form_edit.py": "5fc6f3a0c7aed3604eaf9992d60938d1ba3014389e2e8dc509509ac85436fb11",
+    "src/meshpipeline/application/card_part.py": "35bc4e0bd5704bec12ae2fbce7e198599d85d6ac96e9842472d920afe22fa9e9",
+    "src/meshpipeline/application/card_part_rows.py": "876f07bb91fbda45ee6ed37cd97cc1d1dc68ef16c08db9be84e921f53dc13858",
+    "src/meshpipeline/application/card_rules.py": "4e0667a159e0e968774a1285089fb9e3e2bd1670d2b8757e9f4a6f7464a24072",
+    "src/meshpipeline/application/card_view.py": "cd532f5102e79a6b945015452d993beee19777c50acf7ccda2e5ec598c71de13",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
     "src/meshpipeline/contracts/engine_text.py": "ba6568ee3120ef0f5208adf61370390da74cfc60cb30b8c87538419716638334",
-    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2"
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/controls.py": "7a72f4797f4658e61517dec48a7add6d33551a96a19b3b108dd3c0d6ffdc64d6"
   },
   "closure": 2,
   "loosened": {
@@ -37,21 +42,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 4990,
-  "cases_hash": "5f7941f9af4a25b8",
+  "cases": 8034,
+  "cases_hash": "4f34f35936e90cb1",
   "coverage": {
-    "lines": 147,
-    "reached": 147,
+    "lines": 194,
+    "reached": 194,
     "files": [
       {
         "file": "src/meshpipeline/application/card_view.py",
-        "lines": 147,
-        "reached": 147,
+        "lines": 194,
+        "reached": 194,
         "missed": ""
       }
     ]
   },
-  "generated": 4990,
+  "generated": 8034,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -65,13 +70,18 @@
     "src/meshpipeline/agents/intake/question.py",
     "src/meshpipeline/agents/intake/vocabulary.py",
     "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/card_details.py",
+    "src/meshpipeline/application/card_form_base.py",
     "src/meshpipeline/application/card_form_edit.py",
     "src/meshpipeline/application/card_part.py",
+    "src/meshpipeline/application/card_part_rows.py",
     "src/meshpipeline/application/card_rules.py",
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/display_names.py",
     "src/meshpipeline/contracts/engine_text.py",
-    "src/meshpipeline/contracts/user_notes.py"
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/controls.py"
   ],
   "runtime": {
     "program": "python3",
@@ -80,11 +90,11 @@
   "invocation": {
     "args": [
       "record",
-      "rust/card-view-rs",
+      "card-view-rs",
       "--messages",
       "--inputs",
-      "rust/card-view-rs/inputs.jsonl"
+      "card-view-rs/inputs.jsonl"
     ],
-    "cwd": "../.."
+    "cwd": ".."
   }
 }

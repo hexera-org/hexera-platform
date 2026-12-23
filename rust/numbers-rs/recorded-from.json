@@ -24,21 +24,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 1135,
-  "cases_hash": "e048c66521990102",
+  "cases": 1430,
+  "cases_hash": "d493b4d1eb0a6b06",
   "coverage": {
     "lines": 139,
-    "reached": 97,
+    "reached": 122,
     "files": [
       {
         "file": "src/meshpipeline/engineer/numbers.py",
         "lines": 139,
-        "reached": 97,
-        "missed": "106-122, 127-132, 134-135, 140-145, 160-170"
+        "reached": 122,
+        "missed": "113-115, 117-119, 160-170"
       }
     ]
   },
-  "generated": 1135,
+  "generated": 1430,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -54,11 +54,11 @@
   "invocation": {
     "args": [
       "record",
-      "rust/numbers-rs",
+      "numbers-rs",
       "--messages",
       "--inputs",
-      "rust/numbers-rs/inputs.jsonl"
+      "numbers-rs/inputs.jsonl"
     ],
-    "cwd": "../.."
+    "cwd": ".."
   }
 }

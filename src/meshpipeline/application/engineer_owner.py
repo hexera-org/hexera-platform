@@ -20,17 +20,7 @@ import logging
 from types import SimpleNamespace
 from typing import Any
 
-from meshpipeline.application.card_rules import APPROVED
-from meshpipeline.application.card_view import (
-    OLDER_PLAN,
-    OPUS_ANSWERING,
-    OPUS_MISSED,
-    READING_FIRST,
-    RUN_GOING,
-    STUDY_GOING,
-    UNIT_FIRST,
-    UNIT_TO_OPUS,
-)
+from meshpipeline.application.card_view import missing_of  # noqa: F401 - moved there; callers read it here
 
 logger = logging.getLogger(__name__)
 
@@ -220,58 +210,6 @@ def early_route_data(session: dict, source: dict | None, choice: Any, settled: A
 #: (card_part.lacks' words, "" when nothing), a run going, the name of a study going (study_lead.running_study), and the
 #: unit question (unit_clarification.needs_confirmation)
 FACTS = ("opus", "answering", "missed", "reading", "lacks", "run", "study", "unit")
-
-
-def missing_of(row: dict | None, facts: dict) -> dict:
-    """card_press.missing's decision, in its order, over the facts read so far: {"say": the one thing the card still
-    lacks, "" when nothing} once it is decided, else {"read": the next fact it needs (a FACTS name)}. Given every fact,
-    it always decides. A fact that cannot be read holds nothing back: the caller says "" (the press checks again)."""
-    if row is None or row.get("state") == APPROVED:
-        return {"say": ""}
-    if row.get("unread"):
-        return {"say": OLDER_PLAN}
-    kind = row.get("kind")
-    if "opus" not in facts:
-        return {"read": "opus"}
-    if facts["opus"]:
-        # (a message of the user's that Opus has not read yet, or never got to: no run starts from a card older than
-        # the last message)
-        if "answering" not in facts:
-            return {"read": "answering"}
-        if facts["answering"]:
-            return {"say": OPUS_ANSWERING}       # (what he typed last may change what is on the card, whatever its kind)
-        if "missed" not in facts:
-            return {"read": "missed"}
-        if facts["missed"] > float(row.get("at") or 0.0):
-            return {"say": OPUS_MISSED}
-    if kind in ("plan", "study", "family"):
-        # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
-        if "reading" not in facts:
-            return {"read": "reading"}
-        reading = facts["reading"]
-        if reading is not None and reading["state"] == "running":
-            return {"say": READING_FIRST}
-        if "lacks" not in facts:
-            return {"read": "lacks"}
-        if facts["lacks"]:
-            return {"say": facts["lacks"]}
-    if kind not in ("plan", "change"):
-        return {"say": ""}
-    if "run" not in facts:
-        return {"read": "run"}
-    if facts["run"]:
-        return {"say": RUN_GOING}
-    if "study" not in facts:
-        return {"read": "study"}
-    going = facts["study"]
-    if going:
-        return {"say": STUDY_GOING.format(name=going)}
-    if kind == "plan":
-        if "unit" not in facts:
-            return {"read": "unit"}
-        if facts["unit"]:
-            return {"say": UNIT_TO_OPUS if facts["opus"] else UNIT_FIRST}
-    return {"say": ""}
 
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FACTS", "applies_data", "cfd_path_data", "early_route_data",

@@ -504,3 +504,98 @@
 {"fn": "derived", "args": [[{"$tuple": [null, 1]}]]}
 {"fn": "derived", "args": [[[2, 8]]]}
 {"fn": "derived", "args": [[{"$tuple": [{"$int": "100000000000000000000"}, 3]}]]}
+{"fn": "nearest", "args": ["8.93 mm", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", null], "kwargs": {}}
+{"fn": "nearest", "args": ["8.93 mm", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", null], "kwargs": {}}
+{"fn": "nearest", "args": ["0.025", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", null], "kwargs": {}}
+{"fn": "nearest", "args": ["2,500 cells", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", null], "kwargs": {}}
+{"fn": "nearest", "args": ["1.5e3", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", null], "kwargs": {}}
+{"fn": "nearest", "args": ["-4 mm", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["0", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["0", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["0", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["0", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["0", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["0", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["0", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["0", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["0", null], "kwargs": {}}
+{"fn": "nearest", "args": ["0", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", null], "kwargs": {}}
+{"fn": "nearest", "args": ["abc", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", null], "kwargs": {}}
+{"fn": "nearest", "args": ["12 thousand", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}], "kwargs": {}}
+{"fn": "nearest", "args": ["", {"sizes": [{"where": ["F3"], "size_mm": 0.6}, {"where": ["all"], "size_mm": 3.0}], "note": "kept 3 mm on the bracket, 0.6 mm at the fillet"}], "kwargs": {}}
+{"fn": "nearest", "args": ["", [{"elements": 250000, "min_quality": 0.31}, {"elements": 1200000, "min_quality": 0.28}]], "kwargs": {}}
+{"fn": "nearest", "args": ["", {"flags": [true, false, null], "ratio": 0.0, "far": {"upstream": 5, "downstream": 12.5}}], "kwargs": {}}
+{"fn": "nearest", "args": ["", {"1": {"x": 40.0}, "(a)": [1e-07, -350000000.0]}], "kwargs": {}}
+{"fn": "nearest", "args": ["", "the first layer is 0.02 mm and the total is 1.4 mm"], "kwargs": {}}
+{"fn": "nearest", "args": ["", {"neg": -2.0, "inf": {"$num": "Infinity"}, "tiny": 5e-324}], "kwargs": {}}
+{"fn": "nearest", "args": ["", {}], "kwargs": {}}
+{"fn": "nearest", "args": ["", null], "kwargs": {}}
+{"fn": "nearest", "args": ["", 7], "kwargs": {}}
+{"fn": "nearest", "args": ["0.03 mm", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}, 0], "kwargs": {}}
+{"fn": "nearest", "args": ["0.03 mm", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}, 1], "kwargs": {}}
+{"fn": "nearest", "args": ["0.03 mm", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}, 3], "kwargs": {}}
+{"fn": "nearest", "args": ["0.03 mm", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}, -1], "kwargs": {}}
+{"fn": "nearest", "args": ["0.03 mm", {"wall_layers": {"first_layer_mm": {"built": 0.02, "asked": 0.025}, "count": 5, "growth": 1.2}, "base_size_mm": 2.5, "cells": 184000}, 10], "kwargs": {}}

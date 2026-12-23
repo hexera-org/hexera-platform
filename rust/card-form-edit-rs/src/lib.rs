@@ -100,6 +100,8 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "json",
             "math",
             "meshpipeline.application",
+            "meshpipeline.application.card_form_base",
+            "meshpipeline.application.card_older",
             "meshpipeline.contracts.mesh_machine",
             "meshpipeline.engineer",
             "meshpipeline.engineer.controls",
@@ -127,6 +129,19 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                 .ok()
         }
         let builtins = py.import("builtins").ok()?;
+        // The builtin Unicode error class a value is one of: its slots are what str() reads.
+        let unicode_base = |value: &Bound<'_, PyAny>| {
+            [
+                "UnicodeDecodeError",
+                "UnicodeEncodeError",
+                "UnicodeTranslateError",
+            ]
+            .into_iter()
+            .find_map(|name| {
+                let base = builtins.getattr(name).ok()?;
+                value.is_instance(&base).ok()?.then_some(base)
+            })
+        };
         let text = pyconv::to_py(py, encoded)
             .ok()?
             .into_bound(py)
@@ -187,6 +202,14 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     if !value.get_type().is(&target) {
                         return None;
                     }
+                    // A Unicode error made without its initializer has empty slots: the builtin
+                    // class's own initializer fills them from args.
+                    if let Some(unicode) = unicode_base(&value) {
+                        let mut items = vec![value.clone()];
+                        items.extend(tuple.iter());
+                        let init = unicode.getattr("__init__").ok()?;
+                        let _ = init.call1(pyo3::types::PyTuple::new(py, items).ok()?);
+                    }
                     if needs_text {
                         let state = base
                             .getattr("__dict__")
@@ -238,6 +261,47 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     }
                 }
             }
+            // A codec's error handler may move a Unicode error's start, end and reason after its
+            // args were set, and str() renders the fields. Each is set through the builtin
+            // class's own slot, never a subclass's property; one the class cannot hold is an
+            // error that says so, not a ValueError of the raw text.
+            if let Some(unicode) = unicode_base(&value) {
+                let decode = unicode.is(&builtins.getattr("UnicodeDecodeError").ok()?);
+                let translate = unicode.is(&builtins.getattr("UnicodeTranslateError").ok()?);
+                let lookup = py.import("inspect").ok()?.getattr("getattr_static").ok()?;
+                for key in ["encoding", "object", "start", "end", "reason"] {
+                    let Some(v) = error.get(key) else { continue };
+                    let restored = pyconv::to_py(py, v).ok()?.into_bound(py);
+                    let (fits, want) = match key {
+                        "start" | "end" => {
+                            (restored.is_instance_of::<pyo3::types::PyInt>(), "an int")
+                        }
+                        "object" if decode => {
+                            (restored.is_instance_of::<pyo3::types::PyBytes>(), "bytes")
+                        }
+                        "encoding" if translate => (
+                            restored.is_none() || restored.is_instance_of::<PyString>(),
+                            "a str or None",
+                        ),
+                        _ => (restored.is_instance_of::<PyString>(), "a str"),
+                    };
+                    let refused = if fits {
+                        lookup
+                            .call1((&unicode, key))
+                            .and_then(|field| field.call_method1("__set__", (&value, &restored)))
+                            .err()
+                            .map(|e| e.to_string())
+                    } else {
+                        Some(format!("{key} must be {want}"))
+                    };
+                    if let Some(why) = refused {
+                        let shown = restored.repr().map(|r| r.to_string()).unwrap_or_default();
+                        return Some(pyo3::exceptions::PyTypeError::new_err(format!(
+                            "rust-anything: the port raised {kind} with {key}={shown}, which it cannot hold: {why}"
+                        )));
+                    }
+                }
+            }
             value
         } else if class.is(&builtins.getattr("KeyError").ok()?) {
             let key = py
@@ -279,6 +343,8 @@ fn error(message: String) -> PyErr {
         "json",
         "math",
         "meshpipeline.application",
+        "meshpipeline.application.card_form_base",
+        "meshpipeline.application.card_older",
         "meshpipeline.contracts.mesh_machine",
         "meshpipeline.engineer",
         "meshpipeline.engineer.controls",
@@ -517,6 +583,10 @@ mod py_str {
         one(obj, "change_id")
     }
 
+    pub fn one_flow(obj: &Bound<'_, PyAny>) -> PyResult<String> {
+        one(obj, "flow")
+    }
+
     pub fn one_key(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "key")
     }
@@ -530,69 +600,34 @@ mod py_str {
     }
 }
 
-fn effective_inner(controls: Bound<'_, PyAny>) -> Result<Vec<serde_json::Value>, String> {
-    let controls: serde_json::Value = crate::pyconv::FromPy::from_py(&controls)?;
-    let out = port::effective(controls)?;
-    Ok(out)
-}
-
-/// `effective`.
-#[pyfunction]
-#[pyo3(name = "effective", signature = (controls))]
-fn effective_py(py: Python<'_>, controls: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    effective_inner(controls)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn place_words_inner(
-    r#where: Bound<'_, PyAny>,
-    names: Option<Bound<'_, PyAny>>,
-) -> Result<serde_json::Value, String> {
-    let r#where: serde_json::Value = crate::pyconv::FromPy::from_py(&r#where)?;
-    let names: Option<serde_json::Value> = match &names {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::place_words(r#where, names)?;
-    Ok(out)
-}
-
-/// `place_words`.
-#[pyfunction]
-#[pyo3(name = "place_words", signature = (r#where, names=None))]
-fn place_words_py(
-    py: Python<'_>,
-    r#where: Bound<'_, PyAny>,
-    names: Option<Bound<'_, PyAny>>,
-) -> PyResult<Py<PyAny>> {
-    place_words_inner(r#where, names)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn plan_line_off_inner(
     text: Bound<'_, PyAny>,
     controls: Bound<'_, PyAny>,
     was: Bound<'_, PyAny>,
+    since: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
     let controls: serde_json::Value = crate::pyconv::FromPy::from_py(&controls)?;
     let was: serde_json::Value = crate::pyconv::FromPy::from_py(&was)?;
-    let out = port::plan_line_off(text, controls, was)?;
+    let since: Option<serde_json::Value> = match &since {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::plan_line_off(text, controls, was, since)?;
     Ok(out)
 }
 
 /// `plan_line_off`.
 #[pyfunction]
-#[pyo3(name = "plan_line_off", signature = (text, controls, was))]
+#[pyo3(name = "plan_line_off", signature = (text, controls, was, since=None))]
 fn plan_line_off_py(
     py: Python<'_>,
     text: Bound<'_, PyAny>,
     controls: Bound<'_, PyAny>,
     was: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::pyconv::given)] since: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    plan_line_off_inner(text, controls, was)
+    plan_line_off_inner(text, controls, was, since)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -646,6 +681,78 @@ fn plan_form_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn options_inner(
+    key: String,
+    purpose: String,
+    flow: String,
+) -> Result<Vec<serde_json::Value>, String> {
+    let out = port::options(key, purpose, flow)?;
+    Ok(out)
+}
+
+/// `options`.
+#[pyfunction]
+#[pyo3(name = "options", signature = (key, purpose, flow=String::from("")))]
+fn options_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_key)] key: String,
+    #[pyo3(from_py_with = crate::py_str::one_purpose)] purpose: String,
+    #[pyo3(from_py_with = crate::py_str::one_flow)] flow: String,
+) -> PyResult<Py<PyAny>> {
+    options_inner(key, purpose, flow)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn with_commands_inner(
+    py: Python<'_>,
+    form: Bound<'_, PyAny>,
+    s: Bound<'_, PyAny>,
+    facts: Bound<'_, PyAny>,
+) -> Result<Py<PyAny>, String> {
+    let mut form: serde_json::Value = crate::pyconv::FromPy::from_py(&form)?;
+    let s: serde_json::Value = crate::pyconv::FromPy::from_py(&s)?;
+    let facts: serde_json::Value = crate::pyconv::FromPy::from_py(&facts)?;
+    let (ret, failure): (Py<PyAny>, Option<String>) = match port::with_commands(&mut form, s, facts)
+    {
+        Ok(out) => (
+            crate::pyconv::ToPy::into_py(out, py).map_err(|e| e.to_string())?,
+            None,
+        ),
+        Err(e) => (py.None(), Some(e)),
+    };
+    let after: Vec<Py<PyAny>> =
+        vec![crate::pyconv::ToPy::into_py(form, py).map_err(|e| e.to_string())?];
+    let exception: Py<PyAny> = match failure {
+        Some(e) => crate::error(e).into_value(py).into_any(),
+        None => py.None(),
+    };
+    let items = [
+        ret,
+        pyo3::types::PyList::new(py, after)
+            .map_err(|e| e.to_string())?
+            .into_any()
+            .unbind(),
+        pyo3::types::PyString::new(py, "").into_any().unbind(),
+        exception,
+    ];
+    pyo3::types::PyTuple::new(py, items)
+        .map(|t| t.into_any().unbind())
+        .map_err(|e| e.to_string())
+}
+
+/// `with_commands`.
+#[pyfunction]
+#[pyo3(name = "with_commands", signature = (form, s, facts))]
+fn with_commands_py(
+    py: Python<'_>,
+    form: Bound<'_, PyAny>,
+    s: Bound<'_, PyAny>,
+    facts: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    with_commands_inner(py, form, s, facts).map_err(crate::error)
+}
+
 fn page_form_inner(form: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
     let form: serde_json::Value = crate::pyconv::FromPy::from_py(&form)?;
     let out = port::page_form(form)?;
@@ -680,31 +787,6 @@ fn with_live_py(
     rows: Bound<'_, PyAny>,
 ) -> PyResult<Py<PyAny>> {
     with_live_inner(form, rows)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn setting_id_inner(
-    key: String,
-    r#where: Option<Bound<'_, PyAny>>,
-) -> Result<serde_json::Value, String> {
-    let r#where: Option<serde_json::Value> = match &r#where {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::setting_id(key, r#where)?;
-    Ok(out)
-}
-
-/// `setting_id`.
-#[pyfunction]
-#[pyo3(name = "setting_id", signature = (key, r#where=None))]
-fn setting_id_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_key)] key: String,
-    r#where: Option<Bound<'_, PyAny>>,
-) -> PyResult<Py<PyAny>> {
-    setting_id_inner(key, r#where)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -880,14 +962,13 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::effective_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::place_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plan_line_off_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plan_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plan_form_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::options_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::with_commands_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::page_form_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::with_live_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::setting_id_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::finish_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::study_form_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::family_form_py, m)?)?;

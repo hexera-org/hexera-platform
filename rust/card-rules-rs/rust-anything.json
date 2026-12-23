@@ -77,6 +77,22 @@
           "keyword_only": true
         },
         {
+          "name": "note",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "changeable",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
           "name": "suggest",
           "ts_type": "tuple",
           "optional": true,
@@ -94,7 +110,7 @@
     {
       "name": "finger_of",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 137,
+      "line": 140,
       "params": [
         {
           "name": "what",
@@ -112,7 +128,7 @@
     {
       "name": "as_front",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 142,
+      "line": 145,
       "params": [
         {
           "name": "session_id",
@@ -136,7 +152,7 @@
     {
       "name": "waits",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 154,
+      "line": 157,
       "params": [
         {
           "name": "row",
@@ -168,7 +184,7 @@
     {
       "name": "put_rows",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 159,
+      "line": 162,
       "params": [
         {
           "name": "rows",
@@ -187,7 +203,7 @@
     {
       "name": "put_same",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 164,
+      "line": 167,
       "params": [
         {
           "name": "prev",
@@ -218,7 +234,7 @@
     {
       "name": "put_refresh",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 170,
+      "line": 174,
       "params": [
         {
           "name": "prev",
@@ -250,7 +266,7 @@
     {
       "name": "put_replaced",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 177,
+      "line": 181,
       "params": [
         {
           "name": "prev",
@@ -280,7 +296,7 @@
     {
       "name": "put_row",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 183,
+      "line": 187,
       "params": [
         {
           "name": "prev",
@@ -390,7 +406,7 @@
     {
       "name": "replaced_push",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 200,
+      "line": 204,
       "params": [
         {
           "name": "card",
@@ -408,7 +424,7 @@
     {
       "name": "changed_push",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 207,
+      "line": 211,
       "params": [
         {
           "name": "row",
@@ -426,7 +442,7 @@
     {
       "name": "withdrawn",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 212,
+      "line": 216,
       "params": [
         {
           "name": "row",
@@ -444,7 +460,7 @@
     {
       "name": "repair_set",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 219,
+      "line": 223,
       "params": [
         {
           "name": "row",
@@ -503,7 +519,7 @@
     {
       "name": "again_row",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 240,
+      "line": 244,
       "params": [
         {
           "name": "row",
@@ -542,7 +558,7 @@
     {
       "name": "hold_part_row",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 252,
+      "line": 256,
       "params": [
         {
           "name": "row",
@@ -576,9 +592,105 @@
       "uses_instanceof": false
     },
     {
+      "name": "hold_form_row",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 266,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "revision",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "can_change",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 275,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "again_step",
+      "file": "src/meshpipeline/application/card_rules.py",
+      "line": 281,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "revision",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "part",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "new_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "over_row",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 262,
+      "line": 301,
       "params": [
         {
           "name": "row",
@@ -602,7 +714,7 @@
     {
       "name": "claim_step",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 270,
+      "line": 309,
       "params": [
         {
           "name": "row",
@@ -638,7 +750,7 @@
     {
       "name": "started_row",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 285,
+      "line": 324,
       "params": [
         {
           "name": "row",
@@ -674,7 +786,7 @@
     {
       "name": "unstarted",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 292,
+      "line": 331,
       "params": [
         {
           "name": "row",
@@ -698,7 +810,7 @@
     {
       "name": "said_of",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 299,
+      "line": 338,
       "params": [
         {
           "name": "row",
@@ -716,7 +828,7 @@
     {
       "name": "gaps_fact",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 321,
+      "line": 363,
       "params": [
         {
           "name": "found",
@@ -746,7 +858,7 @@
     {
       "name": "typed_out",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 338,
+      "line": 380,
       "params": [
         {
           "name": "text",
@@ -764,7 +876,7 @@
     {
       "name": "said_refusal",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 343,
+      "line": 385,
       "params": [
         {
           "name": "text",
@@ -788,7 +900,7 @@
     {
       "name": "again_asked",
       "file": "src/meshpipeline/application/card_rules.py",
-      "line": 351,
+      "line": 393,
       "params": [
         {
           "name": "row",

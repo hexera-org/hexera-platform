@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/engineer/controls.py",
+  "files": 3,
+  "fingerprint": "6a822ed7793adaed",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/controls.py": "7a72f4797f4658e61517dec48a7add6d33551a96a19b3b108dd3c0d6ffdc64d6"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1850,
+  "cases_hash": "f2431fc946cc6f35",
+  "coverage": {
+    "lines": 369,
+    "reached": 75,
+    "files": [
+      {
+        "file": "src/meshpipeline/engineer/controls.py",
+        "lines": 369,
+        "reached": 75,
+        "missed": "127-128, 133-134, 144-152, 154-163, 168-170, 174-178, 182-200, 202, 210-215, 218-227, 230-234, 236-238, 241-243, 247-249, 251-253, 255-268, 270-298, 300-316, 318-324, 326-336, 338-342, 344-345, 347-355, 357-359, 361-403, 405-420, 422-429, 431-444, 446-452, 454-462, 464-472, 474-478, 480-481"
+      }
+    ]
+  },
+  "generated": 1850,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/engineer/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "controls-rs",
+      "--messages",
+      "--inputs",
+      "controls-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

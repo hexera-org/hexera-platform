@@ -324,6 +324,14 @@ pub(super) async fn card_of(session: &Session, sid: &str) -> Result<Card, String
         return Err("the plan's record is settled first (card_part.settle_record)".into());
     }
     let front = front(sid).await?;
+    // a waiting plan card from before it held every command of its plan (`"commands": null`): `card_press._row` takes
+    // them from the plan's record onto it (`with_commands`, `card_rule.hold_form`), which is Python's
+    if front.get("kind") == Some(&json!("plan"))
+        && front.get("state") == Some(&json!("waiting"))
+        && front.get("form").and_then(|f| f.get("commands")) == Some(&Value::Null)
+    {
+        return Err("an older card takes its plan's commands first (card_press._row)".into());
+    }
     let part = part_of(session, sid, &opus).await;
     let kind = front.get("kind").and_then(Value::as_str);
     // (a waiting plan card holds the part as it is now; any other card reads it for what it lacks)
@@ -737,7 +745,7 @@ async fn missing(
     let mut facts = Map::new();
     loop {
         let got =
-            match engineer_owner_rs::port::missing_of(row.clone(), Value::Object(facts.clone())) {
+            match card_view_rs::port::missing_of(row.clone(), Value::Object(facts.clone())) {
                 Ok(got) => got,
                 Err(e) => {
                     eprintln!("card press: what the card lacks was not read - session={sid}: {e}");
@@ -918,6 +926,10 @@ pub(super) async fn current(
             live = json!(rows);
         }
     }
+    // (Opus's part: `note` is `_note`'s, `changeable` is `CR.can_change(row) and not _run_going`)
+    let note = json!(note_of(sid, &row).await?);
+    let changeable = vocabulary_rs::port::truthy(&card_rules_rs::port::can_change(row.clone())?)
+        && !run_going(session.job_id).await?;
     Ok(stored_json::from_port(card_view_rs::port::live_card(
         row,
         json!([]),
@@ -925,7 +937,47 @@ pub(super) async fn current(
         Some(hint),
         Some(live),
         Some(due),
+        Some(note),
+        Some(json!(changeable)),
     )?))
+}
+
+/// `card_press._note`: the user stopped Opus on a message sent since this waiting card was made (or saved), "" else.
+async fn note_of(sid: &str, row: &Option<Value>) -> Result<&'static str, String> {
+    let Some(row) = row.as_ref().filter(|r| r.get("state") == Some(&json!("waiting"))) else {
+        return Ok("");
+    };
+    let at = row.get("at").cloned().unwrap_or_default();
+    let at = if vocabulary_rs::port::truthy(&at) { turn_rs::port::number(&at)? } else { 0.0 };
+    Ok(if stopped_on(sid).await > at { card_view_rs::port::OPUS_STOPPED } else { "" })
+}
+
+/// `engineer_chat.stopped_on`: when the newest message was sent, if the user stopped Opus while it was answering it;
+/// 0 otherwise, or when nobody typed it. Any failure reads as 0.
+async fn stopped_on(sid: &str) -> f64 {
+    let Ok(row) = super::engineer_state::owed(sid).await else {
+        return 0.0;
+    };
+    let text = |name: &str| turn_rs::port::text_at(&row, name);
+    let Ok(status) = text("status") else {
+        return 0.0;
+    };
+    if status != engineer_state_rs::port::STOPPED {
+        return 0.0;
+    }
+    let Ok(k) = text("key") else { return 0.0 };
+    // `chat_extras.unasked`: the turn's slot when nobody typed it (a dict), else None
+    if !k.is_empty()
+        && let Ok(Stored::Got(slot)) = stored(&key(sid, &format!("extras/unasked-{k}.json"))).await
+        && stored_json::dict(&slot).is_some()
+    {
+        return 0.0;
+    }
+    let since = row.get("since").cloned().unwrap_or_default();
+    if !vocabulary_rs::port::truthy(&since) {
+        return 0.0;
+    }
+    turn_rs::port::number(&since).unwrap_or(0.0)
 }
 
 /// `card_press._live_rows` on Opus's part: the part's rows and the flow's defaults beside the plan's own

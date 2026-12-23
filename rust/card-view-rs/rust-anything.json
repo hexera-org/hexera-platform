@@ -9,7 +9,7 @@
     {
       "name": "_is",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 65,
+      "line": 70,
       "params": [
         {
           "name": "row",
@@ -39,7 +39,7 @@
     {
       "name": "live_card",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 84,
+      "line": 89,
       "params": [
         {
           "name": "row",
@@ -80,6 +80,20 @@
           "optional": true,
           "rest": false,
           "default": "(\"\", \"\")"
+        },
+        {
+          "name": "note",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "changeable",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
         }
       ],
       "returns": "Record<string, unknown> | undefined",
@@ -94,7 +108,7 @@
     {
       "name": "plan_step",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 104,
+      "line": 110,
       "params": [
         {
           "name": "a",
@@ -130,7 +144,7 @@
     {
       "name": "brief_rows",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 123,
+      "line": 129,
       "params": [
         {
           "name": "brief",
@@ -148,7 +162,7 @@
     {
       "name": "hint_of",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 131,
+      "line": 137,
       "params": [
         {
           "name": "codes",
@@ -166,7 +180,7 @@
     {
       "name": "reading_state",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 140,
+      "line": 146,
       "params": [
         {
           "name": "m",
@@ -184,7 +198,7 @@
     {
       "name": "wake_key",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 145,
+      "line": 151,
       "params": [
         {
           "name": "wake",
@@ -208,7 +222,7 @@
     {
       "name": "asked_wait",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 152,
+      "line": 158,
       "params": [
         {
           "name": "asked",
@@ -238,7 +252,7 @@
     {
       "name": "reading_view",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 161,
+      "line": 167,
       "params": [
         {
           "name": "m",
@@ -284,7 +298,7 @@
     {
       "name": "note_rows",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 176,
+      "line": 182,
       "params": [
         {
           "name": "notes",
@@ -308,7 +322,7 @@
     {
       "name": "unit_rows",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 194,
+      "line": 200,
       "params": [
         {
           "name": "unit",
@@ -332,7 +346,7 @@
     {
       "name": "repair_refusal",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 202,
+      "line": 208,
       "params": [
         {
           "name": "got",
@@ -356,7 +370,7 @@
     {
       "name": "save_refusal",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 208,
+      "line": 214,
       "params": [
         {
           "name": "got",
@@ -381,7 +395,7 @@
     {
       "name": "press_refusal",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 213,
+      "line": 219,
       "params": [
         {
           "name": "got",
@@ -399,7 +413,7 @@
     {
       "name": "busy_after",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 218,
+      "line": 224,
       "params": [
         {
           "name": "row",
@@ -429,7 +443,7 @@
     {
       "name": "answer_of",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 225,
+      "line": 231,
       "params": [
         {
           "name": "row",
@@ -453,7 +467,7 @@
     {
       "name": "failed_words",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 231,
+      "line": 237,
       "params": [
         {
           "name": "detail",
@@ -471,7 +485,7 @@
     {
       "name": "not_started_why",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 237,
+      "line": 243,
       "params": [
         {
           "name": "why",
@@ -489,7 +503,7 @@
     {
       "name": "not_saved",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 242,
+      "line": 248,
       "params": [
         {
           "name": "why",
@@ -507,7 +521,7 @@
     {
       "name": "plan_started",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 247,
+      "line": 253,
       "params": [
         {
           "name": "row",
@@ -543,7 +557,7 @@
     {
       "name": "study_line",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 253,
+      "line": 259,
       "params": [
         {
           "name": "n",
@@ -561,7 +575,7 @@
     {
       "name": "family_line",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 259,
+      "line": 265,
       "params": [
         {
           "name": "n",
@@ -586,7 +600,7 @@
     {
       "name": "saved_line",
       "file": "src/meshpipeline/application/card_view.py",
-      "line": 267,
+      "line": 273,
       "params": [
         {
           "name": "v",
@@ -596,6 +610,30 @@
         }
       ],
       "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "missing_of",
+      "file": "src/meshpipeline/application/card_view.py",
+      "line": 278,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
       "is_async": false,
       "is_generator": false,
       "type_params": [],

@@ -186,5 +186,6 @@ plan_started = _native.plan_started
 study_line = _native.study_line
 family_line = _native.family_line
 saved_line = _native.saved_line
+missing_of = _native.missing_of
 
-__all__ = ['_is', 'live_card', 'plan_step', 'brief_rows', 'hint_of', 'reading_state', 'wake_key', 'asked_wait', 'reading_view', 'note_rows', 'unit_rows', 'repair_refusal', 'save_refusal', 'press_refusal', 'busy_after', 'answer_of', 'failed_words', 'not_started_why', 'not_saved', 'plan_started', 'study_line', 'family_line', 'saved_line']
+__all__ = ['_is', 'live_card', 'plan_step', 'brief_rows', 'hint_of', 'reading_state', 'wake_key', 'asked_wait', 'reading_view', 'note_rows', 'unit_rows', 'repair_refusal', 'save_refusal', 'press_refusal', 'busy_after', 'answer_of', 'failed_words', 'not_started_why', 'not_saved', 'plan_started', 'study_line', 'family_line', 'saved_line', 'missing_of']

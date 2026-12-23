@@ -1,11 +1,14 @@
 # What is left before the lift
 
-The Python app serves 124 routes (enumerated through FastAPI's effective routers, as rust/tools/gen_python_routes.py
-does). On 2026-12-22, 116 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
-each unit's row says). The 8 left:
+The Python app serves 125 routes (enumerated through FastAPI's effective routers, as rust/tools/gen_python_routes.py
+does). On 2026-12-23, 116 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
+each unit's row says). The 9 left:
 
 - the chat card's Proceed, `POST /api/v1/chat/card/{session_id}/approve` (it starts runs, studies and changes); its GET,
-  repair and save are in Rust since 2026-12-22 (on a part Opus owns);
+  repair and save are in Rust since 2026-12-22 (on a part Opus owns), switched off (`CARD_READ_HERE`) since main
+  #653-#659 until main's `card_older` reading of the stored card is ported (card-older-rs);
+- the card's change, `POST /api/v1/chat/card/{session_id}/change` (main #653-#659: a detail of the plan changed from
+  the card);
 - `POST /api/v1/geometry/{session_id}/check/stop` (main #647, application/reading_stop): it ends the session's tasks on
   the geometry workers with a Celery remote-control broadcast (`stop_reading`, pidbox over the broker, replies
   awaited 2 s), which the Rust front door does not speak yet; the rest (the mark, the check's and the reading's

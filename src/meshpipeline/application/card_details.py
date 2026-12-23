@@ -236,6 +236,13 @@ def lines(commands: Sequence[Mapping[str, Any]], about: Mapping[str, Any] | None
     return out, unused
 
 
+def lines_of(commands: Sequence[Mapping[str, Any]], about: Mapping[str, Any] | None, engine: str,
+             flow: str = "") -> tuple[list[dict[str, Any]], list[str]]:
+    """lines() with the table of the mesher named (engineer/settable.of), for a caller that holds its name."""
+    from meshpipeline.engineer import settable as ST
+    return lines(commands, about, ST.of(engine, flow))
+
+
 def _line(op: str, items: list[dict[str, Any]]) -> str:
     if _pairs(op):
         rows = [r for i in items for r in i["rows"] if r["key"] == f"{op}.how"]
@@ -338,6 +345,12 @@ def moved(item: dict[str, Any], op: str, come: Sequence[Mapping[str, Any]]) -> N
         item["now"] = _id(come[-1])
 
 
+def moved_item(item: dict[str, Any], op: str, come: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """moved(), the item it changes given back."""
+    moved(item, op, come)
+    return item
+
+
 def change(controls: Sequence[Mapping[str, Any]], edit: Mapping[str, Any], src: Mapping[str, Any]) -> tuple[list[Any], list[dict]]:
     """ONE EDIT OF A LINE ON THE COMMANDS: (the commands that go, the ones that come). `edit`: {"op": "set_detail", "of":
     named(), "field", "value", "member"} or {"op": "remove_detail", "of"}. Nothing when the command is gone meanwhile."""
@@ -431,5 +444,5 @@ def read(was: Any) -> list[dict[str, Any]]:
     return out
 
 
-__all__ = ["ELSEWHERE", "PLACES", "REASONS", "SAID_WITH", "about", "change", "fields", "in_words", "kind_words", "lines", "member", "moved", "named",
+__all__ = ["ELSEWHERE", "PLACES", "REASONS", "SAID_WITH", "about", "change", "fields", "in_words", "kind_words", "lines", "lines_of", "member", "moved", "moved_item", "named",
            "read", "required", "rowed", "rows", "shown", "target", "used"]

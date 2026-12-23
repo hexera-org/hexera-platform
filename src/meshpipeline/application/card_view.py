@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from meshpipeline.application import card_rules as CR
+from meshpipeline.application.card_rules import APPROVED
 
 #: WHAT A CARD STILL LACKS, in the page's words (one at a time)
 RUN_GOING = "This part's mesh is still being made. Proceed opens when it ends."
@@ -274,10 +275,63 @@ def saved_line(v: dict[str, Any]) -> str:
     return f"Saved {v['name']} v{v['number']}. It is in the Versions window."
 
 
+def missing_of(row: dict | None, facts: dict) -> dict:
+    """card_press.missing's decision, in its order, over the facts read so far: {"say": the one thing the card still
+    lacks, "" when nothing} once it is decided, else {"read": the next fact it needs (a FACTS name)}. Given every fact,
+    it always decides. A fact that cannot be read holds nothing back: the caller says "" (the press checks again)."""
+    if row is None or row.get("state") == APPROVED:
+        return {"say": ""}
+    if row.get("unread"):
+        return {"say": OLDER_PLAN}
+    kind = row.get("kind")
+    if "opus" not in facts:
+        return {"read": "opus"}
+    if facts["opus"]:
+        # (a message of the user's that Opus has not read yet, or never got to: no run starts from a card older than
+        # the last message)
+        if "answering" not in facts:
+            return {"read": "answering"}
+        if facts["answering"]:
+            return {"say": OPUS_ANSWERING}       # (what he typed last may change what is on the card, whatever its kind)
+        if "missed" not in facts:
+            return {"read": "missed"}
+        if facts["missed"] > float(row.get("at") or 0.0):
+            return {"say": OPUS_MISSED}
+    if kind in ("plan", "study", "family"):
+        # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
+        if "reading" not in facts:
+            return {"read": "reading"}
+        reading = facts["reading"]
+        if reading is not None and reading["state"] == "running":
+            return {"say": READING_FIRST}
+        if "lacks" not in facts:
+            return {"read": "lacks"}
+        if facts["lacks"]:
+            return {"say": facts["lacks"]}
+    if kind not in ("plan", "change"):
+        return {"say": ""}
+    if "run" not in facts:
+        return {"read": "run"}
+    if facts["run"]:
+        return {"say": RUN_GOING}
+    if "study" not in facts:
+        return {"read": "study"}
+    going = facts["study"]
+    if going:
+        return {"say": STUDY_GOING.format(name=going)}
+    if kind == "plan":
+        if "unit" not in facts:
+            return {"read": "unit"}
+        if facts["unit"]:
+            return {"say": UNIT_TO_OPUS if facts["opus"] else UNIT_FIRST}
+    return {"say": ""}
+
+
+
 __all__ = ["_is", "BUSY_WAIT_S", "CHANGE_NOT_ASKED", "CHANGE_PRESSED_KIND", "CHANGE_PRESSED_TEXT", "CHANGE_TO_OPUS",
            "NOTES_WAIT_S", "NOT_REPLANNED", "NOT_STARTED", "NO_CARD", "OLDER_PLAN", "OLD_CARD", "OPUS_ANSWERING", "OPUS_MISSED", "OPUS_STOPPED",
            "PART_NOT_KEPT", "READING_FIRST", "REPAIR_FIXED", "RUN_GOING", "SAVE_ROWS", "SAVE_WHILE_OPUS", "STILL_STARTING", "STUDY_GOING",
            "UNIT_FIRST", "UNIT_TO_OPUS", "WAKE_WAIT_S", "answer_of", "asked_wait", "brief_rows", "busy_after",
-           "failed_words", "family_line", "hint_of", "live_card", "not_saved", "not_started_why", "note_rows",
+           "failed_words", "family_line", "hint_of", "live_card", "missing_of", "not_saved", "not_started_why", "note_rows",
            "plan_started", "plan_step", "press_refusal", "reading_state", "reading_view", "repair_refusal",
            "save_refusal", "saved_line", "study_line", "unit_rows", "wake_key"]

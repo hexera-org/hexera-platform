@@ -10,10 +10,6 @@
 
 #![forbid(unsafe_code)]
 
-use card_rules_rs::port::APPROVED;
-use card_view_rs::port::{
-    OPUS_ANSWERING, OPUS_MISSED, READING_FIRST, RUN_GOING, STUDY_GOING, UNIT_FIRST, UNIT_TO_OPUS,
-};
 use display_names_rs::port::{lower, py_space};
 use ground_plane_rs::port::{iterate, type_name};
 use intake_formats_rs::port::{accepts, generic_check, is_cad, is_surface};
@@ -500,101 +496,6 @@ fn item(v: &Value, key: &str) -> R<Value> {
     })
 }
 
-/// The next fact or the answer: `Ok(Err(name))` asks for a fact not read yet.
-fn fact(facts: &Value, key: &'static str) -> R<Result<Value, &'static str>> {
-    if holds(facts, key)? {
-        Ok(Ok(item(facts, key)?))
-    } else {
-        Ok(Err(key))
-    }
-}
-
-fn say(text: &str) -> R<Value> {
-    Ok(json!({ "say": text }))
-}
-
-/// `a > x` for a float `x`: a number exactly by value (a bool is one), Python's TypeError for anything else.
-fn greater(a: &Value, x: f64) -> R<bool> {
-    match ty(a) {
-        "float" => Ok(number(a)? > x),
-        "int" | "bool" if x.is_nan() => Ok(false),
-        "int" | "bool" if x.is_infinite() => Ok(x < 0.0),
-        // (an int is above a float when it is above the float's floor)
-        "int" | "bool" => Ok(py_int(a)? > py_int(&json!(x.floor()))?),
-        kind => Err(format!(
-            "TypeError: '>' not supported between instances of '{kind}' and 'float'"
-        )),
-    }
-}
-
-fn decide(row: &Option<Value>, facts: &Value) -> R<Value> {
-    macro_rules! read {
-        ($key:literal) => {
-            match fact(facts, $key)? {
-                Ok(v) => v,
-                Err(name) => return Ok(json!({ "read": name })),
-            }
-        };
-    }
-    let Some(row) = row.as_ref().filter(|r| !r.is_null()) else {
-        return say("");
-    };
-    if equal(&get(row, "state")?, &json!(APPROVED)) {
-        return say("");
-    }
-    let kind = get(row, "kind")?;
-    let opus = read!("opus");
-    if truthy(&opus) {
-        if truthy(&read!("answering")) {
-            return say(OPUS_ANSWERING);
-        }
-        let missed = read!("missed");
-        let at = get(row, "at")?;
-        let at = if truthy(&at) {
-            number(&unlone(at)?)?
-        } else {
-            0.0
-        };
-        if greater(&missed, at)? {
-            return say(OPUS_MISSED);
-        }
-    }
-    if among(&kind, &["plan", "study", "family"]) {
-        let reading = read!("reading");
-        if !reading.is_null() && equal(&item(&reading, "state")?, &json!("running")) {
-            return say(READING_FIRST);
-        }
-        let lacks = read!("lacks");
-        if truthy(&lacks) {
-            return Ok(json!({ "say": lacks }));
-        }
-    }
-    if !among(&kind, &["plan", "change"]) {
-        return say("");
-    }
-    if truthy(&read!("run")) {
-        return say(RUN_GOING);
-    }
-    let going = read!("study");
-    if truthy(&going) {
-        let name = py_str(&unlone(going)?)?;
-        return say(&STUDY_GOING.replace("{name}", &name));
-    }
-    if equal(&kind, &json!("plan")) && truthy(&read!("unit")) {
-        return say(if truthy(&opus) {
-            UNIT_TO_OPUS
-        } else {
-            UNIT_FIRST
-        });
-    }
-    say("")
-}
-
-/// Port of `missing_of`: `{"say": text}` once decided, `{"read": fact}` for the next fact it needs.
-pub fn missing_of(row: Option<Value>, facts: Value) -> Result<Value, String> {
-    answer(decide(&row, &facts))
-}
-
 /// An error for the bindings, a lone surrogate in it as Python's own.
 fn answer_err(e: String) -> String {
     turn_rs::port::carry::out_err(e)
@@ -645,16 +546,10 @@ mod tests {
     }
 
     #[test]
-    fn the_card_asks_for_its_facts_in_order() {
-        let row = Some(json!({"state": "waiting", "kind": "plan"}));
-        assert_eq!(
-            missing_of(row.clone(), json!({})),
-            Ok(json!({"read": "opus"}))
-        );
-        let facts =
-            json!({"opus": false, "reading": null, "lacks": "", "run": false, "study": "S"});
-        let said = missing_of(row, facts).unwrap();
-        assert_eq!(said["say"], json!(STUDY_GOING.replace("{name}", "S")));
+    fn only_a_shell_or_mixed_stage_is_no_solid() {
+        assert_eq!(stage_says_solid(json!("shell")), Ok(false));
+        assert_eq!(stage_says_solid(json!("mixed")), Ok(false));
+        assert_eq!(stage_says_solid(json!(null)), Ok(true));
     }
 
     #[test]

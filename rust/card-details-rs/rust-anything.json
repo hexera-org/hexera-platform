@@ -1,0 +1,367 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/card_details.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "card-details-rs",
+  "exports": [
+    {
+      "name": "rowed",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 61,
+      "params": [
+        {
+          "name": "op",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "field",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fields",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 67,
+      "params": [
+        {
+          "name": "op",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "required",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 72,
+      "params": [
+        {
+          "name": "op",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "member",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 77,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shown",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "kind_words",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 115,
+      "params": [
+        {
+          "name": "op",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "lines_of",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 239,
+      "params": [
+        {
+          "name": "commands",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "about",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "target",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 320,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "row_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "named",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 332,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "item",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "op",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "moved_item",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 348,
+      "params": [
+        {
+          "name": "item",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "op",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "come",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "item"
+      ]
+    },
+    {
+      "name": "change",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 354,
+      "params": [
+        {
+          "name": "controls",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "edit",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "about",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 410,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "in_words",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 420,
+      "params": [
+        {
+          "name": "op",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rows",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 428,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "lines",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 208,
+      "reason": "takes an engineer/settable.Settable, which would cross as plain data, not as the class (lines_of is ported)"
+    },
+    {
+      "name": "used",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 94,
+      "reason": "takes an engineer/settable.Settable, which would cross as plain data, not as the class (reached through lines_of)"
+    },
+    {
+      "name": "moved",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 342,
+      "reason": "its only output is the item it changes (moved_item is ported)"
+    },
+    {
+      "name": "read",
+      "file": "src/meshpipeline/application/card_details.py",
+      "line": 433,
+      "reason": "checks each command with contracts/workspace.FormDetailItem (pydantic) and logs: kept with card_older"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

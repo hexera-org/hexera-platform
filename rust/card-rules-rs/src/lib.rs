@@ -117,6 +117,19 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                 .ok()
         }
         let builtins = py.import("builtins").ok()?;
+        // The builtin Unicode error class a value is one of: its slots are what str() reads.
+        let unicode_base = |value: &Bound<'_, PyAny>| {
+            [
+                "UnicodeDecodeError",
+                "UnicodeEncodeError",
+                "UnicodeTranslateError",
+            ]
+            .into_iter()
+            .find_map(|name| {
+                let base = builtins.getattr(name).ok()?;
+                value.is_instance(&base).ok()?.then_some(base)
+            })
+        };
         let text = pyconv::to_py(py, encoded)
             .ok()?
             .into_bound(py)
@@ -177,6 +190,14 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     if !value.get_type().is(&target) {
                         return None;
                     }
+                    // A Unicode error made without its initializer has empty slots: the builtin
+                    // class's own initializer fills them from args.
+                    if let Some(unicode) = unicode_base(&value) {
+                        let mut items = vec![value.clone()];
+                        items.extend(tuple.iter());
+                        let init = unicode.getattr("__init__").ok()?;
+                        let _ = init.call1(pyo3::types::PyTuple::new(py, items).ok()?);
+                    }
                     if needs_text {
                         let state = base
                             .getattr("__dict__")
@@ -225,6 +246,47 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                         } else {
                             setter.call1((&field, &value, restored)).ok()?;
                         }
+                    }
+                }
+            }
+            // A codec's error handler may move a Unicode error's start, end and reason after its
+            // args were set, and str() renders the fields. Each is set through the builtin
+            // class's own slot, never a subclass's property; one the class cannot hold is an
+            // error that says so, not a ValueError of the raw text.
+            if let Some(unicode) = unicode_base(&value) {
+                let decode = unicode.is(&builtins.getattr("UnicodeDecodeError").ok()?);
+                let translate = unicode.is(&builtins.getattr("UnicodeTranslateError").ok()?);
+                let lookup = py.import("inspect").ok()?.getattr("getattr_static").ok()?;
+                for key in ["encoding", "object", "start", "end", "reason"] {
+                    let Some(v) = error.get(key) else { continue };
+                    let restored = pyconv::to_py(py, v).ok()?.into_bound(py);
+                    let (fits, want) = match key {
+                        "start" | "end" => {
+                            (restored.is_instance_of::<pyo3::types::PyInt>(), "an int")
+                        }
+                        "object" if decode => {
+                            (restored.is_instance_of::<pyo3::types::PyBytes>(), "bytes")
+                        }
+                        "encoding" if translate => (
+                            restored.is_none() || restored.is_instance_of::<PyString>(),
+                            "a str or None",
+                        ),
+                        _ => (restored.is_instance_of::<PyString>(), "a str"),
+                    };
+                    let refused = if fits {
+                        lookup
+                            .call1((&unicode, key))
+                            .and_then(|field| field.call_method1("__set__", (&value, &restored)))
+                            .err()
+                            .map(|e| e.to_string())
+                    } else {
+                        Some(format!("{key} must be {want}"))
+                    };
+                    if let Some(why) = refused {
+                        let shown = restored.repr().map(|r| r.to_string()).unwrap_or_default();
+                        return Some(pyo3::exceptions::PyTypeError::new_err(format!(
+                            "rust-anything: the port raised {kind} with {key}={shown}, which it cannot hold: {why}"
+                        )));
                     }
                 }
             }
@@ -496,6 +558,10 @@ mod py_str {
     pub fn one_kind(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "kind")
     }
+
+    pub fn one_new_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
+        one(obj, "new_id")
+    }
 }
 
 fn title_inner(kind: String, rest: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
@@ -542,6 +608,8 @@ fn shown_inner(
     row: Option<Bound<'_, PyAny>>,
     missing: Option<Bound<'_, PyAny>>,
     missing_row: Option<Bound<'_, PyAny>>,
+    note: Option<Bound<'_, PyAny>>,
+    changeable: Option<Bound<'_, PyAny>>,
     suggest: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let row: Option<serde_json::Value> = match &row {
@@ -556,25 +624,35 @@ fn shown_inner(
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
+    let note: Option<serde_json::Value> = match &note {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let changeable: Option<serde_json::Value> = match &changeable {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
     let suggest: Option<serde_json::Value> = match &suggest {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::shown(row, missing, missing_row, suggest)?;
+    let out = port::shown(row, missing, missing_row, note, changeable, suggest)?;
     Ok(out)
 }
 
 /// `shown`.
 #[pyfunction]
-#[pyo3(name = "shown", signature = (row, *, missing=None, missing_row=None, suggest=None))]
+#[pyo3(name = "shown", signature = (row, *, missing=None, missing_row=None, note=None, changeable=None, suggest=None))]
 fn shown_py(
     py: Python<'_>,
     row: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] missing: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] missing_row: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] note: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] changeable: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] suggest: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    shown_inner(row, missing, missing_row, suggest)
+    shown_inner(row, missing, missing_row, note, changeable, suggest)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -1017,6 +1095,90 @@ fn hold_part_row_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn hold_form_row_inner(
+    row: Option<Bound<'_, PyAny>>,
+    card_id: Bound<'_, PyAny>,
+    revision: Bound<'_, PyAny>,
+    form: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let row: Option<serde_json::Value> = match &row {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let card_id: serde_json::Value = crate::pyconv::FromPy::from_py(&card_id)?;
+    let revision: serde_json::Value = crate::pyconv::FromPy::from_py(&revision)?;
+    let form: serde_json::Value = crate::pyconv::FromPy::from_py(&form)?;
+    let out = port::hold_form_row(row, card_id, revision, form)?;
+    Ok(out)
+}
+
+/// `hold_form_row`.
+#[pyfunction]
+#[pyo3(name = "hold_form_row", signature = (row, card_id, revision, form))]
+fn hold_form_row_py(
+    py: Python<'_>,
+    row: Option<Bound<'_, PyAny>>,
+    card_id: Bound<'_, PyAny>,
+    revision: Bound<'_, PyAny>,
+    form: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    hold_form_row_inner(row, card_id, revision, form)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn can_change_inner(row: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let row: Option<serde_json::Value> = match &row {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::can_change(row)?;
+    Ok(out)
+}
+
+/// `can_change`.
+#[pyfunction]
+#[pyo3(name = "can_change", signature = (row))]
+fn can_change_py(py: Python<'_>, row: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    can_change_inner(row)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn again_step_inner(
+    row: Option<Bound<'_, PyAny>>,
+    card_id: Bound<'_, PyAny>,
+    revision: Bound<'_, PyAny>,
+    part: Bound<'_, PyAny>,
+    new_id: String,
+) -> Result<serde_json::Value, String> {
+    let row: Option<serde_json::Value> = match &row {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let card_id: serde_json::Value = crate::pyconv::FromPy::from_py(&card_id)?;
+    let revision: serde_json::Value = crate::pyconv::FromPy::from_py(&revision)?;
+    let part: serde_json::Value = crate::pyconv::FromPy::from_py(&part)?;
+    let out = port::again_step(row, card_id, revision, part, new_id)?;
+    Ok(out)
+}
+
+/// `again_step`.
+#[pyfunction]
+#[pyo3(name = "again_step", signature = (row, card_id, revision, part, new_id))]
+fn again_step_py(
+    py: Python<'_>,
+    row: Option<Bound<'_, PyAny>>,
+    card_id: Bound<'_, PyAny>,
+    revision: Bound<'_, PyAny>,
+    part: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::py_str::one_new_id)] new_id: String,
+) -> PyResult<Py<PyAny>> {
+    again_step_inner(row, card_id, revision, part, new_id)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn over_row_inner(
     row: Option<Bound<'_, PyAny>>,
     why: Bound<'_, PyAny>,
@@ -1274,6 +1436,9 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::repair_set_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::again_row_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::hold_part_row_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::hold_form_row_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::can_change_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::again_step_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::over_row_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::claim_step_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::started_row_py, m)?)?;

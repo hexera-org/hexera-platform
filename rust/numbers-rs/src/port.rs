@@ -277,6 +277,87 @@ fn unknown_in(message: &str, allowed: &Value) -> R<Vec<String>> {
     Ok(missing)
 }
 
+/// `named(obj, name)`: every number in a record piece with where it stands in it ("a > b > c").
+fn named(obj: &Value, name: &str, out: &mut Vec<(String, f64)>) -> R<()> {
+    if let Some(pairs) = turn_rs::port::dicts::items_of(obj) {
+        for (k, v) in pairs {
+            let k = turn_rs::port::py_str(&k)?;
+            named(
+                &v,
+                &if name.is_empty() {
+                    k
+                } else {
+                    format!("{name} > {k}")
+                },
+                out,
+            )?;
+        }
+        return Ok(());
+    }
+    match (type_name(obj), obj) {
+        ("list" | "tuple", _) => iterate(obj)?.iter().try_for_each(|v| named(v, name, out))?,
+        ("int" | "float", _) => out.extend(
+            Some(number(obj)?)
+                .filter(|x| x.is_finite())
+                .map(|x| (name.to_owned(), x)),
+        ),
+        (_, Value::String(s)) => {
+            out.extend(scan(s)?.into_iter().map(|said| (name.to_owned(), said.1)))
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// `nearest`: the record's own numbers nearest one that is not in it, each with where it stands.
+fn nearest_to(number: &str, record: &Value, most: i64) -> R<String> {
+    let Some(want) = scan(number)?.first().map(|s| s.1).filter(|w| *w > 0.0) else {
+        return Ok(String::new());
+    };
+    let mut all = Vec::new();
+    named(record, "", &mut all)?;
+    let round6 = |x: f64| format!("{x:.6}").parse::<f64>().unwrap_or(x);
+    let mut rows: Vec<(f64, String)> = Vec::new();
+    for (name, v) in all.into_iter().filter(|(_, v)| *v != 0.0) {
+        let row = (
+            round6((v.abs() / want).ln().abs()),
+            format!("{} ({name})", measured_setup_rs::port::g(v.abs(), 6)),
+        );
+        if !rows.contains(&row) {
+            rows.push(row);
+        }
+    }
+    rows.sort_by(|a, b| {
+        a.0.total_cmp(&b.0)
+            .then_with(|| a.1.chars().cmp(b.1.chars()))
+    });
+    let n = rows.len() as i64;
+    let end = usize::try_from(if most < 0 {
+        (n + most).max(0)
+    } else {
+        most.min(n)
+    })
+    .unwrap_or_default();
+    Ok(rows[..end]
+        .iter()
+        .map(|r| r.1.as_str())
+        .collect::<Vec<_>>()
+        .join(", "))
+}
+
+/// Port of `nearest` (`src/meshpipeline/engineer/numbers.py:138`).
+pub fn nearest(number: Value, record: Value, most: Option<i64>) -> Result<Value, String> {
+    let _call = call();
+    answer((|| {
+        let number = str_or_empty(&unlone(number)?)?;
+        Ok(json!(nearest_to(
+            &number,
+            &unlone(record)?,
+            most.unwrap_or(2)
+        )?))
+    })())
+}
+
 /// Port of `numbers_in` (`src/meshpipeline/engineer/numbers.py:36`).
 pub fn numbers_in(text: serde_json::Value) -> Result<serde_json::Value, String> {
     let _call = call();
