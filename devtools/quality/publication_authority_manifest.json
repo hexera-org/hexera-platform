@@ -3769,9 +3769,9 @@
   "roots": []
  },
  {
-  "context": "api/v1/simulation.py::_viewer_data::error#1|NotAPublisher|not-a-publisher|",
+  "context": "api/v1/simulation.py::_viewer_read::error#1|NotAPublisher|not-a-publisher|",
   "path": "api/v1/simulation.py",
-  "qualname": "_viewer_data",
+  "qualname": "_viewer_read",
   "semantic": "error",
   "method": "error",
   "ordinal": 1,
@@ -3782,9 +3782,9 @@
   "roots": []
  },
  {
-  "context": "api/v1/simulation.py::_viewer_data::error#2|NotAPublisher|not-a-publisher|",
+  "context": "api/v1/simulation.py::_viewer_read::error#2|NotAPublisher|not-a-publisher|",
   "path": "api/v1/simulation.py",
-  "qualname": "_viewer_data",
+  "qualname": "_viewer_read",
   "semantic": "error",
   "method": "error",
   "ordinal": 2,
@@ -4063,9 +4063,35 @@
   ]
  },
  {
+  "context": "application/artifact_uploader.py::resolve_engine::error#1|NotAPublisher|not-a-publisher|",
+  "path": "application/artifact_uploader.py",
+  "qualname": "resolve_engine",
+  "semantic": "error",
+  "method": "error",
+  "ordinal": 1,
+  "receiver": "logger",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
   "context": "application/artifact_uploader.py::upload_job_artifacts::error#1|NotAPublisher|not-a-publisher|",
   "path": "application/artifact_uploader.py",
   "qualname": "upload_job_artifacts",
+  "semantic": "error",
+  "method": "error",
+  "ordinal": 1,
+  "receiver": "logger",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "application/artifact_uploader.py::verify_workspace_contract::error#1|NotAPublisher|not-a-publisher|",
+  "path": "application/artifact_uploader.py",
+  "qualname": "verify_workspace_contract",
   "semantic": "error",
   "method": "error",
   "ordinal": 1,
@@ -4830,6 +4856,19 @@
   "roots": [
    "application/flow_kind.py::re.Pattern"
   ]
+ },
+ {
+  "context": "application/geometry_check.py::file_schema::search#1|NotAPublisher|not-a-publisher|",
+  "path": "application/geometry_check.py",
+  "qualname": "file_schema",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "_FILE_SCHEMA",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
  },
  {
   "context": "application/geometry_confirmation.py::check_said_of::search#1|NotAPublisher|not-a-publisher|",
@@ -6606,12 +6645,25 @@
   ]
  },
  {
-  "context": "cad/alpha_wrap/watched.py::run_child::search#1|NotAPublisher|not-a-publisher|cad/alpha_wrap/watched.py::re.Pattern",
+  "context": "cad/alpha_wrap/watched.py::run_child::search#1|NotAPublisher|not-a-publisher|",
   "path": "cad/alpha_wrap/watched.py",
   "qualname": "run_child",
   "semantic": "search",
   "method": "search",
   "ordinal": 1,
+  "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "cad/alpha_wrap/watched.py::run_child::search#2|NotAPublisher|not-a-publisher|cad/alpha_wrap/watched.py::re.Pattern",
+  "path": "cad/alpha_wrap/watched.py",
+  "qualname": "run_child",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 2,
   "receiver": "capped",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
@@ -6621,12 +6673,12 @@
   ]
  },
  {
-  "context": "cad/alpha_wrap/watched.py::run_child::search#2|NotAPublisher|not-a-publisher|cad/alpha_wrap/watched.py::re.Pattern",
+  "context": "cad/alpha_wrap/watched.py::run_child::search#3|NotAPublisher|not-a-publisher|cad/alpha_wrap/watched.py::re.Pattern",
   "path": "cad/alpha_wrap/watched.py",
   "qualname": "run_child",
   "semantic": "search",
   "method": "search",
-  "ordinal": 2,
+  "ordinal": 3,
   "receiver": "capped",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
@@ -7269,45 +7321,30 @@
   "roots": []
  },
  {
-  "context": "cad/repair/ending.py::backfill_ending::search#1|NotAPublisher|not-a-publisher|",
-  "path": "cad/repair/ending.py",
-  "qualname": "backfill_ending",
+  "context": "cad/repair/brep_faults.py::step_length_unit::search#1|NotAPublisher|not-a-publisher|",
+  "path": "cad/repair/brep_faults.py",
+  "qualname": "step_length_unit",
   "semantic": "search",
   "method": "search",
   "ordinal": 1,
-  "receiver": "_STOPPED_RE",
+  "receiver": "_SI",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
   "gated_required": false,
   "roots": []
  },
  {
-  "context": "cad/repair/ending.py::backfill_ending::search#2|NotAPublisher|not-a-publisher|",
-  "path": "cad/repair/ending.py",
-  "qualname": "backfill_ending",
+  "context": "cad/repair/engine.py::_run.fallback::search#1|NotAPublisher|not-a-publisher|",
+  "path": "cad/repair/engine.py",
+  "qualname": "_run.fallback",
   "semantic": "search",
   "method": "search",
-  "ordinal": 2,
-  "receiver": "_ATTEMPTED_RE",
+  "ordinal": 1,
+  "receiver": "S",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
   "gated_required": false,
   "roots": []
- },
- {
-  "context": "cad/repair/investigator_tools.py::_render_kernel::screenshot#1|NotAPublisher|not-a-publisher|cad/repair/investigator_tools.py::result of pv.Plotter(off_screen=True, window_size=[width, height])",
-  "path": "cad/repair/investigator_tools.py",
-  "qualname": "_render_kernel",
-  "semantic": "screenshot",
-  "method": "screenshot",
-  "ordinal": 1,
-  "receiver": "plotter",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": [
-   "cad/repair/investigator_tools.py::result of pv.Plotter(off_screen=True, window_size=[width, height])"
-  ]
  },
  {
   "context": "cad/repair/mesh_probe.py::classify::search#1|NotAPublisher|not-a-publisher|",
@@ -7388,9 +7425,9 @@
   "roots": []
  },
  {
-  "context": "cad/repair_v4/site_renders.py::_draw::screenshot#1|NotAPublisher|not-a-publisher|cad/repair_v4/site_renders.py::result of pv.Plotter(off_screen=True, window_size=[px, px])",
-  "path": "cad/repair_v4/site_renders.py",
-  "qualname": "_draw",
+  "context": "cad/repair/render.py::_render_kernel::screenshot#1|NotAPublisher|not-a-publisher|cad/repair/render.py::result of pv.Plotter(off_screen=True, window_size=[width, height])",
+  "path": "cad/repair/render.py",
+  "qualname": "_render_kernel",
   "semantic": "screenshot",
   "method": "screenshot",
   "ordinal": 1,
@@ -7399,51 +7436,12 @@
   "lifecycle": "not-a-publisher",
   "gated_required": false,
   "roots": [
-   "cad/repair_v4/site_renders.py::result of pv.Plotter(off_screen=True, window_size=[px, px])"
+   "cad/repair/render.py::result of pv.Plotter(off_screen=True, window_size=[width, height])"
   ]
  },
  {
-  "context": "cad/repair_v4/verdict/netgen_occ_script.py::_named_face::search#1|NotAPublisher|not-a-publisher|",
-  "path": "cad/repair_v4/verdict/netgen_occ_script.py",
-  "qualname": "_named_face",
-  "semantic": "search",
-  "method": "search",
-  "ordinal": 1,
-  "receiver": "re",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": []
- },
- {
-  "context": "cad/repair_v5/brep_faults.py::step_length_unit::search#1|NotAPublisher|not-a-publisher|",
-  "path": "cad/repair_v5/brep_faults.py",
-  "qualname": "step_length_unit",
-  "semantic": "search",
-  "method": "search",
-  "ordinal": 1,
-  "receiver": "_SI",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": []
- },
- {
-  "context": "cad/repair_v5/engine.py::_run.fallback::search#1|NotAPublisher|not-a-publisher|",
-  "path": "cad/repair_v5/engine.py",
-  "qualname": "_run.fallback",
-  "semantic": "search",
-  "method": "search",
-  "ordinal": 1,
-  "receiver": "S",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": []
- },
- {
-  "context": "cad/repair_v5/result.py::is_plain::search#1|NotAPublisher|not-a-publisher|",
-  "path": "cad/repair_v5/result.py",
+  "context": "cad/repair/result.py::is_plain::search#1|NotAPublisher|not-a-publisher|",
+  "path": "cad/repair/result.py",
   "qualname": "is_plain",
   "semantic": "search",
   "method": "search",
@@ -7455,8 +7453,36 @@
   "roots": []
  },
  {
-  "context": "cad/repair_v5/verifier.py::customer_problems::search#1|NotAPublisher|not-a-publisher|cad/repair_v5/verifier.py::re.Pattern[str]",
-  "path": "cad/repair_v5/verifier.py",
+  "context": "cad/repair/site_renders.py::_draw::screenshot#1|NotAPublisher|not-a-publisher|cad/repair/site_renders.py::result of pv.Plotter(off_screen=True, window_size=[px, px])",
+  "path": "cad/repair/site_renders.py",
+  "qualname": "_draw",
+  "semantic": "screenshot",
+  "method": "screenshot",
+  "ordinal": 1,
+  "receiver": "plotter",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": [
+   "cad/repair/site_renders.py::result of pv.Plotter(off_screen=True, window_size=[px, px])"
+  ]
+ },
+ {
+  "context": "cad/repair/verdict/netgen_occ_script.py::_named_face::search#1|NotAPublisher|not-a-publisher|",
+  "path": "cad/repair/verdict/netgen_occ_script.py",
+  "qualname": "_named_face",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "cad/repair/verifier.py::customer_problems::search#1|NotAPublisher|not-a-publisher|cad/repair/verifier.py::re.Pattern[str]",
+  "path": "cad/repair/verifier.py",
   "qualname": "customer_problems",
   "semantic": "search",
   "method": "search",
@@ -7466,12 +7492,12 @@
   "lifecycle": "not-a-publisher",
   "gated_required": false,
   "roots": [
-   "cad/repair_v5/verifier.py::re.Pattern[str]"
+   "cad/repair/verifier.py::re.Pattern[str]"
   ]
  },
  {
-  "context": "cad/repair_v5/verifier.py::customer_problems::search#2|NotAPublisher|not-a-publisher|",
-  "path": "cad/repair_v5/verifier.py",
+  "context": "cad/repair/verifier.py::customer_problems::search#2|NotAPublisher|not-a-publisher|",
+  "path": "cad/repair/verifier.py",
   "qualname": "customer_problems",
   "semantic": "search",
   "method": "search",
@@ -7994,6 +8020,58 @@
   "method": "search",
   "ordinal": 1,
   "receiver": "_INTERNAL",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engineer/routes/gmsh_fea.py::_volume::check#1|NotAPublisher|not-a-publisher|",
+  "path": "engineer/routes/gmsh_fea.py",
+  "qualname": "_volume",
+  "semantic": "check",
+  "method": "check",
+  "ordinal": 1,
+  "receiver": "SPOT",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engineer/surface_watch.py::SurfaceWatch.line::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engineer/surface_watch.py",
+  "qualname": "SurfaceWatch.line",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "END_2D_LINE",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engineer/surface_watch.py::SurfaceWatch.line::search#2|NotAPublisher|not-a-publisher|",
+  "path": "engineer/surface_watch.py",
+  "qualname": "SurfaceWatch.line",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 2,
+  "receiver": "START_2D_LINE",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engineer/surface_watch.py::SurfaceWatch.line::search#3|NotAPublisher|not-a-publisher|",
+  "path": "engineer/surface_watch.py",
+  "qualname": "SurfaceWatch.line",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 3,
+  "receiver": "SURFACE_LINE",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
   "gated_required": false,
@@ -10205,6 +10283,19 @@
   "roots": []
  },
  {
+  "context": "engines/mesher_log.py::parse_line::search#5|NotAPublisher|not-a-publisher|",
+  "path": "engines/mesher_log.py",
+  "qualname": "parse_line",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 5,
+  "receiver": "_DONE",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
   "context": "engines/mesher_stage.py::improve_words::search#1|NotAPublisher|not-a-publisher|",
   "path": "engines/mesher_stage.py",
   "qualname": "improve_words",
@@ -11026,6 +11117,84 @@
   "roots": [
    "engines/snappy/snappy_runner.py::result of _TB.for_stl(_wall_stl, wall_cell=base_actual / 2 ** smax, budget_cells=_TB.full_budget(_t_used, float(_t_lim)), n_layers=_t_lay, cost_scale=_TB.SNAPPY_BAND_SCALE)"
   ]
+ },
+ {
+  "context": "engines/snappy/snappy_runner.py::set_layer_heights::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/snappy/snappy_runner.py",
+  "qualname": "set_layer_heights",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engines/snappy/stages.py::_face_values::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/snappy/stages.py",
+  "qualname": "_face_values",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "re.compile(b'\\\\n\\\\s*\\\\\"?' + re.escape(name.encode()) + b'\\\\\"?\\\\s*\\\\{[^{}]*?\\\\bvalue\\\\s+(?:uniform\\\\s+([-+0-9.eE]+)|nonuniform\\\\s+List<scalar>\\\\s*(\\\\d+)\\\\s*\\\\()')",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engines/snappy/stages.py::_worst_square::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/snappy/stages.py",
+  "qualname": "_worst_square",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engines/snappy/stages.py::at_fault::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/snappy/stages.py",
+  "qualname": "at_fault",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engines/snappy/stages.py::patches::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/snappy/stages.py",
+  "qualname": "patches",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engines/snappy/stages.py::wants_layers::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/snappy/stages.py",
+  "qualname": "wants_layers",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
  },
  {
   "context": "engines/snappy/wall_price.py::included_angle_of::search#1|NotAPublisher|not-a-publisher|",
@@ -11894,6 +12063,19 @@
   "roots": [
    "render/scout_snapshots.py::result of pv.Plotter(off_screen=True, window_size=[1200, 800], shape=(2, 3), border=True)"
   ]
+ },
+ {
+  "context": "render/stage_views.py::_is_wall::search#1|NotAPublisher|not-a-publisher|",
+  "path": "render/stage_views.py",
+  "qualname": "_is_wall",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "DOMAIN_RE",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
  },
  {
   "context": "render/user_look.py::see_through::screenshot#1|NotAPublisher|not-a-publisher|agents/reviewer/cad_views.py::result of pv.Plotter(shape=(1, 2), off_screen=True, window_size=WINDOW, border=False),sandbox/backend.py::result of pv.Plotter(off_screen=True, window_size=[self._limits.screenshot_w, self._limits.screenshot_h])",
