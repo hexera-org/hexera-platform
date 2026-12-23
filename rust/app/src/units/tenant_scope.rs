@@ -24,6 +24,8 @@ mod auth_session;
 mod export_columns;
 #[path = "firebase_token.rs"]
 mod firebase_token;
+#[path = "standard_reading.rs"]
+mod standard_reading;
 use crate::original;
 use crate::python_api::{self, json as respond};
 
@@ -631,9 +633,12 @@ fn standard_body(
 
 /// `PUT /api/v1/organization/meshing-standard` (`meshing_standard_service.save`). No words: Quads clears the
 /// standard, Triangles keeps the switch with no words and no reading (audited as cleared). Words: the reading kept
-/// with the same words, else read now by the builder model, both through the geometry service (engines stay
-/// Python, ADR-012); the model is asked outside any transaction and its answer never decides whether the words
-/// are saved. Without a service, words are Python's.
+/// with the same words, else read now by the builder model (units/standard_reading.rs on rust/model-inference; the
+/// geometry service's own reading when the model layer is not installed); the model is asked outside any
+/// transaction and its answer never decides whether the words are saved. The page's lines for a read standard
+/// (`MS.understood`) come from the geometry service (engines stay Python, ADR-012): without a service, words are
+/// Python's, and so are words holding U+10F800..U+10FFFF (the notes ports carry lone surrogates there). The save
+/// runs to its end in a task of its own, as uvicorn runs Python's handler to its end when the client goes.
 async fn save_standard(req: Request) -> Response {
     let (parts, body) = req.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
@@ -645,7 +650,9 @@ async fn save_standard(req: Request) -> Response {
     let Some((words, kind, set)) = standard_body(&parts.headers, &bytes) else {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     };
-    if !words.is_empty() && !crate::geometry::configured() {
+    if !words.is_empty()
+        && (!crate::geometry::configured() || words.chars().any(|c| u32::from(c) >= 0x10_F800))
+    {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     }
     let req = Request::from_parts(parts, axum::body::Body::empty());
@@ -677,19 +684,20 @@ async fn save_standard(req: Request) -> Response {
     };
     // STD-4: the switch counts as the user's when they set it (Triangles can only be set)
     let chosen = set || kind == "triangles";
-    let got = if words.is_empty() && kind == "quads" {
-        sqlx::query("DELETE FROM organization_meshing_standards WHERE organization_meshing_standards.organization_id = $1")
+    let (owner_id, organization_id) = (p.owner_id.clone(), p.organization_id.clone());
+    let task = tokio::spawn(async move {
+        let got = if words.is_empty() && kind == "quads" {
+            sqlx::query("DELETE FROM organization_meshing_standards WHERE organization_meshing_standards.organization_id = $1")
             .bind(org)
             .execute(pool)
             .await
             .map_err(|e| e.to_string())
             .map(|_| json!({ "text": "", "lines": [], "status": "empty", "shell_elements": "quads",
                              "shell_elements_set": false, "updated_by": null, "updated_at": null }))
-    } else {
-        save_words(pool, org, &p.owner_id, &words, kind, chosen).await
-    };
-    match got {
-        Ok(view) => {
+        } else {
+            save_words(pool, org, &owner_id, &words, kind, chosen).await
+        };
+        if let Ok(view) = &got {
             let saved = view["status"] != "empty";
             crate::audit::record_with(
                 if saved {
@@ -698,14 +706,18 @@ async fn save_standard(req: Request) -> Response {
                     "meshing_standard.cleared"
                 },
                 "console",
-                &p.organization_id,
+                &organization_id,
                 "",
                 &json!({ "chars": words.chars().count(), "read": view["status"] == "read",
                          "shell_elements": view["shell_elements"] }),
             );
-            respond(StatusCode::OK, &view)
         }
-        Err(e) => python_api::server_error("tenant_scope", e),
+        got
+    });
+    match task.await {
+        Ok(Ok(view)) => respond(StatusCode::OK, &view),
+        Ok(Err(e)) => python_api::server_error("tenant_scope", e),
+        Err(e) => python_api::server_error("tenant_scope", e.to_string()),
     }
 }
 
@@ -723,10 +735,16 @@ async fn save_words(
         Value::Null
     } else {
         let row = standard_row(org).await?;
-        let args = json!({ "text": words, "user_id": owner_id,
-                           "row_text": row.as_ref().map(|r| r.0.clone()),
-                           "row_reading": row.and_then(|r| r.1) });
-        crate::geometry::call("standard_reading", &args).await?
+        if crate::models::ready() {
+            // read here on rust/model-inference (units/standard_reading.rs)
+            let kept = row.as_ref().map(|r| (r.0.as_str(), r.1.as_ref()));
+            standard_reading::reading(words, owner_id, kept).await?
+        } else {
+            let args = json!({ "text": words, "user_id": owner_id,
+                               "row_text": row.as_ref().map(|r| r.0.clone()),
+                               "row_reading": row.and_then(|r| r.1) });
+            crate::geometry::call("standard_reading", &args).await?
+        }
     };
     let updated_by: String = owner_id.chars().take(320).collect();
     let (text, saved, by, at, shell, shell_set) = sqlx::query_as::<

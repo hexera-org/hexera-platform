@@ -1,0 +1,70 @@
+{
+  "unit": "src/meshpipeline/engines/notes_question.py",
+  "files": 6,
+  "fingerprint": "776844a150595786",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/mesh_controls.py": "eecbe784b4e80a02a51854fd424f785ee46ed293031dec810e24b985defe46f8",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/notes_question.py": "8cf55573ec1fdd0e86e9aff7a84487005867e739277525c5d15054ed5a1c43d2"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1168,
+  "cases_hash": "deb014166c88b7c9",
+  "coverage": {
+    "lines": 150,
+    "reached": 148,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/notes_question.py",
+        "lines": 150,
+        "reached": 148,
+        "missed": "287-288"
+      }
+    ]
+  },
+  "generated": 1168,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/mesh_controls.py",
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/engines/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/notes-question-rs",
+      "--messages",
+      "--inputs",
+      "rust/notes-question-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

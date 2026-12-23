@@ -2149,6 +2149,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "notes-question-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3121,6 +3136,7 @@ dependencies = [
  "mesh-report-rs",
  "message-runs-rs",
  "model-inference",
+ "notes-question-rs",
  "num-bigint",
  "pagination-rs",
  "part-matches-notes-rs",

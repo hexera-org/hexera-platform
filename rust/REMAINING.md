@@ -65,11 +65,11 @@ Plan (2026-12-20):
   agents/builder, agents/reviewer, the engineer) that has to be ported over it; ADR-004 says the langgraph
   agents become plain Rust state machines.
 
-- (`PUT` and `GET /api/v1/organization/meshing-standard` are in Rust: the empty saves always (they were proxied
-  by the generic validation step until 2026-12-20), words and read standards through the geometry service when it
-  is configured: `MS.read_at_save`/`kept_reading` and `MS.understood` stay in engines/, so the builder model is
-  still asked by Python there. Moving that call onto rust/model-inference needs mesh_requirements' prompt, tool
-  schema and key in Rust.)
+- (`PUT` and `GET /api/v1/organization/meshing-standard` are in Rust: the empty saves always; words with the geometry service
+  configured, the reading made in Rust on rust/model-inference (units/standard_reading.rs over notes-question-rs, byte-identical
+  provider requests; check_standard.sh 0 differ) and the page's lines (`MS.understood`) drawn by the geometry service. Left:
+  `MS.understood` itself, i.e. engines/mesh_requirements.check and MS.checked/lines - the reader's rules engine, its own unit;
+  once ported, word saves no longer need the service.)
 - `POST /api/v1/chat/message`, `GET /api/v1/chat/engineer/{session_id}/{key}`, `POST /api/v1/chat/engineer/{session_id}/stop`.
 - `POST /api/v1/simulation/{job_id}/review/run`.
 

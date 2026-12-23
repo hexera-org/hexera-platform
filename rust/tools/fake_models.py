@@ -14,7 +14,9 @@ Each provider request takes the next spec from the queue:
   {"status": 200, "json": {...}, "headers": {...}}            a JSON body
   {"status": 200, "raw": "text", "content_type": "..."}       a body sent as it is (malformed bodies)
   {"status": 200, "sse": [{"event": "...", "data": {...}}]}   a server-sent event stream; "data" may be a
-                                                              string, sent as it is; "event" may be omitted
+                                                              string, sent as it is; "event" may be omitted;
+                                                              an event's "sleep" waits that long before it
+                                                              (a slow stream: no read waits long, the whole does)
   {"sleep": 2.5, ...}                                         wait this long before answering (timeouts)
   {"close": true}                                             drop the connection without an answer
 A request with no spec left is answered 500 {"error": "fake_models: no scripted response"} and logged.
@@ -137,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
             data = ev.get("data")
             text = data if isinstance(data, str) else json.dumps(data)
             head = f"event: {ev['event']}\n" if ev.get("event") else ""
-            chunks.append(f"{head}data: {text}\n\n".encode())
+            chunks.append((float(ev.get("sleep") or 0), f"{head}data: {text}\n\n".encode()))
         self.close_connection = True
         self.send_response(status)
         self.send_header("connection", "close")
@@ -146,7 +148,9 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in extra.items():
             self.send_header(k, str(v))
         self.end_headers()
-        for c in chunks:
+        for gap, c in chunks:
+            if gap:
+                time.sleep(gap)
             self.wfile.write(f"{len(c):x}\r\n".encode() + c + b"\r\n")
             self.wfile.flush()
         self.wfile.write(b"0\r\n\r\n")

@@ -43,6 +43,13 @@ from datetime import UTC, datetime
 
 from meshpipeline.contracts.event_stream import StaleExecutionPublish
 from meshpipeline.engines import mesh_requirements as MR
+from meshpipeline.engines.notes_question import (  # noqa: F401 - moved there unchanged; read here as before
+    SOURCE,
+    _state,
+    kept_reading,
+    key_of,
+    messages,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,8 +57,6 @@ RULE_READ = "STD-1"
 RULE_MERGE = "STD-2"
 #: the pipeline state field and the dispatch argument that carry the standard into a run
 STATE_KEY = "meshing_standard"
-#: the source the standard's text is shown to the model under (contracts/user_notes.SOURCE_SETTINGS)
-SOURCE = "settings"
 #: the most of a standard kept: every word of it is read (the reader shows the model MR.MAX_CHARS)
 MAX_CHARS = MR.MAX_CHARS
 #: how long the reading at save time may take before the text is saved unread (it is read at run time)
@@ -125,21 +130,6 @@ def switch_chosen(std: Mapping | None) -> str:
     if got == TRIANGLES:
         return TRIANGLES
     return QUADS if got == QUADS and (std or {}).get("shell_elements_set") is True else ""
-
-
-def _state(text: str, user_id: str = "") -> dict:
-    return {"user_notes": [{"text": str(text), "source": SOURCE}], "user_id": str(user_id or "")}
-
-
-def messages(text: str) -> list[dict]:
-    """The question the reader asks about the standard: the notes' own, with the standard as the one note and no
-    route (STD-1: the same question at save time and on every route, so one reading serves them all)."""
-    return MR.messages_for(_state(text), route="")
-
-
-def key_of(text: str) -> str:
-    """The key of the question about these words (what a kept reading is matched by)."""
-    return MR._key(messages(text), MR.tool())
 
 
 def words_read(text: str) -> str:
@@ -436,16 +426,6 @@ async def read_at_save(text: str, *, user_id: str = "", wait_s: float = SAVE_WAI
         return None
     return {"key": MR._key(msgs, tool), "arguments": args,
             "read_at": datetime.now(UTC).isoformat(timespec="seconds")}
-
-
-def kept_reading(std: Mapping | None, text: str | None = None) -> str | None:
-    """The answer kept with the standard when it is the answer to THIS question (same words, same prompt and tool),
-    else None (the run reads it again)."""
-    reading = (std or {}).get("reading")
-    t = str(text if text is not None else (std or {}).get("text") or "").strip()
-    if not t or not isinstance(reading, Mapping) or not isinstance(reading.get("arguments"), str):
-        return None
-    return str(reading["arguments"]) if str(reading.get("key") or "") == key_of(t) else None
 
 
 async def read(std: Mapping, *, route: str = "", job_id: str = "", run=None, enabled: bool = True,
