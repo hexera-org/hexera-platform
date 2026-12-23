@@ -51,7 +51,9 @@ step at a time through `rust/capped.sh`).
      cap, each event projected for the trace mode in force; a refusal before accepting is Starlette's HTTP 403).
      check_job_stream.sh opens each socket on both servers over random event logs and live publishes: frames and close
      codes identical. POST /api/v1/chat/engineer/{session_id}/stop is in Rust (units/engineer_state.rs;
-     check_engineer_stop.sh). The chat stream (/api/v1/ws/chat/{session_id}/stream) is still spliced to Python.
+     check_engineer_stop.sh). The chat stream (/api/v1/ws/chat/{session_id}/stream) is in Rust
+     (units/chat_push_frame.rs over chat-push-frame-rs; check_chat_stream.sh: random push sequences on both servers at
+     once, keepalive, queue, client protocol errors, handshake shapes, a 7 s session cap).
   1b. Main #635 and #636 (merged 2026-12-21/22): every #635 route but one is in Rust - .../builds/{n}/details, /quality,
      /stage-views/{build_id}/{name} and /graph, .../studies/{id}/graph (a running study's goes to Python: get_study reaps
      it) and .../pictures/{name}.png; check_build_views.sh and check_build_graph.sh (1400 graphs over random traces, event

@@ -106,6 +106,7 @@ press-arm-rs = { path = "../press-arm-rs", default-features = false }
 dispatch-build-rs = { path = "../dispatch-build-rs", default-features = false }
 dispatch-notes-rs = { path = "../dispatch-notes-rs", default-features = false }
 study-pool-rs = { path = "../study-pool-rs", default-features = false }
+chat-push-frame-rs = { path = "../chat-push-frame-rs", default-features = false }
 base64 = "0.22"
 
 [dev-dependencies]

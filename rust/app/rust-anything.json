@@ -212,10 +212,19 @@
       "path": "../trace-policy-rs",
       "commands": [],
       "routes": [
-        "GET /api/v1/ws/{job_id}/stream",
-        "GET /api/v1/ws/chat/{session_id}/stream"
+        "GET /api/v1/ws/{job_id}/stream"
       ],
       "switch": "RUST_ANYTHING_UNIT_TRACE_POLICY"
+    },
+    {
+      "name": "chat-push-frame",
+      "crate": "chat-push-frame-rs",
+      "path": "../chat-push-frame-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/ws/chat/{session_id}/stream"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CHAT_PUSH_FRAME"
     },
     {
       "name": "card-view",

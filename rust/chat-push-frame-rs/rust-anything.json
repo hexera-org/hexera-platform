@@ -1,0 +1,32 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/chat_push_frame.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "chat-push-frame-rs",
+  "exports": [
+    {
+      "name": "frame_of",
+      "file": "src/meshpipeline/contracts/chat_push_frame.py",
+      "line": 14,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

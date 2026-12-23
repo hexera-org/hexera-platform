@@ -14,6 +14,7 @@ mod billing_service;
 mod build_ledger_record;
 mod card_view;
 mod chat_history;
+mod chat_push_frame;
 mod confirm_scale;
 mod engineer_state;
 mod intake_formats;
@@ -2423,10 +2424,10 @@ async fn route_104(State(original): State<Original>, req: Request) -> Response {
 }
 
 async fn route_105(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("TRACE_POLICY") {
+    if sent_to_original("CHAT_PUSH_FRAME") {
         return original::proxy(State(original), req).await;
     }
-    trace_policy::handle(
+    chat_push_frame::handle(
         "GET /api/v1/ws/chat/{session_id}/stream",
         path_params("/api/v1/ws/chat/{session_id}/stream", req.uri().path()),
         req,

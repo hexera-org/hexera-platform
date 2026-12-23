@@ -17,6 +17,7 @@ import meshpipeline.events as E
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.api.security import org_dep, owner_dep
 from meshpipeline.application.terminal_closing import terminal_closing_text_of
+from meshpipeline.contracts.chat_push_frame import frame_of
 from meshpipeline.contracts.event_stream import subscription
 from meshpipeline.trace.policy import project as _trace_project
 
@@ -174,12 +175,9 @@ async def chat_stream(websocket: WebSocket, session_id: str):
             got = await listen.next(timeout=5.0)
             if got is None:
                 continue
-            try:
-                data = json.loads(got)
-            except (json.JSONDecodeError, TypeError):
-                continue
-            if isinstance(data, dict) and set(data) <= chat_push.FIELDS:
-                await websocket.send_text(json.dumps(data))
+            frame = frame_of(got)
+            if frame is not None:
+                await websocket.send_text(frame)
         await websocket.close(code=1012, reason="resume")
     except WebSocketDisconnect:
         pass

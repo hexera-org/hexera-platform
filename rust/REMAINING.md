@@ -136,5 +136,5 @@ cad 143k) stays Python by ADR-001.
 
 - `GET /readyz`: it describes the serving process, including its in-process circuit breakers, which the front
   door cannot see while Python serves behind it. After the lift Rust reports its own.
-- `GET /health`, the WebSockets (`/api/v1/ws/{job_id}/stream`, `/api/v1/ws/chat/{session_id}/stream`; the
-  tickets are in Rust and the sockets are spliced to Python today), the docs, `/metrics` and the static UI.
+- `GET /health`, the docs, `/metrics` and the static UI. (Both WebSockets, `/api/v1/ws/{job_id}/stream` and
+  `/api/v1/ws/chat/{session_id}/stream`, are in Rust: units/trace_policy.rs and units/chat_push_frame.rs.)

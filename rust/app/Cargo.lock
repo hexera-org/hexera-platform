@@ -685,6 +685,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat-push-frame-rs"
+version = "0.1.0"
+dependencies = [
+ "chat-push-payloads-rs",
+ "held-payload-rs",
+ "mimalloc",
+ "pyo3",
+ "serde_json",
+ "turn-rs",
+]
+
+[[package]]
 name = "chat-push-payloads-rs"
 version = "0.1.0"
 dependencies = [
@@ -3037,6 +3049,7 @@ dependencies = [
  "card-view-rs",
  "chat-extras-view-rs",
  "chat-history-rs",
+ "chat-push-frame-rs",
  "chat-push-payloads-rs",
  "check-hold-rs",
  "chrono",

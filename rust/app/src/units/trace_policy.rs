@@ -24,7 +24,7 @@ use crate::stored_json;
 /// The closing event's type (`events.CLOSING`).
 const CLOSING: &str = "closing";
 /// `ws._UUID_RE`: a version-4 uuid, any case (its `$` also before a final newline).
-fn uuid_like(s: &str) -> bool {
+pub(super) fn uuid_like(s: &str) -> bool {
     let s = s.strip_suffix('\n').unwrap_or(s);
     let b = s.as_bytes();
     let hex = |c: u8| c.is_ascii_hexdigit();
@@ -95,10 +95,7 @@ async fn job_of(job: uuid::Uuid, owner: &str) -> Result<Option<(String, Option<V
     .transpose()
 }
 
-pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
-    if route == "GET /api/v1/ws/chat/{session_id}/stream" {
-        return chat(params, req).await;
-    }
+pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request) -> Response {
     let job_text = params.get("job_id").cloned().unwrap_or_default();
     // Starlette's QueryParams (the last of a repeated name wins); raw non-ASCII bytes are Python's to read
     let Some(pairs) = crate::validation::query_params(req.uri().query()) else {
@@ -365,115 +362,4 @@ impl Stream {
             }
         }
     }
-}
-
-// ------------------------------------------------------------------------------------------------- the chat stream
-/// `chat_push.FIELDS`: the fields the page's socket forwards (key, status, doing, unasked, the live fields, the event
-/// fields); a push carrying any other field is dropped.
-const CHAT_FIELDS: [&str; 14] = [
-    "key",
-    "status",
-    "doing",
-    "unasked",
-    "text",
-    "plan",
-    "lines",
-    "thought_s",
-    "show",
-    "card",
-    "study",
-    "worker",
-    "study_id",
-    "live_card",
-];
-
-/// `WS /api/v1/ws/chat/{session_id}/stream` (api/v1/ws.chat_stream): one conversation's chat pushes, live, for a
-/// ticket scoped `chat:<session>`; nothing is replayed (the page's poll catches up).
-async fn chat(params: HashMap<String, String>, req: Request) -> Response {
-    let sid = params.get("session_id").cloned().unwrap_or_default();
-    let Some(pairs) = crate::validation::query_params(req.uri().query()) else {
-        return to_python(req).await;
-    };
-    let ticket = pairs
-        .into_iter()
-        .rev()
-        .find(|(k, _)| k == "ticket")
-        .map(|(_, v)| v)
-        .unwrap_or_default();
-    if sid.contains('\n') {
-        return to_python(req).await;
-    }
-    let (mut parts, _body) = req.into_parts();
-    let Ok(upgrade) = WebSocketUpgrade::from_request_parts(&mut parts, &()).await else {
-        return to_python(Request::from_parts(parts, Body::empty())).await;
-    };
-    if !uuid_like(&sid) {
-        return refused();
-    }
-    match consume(&ticket).await {
-        Ok(Some((_, scope))) if scope == format!("chat:{sid}") => {}
-        // an unknown ticket, another scope, or the ticket store down (1013): refused before accepting
-        _ => return refused(),
-    }
-    upgrade.on_upgrade(move |mut socket| async move {
-        if let Err(e) = chat_pushes(&mut socket, &sid).await {
-            eprintln!("chat socket ended - session={sid}: {e}");
-        }
-        let frame = CloseFrame {
-            code: 1000,
-            reason: "".into(),
-        };
-        let _ = socket.send(Message::Close(Some(frame))).await;
-    })
-}
-
-async fn chat_pushes(socket: &mut WebSocket, sid: &str) -> Result<(), String> {
-    let cap: u64 = optional_env("WS_MAX_SESSION_SECONDS", "3000")
-        .trim()
-        .parse()
-        .unwrap_or(3000);
-    let deadline = Instant::now() + Duration::from_secs(cap);
-    let mut pubsub = redis_client()?
-        .get_async_pubsub()
-        .await
-        .map_err(|e| e.to_string())?;
-    // `redis.chat_channel`: live only, nothing kept (no key prefix)
-    pubsub
-        .subscribe(format!("chat:{sid}:live"))
-        .await
-        .map_err(|e| e.to_string())?;
-    let mut live = pubsub.into_on_message();
-    while Instant::now() < deadline {
-        let next = tokio::select! {
-            got = tokio::time::timeout(Duration::from_secs(5), live.next()) => got,
-            incoming = socket.recv() => match incoming {
-                None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return Ok(()), // the page went away
-                Some(Ok(_)) => continue,
-            },
-        };
-        let Ok(Some(msg)) = next else {
-            continue;
-        };
-        let Ok(raw) = msg.get_payload::<String>() else {
-            continue;
-        };
-        let Some(data) = stored_json::loads_for_ports(raw.as_bytes()) else {
-            continue;
-        };
-        if stored_json::dict(&data)
-            .is_some_and(|m| m.keys().all(|k| CHAT_FIELDS.contains(&k.as_str())))
-        {
-            let body = stored_json::dumps(&data);
-            socket
-                .send(Message::Text(body.into()))
-                .await
-                .map_err(|e| e.to_string())?;
-        }
-    }
-    let frame = CloseFrame {
-        code: 1012,
-        reason: "resume".into(),
-    };
-    let _ = socket.send(Message::Close(Some(frame))).await;
-    Ok(())
 }
