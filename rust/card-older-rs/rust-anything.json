@@ -1,0 +1,56 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/card_older.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "card-older-rs",
+  "exports": [
+    {
+      "name": "card",
+      "file": "src/meshpipeline/application/card_older.py",
+      "line": 29,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "form",
+      "file": "src/meshpipeline/application/card_older.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "was",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

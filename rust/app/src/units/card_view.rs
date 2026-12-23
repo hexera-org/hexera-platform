@@ -1163,7 +1163,18 @@ async fn front(sid: &str) -> Result<Value, String> {
         .ok()
         .and_then(|raw| stored_json::loads_for_ports(&raw))
         .filter(|v| stored_json::dict(v).is_some());
-    card_rules_rs::port::as_front(json!(sid), raw)
+    let got = card_rules_rs::port::as_front(json!(sid), raw)?;
+    if got.is_null() {
+        return Ok(got);
+    }
+    // `card_older.card`: the stored card as today's, whatever version kept it; a card it cannot read is none
+    match card_older_rs::port::card(got) {
+        Ok(card) => Ok(card.unwrap_or(Value::Null)),
+        Err(e) => {
+            eprintln!("card rule: the kept card was not read - session={sid}: {e}");
+            Ok(Value::Null)
+        }
+    }
 }
 
 /// `CardRule.set_repair` (by the page, no why): (OK | OLD | NONE | BUSY | LOCKED, the card as it stands).

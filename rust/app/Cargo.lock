@@ -511,6 +511,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "card-older-rs"
+version = "0.1.0"
+dependencies = [
+ "card-details-rs",
+ "card-form-edit-rs",
+ "card-rules-rs",
+ "controls-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "card-part-rows-rs"
 version = "0.1.0"
 dependencies = [
@@ -2811,6 +2832,7 @@ dependencies = [
  "build-slots-rs",
  "card-form-edit-rs",
  "card-form-save-rs",
+ "card-older-rs",
  "card-part-rows-rs",
  "card-rules-rs",
  "card-view-rs",

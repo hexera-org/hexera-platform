@@ -34,6 +34,8 @@ pub enum Ty {
     OptIntOrStr,
     /// `list[str | dict] | None` (a setting's `where`)
     OptWhere,
+    /// `list[str | dict]` (a detail item's `where`)
+    Where,
     /// `dict[str, Scalar | list[Scalar | None] | None]` (a form's `saved`)
     Saved,
     /// `Literal[1]`
@@ -167,7 +169,7 @@ pub fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
         // an int stays an int and a str a str (exact first); then lax int (a bool, an integral float)
         (Ty::OptIntOrStr, Value::String(_)) => Ok(v.clone()),
         (Ty::OptIntOrStr, _) => integer(v).ok_or_else(bad),
-        (Ty::OptWhere, Value::Array(items)) => {
+        (Ty::OptWhere | Ty::Where, Value::Array(items)) => {
             if items.iter().all(|i| i.is_string() || i.is_object()) {
                 Ok(v.clone())
             } else {
@@ -498,11 +500,29 @@ const FORM_OUTPUT: Shape = &[
     ("ticked", Ty::Bool, None),
     ("editable", Ty::Bool, Some(fals)),
 ];
+/// `contracts/workspace.FormDetailItem`.
+const FORM_DETAIL_ITEM: Shape = &[
+    ("id", Ty::Str, None),
+    ("place", Ty::Str, Some(empty_str)),
+    ("where", Ty::Where, Some(empty_list)),
+    ("rows", Ty::List(FORM_SETTING), Some(empty_list)),
+    ("removable", Ty::Bool, Some(fals)),
+];
+/// `contracts/workspace.FormDetails`.
+const FORM_DETAILS: Shape = &[
+    ("id", Ty::Str, None),
+    ("label", Ty::Str, None),
+    ("says", Ty::Str, Some(empty_str)),
+    ("items", Ty::List(FORM_DETAIL_ITEM), None),
+    ("others", Ty::List(FORM_DETAIL_ITEM), Some(empty_list)),
+    ("add", Ty::Str, Some(empty_str)),
+];
 const CARD_FORM: Shape = &[
     ("version", Ty::One, Some(one)),
     ("revision", Ty::OptInt, Some(null)),
     ("goal", Ty::OptObj(FORM_GOAL), Some(null)),
     ("settings", Ty::List(FORM_SETTING), Some(empty_list)),
+    ("details", Ty::List(FORM_DETAILS), Some(empty_list)),
     ("limits", Ty::List(FORM_LIMIT), Some(empty_list)),
     (
         "limit_choices",
@@ -531,6 +551,8 @@ pub const LIVE_CARD: Shape = &[
     ("can_approve", Ty::Bool, None),
     ("missing", Ty::Str, Some(empty_str)),
     ("missing_row", Ty::Str, Some(empty_str)),
+    ("note", Ty::Str, Some(empty_str)),
+    ("can_change", Ty::Bool, Some(fals)),
     ("button", Ty::Str, Some(proceed)),
     ("started", Ty::OptObj(CARD_STARTED), Some(null)),
     ("repair", Ty::Obj(CARD_REPAIR), Some(card_repair)),

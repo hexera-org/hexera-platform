@@ -68,6 +68,7 @@ build-slots-rs = { path = "../build-slots-rs", default-features = false }
 num-bigint = "0.4"
 card-view-rs = { path = "../card-view-rs", default-features = false }
 card-rules-rs = { path = "../card-rules-rs", default-features = false }
+card-older-rs = { path = "../card-older-rs", default-features = false }
 engineer-owner-rs = { path = "../engineer-owner-rs", default-features = false }
 user-notes-rs = { path = "../user-notes-rs", default-features = false }
 chat-push-payloads-rs = { path = "../chat-push-payloads-rs", default-features = false }
