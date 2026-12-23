@@ -12,13 +12,15 @@
 # servers again with a 7 s session cap: the 1012 `resume`. Needs the recording stack up (rust/HANDOFF.md).
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
+# the two servers' ports (PY_PORT / RS_PORT to move them off a pair another run still holds)
+export PY_PORT="${PY_PORT:-18100}" RS_PORT="${RS_PORT:-18200}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
 export FALLBACKS="$LOGS/chat-stream-fallbacks.log"
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in 18100 18200; do
+for port in $PY_PORT $RS_PORT; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -41,10 +43,10 @@ PY="" RS=""
 # session), so stopping a phase takes every process it started, also after a crash
 start() {
   { grep -v '^WS_MAX_SESSION_SECONDS=' "$ENV_FILE"; echo "WS_MAX_SESSION_SECONDS=$1"; } > "$PHASE_ENV"
-  HEXERA_RECORD_ENV="$PHASE_ENV" WS_MAX_SESSION_SECONDS="$1" setsid "$ROOT/rust/tools/run_api.sh" 18100 >>"$LOGS/cs-python.log" 2>&1 & PY=$!
-  HEXERA_RECORD_ENV="$PHASE_ENV" WS_MAX_SESSION_SECONDS="$1" RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 \
+  HEXERA_RECORD_ENV="$PHASE_ENV" WS_MAX_SESSION_SECONDS="$1" setsid "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >>"$LOGS/cs-python.log" 2>&1 & PY=$!
+  HEXERA_RECORD_ENV="$PHASE_ENV" WS_MAX_SESSION_SECONDS="$1" RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" \
     setsid "$ROOT/rust/app/target/debug/run_api" >>"$LOGS/cs-rust.log" 2>&1 & RS=$!
-  wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
+  wait_ready http://127.0.0.1:$PY_PORT/health; wait_ready http://127.0.0.1:$RS_PORT/health
 }
 # uvicorn's graceful stop waits for every socket handler, and Python keeps one its client left until a send fails:
 # SIGTERM (run_api stops its original), 10 s, then every process of both sessions is killed
@@ -62,6 +64,7 @@ HARNESS="$LOGS/chat-stream-harness.py"
 cat > "$HARNESS" <<'EOF'
 import asyncio, base64, json, os, random, struct, sys, time, urllib.error, urllib.parse, urllib.request
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
+PYP, RSP = int(os.environ["PY_PORT"]), int(os.environ["RS_PORT"])
 sys.path.insert(0, os.environ["SRC"])
 import redis
 import websockets
@@ -244,7 +247,7 @@ async def round_(rnd):
         script.append(("close", r.choice([1000, 1001, 4000]), r.choice(["", "bye", "\u00e9"])))
     elif r.random() < 0.1:
         script.append(("wait", 6.5))  # silence past the poll
-    tickets = [ticket_for(port, how, sid) for port in (18100, 18200)]
+    tickets = [ticket_for(port, how, sid) for port in (PYP, RSP)]
     # an issuing refused answers its error body: sent as the page would send any text, quoted
     tickets = [(st, urllib.parse.quote(t, safe="") if st not in (0, 200) else t) for st, t in tickets]
     if tickets[0][0] != tickets[1][0] or (tickets[0][0] != 200 and tickets[0][1] != tickets[1][1]):
@@ -256,8 +259,8 @@ async def round_(rnd):
     loop = asyncio.get_running_loop()
     readies = [loop.create_future(), loop.create_future()]
     go = asyncio.Event()
-    py, rs, _ = await asyncio.gather(side(18100, sid, tickets[0][1], script, readies[0], go, marker + "p"),
-                                     side(18200, sid, tickets[1][1], script, readies[1], go, marker + "r"),
+    py, rs, _ = await asyncio.gather(side(PYP, sid, tickets[0][1], script, readies[0], go, marker + "p"),
+                                     side(RSP, sid, tickets[1][1], script, readies[1], go, marker + "r"),
                                      publisher(sid, pushes, gaps, go, readies, before))
     sockets += 1
     frames += len(py)
@@ -415,7 +418,7 @@ async def depth_sweep():
             async with websockets.connect(f"ws://127.0.0.1:{port}/api/v1/ws/chat/{sid}/stream?ticket={t}",
                                           max_size=None) as ws:
                 await asyncio.sleep(0.4)
-                if port == 18200:
+                if port == RSP:
                     red.publish(f"chat:{sid}:live", doc)
                 try:
                     return ("text", len(await asyncio.wait_for(ws.recv(), 3)))
@@ -423,7 +426,7 @@ async def depth_sweep():
                     return ("closed", e.rcvd.code if e.rcvd else None)
                 except TimeoutError:
                     return "quiet"
-        py, rs = await asyncio.gather(one(18100), one(18200))
+        py, rs = await asyncio.gather(one(PYP), one(RSP))
         sockets += 1
         count(f"depth {py}")
         if py != rs:
@@ -439,7 +442,7 @@ async def raw_all():
              "refused-ticket", "refused-sid"]
     async def both(i, name):
         sid = S[i % 3]
-        return name, await asyncio.gather(raw_case(18100, name, sid), raw_case(18200, name, sid))
+        return name, await asyncio.gather(raw_case(PYP, name, sid), raw_case(RSP, name, sid))
     for name, (py, rs) in await asyncio.gather(*(both(i, n) for i, n in enumerate(names))):
         sockets += 1
         count(f"raw {name}")
@@ -470,7 +473,7 @@ async def cap_phase():
             await asyncio.sleep(a)
             red.publish(f"chat:{sid}:live", json.dumps({"key": "k", "status": "thinking", "doing": f"at {a}"}))
     for sid, at in ((S[0], []), (S[1], [1, 3, 4])):
-        py, rs, _ = await asyncio.gather(one(18100, sid, at), one(18200, sid, at), pub(sid, at))
+        py, rs, _ = await asyncio.gather(one(PYP, sid, at), one(RSP, sid, at), pub(sid, at))
         sockets += 1
         # the moment of the close: within a second of each other
         py_end, rs_end = py[-1], rs[-1]

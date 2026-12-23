@@ -49,14 +49,14 @@ use super::trace_policy::uuid_like;
 use crate::python_api::optional_env;
 
 /// uvicorn's `ws_max_size`, `ws_max_queue`, `ws_ping_interval` and `ws_ping_timeout`.
-const MAX_SIZE: usize = 16 * 1024 * 1024;
+pub(super) const MAX_SIZE: usize = 16 * 1024 * 1024;
 const MAX_QUEUE: usize = 32;
 const PING_INTERVAL: Duration = Duration::from_secs(20);
 const PING_TIMEOUT: Duration = Duration::from_secs(20);
 /// `listen.next(timeout=5.0)`.
 const POLL: Duration = Duration::from_secs(5);
 /// A message with more brackets than this is framed on a thread with a stack for ten thousand levels.
-const DEEP: usize = 500;
+pub(super) const DEEP: usize = 200;
 
 pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request) -> Response {
     let sid = params.get("session_id").cloned().unwrap_or_default();
@@ -85,7 +85,7 @@ pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request)
         return refused();
     }
     match consume(&ticket).await {
-        Ok(Some(scope)) if scope == format!("chat:{sid}") => {}
+        Ok(Some((_, scope))) if scope == format!("chat:{sid}") => {}
         // none, an unknown or used ticket, another scope, or the ticket store down (1013): refused before accepting
         _ => return refused(),
     }
@@ -106,7 +106,7 @@ pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request)
 /// Starlette's refusal of a socket closed before it was accepted, as websockets writes it: 403, no body, plain text,
 /// the connection closed. Python's middleware skips a socket's scope, so no CORS header either (not marked as
 /// answered here, which is what the CORS layer goes by).
-fn refused() -> Response {
+pub(super) fn refused() -> Response {
     let mut res = (StatusCode::FORBIDDEN, Body::empty()).into_response();
     let h = res.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/plain"));
@@ -116,7 +116,7 @@ fn refused() -> Response {
 
 /// websockets' closing handshake after the app's close (`close_timeout`, 10 s): the client's close frame is read
 /// before the connection is dropped, so the client sees a clean close.
-async fn linger(socket: &mut WebSocket) {
+pub(super) async fn linger(socket: &mut WebSocket) {
     let _ = timeout(Duration::from_secs(10), async {
         while let Some(Ok(m)) = socket.recv().await {
             if matches!(m, Message::Close(_)) {
@@ -133,7 +133,7 @@ async fn linger(socket: &mut WebSocket) {
 /// (uvicorn reads the last) whose tokens hold `upgrade`, one `Upgrade: websocket`, one Sec-WebSocket-Key of 16 bytes in
 /// base64, one `Sec-WebSocket-Version: 13`, extension offers that parse, and headers few and short enough. Stricter
 /// than websockets is safe: Python answers the rest.
-fn plain_handshake(req: &Request) -> bool {
+pub(super) fn plain_handshake(req: &Request) -> bool {
     let h = req.headers();
     let one = |name: &str| {
         let mut all = h.get_all(name).iter();
@@ -198,9 +198,9 @@ fn extension_offer(v: &str) -> bool {
     any
 }
 
-/// `RedisWsTicketStore.consume` (1 s to connect, 1 s to answer): the scope of a ticket used once, none for an unknown
-/// one or for a ticket that is empty or longer than 128 characters (no store call).
-async fn consume(ticket: &str) -> Result<Option<String>, String> {
+/// `RedisWsTicketStore.consume` (1 s to connect, 1 s to answer): (owner, scope) of a ticket used once, none for an
+/// unknown one or for a ticket that is empty or longer than 128 characters (no store call).
+pub(super) async fn consume(ticket: &str) -> Result<Option<(String, String)>, String> {
     if ticket.is_empty() || ticket.chars().count() > 128 {
         return Ok(None);
     }
@@ -216,10 +216,13 @@ async fn consume(ticket: &str) -> Result<Option<String>, String> {
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
-    Ok(raw.and_then(|r| r.split_once('\0').map(|(_, scope)| scope.to_owned())))
+    Ok(raw.and_then(|r| {
+        r.split_once('\0')
+            .map(|(owner, scope)| (owner.to_owned(), scope.to_owned()))
+    }))
 }
 
-fn close(code: u16, reason: &'static str) -> Message {
+pub(super) fn close(code: u16, reason: &'static str) -> Message {
     Message::Close(Some(CloseFrame {
         code,
         reason: reason.into(),
@@ -228,7 +231,7 @@ fn close(code: u16, reason: &'static str) -> Message {
 
 /// `int(WS_MAX_SESSION_SECONDS)` from now (Python's `int()` of the text: blanks, a sign, underscores); a cap at or
 /// below zero ends the stream at its first look, one too far for the clock never.
-fn session_deadline(from: Instant) -> Option<Instant> {
+pub(super) fn session_deadline(from: Instant) -> Option<Instant> {
     let text = optional_env("WS_MAX_SESSION_SECONDS", "3000");
     let secs = turn_rs::port::py_int(&serde_json::json!(text))
         .ok()
@@ -265,15 +268,22 @@ fn depth(got: &str, upto: usize) -> (usize, Option<usize>) {
     (open, None)
 }
 
+/// `json.loads` of a `str` refuses it before its scanner starts (`JSONDecodeError`): a BOM first, or NUL first or
+/// second (held-payload-rs, reading bytes, would take another encoding there).
+pub(super) fn refused_unscanned(got: &str) -> bool {
+    let b = got.as_bytes();
+    got.starts_with('\u{feff}') || b.first() == Some(&0) || b.get(1) == Some(&0)
+}
+
 /// Python's `RecursionError` where its scanner runs out of C stack: entering a container past `DEEPEST_HERE` (it
 /// gets to that bracket when nothing before it is refused, which is when `json.loads` of the text before it stops
 /// right there wanting a value), or raising its `JSONDecodeError` from too deep, since making the error calls the
 /// Python class: "Expecting value" (raised after the value's StopIteration) from inside `DEEPEST_HERE` containers,
 /// every other refusal from inside `DEEPEST_HERE - 3` (CPython 3.12.14, measured: a direct call reads 9997 levels,
 /// "Expecting value" fails from 9997, the others from 9994).
-fn recursion_error(got: &str) -> Option<String> {
+pub(super) fn recursion_error(got: &str) -> Option<String> {
     let b = got.as_bytes();
-    if got.starts_with('\u{feff}') || b.first() == Some(&0) || b.get(1) == Some(&0) {
+    if refused_unscanned(got) {
         return None; // refused before the scanner starts (chat-push-frame-rs reads it so)
     }
     if b.iter().filter(|c| matches!(c, b'[' | b'{')).count() < DEEPEST_HERE - 3 {
@@ -314,24 +324,38 @@ fn recursion_error(got: &str) -> Option<String> {
     })
 }
 
-/// `frame_of(got)` (with the recursion limit of the API's handler first); a deep document on a thread of its own:
-/// `dumps` recurses once per level, and so does dropping a read document.
-async fn frame(got: String) -> Result<Option<String>, String> {
-    let framed = |got: String| match recursion_error(&got) {
-        Some(e) => Err(e),
-        None => chat_push_frame_rs::port::frame_of(got),
-    };
-    if got.bytes().filter(|b| matches!(b, b'[' | b'{')).count() <= DEEP {
-        return framed(got);
+/// `f()` here, or on a thread with a stack for ten thousand levels when `deep` (a document's `dumps` recurses once per
+/// level, and so does dropping it).
+pub(super) async fn on_big_stack<T: Send + 'static>(
+    deep: bool,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    if !deep {
+        return Ok(f());
     }
     let (tx, rx) = tokio::sync::oneshot::channel();
     std::thread::Builder::new()
         .stack_size(256 << 20)
         .spawn(move || {
-            let _ = tx.send(framed(got));
+            let _ = tx.send(f());
         })
         .map_err(|e| e.to_string())?;
-    rx.await.map_err(|e| e.to_string())?
+    rx.await.map_err(|e| e.to_string())
+}
+
+/// Whether a document may nest past what a tokio thread's stack holds.
+pub(super) fn deep(text: &str) -> bool {
+    text.bytes().filter(|b| matches!(b, b'[' | b'{')).count() > DEEP
+}
+
+/// `frame_of(got)`, with the recursion limit of the API's handler first.
+async fn frame(got: String) -> Result<Option<String>, String> {
+    let deep = deep(&got);
+    on_big_stack(deep, move || match recursion_error(&got) {
+        Some(e) => Err(e),
+        None => chat_push_frame_rs::port::frame_of(got),
+    })
+    .await?
 }
 
 /// The close code websockets fails the connection with for what the client sent, when it fails it (a connection the
@@ -357,6 +381,97 @@ fn ping_data() -> Result<Vec<u8>, String> {
     Ok(data)
 }
 
+/// What one wait for a push came to.
+pub(super) enum Heard {
+    Push(redis::Msg),
+    /// The poll's 5 s passed with nothing.
+    Quiet,
+    /// The connection is over: the client went away, or websockets failed it (its close sent where it sends one).
+    Over,
+}
+
+/// The client's side of an accepted socket as uvicorn's websockets (legacy) protocol keeps it while the handler
+/// waits: pings, pongs, the queue of messages the app never reads, the client's close and its protocol errors.
+pub(super) struct Client {
+    reading: bool,
+    queued: usize,
+    next_ping: Instant,
+    waiting: Option<(Vec<u8>, Instant)>,
+}
+
+impl Client {
+    pub(super) fn new(opened: Instant) -> Client {
+        Client {
+            reading: true,
+            queued: 0,
+            next_ping: opened + PING_INTERVAL,
+            waiting: None,
+        }
+    }
+
+    /// The next push off `live` before `poll_until` (`listen.next(timeout=5.0)`), the client answered meanwhile;
+    /// Err when the channel is lost (redis-py raises).
+    pub(super) async fn wait(
+        &mut self,
+        socket: &mut WebSocket,
+        live: &mut (impl futures_util::Stream<Item = redis::Msg> + Unpin),
+        poll_until: Instant,
+        who: &str,
+    ) -> Result<Heard, String> {
+        loop {
+            let ping_at = self
+                .waiting
+                .as_ref()
+                .map_or(self.next_ping, |(_, until)| *until);
+            tokio::select! {
+                msg = live.next() => return Ok(Heard::Push(msg.ok_or("the push channel closed")?)),
+                () = sleep_until(poll_until) => return Ok(Heard::Quiet),
+                () = sleep_until(ping_at) => {
+                    if self.waiting.take().is_some() {
+                        let _ = socket.send(close(1011, "keepalive ping timeout")).await;
+                        return Ok(Heard::Over);
+                    }
+                    let data = ping_data()?;
+                    let _ = socket.send(Message::Ping(data.clone().into())).await;
+                    self.waiting = Some((data, Instant::now() + PING_TIMEOUT));
+                }
+                incoming = socket.recv(), if self.reading => match incoming {
+                    None => return Ok(Heard::Over), // the client went away
+                    Some(Ok(Message::Close(_))) => {
+                        // the client's close, echoed as websockets echoes it (tungstenite queued the reply)
+                        let _ = socket.flush().await;
+                        return Ok(Heard::Over);
+                    }
+                    Some(Err(e)) => {
+                        eprintln!("socket: what the client sent ended it - {who}: {e}");
+                        if let Some(code) = failure(&e) {
+                            if let Err(e) = socket.send(close(code, "")).await {
+                                eprintln!("socket: its close was not sent - {who}: {e}");
+                            }
+                            // websockets then waits (`close_timeout`) for the client to drop the connection; one
+                            // dropped first with unread bytes would reset it before the client reads the close
+                            tokio::time::sleep(Duration::from_secs(10)).await;
+                        }
+                        return Ok(Heard::Over);
+                    }
+                    Some(Ok(Message::Pong(p))) => {
+                        if self.waiting.as_ref().is_some_and(|(data, _)| p.as_ref() == data.as_slice()) {
+                            self.waiting = None;
+                            self.next_ping = Instant::now() + PING_INTERVAL;
+                        }
+                    }
+                    Some(Ok(Message::Ping(_))) => {}
+                    Some(Ok(_)) => {
+                        // a message the app never reads: queued, and past the queue's room nothing more is read
+                        self.queued += 1;
+                        self.reading = self.queued <= MAX_QUEUE;
+                    }
+                },
+            }
+        }
+    }
+}
+
 /// The accepted socket's life: Ok when it ended as Python ends it on its own terms (the cap's 1012, the client gone,
 /// websockets failing the connection), Err where Python's loop raises (then `websocket.close()`: 1000).
 async fn pushes(socket: &mut WebSocket, sid: &str, opened: Instant) -> Result<(), String> {
@@ -372,62 +487,16 @@ async fn pushes(socket: &mut WebSocket, sid: &str, opened: Instant) -> Result<()
         .await
         .map_err(|e| e.to_string())?;
     let mut live = pubsub.into_on_message();
-    let (mut reading, mut queued) = (true, 0usize);
-    let mut next_ping = opened + PING_INTERVAL;
-    let mut waiting: Option<(Vec<u8>, Instant)> = None;
+    let mut client = Client::new(opened);
     while deadline.is_none_or(|d| Instant::now() < d) {
         let poll_until = Instant::now() + POLL;
-        let got = loop {
-            let ping_at = waiting.as_ref().map_or(next_ping, |(_, until)| *until);
-            tokio::select! {
-                msg = live.next() => break Some(msg.ok_or("the push channel closed")?),
-                () = sleep_until(poll_until) => break None,
-                () = sleep_until(ping_at) => {
-                    if waiting.take().is_some() {
-                        let _ = socket.send(close(1011, "keepalive ping timeout")).await;
-                        return Ok(());
-                    }
-                    let data = ping_data()?;
-                    let _ = socket.send(Message::Ping(data.clone().into())).await;
-                    waiting = Some((data, Instant::now() + PING_TIMEOUT));
-                }
-                incoming = socket.recv(), if reading => match incoming {
-                    None => return Ok(()), // the client went away
-                    Some(Ok(Message::Close(_))) => {
-                        // the client's close, echoed as websockets echoes it (tungstenite queued the reply)
-                        let _ = socket.flush().await;
-                        return Ok(());
-                    }
-                    Some(Err(e)) => {
-                        eprintln!("chat socket: what the client sent ended it - session={sid}: {e}");
-                        if let Some(code) = failure(&e) {
-                            if let Err(e) = socket.send(close(code, "")).await {
-                                eprintln!("chat socket: its close was not sent - session={sid}: {e}");
-                            }
-                            // websockets then waits (`close_timeout`) for the client to drop the connection; one
-                            // dropped first with unread bytes would reset it before the client reads the close
-                            tokio::time::sleep(Duration::from_secs(10)).await;
-                        }
-                        return Ok(());
-                    }
-                    Some(Ok(Message::Pong(p))) => {
-                        if waiting.as_ref().is_some_and(|(data, _)| p.as_ref() == data.as_slice()) {
-                            waiting = None;
-                            next_ping = Instant::now() + PING_INTERVAL;
-                        }
-                    }
-                    Some(Ok(Message::Ping(_))) => {}
-                    Some(Ok(_)) => {
-                        // a message the app never reads: queued, and past the queue's room nothing more is read
-                        queued += 1;
-                        reading = queued <= MAX_QUEUE;
-                    }
-                },
-            }
+        let who = format!("session={sid}");
+        let msg = match client.wait(socket, &mut live, poll_until, &who).await? {
+            Heard::Push(msg) => msg,
+            Heard::Quiet => continue,
+            Heard::Over => return Ok(()),
         };
-        let Some(msg) = got else {
-            continue;
-        };
+
         // decode_responses=True: a message that is no UTF-8 raises in the listener
         let text = String::from_utf8(msg.get_payload_bytes().to_vec())
             .map_err(|e| format!("UnicodeDecodeError: {e}"))?;

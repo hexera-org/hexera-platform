@@ -66,8 +66,9 @@ fn items(v: &Value) -> Option<Vec<(Value, &Value)>> {
     Some(m.iter().map(|(k, x)| (k.as_str().into(), x)).collect())
 }
 
-/// `json.dumps(v)` with its defaults: `", "` and `": "` between, ASCII only, `NaN` and the infinities bare.
-fn dumps(v: &Value, out: &mut String) -> Result<(), String> {
+/// `json.dumps(v)` with its defaults: `", "` and `": "` between, ASCII only, `NaN` and the infinities bare (the app
+/// writes the job stream's projected events with it too).
+pub fn dumps(v: &Value, out: &mut String) -> Result<(), String> {
     let parts: Vec<(Option<Value>, &Value)> = match (items(v), v) {
         (Some(kv), _) => kv.into_iter().map(|(k, x)| (Some(k), x)).collect(),
         (None, Value::Array(a)) => a.iter().map(|x| (None, x)).collect(),

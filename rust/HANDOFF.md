@@ -115,6 +115,15 @@ stand-in code point U+10F800+k, each with its own ~40-line copy of the helpers (
 message-runs/words, agent-messages/runs/case, fea-check); a str really holding U+10F800..U+10FFFF is refused there. The
 same goes for json.dumps(sort_keys=True, default=str) and str.title copies. Moving them into one gated shared crate (turn-rs
 has ~180 lines of room) and taking the copies out is the next refactor; card-rules-rs needs it to fit its size limit.
+The job socket (units/trace_policy.rs) meets the same limit: a trace event or final_result really holding
+U+10F800..U+10FFFF ends the Rust socket with 1000 where Python sends it.
+
+Open differences found by the socket work (2026-12-23), for the lift:
+- `/api/v1/ws/chat%2F<sid>/stream` reaches the chat route in Python (Starlette matches the decoded path) but the job
+  route in Rust's router.
+- A `rediss://` REDIS_URL needs the redis crate's TLS feature; the app is built without it (applies to every unit).
+- `POST /api/v1/ws/ticket` (units/tenant_scope.rs) issues a ticket for a job whose `final_result` json.loads raises on
+  (a 4301-digit int); Python's ticket route answers 500 there, as its model read raises.
 
 ## Boundary facts that shape the next units
 
