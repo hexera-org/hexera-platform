@@ -7,6 +7,7 @@
 # asked again from what is kept. A few views are past the light grid's 300,000 faces, thinned by the geometry service
 # (ADR-012). FULL=1 also waits out a view that is never made (150 s). Needs the recording stack up and rust/app built
 # (target/debug/run_api). Exit 0 when they agree and Rust left nothing to Python.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"

@@ -5,6 +5,7 @@
 # the Content-Disposition the store answers with must be identical. A row with no recorded size is then
 # measured in the store (Rust's stat) and must get the link and life Python gives it.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"

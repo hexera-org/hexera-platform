@@ -5,6 +5,7 @@
 # transport difference is left out on purpose: a key with TRAILING whitespace. hyper drops trailing
 # whitespace from a header value before Rust sees it, uvicorn keeps it (Python refuses the key); behind the
 # front door Python receives the stripped value too. Exit 0 when they agree.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"

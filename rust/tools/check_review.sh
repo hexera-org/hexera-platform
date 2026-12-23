@@ -5,6 +5,7 @@
 # body must be identical (float text included), and the
 # front door's fallback log must name none of them (Rust answered every one).
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"

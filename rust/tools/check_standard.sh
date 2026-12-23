@@ -8,6 +8,7 @@
 # reads the words, then a reply with no tool call (saved unread). Compared per step: the answer (status, body with
 # updated_at blanked) and the stored row (text, reading without its read_at, switch). Exit 0 when they agree.
 # Needs the recording stack up and rust/app built (target/debug/run_api).
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"

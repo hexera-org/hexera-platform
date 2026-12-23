@@ -5,6 +5,7 @@
 # unlisted one, a gzipped body that already varies, a 404, a blameless 500, no origin at all) must
 # get the same status and the same Access-Control-* and Vary headers from both.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"

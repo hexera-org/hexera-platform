@@ -6,6 +6,7 @@
 # door with a ticket or the headers, a `since` cursor (some junk), for an owned job, a terminal one, another's and a
 # malformed id. While a socket listens a few events are published live. Every frame and the close code must be the same,
 # a closing event's own `ts` aside. Needs the recording stack up and rust/app built (target/debug/run_api).
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
