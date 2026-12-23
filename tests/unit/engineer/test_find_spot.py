@@ -8,6 +8,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 from meshpipeline.engineer import find_spot as FIND
 from meshpipeline.engineer.routes import base as B
@@ -44,7 +45,23 @@ def _mesher(monkeypatch, kills=(), hangs=(), empty=()):
         log.write_text("\n".join(lines))
         return code, 0.1, ""
     monkeypatch.setattr(B, "run_child", run_child)
+    _a_machine(monkeypatch)
     return asked
+
+
+def _a_machine(monkeypatch, used_gb: float = 4.0, of_gb: float = 64.0, biggest_gb: float = 1.0) -> None:
+    """The machine a build runs on, not the one these tests run on: its memory, and the biggest program there so far."""
+    monkeypatch.setattr("meshpipeline.sandbox.liveness.memory_in_use", lambda: (int(used_gb * 2**30), int(of_gb * 2**30)))
+    monkeypatch.setattr("resource.getrusage", lambda _who: SimpleNamespace(ru_maxrss=int(biggest_gb * 2**20)))
+
+
+def test_as_many_are_looked_at_at_once_as_the_memory_left_holds(monkeypatch):
+    _a_machine(monkeypatch, used_gb=4, of_gb=64, biggest_gb=20)
+    assert [FIND._room(c) for c in (1, 2, 32)] == [1, 2, 3]
+    _a_machine(monkeypatch, used_gb=60, of_gb=64, biggest_gb=20)
+    assert FIND._room(32) == 1
+    _a_machine(monkeypatch, biggest_gb=0)                                # (no program has run yet)
+    assert FIND._room(32) == 32
 
 
 def test_the_suspect_that_ends_the_mesher_is_the_place_and_no_other_face_is_looked_at(tmp_path, monkeypatch):
@@ -66,6 +83,7 @@ def test_with_no_suspect_or_too_many_the_stop_goes_to_opus_at_once(tmp_path, mon
 
 def test_the_looking_ends_after_as_long_as_the_build_itself_ran(tmp_path, monkeypatch):
     """Real programs that never end: the stop goes on with what is known."""
+    _a_machine(monkeypatch)
     busy = "import time\nwhile True:\n    print('busy', flush=True)\n    time.sleep(0.1)"
     monkeypatch.setattr(B, "run_child", lambda _m, _a, *, stall_s, log, reader: B.run_watched(
         [sys.executable, "-c", busy], log=log, stall_s=stall_s, reader=reader, poll_s=0.1))

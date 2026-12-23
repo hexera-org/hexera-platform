@@ -20,15 +20,13 @@ FOLDER = "find"
 
 
 def _room(cores: int) -> int:
-    """How many programs run side by side: a core each, and the memory of the biggest one so far for each."""
-    import os
+    """How many programs run side by side: a core each, and the memory of the biggest one so far for each, of what the machine
+    can still give (files the system keeps in memory are given back when a program asks, so they are free)."""
     import resource
-    each = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
-    try:
-        free = os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    except (ValueError, OSError):
-        return max(1, cores)
-    return max(1, min(cores, int(free / each) if each else cores))
+
+    from meshpipeline.sandbox.liveness import memory_in_use
+    each, held = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024, memory_in_use()
+    return max(1, min(cores, (held[1] - held[0]) // each if each and held else cores))
 
 
 def _said(text: str) -> list[tuple[int, str, str]]:
