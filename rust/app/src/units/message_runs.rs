@@ -12,6 +12,8 @@ use crate::auth;
 
 #[path = "chat_message.rs"]
 mod chat_message;
+#[path = "opus_turn.rs"]
+mod opus_turn;
 
 pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
     if route != "POST /api/v1/chat/message" || auth::needs_python(req.headers()) {

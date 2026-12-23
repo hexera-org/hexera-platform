@@ -1049,6 +1049,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "engineer-ask-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "engineer-owner-rs"
 version = "0.1.0"
 dependencies = [
@@ -2946,6 +2960,7 @@ dependencies = [
  "delivery-manifest-rs",
  "edge-health-rs",
  "engine-text-rs",
+ "engineer-ask-rs",
  "engineer-owner-rs",
  "engineer-state-rs",
  "event-wire-rs",

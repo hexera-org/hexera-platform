@@ -39,6 +39,17 @@ from meshpipeline.application.chat_history import (  # noqa: F401 - moved there;
     unasked_kept,
     with_doing,
 )
+from meshpipeline.application.engineer_ask import (  # noqa: F401 - moved there; every caller reads them here
+    MAX_TURNS,
+    NOBODY_TYPED,
+    TOLD,
+    answers_question,
+    asked_line,
+    named_of_data,
+    older_flow,
+    talk_kwargs,
+    turn_mine,
+)
 from meshpipeline.application.engineer_owner import (  # noqa: F401 - moved there; every caller reads them here
     EARLY_CFD,
     EARLY_FEA,
@@ -270,8 +281,7 @@ def flow_of(session) -> dict:
     from meshpipeline.application import plan_record as PLAN
     if PLAN.flow(PLAN.read(getattr(session, "id", None))) == "internal":
         return flow_set(str(session.id)) or {}
-    return {"flow_topology": "internal", "intake_patches": [
-        dict(p) for p in getattr(session, "intake_patches", None) or [] if isinstance(p, dict)]}
+    return older_flow(getattr(session, "intake_patches", None))
 
 
 def on_record(session) -> bool:
@@ -451,8 +461,7 @@ PLAN = "plan.json"
 #: the turns the worker began, in order (one writer: a conversation's turns run one after the other) - which one is
 #: running now, and whether the last answered one began while the part was still being read
 TURNS = "turns.json"
-#: how many turns the line remembers
-MAX_TURNS = 60
+#: (how many turns the line remembers: MAX_TURNS, application/engineer_ask's, imported above)
 
 
 def _key(session_id: str) -> str:
@@ -681,11 +690,8 @@ def _last_answered(session_id: str) -> dict | None:
 
 
 # --------------------------------------------------------------------------------------------------- the API side
-#: a talk turn's slot mark: nobody typed its text (a card's press) - the turn tells it to Opus as a fact (run_talk)
-NOBODY_TYPED = "nobody_typed"
-#: a talk turn's slot field: what the app did for the message (ask's `told`) - told to Opus as a fact of the turn,
-#: never joined to the user's words (wave 12 decision 1)
-TOLD = "told"
+#: (NOBODY_TYPED, a talk turn's slot mark for a text nobody typed, and TOLD, the slot field of what the app did for the
+#: message, are application/engineer_ask's, imported above)
 
 
 def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: list | tuple = (),
@@ -717,7 +723,7 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     mark_early(sid, turn_route(session))
     if kind:
         return _ask_unasked(session, owner_id=owner_id, text=text, kind=str(kind), key=key, ctx=ctx)
-    if before.get("key") and before.get("status") in ENDED and not pressed:
+    if answers_question(before, pressed):
         # THE ANSWER KEEPS ITS QUESTION (8.8): when the last turn ended on a question, these words answer it - only
         # words the user typed: a press's or the app's text is never kept as their answer (lead decision 1, wave 13)
         try:
@@ -726,25 +732,18 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
             logger.info("engineer chat: the answer was not kept - session=%s", session.id, exc_info=True)
     try:
         now = time.time()
-        mine = {"since": now, **({"context": ctx} if ctx else {}), **({NOBODY_TYPED: True} if pressed else {}),
-                **({TOLD: str(told)} if str(told or "").strip() else {}),
-                **({"job_id": str(job_id)} if running and job_id else {})}
+        mine = turn_mine(now, ctx, pressed, told, running, job_id)
         # (sent while Opus was still on an answer the user had not seen: a fact the turn may give - study_lead)
         _write_slot(sid, key, {**mine, "status": QUEUED, **({"behind": True} if going(before) else {})})
         if first:
             _write_json(sid, PLAN, {})            # (the plan's first turn: nothing of an earlier plan is carried)
         # (with the keys asked lately, in order: a reload collects each turn's reply, a queued one's too)
-        asked = [str(k) for k in (before.get("asked") or []) if k][-(MAX_TURNS - 1):] + [key]
+        asked = asked_line(before, key)
         _write_owed(sid, {"key": key, **mine, "asked": asked})
         purpose, flow = purpose_of(session), flow_of(session)
         named = _named_of(session)
-        ok = enqueue_engineer_talk(session_id=sid, owner_id=str(owner_id), key=key, text=str(text or ""),
-                                   faces=[dict(f) for f in faces or ()], source=source,
-                                   **({"purpose": purpose} if purpose != "fea" else {}),
-                                   **({"named": named} if named else {}),
-                                   **({"flow": flow} if flow else {}),
-                                   images=_image_rows(images),
-                                   **({"running": True, "job_id": str(job_id or "")} if running else {}))
+        ok = enqueue_engineer_talk(**talk_kwargs(sid, owner_id, key, text, faces, source, purpose, named, flow,
+                                                 _image_rows(images), running, job_id))
     except Exception:  # noqa: BLE001 - not queued: the caller answers plainly
         logger.warning("engineer chat: the talk turn was not queued - session=%s", session.id, exc_info=True)
         ok = False
@@ -757,10 +756,9 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
 def _named_of(session) -> list[dict]:
     """The faces the user named with a role on an FEA session (the intake's patches), for Opus to place: [] on any
     other session, or with none."""
-    if purpose_of(session) == "cfd" or on_record(session):
-        return []           # (Opus's plan keeps none: what a flow run was given is no named face of an FEA mesh)
-    from meshpipeline.engines.fea_engineer import named_roles
-    return named_roles({"intake_patches": list(getattr(session, "intake_patches", None) or [])})
+    purpose = purpose_of(session)
+    # (on_record read only off a CFD session, as before; named_of_data says why neither keeps a named face)
+    return named_of_data(purpose, purpose != "cfd" and on_record(session), getattr(session, "intake_patches", None))
 
 
 def _not_queued(session_id: str, key: str) -> None:

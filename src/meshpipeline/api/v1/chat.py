@@ -65,10 +65,10 @@ async def _no_card_yet(session) -> bool:
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application.engineer_ask import plan_waits
     try:
-        approval = (getattr(session, "intake_gate", None) or {}).get("approval") or {}
-        if session is None or approval.get("status") not in (None, "", ap.AWAITING) \
-                or not await asyncio.to_thread(EC.owns, session):
+        waits = plan_waits(getattr(session, "intake_gate", None))
+        if session is None or not waits or not await asyncio.to_thread(EC.owns, session):
             return False
         return await asyncio.to_thread(EC.no_card_yet, str(session.id))
     except Exception:  # noqa: BLE001
@@ -79,10 +79,8 @@ async def _no_card_yet(session) -> bool:
 def _users_words(session) -> str:
     """Every word the user said so far, verbatim, for the engineer's first turn (a turn the app sent in their name is
     none of them)."""
-    from meshpipeline.contracts.user_notes import system_written
-    return "\n".join(str(m.get("content") or "") for m in getattr(session, "messages", None) or []
-                     if isinstance(m, dict) and m.get("role") == "user" and str(m.get("content") or "").strip()
-                     and not system_written(m.get("content")))
+    from meshpipeline.application.engineer_ask import users_words
+    return users_words(getattr(session, "messages", None))
 
 
 async def _part_again(session_id, key: str, repo, owner_id: str, organization_id: str = "") -> dict | None:

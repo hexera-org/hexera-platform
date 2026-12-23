@@ -1,0 +1,90 @@
+{
+  "unit": "src/meshpipeline/application/engineer_ask.py",
+  "files": 16,
+  "fingerprint": "317dd9517eb431fe",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/approval.py": "d26a8690090a6a141c0a8dd9bbe01b41f5cea4c38b34db9c19d896405a35315d",
+    "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
+    "src/meshpipeline/agents/intake/question.py": "33dc5d3680968aff46aab716022337f17b47ecf983d85fd57081959d5f3771b9",
+    "src/meshpipeline/agents/intake/vocabulary.py": "d0a230b9a0b4892d330ae7913ea1b78b615ed1f025fdba31b3a14e281e0e1d95",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/engineer_ask.py": "494d2ce484f20c7ad888a7458e279e5a4f148189bb7717d56cdc2f76a1627355",
+    "src/meshpipeline/application/engineer_state.py": "67732a0f880527325887df7641854fcfb669aef6f4e0feea236eb8ddf98a5a0e",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/record.py": "1ee44d0f7331599f2bd31390d392a692511caba4856efe581735b374262a5db1",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/fea_engineer.py": "a580180535cd47a26315ed489e2ce83f8e30ffb31f6b98a32b77e7c995cb3d3f"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1249,
+  "cases_hash": "188b36f67d5364cc",
+  "coverage": {
+    "lines": 41,
+    "reached": 41,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/engineer_ask.py",
+        "lines": 41,
+        "reached": 41,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1249,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/approval.py",
+    "src/meshpipeline/agents/intake/consent.py",
+    "src/meshpipeline/agents/intake/question.py",
+    "src/meshpipeline/agents/intake/vocabulary.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/engineer_state.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/record.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/fea_engineer.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/engineer-ask-rs",
+      "--messages",
+      "--inputs",
+      "rust/engineer-ask-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -1,0 +1,193 @@
+{"fn": "users_words", "args": [[{"role": "user", "content": "Mesh this bracket for a static load, 2 mm near the holes"}, {"role": "assistant", "content": "What is the mesh for?"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): the part is a solid, 120 mm long"}, {"role": "user", "content": "  I confirmed the geometry check. Go on.  "}, {"role": "user", "content": "keep the fillets"}]]}
+{"fn": "users_words", "args": [[]]}
+{"fn": "users_words", "args": [null]}
+{"fn": "users_words", "args": [[{"role": "user", "content": ""}, {"role": "user", "content": " 　\n"}, {"role": "user"}]]}
+{"fn": "users_words", "args": [[{"role": "user", "content": 42}, {"role": "user", "content": ["a", "b"]}, {"role": "user", "content": {"x": 1}}]]}
+{"fn": "users_words", "args": [[{"role": "assistant", "content": "plan: 3 mm tets"}, "loose text", 7, null, ["role", "user"]]]}
+{"fn": "users_words", "args": [[{"role": "user", "content": "first line\nsecond line"}, {"role": "User", "content": "not the user role"}]]}
+{"fn": "users_words", "args": [[{"role": "user", "content": "étude thermique ✓"}, {"role": "user", "content": "GEOMETRY CHECK (drawing your part): reading"}]]}
+{"fn": "users_words", "args": [[{"role": "user", "content": "  geometry check (confirmed by the user): lower case is the user's"}]]}
+{"fn": "users_words", "args": [[{"role": "user", "content": "water  flows  through the manifold"}, {"role": "user", "content": false}, {"role": "user", "content": 0}]]}
+{"fn": "users_words", "args": [{"$tuple": [{"role": "user", "content": "from a tuple"}]}]}
+{"fn": "users_words", "args": ["text"]}
+{"fn": "users_words", "args": [5]}
+{"fn": "users_words", "args": [{"role": "user"}]}
+{"fn": "users_words", "args": [[{"role": "user", "content": {"$utf16": [72, 105, 32, 55357]}}]]}
+{"fn": "users_words", "args": [[{"$dict": [[1, "x"], ["role", "user"], ["content", "with an int key"]]}]]}
+{"fn": "plan_waits", "args": [null]}
+{"fn": "plan_waits", "args": [{}]}
+{"fn": "plan_waits", "args": [{"approval": null}]}
+{"fn": "plan_waits", "args": [{"approval": {}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": "awaiting_confirmation", "payload": {"engine": "gmsh"}}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": "dispatched", "job_id": "0a10b000-0000-4000-8000-000000000001"}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": "approved"}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": ""}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": null}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": "invalidated"}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": 0}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": false}}]}
+{"fn": "plan_waits", "args": [{"approval": "yes"}]}
+{"fn": "plan_waits", "args": [{"approval": [1]}]}
+{"fn": "plan_waits", "args": [{"approval": []}]}
+{"fn": "plan_waits", "args": [[1]]}
+{"fn": "plan_waits", "args": ["gate"]}
+{"fn": "plan_waits", "args": [0]}
+{"fn": "plan_waits", "args": [[]]}
+{"fn": "plan_waits", "args": [{"selection": {"engine": "snappy"}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": ["awaiting_confirmation"]}}]}
+{"fn": "plan_waits", "args": [{"approval": {"status": {"$utf16": [97, 55357]}}}]}
+{"fn": "turn_mine", "args": [1766300060.75, null, false, "", false, ""]}
+{"fn": "turn_mine", "args": [1766300060.75, {"build": 3, "step": "mesh"}, false, "", false, ""]}
+{"fn": "turn_mine", "args": [1766300061.0, {}, true, "the part check opened again", false, ""]}
+{"fn": "turn_mine", "args": [1766300062.5, null, false, "   ", true, "0a10b000-0000-4000-8000-000000000003"]}
+{"fn": "turn_mine", "args": [1766300063.25, {"version": "v2"}, true, "told", true, ""]}
+{"fn": "turn_mine", "args": [1766300064.0, null, false, 5, true, 7]}
+{"fn": "turn_mine", "args": [0.0, [], false, null, false, null]}
+{"fn": "turn_mine", "args": [1766300065.125, "ctx", false, "　", true, "job"]}
+{"fn": "turn_mine", "args": [1766300066.0, null, false, {"$utf16": [104, 55357]}, true, {"$utf16": [106, 56832]}]}
+{"fn": "asked_line", "args": [{}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{}, ""]}
+{"fn": "asked_line", "args": [{"key": "k1", "asked": ["k0", "k1"], "status": "done"}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"key": "k1", "asked": ["k0", "k1"], "status": "done"}, ""]}
+{"fn": "asked_line", "args": [{"key": "k2", "asked": null, "status": "queued"}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"key": "k2", "asked": null, "status": "queued"}, ""]}
+{"fn": "asked_line", "args": [{"asked": ["a", "", null, 0, 5, "b"]}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"asked": ["a", "", null, 0, 5, "b"]}, ""]}
+{"fn": "asked_line", "args": [{"asked": ["key00", "key01", "key02", "key03", "key04", "key05", "key06", "key07", "key08", "key09", "key10", "key11", "key12", "key13", "key14", "key15", "key16", "key17", "key18", "key19", "key20", "key21", "key22", "key23", "key24", "key25", "key26", "key27", "key28", "key29", "key30", "key31", "key32", "key33", "key34", "key35", "key36", "key37", "key38", "key39", "key40", "key41", "key42", "key43", "key44", "key45", "key46", "key47", "key48", "key49", "key50", "key51", "key52", "key53", "key54", "key55", "key56", "key57", "key58", "key59", "key60", "key61", "key62", "key63", "key64", "key65", "key66", "key67", "key68", "key69"]}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"asked": ["key00", "key01", "key02", "key03", "key04", "key05", "key06", "key07", "key08", "key09", "key10", "key11", "key12", "key13", "key14", "key15", "key16", "key17", "key18", "key19", "key20", "key21", "key22", "key23", "key24", "key25", "key26", "key27", "key28", "key29", "key30", "key31", "key32", "key33", "key34", "key35", "key36", "key37", "key38", "key39", "key40", "key41", "key42", "key43", "key44", "key45", "key46", "key47", "key48", "key49", "key50", "key51", "key52", "key53", "key54", "key55", "key56", "key57", "key58", "key59", "key60", "key61", "key62", "key63", "key64", "key65", "key66", "key67", "key68", "key69"]}, ""]}
+{"fn": "asked_line", "args": [{"asked": "abc"}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"asked": "abc"}, ""]}
+{"fn": "asked_line", "args": [{"asked": 5}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"asked": 5}, ""]}
+{"fn": "asked_line", "args": [{"asked": {"k1": 1, "k2": 2}}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"asked": {"k1": 1, "k2": 2}}, ""]}
+{"fn": "asked_line", "args": [{"asked": {"$tuple": ["t1", "t2"]}}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"asked": {"$tuple": ["t1", "t2"]}}, ""]}
+{"fn": "asked_line", "args": [[1], "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [[1], ""]}
+{"fn": "asked_line", "args": [null, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [null, ""]}
+{"fn": "asked_line", "args": ["before", "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": ["before", ""]}
+{"fn": "asked_line", "args": [{"asked": [{"$utf16": [107, 55357]}]}, "5d1c2e9a0b7f4e3d8c6b5a4f3e2d1c0b"]}
+{"fn": "asked_line", "args": [{"asked": [{"$utf16": [107, 55357]}]}, ""]}
+{"fn": "asked_line", "args": [{"asked": ["k"]}, 5]}
+{"fn": "answers_question", "args": [{}, false]}
+{"fn": "answers_question", "args": [{}, true]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "done"}, false]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "done"}, true]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "failed"}, false]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "failed"}, true]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "stopped"}, false]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "stopped"}, true]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "queued"}, false]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "queued"}, true]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "thinking"}, false]}
+{"fn": "answers_question", "args": [{"key": "k1", "status": "thinking"}, true]}
+{"fn": "answers_question", "args": [{"key": "", "status": "done"}, false]}
+{"fn": "answers_question", "args": [{"key": "", "status": "done"}, true]}
+{"fn": "answers_question", "args": [{"key": null, "status": "done"}, false]}
+{"fn": "answers_question", "args": [{"key": null, "status": "done"}, true]}
+{"fn": "answers_question", "args": [{"key": 0, "status": "done"}, false]}
+{"fn": "answers_question", "args": [{"key": 0, "status": "done"}, true]}
+{"fn": "answers_question", "args": [{"status": "done"}, false]}
+{"fn": "answers_question", "args": [{"status": "done"}, true]}
+{"fn": "answers_question", "args": [{"key": "k", "status": ["done"]}, false]}
+{"fn": "answers_question", "args": [{"key": "k", "status": ["done"]}, true]}
+{"fn": "answers_question", "args": [{"key": "k"}, false]}
+{"fn": "answers_question", "args": [{"key": "k"}, true]}
+{"fn": "answers_question", "args": [[1], false]}
+{"fn": "answers_question", "args": [[1], true]}
+{"fn": "answers_question", "args": ["x", false]}
+{"fn": "answers_question", "args": ["x", true]}
+{"fn": "answers_question", "args": [null, false]}
+{"fn": "answers_question", "args": [null, true]}
+{"fn": "answers_question", "args": [{"key": "k", "status": "Done"}, false]}
+{"fn": "answers_question", "args": [{"key": "k", "status": "Done"}, true]}
+{"fn": "talk_kwargs", "args": ["0a5e0000-0000-4000-8000-000000000001", "recorder-user", "5d1c2e9a", "mesh it at 2 mm", [], {"source_id": "0a90e000-0000-4000-8000-000000000001", "owner_id": "recorder-user", "object_key": "sources/0a90e000/bracket.step", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size_bytes": 482133, "original_filename": "bracket.step", "suffix_hint": ".step"}, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["0a5e0000-0000-4000-8000-000000000002", "owner@example.com", "k2", "", [{"id": "Face_12", "label": "round Ø15 mm", "signature": "s1"}], null, "cfd", [{"name": "Bolt", "role": "fixed"}], {"flow_topology": "internal", "intake_patches": [{"name": "in", "type": "inlet"}]}, [{"id": "att-1", "kind": "image", "object_key": "x.png"}], true, "0a10b000-0000-4000-8000-000000000003"]}
+{"fn": "talk_kwargs", "args": ["s", 5, "k", null, null, {"source_id": "0a90e000-0000-4000-8000-000000000001", "owner_id": "recorder-user", "object_key": "sources/0a90e000/bracket.step", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size_bytes": 482133, "original_filename": "bracket.step", "suffix_hint": ".step"}, "", null, null, [], true, null]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", 0, [[["id", "Face_1"], ["label", "x"]]], null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "t", [5], null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "t", ["ab"], null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "t", [{}], null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "t", [null], null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "t", [[[["a"], 1]]], null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "t", "", null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "t", 3, null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", {"$utf16": [111, 55357]}, {"$utf16": [107, 56832]}, {"$utf16": [116, 55357]}, [], null, "fea", [], {}, [], false, ""]}
+{"fn": "talk_kwargs", "args": ["s", "o", "k", "words", {"$tuple": [{"id": "Face_3"}]}, null, ["fea"], [{"name": "n"}], {"a": 1}, [], true, 12]}
+{"fn": "named_of_data", "args": ["fea", false, null]}
+{"fn": "named_of_data", "args": ["cfd", false, null]}
+{"fn": "named_of_data", "args": ["fea", true, null]}
+{"fn": "named_of_data", "args": ["", false, null]}
+{"fn": "named_of_data", "args": ["other", false, null]}
+{"fn": "named_of_data", "args": ["fea", false, []]}
+{"fn": "named_of_data", "args": ["cfd", false, []]}
+{"fn": "named_of_data", "args": ["fea", true, []]}
+{"fn": "named_of_data", "args": ["", false, []]}
+{"fn": "named_of_data", "args": ["other", false, []]}
+{"fn": "named_of_data", "args": ["fea", false, [{"name": "Bolt", "type": "fixed"}, {"name": " Bolt ", "role": "load"}, {"name": "Top face", "role": "load"}, {"name": "", "type": "free"}, {"name": null}, "loose", 7, {"name": "Rim", "type": "", "role": "contact"}, {"name": "Lid", "type": null, "role": null}, {"name": 12, "type": 3}]]}
+{"fn": "named_of_data", "args": ["cfd", false, [{"name": "Bolt", "type": "fixed"}, {"name": " Bolt ", "role": "load"}, {"name": "Top face", "role": "load"}, {"name": "", "type": "free"}, {"name": null}, "loose", 7, {"name": "Rim", "type": "", "role": "contact"}, {"name": "Lid", "type": null, "role": null}, {"name": 12, "type": 3}]]}
+{"fn": "named_of_data", "args": ["fea", true, [{"name": "Bolt", "type": "fixed"}, {"name": " Bolt ", "role": "load"}, {"name": "Top face", "role": "load"}, {"name": "", "type": "free"}, {"name": null}, "loose", 7, {"name": "Rim", "type": "", "role": "contact"}, {"name": "Lid", "type": null, "role": null}, {"name": 12, "type": 3}]]}
+{"fn": "named_of_data", "args": ["", false, [{"name": "Bolt", "type": "fixed"}, {"name": " Bolt ", "role": "load"}, {"name": "Top face", "role": "load"}, {"name": "", "type": "free"}, {"name": null}, "loose", 7, {"name": "Rim", "type": "", "role": "contact"}, {"name": "Lid", "type": null, "role": null}, {"name": 12, "type": 3}]]}
+{"fn": "named_of_data", "args": ["other", false, [{"name": "Bolt", "type": "fixed"}, {"name": " Bolt ", "role": "load"}, {"name": "Top face", "role": "load"}, {"name": "", "type": "free"}, {"name": null}, "loose", 7, {"name": "Rim", "type": "", "role": "contact"}, {"name": "Lid", "type": null, "role": null}, {"name": 12, "type": 3}]]}
+{"fn": "named_of_data", "args": ["fea", false, [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]}
+{"fn": "named_of_data", "args": ["cfd", false, [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]}
+{"fn": "named_of_data", "args": ["fea", true, [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]}
+{"fn": "named_of_data", "args": ["", false, [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]}
+{"fn": "named_of_data", "args": ["other", false, [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]}
+{"fn": "named_of_data", "args": ["fea", false, "ab"]}
+{"fn": "named_of_data", "args": ["cfd", false, "ab"]}
+{"fn": "named_of_data", "args": ["fea", true, "ab"]}
+{"fn": "named_of_data", "args": ["", false, "ab"]}
+{"fn": "named_of_data", "args": ["other", false, "ab"]}
+{"fn": "named_of_data", "args": ["fea", false, 4]}
+{"fn": "named_of_data", "args": ["cfd", false, 4]}
+{"fn": "named_of_data", "args": ["fea", true, 4]}
+{"fn": "named_of_data", "args": ["", false, 4]}
+{"fn": "named_of_data", "args": ["other", false, 4]}
+{"fn": "named_of_data", "args": ["fea", false, {"name": "x"}]}
+{"fn": "named_of_data", "args": ["cfd", false, {"name": "x"}]}
+{"fn": "named_of_data", "args": ["fea", true, {"name": "x"}]}
+{"fn": "named_of_data", "args": ["", false, {"name": "x"}]}
+{"fn": "named_of_data", "args": ["other", false, {"name": "x"}]}
+{"fn": "named_of_data", "args": ["fea", false, {"$tuple": [{"name": "T", "role": "fixed"}]}]}
+{"fn": "named_of_data", "args": ["cfd", false, {"$tuple": [{"name": "T", "role": "fixed"}]}]}
+{"fn": "named_of_data", "args": ["fea", true, {"$tuple": [{"name": "T", "role": "fixed"}]}]}
+{"fn": "named_of_data", "args": ["", false, {"$tuple": [{"name": "T", "role": "fixed"}]}]}
+{"fn": "named_of_data", "args": ["other", false, {"$tuple": [{"name": "T", "role": "fixed"}]}]}
+{"fn": "named_of_data", "args": ["fea", false, [{"name": "　Base　", "type": "fixed "}]]}
+{"fn": "named_of_data", "args": ["cfd", false, [{"name": "　Base　", "type": "fixed "}]]}
+{"fn": "named_of_data", "args": ["fea", true, [{"name": "　Base　", "type": "fixed "}]]}
+{"fn": "named_of_data", "args": ["", false, [{"name": "　Base　", "type": "fixed "}]]}
+{"fn": "named_of_data", "args": ["other", false, [{"name": "　Base　", "type": "fixed "}]]}
+{"fn": "named_of_data", "args": ["fea", false, [{"name": {"$utf16": [66, 55357]}, "type": "load"}]]}
+{"fn": "named_of_data", "args": ["cfd", false, [{"name": {"$utf16": [66, 55357]}, "type": "load"}]]}
+{"fn": "named_of_data", "args": ["fea", true, [{"name": {"$utf16": [66, 55357]}, "type": "load"}]]}
+{"fn": "named_of_data", "args": ["", false, [{"name": {"$utf16": [66, 55357]}, "type": "load"}]]}
+{"fn": "named_of_data", "args": ["other", false, [{"name": {"$utf16": [66, 55357]}, "type": "load"}]]}
+{"fn": "named_of_data", "args": ["fea", false, [{"$dict": [[1, 2], ["name", "K"], ["type", "free"]]}]]}
+{"fn": "named_of_data", "args": ["cfd", false, [{"$dict": [[1, 2], ["name", "K"], ["type", "free"]]}]]}
+{"fn": "named_of_data", "args": ["fea", true, [{"$dict": [[1, 2], ["name", "K"], ["type", "free"]]}]]}
+{"fn": "named_of_data", "args": ["", false, [{"$dict": [[1, 2], ["name", "K"], ["type", "free"]]}]]}
+{"fn": "named_of_data", "args": ["other", false, [{"$dict": [[1, 2], ["name", "K"], ["type", "free"]]}]]}
+{"fn": "named_of_data", "args": ["fea", false, [{"name": ["a"], "type": {"x": 1}}]]}
+{"fn": "named_of_data", "args": ["cfd", false, [{"name": ["a"], "type": {"x": 1}}]]}
+{"fn": "named_of_data", "args": ["fea", true, [{"name": ["a"], "type": {"x": 1}}]]}
+{"fn": "named_of_data", "args": ["", false, [{"name": ["a"], "type": {"x": 1}}]]}
+{"fn": "named_of_data", "args": ["other", false, [{"name": ["a"], "type": {"x": 1}}]]}
+{"fn": "older_flow", "args": [null]}
+{"fn": "older_flow", "args": [[]]}
+{"fn": "older_flow", "args": [[{"name": "Bolt", "type": "fixed"}, {"name": " Bolt ", "role": "load"}, {"name": "Top face", "role": "load"}, {"name": "", "type": "free"}, {"name": null}, "loose", 7, {"name": "Rim", "type": "", "role": "contact"}, {"name": "Lid", "type": null, "role": null}, {"name": 12, "type": 3}]]}
+{"fn": "older_flow", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]}
+{"fn": "older_flow", "args": ["ab"]}
+{"fn": "older_flow", "args": [4]}
+{"fn": "older_flow", "args": [{"name": "x"}]}
+{"fn": "older_flow", "args": [{"$tuple": [{"name": "T", "role": "fixed"}]}]}
+{"fn": "older_flow", "args": [[{"name": "　Base　", "type": "fixed "}]]}
+{"fn": "older_flow", "args": [[{"name": {"$utf16": [66, 55357]}, "type": "load"}]]}
+{"fn": "older_flow", "args": [[{"$dict": [[1, 2], ["name", "K"], ["type", "free"]]}]]}
+{"fn": "older_flow", "args": [[{"name": ["a"], "type": {"x": 1}}]]}
+{"fn": "older_flow", "args": [[{"name": "in", "type": "inlet", "patch": {"faces": [1, 2]}}, ["name", "x"]]]}
+{"fn": "older_flow", "args": [[{"$object": {"$int": "5"}}]]}
