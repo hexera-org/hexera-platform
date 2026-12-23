@@ -237,6 +237,15 @@ def improve(gmsh: Any, faces: list[int], place: FA.Area) -> str:
     return "; ".join(said) + "; every other node is where it was"
 
 
+def _in_its_place(gmsh: Any, c: Mapping[str, Any], faces: list[int]) -> list[int]:
+    """The section's faces that reach into the place a fix names; none when it names no place."""
+    from meshpipeline.engines.bodyfit import wall_spot as WS
+    if not SPOT.placed(dict(c)):
+        return []
+    a = SPOT.place_of(dict(c))
+    return WS.in_place(gmsh, {"balls": a.balls, "boxes": a.boxes}, faces)[0]
+
+
 def make(gmsh: Any, faces: list[int], triangles: bool, *, script: str = "", fixes: list[dict[str, Any]] | None = None,
          base: Path | None = None, cores: int = 1, stop: dict[str, Any] | None = None) -> list[str]:
     """The section meshed at the sizes in force: by Opus's own `script` for all of it, or by the mesher, with its `fixes`. On a
@@ -265,7 +274,7 @@ def make(gmsh: Any, faces: list[int], triangles: bool, *, script: str = "", fixe
         except Exception as exc:
             raise SPOT.Stopped(str(exc), [], [], [], kind=FIX) from exc
     # (a face a fix is for may be the very one that stops the mesher: it is made by its fix)
-    later = {f for c in fixes for f in SPOT.named(c)}
+    later = {f for c in fixes for f in SPOT.named(c) or _in_its_place(gmsh, c, faces)}
     faces_made(gmsh, [f for f in faces if f not in later], triangles)
     said = []
     for c in fixes:

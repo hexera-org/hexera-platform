@@ -235,25 +235,11 @@ def _place_commands(folder: Path, old: Mapping, ids: dict[str, str]) -> str:
 # ------------------------------------------------------------------------------------------------------- units
 def staged_box(step: Path, work: Path | None = None) -> tuple[list[float], float]:
     """The staged part's box and diagonal in its own unit (metres for FEA): a CAD solid's as gmsh reads it
-    (engines/fea_driver._metre_box), a triangle surface's from its corners. `work`: read in a
-    program of its own that writes there, so a CAD the kernel dies on never takes the run with it."""
+    (engines/fea_driver._metre_box), a triangle surface's from its corners. `work`: read only by
+    a program of its own that writes there, so a CAD the kernel dies on never takes the run with it."""
     from meshpipeline.engines import fea_driver as FD
     if Path(step).suffix.lower() != ".stl":
-        if work is None:
-            return FD._metre_box(step)
-        # (started fresh, never forked: a fork while another thread is in a matrix product - a picture being drawn - can
-        # wait for ever on numpy's own lock)
-        from meshpipeline.engineer import reread as RR
-        from meshpipeline.engineer.routes import base as BASE
-        out = Path(work) / RR.BOX_FILE
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.unlink(missing_ok=True)
-        code, _s, tail = BASE.run_child("meshpipeline.engineer.reread", [RR.BOX, str(step), str(out)],
-                                        log=out.with_suffix(".log"), stall_s=FD.BOX_FORK_S, poll_s=.2)
-        if code != 0 or not out.exists():
-            raise RuntimeError(f"its reader {'was stopped' if code == BASE.STALLED else BASE.exit_words(code)}. {tail}")
-        box, diag = json.loads(out.read_text(encoding="utf-8"))
-        return [float(v) for v in box], float(diag)
+        return FD._metre_box(step) if work is None else FD.box_apart(step, work)
     from meshpipeline.cad.triangle_solid import read_triangles
     pts = read_triangles(Path(step)).reshape(-1, 3)
     box = [*map(float, pts.min(axis=0)), *map(float, pts.max(axis=0))]

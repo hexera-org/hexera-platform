@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engineer import fix_args as FA
 from meshpipeline.engines import cell_ways
 from meshpipeline.engines.cell_size import middle
 from meshpipeline.engines.region_size import outside
@@ -30,7 +31,7 @@ def _changed(c: dict[str, Any]) -> tuple[list[Any], float | None, float | None]:
     """The places one spot fix, wall fix or rework changes, with the size it asks there (mm), or how many times the size it
     had (`factor`)."""
     if c.get("op") != "rework":
-        return list(c.get("where") or c.get("faces") or []), c.get("size_mm"), None
+        return (list(c.get("where") or []) if c.get("op") == "size" else FA.refs(c)), c.get("size_mm"), None
     at, args = c.get("where") or {}, c.get("args") or {}
     return [*(at.get("faces") or []), *(at.get("places") or []), *([at] if "box" in at or "point" in at else [])], \
         args.get("size_mm"), args.get("factor")

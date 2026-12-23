@@ -246,6 +246,18 @@ def of(controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [c for c in controls or [] if c.get("op") == OP]
 
 
+def sizes(controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The sizes Opus gave spots, as size commands: a surface made anew holds them too, whatever way the place was named (faces,
+    points with a reach, boxes, or a place on some faces only: `only_on`)."""
+    out = []
+    for c in of(controls):
+        if c.get("how") == "remesh" and c.get("size_mm"):
+            where, faces = FA.refs(c), [str(f) for f in c.get("faces") or []]
+            out.append({"id": c.get("id"), "op": "size", "where": where, "size_mm": c["size_mm"],
+                        **({"only_on": faces} if faces and where != faces else {}), **({"only_finer": True} if where != faces else {})})
+    return out
+
+
 def resurfaced(run_dir: Path, controls: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The surface Opus asked for in place of gmsh's own faces, None when it asked for none: the last such fix, and for
     "mended" the folder of the surface it opens again and where. A mended surface is of the sizes it was made with: when
@@ -383,9 +395,16 @@ def say(folder: Path, stop: Stopped, scene: dict[str, Any] | None = None, **more
         **({"all_mm": np.asarray(stop.every, dtype=float).reshape(-1, 3).round(4).tolist()} if stop.every is not None else {}),
         "they_touch_in_the_cad": stop.touch, "surface_kept": (Path(folder) / SURFACE).exists(),
         **({"parts_in_all": n} if (n := len((scene or {}).get("parts") or [])) else {}),
+        **({"parts_that_share_faces": PLACES.words(both)} if (both := _sharing(scene)) else {}),
         **({"pairs": stop.pairs} if stop.pairs else {}), **({"surface_made": made["surface"]} if made else {}),
         **({"triangles_there_mm": float(f"{stop.size:.4g}")} if stop.size else {}), **stop.more, **more}),
         encoding="utf-8")
+
+
+def _sharing(scene: dict[str, Any] | None) -> list[str]:
+    """The pairs of parts with a face in common (bonded: one mesh there)."""
+    of_ = [sorted(map(str, r.get("parts") or []), key=lambda p: (len(p), p)) for r in (scene or {}).get("faces") or []]
+    return list(dict.fromkeys(" and ".join(p) for p in of_ if len(p) > 1))
 
 
 def from_log(folder: Path, why: str, *, threads: int, quiet: list[int] | None = None) -> Stopped:
@@ -456,7 +475,7 @@ def _tries(run_dir: Path, controls: list[dict[str, Any]], surface: str | None = 
         elif last in on:
             does = _asks(last)
     apart = tuple(sorted({str(p) for c in fixes if c.get("how") == "fill_apart" for p in c.get("parts") or []}))
-    filler = next((str(c.get("volume_mesher")) for c in reversed(fixes) if c.get("how") == "fill_with"), "")
+    filler = next((filler_of(c) for c in reversed(fixes) if c.get("how") == "fill_with"), "")
     return rest, start, does, apart, filler, last.get("how") == "fill_with"
 
 
@@ -546,6 +565,23 @@ def lies_on(gmsh, a: int, b: int, near: float) -> bool:
     return bool(np.median(np.linalg.norm(on - x, axis=1)) <= near)
 
 
+def _shared(gmsh, a: int, b: int) -> dict[str, Any]:
+    """How much of two faces that lie on each other does: the area, and each face's share of its own, by its own triangles
+    (their middles inside the other face); and what the CAD has between them there."""
+    on, whole = {}, {}
+    for f, other in ((a, b), (b, a)):
+        area, inside = 0.0, 0.0
+        for k in gmsh.model.mesh.getElementTypes(2, f):
+            corners = np.reshape(gmsh.model.mesh.getNodesByElementType(int(k), f)[1], (-1, gmsh.model.mesh.getElementProperties(int(k))[3], 3))[:, :3]
+            size = 0.5 * np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1)
+            area += float(size.sum())
+            inside += float(sum(v for v, x in zip(size, corners.mean(axis=1), strict=True)
+                                if gmsh.model.isInside(2, other, gmsh.model.getClosestPoint(2, other, x.tolist())[0].tolist())))
+        on[f], whole[f] = inside, area or 1.0
+    return {"over_mm2": float(f"{min(on.values()):.3g}"), "which_is_pct_of": {f"F{f}": round(100 * on[f] / whole[f]) for f in (a, b)},
+            "between_them": "nothing, neither metal nor room: no element fits there, so a mesh cannot have both as walls"}
+
+
 def touching(gmsh, pairs) -> dict[tuple[int, int], bool | None]:
     """Each of these pairs of faces: whether the two touch in the CAD itself - on two parts and with no edge shared, or
     one lying on the other on one part. Their triangles cross at any size, so no finer size frees them. None: gmsh could
@@ -612,7 +648,8 @@ def _narrow(gmsh, faces: Any, lying: Any = ()) -> dict[str, Any]:
     is Opus's to say. `lying`: pairs of them that lie on each other, on one part."""
     from meshpipeline.engineer.edge_cross import narrowest
     try:
-        rows = [{"faces": [f"F{a}", f"F{b}"], "lie on each other": True, "mm": 0.0} for a, b in lying] + narrowest(gmsh, faces)
+        rows = [{"faces": [f"F{a}", f"F{b}"], "lie on each other": True, "mm": 0.0, **_shared(gmsh, a, b)} for a, b in lying] \
+            + narrowest(gmsh, faces)
     except Exception as exc:  # noqa: BLE001 - a face with no CAD behind it
         print(f"spot: nothing narrow was measured ({exc})")
         return {}
@@ -687,16 +724,30 @@ def others(got: dict[str, Any], c: dict[str, Any] | None) -> frozenset[tuple[int
     return frozenset(k for k in got["pairs"] if k not in keep)
 
 
-def filled(gmsh) -> None:
-    """Raise Stopped when a part came out of the volume step empty (gmsh does not always call that an error)."""
+def as_given(gmsh, folder: Path | None) -> bool:
+    """THE FACTS OF A STOP ARE OF THE SURFACE THE FILLER WAS GIVEN, never of what it left behind when it failed. The surface kept in `folder` put back; False when it cannot be: what is there now is then not known to be what was given."""
+    try:
+        return folder is None or (Path(folder) / SURFACE).exists() and restore(gmsh, folder)
+    except Exception as exc:  # noqa: BLE001 - then nothing is said of it
+        print(f"spot: the surface the filler was given was not put back ({type(exc).__name__}: {exc})")
+        return False
+
+
+def filled(gmsh, folder: Path | None = None) -> None:
+    """Raise Stopped when a part came out of the volume step empty (gmsh does not always call that an error). `folder`: where the
+    surface it was given is kept."""
     none = [t for _d, t in gmsh.model.getEntities(3) if not any(len(e) for e in gmsh.model.mesh.getElements(3, t)[1])]
     if none:
-        raise left_open(gmsh, none) or Stopped(f"the volume of {PLACES.words([f'P{t}' for t in none])} was left empty", [],
+        raise as_given(gmsh, folder) and left_open(gmsh, none) or Stopped(f"the volume of {PLACES.words([f'P{t}' for t in none])} was left empty", [],
                                                none, [], kind="volume", count=len(none))
 
 
 def _skin(gmsh, v: int) -> list[int]:
-    return [abs(t) for _d, t in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
+    """A part's faces. The faces themselves say whose they are: gmsh's Delaunay filler puts every face of the parts it fills together
+    on the first one's list, and takes them off again only when it did not fail (23 Dec: a closed part was told as open round the
+    faces of the part beside it)."""
+    faces = [abs(t) for _d, t in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
+    return [f for f in faces if v in (own := owners(gmsh, f)) or not own]
 
 
 def _one_sided(gmsh, faces) -> np.ndarray:
@@ -806,9 +857,10 @@ def _edge_long(gmsh, faces) -> float | None:
     return float(np.median(long)) if long else None
 
 
-def failed(gmsh, exc: Exception) -> Stopped:
+def failed(gmsh, exc: Exception, folder: Path | None = None) -> Stopped:
     """Where a mesh step failed: the faces, parts and nodes gmsh itself names, else the faces left with no mesh or the
-    parts being filled together (gmsh_prep.generate_volumes hangs them on the error)."""
+    parts being filled together (gmsh_prep.generate_volumes hangs them on the error). `folder`: where the surface a filler was given
+    is kept (as_given); a crossing it was given with, as asked, is hung on the error too (`crosses`)."""
     why, group = str(exc), [int(t) for t in getattr(exc, "parts", None) or []]
     try:
         ents = [(int(d), int(t)) for d, t in gmsh.model.mesh.getLastEntityError()]
@@ -824,6 +876,7 @@ def failed(gmsh, exc: Exception) -> Stopped:
     faces = {t for d, t in ents if d == 2}
     faces |= {int(f) for d, t in ents if d == 1 for f in gmsh.model.getAdjacencies(1, t)[0]}
     parts = {t for d, t in ents if d == 3}
+    given = as_given(gmsh, folder) if group else True
     # (what its words name: "Impossible to mesh periodic surface 1", "... on curve 12")
     for what, n in gmsh_log.named(why):
         dim, tag = {"curve": 1, "surface": 2, "volume": 3}[what], int(n)
@@ -839,9 +892,12 @@ def failed(gmsh, exc: Exception) -> Stopped:
             else:               # (every face has its mesh: what failed came after the surface)
                 kind, parts = "volume", {int(t) for _d, t in gmsh.model.getEntities(3)}
         parts |= {p for f in faces for p in owners(gmsh, f)}
-        if kind == "volume" and (stop := left_open(gmsh, sorted(parts or group))) is not None:
+        if kind == "volume" and given and (stop := left_open(gmsh, sorted(parts or group))) is not None:
             stop.args = (f"{stop} ({why})",)
             return stop
+        if (crosses := getattr(exc, "crosses", None)) is not None:
+            crosses.args = (f"{crosses}. The volume could not be filled in it as it stands ({why})",)
+            return crosses
         size = _edge_long(gmsh, faces) if at and faces else None
     except Exception:  # noqa: BLE001, S110 - no model left to ask: what is known is said
         pass
@@ -931,6 +987,10 @@ def curves_of(gmsh, faces) -> set[int]:
 ONE_BY_ONE = "the faces meshed one at a time, by the same mesher at the same sizes"
 
 
+class NothingThere(RuntimeError):
+    """What this fix is for is not on this surface."""
+
+
 def fix(gmsh, c: dict[str, Any], *, cores: int, stop: dict[str, Any] | None = None) -> str:
     """One fix_spot on the surface in the model (`stop`: the one it is for); what it did, in words. Raises with why."""
     how, faces, parts = str(c.get("how")), tags_of(c.get("faces")), tags_of(c.get("parts"))
@@ -958,12 +1018,14 @@ def fix(gmsh, c: dict[str, Any], *, cores: int, stop: dict[str, Any] | None = No
         return ONE_BY_ONE + _rest(gmsh)
     if how == "cut_out":
         from meshpipeline.engineer import surface_cross as CROSS
+        CROSS.cut_out_stays(gmsh)
+        CROSS.same_rims(gmsh)
         did = CROSS.refill(gmsh)
         if not did:
-            raise RuntimeError("no crossing one part has with itself could be cut out and closed again there")
-        return (f"{did['spots']} small spot(s) where a part's surface crossed itself cut out and closed again between the "
-                f"same points, at most {100 * did['share']:.2g}% of a part's surface"
-                + (f"; {_names(did['gone'])} had no width there and keep one triangle each" if did["gone"] else "") + _rest(gmsh))
+            raise NothingThere("no part's surface crosses itself, so there is nothing to cut out")
+        if not did["bodies"]:
+            raise RuntimeError(f"nothing was cut out: {did['refused']}")
+        return cut_out_words(did) + _rest(gmsh)
     if how == "remesh":
         return _remesh(gmsh, faces, c)
     if how == "resurface":      # (made before the volume: gmsh_fea._prepared, whose notes say what it did)
@@ -972,6 +1034,19 @@ def fix(gmsh, c: dict[str, Any], *, cores: int, stop: dict[str, Any] | None = No
     if rest := _rest(gmsh):
         covers(gmsh, faces)         # (the edges they share with the faces only meshed now)
     return said + rest
+
+
+def cut_out_words(did: dict[str, Any]) -> str:
+    """What surface_cross.refill did, with what it cost the part's shape."""
+    from meshpipeline.engineer import surface_cross as CROSS
+    said = ["the surface " + CROSS.slits_words(did["slits"])] if did["slits"] else []
+    if did["spots"]:
+        said.append(f"{did['spots']} small spot(s) where a part's surface crossed itself cut out and closed again between the "
+                    f"same points, at most {100 * did['share']:.2g}% of a part's surface")
+    if did["gone"]:
+        said.append(f"{_names(did['gone'])} had no width there and keep one triangle each")
+    return "; ".join(said) + (f". The new triangles stand up to {did['off_mm']:.2g} mm off the surface that was there, and the volume inside "
+                              f"changed by {did['volume']:+.2g} mm3") + (f". Not done: {did['refused']}" if did["refused"] else "")
 
 
 def _torn(gmsh) -> set[int]:
@@ -1005,14 +1080,14 @@ def _rest(gmsh) -> str:
     if not rest:
         return ""
     try:
-        CROSS.again(gmsh, [(2, f) for f in rest])
+        cut = CROSS.again(gmsh, [(2, f) for f in rest])
     except Exception as exc:
         stop = failed(gmsh, exc)
         if stop.unnamed:        # (it was on these; one it had put back already is no suspect)
             stop.faces = sorted(set(rest) & set(stop.faces)) or rest
             stop.parts, stop.count = sorted({p for f in stop.faces for p in owners(gmsh, f)}), len(stop.faces)
         raise stop from exc
-    return f"; the {len(rest)} face(s) the mesher had not reached were meshed after it"
+    return f"; the {len(rest)} face(s) the mesher had not reached were meshed after it{cut}"
 
 
 def _asked(gmsh, faces: list[int], c: dict[str, Any]) -> str:
@@ -1051,8 +1126,8 @@ def _remesh(gmsh, faces: list[int], c: dict[str, Any]) -> str:
     # (a curve meshed again takes the faces on both its sides with it; another mesher alone needs no curve again)
     redo = {int(f) for e in curves for f in gmsh.model.getAdjacencies(1, e)[0]} | set(faces)
     was, state = WS.face_mesh(gmsh, faces, place), WS.face_states(gmsh)
-    CROSS.again(gmsh, [(2, f) for f in sorted(redo)] + [(1, e) for e in curves])
-    return f"{_names(faces)} meshed again{said}. " + WS.remeshed_words(gmsh, faces, c.get("size_mm"), was, state, "F", place) + _rest(gmsh)
+    cut = CROSS.again(gmsh, [(2, f) for f in sorted(redo)] + [(1, e) for e in curves])
+    return f"{_names(faces)} meshed again{said}{cut}. " + WS.remeshed_words(gmsh, faces, c.get("size_mm"), was, state, "F", place) + _rest(gmsh)
 
 
 def _names(faces: list[int]) -> str:
@@ -1070,6 +1145,8 @@ def afresh(gmsh, fixes: list[dict[str, Any]], surface: Any) -> list[str]:
             own |= named(c)
         elif c.get("how") == "one_by_one":
             said[i] = ONE_BY_ONE
+        elif c.get("how") == "cut_out":         # (there is a surface to cut it out of only after it is made)
+            pass
         else:
             said[i] = fix(gmsh, c, cores=1)
     only = gmsh.option.getNumber("Mesh.MeshOnlyVisible")
@@ -1356,8 +1433,9 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
             needs=("code",), takes=("faces",))
 
     whole = "no part's own surface crosses itself here, two parts go through each other" if between else "" if crossing or fills else "faces of this surface are still missing, and it closes crossings of a whole one"
-    out["cut_out"] = Way("the few triangles where one part's surface crosses itself cut out, and the hole closed between the "
-                         "same points: nothing is meshed again, and the mesh stands a little off the CAD there", cannot=fact or whole)
+    out["cut_out"] = Way("two faces of one part that lie on each other are joined where their edges have the same points: neither is a wall any more, "
+                         "and the shape stays. Everywhere else the triangles where one part's surface crosses itself are cut out, and the hole is closed "
+                         "between the same points: the mesh stands off the CAD there, and the answer says by how much. Nothing is meshed again", cannot=fact or whole)
 
     out["repair"] = Way()
     out["resurface"] = _resurface(raw)
@@ -1392,16 +1470,25 @@ def _whole(raw: dict[str, Any]) -> Way:
                                       if none or raw.get("read_from_triangles") else ""), needs=("code",))
 
 
+#: the surfaces made of one part's own closed skin: a face two parts share is in neither (engineer/kernel_surface refuses them)
+OF_ONE_SKIN = ("wrapped", "mended")
+
+
 def _resurface(raw: dict[str, Any]) -> Way:
+    # (a file of triangles has no faces its parts share: each is its own skin)
+    both = "" if raw.get("read_from_triangles") else str(raw.get("parts_that_share_faces") or "")
+    says = {"wrapped": "a closed skin round the outside (edges are rounded and narrow gaps closed by about distance_mm: tell the user)",
+            "mended": "this surface opened and closed again where the volume mesher stopped on it"}
+    can = [x for x in SURFACES if x != "mended" or raw.get("surface_made")]
+    by = tuple(x for x in can if not (both and x in OF_ONE_SKIN))
     return Way(
         "the whole surface made without gmsh's own faces. remeshed: the part's triangles (the CAD kernel's, or the file's own) meshed "
         "again to every size asked, each face held to its own size and curvature; as_drawn: those triangles as they are, "
-        "crossings mended; wrapped: a closed skin round the outside (edges are rounded "
-        "and narrow gaps closed by about distance_mm: tell the user)" + (
-            "; mended: this surface opened and closed again where the volume mesher stopped on it" if raw.get("surface_made") else "")
+        "crossings mended" + "".join(f"; {x}: {w}" for x, w in says.items() if x in by)
+        + (f". Not here: {' and '.join(x for x in can if x not in by)}, made of one part's own closed skin: {both} share faces, which would be "
+           "lost" if len(by) < len(can) else "")
         + ". In more: distance_mm (how far it may stand off) and fold_deg (the turn past which a fold stays an edge), both "
-          "measured on the part when left out", by=tuple(x for x in SURFACES if x != "mended" or raw.get("surface_made")),
-        needs=("by",), more=("distance_mm", "fold_deg"))
+          "measured on the part when left out", by=by, needs=("by",), more=("distance_mm", "fold_deg"))
 
 
 def try_script(fix: dict[str, Any], folder: Path) -> Any:

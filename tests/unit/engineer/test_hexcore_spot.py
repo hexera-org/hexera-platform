@@ -526,6 +526,97 @@ def test_a_filler_that_dies_or_writes_nothing_is_a_stop_at_the_fill(case, how):
     assert not s.get("suspected")
 
 
+class _Gmsh:
+    """The one thing the filler's name is written beside: gmsh's option."""
+    class option:
+        @staticmethod
+        def setNumber(_k, _v):
+            pass
+
+
+def _dies_in_the_fill(ws, *, holed: bool = False):
+    """A step that wrote which filler it starts, and was ended in it: no record of its own."""
+    V, T, with_a_hole, _k = _boxes(True)
+    BM._write_stl(ws / "bodyfit_surface.stl", V[T])
+    T = with_a_hole if holed else T
+
+    def route(_ws, name, spec, **_k):
+        SF.note_fill_surface(ws, V, T, {}, {"T": T, "Q": np.zeros((0, 4), np.int64)})
+        SF.fill_by(_Gmsh, ws, {}, SF.filler(spec))
+        return {"route": name, "why": "the P step stopped (exit -6); the last it wrote: what(): the filler's own words"}
+    return route
+
+
+@pytest.mark.parametrize(("chosen", "ran", "other"), [("", "hxt", "delaunay"), ("hxt", "hxt", "delaunay"), ("delaunay", "delaunay", "hxt")])
+def test_a_filler_that_took_the_program_down_is_named_and_not_offered_as_another(case, chosen, ran, other):
+    """The one the plan runs by itself has a name too: chosen by nobody it died, and was then asked for by that name as "the
+    other one", and died again."""
+    root, ws, scene = case
+    spec = {**PLAN, **({SF.FIXES: [{"id": "C9", "how": "fill_with", "fill": chosen}]} if chosen else {})}
+    (ws / SF.FILL_BY).write_text("the build before's")
+    record: dict = {"routes": [], "surface": {"triangles": 1}}
+    assert SF.run(ws, spec, record, route_fn=_dies_in_the_fill(ws), prepare=lambda: record.update(hexcore={"ok": True}),
+                  bashrc="", threads=1, log_lines=[]) is None
+    s = record["spot"]
+    assert (s["kind"], s["filled_with"], s["at_mm"]) == ("fill", ran, [])
+    assert "signal SIGABRT" in s["why"] and "the filler's own words" in s["why"]
+    assert "Made before it: the wall, the cubes, the layers. Only the fill ended" in s["why"]
+    assert "closed and none of its triangles cross" in s["why"]
+    (ws.parent / "job.json").write_text(json.dumps({"controls": []}))
+    got = SC.say(ws.parent, s, scene)
+    assert f"(the filler was {ran})" in SC.words(got) and f"This build's filler was {ran}" in SC.ways(got)["again"].says
+    npz = root / "scene.npz"
+    refused, _r = SC.before({"how": "fill_with", "fill": ran}, ws.parent, npz)
+    assert f"{ran} is the filler that stopped" in refused
+    why, reach = SC.before({"how": "fill_with", "fill": other}, ws.parent, npz)
+    assert not why and reach["filled_when_it_stopped"] == ran
+
+
+def test_the_filler_the_band_really_set_is_known_when_its_program_is_gone(case):
+    """The outside band's own fill, ended as it starts, and no record left of the step."""
+    from meshpipeline.engines.bodyfit import hexcore_band as HB
+    gmsh = pytest.importorskip("gmsh")
+    _root, ws, _scene = case
+    V, T, _tri = _box(3, 12.0)
+    np.savez(ws / HX.JOIN_FILE, points=V * 3.0 - 12.0, tris=T, cube_min_mm=4.0, band_max_mm=4.0)
+    BM._write_stl(ws / "bodyfit_surface.stl", V[T])
+
+    def route(_ws, name, _spec, **_k):
+        def ends():
+            raise KeyboardInterrupt
+        gmsh.initialize(["-v", "0"], interruptible=False)
+        try:
+            gmsh.model.add("band")
+            base = [(2, t) for t in BM.add_bodies(gmsh, V, T)]
+            with pytest.raises(KeyboardInterrupt):
+                HB.close_on_join(gmsh, ws, {**PLAN, "min_m": 0.004, "growth_rate": 0.2, "wall_name": "wall"}, name, {}, base=base,
+                                 inner=[t for _d, t in base], layer_vols=[], generate=ends)
+        finally:
+            gmsh.finalize()
+        return {"route": name, "why": "the P step stopped (exit -6)"}
+    record: dict = {"routes": [], "surface": {"triangles": 1}}
+    SF.run(ws, dict(PLAN), record, route_fn=route, prepare=lambda: record.update(hexcore={"ok": True}), bashrc="", threads=1, log_lines=[])
+    assert record["spot"]["filled_with"] == "hxt"
+
+
+def test_a_step_that_died_before_its_fill_names_no_filler(case):
+    _root, ws, _scene = case
+    (ws / SF.FILL_BY).write_text("hxt")                    # (the build before's)
+    record: dict = {"routes": [], "surface": {"triangles": 1}}
+    assert SF.run(ws, dict(PLAN), record, route_fn=lambda _ws, name, _s, **_k: {"route": name, "why": "the P step stopped (exit -11)"},
+                  prepare=lambda: record.update(hexcore={"ok": True}), bashrc="", threads=1, log_lines=[]) is None
+    assert record["spot"]["filled_with"] == "" and "Only the fill ended" not in record["spot"]["why"]
+
+
+def test_a_surface_with_a_fault_is_not_called_sound_after_a_fill_that_died(case):
+    _root, ws, _scene = case
+    record: dict = {"routes": [], "surface": {"triangles": 1}}
+    SF.run(ws, dict(PLAN), record, route_fn=_dies_in_the_fill(ws, holed=True), prepare=lambda: record.update(hexcore={"ok": True}),
+           bashrc="", threads=1, log_lines=[])
+    s = record["spot"]
+    assert s["skin_faults"] and s["filled_with"] == "hxt" and "Only the fill ended" in s["why"] and "is closed" not in s["why"]
+
+
 def test_a_finishing_pass_that_kills_the_step_is_told_as_that_and_no_place_is_guessed(case):
     _root, ws, _scene = case
     V, T, _holed, _k = _boxes(False)

@@ -5,6 +5,7 @@
 #             tessellation (cad_fine.npz beside the scene, made once per run in a child) or, for a triangle input,
 #             the input's own triangles (the scene's). It measures; it never judges a mesh good or bad.
 # Collaborates with: engineer/session.py (puts it in the build's numbers), engineer/picture_set.py (the bad-spot kind),
+#                    engineer/closed_openings.py (the lids of the openings closed for a flow mesh),
 #                    engineer/cfd_cut.py (the fine tessellation for its CAD line), engines/fea_engineer.py and
 #                    engines/cfd_engineer.py (the delivered quality record).
 """THE GAP TO THE CAD, IN MILLIMETRES.
@@ -34,6 +35,7 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engineer import closed_openings as LIDS
 from meshpipeline.engines import cad_shape as SHAPE
 
 logger = logging.getLogger(__name__)
@@ -128,6 +130,20 @@ class Cad:
         off = np.concatenate([off, *(off[rows] for _w, rows in self.parts.values())])
         return (SHAPE.Faces(np.vstack(X), np.vstack(T), np.concatenate(g), by_face=self.face is not None, off=off,
                             side=np.concatenate(side)), {p: k for k, p in enumerate(self.parts, 1)})
+
+    def with_lids(self, lids: list[LIDS.Lid]) -> SHAPE.Faces:
+        """by_part's surface with the lids of the openings closed for a flow mesh in its whole (group 0): each a face of its
+        own, so a wall across an opening is held to its lid and never to the bore behind it."""
+        on = self.by_part[0]
+        if not lids:
+            return on
+        many = [len(lid.tri) for lid in lids]
+        own = np.repeat((1 + len(self.parts)) * self.faces + np.arange(len(lids)), many)
+        return SHAPE.Faces(np.concatenate([on.X, *(lid.tri.reshape(-1, 3) for lid in lids)]),
+                           np.concatenate([on.T, np.arange(3 * sum(many)).reshape(-1, 3) + len(on.X)]),
+                           np.concatenate([on.group, np.zeros(sum(many), np.int64)]), by_face=on.by_face,
+                           off=np.concatenate([on.off, np.repeat([lid.off for lid in lids], many)]),
+                           side=None if on.side is None else np.concatenate([on.side, own]))
 
     @cached_property
     def faces(self) -> int:
@@ -440,6 +456,11 @@ def against_cad(scene, mesh, tolerance: tuple[float, str] | None = None
     alone = np.setdiff1d(pick, np.concatenate(mine)) if mine else pick
     row = np.concatenate([*mine, alone])
     faces, number = cad.by_part
+    # A CLOSED OPENING IS A WALL THE CAD DOES NOT HAVE: a flow mesh's wall there is held to the opening's lid
+    build = Path(mesh.path).parent if flow and getattr(mesh, "path", None) else None
+    shut = LIDS.of_build(build) if build is not None else []
+    lids = LIDS.lids(shut, cad.X, cad.T, cad.face)
+    faces = cad.with_lids(lids)
     group = np.concatenate([*(np.full(len(r), number[p], np.int64) for p, r in zip(ids, mine, strict=True)),
                             np.zeros(len(alone), np.int64)])
     read = SHAPE.Read(wall.tri[row], wall.mid[row], faces, group, _sides(scene, cad, wall.face, ids, mine, len(row)))
@@ -452,6 +473,8 @@ def against_cad(scene, mesh, tolerance: tuple[float, str] | None = None
     # than the drawing would be missed by a mesh that lies on the part
     gap = np.maximum(gap - drawn, 0.0)
     area = flat[pick]
+    if shut:
+        gap, closed = _on_the_lids(shut, lids, faces, wall.tri[pick], gap, area * float(flat.sum()) / max(float(area.sum()), 1e-300))
     bar = np.full(len(size), float(tolerance[0])) if tolerance else GAP_SHARE * size
     over = gap > bar
     i = int(gap.argmax())
@@ -470,6 +493,8 @@ def against_cad(scene, mesh, tolerance: tuple[float, str] | None = None
                    "element that size leaves on a curve like that; known_to_mm is how near the CAD's surface could be "
                    "read (left out of every gap here: one smaller than that is not seen); past the bar it is a bad spot"}
     out.update(_place(scene, out["max_at_mm"], "max_face"))
+    if shut:
+        out[LIDS.KEY] = closed
     out["spots"] = _spots(scene, gap, size, at, over, bar, wall.nodes[pick], must, beyond > bar)
     if not ids:
         return out, None
@@ -478,6 +503,42 @@ def against_cad(scene, mesh, tolerance: tuple[float, str] | None = None
         out["joined_where_the_part_touches_itself"] = joined
     out["gone"] = _gone(scene, mesh)
     return out, _volume(mesh, cad, wall, flat, own, read, row, group, number)
+
+
+def _on_the_lids(shut: list[dict[str, Any]], lids: list[LIDS.Lid], faces: SHAPE.Faces, tri: np.ndarray, gap: np.ndarray,
+                 area: np.ndarray) -> tuple[np.ndarray, list[dict[str, Any]]]:
+    """Every opening closed for this mesh, and how its wall lies on the opening's lid: (the gaps, a row per opening). WHERE
+    THE RIM OF AN OPENING CLOSED ON THE CARD OR BY OPUS IS NOT FOUND nothing says where its lid belongs: the wall across it is told
+    as not measured, and counted neither as right nor as off."""
+    centre = tri.mean(axis=1)
+    # (which lids of the surface are whose: an opening may have one at each edge of its mouth)
+    whose, rows = np.full(len(faces.T), -1, np.int64), []
+    of = {id(c): k for k, c in enumerate(shut)}
+    whose[len(faces.T) - sum(len(lid.tri) for lid in lids):] = [of[id(lid.place)] for lid in lids for _t in lid.tri]
+    gap = gap.copy()
+    for k, c in enumerate(shut):
+        size = 2.0 * math.sqrt(c["area_mm2"] / math.pi)
+        row = {"at_mm": [_r(v) for v in c["at_mm"]], "area_mm2": _r(c["area_mm2"]), "round_size_mm": _r(size),
+               "closed_by": c["closed_by"], **({"name_on_the_card": c["name"]} if c.get("name") else {})}
+        near = np.nonzero(np.linalg.norm(centre - np.asarray(c["at_mm"], float), axis=1) <= 3.0 * size)[0]
+        own = [lid for lid in lids if lid.place is c]
+        if not own:
+            if c["closed_by"] == LIDS.BUILD:
+                # (a wall the build put where the CAD has no opening's rim excuses nothing)
+                rows.append({**row, "no_rim_on_the_cad": True})
+                continue
+            here = near[np.linalg.norm(centre[near] - np.asarray(c["at_mm"], float), axis=1) <= 0.55 * size]
+            gap[here] = 0.0
+            rows.append({**row, "not_measured": "its rim was not found on the CAD, so how far its lid is off its place is not known"})
+            continue
+        which = SHAPE.nearest(centre[near], faces, np.zeros(len(near), np.int64))[1] if len(near) else np.zeros(0, np.int64)
+        mine = near[whose[which] == k]
+        flat = min(0.5 * float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum()) for t in
+                   (lid.tri for lid in own))
+        # (half the lid covered: the others are openings of the part this mesh's space does not reach)
+        on = float(area[mine].sum()) >= 0.5 * flat
+        rows.append({**row, "a_wall_of_this_mesh": on, **({"off_its_lid_mm": _r(gap[mine].max())} if on else {})})
+    return gap, rows
 
 
 def read_build(scene, mesh, tolerance: tuple[float, str] | None = None
@@ -836,7 +897,7 @@ def brief(gap: dict[str, Any] | None) -> dict[str, Any] | None:
     """The gap as the build's numbers carry it (the spots are listed with the build's other bad spots)."""
     if not gap:
         return None
-    return ({k: v for k, v in gap.items() if k not in ("spots", "missed")}
+    return ({k: v for k, v in gap.items() if k not in ("spots", "missed", LIDS.KEY)}
             | {"spots_past_bar": len(gap.get("spots") or []), "places_missed": len(gap.get("missed") or [])})
 
 

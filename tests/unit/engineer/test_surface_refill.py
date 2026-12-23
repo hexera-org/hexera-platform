@@ -45,7 +45,7 @@ def test_a_spot_pushed_through_the_far_side_is_cut_out_and_closed():
 def test_a_sound_surface_is_left_as_it_is():
     p, t = ball()
     t2, _f, did = RF.mend(p, t, np.zeros(len(t), int))
-    assert did == {"spots": 0, "cut_share": 0.0, "left": 0}
+    assert did == {"spots": 0, "cut_share": 0.0, "left": 0, "slits": []}
     assert (t2 == t).all()
 
 

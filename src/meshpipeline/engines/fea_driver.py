@@ -17,6 +17,7 @@ import json
 import logging
 import math
 import os
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -48,26 +49,36 @@ def staged_solid(ws: Path) -> Path | None:
     return next((ws / n for n in P.STAGED_SOLIDS if (ws / n).exists()), None)
 
 
-#: SHMESH-140: the box is read in a forked child of its own (when this process has no gmsh running). gmsh's STL bounds
+#: SHMESH-140: the box is read by a program of its own (when this process has no gmsh running). gmsh's STL bounds
 #: mesh the part with OpenCASCADE's parallel mesher, which starts OpenCASCADE's thread pool in the process; a process
 #: forked after that has the pool but not its threads, and gmsh's quad mesher waited on them forever in every forked
-#: child (a plain plate: 150 s a try, then today's mesh). Read in a child, the pool dies with it
-BOX_FORK_S = 120.0
+#: child (a plain plate: 150 s a try, then today's mesh). Read in a program of its own, the pool dies with it. Started
+#: fresh, never forked: a fork while another thread is in a matrix product (a picture being drawn) can wait for ever on
+#: numpy's own lock (22 Dec: 1 of 6 processes made to do that)
+def box_apart(step: Path, work: Path) -> tuple[list[float], float]:
+    """The staged solid's box and diagonal, read by a program of its own that writes to `work`; raises with how it ended."""
+    from meshpipeline.engineer import reread as RR
+    from meshpipeline.engineer.routes import base as BASE
+
+    out = Path(work) / RR.BOX_FILE
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.unlink(missing_ok=True)
+    code, _s, tail = BASE.run_child("meshpipeline.engineer.reread", [RR.BOX, str(step), str(out)],
+                                    log=out.with_suffix(".log"), poll_s=.2)
+    if code != 0 or not out.exists():
+        raise RuntimeError(f"its reader {'was stopped' if code == BASE.STALLED else BASE.exit_words(code)}. {tail}")
+    box, diag = json.loads(out.read_text(encoding="utf-8"))
+    return [float(v) for v in box], float(diag)
 
 
 def _metre_box(step: Path) -> tuple[list[float], float]:
     """The staged solid's box in metres, as gmsh reads it (the reader every gmsh run uses)."""
     import gmsh
 
-    if hasattr(os, "fork") and not gmsh.isInitialized():
-        from meshpipeline.engines.gmsh import shell_quadqs as sqq
-
-        try:
-            box, diag = sqq._forked(lambda: _metre_box_here(step), BOX_FORK_S)
-            return [float(x) for x in box], float(diag)
-        except Exception as exc:  # noqa: BLE001 - read here then, as before
-            logger.info("the staged box was read here: its forked read failed (%s)", type(exc).__name__)
-    return _metre_box_here(step)
+    if gmsh.isInitialized():
+        return _metre_box_here(step)
+    with tempfile.TemporaryDirectory(prefix="fea_box_") as work:     # (it fails as its reader did: never tried again here)
+        return box_apart(Path(step), Path(work))
 
 
 def _metre_box_here(step: Path) -> tuple[list[float], float]:

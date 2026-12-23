@@ -1,6 +1,8 @@
-# Responsibility: a closed triangle surface that crosses or lies on itself at a few spots is mended there only: the
-#   triangles round each spot are cut out and the opening closed again with triangles between its own edge points.
-# Boundaries: numpy only, no gmsh; no point is moved or added, everything outside the spots stays as it was. A spot
+# Responsibility: a closed triangle surface that crosses or lies on itself at a few spots is mended there only: a slit of
+#   no width is joined (its two walls go, the metal beside them is one), and the triangles round each other spot are cut out
+#   and the opening closed again with triangles between its own edge points.
+# Boundaries: numpy only, no gmsh; no point is added, and none moves but along the edge of a slit onto the one it lies on;
+#   everything outside the spots stays as it was. A spot
 #   that does not come right with a small opening gets a wider one, up to a limit; what is still wrong after that is the
 #   caller's to see (it checks the surface before using it).
 # Collaborates with: cad/crossings and engineer/surface_cross (where it crosses), engineer/surface_remesh (the caller).
@@ -88,16 +90,86 @@ def open_edges(tri: np.ndarray) -> np.ndarray:
     return np.column_stack([keys[left] // n, keys[left] % n])
 
 
+#: two walls of a slit are one place where they stand off each other by less than this share of the part's size: any width
+#: the part was drawn with is more, and a slit that has one stays open
+NO_WIDTH = 1e-6
+
+
+def join_slits(xyz: np.ndarray, tri: np.ndarray, face: np.ndarray, pairs: np.ndarray, held: np.ndarray,
+               lying: set[tuple[int, int]] | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[list[int]]]:
+    """(triangles, the face of each, the row each had before (-1: a corner of it moved), the faces of each slit joined).
+    A SLIT OF NO WIDTH IS JOINED, NOT CUT OPEN (22 Dec: its two walls lie on each other, so any triangles between the
+    points round them do too; the opening grew past the slit and took 1 mm off the part): the points round one wall become
+    those of the other, and both walls go. Nothing is between them, so the part keeps its shape. Only where those points
+    are the same places one to one, and close the rest. `lying`: the pairs of faces that lie on each other in the CAD (None:
+    there is none, their triangles say it); `held`: faces that stay."""
+    was, done = np.arange(len(tri)), []
+    near = NO_WIDTH * float(np.linalg.norm(np.ptp(xyz[np.unique(tri)], axis=0))) if len(tri) else 0.0
+    of = face[pairs]
+    of = np.unique(np.sort(of[of[:, 0] != of[:, 1]], axis=1), axis=0)
+    if lying is not None:
+        of = of[[tuple(k) in lying for k in of.tolist()]] if len(of) else of
+    beside: dict[int, set[int]] = {}
+    for a, b in of.tolist():
+        beside.setdefault(a, set()).add(b)
+        beside.setdefault(b, set()).add(a)
+    while beside:
+        side, todo = {(first := next(iter(beside))): 0}, [first]
+        while todo:
+            for g in beside.pop(f := todo.pop(), ()):
+                if g not in side:
+                    side[g] = 1 - side[f]
+                    todo.append(g)
+        walls = [[f for f in side if side[f] == k] for k in (0, 1)]
+        if np.isin(held, sorted(side)).any() or any(side[a] == side[b] for a, b in of.tolist() if a in side):
+            continue
+        on = [np.isin(face, w) for w in walls]
+        rim = _open(tri[on[0] | on[1]])
+        ends = [np.intersect1d(rim, tri[k]) for k in on]
+        a, b = np.setdiff1d(ends[0], ends[1]), np.setdiff1d(ends[1], ends[0])
+        if len(a) != len(b):
+            continue
+        to = np.arange(len(xyz))
+        if len(a):
+            far = np.linalg.norm(xyz[b][:, None] - xyz[a][None], axis=2)
+            pick = far.argmin(axis=1)
+            if len(np.unique(pick)) < len(a) or far.min(axis=1).max() > near or np.isin(tri[np.isin(face, held)], b).any():
+                continue
+            if lying is None and any(_distance(p, xyz[tri[w]]).min() > near for k, w in ((0, on[1]), (1, on[0])) for p in xyz[np.unique(tri[on[k]])]):
+                continue
+            to[b] = a[pick]
+        new = to[tri]
+        keep = ~(on[0] | on[1])
+        t = new[keep]
+        if len(_open(new[~keep])) or (t[:, 0] == t[:, 1]).any() or (t[:, 1] == t[:, 2]).any() or (t[:, 0] == t[:, 2]).any():
+            continue
+        was = np.where((t != tri[keep]).any(axis=1), -1, was[keep])
+        tri, face = t, face[keep]
+        done.append(sorted(int(f) for f in side))
+    return tri, face, was, done
+
+
+def _open(tri: np.ndarray) -> np.ndarray:
+    """The edges of these triangles, as they run, that none of them runs back along."""
+    he = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    n = int(tri.max(initial=0)) + 1
+    return he[~np.isin(he[:, 0] * n + he[:, 1], he[:, 1] * n + he[:, 0])]
+
+
 def mend(xyz: np.ndarray, tri: np.ndarray, face: np.ndarray, pairs: np.ndarray | None = None,
-         locked: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
-    """(triangles, the face of each, {spots, cut_share, left}) of the surface with its crossings cut out and closed.
-    `locked`: the faces whose triangles stay (another body's mesh stands on them too)."""
+         locked: np.ndarray | None = None, lying: set[tuple[int, int]] | None = None) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
+    """(triangles, the face of each, {spots, cut_share, left, slits}) of the surface with its slits of no width joined and
+    its other crossings cut out and closed. `slits`: the faces of each one joined (`lying`: join_slits). `locked`: the faces whose
+    triangles stay (another body's mesh stands on them too)."""
     held = np.zeros(0, dtype=np.int64) if locked is None else np.asarray(locked)
     tri, face = np.asarray(tri, dtype=np.int64).copy(), np.asarray(face).copy()
     area = _areas(xyz, tri)
     total, cut, spots = float(area.sum()), 0.0, 0
     ring = np.zeros(len(xyz), dtype=np.int64)          # how wide the last opening round each point was
     pairs = crossing_pairs(xyz, tri) if pairs is None else np.asarray(pairs, dtype=np.int64).reshape(-1, 2)
+    tri, face, was, slits = join_slits(xyz, tri, face, pairs, held, lying)
+    if slits:
+        pairs = _pairs_after(xyz, tri, was, pairs)
     bad, wrong = _faults(xyz, tri, pairs)
     best = (wrong, tri, face, 0, 0.0)
     no_gain = 0
@@ -132,22 +204,23 @@ def mend(xyz: np.ndarray, tri: np.ndarray, face: np.ndarray, pairs: np.ndarray |
         if wrong < best[0]:
             best, no_gain = (wrong, tri, face, spots, cut), 0
     left, tri, face, spots, cut = best
-    return tri, face, {"spots": spots, "cut_share": cut / max(total, 1e-300), "left": left}
+    return tri, face, {"spots": spots, "cut_share": cut / max(total, 1e-300), "left": left, "slits": slits}
 
 
 def mend_at(xyz: np.ndarray, tri: np.ndarray, face: np.ndarray, places: np.ndarray
             ) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """The surface opened and closed again round each of `places`, points where the volume mesher said two of its
     pieces meet that no crossing test sees (a sliver lying a hair over its neighbour)."""
-    did: dict[str, Any] = {"spots": 0, "cut_share": 0.0, "left": 0}
+    did: dict[str, Any] = {"spots": 0, "cut_share": 0.0, "left": 0, "slits": []}
     for at in np.asarray(places, dtype=float).reshape(-1, 3):
         d = _distance(at, xyz[tri])
         near = np.argsort(d, kind="stable")[:4]
         near = near[d[near] <= max(2.0 * float(d[near[0]]), 1e-9)]
         t2, f2, one = mend(xyz, tri, face, np.column_stack([near, np.roll(near, 1)]))
-        if one["spots"] and one["left"] == 0:
+        if (one["spots"] or one["slits"]) and one["left"] == 0:
             tri, face = t2, f2
-            did = {"spots": did["spots"] + one["spots"], "cut_share": did["cut_share"] + one["cut_share"], "left": 0}
+            did = {"spots": did["spots"] + one["spots"], "cut_share": did["cut_share"] + one["cut_share"], "left": 0,
+                   "slits": [*did["slits"], *one["slits"]]}
     return tri, face, did
 
 

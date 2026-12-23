@@ -84,11 +84,13 @@ DELAUNAY_ROUTES = ("P1",)
 
 def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: list, inner: list[int],
                   layer_vols: list[int], bare_tags: list[int] | tuple = (), stack=None,
-                  generate: Callable[[], None] | None = None) -> int:
+                  generate: Callable[[], None] | None = None,
+                  skin: Callable[[], tuple[np.ndarray, np.ndarray]] | None = None) -> int:
     """The band volume between `inner` (the layer top and side walls, or the bare wall; route P: its layer stack's
     filler surface) and the join surface, meshed and written to bodyfit_<route>.msh (metres) - or, with route P's
     `stack`, stitched with its prisms into constant/polyMesh. `generate`: the stage's own fill, which says where it
-    stopped. Returns 0, or raises (the stage's record says why)."""
+    stopped. `skin`: every triangle the band is filled from, where gmsh has not made them all yet (None: its surfaces).
+    Returns 0, or raises (the stage's record says why)."""
     geo = gmsh.model.geo
     geo.synchronize()
     j = np.load(ws / HX.JOIN_FILE)
@@ -132,6 +134,15 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
     # (a region asked finer than the part's smallest wall cell is filled at its own size)
     hmin = min([float(spec["min_m"]), *(float(r["m"]) for r in spec.get("regions") or [] if float(r.get("m") or 0) > 0)]) * MM
     hcube = hband
+    from meshpipeline.engines.bodyfit import skin_side as SK
+    from meshpipeline.engines.bodyfit.spot_fill import fill_by, filler
+    # the join is triangles (its squares split in their plane), so HXT fills the band with no pyramid; a stepped
+    # layer end (A3) has square side walls, which only the Delaunay fill closes; route P1 is route P with gmsh's
+    # Delaunay filler for a wall HXT could not fill (LAD-cfd-21's probe), so its band takes the Delaunay fill too -
+    # on HXT 6 of the 7 P1 cube fills on the board stopped (1 Dec); with the Delaunay band 00052596 and 00074491
+    # were delivered with cubes (fewer cells, fewer faces past 70 than their tetrahedra)
+    # (or the filler the engineer chose: route A has no name of its own for it)
+    algorithm = 1 if bare_tags or route in DELAUNAY_ROUTES else filler(spec)
     f1 = gmsh.model.mesh.field.add("Distance")
     gmsh.model.mesh.field.setNumbers(f1, "SurfacesList", inner)
     f2 = gmsh.model.mesh.field.add("MathEval")
@@ -151,27 +162,20 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
         gmsh.model.mesh.field.setNumber(fe, "Power", 1.0)
         fm = gmsh.model.mesh.field.add("Min")
         gmsh.model.mesh.field.setNumbers(fm, "FieldsList", [fe, f2, *here])
-        gmsh.model.mesh.field.setAsBackgroundMesh(fm)
         rec["band_grade_mm"] = round(grade, 6)
     elif here:
         fm = gmsh.model.mesh.field.add("Min")
         gmsh.model.mesh.field.setNumbers(fm, "FieldsList", [f2, *here])
-        gmsh.model.mesh.field.setAsBackgroundMesh(fm)
     else:
-        gmsh.model.mesh.field.setAsBackgroundMesh(f2)
+        fm = f2
+    if algorithm == SK.HXT:
+        fm = SK.keep_off(gmsh, fm, *(BM._wall_mesh(gmsh, None) if skin is None else skin()), rec)
+    gmsh.model.mesh.field.setAsBackgroundMesh(fm)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
     gmsh.option.setNumber("Mesh.MeshSizeMax", hcube)
     gmsh.option.setNumber("Mesh.MeshSizeMin", hmin)
     gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0 if grade > 0 else 1)
-    # the join is triangles (its squares split in their plane), so HXT fills the band with no pyramid; a stepped
-    # layer end (A3) has square side walls, which only the Delaunay fill closes; route P1 is route P with gmsh's
-    # Delaunay filler for a wall HXT could not fill (LAD-cfd-21's probe), so its band takes the Delaunay fill too -
-    # on HXT 6 of the 7 P1 cube fills on the board stopped (1 Dec); with the Delaunay band 00052596 and 00074491
-    # were delivered with cubes (fewer cells, fewer faces past 70 than their tetrahedra)
-    # (or the filler the engineer chose: route A has no name of its own for it)
-    from meshpipeline.engines.bodyfit.spot_fill import filler, filler_name
-    gmsh.option.setNumber("Mesh.Algorithm3D", 1 if bare_tags or route in DELAUNAY_ROUTES else filler(spec))
-    rec["filler_ran"] = filler_name(gmsh.option.getNumber("Mesh.Algorithm3D"))
+    fill_by(gmsh, ws, rec, algorithm)
     gmsh.option.setNumber("Mesh.Optimize", 1)
     gmsh.model.addPhysicalGroup(2, [s[1] for s in base] + list(bare_tags), name=spec["wall_name"])
     gmsh.model.addPhysicalGroup(2, s_join, name=HX.JOIN_BAND)

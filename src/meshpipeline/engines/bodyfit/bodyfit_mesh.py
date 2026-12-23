@@ -2629,11 +2629,13 @@ def region_fields(field, spec: dict, hfar: float, algorithm: int = 0) -> list[in
     return out
 
 
-def fill_sizes(gmsh, spec: dict, inner: list[int], rec: dict, *, graded: bool, algorithm: int = 10) -> None:
+def fill_sizes(gmsh, spec: dict, inner: list[int], rec: dict, *, graded: bool, algorithm: int = 10,
+               skin: tuple[np.ndarray, np.ndarray] | None = None) -> None:
     """The plain fill's sizes (PLAN-cfd-9): the plan's wall cell growing by its growth rate with the distance from
     `inner`, to the far-field size, finer in the near wake; with `graded` (route P) also from the inner
     surface's own triangles (_graded_from_wall) and nothing else - gmsh's extension from the boundary is off, as it
-    would carry the boundary's sizes unchanged across its first, coarse tetrahedra."""
+    would carry the boundary's sizes unchanged across its first, coarse tetrahedra. `skin`: the triangles the fill
+    starts from, for HXT to put no point on (skin_side)."""
     h0, hmin, hfar = float(spec["wall_m"]) * MM, float(spec["min_m"]) * MM, float(spec["far_m"]) * MM
     f1 = gmsh.model.mesh.field.add("Distance")
     gmsh.model.mesh.field.setNumbers(f1, "SurfacesList", inner)
@@ -2655,6 +2657,9 @@ def fill_sizes(gmsh, spec: dict, inner: list[int], rec: dict, *, graded: bool, a
     fields += region_fields(gmsh.model.mesh.field, spec, hfar, algorithm)
     fm = gmsh.model.mesh.field.add("Min")
     gmsh.model.mesh.field.setNumbers(fm, "FieldsList", fields)
+    from meshpipeline.engines.bodyfit import skin_side as SK
+    if skin is not None and algorithm == SK.HXT:
+        fm = SK.keep_off(gmsh, fm, *skin, rec)
     gmsh.model.mesh.field.setAsBackgroundMesh(fm)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
     gmsh.option.setNumber("Mesh.MeshSizeMax", hfar)
@@ -2872,6 +2877,13 @@ def volume(ws: Path, spec: dict, route: str, rec: dict) -> int:
             inner = [x[1] for x in e if x[0] == 2]
             layer_vols = [x[1] for x in e if x[0] == 3]
 
+        def skin() -> tuple[np.ndarray, np.ndarray]:
+            """Every triangle the fill starts from; the top of layers gmsh grows itself where its columns will end."""
+            X, T = _wall_mesh(gmsh, None)
+            if grown is None:
+                return X, T
+            return np.vstack([X, grown.V + grown.U * grown.H[-1]]), np.vstack([T, grown.T + len(X)])
+
         def fill() -> None:
             """The layers gmsh grows itself, where it does, and the fill; where it stopped is recorded."""
             # (the surfaces as the fill is given them, on disk before it starts: a filler that goes silent names nothing)
@@ -2887,7 +2899,8 @@ def volume(ws: Path, spec: dict, route: str, rec: dict) -> int:
             # LAD-cfd-23: the air past a thin band is the hex core's cubes - the band closes on their join, not the box
             # (on a body on the ground, and on its own piece of the floor where the cut reached it)
             from meshpipeline.engines.bodyfit.hexcore_band import close_on_join
-            return close_on_join(gmsh, ws, spec, route, rec, base=base, inner=inner, layer_vols=layer_vols, stack=stack, generate=fill)
+            return close_on_join(gmsh, ws, spec, route, rec, base=base, inner=inner, layer_vols=layer_vols, stack=stack, generate=fill,
+                                 skin=skin)
         fc: dict = {}
         if grounded:
             # the wall and the box are one closed boundary (the body stands on the floor)
@@ -2917,9 +2930,8 @@ def volume(ws: Path, spec: dict, route: str, rec: dict) -> int:
         # lab 30 Nov: a memory fault inside HXT on the layer top)
         # (the filler the engineer chose holds on every way of growing the layers: gmsh's own, route A, has no name for it)
         algorithm = 1 if route in DELAUNAY_FILL_ROUTES else SF.filler(spec)
-        fill_sizes(gmsh, spec, inner, rec, graded=stack is not None, algorithm=algorithm)
-        gmsh.option.setNumber("Mesh.Algorithm3D", algorithm)
-        rec["filler_ran"] = SF.filler_name(algorithm)
+        fill_sizes(gmsh, spec, inner, rec, graded=stack is not None, algorithm=algorithm, skin=skin())
+        SF.fill_by(gmsh, ws, rec, algorithm)
         gmsh.option.setNumber("Mesh.Optimize", 1)
         ax, sign = int(spec["flow_axis"]), int(spec.get("flow_sign") or 1)
         up, down = (ax, 0) if sign > 0 else (ax, 1), (ax, 1) if sign > 0 else (ax, 0)

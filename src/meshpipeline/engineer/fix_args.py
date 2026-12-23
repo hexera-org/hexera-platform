@@ -107,6 +107,15 @@ def area(c: Mapping[str, Any]) -> Area:
     return out
 
 
+def refs(c: Mapping[str, Any]) -> list[Any]:
+    """The place a fix names, whatever way it named it, as every size command names one: the regions its points (with how far
+    round each) and boxes are, else its faces. (Faces beside a region only say which of the walls in it: `faces`.)"""
+    named = [w for w in c.get("where") or [] if isinstance(w, str)]
+    a = area({**{k: c[k] for k in (*PLACE, "radius_mm") if given(c.get(k))}, "where": [w for w in c.get("where") or [] if w not in named]})
+    there = [*({"point": b[:3], "radius_mm": b[3]} for b in a.balls), *({"point": p} for p in a.at), *({"box": b} for b in a.boxes)]
+    return [*there, *named] or list(dict.fromkeys(map(str, c.get("faces") or [])))
+
+
 def off_the_wall(a: Area, scene_npz: Path) -> str:
     """Why a place given for something on the wall reaches none of it, "" when every one does."""
     import numpy as np
@@ -169,4 +178,4 @@ def words(a: Area) -> str:
     return " and ".join(said)
 
 
-__all__ = ["Area", "area", "given", "left", "number", "off_the_wall", "words"]
+__all__ = ["Area", "area", "given", "left", "number", "off_the_wall", "refs", "words"]

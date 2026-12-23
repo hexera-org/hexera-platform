@@ -145,6 +145,11 @@ def read_closed_holes(workspace) -> list[dict]:
         return []
 
 
+def closed_places_m(workspace) -> list[list[float]]:
+    """Where the holes the user or Opus closed lie (read_closed_holes), in metres."""
+    return [[float(v) * 1e-3 for v in h["near_mm"]] for h in read_closed_holes(workspace)]
+
+
 def read_far_field_request(workspace) -> dict:
     """The approved far-field request the builder recorded: {requested_extents, reference_length_m,
     flow_axis}, each present only when the intake approved one; {} for none (internal flow, a

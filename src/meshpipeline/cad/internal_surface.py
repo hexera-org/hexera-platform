@@ -218,7 +218,7 @@ def stage_internal(source_path, workspace, *, prepared, intake_patches: list | N
     the workspace's metre surface, input.stl) through this module; or the way Opus chose at an earlier stop
     (engines/workspace_facts.read_fluid_way): the inside wrapped, or a CAD solid's own triangles closed at the openings.
     What cannot be staged raises, with why: no other way is tried here."""
-    from meshpipeline.engines.workspace_facts import read_fluid_way
+    from meshpipeline.engines.workspace_facts import closed_places_m, read_fluid_way
     ws = Path(workspace)
     out_dir = ws / out_name
     way = read_fluid_way(ws)
@@ -236,7 +236,7 @@ def stage_internal(source_path, workspace, *, prepared, intake_patches: list | N
                 fluid_solid=(str(input_kind or "").strip() == "fluid-domain"),
                 declared_ports=(declared_ports if declared_ports is not None
                                 else declaration_targets(intake_patches or [])),
-                **(cad_kwargs or {}))
+                closed_at=closed_places_m(ws), **(cad_kwargs or {}))
         except ReadFromTriangles as exc:
             # INS-19, WHICH KIND OF PART THIS IS, no way round a failure: its CAD faces hold no lids for its openings
             logger.info("internal staging (INS-19): the part is read from its triangles: %s", str(exc)[:300])

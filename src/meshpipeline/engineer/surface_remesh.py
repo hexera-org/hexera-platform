@@ -74,9 +74,11 @@ def _sound(xyz: np.ndarray, tri: np.ndarray, was: float, box: np.ndarray | None 
 
 
 def _mend_words(did: dict[str, Any]) -> str:
+    from meshpipeline.engineer.surface_cross import slits_words
+    slits = f"; {slits_words(did['slits'])}" if did.get("slits") else ""
     if not did["spots"]:
-        return ""
-    return (f"; where it crossed itself, {did['spots']} small spot(s), {100 * did['cut_share']:.2g}% of its area, were "
+        return slits
+    return slits + (f"; where it crossed itself, {did['spots']} small spot(s), {100 * did['cut_share']:.2g}% of its area, were "
             "cut out and closed again" + (f", at most {did['off']:.2g} mm off the triangles" if did.get("off") else ""))
 
 
@@ -574,7 +576,7 @@ def kept(folder: Path | None, places: list[list[float]]) -> tuple[Any, ...] | No
     t2, f2, did = FILL.mend_at(p, t, f, np.array(places))
     print(f"surface remesh: opened and closed again where the volume mesher stopped: {did}", flush=True)
     bad = _sound(p, t2, volume(p, t))
-    if bad or not did["spots"]:
+    if bad or not (did["spots"] or did["slits"]):
         raise ValueError(bad or "the place where the volume mesher stopped could not be closed again")
     return p, t2, f2, how + ("" if CLOSED in how else CLOSED)
 

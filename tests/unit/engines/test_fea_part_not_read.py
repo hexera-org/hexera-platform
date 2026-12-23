@@ -104,7 +104,8 @@ def test_a_file_no_reader_opens_still_reaches_opus(bracket, said, monkeypatch, d
     assert not seen["build"].ok
 
 
-def test_the_size_is_read_while_another_thread_draws_a_picture(bracket, tmp_path):  # noqa: F811
+@pytest.mark.parametrize("alone", [True, False])       # (FEA reads it only apart; the other runs through _metre_box)
+def test_the_size_is_read_while_another_thread_draws_a_picture(bracket, tmp_path, alone):  # noqa: F811
     """A fork at that moment waited for ever on numpy's own lock (22 Dec): the reader is a program started fresh."""
     import threading
 
@@ -120,7 +121,7 @@ def test_the_size_is_read_while_another_thread_draws_a_picture(bracket, tmp_path
     t.start()
     try:
         step = FD.staged_solid(bracket)
-        got = [FE.staged_box(step, tmp_path / "box") for _ in range(3)]
+        got = [FE.staged_box(step, tmp_path / "box" if alone else None) for _ in range(3)]
     finally:
         stop.set()
         t.join(30)
@@ -141,6 +142,15 @@ def test_a_kernel_that_dies_on_the_cads_triangles_too_never_takes_the_run_with_i
         return TurnOutcome(messages=["done"])
     _drive(bracket, _opus_state(), turn, monkeypatch)
     assert why in seen["no"]["refused"] and "as it was before" in seen["no"]["refused"] and seen["still"]
+
+
+def test_a_size_whose_reader_dies_is_not_read_again_in_the_run(bracket, monkeypatch):  # noqa: F811
+    from meshpipeline.engineer.routes import base as BASE
+    from meshpipeline.engines import fea_driver as FD
+    monkeypatch.setattr(BASE, "run_child", lambda _m, _a, *, log, **_k: _ends(DIES["killed"], log))
+    monkeypatch.setattr(FD, "_metre_box_here", lambda _s: pytest.fail("read in the run itself"))
+    with pytest.raises(RuntimeError, match="ended by signal 11"):
+        FD._metre_box(FD.staged_solid(bracket))
 
 
 def test_a_reading_chosen_before_is_the_runs_own(bracket, said, monkeypatch, reader_dies):  # noqa: F811

@@ -11,6 +11,7 @@ class of real FEA failures). The chord error falls with the square of the size, 
 Faces that cross in the CAD itself keep crossing at any size: that is said, with the faces and the place."""
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import Any
 
 import numpy as np
@@ -501,10 +502,133 @@ class Spots:
         use(gmsh, top)
 
 
-def again(gmsh, what: list[tuple[int, int]] | None) -> None:
-    """The faces and curves of `what` meshed again (Spots.stale), every other face put back triangle for triangle; the
-    whole surface when None. (gmsh drops the mesh of every face when it meshes a curve, so the kept ones are held here
-    meanwhile.)"""
+#: two edges are one line drawn twice within this share of the part's size: the CAD kernel's own tolerance on a part of a unit's size
+SAME_LINE = 1e-6
+#: the model's own mark that Opus had what crosses itself cut out of its surface: it stays in force for what is meshed again there
+CUT_OUT_ATTRIBUTE = "Hexera crossings cut out"
+
+
+def cut_out_stays(gmsh) -> None:
+    gmsh.model.setAttribute(CUT_OUT_ATTRIBUTE, ["yes"])
+
+
+def _cut_out_said(gmsh) -> bool:
+    try:
+        return bool(gmsh.model.getAttribute(CUT_OUT_ATTRIBUTE))
+    except Exception:  # noqa: BLE001 - never set
+        return False
+
+
+def _with_it(gmsh, redo: set[int], curves: set[int]) -> tuple[set[int], set[int], set[int]]:
+    """(the faces, the curves to mesh again, the faces among them that a cut-out had changed) when these are: FOLLOWED TO THE END.
+    After a cut-out a face's triangles stand on points of the faces and curves beside it, and a curve beside it lost its segments.
+    A point that goes takes every face that stands on it, a face made again takes the whole of its edge, and an edge the faces on
+    both its sides and the edge that lies on it (23 Dec: one step of this was taken, a face two steps on kept a point that was gone, and "Unknown
+    node" ended a fix that asked for the right thing)."""
+    mesh = gmsh.model.mesh
+    ids = lambda v: np.asarray(v, dtype=np.int64)      # noqa: E731
+    faces = [f for _d, f in gmsh.model.getEntities(2)]
+    stand = {f: np.unique(np.concatenate([ids(n) for n in mesh.getElements(2, f)[2]] or [ids([])])) for f in faces}
+    beside = {c: {int(f) for f in gmsh.model.getAdjacencies(1, c)[0]} for _d, c in gmsh.model.getEntities(1)}
+    edge_of: dict[int, set[int]] = {f: set() for f in faces}
+    for c, on in beside.items():
+        for f in on & set(faces):
+            edge_of[f].add(c)
+    inner = {**{(2, f): ids(mesh.getNodes(2, f)[0]) for f in faces}, **{(1, c): ids(mesh.getNodes(1, c)[0]) for c in beside}}
+    torn = {c for c in beside if len(n := inner[(1, c)]) and sum(len(e) for e in mesh.getElements(1, c)[1]) <= len(n)}
+    redo, curves = set(redo), set(curves)
+    cut: set[int] = set()
+    # (the two edges of a slit that was joined are one line drawn twice, and only the points of one of them are in the mesh)
+    twin: dict[int, set[int]] = {}
+    for a, b in _on_each_other(gmsh, beside) if torn else []:
+        if a in torn or b in torn:
+            twin.update({a: {b}, b: {a}})
+    while True:
+        gone = [inner[(2, f)] for f in redo if (2, f) in inner] + [inner[(1, c)] for c in curves if (1, c) in inner]
+        lost = np.unique(np.concatenate(gone)) if gone else ids([])
+        own = {f for c in curves for f in beside.get(c, set())} & set(faces)
+        far = {f for f in set(faces) - redo - own if np.isin(stand[f], lost, assume_unique=True).any()} if len(lost) else set()
+        broken = {c for f in redo | own | far for c in edge_of.get(f, set()) if c in torn} - curves
+        broken |= {k for c in curves | broken for k in twin.get(c, set())} - curves
+        more = (own | far) - redo
+        if not more and not broken:
+            return redo, curves, cut
+        cut |= far | {f for c in broken for f in beside[c]}
+        redo, curves = redo | more, curves | broken
+
+
+def _on_each_other(gmsh, curves: Any) -> list[tuple[int, int]]:
+    """The pairs of these curves that are one line drawn twice: the edges of a slit of no width."""
+    from scipy.spatial import cKDTree
+    occ, rows = gmsh.model.occ, {}
+    x = gmsh.model.getBoundingBox(-1, -1)
+    near = SAME_LINE * (float(np.linalg.norm(np.subtract(x[3:], x[:3]))) or 1.0)
+    for c in sorted(curves):
+        with suppress(Exception):       # (an edge with no CAD behind it has no twin to look for)
+            # (its two ends whichever way it runs, its middle, its length)
+            a, b = np.reshape(gmsh.model.getValue(1, c, [float(v[0]) for v in gmsh.model.getParametrizationBounds(1, c)]), (2, 3))
+            rows[c] = [*(a + b), *np.abs(a - b), *occ.getCenterOfMass(1, c), occ.getMass(1, c)]
+    if len(rows) < 2:
+        return []
+    name, out = list(rows), []
+    used: set[int] = set()
+    for i, k in sorted(cKDTree(np.array(list(rows.values()))).query_pairs(near, p=np.inf)):
+        if not {i, k} & used:
+            used |= {i, k}
+            out.append((name[i], name[k]))
+    return out
+
+
+def _same_points(gmsh, curves: set[int], first: set[int]) -> None:
+    """Of these curves, two that are one line drawn twice get the same points, those of the one in `first`: a slit of no width
+    can be joined only where the points round its two walls are one to one. (No face holds a mesh meanwhile. gmsh's own periodic
+    curves lost a point of one the first time the two had other numbers of points.)"""
+    mesh, line = gmsh.model.mesh, 1
+    for a, b in _on_each_other(gmsh, curves):
+        a, b = (b, a) if b in first and a not in first else (a, b)
+        at = np.reshape(mesh.getNodes(1, a)[1], (-1, 3))
+        u = np.asarray(gmsh.model.getParametrization(1, b, at.ravel()) if len(at) else [], dtype=float)
+        at, u = at[np.argsort(u)], np.sort(u)
+        begin = np.asarray(gmsh.model.getValue(1, b, [float(gmsh.model.getParametrizationBounds(1, b)[0][0])]))
+        ends = [int(mesh.getNodes(0, abs(p))[0][0]) for _d, p in gmsh.model.getBoundary([(1, b)], combined=False, oriented=False)]
+        ends.sort(key=lambda n: float(np.linalg.norm(np.asarray(mesh.getNode(n)[0]) - begin)))
+        mesh.clear([(1, b)])
+        new = np.arange(int(mesh.getMaxNodeTag()) + 1, int(mesh.getMaxNodeTag()) + 1 + len(at), dtype=np.int64)
+        if len(at):
+            mesh.addNodes(1, b, new, at.ravel(), u)
+        run = np.array([ends[0], *new.tolist(), ends[-1]], dtype=np.int64)
+        mesh.addElementsByType(b, line, [], np.column_stack([run[:-1], run[1:]]).ravel())
+
+
+def same_rims(gmsh) -> list[int]:
+    """The faces of one part that lie on each other and cross, whose edges have not the same points: these edges are meshed again
+    with the same ones, and the faces on them; which faces lie so."""
+    from scipy.spatial import cKDTree
+
+    from meshpipeline.engineer.spot import touching
+    of = lambda f: {abs(int(c)) for _d, c in gmsh.model.getBoundary([(2, f)], combined=False, oriented=False)}      # noqa: E731
+    points = lambda cs: np.concatenate([np.reshape(gmsh.model.mesh.getNodes(1, c, True)[1], (-1, 3)) for c in cs])      # noqa: E731
+    x = gmsh.model.getBoundingBox(-1, -1)
+    near = SAME_LINE * (float(np.linalg.norm(np.subtract(x[3:], x[:3]))) or 1.0)
+    apart = lambda p, q: len(p) != len(q) or bool((cKDTree(p).query(q)[0] > near).any() or (cKDTree(q).query(p)[0] > near).any())      # noqa: E731
+    faces: set[int] = set()
+    curves: set[int] = set()
+    pairs = [k for k in find(gmsh)["pairs"] if k[0] != k[1] and set(gmsh.model.getAdjacencies(2, k[0])[0]) & set(gmsh.model.getAdjacencies(2, k[1])[0])]
+    for (a, b), on in touching(gmsh, pairs).items():
+        own = of(a) ^ of(b)
+        twins = {c for k in _on_each_other(gmsh, own) for c in k} if on else set()
+        if twins and twins == own and apart(points(of(a)), points(of(b))):
+            faces, curves = faces | {a, b}, curves | own
+    if curves:
+        again(gmsh, [*((2, f) for f in sorted(faces)), *((1, c) for c in sorted(curves))])
+    return sorted(faces)
+
+
+def again(gmsh, what: list[tuple[int, int]] | None) -> str:
+    """The faces and curves of `what` meshed again (Spots.stale) with all that stands on them (_with_it), every other face put
+    back triangle for triangle; the whole surface when None. Where Opus had crossings cut out of what is made again, they are cut
+    out of the new triangles too: that is said, else "". (gmsh drops the mesh of every face when it meshes a curve, so the kept
+    ones are held here meanwhile.)"""
     from meshpipeline.engineer.gmsh_prep import counted_as_made, from_triangles, make_surface, surfaces
     if not what:
         # (the corner points of a part read from triangles are its mesh's own nodes: cleared, they are gone. gmsh makes
@@ -512,21 +636,16 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
         if not from_triangles(gmsh):
             gmsh.model.mesh.clear()
         make_surface(gmsh)
-        return
-    mesh = gmsh.model.mesh
-    redo, curves = {f for d, f in what if d == 2}, {c for d, c in what if d == 1}
+        return _cut_again(gmsh, None)
+    mesh, asked = gmsh.model.mesh, set(what)
+    redo, curves, cut = _with_it(gmsh, {f for d, f in what if d == 2}, {c for d, c in what if d == 1})
+    what = [*what, *(e for e in [*((2, f) for f in sorted(redo)), *((1, c) for c in sorted(curves))] if e not in asked)]
     # (a curve whose segments went with a cut-out stays without: made again it takes new points, and the faces beside it
     # keep the old ones)
     bare = [(1, c) for _d, c in gmsh.model.getEntities(1)
             if c not in curves and not any(len(e) for e in mesh.getElements(1, c)[1]) and len(mesh.getNodes(1, c)[0])]
     kept = [(f, mesh.getNodes(2, f, False, True), mesh.getElements(2, f))
             for _d, f in gmsh.model.getEntities(2) if f not in redo]
-    # (after a cut-out a face's triangles may stand on a point of the face beside it: that one is made again with it)
-    inner = [np.asarray(mesh.getNodes(2, f)[0], dtype=np.int64) for f in redo]
-    if inner and len(lost := np.concatenate(inner)):
-        on_them = {f for f, _n, (_t, _els, nodes) in kept if any(np.isin(np.asarray(n, np.int64), lost).any() for n in nodes)}
-        redo, kept = redo | on_them, [k for k in kept if k[0] not in on_them]
-        what = [*what, *((2, f) for f in sorted(on_them))]
     was = {name: gmsh.option.getNumber(name) for name in ("Mesh.MeshOnlyEmpty", "Mesh.MeshOnlyVisible", "Mesh.Renumber")}
     mesh.clear(what)
     try:
@@ -537,6 +656,8 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
             gmsh.model.setVisibility(bare, 0)
         mesh.generate(1)
         mesh.clear(gmsh.model.getEntities(2))
+        if _cut_out_said(gmsh):
+            _same_points(gmsh, curves, {c for d, c in asked if d == 1})
         nxt = int(max(mesh.getMaxNodeTag(), max((int(n[0].max()) for _f, n, _e in kept if len(n[0])), default=0))) + 1
         olds, news = [np.zeros(0, np.int64)], [np.zeros(0, np.int64)]
         for f, (tags, xyz, uv), _elements in kept:
@@ -575,6 +696,17 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> None:
             gmsh.option.setNumber(name, value)
     mesh.renumberNodes()
     mesh.renumberElements()
+    return _cut_again(gmsh, redo) if cut else ""
+
+
+def _cut_again(gmsh, on: set[int] | None) -> str:
+    """What Opus had cut out where these faces (None: any) were, cut out of their new triangles, in words."""
+    from meshpipeline.engineer.spot import cut_out_words
+    if not _cut_out_said(gmsh):
+        return ""
+    did = refill(gmsh, on)
+    return "" if not did else "; what was cut out there before was cut out of the new triangles too: " + (
+        cut_out_words(did) if did["bodies"] else did["refused"])
 
 
 def _faces_now(gmsh) -> dict[int, int]:
@@ -661,27 +793,36 @@ def mend(gmsh, remesh, base: int | None = None, finer: bool = True, undo: Any = 
             twins, got = twins + more, find(gmsh, leave)
     # (`undo`: Opus asked for finer sizes there and nothing else; cutting them out is a way of his own, spot's cut_out)
     filled = refill(gmsh) if got["count"] and undo is None else None
-    if filled:
+    if filled and filled["bodies"]:
         got = find(gmsh, leave)
     return {"rounds": rounds, "first": first["count"], "left": got["count"], "pairs": len(first["pairs"]),
             "twins": twins, "between": got["between"], "put_back_at": back,
             "words": words(first, got, rounds, twins, filled, back)}
 
 
-def refill(gmsh) -> dict[str, Any] | None:
+def refill(gmsh, only: set[int] | None = None) -> dict[str, Any] | None:
     """The last crossings, those one body has with itself, cut out of its surface mesh and closed again between the same
     points (engineer/surface_refill); a face two bodies share stays, their meshes meet on it. A body is changed only when
     its skin closes, crosses itself at fewer places and holds the volume it held (VOLUME_SHARE). {"spots", "bodies",
-    "share" the largest part of a body's skin that was cut, "gone" the faces cut away whole}; None when nothing was changed."""
+    "share" the largest part of a body's skin that was cut, "slits" the faces of each slit of no width that was joined, "gone" the
+    other faces cut away whole, "off_mm" how far the new triangles stand off the skin that was there, "volume" what they added to the
+    parts, in all, "refused" why a body stayed as it was}; None when no body crosses itself (`only`: between those faces)."""
     from meshpipeline.cad.ingest.surface import _consistent_flips
     from meshpipeline.engineer import surface_refill as FILL
+    from meshpipeline.engineer.spot import touching
 
     X, T, own = surface(gmsh)
     tags = np.asarray(gmsh.model.mesh.getNodes()[0], dtype=np.int64)
     pairs = FILL.crossing_pairs(X, T) if len(T) else np.zeros((0, 2), dtype=np.int64)
+    if only is not None and len(pairs):
+        pairs = pairs[np.isin(own[pairs], sorted(only)).all(axis=1)]
     if not len(pairs):
         return None
+    lying = {k for k, on in touching(gmsh, sorted({tuple(sorted(k)) for k in own[pairs].tolist()})).items() if on}
     spots, bodies, share, gone = 0, 0, 0.0, []
+    refused: list[str] = []
+    slits: list[list[int]] = []
+    off = grown = 0.0
     for _d, v in gmsh.model.getEntities(3):
         on = [abs(int(s)) for _f, s in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
         faces = [s for s in set(on) if on.count(s) == 1]
@@ -694,10 +835,20 @@ def refill(gmsh) -> dict[str, Any] | None:
         t[turned] = t[turned][:, [0, 2, 1]]
         back = {s: bool(turned[f == s].mean() > 0.5) for s in faces if (f == s).any()}
         shared = np.array([s for s in faces if len(gmsh.model.getAdjacencies(2, s)[0]) > 1], dtype=np.int64)
-        t2, f2, did = FILL.mend(X, t, f, locked=shared)
+        if only is None:
+            t2, f2, did = FILL.mend(X, t, f, locked=shared, lying=lying)
+        else:
+            at = np.full(len(T), -1)
+            at[mine] = np.arange(int(mine.sum()))
+            t2, f2, did = FILL.mend(X, t, f, at[pairs[(at[pairs] >= 0).all(axis=1)]], locked=shared, lying=lying)
         was, now = _enclosed(X, t), _enclosed(X, t2)
-        if not did["spots"] or len(FILL.open_edges(t2)) or abs(now - was) > VOLUME_SHARE * abs(was):
+        if not (did["spots"] or did.get("slits")) or len(FILL.open_edges(t2)) or abs(now - was) > VOLUME_SHARE * abs(was):
             print(f"surface_cross: body {v} not closed again: {did}, volume {was:.6g} -> {now:.6g}")
+            refused.append(f"P{v}: " + ("its skin did not close again" if len(FILL.open_edges(t2)) else
+                                        f"closed without the crossings it holds {abs(now):.6g} mm3 in place of {abs(was):.6g} "
+                                        f"({100 * (now / was - 1):+.2g}%; it is left as it was past {100 * VOLUME_SHARE:g}%)"
+                                        if (did["spots"] or did.get("slits")) and was else
+                                        "no opening round the crossings could be closed again"))
             continue
         # A SLIT OF NO WIDTH GOES WITH BOTH ITS FACES, and each keeps one triangle, the nearest (22 Dec, a hinge: left empty they
         # were meshed again, and with none at all no volume mesher fills the part)
@@ -705,7 +856,9 @@ def refill(gmsh) -> dict[str, Any] | None:
             many = np.isin(f2, [k for k in set(f2.tolist()) - set(shared.tolist()) if (f2 == k).sum() > 1])
             far = np.linalg.norm(X[t2].mean(axis=1) - X[t[f == s]].mean(axis=(0, 1)), axis=1)
             f2[int(np.argmin(np.where(many, far, np.inf)))] = s
-            gone.append(int(s))
+            gone += [] if any(s in k for k in did.get("slits") or []) else [int(s)]
+        slits += did.get("slits") or []
+        off, grown = max(off, _off(X, t, t2)), grown + (now - was) * (1 if was >= 0 else -1)
         old = {tuple(e) for e in np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1).tolist()}
         new = {tuple(e) for e in np.sort(np.vstack([t2[:, [0, 1]], t2[:, [1, 2]], t2[:, [2, 0]]]), axis=1).tolist()}
         for s in sorted(set(faces) - set(shared.tolist())):
@@ -718,7 +871,20 @@ def refill(gmsh) -> dict[str, Any] | None:
                 gmsh.model.mesh.addElementsByType(s, 2, [], tags[b].ravel().tolist())
         _drop_bare_segments(gmsh, {tuple(sorted(tags[list(e)].tolist())): 0 for e in old - new})
         spots, bodies, share = spots + did["spots"], bodies + 1, max(share, did["cut_share"])
-    return {"spots": spots, "bodies": bodies, "share": share, "gone": gone} if bodies else None
+    return {"spots": spots, "bodies": bodies, "share": share, "gone": gone, "slits": slits, "off_mm": off, "volume": grown,
+            "refused": "; ".join(refused)} if bodies or refused else None
+
+
+def _off(X: np.ndarray, was: np.ndarray, now: np.ndarray) -> float:
+    """How far the triangles of `now` that are not in `was` stand off it: by their corners, the middles of their edges and their own."""
+    from meshpipeline.engines import cad_shape as SHAPE
+    n = len(X)
+    key = lambda t: (np.sort(t, axis=1) @ np.array([n * n, n, 1], dtype=object)).astype(object)      # noqa: E731
+    new = X[now[~np.isin(key(now), key(was))]]
+    if not len(new):
+        return 0.0
+    at = np.concatenate([new.reshape(-1, 3), SHAPE.midpoints(new).reshape(-1, 3), new.mean(axis=1)])
+    return float(SHAPE.nearest(at, SHAPE.Faces(X, was))[0].max())
 
 
 def _enclosed(X: np.ndarray, T: np.ndarray) -> float:
@@ -733,6 +899,11 @@ def _where(pairs: dict[tuple[int, int], list[Any]], n: int = 3) -> str:
     return said + (f"; and {len(pairs) - n} more" if len(pairs) > n else "")
 
 
+def slits_words(slits: list[list[int]]) -> str:
+    return ("joined across " + "; ".join(" and ".join(f"F{f}" for f in k) for k in slits[:3]) + (f" and {len(slits) - 3} more" if len(slits) > 3 else "")
+            + ", which lie on each other: the mesh goes through there, and neither is a wall of it any more")
+
+
 def words(first: dict[str, Any], left: dict[str, Any], rounds: int, twins: int,
           filled: dict[str, Any] | None = None, back: int = 0) -> str:
     """The one line Opus reads."""
@@ -742,7 +913,9 @@ def words(first: dict[str, Any], left: dict[str, Any], rounds: int, twins: int,
                    "shallow corners (no volume between them)")
     if back:
         did = [f"meshed finer there, crossed at {back} triangles instead of {first['count']} and was put back as it was"]
-    if filled:
+    if filled and filled.get("slits"):
+        did.append(slits_words(filled["slits"]))
+    if filled and filled.get("spots"):
         did.append(f"cut open at {filled['spots']} spot{'s' if filled['spots'] != 1 else ''} it still crossed "
                    f"({100 * filled['share']:.2g}% of that body's skin at most) and closed again across them")
     done = " and ".join(did) or "left as it was"

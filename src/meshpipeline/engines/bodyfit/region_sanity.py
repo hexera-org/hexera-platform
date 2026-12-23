@@ -2,19 +2,19 @@
 # built, measured facts say whether it is plainly not the part's inside (a token disc, one bolt hole, the part's own
 # solid, pieces that do not join the inlet to an outlet); the mesh is still delivered, but never as a clean one.
 # Owns: the facts read (the fluid's volume and wall, each opening's lid against its mark, the spaces' openings, the
-# part's inside-space map, the CAD solids' volumes), the thresholds, the plain words, bodyfit_region.json and the
-# verdict's record of it.
+# part's inside-space map, how much of the fluid lies in the part's material), the thresholds, the plain words,
+# bodyfit_region.json and the verdict's record of it.
 # Boundaries: measures and records only - never stops, re-stages or changes the fluid. No part names, no tuning per part.
 # Collaborates with: engines/bodyfit/internal.drive (runs it once the fluid is built), cad/open_ends + cad/inside_space
-# (INS-1's map, read again on the run's staged surface), engines/bodyfit/fluid_solid (the solids' volumes it records),
+# (INS-1's map, read again on the run's staged surface), engines/bodyfit/fluid_solid (the fluid's solid),
 # engines/manifest + engines/verdict_limits (the region row of the verdict).
 """INT-tmp41, IN ONE PARAGRAPH.
 
 The openings the user marks decide what the hex core fills. A token guess - two small discs, the two end stubs of a
 vessel, one bore, a bolt hole, the part's own solid - meshes cleanly and passes every mesh check, so it read as a clean
 delivery. Once the fluid region is built, five measured facts are read: (1) its volume against the space INS-1's inside
-map finds within the part's skin (the closed shells' inside plus the passages); (2) on a body-surface upload, its volume
-against each CAD solid body's own; (3) each opening's lid against the opening the user marked; (4) whether every
+map finds within the part's skin (the closed shells' inside plus the passages); (2) on a body-surface upload, how much of
+it lies in the part's own material, asked at places in it; (3) each opening's lid against the opening the user marked; (4) whether every
 separate piece of it holds an inlet and an outlet; (5) its openings' area against its own wall's (recorded only: a
 short hole is a real reducer or orifice ring as often as a wrong bore, so it never trips). Any that trips makes
 the run deliver its mesh with a problem in plain words, first among the verdict's rows (VER-2: delivered with notes,
@@ -42,10 +42,12 @@ RULE_REGION_SANITY = "INT-tmp41"
 #: filled 26-87% of it and the token ones 0.07-7%; a twentieth leaves a drilled block's channels (about 5% of the
 #: block) at the edge and a fivefold margin below the lowest right one
 FEW_PERCENT = 0.05
-#: (2) the fluid's volume is within this share of one CAD solid body's own volume: the region is that body (its
-#: material), not the space the flow fills - the solid's volume and the fluid's agree to well under 1% when the fluid IS
-#: the solid (exact B-rep volumes on one side, the staged fluid on the other); 5% leaves room for a faceted staged wall
-BODY_MATCH = 0.05
+#: (2) more than this share of the fluid lies in the part's material: the region is the part, not the space the flow fills.
+#: A MATTER OF PLACE, NEVER OF VOLUME: a valve's air of 57.9 cm3 was told to be "one of your part's own solid bodies"
+#: because one of its 38 bodies holds 59.6 (23 Dec). A right fluid has next to none of it there, a wrong one all of it
+IN_MATERIAL = 0.5
+#: places in the fluid asked (a share of a half is told from none or all by far fewer)
+PLACES = 400
 #: (3) an opening's lid is under this share of the opening the user marked: the lid closes a small hole near the mark
 #: (a bolt hole beside a port), not the port. The staged lids came within 20% of their marks on every opening of batch 1
 PATCH_SHARE_MIN = 0.25
@@ -53,9 +55,6 @@ PATCH_SHARE_MIN = 0.25
 #: were checked by eye reads 1.52, a valve seat ring's bore 1.58 and one bolt hole 0.5-3.6 - a short hole through a
 #: part is a real flow as often as a wrong one (reducers, orifice and nozzle rings), so no bar on it separates them.
 #: Kept in the record (mouths_over_wall) so a later rule can pair it with a fact that does
-#: at most this many CAD solids' volumes are kept in the fluid record (an assembly of thousands of screws)
-MAX_SOLIDS = 400
-
 
 
 # ------------------------------------------------------------------------------------------------ judging ----
@@ -71,7 +70,7 @@ def _names(ns: list[str]) -> str:
 
 def judge(facts: dict) -> list[dict]:
     """INT-tmp41's problems from the measured facts (all volumes m3, areas m2; a fact absent is not judged):
-    fluid_m3, wall_m2, part_inside_m3 (INS-1: enclosed + passages), body_m3 [each CAD solid], input_kind,
+    fluid_m3, wall_m2, part_inside_m3 (INS-1: enclosed + passages), in_material (the fluid's share there), input_kind,
     lids_m2 {opening: lid area}, marks_m2 {opening: marked area}, spaces [[openings of each separate piece]],
     roles {opening: inlet|outlet}. Each problem: {code, words, rule, + its numbers}."""
     out: list[dict] = []
@@ -82,12 +81,11 @@ def judge(facts: dict) -> list[dict]:
                     "words": f"The fluid meshed is only {_pct(v / inside)}% of the space inside your part: check "
                              "the openings"})
     fluid_domain = str(facts.get("input_kind") or "") == "fluid-domain"
-    if v and not fluid_domain:
-        same = [b for b in (_f(x) for x in facts.get("body_m3") or ()) if b and abs(v - b) <= BODY_MATCH * b]
-        if same:
-            out.append({"code": "is_a_body", "body_m3": same[0],
-                        "words": "The fluid meshed has the volume of one of your part's own solid bodies, so it is "
-                                 "the part's material, not the space the flow fills: check the openings"})
+    metal = _f(facts.get("in_material"))
+    if metal and metal > IN_MATERIAL and not fluid_domain:
+        out.append({"code": "is_a_body", "in_material": round(metal, 3),
+                    "words": f"{_pct(metal)}% of the fluid meshed lies inside your part's own solid bodies, so it is the "
+                             "part's material, not the space the flow fills: check the openings"})
     lids, marks = facts.get("lids_m2") or {}, facts.get("marks_m2") or {}
     small = sorted(n for n, a in lids.items() if _f(marks.get(n)) and _f(a) is not None
                    and float(a) < PATCH_SHARE_MIN * float(marks[n]))
@@ -164,28 +162,68 @@ def part_inside_m3(skin: Path) -> float | None:
         return None
 
 
-def closed_shell_volumes(tris, *, decimals: int = 9) -> list[float]:
-    """The volume of each CLOSED piece of a triangle surface (every edge of the piece used twice; vertices welded at
-    `decimals`): a triangle file's solid bodies."""
+def closed_shells(tris, *, decimals: int = 9) -> np.ndarray:
+    """The triangles of a surface's CLOSED pieces (every edge of the piece used an even number of times, as where two bodies
+    share a face; vertices welded at `decimals`): what holds material, in a triangle file or a staged CAD part."""
     from scipy.sparse.csgraph import connected_components
     t = np.asarray(tris, float).reshape(-1, 3, 3)
     if len(t) < 4:
-        return []
+        return t[:0]
     _u, inv = np.unique(np.round(t.reshape(-1, 3), decimals), axis=0, return_inverse=True)
     F = np.asarray(inv).reshape(-1, 3)
-    n = int(F.max()) + 1
-    _k, lab_v = connected_components(_vertex_graph(F, n), directed=False)
-    lab = lab_v[F[:, 0]]
-    out = []
-    for k in np.unique(lab):
-        f = F[lab == k]
-        e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
-        _e, cnt = np.unique(e, axis=0, return_counts=True)
-        if not np.all(cnt == 2):
+    whole = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0])
+    t, F = t[whole], F[whole]
+    n = int(F.max()) + 1 if len(F) else 0
+    if not n:
+        return t
+    _k, piece = connected_components(_vertex_graph(F, n), directed=False)
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1).astype(np.int64)
+    _e, at, count = np.unique(e[:, 0] * n + e[:, 1], return_index=True, return_counts=True)
+    open_ = np.unique(piece[e[at[count % 2 == 1], 0]])
+    return t[~np.isin(piece[F[:, 0]], open_)]
+
+
+def _crossings(tris: np.ndarray, x: float, y: float) -> np.ndarray:
+    """The heights at which the upright line through (x, y) crosses the triangles, in order."""
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    near = ((np.minimum(np.minimum(a[:, 0], b[:, 0]), c[:, 0]) <= x) & (np.maximum(np.maximum(a[:, 0], b[:, 0]), c[:, 0]) >= x)
+            & (np.minimum(np.minimum(a[:, 1], b[:, 1]), c[:, 1]) <= y) & (np.maximum(np.maximum(a[:, 1], b[:, 1]), c[:, 1]) >= y))
+    a, b, c = a[near], b[near], c[near]
+    side = [(q[:, 0] - p[:, 0]) * (y - p[:, 1]) - (q[:, 1] - p[:, 1]) * (x - p[:, 0]) for p, q in ((b, c), (c, a), (a, b))]
+    hit = ((side[0] > 0) & (side[1] > 0) & (side[2] > 0)) | ((side[0] < 0) & (side[1] < 0) & (side[2] < 0))
+    u, v, w = (s[hit] for s in side)
+    return np.sort((u * a[hit, 2] + v * b[hit, 2] + w * c[hit, 2]) / (u + v + w))
+
+
+def in_material(fluid, skin) -> float | None:
+    """How much of the fluid lies in the part's material, 0-1, asked at places all through it: `fluid` its closed boundary,
+    `skin` the part's surface (triangles, metres). None where the part's bodies are not closed, or the fluid's boundary is not."""
+    metal, air = closed_shells(skin), np.asarray(fluid, float).reshape(-1, 3, 3)
+    if not len(metal) or not len(air):
+        return None
+    rng = np.random.default_rng(0)
+    # (turned askew, so that no line looked along runs in a flat face of the part)
+    turn = np.linalg.qr(rng.normal(size=(3, 3)))[0]
+    metal, air = metal @ turn, air @ turn
+    across = 0.5 * np.abs((air[:, 1, 0] - air[:, 0, 0]) * (air[:, 2, 1] - air[:, 0, 1])
+                          - (air[:, 1, 1] - air[:, 0, 1]) * (air[:, 2, 0] - air[:, 0, 0]))
+    if not across.sum() > 0.0:
+        return None
+    held = there = 0.0
+    for k in rng.choice(len(air), PLACES, p=across / across.sum()):
+        r = np.sqrt(rng.random())
+        s = rng.random()
+        x, y, z = (1 - r) * air[k, 0] + r * (1 - s) * air[k, 1] + r * s * air[k, 2]
+        cuts = _crossings(air, x, y)
+        if len(cuts) < 2 or len(cuts) % 2:
             continue
-        a, b, c = _u[f[:, 0]], _u[f[:, 1]], _u[f[:, 2]]
-        out.append(abs(float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum())) / 6.0)
-    return out
+        # the stretch of fluid that begins or ends at this place of its boundary, and one place along it
+        i = int(np.abs(cuts - z).argmin()) // 2 * 2
+        low, high = cuts[i], cuts[i + 1]
+        at = low + rng.random() * (high - low)
+        held += high - low
+        there += (high - low) * (int((_crossings(metal, x, y) < at).sum()) % 2)
+    return there / held if held > 0.0 else None
 
 
 def _vertex_graph(F: np.ndarray, n: int):
@@ -195,28 +233,38 @@ def _vertex_graph(F: np.ndarray, n: int):
     return coo_matrix((np.ones(len(i)), (i, j)), shape=(n, n))
 
 
-def body_volumes_m3(ws: Path, tri_file: bool) -> list[float]:
-    """Each solid body of the part (m3): the CAD's solids as the fluid build read them (bodyfit_fluid.json), else (a
-    triangle file, or no build) the closed pieces of the run's staged surface (input.stl)."""
+def _in_material(ws: Path, rec: dict, kernel: bool) -> float | None:
+    """in_material of the fluid this run is about to mesh: the CAD kernel's solid of it, else the staged boundary where that
+    is the fluid's own."""
+    from meshpipeline.cad.stl_io import read_stl_triangles
+    from meshpipeline.engines.bodyfit import internal as I
     try:
-        rec_p = Path(ws) / "bodyfit_fluid.json"
-        if not tri_file and rec_p.exists():
-            got = [float(v) for v in json.loads(rec_p.read_text()).get("solid_volumes_m3") or [] if _f(v)]
-            if got:
-                return got
-        from meshpipeline.cad.stl_io import read_stl_triangles
-        skin = Path(ws) / "input.stl"
-        return closed_shell_volumes(read_stl_triangles(skin)) if skin.exists() else []
+        fluid = _solid_triangles(ws / "bodyfit_fluid.brep") if kernel else \
+            I._boundary_triangles(ws) if rec.get("wall_bounds_fluid") else None
+        return None if fluid is None else in_material(fluid, read_stl_triangles(ws / "input.stl"))
     except Exception:  # noqa: BLE001 - a fact not read is not judged
-        logger.info("bodyfit internal (%s): the part's bodies were not read", RULE_REGION_SANITY, exc_info=True)
-        return []
+        logger.info("bodyfit internal (%s): whether the fluid is the part's material was not read", RULE_REGION_SANITY, exc_info=True)
+        return None
+
+
+def _solid_triangles(brep: Path) -> np.ndarray | None:
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepTools import BRepTools
+    from OCP.TopoDS import TopoDS_Shape
+
+    from meshpipeline.cad.cad_tessellate import _triangles_of
+    from meshpipeline.cad.occ_box import mesh_to_size
+    shape = TopoDS_Shape()
+    if not BRepTools.Read_s(shape, str(brep), BRep_Builder()):
+        return None
+    mesh_to_size(shape, 2e-3, 0.5)
+    return np.asarray(_triangles_of(shape), float).reshape(-1, 3, 3)
 
 
 def facts_of(ws: Path, state, rec: dict, fluid: dict) -> dict:
     """INT-tmp41's facts for the fluid region the run is about to mesh (`rec` the staging record, `fluid` the fluid
     record, as internal.drive holds them)."""
     from meshpipeline.engines.bodyfit import internal as I
-    from meshpipeline.engines.bodyfit.staging import CAD_RECORD
     ws = Path(ws)
     state = state or {}
     openings = rec.get("openings") or {}
@@ -241,11 +289,10 @@ def facts_of(ws: Path, state, rec: dict, fluid: dict) -> dict:
         wall = tri_area(read_stl_triangles(I._abs(ws, str(wall_rel)))) or None
         if not v:
             v = I.closed_volume(I._boundary_triangles(ws)) or None
-    tri_file = not (ws / CAD_RECORD).exists()
     mouths = sum(float(a) for a in lids.values() if _f(a))
     return {"fluid_m3": v, "wall_m2": wall, "part_inside_m3": part_inside_m3(ws / "input.stl"),
             "mouths_over_wall": round(mouths / wall, 3) if wall and mouths else None,
-            "body_m3": body_volumes_m3(ws, tri_file), "input_kind": str(state.get("input_kind") or ""),
+            "in_material": _in_material(ws, rec, kernel), "input_kind": str(state.get("input_kind") or ""),
             "lids_m2": lids, "marks_m2": {k: a for k, a in marks.items() if a}, "spaces": spaces, "roles": roles}
 
 
@@ -268,6 +315,5 @@ def check(ws: Path, state, rec: dict, fluid: dict) -> dict:
     return out
 
 
-__all__ = ["BODY_MATCH", "FEW_PERCENT", "MAX_SOLIDS", "PATCH_SHARE_MIN", "REGION_FILE",
-           "RULE_REGION_SANITY", "body_volumes_m3", "check", "closed_shell_volumes", "facts_of",
-           "headline", "judge", "mark_area_m2", "part_inside_m3"]
+__all__ = ["FEW_PERCENT", "IN_MATERIAL", "PATCH_SHARE_MIN", "REGION_FILE", "RULE_REGION_SANITY", "check", "closed_shells",
+           "facts_of", "headline", "in_material", "judge", "mark_area_m2", "part_inside_m3"]

@@ -260,6 +260,18 @@ class Sizer:
         self.f.setNumbers(least, "FieldsList", fields)
         return least
 
+    def _on_only(self, field: int, faces: list[Any] | None, size: float) -> int:
+        """A region's size where it lies on these faces alone (every one when none is named), growing away from both."""
+        on = [int(str(f)[1:]) for f in faces or [] if int(str(f)[1:]) in self.face]
+        if not on:
+            return field
+        d = self.f.add("Distance")
+        self.f.setNumbers(d, "SurfacesList", on)
+        both = self.f.add("Max")
+        self.f.setNumbers(both, "FieldsList", [field, self._threshold(self._sampled(d, on, [], size), size, HUGE, 0.0,
+                                                                      self._grow(size, HUGE), False)])
+        return both
+
     def _grow(self, size: float, around: float) -> float:
         return max(around - size, 0.0) / max(self.growth - 1.0, 1e-6)
 
@@ -425,10 +437,10 @@ class Sizer:
                 continue
             if kind in REGION_KINDS:
                 under = self._owner_base()
-                if size < under:
+                if size < under or c.get("only_finer"):
                     # (past its edge it grows at the growth rate until the size around it is finer: going to HUGE over the
                     # distance the size around needs jumped three times in one element, and made bad ones)
-                    self.finer.append(self._region(v, size, HUGE, self._grow(size, HUGE)))
+                    self.finer.append(self._on_only(self._region(v, size, HUGE, self._grow(size, HUGE)), c.get("only_on"), size))
                 else:
                     self.coarser.append(self._region(v, size, 0.0, 0.0))
                 any_done = True
@@ -843,7 +855,7 @@ def regions_again(gmsh, controls: list[dict[str, Any]], most: float) -> int | No
     f, made = gmsh.model.mesh.field, []
     growth = next((float(c["rate"]) for c in reversed(controls) if c.get("op") == "growth"), DEFAULT_GROWTH)
     for c in controls:
-        if c.get("op") == "size" and float(c["size_mm"]) < most:
+        if c.get("op") == "size" and float(c["size_mm"]) < most and not c.get("only_on"):      # (on faces: in the surface already)
             size = float(c["size_mm"])
             made += [growing_field(f, r, size, most, growth - 1.0)
                      for r in c.get("where") or [] if _ref_kind(r)[0] in REGION_KINDS]

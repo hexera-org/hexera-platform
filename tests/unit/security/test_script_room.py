@@ -2,6 +2,10 @@
 says so (22 Dec: a right script was called stopped, by a fault in our reading, and Opus gave that way up)."""
 from __future__ import annotations
 
+import subprocess
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -265,3 +269,46 @@ def test_what_flat_triangles_cut_off_round_faces_is_measured():
         gmsh.finalize()
     assert made["ring"][0] < -0.1 and made["hole"][0] > 0.01
     assert all(abs(lost + cut) < 0.1 * abs(lost) + 0.004 for lost, cut in made.values()), made
+
+
+def test_looking_at_where_a_script_is_never_ends_it(tmp_path):
+    """The looks at a script's own lines: thousands of them beside python that makes and drops calls, and none of them ends it; one
+    long call that holds all of python is looked at too."""
+    code = """
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import picture_child as PC
+where = open(sys.argv[2], "w", encoding="utf-8")
+def deep(n):
+    return [deep(n - 1), n][1] if n else 0
+def work():
+    until = time.time() + 6
+    while time.time() < until:
+        deep(400)
+def held():
+    return sum(range(int(1.2e8)))
+PC.watched(where, 0.0005, 1.0)
+work()
+where.write("HELD\\n")
+where.flush()
+exec(compile(sys.argv[3], "<opus>", "exec"), {"held": held})
+print("done", flush=True)
+"""
+    log = tmp_path / "where.log"
+    ran = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(Path(JAIL.__file__).parent), str(log), "\nheld()\n"],
+                         capture_output=True, text=True, timeout=120)
+    assert ran.returncode == 0 and ran.stdout.split() == ["done"], ran.stderr[-800:]
+    before, after = log.read_text(encoding="utf-8").split("HELD\n")
+    assert before.count("Timeout (") > 200 and before.count("in deep") > 200 and '"<opus>", line 2' in after
+
+
+def test_how_long_a_script_is_on_a_line_counts_a_late_look_whole(tmp_path):
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "code.py").write_text("a = 1\nslow()\n", encoding="utf-8")
+    ours = 'Timeout (5 s)\n  File "<opus>", line {} in <module>\n'
+    late = 'Timeout (0:00:15)!\nThread 0x1 (most recent call first):\n  File "<opus>", line {} in <module>\n'
+    log = tmp_path / "where.log"
+    log.write_text(ours.format(1) * 4 + ours.format(2) + late.format(2) * 6, encoding="utf-8")
+    assert JAIL._where(tmp_path, 60) == "line 2 (slow()), on it for 1.6 minutes"
+    log.write_text(ours.format(2) * 30 + ours.format(1) * 3 + ours.format(2) * 3, encoding="utf-8")
+    assert "between lines 1 and 2: 12 looks" in JAIL._where(tmp_path, 60)

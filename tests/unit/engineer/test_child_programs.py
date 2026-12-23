@@ -143,6 +143,8 @@ QUIET: dict[tuple[str, str, str], str] = {
 
 #: the same, where the failure IS lost or worked round: (what happens, who takes it out). Must be empty in the end.
 QUIET_OPEN: dict[tuple[str, str, str], tuple[str, str]] = {
+    ("engines.fea_driver", "_plain_solids_in_mm", "staged_mm_per_unit"): (
+        "loose faces are sewn in metres only when the part's size could not be read: only the log says so", "a8775567bdfe437eb"),
     ("engines.vmtk.vmtk_runner", "export_openfoam_case", "run_guarded"): (
         "the OpenFOAM case was not written: only the log says so; goes with VMTK", "a3e9305e76f2ff6e0"),
 }

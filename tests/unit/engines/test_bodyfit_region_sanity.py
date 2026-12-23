@@ -66,16 +66,55 @@ def test_a_box_cavity_with_two_tiny_discs_meshed_is_flagged() -> None:
     assert all(p["rule"] == RS.RULE_REGION_SANITY == "INT-tmp41" for p in got.values())
 
 
-def test_a_fluid_equal_to_a_solid_body_is_flagged_on_a_body_surface_upload_only() -> None:
-    block = box((0, 0, 0), (0.008, 0.006, 0.005))
-    bodies = RS.closed_shell_volumes(block)
-    assert bodies == [pytest.approx(0.008 * 0.006 * 0.005)]
-    facts = {"fluid_m3": 1.01 * bodies[0], "body_m3": bodies, "input_kind": "body-surface", "roles": ROLES}
-    assert [p["code"] for p in RS.judge(facts)] == ["is_a_body"]
-    # a fluid domain IS its body, as declared
-    assert RS.judge({**facts, "input_kind": "fluid-domain"}) == []
-    # an open piece is no body
-    assert RS.closed_shell_volumes(block[:-2]) == []
+def _hollow_block(side: float, cavity: float) -> np.ndarray:
+    """A block of `side` with a square cavity of `cavity` across it, closed all round, as a part's skin (metres)."""
+    lo = (side - cavity) / 2.0
+    return np.concatenate([box((0, 0, 0), (side,) * 3), box((lo,) * 3, (lo + cavity,) * 3, inward=True)])
+
+
+def _checked(ws, skin: np.ndarray, fluid: np.ndarray, kind: str = "body-surface") -> list[str]:
+    """The region check on a run's own files: the part's skin and the closed boundary of the fluid about to be meshed."""
+    from meshpipeline.cad.stl_io import _write_solid, write_stl_binary
+    from meshpipeline.engines.bodyfit.internal import FLUID_BOUNDARY
+    ws.mkdir(parents=True, exist_ok=True)
+    write_stl_binary(ws / "input.stl", skin)
+    with (ws / FLUID_BOUNDARY).open("w", encoding="utf-8") as fh:
+        _write_solid(fh, "wall", [tuple(map(tuple, t)) for t in fluid.tolist()])
+    out = RS.check(ws, {"input_kind": kind}, {"openings": {}, "roles": ROLES, "stls": {}, "wall_bounds_fluid": True},
+                   {"ok": True, "triangle_wall": True, "volume_m3": vol(fluid)})
+    return [p["code"] for p in out["problems"]]
+
+
+def test_the_space_in_a_part_is_never_its_material_whatever_their_volumes(tmp_path) -> None:
+    # a cavity that holds just what the block round it does (23 Dec, a valve: 57.9 cm3 of air, one body of 59.6 cm3)
+    side = 0.1
+    cavity = side * 0.5 ** (1.0 / 3.0)
+    lo = (side - cavity) / 2.0
+    air = box((lo,) * 3, (lo + cavity,) * 3)
+    skin = _hollow_block(side, cavity)
+    assert vol(air) == pytest.approx(vol(skin))
+    assert _checked(tmp_path, skin, air) == []
+    # ...nor beside a loose body of just its volume
+    assert _checked(tmp_path, np.concatenate([skin, air + np.array([0.3, 0, 0])]), air) == []
+
+
+def test_a_fluid_that_is_the_parts_material_is_found_whatever_its_volume(tmp_path) -> None:
+    skin = _hollow_block(0.1, 0.05)
+    # the block's own metal, and a corner of it no body of the part has the volume of
+    assert _checked(tmp_path / "metal", skin, skin) == ["is_a_body"]
+    assert _checked(tmp_path / "corner", skin, box((0.001,) * 3, (0.024, 0.099, 0.099))) == ["is_a_body"]
+    # two bodies that share a face are both material
+    two = np.concatenate([box((0, 0, 0), (0.1, 0.1, 0.1)), box((0.1, 0, 0), (0.2, 0.1, 0.1))])
+    assert _checked(tmp_path / "two", two, box((0.05, 0.01, 0.01), (0.15, 0.09, 0.09))) == ["is_a_body"]
+    # a fluid domain IS its body, as declared, and an open piece is no body
+    assert _checked(tmp_path / "domain", skin, skin, "fluid-domain") == []
+    assert RS.in_material(box((0.2,) * 3, (0.4,) * 3), box((0, 0, 0), (1, 1, 1))[:-2]) is None
+
+
+def test_how_much_of_the_fluid_is_material_is_measured_at_places_in_it() -> None:
+    block = box((0, 0, 0), (0.1, 0.1, 0.1))
+    assert RS.in_material(box((0.05, 0.01, 0.01), (0.25, 0.09, 0.09)), block) == pytest.approx(0.25, abs=0.06)
+    assert RS.in_material(box((0.2, 0, 0), (0.3, 0.1, 0.1)), block) == 0.0
 
 
 def test_an_opening_lid_far_smaller_than_its_mark_is_flagged() -> None:
@@ -112,7 +151,7 @@ def test_a_short_ring_passage_is_not_flagged_for_being_short() -> None:
     metal = math.pi * ((d1 + 0.004) ** 2 - d1 ** 2) / 4.0 * L
     fluid = math.pi * ((d1 + d2) / 2.0) ** 2 / 4.0 * L
     got = RS.judge({"lids_m2": lids, "marks_m2": dict(lids), "wall_m2": wall, "fluid_m3": fluid,
-                    "part_inside_m3": fluid + metal, "body_m3": [metal], "input_kind": "body-surface",
+                    "part_inside_m3": fluid + metal, "in_material": 0.02, "input_kind": "body-surface",
                     "spaces": [], "roles": ROLES})
     assert got == []
 
@@ -123,7 +162,7 @@ def test_a_good_passage_passes() -> None:
     lid = d * d
     metal = ((d + 2 * w) ** 2 - d * d) * L
     facts = {"fluid_m3": d * d * L, "wall_m2": 4 * d * L, "part_inside_m3": metal + d * d * L,
-             "body_m3": [metal], "input_kind": "body-surface", "lids_m2": {"inlet": lid, "outlet": lid},
+             "in_material": 0.0, "input_kind": "body-surface", "lids_m2": {"inlet": lid, "outlet": lid},
              "marks_m2": {"inlet": 0.95 * lid, "outlet": 1.05 * lid}, "spaces": [], "roles": ROLES}
     assert RS.judge(facts) == []
     assert RS.headline([]) == ""

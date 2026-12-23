@@ -38,6 +38,7 @@ from meshpipeline.engineer import asked_by as AB
 from meshpipeline.engineer import cad_gap as GAP
 from meshpipeline.engineer import catalog as CAT
 from meshpipeline.engineer import checker as CHK
+from meshpipeline.engineer import closed_openings as LIDS
 from meshpipeline.engineer import controls as CTL
 from meshpipeline.engineer import finished_spot as FIN
 from meshpipeline.engineer import formula as FM
@@ -2124,11 +2125,12 @@ class EngineerSession:
                            "meaning": "the mesh's volume against the CAD part's (+ more, - less)"}
             v.update(vol or {})
         if gap:
+            f[LIDS.KEY] = gap.pop(LIDS.KEY, None) or []
             f["gap_to_cad"] = gap
             f["shape_faults"] = GAP.faults(gap, vol)
         if gap or f.get(NO_GAP):
             try:
-                GAP.keep(mesh.path, {k: f[k] for k in ("gap_to_cad", "volume", "shape_faults", NO_GAP) if f.get(k) is not None})
+                GAP.keep(mesh.path, {k: f[k] for k in ("gap_to_cad", "volume", "shape_faults", LIDS.KEY, NO_GAP) if f.get(k) is not None})
             except OSError:
                 logger.info("engineer: the shape was not kept in the facts file", exc_info=True)
 
@@ -2161,6 +2163,8 @@ class EngineerSession:
                 **({NO_GAP: f[NO_GAP]} if f.get(NO_GAP) else {}),
                 # what is off the CAD's shape beyond what the elements' size explains, each with its part and place
                 **({"shape_faults": f["shape_faults"]} if f.get("shape_faults") else {}),
+                # the openings of the part closed for a flow mesh: each one's place, size, whose decision, and its wall on its lid
+                **({LIDS.KEY: f[LIDS.KEY]} if f.get(LIDS.KEY) else {}),
                 # the curved elements that kept straight edges, where one is further off the CAD than counts: how many there
                 # are, by how much, the furthest ones (within that they are no gap: nothing is said)
                 **({"kept_straight": {**{k: f["kept_straight"][k] for k in ("elements", "off_the_cad_mm")},

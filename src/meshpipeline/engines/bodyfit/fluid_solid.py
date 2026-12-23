@@ -709,17 +709,6 @@ def _build(job: dict, out: Path, rec: dict, doing: _Doing) -> None:
     solids = _explore(shape, "solid")
     faces = _explore(shape, "face")
     rec.update(solids=len(solids), faces=len(faces))
-    # INT-tmp41: each solid body's own volume, so a fluid that IS one of them is told (region_sanity)
-    from meshpipeline.engines.bodyfit.region_sanity import MAX_SOLIDS
-    try:
-        vols_ = []
-        for s in solids[:MAX_SOLIDS]:
-            g_ = GProp_GProps()
-            BRepGProp.VolumeProperties_s(s, g_)
-            vols_.append(abs(float(g_.Mass())))
-        rec["solid_volumes_m3"] = vols_
-    except Exception:  # noqa: BLE001 - a record only
-        rec["solid_volumes_m3"] = []
     limit = int(job.get("max_faces") or 0)
     if limit and len(faces) > limit:
         raise _Stop("too_big", faces=len(faces), limit=limit)
@@ -753,7 +742,7 @@ def _build(job: dict, out: Path, rec: dict, doing: _Doing) -> None:
                 face, how = _disc(p), "disc"
             caps.append({"name": p["name"], "role": p["role"], "face": face, "how": how, "declared": True,
                          "port": p})
-        caps += _seals(shape, faces, ports, diag, rec, doing)
+        caps += _seals(shape, faces, ports, diag, rec, doing, job.get("closed_at_m") or ())
     seeds = [np.asarray(job["interior_point"], float)] if job.get("interior_point") else []
 
     def count_caps():
@@ -1087,8 +1076,10 @@ def _build(job: dict, out: Path, rec: dict, doing: _Doing) -> None:
                     # where it lies on this face, never on a centre that merely coincides
                     "face_boxes": [rim_box(face_rim(f)) for f in fs],
                     "area_m2": float(sum(_area(f) for f in fs))} for n, fs in port_faces.items()]
-    rec["sealed_on_fluid"] = sum(1 for k, c in enumerate(caps) if not c["declared"]
-                                 and any(i in chosen for x in images[k] for i in bounds.of(x)))
+    # (the openings the build closed on this fluid, with their places: a mesh's wall there is on their lids - engineer/closed_openings)
+    shut = [c["face"] for k, c in enumerate(caps) if not c["declared"] and any(i in chosen for x in images[k] for i in bounds.of(x))]
+    rec["sealed_on_fluid"] = len(shut)
+    rec["sealed_at"] = [{"centroid": _centroid(f), "area": _area(f)} for f in shut]
     rec["fluid_faces"] = sum(len(_explore(vols[i], "face")) for i in idx)
     rec["bbox_m"] = [*lo.tolist(), *hi.tolist()]
 
@@ -1128,7 +1119,7 @@ def lids_on_own_edges(solid, caps: list[dict], boxed) -> bool:
         if not edges or not all(own.Contains(e) for e in edges):
             return False
         wires = _explore(c["face"], "wire")
-        if len(wires) != 1 or cap_fault(c["face"], wires[0], boxed, port_size(c["port"]), cut_tol=OWN_EDGE_TOL):
+        if len(wires) != 1 or cap_fault(c["face"], wires[0], boxed, port_size(c.get("port") or c), cut_tol=OWN_EDGE_TOL):
             return False
     return True
 
@@ -1570,13 +1561,14 @@ def _cap_points(faces, nmax: int = 24) -> list:
     return out
 
 
-def _seals(shape, faces, ports, diag, rec, doing) -> list[dict]:
-    """INS-50's sealing: every hole of the part that sees the outside, not a declared port's own bore, capped."""
+def _seals(shape, faces, ports, diag, rec, doing, closed=()) -> list[dict]:
+    """INS-50's sealing: every hole of the part that sees the outside, not a declared port's own bore, capped; and every
+    one the user or Opus closed (their places), the far end of a port's own bore too."""
     from OCP.BRepIntCurveSurface import BRepIntCurveSurface_Inter
     from OCP.BRepTools import BRepTools
     from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
 
-    from meshpipeline.cad.cad_tessellate import seam_holes
+    from meshpipeline.cad.cad_tessellate import is_closed_here, seam_holes
 
     def sees_outside(c, n) -> bool:
         for sgn in (1.0, -1.0):
@@ -1627,7 +1619,8 @@ def _seals(shape, faces, ports, diag, rec, doing) -> list[dict]:
             c = 0.5 * (P.min(0) + P.max(0))
             _u, _s, vt = np.linalg.svd(P - c)
             nrm = vt[2] / (np.linalg.norm(vt[2]) or 1.0)
-            if is_port_mouth(c, nrm, 0.5 * extent(P), ports, clear):
+            size = extent(P)
+            if not is_closed_here(c, 0.5 * size, closed) and is_port_mouth(c, nrm, 0.5 * size, ports, clear):
                 n_mouth += 1
                 continue
             if not sees_outside(c, nrm):
@@ -1637,7 +1630,7 @@ def _seals(shape, faces, ports, diag, rec, doing) -> list[dict]:
             if face is None:
                 n_fail += 1
                 continue
-            out.append({"name": "sealed", "role": "wall", "face": face, "how": how, "declared": False})
+            out.append({"name": "sealed", "role": "wall", "face": face, "how": how, "declared": False, "size": size})
     rec.update(holes_sealed=len(out), holes_port_mouth=n_mouth, holes_not_seeing_outside=n_skip,
                holes_cap_failed=n_fail)
     return out

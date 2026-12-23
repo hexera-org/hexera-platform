@@ -390,25 +390,29 @@ def _is_own(f: Path) -> bool:
 
 def _where(root: Path, over_s: float) -> str:
     """The line a script was on when it was last looked at, how long, and the lines it went round between in the last `over_s`,
-    from python's own watch of it ("": not known)."""
+    from the looks at it (picture_child.watched; "": not known)."""
     looks = _bytes(root / "where.log").decode("utf-8", "replace").split("Timeout (")[1:]
-    lines = []
+    lines, took = [], []
     for look in looks:
-        at = re.search(r'File "<opus>", line (\d+)', look)
+        at, clock = re.search(r'File "<opus>", line (\d+)', look), re.match(r"(\d+):(\d+):([\d.]+)", look)
         lines.append(int(at.group(1)) if at else 0)
+        # (python's own look, in one long call: it comes after 0:00:15 without another)
+        took.append(sum(float(x) * k for x, k in zip(clock.groups(), (3600, 60, 1), strict=True)) if clock else WHERE_S)
     if not lines or not lines[-1]:
         return ""
     n = next((i for i, x in enumerate(reversed(lines)) if x != lines[-1]), len(lines))
+    on = sum(took[len(took) - n:])
+    last = next((i + 1 for i in range(len(took)) if sum(took[len(took) - i - 1:]) >= over_s), len(took))
     try:
         text = (root / "work" / "code.py").read_text(encoding="utf-8").splitlines()[lines[-1] - 1].strip()
     except (OSError, IndexError):
         text = ""
-    late = [x for x in lines[-max(1, round(over_s / WHERE_S)):] if x]
+    late = [x for x in lines[-last:] if x]
     said = f"line {lines[-1]}" + (f" ({text[:160]})" if text else "")
     if len(set(late)) > 1:
         return (f"{said}, going round between lines {min(late)} and {max(late)}: {len(late)} looks at it, one every {WHERE_S:g} s, "
                 f"found it there")
-    return said + (f", on it for {n * WHERE_S / 60:.2g} minutes" if n * WHERE_S >= 60 else "")
+    return said + (f", on it for {on / 60:.2g} minutes" if on >= 60 else "")
 
 
 def _bytes(f: Path) -> bytes:

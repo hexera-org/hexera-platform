@@ -1067,41 +1067,49 @@ def _outward(X: np.ndarray, T: np.ndarray, groups: np.ndarray) -> np.ndarray:
     return T
 
 
-def _gen3(gmsh, rec: dict, filler: int) -> None:
+def _gen3(gmsh, ws: Path, rec: dict, filler: int) -> None:
     """The volume filled by the filler the engineer chose, and no other in its place: a stop with its place where it stops."""
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     from meshpipeline.engines.bodyfit import spot_fill as SF
-    gmsh.option.setNumber("Mesh.Algorithm3D", filler)
+    SF.fill_by(gmsh, ws, rec, filler)
     BM._generate_named(gmsh, rec)
     rec["algo3d"] = filler
-    rec["filler_ran"] = SF.filler_name(filler)
 
 
-def _sized_by(gmsh, law, spec: dict, rec: dict) -> None:
+def _sized_by(gmsh, law, spec: dict, rec: dict, filler: int) -> None:
     """The fill sized by `law`: as gmsh's own field (size_field), read by gmsh on every core, else as its callback on one
     (gmsh asks a Python function for every point it tries, some ten for each it keeps: the tap manifold's fill spent nine
-    tenths of its time there, 22 Dec)."""
+    tenths of its time there, 22 Dec). HXT (`filler`) is told to put no point on the skin (skin_side)."""
     from meshpipeline.engines import determinism as det
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     from meshpipeline.engines.bodyfit import size_field as SZ
+    from meshpipeline.engines.bodyfit import skin_side as SK
     X = np.asarray(gmsh.model.mesh.getNodes()[1], float).reshape(-1, 3)
     cells = int(spec.get("estimated_cells") or 0)
     got = SZ.native(gmsh, law, X.min(axis=0), X.max(axis=0)) if len(X) else None
     n = det.fill_threads(cells or None) if got else det.fill_threads(python_sizes=True)
     gmsh.option.setNumber("General.NumThreads", n)
     gmsh.option.setNumber("Mesh.MaxNumThreads3D", n)
+    size = got.pop("tag") if got else None
     rec["sizes_from"] = {"field": got, "threads": n} if got else {"callback": True, "threads": n}
+    off = SK.keep_off(gmsh, size, *BM._wall_mesh(gmsh, None), rec) if filler == SK.HXT and len(X) else size
+    if off is not None:
+        gmsh.model.mesh.field.setAsBackgroundMesh(off)
     if not got:
-        gmsh.model.mesh.setSizeCallback(law)
+        gmsh.model.mesh.setSizeCallback(law if off is None else SK.passed_on(law))
 
 
-def _volume_options(gmsh, spec: dict, ws: Path, rec: dict, law=None, algorithm: int = HXT) -> None:
+def _volume_options(gmsh, spec: dict, ws: Path, rec: dict, law=None, algorithm: int = HXT, *,
+                    filler: int | None = None) -> None:
     """The fill sized by CFDREQ-61's growth law (size_law; `law`: the route's own on top of it), not by the boundary's
     sizes carried inward: from each wall point's size it grows at the law's rate to the region's size. A region someone sized
-    is filled at that size (engines/region_size; `algorithm`: the filler)."""
+    is filled at that size (engines/region_size; `algorithm`: the filler it is asked of). `filler`: the one that runs, where
+    it is another."""
     from meshpipeline.engines import region_size as RG
     gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
-    _sized_by(gmsh, RG.filled(law if law is not None else size_law(ws, spec), spec.get("regions") or [], algorithm, MM), spec, rec)
+    _sized_by(gmsh, RG.filled(law if law is not None else size_law(ws, spec), spec.get("regions") or [], algorithm, MM), spec, rec,
+              algorithm if filler is None else filler)
     gmsh.option.setNumber("Mesh.MeshSizeMax", float(spec["max_m"]) * MM)
     gmsh.option.setNumber("Mesh.MeshSizeMin", min([float(spec["min_m"]) * MM * 0.5,
                                                    *(RG.field_for(size, algorithm) for size, _far in RG.places(ws, spec, MM))]))
@@ -1178,14 +1186,14 @@ def route_b(ws: Path, spec: dict, rec: dict) -> int:
         vol = geo.addVolume([geo.addSurfaceLoop(surfs)])
         geo.synchronize()
         gmsh.model.addPhysicalGroup(3, [vol], name="fluid")
-        _volume_options(gmsh, spec, ws, rec)
+        from meshpipeline.engines.bodyfit import spot_fill as SF
+        _volume_options(gmsh, spec, ws, rec, filler=SF.filler(spec))
         t = time.monotonic()
         from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
         from meshpipeline.engines.bodyfit import fill_skin as FS
-        from meshpipeline.engines.bodyfit import spot_fill as SF
         SF.note_fill_surface(ws, *BM._wall_mesh(gmsh, None), rec, FS.of(gmsh))
         try:
-            _gen3(gmsh, rec, SF.filler(spec))
+            _gen3(gmsh, ws, rec, SF.filler(spec))
         except Exception:
             SF.name_a_place(ws, spec, rec, *BM._wall_mesh(gmsh, None), FS.of(gmsh))
             raise
@@ -1300,10 +1308,10 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
                 caps += [gmsh.model.geo.addSurfaceFilling([cl]) for cl in cls]
         core = gmsh.model.geo.addVolume([gmsh.model.geo.addSurfaceLoop([t[1] for t in top] + caps)])
         gmsh.model.geo.synchronize()
-        _volume_options(gmsh, spec, ws, rec)
+        _volume_options(gmsh, spec, ws, rec, filler=SF.filler(spec))
         t = time.monotonic()
         rec["fill_threads"] = int(gmsh.option.getNumber("Mesh.MaxNumThreads3D"))
-        _gen3(gmsh, rec, SF.filler(spec))
+        _gen3(gmsh, ws, rec, SF.filler(spec))
         if n > 0:
             GL.keep_first(gmsh, GL.Grown(used, X[used], remap[Tw], U, sc, hs), rec)
         rec["volume_s"] = round(time.monotonic() - t, 1)
@@ -1725,8 +1733,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             law = join_size_law(law, join_xyz, cube_mm, float(spec.get("size_growth") or _IP.SIZE_GROWTH) - 1.0,
                                 float(spec["max_m"]) * MM)
         _volume_options(gmsh, spec, ws, rec, law, 1 if delaunay else 10)
-        gmsh.option.setNumber("Mesh.Algorithm3D", 1 if delaunay else 10)
-        rec["filler_ran"] = SF.filler_name(gmsh.option.getNumber("Mesh.Algorithm3D"))
+        SF.fill_by(gmsh, ws, rec, 1 if delaunay else HXT)
         t0 = time.monotonic()
         # a stop here goes to the engineer with its place (spot_fill)
         from meshpipeline.engines import determinism as det

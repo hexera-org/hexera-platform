@@ -50,7 +50,7 @@ def _holes(ws: Path, patches: list[dict], close: list[dict]) -> list[dict]:
         return bool(a and b) and math.dist(a, b) <= 0.5 * size
     kept = [h for h in read_closed_holes(ws) if not any(on(h, p) for p in patches)]
     return [*kept, *({"name": f"closed_{len(kept) + i + 1}", "near_mm": [float(v) for v in c["at_mm"]],
-                      "diameter_mm": float(c["diameter_mm"])} for i, c in enumerate(close))]
+                      "diameter_mm": float(c["diameter_mm"]), "by": "opus"} for i, c in enumerate(close))]
 
 
 async def move(ws, state, patches: list[dict[str, Any]], *, close: list[dict[str, Any]] = (), engine: str = "",

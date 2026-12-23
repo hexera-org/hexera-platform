@@ -45,7 +45,7 @@ def replace(gmsh, size: float, *, sizes: DETAIL.Sizes | None = None,
     volumes = volumes or {1: sorted(faces)}     # (a file of loose faces, and Opus asks for a surface of them all)
     if way == "mended":
         if any(len(g) > 1 for g in _groups(volumes)):
-            raise ValueError("parts that share faces are not opened again at one place: resurface them again instead")
+            raise ValueError("parts that share faces are not opened again at one place: the faces they share would be lost")
         got = REMESH.kept(kept_in, places or [])
         if got is None:
             raise ValueError("no surface made this way is kept from the build before")

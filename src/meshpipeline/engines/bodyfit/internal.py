@@ -305,12 +305,14 @@ def fluid_job(ws: Path, rec: dict) -> dict:
     # the staged boundary bounds the fluid only when it was staged from the fluid's side (the B-rep path stages a hollow
     # part's metal skin, whose volume is the metal's)
     vol = closed_volume(tris) if len(tris) and rec.get("wall_bounds_fluid") else None
-    from meshpipeline.engines.workspace_facts import read_leak_closing
+    from meshpipeline.engines.workspace_facts import closed_places_m, read_leak_closing
     return {"cad": str(ws / cad["file"]), "scale": float(cad.get("to_metres") or 1.0), "ports": ports,
             "fluid_domain": bool(rec.get("fluid_domain")), "interior_point": rec.get("interior_point"),
             "staged_volume_m3": vol, "max_faces": MAX_FACES, "parallel": True,
             # INS-53: the leak size the user confirmed (INS-8), so a leak's offer reads against it
-            "close_leaks_m": read_leak_closing(ws)}
+            "close_leaks_m": read_leak_closing(ws),
+            # INS-26: a hole closed by the user or by Opus is no opening's own mouth, wherever it lies
+            "closed_at_m": closed_places_m(ws)}
 
 
 def _lid(ws: Path, rec: dict, name: str) -> np.ndarray:

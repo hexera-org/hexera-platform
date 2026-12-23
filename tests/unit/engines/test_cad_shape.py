@@ -181,6 +181,66 @@ def test_a_piece_of_the_part_that_is_not_in_the_mesh_is_a_fault_at_its_place(tmp
     assert miss["where"]["at_mm"] == missing["at_mm"] and miss["unit"] == " mm" and 0 < miss["short"] <= 1
 
 
+
+def _bar_in_two(joined: bool):
+    """A bar whose long sides lean in under its top, drawn as two halves: their tops are two faces of one plane - or one, where
+    a script fused them (gmsh joins them unless told not to)."""
+    def draw(o):
+        import gmsh
+        gmsh.option.setNumber("Geometry.OCCUnionUnify", int(joined))
+        halves = []
+        for x in (0, 6):
+            ring = [o.addPoint(x, y, z) for y, z in ((0, 6), (10, 6), (8, 0), (2, 0))]
+            face = o.addPlaneSurface([o.addCurveLoop([o.addLine(a, b) for a, b in zip(ring, ring[1:] + ring[:1], strict=True)])])
+            halves.append(next(e for e in o.extrude([(2, face)], 6, 0, 0) if e[0] == 3))
+        o.fuse(halves[:1], halves[1:])
+    return draw
+
+
+def test_a_mesh_on_two_faces_of_one_plane_that_a_script_joined_is_on_the_cad(tmp_path):
+    # (23 Dec: the script's fuse joined faces of one plane, every triangle on them was named with one of the two, and
+    # those on the other read an element's size off the CAD: a right mesh was refused)
+    from meshpipeline.engineer import cad_gap as GAP
+    truth, own = _built(tmp_path, "halves", _bar_in_two(False), 2.0, 2)
+    one, mesh = _built(tmp_path, "joined", _bar_in_two(True), 2.0, 2)
+    assert (len(truth.facts["faces"]), len(one.facts["faces"])) == (10, 6)
+    # (named as a script's faces are: by the nearest middle)
+    middle = lambda s: np.array([f["centre_mm"] for f in s.facts["faces"]], float)      # noqa: E731
+    near = np.linalg.norm(middle(one)[:, None] - middle(truth)[None], axis=2).argmin(axis=1)
+    named = {a["tag"]: truth.facts["faces"][k]["tag"] for a, k in zip(one.facts["faces"], near, strict=True)}
+    mesh.MF = np.array([named[int(f)] for f in mesh.MF])
+    for m in (own, mesh):
+        gap, volume = GAP.against_cad(truth, m)
+        assert gap["max_mm"] < 1e-3 and not gap["spots"] and GAP.faults(gap, volume) == []
+
+
+def test_a_triangle_that_keeps_the_name_of_a_face_joined_away_is_on_the_cad(tmp_path):
+    # (23 Dec: the two walls of a slit are joined, and each leaves its name on one triangle of the face beside it)
+    from meshpipeline.engineer import cad_gap as GAP
+    scene, mesh = _built(tmp_path, "joined", _bar_in_two(True), 2.0, 2)
+    top, side = (next(f["tag"] for f in scene.facts["faces"] if abs(f["centre_mm"][k] - v) < 1e-6) for k, v in ((2, 6.0), (1, 1.0)))
+    mesh.MF = np.array(mesh.MF)
+    middle = mesh.MX[mesh.MT].mean(axis=1)
+    mesh.MF[mesh.MF == side] = -1
+    mesh.MF[np.where(mesh.MF == top, middle[:, 1], np.inf).argmin()] = side
+    gap, _volume = GAP.against_cad(scene, mesh)
+    assert gap["max_mm"] < 1e-3 and not gap["spots"]
+
+
+def test_a_wall_that_stands_on_the_wrong_one_of_two_near_faces_is_off_the_cad(tmp_path):
+    # (each of its places lies on the CAD: on the slot's other wall, which faces the other way)
+    from meshpipeline.engineer import cad_gap as GAP
+    scene, mesh = _built(tmp_path, "slot", lambda o: o.cut([(3, _plate(o))], [(3, o.addBox(30, -1, 3, 1, 42, 9))]), 3.0, 1)
+    assert GAP.faults(*GAP.against_cad(scene, mesh)) == []
+    wall = next(f["tag"] for f in scene.facts["faces"] if abs(f["centre_mm"][0] - 30) < 1e-6 and f["area_mm2"] < 250)
+    moved = np.unique(mesh.MT[mesh.MF == wall])
+    mesh.MX = np.array(mesh.MX, float)
+    mesh.MX[moved, 0] = 31.0
+    gap, volume = GAP.against_cad(scene, mesh)
+    assert gap["max_mm"] == pytest.approx(1.0, abs=1e-6)
+    assert any(f["what"] == GAP.LEFT and f["mm"] == pytest.approx(1.0, abs=1e-3) for f in GAP.faults(gap, volume))
+
+
 def test_a_part_read_from_triangles_is_held_to_what_they_enclose(tmp_path):
     from meshpipeline.engineer import cad_gap as GAP
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea

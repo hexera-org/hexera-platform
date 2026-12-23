@@ -1203,7 +1203,7 @@ def _volume(gmsh, volume_factor: float, notes: list[str] | None = None, settle: 
 
     def fill() -> None:
         generate_volumes(gmsh)
-        SPOT.filled(gmsh)               # (before anything is taken out: a part left empty stops with its surface whole)
+        SPOT.filled(gmsh, folder)       # (before anything is taken out: a part left empty stops with its surface whole)
         _bare(gmsh, notes)
 
     surface_once(gmsh)
@@ -1214,22 +1214,27 @@ def _volume(gmsh, volume_factor: float, notes: list[str] | None = None, settle: 
     if folder is not None:
         keep_surface(gmsh, folder)
         SPOT.keep(gmsh, folder)
+    crosses = None
     try:
         SPOT.check(gmsh)
     except SPOT.Stopped as stop:
         if not as_is:
             raise
+        crosses = stop
         if notes is not None:           # (this very surface is what Opus asked to have filled)
             notes.append(f"{stop}. It was filled as it stands, as asked")
 
     # (parts the load left as drawn are meshed on their own, after the conformal rest: gmsh_prep.generate_volumes)
-    if abs(volume_factor - 1.0) < 1e-9:
-        fill()
-        return
     f0 = float(gmsh.option.getNumber("Mesh.MeshSizeFactor"))
-    gmsh.option.setNumber("Mesh.MeshSizeFactor", f0 * volume_factor)
+    if abs(volume_factor - 1.0) >= 1e-9:
+        gmsh.option.setNumber("Mesh.MeshSizeFactor", f0 * volume_factor)
     try:
         fill()
+    except SPOT.Stopped:
+        raise
+    except Exception as exc:
+        exc.crosses = crosses  # type: ignore[attr-defined]        # (measured before the filler ran: SPOT.failed)
+        raise
     finally:
         gmsh.option.setNumber("Mesh.MeshSizeFactor", f0)
 
@@ -1268,12 +1273,14 @@ def _spot_resurfaced(gmsh, job: dict[str, Any], fixes: list[dict[str, Any]], res
     if last.get("how") not in (*fill, "resurface"):
         raise SPOT.Stopped(f"{last.get('how')} works on gmsh's own faces, and this surface was made from the part's triangles",
                            sorted(SPOT.named(last)), [], [], kind="fix")
-    said = [SPOT.fix(gmsh, c, cores=1) if c.get("how") in (*fill, "resurface") else "its size is in the surface made anew"
-            if c.get("size_mm") else "replaced by the surface made anew" for c in fixes]
+    sized = "its size is in the surface made anew" if job["resurface"].get("surface") != "as_drawn" else \
+        "its size is not in this surface: the CAD kernel's triangles are used as it made them"
+    said = [SPOT.fix(gmsh, c, cores=1) if c.get("how") in (*fill, "resurface") else sized if c.get("size_mm")
+            else "replaced by the surface made anew" for c in fixes]
     result["applied"] += [{"id": c.get("id"), "op": SPOT.OP, "done": True, "note": s}
                           for c, s in zip(fixes, said, strict=True)]
     if any(c.get("how") == "fill_with" for c in fixes):
-        _machine_threads(gmsh, next(str(c["volume_mesher"]) for c in reversed(fixes) if c.get("how") == "fill_with"), job)
+        _machine_threads(gmsh, next(SPOT.filler_of(c) for c in reversed(fixes) if c.get("how") == "fill_with"), job)
         result["tool"] = tool_of(gmsh)
     _volume(gmsh, _landing(gmsh)[1], result["notes"], None, Path(job["out"]),
             as_is=last.get("how") == "fill_with")
@@ -1282,6 +1289,7 @@ def _spot_resurfaced(gmsh, job: dict[str, Any], fixes: list[dict[str, Any]], res
 def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merges: dict[str, Any], result: dict[str, Any]) -> None:
     """The mesh with Opus's fixes at the spots a build stopped at (engineer/spot): from the stopped build's own surface
     and the last fix alone, or - when anything else changed since - a fresh surface with every fix on it."""
+    from meshpipeline.engineer import surface_cross as CROSS
     from meshpipeline.engineer.gmsh_prep import make_surface
     from meshpipeline.sandbox.picture_jail import Looked
     out, fixes, cores = Path(job["out"]), SPOT.of(controls), int(job.get("machine_cpus") or 1)
@@ -1292,8 +1300,16 @@ def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merge
     keeps = fixes[-1].get("how") in ("fill_apart", "fill_with") or not _tiny(merges)
     kept = base is not None and keeps and SPOT.restore(gmsh, base)
 
+    idle: set[int] = set()
+
     def fix(c: dict[str, Any]) -> str:
-        return SPOT.fix(gmsh, c, cores=cores, stop=SPOT.read(out.parent / str(c["base"])) if c.get("base") else None)
+        try:
+            return SPOT.fix(gmsh, c, cores=cores, stop=SPOT.read(out.parent / str(c["base"])) if c.get("base") else None)
+        except SPOT.NothingThere as exc:
+            if c is fixes[-1]:
+                raise
+            idle.add(id(c))     # (an earlier one, on a surface made afresh: what it was for did not come again)
+            return str(exc)
     edges = not kept and bool(job.get("spot_edges")) and not _tiny(merges) \
         and SPOT.restore(gmsh, Path(job["spot_edges"]), SPOT.EDGES)
     stands = False              # (the surface made afresh, before a fix is put on it)
@@ -1301,6 +1317,8 @@ def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merge
         if kept or edges:
             if edges:
                 SPOT.keep(gmsh, out, SPOT.EDGES)
+            if any(c.get("how") == "cut_out" for c in fixes[:-1]):
+                CROSS.cut_out_stays(gmsh)
             said = [fix(c) if c is fixes[-1] or c.get("how") in ("fill_apart", "fill_with")
                     else "kept from the build before" for c in fixes]
         else:
@@ -1324,7 +1342,7 @@ def _spot_fixed(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], merge
             raise SPOT.Stopped(f"this fix did not work ({exc}); the surface is as it was before it",
                                sorted(SPOT.named(c)), [int(p[1:]) for p in c.get("parts") or []], [], kind="fix") from exc
         raise
-    result["applied"] += [{"id": c.get("id"), "op": SPOT.OP, "done": True, "note": s}
+    result["applied"] += [{"id": c.get("id"), "op": SPOT.OP, "done": id(c) not in idle, "note": s}
                           for c, s in zip(fixes, said, strict=True)]
     result["notes"].append("the surface of the build that stopped was kept, and only the spot changed" if kept else
                            "the edges of the build that stopped were kept, and its faces meshed one at a time" if edges else
@@ -1521,9 +1539,8 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     new = job.get("resurface")
     sizer = Sizer(gmsh, scene)
     # (the sizes Opus gave a spot before the whole surface was made anew are sizes of that surface too)
-    sizer_controls = controls + [{"id": c.get("id"), "op": "size", "where": c["faces"], "size_mm": c["size_mm"]}
-                                 for c in SPOT.of(controls) if new and c.get("how") == "remesh" and c.get("size_mm")]
-    field = sizer.run(sizer_controls)
+    sized = [*controls, *(SPOT.sizes(controls) if new else [])]
+    field = sizer.run(sized)
     into["applied"] += sizer.applied
     into["automatic_refinement"] = getattr(sizer, "auto_rows", [])
     set_background(gmsh, field)
@@ -1558,11 +1575,11 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     _machine_threads(gmsh, mesher, job)
     print(AT_ONCE_SAID.format(1 if job.get("one_thread") else int(gmsh.option.getNumber("General.NumThreads"))), flush=True)
     if new and not loaded.get("surface"):
-        _from_kernel(gmsh, sizer, field, controls, into, new, Path(job["out"]))
+        _from_kernel(gmsh, sizer, field, sized, into, new, Path(job["out"]))
         loaded["surface"] = True                      # (read again, not cleared, by a second try: _build)
         return loaded, sizer, None, order, mesher, {}, []
     if new:
-        _remeshed(gmsh, job, sizer, field, controls, into)
+        _remeshed(gmsh, job, sizer, field, sized, into)
         return loaded, sizer, None, order, mesher, {}, []
     return loaded, sizer, field, order, mesher, merges, structured
 
@@ -1946,7 +1963,7 @@ def _build(job: dict[str, Any]) -> None:
         from meshpipeline.engineer.gmsh_prep import from_triangles
         result["error"] = f"{type(exc).__name__}: {exc}"
         if script is None or isinstance(exc, SPOT.Stopped):      # (a stop is one in a scripted mesh too)
-            stop = exc if isinstance(exc, SPOT.Stopped) else SPOT.failed(gmsh, exc)
+            stop = exc if isinstance(exc, SPOT.Stopped) else SPOT.failed(gmsh, exc, out)
             if stop.faces and stop.kind != "fix" and not (out / SPOT.SURFACE).exists():
                 SPOT.keep(gmsh, out)
             at_once = {"faces_meshed_at_once": 1 if job.get("one_thread") else int(gmsh.option.getNumber("General.NumThreads")),

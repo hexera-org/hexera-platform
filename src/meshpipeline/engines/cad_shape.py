@@ -33,6 +33,9 @@ ESTIMATE_GOOD_TO = 2.0
 #: feature angle of a triangulated surface): the normal at a corner is taken over those
 CREASE_COS = float(np.cos(np.radians(30.0)))
 
+#: a face faces the way a triangle does when its normal is nearer to the triangle's than to square across it
+FACING = float(np.cos(np.radians(45.0)))
+
 #: inner points of a triangle and their weights: exact for the squares a straight triangle leaves on a curve
 _P3 = np.array([[4, 1, 1], [1, 4, 1], [1, 1, 4]]) / 6.0
 _W3 = np.full(3, 1.0 / 3.0)
@@ -307,6 +310,48 @@ def _closest(find: Any, places: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.
     return np.sqrt(far), which, at
 
 
+def _facing(on: Faces, group: int, p: np.ndarray, out: np.ndarray, from_: float, within: float
+            ) -> tuple[float, int, np.ndarray] | None:
+    """The nearest place to `p` on the group's triangles that face the way `out` does (FACING), nearer than `within`: its
+    distance, its triangle and itself; None when there is none. No triangle at all is nearer than `from_`."""
+    from vtkmodules.vtkCommonCore import vtkIdList
+    got, ids = on.find(group), vtkIdList()
+    if got is None:
+        return None
+    # (looked for near first: it is most often the face round the corner, and all there is within an element is thousands)
+    reach = min(within, max(2.0 * from_, within / 8.0))
+    while True:
+        got[0].FindCellsWithinBounds(np.column_stack([p - reach, p + reach]).ravel().tolist(), ids)
+        mine = got[1][np.array([ids.GetId(k) for k in range(ids.GetNumberOfIds())], np.int64)]
+        n = on.across[mine]
+        mine = mine[n @ out > FACING * np.linalg.norm(n, axis=1) * np.linalg.norm(out)]
+        if len(mine):
+            at = _on_each(p, on.X[on.T[mine]])
+            d = np.linalg.norm(at - p, axis=1)
+            k = int(d.argmin())
+            if d[k] <= reach and d[k] < within:
+                return float(d[k]), int(mine[k]), at[k]
+        if reach >= within:
+            return None
+        reach = min(within, 2.0 * reach)
+
+
+def _on_each(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
+    """The place nearest to `p` on each of these triangles."""
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    full = np.einsum("ij,ij->i", n, n)
+    best = p - (np.einsum("ij,ij->i", p - tri[:, 0], n) / np.maximum(full, 1e-300))[:, None] * n
+    inside, ends = full > 0, []
+    for a, b in _EDGES:
+        e = tri[:, b] - tri[:, a]
+        inside &= np.einsum("ij,ij->i", np.cross(e, best - tri[:, a]), n) >= 0
+        s = np.clip(np.einsum("ij,ij->i", p - tri[:, a], e) / np.maximum(np.einsum("ij,ij->i", e, e), 1e-300), 0.0, 1.0)
+        ends.append(tri[:, a] + s[:, None] * e)
+    side = np.stack(ends, axis=1)
+    near = side[np.arange(len(tri)), np.linalg.norm(side - p, axis=2).argmin(axis=1)]
+    return np.where(inside[:, None], best, near)
+
+
 def size_explains(tri: np.ndarray, mid: np.ndarray, inner_normals: np.ndarray) -> np.ndarray:
     """The largest gap each triangle must have at its size: its nodes on the surface, whose normals at the triangle's
     first three inner points (_P3) are `inner_normals` (m, 3, 3). An edge whose midside node follows the surface leaves
@@ -337,8 +382,10 @@ class Read:
     quarter short of what their size leaves, a foil half, and a part of 0.5 mm3 was told its size explains 497%. A
     triangle with its corners on its own face is held to that face, and where it reaches past the face's edge the gap is
     the next face's to tell (a flat end is not off for the round edge its elements cut straight across); one without (made
-    over several faces, or off its place) to the nearest, or to its own within an element's size where that one faces the
-    other way."""
+    over several faces, or off its place) to the nearest. Where that one faces the other way (the far side of a thin wall or of
+    a slot) it is held to the nearest that faces its own way (FACING), its own face the farthest looked at: THE NAME ALONE SAYS
+    NOTHING OF WHERE IT MUST LIE - a script that joins two CAD faces of one plane leaves one name on both, and an edge's place
+    is on the face round the corner too (23 Dec: a right mesh was refused for "0.39 mm off", an element's size)."""
 
     def __init__(self, tri: np.ndarray, mid: np.ndarray | None, cad: Faces, group: np.ndarray | None = None,
                  side: np.ndarray | None = None):
@@ -428,7 +475,15 @@ class Read:
             k = k.reshape(-1)
             outward *= np.sign(np.bincount(k[row[use]], weights=turned, minlength=len(faces)))[k][:, None]
         turned = np.einsum("ij,ij->i", outward[row[other]], cad.across[which[other]])
-        take = (w >= 0) & (made[row[other]] | ((turned < 0.0) & (d <= self.size[row[other]])))
+        # (a triangle that stands across the face it is named with is not that face's: a face joined away keeps its name on one)
+        along = np.einsum("ij,ij->i", outward[row[other]], cad.across[w]) > FACING * (
+            np.linalg.norm(outward[row[other]], axis=1) * np.linalg.norm(cad.across[w], axis=1))
+        take = (w >= 0) & (made[row[other]] | ((turned < 0.0) & along & (d <= self.size[row[other]])))
+        # (what is nearest on any face says how much there is to find: under a hundredth of the element it is not looked for)
+        for i in np.nonzero(take & ~made[row[other]] & (d - far[other] > 0.01 * self.size[row[other]]))[0]:
+            got = _facing(cad, int(self._group[row[other[i]]]), pts[other[i]], outward[row[other[i]]], float(far[other[i]]), float(d[i]))
+            if got is not None:
+                d[i], w[i], at[i] = got
         other = other[take]
         far[other], which[other], near[other] = d[take], w[take], at[take]
         own = np.nonzero(made[row] & (which >= 0) & np.isfinite(far))[0]

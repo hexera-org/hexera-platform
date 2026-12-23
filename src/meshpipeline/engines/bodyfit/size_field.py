@@ -57,7 +57,7 @@ def octree(law: Law, lo, hi, *, most: int) -> tuple[np.ndarray, np.ndarray] | No
 
 
 def native(gmsh, law, lo, hi) -> dict | None:
-    """The law as gmsh's background field over the box: {leaves, corners, seconds}. None when it stays a callback (set by
+    """The law as a gmsh field over the box: {tag, leaves, corners, seconds}; the caller sets it as background. None when it stays a callback (set by
     the caller): a law with no `many`, or an octree past MEMORY_SHARE of the free memory."""
     if getattr(law, "many", None) is None:
         return None
@@ -83,11 +83,10 @@ def native(gmsh, law, lo, hi) -> dict | None:
         f = gmsh.model.mesh.field.add("PostView")
         gmsh.model.mesh.field.setNumber(f, "ViewTag", view)
         gmsh.model.mesh.removeSizeCallback()
-        gmsh.model.mesh.field.setAsBackgroundMesh(f)
     except Exception:  # noqa: BLE001 - then gmsh asks the law itself, slower
         logger.warning("the size law was not handed to gmsh as a field", exc_info=True)
         return None
-    return {"leaves": int(len(leaves)), "corners": int(len(X)), "seconds": round(time.monotonic() - t, 1)}
+    return {"tag": int(f), "leaves": int(len(leaves)), "corners": int(len(X)), "seconds": round(time.monotonic() - t, 1)}
 
 
 __all__ = ["CELLS_LONG", "Law", "native", "octree"]

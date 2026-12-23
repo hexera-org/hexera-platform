@@ -528,6 +528,13 @@ SEAM_HOLE_RULE = "INS-21"
 SEAM_HOLE_MARGIN = 0.01
 
 
+def is_closed_here(centre, radius: float, closed_at) -> bool:
+    """INS-26: whether the user or Opus closed this hole (one of the places, metres, lies in it). Such a hole is no
+    opening's own mouth: the far end of a bore straight through the part has the open end's axis and clear air between,
+    was read as that end's mouth, got no lid, and the space was told as leaking in the middle of the bore."""
+    return any(math.dist([float(v) for v in centre], [float(v) for v in p]) <= radius for p in closed_at)
+
+
 def seam_holes(face) -> list:
     """INS-21: THE HOLES OF A PERIODIC FACE THAT CROSS ITS SEAM. A side hole drilled through a tube is an inner
     wire of the tube's cylindrical face - unless it crosses the face's seam (the line where the cylinder's
@@ -1189,7 +1196,8 @@ def tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflection
                         linear_deflection: float | None = None,
                         opening_faces: list[int] | None = None,
                         declared_ports: list | None = None,
-                        fluid_solid: bool | None = None) -> dict:
+                        fluid_solid: bool | None = None,
+                        closed_at: list | tuple = ()) -> dict:
     import math as _m
 
     from OCP.BRep import BRep_Builder, BRep_Tool
@@ -1919,6 +1927,8 @@ def tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflection
 
     def _is_port_mouth(c, n, hole_area) -> bool:
         r_hole = _m.sqrt(max(hole_area, 0.0) / _m.pi)
+        if is_closed_here(c, r_hole, closed_at):
+            return False
         for pc, pn, pr in mouth_frames:
             if pr <= 0.0:
                 continue

@@ -24,11 +24,13 @@ import platform
 import resource
 import struct
 import sys
+import threading
+import time
 import traceback
 
-#: the exit code when the jail could not be applied: the code never ran
 #: how often a script's place in its own lines is written down, s
 WHERE_S = 5.0
+#: the exit code when the jail could not be applied: the code never ran
 JAIL_FAILED = 86
 
 # ------------------------------------------------------------------------------------------------ seccomp (x86_64)
@@ -975,6 +977,26 @@ def _own_words() -> str:
     return "".join(traceback.format_exception(kind, exc, first or tb))[-3000:]
 
 
+def watched(where, every_s: float = WHERE_S, held_s: float = 3 * WHERE_S) -> None:
+    """The lines this thread is on, written to the open file `where` every `every_s`. A thread of python looks: it can only look
+    while the script's own thread stands still. Python's timed dump looks without waiting for that, and a script it met in the
+    middle of a call was ended by signal 11 now and then; so the dump is left for the one time no thread can look and the lines
+    cannot move: when one long call has held all of python for `held_s`."""
+    who = threading.get_ident()
+
+    def look() -> None:
+        while True:
+            faulthandler.dump_traceback_later(held_s, repeat=True, file=where)
+            time.sleep(every_s)
+            frame, said = sys._current_frames().get(who), [f"Timeout ({every_s:g} s)"]
+            while frame is not None:
+                said.append(f'  File "{frame.f_code.co_filename}", line {frame.f_lineno or 0} in {frame.f_code.co_name}')
+                frame = frame.f_back
+            where.write("\n".join(said) + "\n")
+            where.flush()
+    threading.Thread(target=look, daemon=True, name="where").start()
+
+
 def main(argv: list[str]) -> int:
     with open(argv[1], encoding="utf-8") as fh:
         spec = json.load(fh)
@@ -982,8 +1004,7 @@ def main(argv: list[str]) -> int:
         code = fh.read()
     linecache.cache["<opus>"] = (len(code), None, code.splitlines(True), "<opus>")        # (an error shows the script's own line)
     result: dict = {"saved": [], "error": None}
-    # (where a script is, written every WHERE_S by python's own watch, which runs even while one long call holds everything else;
-    # opened before the box closes, as the box may not write there)
+    # (where a script is, written every WHERE_S: watched(); opened before the box closes, as the box may not write there)
     where = open(spec["where_file"], "w", encoding="utf-8") if spec.get("where_file") else None  # noqa: SIM115 - held to the end
     try:
         result["landlock_abi"] = jail(spec)
@@ -999,7 +1020,7 @@ def main(argv: list[str]) -> int:
         os.dup2(2, 1)
         script_room.leave_marks(spec["work_dir"])
         if where is not None:
-            faulthandler.dump_traceback_later(WHERE_S, repeat=True, file=where)
+            watched(where)
         try:
             by = {"skin.npz": _skin_run, "cells.npz": _cells_run, "elements.npz": _elements_run}
             next((do for name, do in by.items() if os.path.exists(os.path.join(spec["data_dir"], name))), _mesh_run)(spec, code)

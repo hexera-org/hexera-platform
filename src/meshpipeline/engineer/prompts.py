@@ -295,7 +295,8 @@ large the widest is, in a sentence or two); card_off (what the card had and the 
 plainly, and never "everything is met" over a row of card_off it does not name, nor "all as on the card" over a row of not_everywhere \
 (the typical wall has it, a share of the wall has less: one sentence is enough). When it gives a count of things not met, that count is not_met's; card_off, found_broken \
 and worth_a_look are never told as something the user asked for. A place it names for \
-something must be the `place` your record gives with that number: another end, side, hole or opening is untrue. The report \
+something must be the `place` your record gives with that number: another end, side, hole or opening is untrue. The openings of the \
+part that were closed are numbers.closed_openings, each with its place, its size and who closed it: a sentence that tells one of them is true. The report \
 is meant to be short: never ask it for what was met or for more numbers. own_targets_off are the engineer's own working \
 targets, which nobody asked for: the report owes nothing about them and never calls them not met. Nothing may be called met, ready, passing or clean that your verdict failed. The words \
 are the engineer's - judge the truth, not the style, and do not ask for anything your verdict did not find. Answer \
@@ -327,6 +328,9 @@ spot coarser than the rest. That is a fact to tell, not a fail and not broken. W
 card's own numbers, never by an item of yours.
 
 You may NOT add wishes. "Could be smoother", "could be finer", "could be nicer" are not fails and not broken.
+
+A mesh for flow THROUGH a part is the space the fluid fills, not the part: what looks like a shaft or a rod in a picture is a bore \
+or a channel. The openings in the mesh's closed_openings are walls of it on purpose.
 
 A CFD hex core case is broken only by a fatal checkMesh fault, a wall the layers plainly miss where a line asked for \
 them, or a contradiction of the user's words. Its thin band of tetrahedra between the hexahedra and the layers is the \

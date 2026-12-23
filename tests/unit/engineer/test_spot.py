@@ -462,7 +462,7 @@ def test_a_crossing_is_cut_out_of_the_kept_surface_when_opus_says_so():
         gmsh.model.occ.synchronize()
         gmsh.option.setNumber("Mesh.MeshSizeMax", 3)
         gmsh.model.mesh.generate(2)
-        with pytest.raises(RuntimeError, match="no crossing"):
+        with pytest.raises(RuntimeError, match="nothing to cut out"):
             SPOT.fix(gmsh, {"how": "cut_out"}, cores=1)
         top = max((t for _d, t in gmsh.model.getEntities(2)), key=lambda t: gmsh.model.occ.getCenterOfMass(2, t)[2])
         tags, xyz, _uv = gmsh.model.mesh.getNodes(2, top)
@@ -490,7 +490,7 @@ def test_a_slit_cut_away_whole_leaves_its_faces_a_triangle_and_the_part_fills(mo
         gmsh.option.setNumber("Mesh.MeshSizeMax", 6)
         gmsh.model.mesh.generate(2)
         monkeypatch.setattr(FILL, "crossing_pairs", lambda X, T: np.array([[0, 1]]))
-        monkeypatch.setattr(FILL, "mend", lambda X, t, f, locked: (t, np.where(f == 5, 6, f), {"spots": 1, "cut_share": 0.01}))
+        monkeypatch.setattr(FILL, "mend", lambda X, t, f, locked, lying: (t, np.where(f == 5, 6, f), {"spots": 1, "cut_share": 0.01}))
         said = SPOT.fix(gmsh, {"how": "cut_out"}, cores=1)
         assert "F5 had no width there and keep one triangle each" in said and "not reached" not in said
         assert not SPOT.empty(gmsh) and sum(len(e) for e in gmsh.model.mesh.getElements(2, 5)[1]) == 1
@@ -843,6 +843,23 @@ def test_a_stop_tells_facts_and_never_names_the_answer(raw):
         assert "they cross at every size, so finer changes nothing there" in said and "f1 and f2" in said
 
 
+def test_a_surface_of_one_skin_is_not_offered_where_parts_share_faces(tmp_path):
+    """23 Dec: two bonded parts were offered a mended surface, which stops at once on any two parts that share a face."""
+    parts = [{"id": "P1"}, {"id": "P2"}, {"id": "P3"}]
+    for faces, both in (([["P1"], ["P2"], ["P1", "P2"]], "P1 and P2"), ([["P1"], ["P2"], ["P3"]], "")):
+        scene = {"parts": parts, "faces": [{"id": f"F{i}", "parts": p, "centre_mm": [i, 0, 0]} for i, p in enumerate(faces, 1)]}
+        SPOT.say(tmp_path, SPOT.Stopped("the volume could not be filled", [1], [1], [], kind="volume"), scene)
+        raw = {**SPOT.read(tmp_path), "surface_made": "remeshed"}
+        way = SPOT.ways(raw)["resurface"]
+        assert raw.get("parts_that_share_faces", "") == both
+        assert set(way.by) == ({"remeshed", "as_drawn"} if both else set(SPOT.SURFACES))
+        assert ("Not here: wrapped and mended" in way.says and f"{both} share faces" in way.says) == bool(both)
+        why = FX.wrong({"how": "resurface", "by": "mended", "why": "the test"}, SPOT.ways(raw))
+        assert bool(why) == bool(both), why
+    # (triangles of a file: each part is its own skin)
+    assert set(SPOT.ways({**raw, "parts_that_share_faces": "P1 and P2", "read_from_triangles": True})["resurface"].by) == set(SPOT.SURFACES)
+
+
 def test_opus_is_offered_a_surface_without_gmshs_faces_and_a_mended_one_only_of_a_surface_made_so():
     from meshpipeline.contracts import fix_spot as FX
     raw = {"kind": "surface", "why": "F7 has no mesh", "faces": ["F7"], "parts": ["P1"], "at_mm": [[0, 0, 0]]}
@@ -940,7 +957,7 @@ def test_a_surface_filled_as_it_stands_is_told_where_it_crosses(g, monkeypatch):
     g.model.occ.synchronize()
     g.option.setNumber("Mesh.MeshSizeMax", 4)
     monkeypatch.setattr(PREP, "generate_volumes", lambda _g: None)
-    monkeypatch.setattr(SPOT, "filled", lambda _g: None)
+    monkeypatch.setattr(SPOT, "filled", lambda *_a: None)
     with pytest.raises(SPOT.Stopped, match="crosses itself"):
         R._volume(g, 1.0, [], None, None)
     notes: list[str] = []

@@ -42,6 +42,57 @@ def two_blocks(folder: Path) -> Path:
     return _write(gmsh, folder / "two_blocks.brep")
 
 
+def plate_with_a_crack(folder: Path, side: float = 20.0, deep: float = 4.0, thick: float = 2.0) -> Path:
+    """A square plate, one solid, with a crack of no width going in from the middle of one side: F9 and F10, its two walls,
+    lie on each other and share the edge at its end. (Face by face in the CAD kernel: no cut makes such a part.)"""
+    import numpy as np
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepBuilderAPI import (
+        BRepBuilderAPI_MakeEdge,
+        BRepBuilderAPI_MakeFace,
+        BRepBuilderAPI_MakeSolid,
+        BRepBuilderAPI_MakeVertex,
+    )
+    from OCP.BRepTools import BRepTools
+    from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
+    from OCP.TopoDS import TopoDS_Shell, TopoDS_Wire
+
+    mid = side / 2
+    round_it = [(0, 0), (mid, 0), (side, 0), (side, side), (mid, side), (mid, side - deep), (mid, side), (0, side)]
+    points = [(*p, z) for z in (0.0, thick) for p in round_it]
+    top = [[8, 9, 13, 14, 15], [9, 10, 11, 12, 13]]
+    loops = [*top, *([i - 8 for i in reversed(f)] for f in top), *([i, (i + 1) % 8, (i + 1) % 8 + 8, i + 8] for i in range(8))]
+    made, shell, edges = BRep_Builder(), TopoDS_Shell(), {}
+    corners = [BRepBuilderAPI_MakeVertex(gp_Pnt(*p)).Vertex() for p in points]
+    made.MakeShell(shell)
+    for loop in loops:
+        wire = TopoDS_Wire()
+        made.MakeWire(wire)
+        for i, j in zip(loop, loop[1:] + loop[:1], strict=True):
+            if (j, i) in edges:
+                made.Add(wire, edges[j, i].Reversed())
+            else:
+                edges[i, j] = BRepBuilderAPI_MakeEdge(corners[i], corners[j]).Edge()
+                made.Add(wire, edges[i, j])
+        wire.Closed(True)
+        at = np.array([points[i] for i in loop], float)
+        out = np.cross(at, np.roll(at, -1, axis=0)).sum(axis=0)
+        made.Add(shell, BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(*at[0]), gp_Dir(*out)), wire, True).Face())
+    shell.Closed(True)
+    path = folder / "crack.brep"
+    BRepTools.Write_s(BRepBuilderAPI_MakeSolid(shell).Solid(), str(path))
+    return path
+
+
+def block_with_a_ring_slot(folder: Path, wide: float) -> Path:
+    """A 30 x 30 x 8 mm block with a ring slot of radius 10 mm, 4 mm deep and `wide` mm wide, open at the top."""
+    gmsh = _start("slot")
+    occ = gmsh.model.occ
+    ring, _ = occ.cut([(3, occ.addCylinder(0, 0, 4, 0, 0, 6, 10 + wide))], [(3, occ.addCylinder(0, 0, 4, 0, 0, 6, 10))])
+    occ.cut([(3, occ.addBox(-15, -15, 0, 30, 30, 8))], ring)
+    return _write(gmsh, folder / "slot.brep")
+
+
 def bracket_with_holes(folder: Path) -> Path:
     """A 80 x 40 x 10 mm block with two 8 mm holes through it and a 20 mm boss."""
     gmsh = _start("bracket")

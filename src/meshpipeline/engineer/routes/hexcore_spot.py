@@ -404,6 +404,8 @@ def words(spot: dict[str, Any]) -> str:
              "openings_off": "an opening of the finished mesh", "spaces": "putting the separate spaces side by side",
              "to_openfoam": "writing the finished cells as OpenFOAM's mesh",
              "memory": "the machine's memory", "quiet": "a step that made no progress"}.get(str(spot.get("kind")), "")
+    if spot.get("kind") in ("fill", "quiet") and spot.get("filled_with"):
+        where += f" (the filler was {spot['filled_with']})"
     n, guess = len(spot["places"]), bool(spot.get("suspected"))   # (a guess is never told as a place on a face)
     at = PLACES.words([("" if guess else f"{r['face']} near ") + f"({', '.join(f'{v:g}' for v in r['at_mm'])}) mm"
                        + (f" ({r['gap_mm']:g} mm wide, a cell there {r['fill_cell_there_mm']:g} mm)" if r.get("gap_mm") else "")
@@ -718,7 +720,7 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
                     needs=("size_mm", *at), takes=ROUND_THEM),
         "again": Way("the whole space between the layers and the cubes, filled by another filler. tetrahedra: that has no "
                      "place. Every hexahedron of the mesh is left out, all the space off the layers becomes tetrahedra, and the user is told that "
-                     "it is no hex core mesh" + (
+                     "it is no hex core mesh" + (f". This build's filler was {raw['filled_with']}" if raw.get("filled_with") else "") + (
                          ". columns: not the fill but the layers, which gmsh extruded all at once: every column of the wall grown "
                          "again one by one, each held short of what is across from it and beside it, so their heights change "
                          "everywhere" if whole else

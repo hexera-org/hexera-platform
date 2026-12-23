@@ -64,8 +64,7 @@ def given(gmsh) -> dict[str, np.ndarray]:
     out = {"entities": ents, "place": place,
            "size": np.array([0.0 if d == 0 else model.occ.getMass(d, t) for d, t in ents.tolist()], dtype=float),
            "box": np.array([model.occ.getBoundingBox(d, t) if d == 3 else [0.0] * 6 for d, t in ents.tolist()], dtype=float).reshape(-1, 6),
-           "round": np.array([(t, abs(int(f))) for d, t in ents.tolist() if d == 3
-                              for _d, f in model.getBoundary([(3, t)], combined=False, oriented=False)], dtype=np.int64).reshape(-1, 2),
+           "round": np.array([(t, f) for d, t in ents.tolist() if d == 3 for f in SPOT._skin(gmsh, t)], dtype=np.int64).reshape(-1, 2),
            "rim": np.array([(d, t, abs(int(e))) for d, t in ents.tolist() if d in (1, 2)
                             for _d, e in model.getBoundary([(d, t)], combined=False, oriented=False)], dtype=np.int64).reshape(-1, 3),
            "P": np.zeros((0, 3)), "T": np.zeros((0, 3), dtype=np.int64), "F": np.zeros(0, dtype=np.int64),

@@ -45,6 +45,8 @@ ENTRY, AS_IS = "spot_entry.json", "as_is"
 GROWN_BROKEN = "grown_layers_broken"
 #: the columns as built before any fix, kept for the next build; the surface a stopped fill was given
 STACK, FILL_SURFACE, FILL_MADE = "spot_stack.npz", "spot_fill_surface.npz", "spot_fill_made.json"
+#: the filler that was started, by name
+FILL_BY = "spot_fill_by.txt"
 STACK_ARRAYS = ("V", "T", "D", "s", "H", "layered", "bands", "table", "own", "ratio_edges", "cut")
 #: how a place gmsh did not name was found
 SUSPECT = "a guess: the filler named no place and its skin is sound; there the space is narrower than one of its cells"
@@ -102,6 +104,22 @@ def filler_name(number: float) -> str:
     return {1: "delaunay", 4: "frontal", 7: "mmg", 10: "hxt"}.get(int(number), f"gmsh's number {int(number)}")
 
 
+def fill_by(gmsh, ws: Path, rec: dict, number: int) -> None:
+    """The volume filler set in gmsh, and its name in the record and on disk BEFORE it starts: a fill that takes the whole
+    program down with it writes no record, and the engineer chooses the next filler by which one it was."""
+    gmsh.option.setNumber("Mesh.Algorithm3D", int(number))
+    rec["filler_ran"] = filler_name(number)
+    with contextlib.suppress(OSError):          # (then the stop says that the name is not known)
+        (ws / FILL_BY).write_text(rec["filler_ran"])
+
+
+def _filled_by(ws: Path) -> str:
+    try:
+        return (ws / FILL_BY).read_text().strip()
+    except OSError:
+        return ""
+
+
 def kept_wrap(ws: Path, spec: dict) -> dict | None:
     """The wrap stage's record when the kept wall was wrapped, else None."""
     return (_kept(ws).get("wrap") or None) if spec.get(RESUME) else None
@@ -154,7 +172,7 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
         route = _collapse(ws, spec)
     filler = HX.CUBES if spec.get(HX.SPEC_KEY) and fill != "tetrahedra" and route not in ("iA", "iB") else HX.TETS
     shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
-    for old in (FILL_SURFACE, FILL_MADE, f"bodyfit_{route}.json"):                  # (never the last build's word for this one)
+    for old in (FILL_SURFACE, FILL_MADE, FILL_BY, f"bodyfit_{route}.json"):                  # (never the last build's word for this one)
         (ws / old).unlink(missing_ok=True)
     r = route_fn(ws, route, spec, bashrc=bashrc, threads=threads, filler=filler)
     r.update(filler=filler, filler_why=HX.WHY_CUBES if filler == HX.CUBES else HX.WHY_RULE,
@@ -165,8 +183,8 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
     record["mends_put_back"] = mends_put_back(stage, r)
     record["layer_shapes"] = [{**r, **({"by_columns": True} if asked == "A" and route == "P" and not stage.get("as_extruded") else {})}
                               for r in stage.get("spot_layers") or []]
-    if stage.get("filler_ran"):
-        record["filler_ran"] = stage["filler_ran"]
+    if by := stage.get("filler_ran") or _filled_by(ws):         # (a step that died has no record: what it wrote before the fill)
+        record["filler_ran"] = by
     if "mesh_ok" in r and not r.get("fatal"):
         log_lines.append(f"[bodyfit] route {route}: " + ("mesh OK" if r.get("mesh_ok") else "checks missed" if missed(r) else
                                                          "mesh OK, its layer cells long by design"))
@@ -201,6 +219,8 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
             return _stop(ws, spec, record, "fill", f"the fill was made ({made['cells']:,} cells), and {made['in']}, which works on every "
                          f"fill, ended the whole step: {why}. The fill was lost with it; where in it is not known", [], log_lines)
         got = _silent_fill(ws, spec, gaps=False)            # (it was ended: where it stood is not known)
+        if got and _filled_by(ws):
+            why += _stood_before(spec, record, route, got)
         # (the step it noted last says which one it died in: between the layers and the fill there is no surface on disk yet)
         noted = next((str(s["key"]) for s in reversed(read_steps(ws)[0])), "")
         return _stop(ws, spec, record, "fill" if got or noted in ("cells", "volume") else "layers", why, got.get("fill_points_mm") or [], log_lines,
@@ -421,6 +441,18 @@ def _died(why: str) -> str:
         return why
 
 
+def _stood_before(spec: dict, record: dict, route: str, got: dict) -> str:
+    """What was made before a fill that ended with no word of its own, and what the look at the surface it was given (`got`,
+    _silent_fill) says of it: a sound one is said to be sound, so that the wall and the layers are not blamed for it."""
+    made = ["the wall", *(["the cubes"] if (record.get("hexcore") or {}).get("ok") else []),
+            *(["the layers"] if int(spec.get("layers") or 0) > 0 and not grown_whole(spec) and route.strip("i1") == "P" else [])]
+    had = f". Made before it: {', '.join(made)}. Only the fill ended"
+    if got.get("skin_faults") or got.get("skin_why"):
+        return had
+    return had + ("; the surface it was given is closed and none of its triangles cross" if got.get("skin_whole") else
+                  "; no triangles of the surface it was given cross")
+
+
 def note_made(ws: Path, cells: int, passing: str) -> None:
     """The fill is made and this pass of every mesh works on it now: on disk, so that a pass that takes the whole step down
     with it (a crash inside gmsh) is told as that, never as a fill that failed."""
@@ -528,7 +560,7 @@ def _silent_fill(ws: Path, spec: dict, *, gaps: bool) -> dict:
         return {}
     rec: dict = {"fill": True}
     name_a_place(ws, spec, rec, X, T, skin, gaps=gaps)
-    return rec
+    return {**rec, "skin_whole": skin is not None}
 
 
 def _heights_at(ws: Path, pts: Any, wall_mm: float) -> list[float]:
