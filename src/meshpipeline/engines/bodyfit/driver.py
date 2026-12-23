@@ -137,17 +137,14 @@ def ground_of(tris, state, flow_ax: int) -> dict | None:
     the floor, a little into one that curls down onto it (MIN_/MAX_PENETRATION_SHARE of its height, to
     MIN_CONTACT_ANGLE_DEG). None when no ground was declared."""
     from meshpipeline.engines.ground_contact import measure_contact
-    from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, to_up_frame, up_word
+    from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, into_the_ground, to_up_frame
     name = ground_patch_name((state or {}).get("intake_patches") or [])
     if not name:
         return None
     floor = floor_of((state or {}).get("up_axis"))
     axis, side = int(floor[0]), str(floor[1])
-    if int(flow_ax) == axis:
-        letter = "xyz"[axis]
-        raise GroundUnusable(
-            f"The ground '{name}' lies under the body, across {letter} (up is {up_word(floor)}), but the flow was "
-            f"declared along {letter} - into the ground, so no box can be laid with that ground under the body.")
+    if why := into_the_ground(name, floor, int(flow_ax)):
+        raise GroundUnusable(why)
     c = measure_contact(to_up_frame(tris, floor))
     return {"name": name, "axis": axis, "side": side,
             "at_m": float(c.floor_z) if side == "min" else -float(c.floor_z),

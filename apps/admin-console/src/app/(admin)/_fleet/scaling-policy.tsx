@@ -105,7 +105,7 @@ Held at the floor regardless of queue depth.
               <div className="admin-field-grid">
                 <NumberField
                   defaultValue={state.targetSize}
-                  hint="Temporary. The autoscaler reclaims it after cooldown."
+                  hint="Can only grow. Idle workers leave by themselves."
                   label="Target size now"
                   max={maxAllowedReplicas}
                   name="size"

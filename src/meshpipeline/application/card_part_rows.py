@@ -209,6 +209,12 @@ def live_rows_of(job_id: Any, form: dict[str, Any] | None, part: dict[str, Any] 
     return live_rows(SimpleNamespace(id="", job_id=job_id), form, part)
 
 
-__all__ = ["CHOOSE", "FILE", "FILES", "FLOW", "FLOWS", "OPENING", "PLAN_OF_OTHER", "REFERENCE", "ROLES", "SET_OPENINGS",
+def up_of(form: dict[str, Any] | None, stage: dict[str, Any]) -> str | None:
+    """Which way is up in the file: as the ground on the card was set with, else as the part check has it."""
+    said = [c.get("up") for c in (form or {}).get("commands") or [] if c.get("op") == "ground" and c.get("up")]
+    return str(said[-1]) if said else stage.get("up_axis") or None
+
+
+__all__ = ["up_of", "CHOOSE", "FILE", "FILES", "FLOW", "FLOWS", "OPENING", "PLAN_OF_OTHER", "REFERENCE", "ROLES", "SET_OPENINGS",
            "SET_UNIT", "UNIT", "UNITS", "UNIT_ALONE", "_size", "default_rows", "flow_direction", "is_part", "lacks",
            "live_rows_of", "part_rows", "part_size_of"]

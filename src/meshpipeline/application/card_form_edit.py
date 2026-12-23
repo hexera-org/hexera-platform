@@ -346,7 +346,7 @@ def _not_used(row: dict[str, Any], rows: list[dict[str, Any]], table: Any, place
     """Whether the mesher does nothing with this row, set beside `rows`."""
     key = row["key"]
     if key not in table.rows:
-        return True
+        return key not in table.stays
     op = SETTINGS[key][2]
     if key not in _PLACED:
         return False

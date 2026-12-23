@@ -92,3 +92,68 @@ def test_the_intake_refuses_only_a_flow_into_the_ground(up, flow, refused):
     if refused:
         assert "runs into the ground" in errs[0] and "Up control" in errs[0]
         assert "horizontal" not in errs[0]
+
+
+def _round_body(floor, n=24):
+    """A ball of radius 0.2 on the floor of a file with this floor (it meets it at a point: the floor is raised into it)."""
+    t, p = np.linspace(0, np.pi, n + 1), np.linspace(0, 2 * np.pi, 2 * n + 1)
+    at = lambda i, j: 0.2 * np.stack([np.sin(t[i]) * np.cos(p[j]), np.sin(t[i]) * np.sin(p[j]), np.cos(t[i])], -1)  # noqa: E731
+    i, j = (a.ravel() for a in np.meshgrid(range(n), range(2 * n), indexing="ij"))
+    tris = np.concatenate([np.stack([at(i, j), at(i + 1, j), at(i + 1, j + 1)], 1),
+                           np.stack([at(i, j), at(i + 1, j + 1), at(i, j + 1)], 1)])
+    area = np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+    return gp.from_up_frame(tris[area > 1e-9] + np.array([0.0, 0.0, 0.3]), floor)
+
+
+@pytest.mark.parametrize("body", ["block", "ball"])
+@pytest.mark.parametrize("up", ["+z", "-z", "+y", "-y", "+x", "-x", None])
+def test_snappy_writes_the_ground_under_the_body_whichever_way_is_up(body, up, tmp_path, monkeypatch):
+    """22 Dec: every Snappy case laid its ground on z-min, so a car drawn Y-up stood with the road at its side. The case
+    itself: the face of the box the ground is, where it lies, and the line it meets the body on, in the file's own axes."""
+    import re
+
+    from tests.unit.contracts.test_approved_equals_delivered import prepared_surface
+
+    from meshpipeline.cad.stl_io import write_stl_binary
+    from meshpipeline.engines import far_field as FF
+    floor = gp.floor_of(up)
+    ax, side = floor
+    tris = (gp.from_up_frame(_box((0.0, -0.2, 0.1), (1.0, 0.2, 0.5)), floor) if body == "block" else _round_body(floor))
+    write_stl_binary(tmp_path / "input.stl", tris)
+    monkeypatch.setattr(R, "prepare_surface", lambda *_a, **_k: {"surface_name": "car", "feature_file": "car.eMesh"})
+    lo, hi = tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0)
+    flow = f"+{'xyz'[(ax + 1) % 3]}"
+    dmin, dmax = FF.far_field_box(lo.tolist(), hi.tolist(), FF.DEFAULT_MARGINS, flow_axis=flow, up_axis=up)
+    (tmp_path / "system").mkdir()
+    got = R.configure_mesh(tmp_path, geometry_file="input.stl", strategy={"max_cells": 200_000}, wall_patch="car",
+                           contract_patches=GROUNDED, args={"domain_min": dmin, "domain_max": dmax, "up_axis": up},
+                           cell_budget=10**7, surface=prepared_surface(tmp_path / "input.stl"))
+    assert got["success"], got
+    text = (tmp_path / "system" / "blockMeshDict").read_text()
+    assert f"ground {{ type wall; faces ({R._BOX_FACES[(ax, side)]}); }}" in text
+    corners = np.array([[float(v) for v in c.split()] for c in re.findall(
+        r"\(([-+.\deE]+ [-+.\deE]+ [-+.\deE]+)\)", text.split("vertices")[1].split("blocks")[0])])
+    face = {"min": corners.min(0), "max": corners.max(0)}
+    foot = lo[ax] if side == "min" else hi[ax]
+    into = (face[side][ax] - foot) * (1 if side == "min" else -1)
+    tall = hi[ax] - lo[ax]
+    assert got["ground_floor"]["axis"] == ax and got["ground_floor"]["side"] == side
+    assert got["ground_floor"]["at"] == pytest.approx(face[side][ax], abs=1e-5)
+    if body == "block":
+        assert into == pytest.approx(0.0, abs=1e-6)
+    else:
+        assert 0.0 < into < 0.06 * tall
+        points = np.array([[float(v) for v in c.split()] for c in re.findall(
+            r"\(([-+.\deE]+ [-+.\deE]+ [-+.\deE]+)\)", next(tmp_path.rglob(R.CONTACT_LINE_FILE)).read_text())])
+        np.testing.assert_allclose(points[:, ax], face[side][ax], atol=1e-5)
+        assert (points >= lo - 1e-6).all() and (points <= hi + 1e-6).all()
+    # the other five sides keep their room round the body
+    away = [(a, s) for a in range(3) for s in ("min", "max") if (a, s) != (ax, side)]
+    assert all((lo[a] - face["min"][a] if s == "min" else face["max"][a] - hi[a]) > 0.5 * tall for a, s in away)
+
+
+@pytest.mark.parametrize("up", ["+z", "-z", "+y", "-y", "+x", "-x"])
+def test_points_come_back_from_the_up_frame(up):
+    pts, f = np.random.default_rng(2).normal(size=(40, 3)), gp.floor_of(up)
+    np.testing.assert_allclose(gp.from_up_frame(gp.to_up_frame(pts, f), f), pts)
+    assert gp.into_the_ground("road", f, f[0]) and not gp.into_the_ground("road", f, (f[0] + 1) % 3)

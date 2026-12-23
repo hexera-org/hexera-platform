@@ -57,6 +57,13 @@ def test_the_beat_names_the_queues_actually_consumed(tmp_path):
     assert body["node"] == "celery@vm" and body["queues"] == ["simulation_jobs"]
 
 
+@pytest.mark.parametrize("held,said", [(0, "; holding 0"), (3, "; holding 3"), (None, "s ago")])
+def test_the_check_says_what_the_worker_has_in_hand(held, said, capsys):
+    wl.beat(node="celery@vm", queues=["simulation_jobs"], held=held, pid=1)
+    assert wl.main(["check"]) == 0
+    assert capsys.readouterr().out.strip().endswith(said)
+
+
 def test_a_restarted_container_does_not_inherit_the_old_runs_beat():
     wl.beat(node="n", queues=[], pid=1)
     wl.clear_heartbeat(pid=1)
@@ -184,9 +191,11 @@ def test_the_step_beats_on_the_consumers_own_timer_and_unhooks_on_restart(monkey
     monkeypatch.setattr(wl, "beat", lambda **kw: beats.append(kw))
     c = _Consumer(active=["simulation_jobs"])
     step = cw.ConsumerHeartbeat(c)
+    from celery.worker import state
+    monkeypatch.setattr(state, "reserved_requests", {"the running job"})
     step.start(c)
     # once at once, then on the event loop's timer - never a thread that would beat for a dead loop
-    assert beats == [{"node": "celery@vm", "queues": ["simulation_jobs"]}]
+    assert beats == [{"node": "celery@vm", "queues": ["simulation_jobs"], "held": 1}]
     ((secs, fun, args),) = c.timer.calls
     assert secs == wl.BEAT_SECONDS
     fun(*args)

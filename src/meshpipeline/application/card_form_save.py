@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from meshpipeline.application.card_form_edit import _without_live, edit_result, with_live
+from meshpipeline.application.card_part_rows import up_of
 from meshpipeline.application.card_rules import BUSY, NONE, OK, OLD, STARTING, WAITING, WITHDRAWN
 
 #: the saved-changes log, beside the card record
@@ -51,8 +52,8 @@ def save_step(row: dict[str, Any] | None, card_id: Any, revision: Any, ops: Any,
     if "refused" in got:
         return {"got": "refused", "row": row, "why": got["refused"]}
     form, said, ops = _without_live(got["form"], live or []), got["said"], got["ops"]
-    up = str((((holds or row.get("part")) or {}).get("stage") or {}).get("up_axis") or "+z")
     # (the ground lies under the body: which way is up goes with it)
+    up = up_of(form, ((holds or row.get("part")) or {}).get("stage") or {}) or "+z"
     ops = [{**op, "up": up} if op.get("key") == "ground" else op for op in ops]
     change = {"id": f"cs_{change_id}", "card_id": str(row["id"]), "kind": row.get("kind"),
               "from_revision": int(row.get("revision") or 1), "revision": int(row.get("revision") or 1) + 1,

@@ -42,6 +42,7 @@ from meshpipeline.application.card_part_rows import (  # noqa: F401 - moved ther
     live_rows,
     part_rows,
     part_size_of,
+    up_of,
 )
 
 logger = logging.getLogger(__name__)
@@ -258,6 +259,25 @@ def around_of(session_id: str) -> dict[str, Any]:
         **({"up_axis": up} if up else {})}}
 
 
+def _no_ground(form: dict[str, Any]) -> str:
+    """Why the mesher on the card cannot stand the part on a ground, with the way on; "" when it can."""
+    from meshpipeline.engineer.catalog import ENGINES
+    from meshpipeline.engineer.settable import EXTERNAL, MESHERS
+    from meshpipeline.engines.cfd_engineer import ROUTE_ENGINE
+    from meshpipeline.engines.registry import ENGINE_CATALOG
+
+    def says(name: str) -> str:
+        return str((ENGINES.get(name) or {}).get("name_user_reads") or name)
+    row: dict[str, Any] = next((r for r in form.get("settings") or []
+                                if r.get("key") == "mesher" and not r.get("where")), {})
+    name = str(row.get("value") or ROUTE_ENGINE)
+    lays = [m for m, flow in MESHERS if flow == EXTERNAL and ENGINE_CATALOG[m].supports_ground_plane]
+    if name in lays or name not in ENGINE_CATALOG:
+        return ""
+    return (f"{says(name)} cannot stand the part on a ground. Set On the ground to No, or choose "
+            f"{' or '.join(map(says, lays))} as the mesher")
+
+
 def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
     """WHAT PROCEED GIVES THE RUN, from one revision of the card: {"analysis", "input_kind", "patches"} and, for a flow
     around the part, "flow_axis", "reference_length_m" (a typed one: otherwise the mesher measures the body, as the card
@@ -269,6 +289,7 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.application.card_form import with_live
     from meshpipeline.application.fea_check import STAGE_FEA
     from meshpipeline.application.geometry_check import rescaled_lengths
+    from meshpipeline.engines.ground_plane import GROUND_PATCH, GROUND_ROLE
     to = str(part.get("analysis") or "")
     if to not in PLAN.RUN_PURPOSE:
         raise ValueError("the card does not say what the part is meshed for")
@@ -298,8 +319,14 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
         rows = {r.get("key"): r for r in shown.get("settings") or [] if not r.get("where")}
         axis = str((rows.get("flow.direction") or {}).get("value") or flow_direction(stage))
         out["flow_axis"] = axis
-        if (rows.get("ground") or {}).get("value"):
-            out["patches"] = [{"name": "ground", "type": "wall"}]
+        grounded = bool((rows.get("ground") or {}).get("value"))
+        record["up_axis"] = up_of(form, stage)
+        if grounded:
+            if why := _no_ground(shown):
+                raise ValueError(why)
+            # (the ground's name beside the others: the part's wall and the far field are the mesher's own,
+            # engines/declared_boundary.boundary_of)
+            out["patches"] = [*out["patches"], {"name": GROUND_PATCH, "type": GROUND_ROLE}]
         ref = _positive(stage.get("reference_length_mm")) if stage.get("reference_length_typed") else None
         if ref:
             out["reference_length_m"] = ref / 1000.0
@@ -314,7 +341,7 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
         if ext:
             out["requested_extents"] = ext
         air = stage.get("air_region")
-        record.update(flow_axis=axis, grounded=bool(out["patches"]), reference_length_mm=ref,
+        record.update(flow_axis=axis, grounded=grounded, reference_length_mm=ref,
                       reference_length_typed=bool(ref),
                       air_region=int(air.get("answer") or 0) == 0 if isinstance(air, dict) else None)
     record.update(patches=out["patches"], confirmed_at=_time.time())

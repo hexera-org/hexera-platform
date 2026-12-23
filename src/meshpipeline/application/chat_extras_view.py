@@ -30,6 +30,7 @@ NOT_STEPS = frozenset({"reply", "ask_user", "report"})
 PAST = {"look_parts": "Looked at the part", "look_faces_edges": "Looked at the faces and edges",
         "look_picture": "Looked at a picture", "look_record": "Read what was built so far",
         "look_plan": "Read the plan", "look_engines": "Weighed the engines",
+        "look_views": "Looked at the mesh", "look_y_plus": "Worked out the first layer",
         "look_mesh_sizes": "Measured the element sizes", "look_bad_elements": "Looked at the worst elements",
         "state_plan": "Wrote the plan", "decide": "Checked the mesh against your request"}
 #: status lines that are not one tool's (engineer/session.doing_words), said done
