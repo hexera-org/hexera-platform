@@ -381,7 +381,7 @@ def fixes() -> list[dict[str, Any]]:
 # ------------------------------------------------------------------------------------------------- a face that stops gmsh
 def face_spot(record: dict, *, centre, area: float, mid: str, why: str, mm: float) -> dict[str, Any]:
     """The spot of one mid-surface face: its wall, its CAD faces, where it stands, how big it is."""
-    m = next((x for x in record.get("mids") or [] if x.get("id") == mid), {})
+    m: dict[str, Any] = next((x for x in record.get("mids") or [] if x.get("id") == mid), {})
     at = [float(f"{float(v) * mm:.7g}") for v in centre]
     said = next((r.get("join_said") for r in record.get("sewn") or [] if r.get("body") == m.get("body")), None)
     return {"stage": "faces", "why": why, "faces": [mid] if mid else [], "cad_faces": list(m.get("faces") or []),
@@ -435,7 +435,7 @@ def rim_of(mesh, near: np.ndarray) -> list[list[int]]:
     on = np.zeros(len(mesh.xyz), dtype=bool)
     on[ids] = _off(near, mesh.xyz[ids]) <= ON_CAD * _reach(ids, free, length)
     mids = _off(near, mesh.xyz[free].mean(axis=1))
-    return runs_of({tuple(map(int, e)) for e in free[on[free].all(axis=1) & (mids <= (ON_CAD + 0.3) * length)]})
+    return runs_of({(int(e[0]), int(e[1])) for e in free[on[free].all(axis=1) & (mids <= (ON_CAD + 0.3) * length)]})
 
 
 def runs_of(left: set[tuple[int, int]]) -> list[list[int]]:
@@ -503,9 +503,9 @@ def fan(xyz: np.ndarray, loop: list[int]) -> list[tuple[int, int, int]]:
         i, k = todo.pop()
         if k - i < 2:
             continue
-        j = int(cut[i, k])
-        out.append((loop[i], loop[j], loop[k]))
-        todo += [(i, j), (j, k)]
+        cj = int(cut[i, k])
+        out.append((loop[i], loop[cj], loop[k]))
+        todo += [(i, cj), (cj, k)]
     return out
 
 
@@ -520,7 +520,7 @@ def _wound(mesh, tris: np.ndarray, loop_edges: set[tuple[int, int]]) -> np.ndarr
 
 def add(mesh, tris: np.ndarray, quads: np.ndarray, xyz: np.ndarray, record: dict, mid: str) -> None:
     """New elements of the wall `mid` on the shell, `xyz` its new nodes; every element that stood stays as it was."""
-    m = next((x for x in record.get("mids") or [] if x.get("id") == mid), {})
+    m: dict[str, Any] = next((x for x in record.get("mids") or [] if x.get("id") == mid), {})
     wall, body = float(m.get("thickness_mean_mm") or m.get("thickness_mm") or np.median(mesh.wall)), str(m.get("body") or "")
     nq, nt, q, t, old = len(mesh.quads), len(mesh.trias), len(quads), len(tris), len(mesh.xyz)
     mesh.xyz = np.vstack([mesh.xyz, xyz.reshape(-1, 3)])
@@ -638,7 +638,8 @@ def _scripted(mesh, runs: list[list[int]], face: Path, spot: dict[str, Any], cod
     corners = [i for i, t in enumerate(z["other_tags"]) if int(t) not in rim]
     new.update({int(t): int(t) - 1 for t in z["other_tags"] if int(t) in rim})
     new.update({int(z["other_tags"][i]): nxt + k for k, i in enumerate(corners)})
-    tris, quads = [], []
+    tris: list[np.ndarray] = []
+    quads: list[np.ndarray] = []
     for i, kind, p, q in z["blocks"]:
         if int(z["entities"][int(i)][0]) != 2:
             continue
@@ -898,10 +899,10 @@ def _job_picture(spec: dict[str, Any]) -> None:
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
     from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad.occ_box import incremental_mesh
     shape, mm = _read(spec["brep"]), float(spec["mm"])
     faces = ms._faces(shape)
     spot = (_nearest(faces, np.asarray(spec["centre"], dtype=float) / mm, float(spec["area"]) / mm ** 2)
@@ -913,9 +914,10 @@ def _job_picture(spec: dict[str, Any]) -> None:
     fine = PICTURE_ALL * size(shape)
     # (the spot's own face as finely as its own size asks; what is drawn already is not drawn again more coarsely)
     for f, h in [*([(spot, min(fine, PICTURE_FACE * size(spot)))] if spot is not None else []), *((f, fine) for f in faces)]:
-        BRepMesh_IncrementalMesh(f, h, False, 0.3, False)
+        incremental_mesh(f, h, 0.3, parallel=False)
         _moved()
-    soups, hit = [], -1
+    soups: list[tuple[np.ndarray, np.ndarray]] = []
+    hit = -1
     for f in faces:
         loc = TopLoc_Location()
         tri = BRep_Tool.Triangulation_s(f, loc)

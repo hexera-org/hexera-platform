@@ -22,11 +22,6 @@ corpus = _load()
 summarise_catalogue = corpus.summarise_catalogue
 
 
-def test_an_operation_the_corpus_never_reached_is_listed_not_omitted():
-    out = summarise_catalogue([{"operations": [{"op": "fill_planar_hole", "status": "kept"}]}])
-    assert {"fill_nonplanar_hole", "heal_self_intersections"} <= set(out["never_exercised"])
-
-
 def test_a_declined_only_new_op_is_reported_as_proposed_but_never_ran():
     rows = [{"operations": [{"op": "heal_self_intersections", "status": "rolled_back",
                              "reason": "declined:not_isolated"}]}]

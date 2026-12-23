@@ -217,7 +217,7 @@ def facts_of(lines: Mapping, *, part: str, when: str, purpose: str, requirements
         q = by_key.get(key) or by_key.get(_FLOW_ROWS.get(key, ""))
         count = q.get("past") if q else None
         past.append({"key": key, "words": str(r.get("words") or ""),
-                     "count": past_words(int(count), q["noun"]) if isinstance(count, int) and count > 0 else ""})
+                     "count": past_words(int(count), q["noun"]) if q and isinstance(count, int) and count > 0 else ""})
     notes = [x for x in (_without(n, [a["words"] for a in asks]) for n in _l(lines.get("notes"))) if x]
     fea = _m(view.get("fea"))
     kinds = str(fea.get("summary") or "")
@@ -324,9 +324,9 @@ def _preset_html(s: Mapping) -> str:
     ops = {"<": "under", "<=": "not above", ">": "over", ">=": "at least"}
     rows = ""
     for c in (_m(x) for x in _l(s.get("checks"))):
-        n, of = c.get("past"), c.get("of")
+        n = c.get("past")
         unit = str(c.get("unit") or "")
-        past = (f"{int(n):,} of {int(of):,} {c.get('elements') or ''}".strip() if isinstance(n, int) and n
+        past = (f"{int(n):,} of {int(c['of']):,} {c.get('elements') or ''}".strip() if isinstance(n, int) and n
                 else "none")
         rows += (f"<tr><td>{_e(c.get('words'))} ({_e(c.get('elements'))})</td>"
                  f"<td class=\"n\">{_e(ops.get(str(c.get('op')), c.get('op')))} {_e(num(c.get('limit')))}{_e(unit)}</td>"

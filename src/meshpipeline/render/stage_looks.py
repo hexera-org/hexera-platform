@@ -263,7 +263,8 @@ def keep(job_id: str, build_id: str, looks: Mapping[str, Mapping[str, Any]], fol
         from meshpipeline.contracts.object_storage import get_object_store
         store = get_object_store()
     with _LOCK:
-        have = read(job_id, store=store)
+        # a build's looks are merged as read and as given (Mappings): its entries typed loosely here
+        have: dict[str, dict[str, Any]] = read(job_id, store=store)
         have[build_id] = {**have.get(build_id, {}), **looks}
         _put(store, stage_looks_key(job_id), json.dumps(have).encode(), Path(folder), "application/json")
 

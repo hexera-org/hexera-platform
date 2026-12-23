@@ -836,3 +836,580 @@
 {"fn": "one_size", "args": [[{"op": "count_target", "elements": 200000, "sources": ["from", "user"]}, {"op": "size", "where": ["all"], "size_mm": 3.0}]], "kwargs": {}}
 {"fn": "one_size", "args": [[{"op": "size", "where": ["all"], "size_mm": 3.0}, {"op": "count_target", "elements": 9000, "sources": {"elements": {"from": "user", "quote": "9000 cells"}}}, {"op": "growth", "rate": 1.2}]], "kwargs": {}}
 {"fn": "base_size", "args": [{"op": "size", "where": {"$tuple": ["all"]}}], "kwargs": {}}
+{"fn": "latest", "args": [true], "kwargs": {}}
+{"fn": "latest", "args": [{"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": 0, "a": null, "title": ""}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": "x x", "home": "x"}], "kwargs": {}}
+{"fn": "in_force", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {"a": "B"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": {"a": {"b": "c."}}}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1"}, "value": false}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": [], "nav": {"a": "B"}, "b": true}], "kwargs": {}}
+{"fn": "aimed", "args": [[]], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": "B"}], "kwargs": {}}
+{"fn": "in_force", "args": [["a", 1]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C12", "op": "group", "name": "grip", "faces": ["F1", "F3"], "sources": {}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "GRADED_SIZE", "from": ["F3"], "near_mm": 3.5, "far_mm": 2.5, "over_mm": 2.5, "within": ["P1"], "sources": {"near_mm": {}, "far_mm": {"from": "derived", "how": "2.5 fits the part"}, "over_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": true, "2": {"a": "b\u00e9"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": {}, "nav": {"a": {"b": "\u00e9c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": true}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C9", "op": "size", "where": ["F20"], "size_mm": 0.4, "sources": {"size_mm": {"from": "CARD", "change": "cs_b70c89ee11aa"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": [], "nav": "x "}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": {"a": {"b": "c x"}}, "a": [], "a.b": true}], "kwargs": {}}
+{"fn": "one_size", "args": [{"a": "b2"}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C50", "op": "group", "name": "base", "faces": ["F1", "F32"]}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {"a": {"b": "c-"}}, "nav": {"a": "b"}, "a": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": {"a": {"b": "c."}}, "nav": ["a", 1], "10": ["a", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C5", "op": "group", "name": "LOA D_END", "faces": ["F2"]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": [], "b": ["a x", 1], "home": 0}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": true, "a": ["a.", 1], "nav": []}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": "c-"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0", "op": "gr2aded_size", "from": [{"box": {"min": [0, 0, 0], "max": [1, 1, 1]}}, {"box": {"min": [1, 0, 0], "max": [2, 1, 1]}}, {"box": {"min": [2, 0, 0], "max": [3, 1, 1]}}, {"box": {"min": [3, 0, 0], "max": [4, 1, 1]}}, {"box": {"min": [4, 0, 0], "max": [5, 1, 1]}}, {"box": {"min": [5, 0, 0], "max": [6, 1, 1]}}], "near_mm": 0.4, "far_mm": 2, "over_mm": 5}], "kwargs": {}}
+{"fn": "in_force", "args": ["x"], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": ["a", 1], "2": ["a", 1], "a": true}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "V1"}, "value": 0}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": null, "10": {"a": "b?"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": true, "b": ["a", 1], "home": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": "x x", "a": [], "2": "x"}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "D", "op": "omain", "unit": "mm", "upstream": 4000}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C8", "op": "size x", "where": ["all"], "size_mm": 3.0}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": 0, "2": {"a": "b x"}, "\ud83d\ude00": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": {"a": "B"}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "structured.", "faces": ["F1", "F3"], "sources": {}}]], "kwargs": {}}
+{"fn": "latest", "args": [{"extra": {"keep": "v1?"}, "value": 0}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1."}, "value": 0}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C1,", "op": "group", "name": "grip", "faces": ["F1", "F3"], "sources": {}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": 0, "b": ["A", 1]}], "kwargs": {}}
+{"fn": "one_size", "args": [{"a": ""}], "kwargs": {}}
+{"fn": "in_force", "args": ["x\u00e9"], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C1", "op": "mesh_faces_as_one.", "faces": ["F1", "F3"], "sources": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": [], "\u00fcn\u00ef": "X"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": "\u00e9b"}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "optimise?", "method": "relocate", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "V1"}, "value": 0}], "kwargs": {}}
+{"fn": "latest", "args": [0], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": [",a", 1], "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "latest", "args": ["x "], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C50", "op": "gro-up", "name": "base", "faces": ["F1", "F3"]}]], "kwargs": {}}
+{"fn": "in_force", "args": ["x "], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1", "op": "group", "name": "rim", "faces": ["F 1"]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": "x", "nav": "x x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": null, "\u00fcn\u00ef": {"a": {"b": "2c"}}, "a": {"a": "b"}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C2", "op": "si ze", "where": ["all"], "size_mm": 2.0}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": "x", "10": 0}], "kwargs": {}}
+{"fn": "in_force", "args": [["a ", 1]], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "dimple", "where": ["F1."], "depth_mm": 0.3}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": "x", "title": true, "b": {}}], "kwargs": {}}
+{"fn": "latest", "args": [{"extra": {"keep": "v1 x"}, "value": 0}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": [], "2": {"a": "b?"}, "\ud83d\ude00": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "GROWTH", "rate": 1.2}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": [], "title": "x"}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "\ud83d\ude00": {"a": "b?"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": [], "10": {"a": "b"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": [], "2": {"a": "b "}, "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": "", "10": []}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": {"a": {"b": "C"}}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50 ", "op": "group", "name": "base", "faces": ["F1", "F3"]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C2", "op": "graded_sze", "from": ["F1"], "near_mm": 0.5, "far_mm": 3.0, "over_mm": 10.0, "sources": {"near_mm": {"from": "derived", "how": "the base size, 3 mm"}, "far_mm": {"from": "derived", "how": "the base size, 3 mm"}, "over_mm": {"from": "derived", "how": "the base size, 3 mm"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": ["A", 1], "10": "x", "a.b": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": {"b": "c"}}, "b": "x", "a.b": {"a": {"b": "c x"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": 0, "10": "x x", "title": true}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "+xfits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [[]], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": "c x"}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["al"], "size_mm": 3.0}, {"id": "C1", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "+x fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": true}], "kwargs": {}}
+{"fn": "one_size", "args": [["a.", 1]], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C2", "op": "size x", "where": ["F12"], "size_mm": 1.0, "sources": {"size_mm": {"from": "user", "quote": "x"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": " x", "\u00fcn\u00ef": ["a", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a.b": {"a": {"b": "c "}}, "\u00fcn\u00ef": ["a", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {"a": {"b": "c x"}}, "nav": [], "a": 0}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "graed_size", "from": ["F3"], "near_mm": 2.5, "far_mm": 2.5, "over_mm": 3.5, "within": ["P1"], "sources": {"near_mm": {"from": "derived", "how": "2.5 fits the part"}, "far_mm": {"from": "derived", "how": "2.5 fits the part"}, "over_mm": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "group", "name": "base", "faces": ["F1", "F3?"]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": "x", "home": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C3", "op": "ize", "where": ["F12", "F13"], "size_mm": 0.8, "sources": {"size_mm": {"from": "user", "quote": "0.8 mm at the bolt holes"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": {"b": "c."}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": true, "2": {}, "a.b": "x "}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "\ud83d\ude00": {"a": ""}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": {"a": "b"}, "title": {}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4.0, "sources": {"size_mm": {"from": "use", "quote": "x"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": ["a", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": ["A", 1], "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": "", "10": true}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "V1"}, "value": false}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"op": "size", "where": ["F1", "F2"], "size_mm": 0.5}, {"op": "size", "where": ["F2"], "size_mm": 0.8}, {"op": "size", "where": ["F1", "F2"], "size_mm": 0.6}, {"op": "SIZE", "where": ["F1"], "size_mm": 0.4}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": {"a": "b."}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": {"a": {"b": "c"}}, "\ud83d\ude00": [",a", 1], "a": true}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "groun", "up": "-y", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1."}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": "x.", "10": 0, "home": []}], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": {"a": {"b": "c?"}}, "home": []}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": "2x", "title": true, "b": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": {"a": "b"}, "2": 0, "a.b": ["A", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": {"a": "b "}, "\ud83d\ude00": {}, "a": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": ["a?", 1], "2": {"a": {"b": "c"}}, "b": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": true, "nav": ["a?", 1]}], "kwargs": {}}
+{"fn": "in_force", "args": [[3, 1, 2]], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "joints x", "how": "tie", "pairs": [["P1", "P2"]]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C50", "op": "OPTIMISE", "method": "mmg", "passes": 2}], "kwargs": {}}
+{"fn": "in_force", "args": [["A", 1]], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "auto_refinement ", "on": true, "points_per_circle": 24}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": {"a": "b"}, "nav": ["a?", 1], "b": {}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C50", "op": "optimise?", "method": "mmg", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"a.b": "-x"}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": {"b": "-c"}}, "nav": {"a": {"b": "c"}}, "2": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C5", "op": "auto_refinement?", "on": true, "where": ["all"], "points_per_circle": 36, "elements_through_thickness": 3, "sources": {}}], "kwargs": {}}
+{"fn": "one_size", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C8", "op": "quality_limits.", "max_non_ortho": 65, "max_skewness": 3, "max_growth": 1.3, "min_quality": 0.2}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": {"a": ",b"}, "a.b": {}, "b": []}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "group", "name": "base", "faces": ["F1", "F3 "]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"a.b": ""}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4.0, "sources": {"size_mm": {"from": "user", "quote": "x?"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": 0, "\u00fcn\u00ef": {"a": {"b": "c?"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": {"a": "b x"}, "title": true}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v"}, "value": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": {"a": {"b": "c"}}, "home": {"a": "B"}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": ""}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0 ", "op": "size", "where": ["all"], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": true, "2": {"a": "B"}, "a.b": []}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": true, "10": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived?", "how": "+x fits the part"}}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1 "}, "value": false}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C8", "op": "size.", "where": ["all"], "size_mm": 2, "sources": {"size_mm": {"from": "card", "change": "cs_b70c89ee11aa"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a.b": {"a": "B"}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1"}, "value": 0}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "domai n", "upstream": 2.5, "downstream": 2.5, "sides": 2.5, "top": 2.5, "bottom": 2.5, "unit": "mm", "far_cell_mm": 2.5, "split_box": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "group", "name": "rims", "faces": ["F1.", "F2"]}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1 "}, "value": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": {"a": "b x"}, "home": "x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": "x ", "nav": {}, "a.b": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C0", "op": "size", "where": ["F1", "F2"], "size_mm": 2.5, "sources": {"size_mm": {"from": "derived", "how": "2.5 fits the"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": {"a": {"b": "c"}}, "b": "x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": "x-"}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1?"}, "value": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": true, "2": ["a x", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": [], "home": ["a ", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": "x", "10": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": {}, "home": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": "", "2": [], "\ud83d\ude00": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": 0, "\ud83d\ude00": {"a": "B"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": ["a ", 1], "\u00fcn\u00ef": true, "2": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": null, "\u00fcn\u00ef": {"a": {"b": "c "}}, "title": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"extra": {"keep": "v1 x"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": [], "title": "x x"}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0.", "op": "size", "where": ["all"], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": "b"}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "q", "op": "quality_limits ", "max_skewness": 6}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": {"a": ""}, "title": true}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"op": "size", "where": ["all"], "size_mm": 3.0, "sources": {"size_mm": {"from": "derived", "how": "a tenth of the part"}}}, {"op": "cout_target", "elements": 200000, "sources": {"elements": {"from": "user", "quote": "200k elements"}}}]], "kwargs": {}}
+{"fn": "latest", "args": [{}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": true, "a": "x x", "home": ["a", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": {"a": {"b": "c."}}, "2": 0}], "kwargs": {}}
+{"fn": "one_size", "args": [0], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": [], "\ud83d\ude00": " x"}], "kwargs": {}}
+{"fn": "in_force", "args": [[]], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": 0, "\u00fcn\u00ef": ["a", 1], "title": {"a": "b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C50", "op": "optimise ", "method": "mend", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}], "kwargs": {}}
+{"fn": "one_size", "args": [{"a": {"b": "c x"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": {"a": "b"}, "\ud83d\ude00": {}, "a": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1", "op": "growth,", "rate": 2.5, "sources": {"rate": {"from": "derived", "how": "2.5 fits the part"}}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "c0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C1", "op": "size", "where": ["F1", "F2"], "size_mm": 2.5, "sources": {"size_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": ["a ", 1], "\u00fcn\u00ef": {}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "GRADED_SIZE", "from": ["F3"], "near_mm": 2.5, "far_mm": 3.5, "over_mm": 2.5, "within": ["P1"], "sources": {"near_mm": {"from": "derived", "how": "2.5 fits the part"}, "far_mm": {"from": "card", "change": "S1"}, "over_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": 0, "a": null, "title": "x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {}, "a.b": [",a", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": {"a": "b "}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": [], "2": {"a": "b"}, "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C51", "op": "optimise.", "method": "mmg", "passes": 3}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "V1"}, "value": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": {"a": "b"}, "home": "x"}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1 "}, "value": false}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0", "op": "count-_target", "elements": 4, "sources": {"elements": {"from": "derived", "how": "4 fits the part"}}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C1 ", "op": "group", "name": "rim", "faces": ["F1"]}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": ["a", 1], "\u00fcn\u00ef": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": "c"}}, "home": {"a": {"b": "C"}}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0 x", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "+x fits the part"}}}]], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "group", "name": "rims", "faces": ["F1", "F"]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": [], "b": "x", "a.b": {"a": "b "}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C10", "op": "size", "sources": {"size_mm": {"from": "card", "change": "cs_c8527629427f"}}, "where": ["ALL"], "size_mm": 3}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": "x?", "title": true, "\u00fcn\u00ef": "x"}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "optimise x", "method": "untangle", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1", "op": "flow", "direction": "-x", "sources": {"direction": {"from": "user", "quote": "2  m"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C0", "op": "dimle", "where": ["F1"], "depth_mm": 0.3}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "GRADED_SIZE", "from": ["F3"], "near_mm": 3.5, "far_mm": 2.5, "over_mm": 2.5, "within": ["P1"], "sources": {"near_mm": {"from": "card", "change": "S1"}, "far_mm": {"from": "derived", "how": "2.5 fits the part"}, "over_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "1"}, "value": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": {"a": {"b": ""}}, "\u00fcn\u00ef": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": {"a": "b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": null, "10": {"a": "b "}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": true, "b": "x", "a.b": {"a": "b "}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C51", "op": "\u00e9joints", "how": "tie"}]], "kwargs": {}}
+{"fn": "latest", "args": [""], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": [], "b": "x", "a.b": {"a": "b x"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": [], "10": ["a2", 1], "nav": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": ["-a", 1], "b": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": ["", 1]}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "expression_size.", "expression": "0.7 + 0.1*x", "within": ["P1"], "sources": {"expression": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": {"a": {"b": ""}}, "a": [], "a.b": true}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"op": "size", "where": ["F1", "F2"], "size_mm": 0.5}, {"op": "size", "where": ["F2"], "size_mm": 0.8}, {"op": "size", "where": ["F1", "F2"], "size_mm": 0.6}, {"op": "size", "where": ["F1?"], "size_mm": 0.4}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": ["a", 1], "10": {"a": {"b": "c"}}, "\u00fcn\u00ef": {}}], "kwargs": {}}
+{"fn": "in_force", "args": [0], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": {"a": {"b": "c"}}, "home": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "small_features x", "merge": true, "size": true, "width_mm": 2.5}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "2size", "where": ["F1", "F2"], "size_mm": 2.5, "sources": {"size_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C1", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "+x fits the part."}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C50", "op": "graded_size x", "from": ["F3"], "near_mm": 2.5, "far_mm": 2.5, "over_mm": 3.5, "within": ["P1"], "sources": {"near_mm": {"from": "derived", "how": "2.5 fits the part"}, "far_mm": {"from": "derived", "how": "2.5 fits the part"}, "over_mm": {"from": "card", "change": "S1"}}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "grond", "up": "+y", "on": true, "sources": {"up": {}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": ["a x", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": [], "b": {"a": "B"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": 0, "10": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": true, "2": true, "\ud83d\ude00": ["A", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C5.", "op": "group", "name": "LOAD_END", "faces": ["F2"]}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "small_features?", "merge": true, "size": false, "width_mm": 2.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "1"}, "value": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "SIZE", "where": ["F1", "F2"], "size_mm": 1.5}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "c9", "op": "size", "where": ["F20"], "size_mm": 0.4, "sources": {"size_mm": {"from": "card", "change": "cs_b70c89ee11aa"}}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "goup", "name": "base", "faces": ["F1", "F3"]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": true, "a": ["a", 1], "nav": []}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": {}}], "kwargs": {}}
+{"fn": "one_size", "args": [{"a": "b"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": ["a", 1], "title": "x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C0", "op": "expresion_size", "expression": "0.5 + 0.1*x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": "x ", "2": [], "\ud83d\ude00": true}], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": [], "10": {"a": "B"}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "graded_size x", "from": [{"box": {"min": [0, 0, 0], "max": [1, 1, 1]}}, {"box": {"min": [1, 0, 0], "max": [2, 1, 1]}}, {"box": {"min": [2, 0, 0], "max": [3, 1, 1]}}, {"box": {"min": [3, 0, 0], "max": [4, 1, 1]}}, {"box": {"min": [4, 0, 0], "max": [5, 1, 1]}}, {"box": {"min": [5, 0, 0], "max": [6, 1, 1]}}], "near_mm": 0.4, "far_mm": 2, "over_mm": 5}]], "kwargs": {}}
+{"fn": "latest", "args": [{"extra": {"keep": "1"}, "value": null}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C1", "op": "group", "name": "grip?", "faces": ["F1", "F3"], "sources": {}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C1", "op": "grou p", "name": "rim", "faces": ["F1"]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": true, "2": {"a": "b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "size", "where": ["F9", "f10", {"box": [0, 0, 0, 1, 1, 1]}], "size_mm": 1.5, "level_scale": 0.5}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": ""}, "2": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "a": null, "home": {"a": {"b": ""}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "grund", "up": "+y", "on": true, "sources": {"up": {}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": "c"}}, "\ud83d\ude00": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": [], "10": {"a": "b x"}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["al2l"], "size_mm": 3.0}, {"id": "C1", "op": "size", "where": ["F1", "F2"], "size_mm": 2.5, "sources": {"size_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "expression_size?", "expression": "0.5 + 0.1*x", "within": ["P2", "P1"]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": ["a ", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": true, "2": true, "\ud83d\ude00": ["", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": "x."}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "graded_size?", "from": ["F3"], "near_mm": 2.5, "far_mm": 3.5, "over_mm": 2.5, "within": ["P1"], "sources": {"near_mm": {"from": "derived", "how": "2.5 fits the part"}, "far_mm": {"from": "card", "change": "S1"}, "over_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": true, "b": "x.", "a.b": {"a": "b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": ["a x", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": ""}}, "home": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {}, "a.b": ["a ", 1]}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "ground?", "on": true, "up": "+z"}, {"op": "group", "name": "rims", "faces": ["F1", "F2"]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": {"a": "b"}, "title": {"a": "B"}, "\u00fcn\u00ef": "x"}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {}, "nav": {"a": {"b": "c x"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": "x", "10": ["", 1], "a.b": {"a": "b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": "c"}}, "home": {"a": {"b": "c-"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": ["a", 1], "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": ["a2", 1], "b": {"a": "b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": {}, "\ud83d\ude00": {"a": "b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": {"a": "b."}, "nav": "x"}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "opimise", "method": "gmsh", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C1", "op": "size", "where": ["F1.", "F2"], "size_mm": 2.5, "sources": {"size_mm": {"from": "derived", "how": "2.5 fits the part"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": "c."}}, "\ud83d\ude00": 0}], "kwargs": {}}
+{"fn": "latest", "args": [["A", 1]], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": "x", "2": {"a": "b"}, "home": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": "x?", "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": "c "}}], "kwargs": {}}
+{"fn": "aimed", "args": [0], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1 x", "op": "group", "name": "bolt_holes", "faces": ["F12", "F13"]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1", "op": "group", "name": "BOLT_HOLES", "faces": ["F12", "F13"]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": "x.", "\u00fcn\u00ef": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": {"a": {"b": "c "}}, "nav": ["a", 1], "10": ["a", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": {"b": ""}}, "2": []}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {"a": {"b": "c."}}, "\ud83d\ude00": null}], "kwargs": {}}
+{"fn": "in_force", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "\u00e9": 5, "Apple": 6}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": [], "b": ["", 1], "home": 0}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "dimple ", "where": ["F1"], "depth_mm": 0.3}]], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "V1"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {}, "2": {"a": "b"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": true}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": true, "home": {"a": {"b": "c"}}, "\ud83d\ude00": ["a.", 1]}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "optimise ", "method": "straight_midsides", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C51", "op": "optimise\u00e9", "method": "mmg", "passes": 3}], "kwargs": {}}
+{"fn": "aimed", "args": [{"extra": {"keep": "V1"}, "value": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": {"a": {"b": "c?"}}, "a": [], "a.b": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a.b": 0, "home": {}, "\u00fcn\u00ef": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": {"a": "b"}, "a.b": null, "2": ["", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": {"a": "b."}, "a.b": {}, "b": []}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C50", "op": "optimise.", "method": "straight_midsides", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": ["a ", 1], "\u00fcn\u00ef": 0, "\ud83d\ude00": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1", "op": "group?", "name": "rim", "faces": ["F1"]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": ["a x", 1], "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": ["a x", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0.", "op": "group", "name": "grip", "faces": ["F1"]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": ["A", 1], "nav": {}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v 1"}, "value": false}], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": "x", "10": ["a", 1], "a.b": {"a": "b."}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": ["a", 1], "10": "", "a.b": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "group", "name": "rims", "faces": ["F1", "F2?"]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": 0, "a": null, "title": "x "}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": ["A", 1], "a.b": {"a": "b"}, "nav": 0}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": "\u00e9c"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C8", "op": "size?", "where": ["all"], "size_mm": 2, "sources": {"size_mm": {"from": "card", "change": "cs_b70c89ee11aa"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": ["a", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "growth.", "rate": 1.2}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": {}, "nav": {"a": ""}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": [], "10": {"a": ""}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": ["A", 1], "\u00fcn\u00ef": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "group", "name": "rims", "faces": ["F1?", "F2"]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": true, "a": ["a\u00e9", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "flow", "direction": "-x?"}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1"}, "value": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": null, "\ud83d\ude00": []}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": null, "\u00fcn\u00ef": {"a": {"b": "c"}}, "title": null}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C50", "op": "grou-nd", "up": "-x", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": "X", "nav": null}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["all."], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "growt", "rate": 1.2}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {"a": {"b": "c."}}, "10": true, "\ud83d\ude00": {"a": "b"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {"b": "c x"}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "expression,_size", "expression": "0.5 + 0.1*x", "within": ["P1"], "sources": {}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": true, "2": {}, "a.b": "x"}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": " x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": true, "2": {"a": "b x"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0", "op": "DIMPLE", "where": ["F1"], "depth_mm": 0.3}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C1", "op": "ayers", "where": ["all"], "count": 7, "first_mm": 0.02}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "\ud83d\ude00": {"a": "b "}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": true, "a": ["a", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"extra": {"keep": "1"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": ["a x", 1], "a.b": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C2", "op": "doma-in", "upstream": 2000, "unit": "mm", "sources": {"upstream": {"from": "user", "quote": "2 m"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {}, "2": {"a": "B"}}], "kwargs": {}}
+{"fn": "latest", "args": [["a", 1]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0", "op": "gowth", "rate": 2.5, "sources": {"rate": {"from": "derived", "how": "2.5 fits the part"}}}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1 "}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": [], "nav": ""}], "kwargs": {}}
+{"fn": "one_size", "args": ["x"], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": ",v1"}, "value": false}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C4", "op": "group", "name": "FIXED_END", "faces": ["F1?"]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "jonts", "how": "tie"}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "size", "where": ["al"], "size_mm": 3.0}, {"id": "C1", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "+x fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": [], "b": "X", "a.b": {"a": "b"}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "q", "op": "QUALITY_LIMITS", "max_skewness": 6}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": "c"}}, "\ud83d\ude00": 0}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1", "op": "group", "name": "blt_holes", "faces": ["F12", "F13"]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": "x", "2": []}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C50", "op": "ground?", "up": "+y", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "a": ["a,", 1]}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": {"a": "b"}, "2": ["a?", 1]}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "small_featues", "merge": false, "size": true, "width_mm": 2.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "size", "where": ["F1", "F2"], "size_mm": 2.5, "sources": {"size_mm": {"from": "derived", "how": "2.5 part fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "expression_ize", "expression": "0.7 + 0.1*x", "within": ["P1"], "sources": {"expression": {}}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C1", "op": "group", "name": "rim", "faces": ["1"]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": "-b"}], "kwargs": {}}
+{"fn": "latest", "args": ["x"], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "\u00e9C1", "op": "group", "name": "grip", "faces": ["F1", "F3"], "sources": {}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "exp ression_size", "expression": "0.7 + 0.1*x", "within": ["P1"], "sources": {"expression": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": ["", 1]}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "small_fetures", "merge": true, "width_mm": 2.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "g\u00e9raded_size", "from": ["F3"], "near_mm": 2.5, "far_mm": 2.5, "over_mm": 3.5, "within": ["P1"], "sources": {"near_mm": {"from": "derived", "how": "2.5 fits the part"}, "far_mm": {"from": "derived", "how": "2.5 fits the part"}, "over_mm": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "grond", "up": "-x", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": {"a": "B"}, "home": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": [], "2": ["a", 1]}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C51", "op": "jonts", "how": "tie"}]], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "graded_size.", "from": ["F3"], "near_mm": 2.5, "far_mm": 2.5, "over_mm": 3.5, "within": ["P1"], "sources": {"near_mm": {"from": "derived", "how": "2.5 fits the part"}, "far_mm": {"from": "derived", "how": "2.5 fits the part"}, "over_mm": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C1?", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "+x fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": {"a": {"b": "c?"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {}, "home": {"a": ",b"}, "\ud83d\ude00": ["a", 1]}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C,0", "op": "dimple", "where": ["F1"], "depth_mm": 0.3}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {}, "home": {"a": "B"}, "b": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": ""}}, "\ud83d\ude00": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C1", "op": "size", "where": ["all?"], "size_mm": 4.0, "sources": {"size_mm": {"from": "user", "quote": "x"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": 0, "\u00fcn\u00ef": {"a": {"b": "c-"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": "", "\u00fcn\u00ef": ["a", 1], "a.b": null}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "expression_size?", "expression": "0.7 + 0.1*x", "within": ["P1"], "sources": {"expression": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "optmise", "method": "untangle", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": "x", "home": "X"}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "exprts", "formats": ["unv"], "sources": {}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": ["a", 1]}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "smal2l_features", "merge": true, "size": false, "width_mm": 2.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": {"a": ""}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": "b"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": ["a", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": "b"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": true, "2": {"a": ""}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": "x?", "2": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "g\u00e9rowth", "rate": 1.2}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x ", "a": null, "home": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "a.b": "x\u00e9"}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {"b": "c."}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": [], "b": ["\u00e9a", 1], "home": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0", "op": "SMALL_FEATURES", "merge": true, "size": true, "width_mm": 2.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {"a": ",b"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": {}, "\ud83d\ude00": {"a": "b."}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "small_features?", "merge": false, "size": true, "width_mm": 2.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": "x\u00e9", "10": true}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "optimise x", "method": "mend", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": ["a.", 1]}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0.", "op": "group", "name": "grip", "faces": ["F1", "F3"], "sources": {}}]], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "OPTIMISE", "method": "relocate", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": "C"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": {"a": "B"}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "group", "name": "base", "faces": ["F1?", "F3"]}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": {"a": {"b": "c x"}}, "a": true, "2": true}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": true, "2": {"a": "b\u00e9"}, "a.b": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C0", "op": "me2sh_faces_as_one", "faces": ["F1", "F3"], "sources": {}}], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1."}, "value": null}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C2", "op": "size.", "where": ["all"], "size_mm": 2.0}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "FLOW", "direction": "-x"}], "kwargs": {}}
+{"fn": "one_size", "args": [{"a": {"b": "C"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x\u00e9", "a.b": "x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": {"a": "b x"}, "a.b": null, "2": ["a", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "flow x", "direction": "-x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": "x.", "2": 0, "title": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C9", "op": "flow", "sources": {"direction": {"from": "card?", "change": "cs_03b0486bb06d"}}, "direction": "+y"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "SMALL_FEATURES", "merge": true, "size": true, "width_mm": 2.5}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": [], "2": ["A", 1]}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "gr\u00e9ound", "up": "+z", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C0 ", "op": "size", "where": ["all"], "size_mm": 3.0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": 0, "\u00fcn\u00ef": null, "10": {"a": {"b": "C"}}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"op": "size", "where": ["F1", "F2"], "size_mm": 0.5}, {"op": "size", "where": ["F2"], "size_mm": 0.8}, {"op": "size", "where": ["F1", "F2"], "size_mm": 0.6}, {"op": "si ze", "where": ["F1"], "size_mm": 0.4}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": ["", 1], "nav": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {"a": {"b": "c x"}}, "10": true, "\ud83d\ude00": {"a": "b"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": [" a", 1], "nav": {}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": {"b": "c"}}, "b": "x", "a.b": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "c1", "op": "size", "where": ["all"], "size_mm": 4.0, "sources": {"size_mm": {"from": "user", "quote": "x"}}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["all x"], "size_mm": 3.0}, {"id": "C1", "op": "size", "where": ["F1", "F2"], "size_mm": 2.5, "sources": {"size_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": ",v1"}, "value": false}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": true, "title": null, "b": {"a": {"b": "c x"}}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["all?"], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": ["a ", 1]}], "kwargs": {}}
+{"fn": "one_size", "args": [{}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": ["a", 1], "\u00fcn\u00ef": 0, "\ud83d\ude00": true}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {"a": {"b": "c"}}, "nav": {"a": "b"}, "a": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": ["A", 1], "\u00fcn\u00ef": true, "2": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": "X"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"10": {"a": "b."}, "home": {}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4.0, "sources": {"size_mm": {"from": ",user", "quote": "x"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": 0, "\ud83d\ude00": {"a": "b x"}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "group", "name": "base.", "faces": ["F1", "F3"]}]], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "1", "op": "group", "name": "grip", "faces": ["F1", "F3"], "sources": {}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": {"a": {"b": "c"}}, "\u00fcn\u00ef": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": "x?", "2": 0, "title": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": "c"}}, "home": {"a": "b "}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1."}, "value": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {"a": {"b": "C"}}, "nav": {"a": "b"}, "a": null}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": "", "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"home": true, "a": ["A", 1], "nav": []}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": 0}], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": true, "a": "x", "home": ["a x", 1]}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": true, "b": ["A", 1], "home": null}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1 x"}, "value": false}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C1", "op": "flow x", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "+x fits the part"}}}]], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4.0, "sources": {"size_mm": {"from": "user", "quote": ""}}}]], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C50", "op": "small_features?", "merge": false, "size": true, "width_mm": 2.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0", "op": "exports.", "formats": ["unv"], "sources": {}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C8.", "op": "size", "where": ["all"], "size_mm": 2, "sources": {"size_mm": {"from": "card", "change": "cs_b70c89ee11aa"}}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C2", "op": "size?", "where": ["all"], "size_mm": 2.0}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": [], "nav": "X"}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "optimise.", "method": "mmg", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": ["a", 1]}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "expressi-on_size", "expression": "0.7 + 0.1*x", "within": ["P1"], "sources": {"expression": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4.0, "sources": {"size_mm": {"from": "user", "quote": "x"}}}, {"id": "C4", "op": "growth x", "rate": 1.2, "sources": {"rate": {"from": "user", "quote": "x"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": [], "2": ["a x", 1]}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C1", "op": "group", "name": "rim.", "faces": ["F1"]}]], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "ground?", "up": "+y", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "optimise.", "method": "mend", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": "x"}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "ground?", "up": "+z", "on": true, "sources": {"up": {}}}]], "kwargs": {}}
+{"fn": "latest", "args": [{"extra": {"keep": "v1"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {}, "nav": {"a": {"b": "c?"}}}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "optimise.", "method": "straight_midsides", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": [], "a": {"a": {"b": "c\u00e9"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C10", "op": "size", "sources": {"size_mm": {"from": "crd", "change": "cs_c8527629427f"}}, "where": ["all"], "size_mm": 3}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "ize", "where": ["all"], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"id": "C0\u00e9", "op": "size", "where": ["all"], "size_mm": 3.0}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "growt h", "rate": 2.5, "sources": {"rate": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": true, "\u00fcn\u00ef": "x?"}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "size", "where": ["ALL"], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": null, "\ud83d\ude00": "x,"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "layers x", "where": ["F1", "F2"], "count": 4, "first_mm": 2.5, "growth": 2.5, "total_mm": 2.5, "builder": "auto"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": ["A", 1], "a.b": 0}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "group", "name": "base", "faces": ["F", "F3"]}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": "x", "b": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1?"}, "value": false}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "grund", "up": "-y", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"b": ["", 1], "title": true}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"op": "size", "where": ["F1", "F2"], "size_mm": 0.5}, {"op": "size", "where": ["F2"], "size_mm": 0.8}, {"op": "size", "where": ["F", "F2"], "size_mm": 0.6}, {"op": "size", "where": ["F1"], "size_mm": 0.4}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": {"a": {"b": ""}}, "home": []}], "kwargs": {}}
+{"fn": "in_force", "args": [" x"], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "v1 x"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"\ud83d\ude00": {"a": "b?"}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1"}, "value": null}], "kwargs": {}}
+{"fn": "base_size", "args": [null], "kwargs": {}}
+{"fn": "one_size", "args": [{"extra": {"keep": "V1"}, "value": false}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\u00fcn\u00ef": {"a": "b\u00e9"}, "2": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C50", "op": "otimise", "method": "mend", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": {"a": {"b": "c?"}}, "home": {"a": "b"}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "expression_size x", "expression": "0.5 + 0.1*x", "within": ["P1"], "sources": {}}]], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C", "op": "size", "where": ["all"], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "latest", "args": [{"extra": {"keep": "v1."}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": "b."}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a": {"a": "B"}, "home": null, "b": []}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C51", "op": "join-ts", "how": "tie"}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"b": {"a": "b?"}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": ["a", 1]}], "kwargs": {}}
+{"fn": "one_size", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "\u00e9": 5, "Apple": 6}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C1", "op": "exp,ression_size", "expression": "0.5 + 0.1*x", "within": ["P1"], "sources": {}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": "c2"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "size", "where": ["al2l"], "size_mm": 3}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": [], "home": 0}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": null, "title": true}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C1", "op": "flow", "direction": "+X", "sources": {"direction": {"from": "derived", "how": "+x fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": true, "home": {"a": {"b": "c"}}, "\ud83d\ude00": ["A", 1]}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C6", "op": "la,yers", "where": ["all"], "count": 5, "first_mm": 0.1}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"a": ["a x", 1], "10": "x", "a.b": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size.", "where": ["all"], "size_mm": 3.0}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": [], "10": [], "b": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": ["a x", 1], "b": null}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C1", "op": "graded_s ize", "from": ["F3"], "near_mm": 2.5, "far_mm": 2.5, "over_mm": 2.5, "within": ["P1"], "sources": {"near_mm": {"from": "derived", "how": "2.5 fits the part"}, "far_mm": {"from": "derived", "how": "2.5 fits the part"}, "over_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"\u00fcn\u00ef": {"a": {"b": "c."}}, "b": "x"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"extra": {"keep": "1"}, "value": false}], "kwargs": {}}
+{"fn": "base_size", "args": [{"10": "x", "home": "x?"}], "kwargs": {}}
+{"fn": "aimed", "args": [{"op": "QUALITY_LIMITS", "max_non_ortho": 65}], "kwargs": {}}
+{"fn": "in_force", "args": ["x-"], "kwargs": {}}
+{"fn": "base_size", "args": [{"title": {"a": {"b": "c "}}, "home": []}], "kwargs": {}}
+{"fn": "base_size", "args": [{"\ud83d\ude00": [], "2": {"a": "B"}, "\u00fcn\u00ef": true}], "kwargs": {}}
+{"fn": "aimed", "args": [{"title": [], "b": [], "home": null}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C2", "op": "size x", "where": ["all"], "size_mm": 2.0}]], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C1", "op": "size", "where": ["a ll"], "size_mm": 4.0, "sources": {"size_mm": {"from": "user", "quote": "x"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "C2", "op": "size", "where": ["F1-2"], "size_mm": 1.0, "sources": {"size_mm": {"from": "user", "quote": "x"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "count_target x", "elements": 100000}], "kwargs": {}}
+{"fn": "in_force", "args": [[{"id": "C50", "op": "group", "name": "base", "faces": ["F1", "F,3"]}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "auto_refinement ", "on": true, "points_per_circle": 24}], "kwargs": {}}
+{"fn": "aimed", "args": [{"id": "D", "op": "\u00e9domain", "unit": "mm", "upstream": 4000}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C0", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C51", "op": "joint", "how": "tie"}]], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C50", "op": "op,timise", "method": "straight_midsides", "passes": 4, "sources": {"passes": {"from": "derived", "how": "4 fits the part"}}}]], "kwargs": {}}
+{"fn": "aimed", "args": [{"2": "x", "b": {"a": {"b": "c."}}}], "kwargs": {}}
+{"fn": "aimed", "args": [{"nav": {"a": {"b": "C"}}, "\u00fcn\u00ef": {"a": {"b": "c"}}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": "x ", "2": {}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"id": "C1", "op": "omain", "upstream": 2.5, "downstream": 2.5, "sides": 2.5, "top": 2.5, "bottom": 2.5, "unit": "mm", "far_cell_mm": 2.5, "split_box": true, "sources": {"upstream": {"from": "derived", "how": "2.5 fits the part"}, "downstream": {"from": "derived", "how": "2.5 fits the part"}, "sides": {"from": "derived", "how": "2.5 fits the part"}, "top": {"from": "derived", "how": "2.5 fits the part"}, "bottom": {"from": "derived", "how": "2.5 fits the part"}, "far_cell_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"nav": ["a", 1], "2": [",a", 1], "a": true}], "kwargs": {}}
+{"fn": "in_force", "args": ["x."], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1 "}}], "kwargs": {}}
+{"fn": "base_size", "args": [{"home": {"a": {"b": "c,"}}, "nav": [], "a": 0}], "kwargs": {}}
+{"fn": "one_size", "args": [[{"id": "C50", "op": "grond", "up": "+y", "on": true, "sources": {"up": {"from": "card", "change": "S1"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"op": "flow", "direction": "-x x"}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "SMALL_FEATURES", "merge": true, "size": true, "width_mm": 3.5, "sources": {"width_mm": {"from": "derived", "how": "2.5 fits the part"}}}]], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "a": null, "home": {"a": {"b": "c."}}}], "kwargs": {}}
+{"fn": "latest", "args": [[{"op": "domain?", "top": 600, "unit": "mm"}]], "kwargs": {}}
+{"fn": "latest", "args": [{"extra": {"keep": "1"}, "value": 0}], "kwargs": {}}
+{"fn": "in_force", "args": [{"extra": {"keep": "v1."}, "value": null}], "kwargs": {}}
+{"fn": "base_size", "args": [{"2": "x", "a": ["A", 1]}], "kwargs": {}}
+{"fn": "latest", "args": [{"extra": {"keep": "v1"}, "value": false}], "kwargs": {}}
+{"fn": "base_size", "args": [{"a.b": null}], "kwargs": {}}
+{"fn": "in_force", "args": [{"a": ""}], "kwargs": {}}

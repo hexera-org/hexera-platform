@@ -180,7 +180,9 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
     """The files the build writes: the FEA route's decks and mesh always, an extra solver file when ticked; a flow mesh's
     downloads. None known for any other route."""
     from pathlib import Path
-    if engine == "gmsh":
+
+    from meshpipeline.engines.registry import builds_fea_solid
+    if builds_fea_solid(engine):
         from meshpipeline.engineer.controls import EXPORT_FORMATS, EXPORTS_BUILT
         from meshpipeline.engines.bucket_files import DECKS, FEA_MESH
         fixed = [Path(f).suffix.lstrip(".") for f in (*DECKS, FEA_MESH)]
@@ -842,7 +844,7 @@ def _add_base(form: dict[str, Any], op: dict[str, Any]) -> str:
     op.clear()
     op.update({"op": "set", "key": BASE, "value": v})
     form["settings"].append(_setting(BASE, v, editable=True))
-    return f"Added {SETTINGS[BASE][1].lower()}: {_said_value(v, 'mm')}"
+    return f"Added {SETTINGS[BASE][1].lower()}: {_said_value(v, unit='mm')}"
 
 
 def _remove_limit(form: dict[str, Any], op: dict[str, Any]) -> str:
@@ -865,11 +867,11 @@ def _add_local(form: dict[str, Any], op: dict[str, Any]) -> str:
     row = _row_of(form, "size.local", where)
     if row is not None:
         was, row["value"] = row["value"], v
-        return f"Local size on {row['place']}: {_said_value(was, 'mm')} → {_said_value(v, 'mm')}"
+        return f"Local size on {row['place']}: {_said_value(was, unit='mm')} → {_said_value(v, unit='mm')}"
     place = place_words(where)
     form.setdefault("places", {})[_where_key(where)] = place
     form["settings"].append(_setting("size.local", v, editable=True, where=where, place=place, removable=True))
-    return f"Added local size: {place} {_said_value(v, 'mm')}"
+    return f"Added local size: {place} {_said_value(v, unit='mm')}"
 
 
 def _remove_local(form: dict[str, Any], op: dict[str, Any]) -> str:

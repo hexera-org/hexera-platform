@@ -1859,7 +1859,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
     try:
         gmsh.model.add("iP")
         from meshpipeline.engines.bodyfit.bodyfit_mesh import add_bodies
-        tags = add_bodies(gmsh, Pall0, Fall)
+        surf_tags = add_bodies(gmsh, Pall0, Fall)
         geo = gmsh.model.geo
         join_tags: list[int] = []
         join_xyz = np.zeros((0, 3))
@@ -1868,9 +1868,9 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             # surfaces are the volume's holes (external flow's band is the other way round: the join outside, the layer
             # top the hole, hexcore_band.close_on_join)
             join_tags, join_xyz, cube_mm = _add_join(gmsh, ws, len(Pall0) + 1, rec)
-            geo.addVolume([geo.addSurfaceLoop(tags), *[geo.addSurfaceLoop([s]) for s in join_tags]])
+            geo.addVolume([geo.addSurfaceLoop(surf_tags), *[geo.addSurfaceLoop([s]) for s in join_tags]])
         else:
-            geo.addVolume([geo.addSurfaceLoop(tags)])
+            geo.addVolume([geo.addSurfaceLoop(surf_tags)])
         geo.synchronize()
         law = size_law(ws, spec)
         live = stack.live_nodes()

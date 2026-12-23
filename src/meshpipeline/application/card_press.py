@@ -284,7 +284,7 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
         logger.info("card press: the part's reading was not looked up - session=%s", session_id, exc_info=True)
         return None
     state = reading_state(m)
-    if state is None:
+    if m is None or state is None:
         return None
     now = now if now is not None else time.time()
     known, key = True, None
@@ -356,7 +356,7 @@ async def _live_rows(session: Any, row: dict[str, Any] | None) -> list[dict[str,
     return await asyncio.to_thread(CARD.live_rows, session, row["form"], row.get("part"))
 
 
-def said_rows(session: Any, rows: list) -> list[list[str]]:
+def said_rows(session: Any, rows: list | None) -> list[list[str]]:
     """WHAT THE USER GAVE THAT A KEPT ROUTE'S PLAN CARD SHOWS AS WELL (18 Dec: the card is the only place the list shows): each note
     they typed, under the faces it was picked with, and the part's unit - the rows the card does not have already (a
     row of Opus's that quotes a note's words is that note). Never raises."""

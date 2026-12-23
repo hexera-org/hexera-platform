@@ -1115,10 +1115,11 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     # WALL-tmp1: the run plans by the job's time, never past its own cap
     planned_s = run_budget(spec, timeout)
     kept = None if tri_file else SF.kept_wall(ws, spec)
+    surf: dict
     if kept is not None:
         rc_s, surf = 0, kept
     elif tri_file:
-        surf: dict = {"why": "a triangle file", "seconds": 0.0}
+        surf = {"why": "a triangle file", "seconds": 0.0}
         rc_s = NOT_CLOSED_RC
     elif WSP.chosen(spec):
         # Opus chose the wrap: the CAD's own faces are not meshed first

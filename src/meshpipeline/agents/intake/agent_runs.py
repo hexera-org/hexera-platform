@@ -13,7 +13,7 @@ from typing import Any
 from meshpipeline.agents.intake.agent_tools import submit_fields
 
 
-def confirmation_block(state: dict) -> str:
+def confirmation_block(state: Mapping[str, Any]) -> str:
     _patches = ", ".join(
         f"{p.get('name')}({p.get('type')})" for p in (state.get("intake_patches") or [])
     ) or "(none)"

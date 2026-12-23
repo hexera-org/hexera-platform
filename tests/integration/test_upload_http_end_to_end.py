@@ -154,25 +154,29 @@ async def test_a_real_http_upload_becomes_durable_state(api_server, tmp_path):
                    if k not in ("object_key",)), row
 
 
-async def test_a_step_upload_is_opus_s_and_no_fixed_greeting_is_said_or_replayed(api_server):
-    # (clean-out, 20 Dec: Opus owns a CAD part from the upload on and speaks after the read; the fixed sentence is kept
-    # only for an upload no Opus path owns - api/v1/upload.upload_greeting)
+async def test_a_step_upload_is_opus_s_and_only_got_your_part_is_said_and_replayed_once(api_server):
+    # (clean-out, 20 Dec: Opus owns a CAD part from the upload on and speaks after the read; the long fixed sentence is
+    # kept only for an upload no Opus path owns - api/v1/upload.upload_greeting. On Opus's part the one fixed line is
+    # PART_RECEIVED: 14dfd9e27 "Upload says exactly 'Got your part.'", written after this test and landed in #624
+    # 9235314db, whose description says '"Got your part." only')
     import httpx
 
-    from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
+    from meshpipeline.api.v1.upload import PART_RECEIVED, UPLOAD_ACKNOWLEDGEMENT
 
     resp = await _upload(api_server, _payload("greeting"))
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["intake_greeting"] == ""
+    assert body["intake_greeting"] == PART_RECEIVED
 
     async with httpx.AsyncClient(base_url=api_server["base"], timeout=30.0) as c:
         for _ in range(3):                       # a reconnecting client re-reads history
             hist = await c.get(f"/api/v1/chat/history/{body['session_id']}", headers=_headers())
             assert hist.status_code == 200, hist.text
-            greetings = [m for m in hist.json()["messages"]
-                         if m["content"] == UPLOAD_ACKNOWLEDGEMENT]
-            assert greetings == []
+            messages = hist.json()["messages"]
+            assert [m for m in messages if m["content"] == UPLOAD_ACKNOWLEDGEMENT] == []
+            received = [m for m in messages if m["content"] == PART_RECEIVED]
+            assert len(received) == 1, received
+            assert received[0]["role"] == "assistant"
 
 
 async def test_public_http_text_leaks_no_storage_detail(api_server):

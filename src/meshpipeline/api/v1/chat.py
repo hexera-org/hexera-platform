@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import TYPE_CHECKING, Any, cast
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
@@ -31,6 +32,9 @@ from meshpipeline.application.chat_history import waits as _waits
 from meshpipeline.application.intake_brief import build_brief
 from meshpipeline.errors import classify_api_failure, user_message_for
 from meshpipeline.persistence.session import get_db
+
+if TYPE_CHECKING:
+    from meshpipeline.contracts.pipeline_state import PipelineState
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -261,7 +265,8 @@ async def get_chat_history(session_id: uuid.UUID, owner_id: str = Depends(owner_
     if kept or kept_owed:
         # (a reply that ended while no page watched is in the conversation now)
         async with get_db() as db:
-            session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+            session = _require_session(
+                await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id), session_id)
     card = await _live_card(session)
     # a turn the APPLICATION sent in the user's name (the stage's Proceed handing back to the
     # intake) is never shown as the user's words: the "Confirmed" card already says it. An attached
@@ -607,14 +612,23 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
     from meshpipeline.application import chat_attachments as ca
     images = [r for r in ca.resolve(session, attachments or ()) if r.get("kind") == "image"]
     key = ""
+    # Only what this turn actually carries is named: EC.ask's defaults stand for the rest, and a caller that
+    # names them all instead would pass keys this turn does not have (test_engineer_addendum reads the call).
+    # The dict is dict[str, Any] rather than a splat of mixed literals, which is what mypy could not check.
+    turn: dict[str, Any] = {}
+    if first:
+        turn["first"] = True
+    if told:
+        turn["told"] = told
+    if pressed:
+        turn["pressed"] = True
+    if context and not first:
+        turn["context"] = context
+    if running:
+        turn["job_id"] = str(job_id)
     for _ in range(2):          # (asked once more when it could not be queued)
         key = await asyncio.to_thread(EC.ask, session, owner_id=owner_id, text=text, faces=list(faces or ()),
-                                      images=images, running=running,
-                                      **({"first": True} if first else {}),
-                                      **({"told": told} if told else {}),
-                                      **({"pressed": True} if pressed else {}),
-                                      **({"context": context} if context and not first else {}),
-                                      **({"job_id": str(job_id)} if running else {}))
+                                      images=images, running=running, **turn)
         if key:
             break
     if not key:
@@ -701,9 +715,8 @@ async def _while_running_reply(session_repo, owner_id: str, session_id, organiza
         async with get_db() as db:
             held = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
             if job_id is not None:
-                from meshpipeline.persistence.repositories.job_repository import JobRepository
-                run = RW.run_facts(await JobRepository().get_for_owner(db, job_id, owner_id,
-                                                                            organization_id=organization_id or ""))
+                from meshpipeline.application.run_facts import owned_run
+                run = RW.run_facts(await owned_run(db, job_id, owner_id, organization_id=organization_id))
     except Exception:  # noqa: BLE001 - answered without the conversation or the run's state
         pass
     return await RW.while_running(list(getattr(held, "messages", None) or []), text, fallback=fallback,
@@ -959,7 +972,9 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     state = _build_intake_state(session, owner_id, previous_run=previous_run)
     # The turn after submit_requirements: the user is answering "shall I proceed?".
     state["awaiting_confirmation"] = bool(session.request_txt)
-    result = await node_intake(state)
+    # an intake-only working dict (it carries `awaiting_confirmation` and `previous_run`, keys the
+    # PipelineState TypedDict does not declare); node_intake reads it as the state
+    result = await node_intake(cast("PipelineState", state))
 
     await msg.persist_turn(inbound, result, session_repo=session_repo, db_factory=get_db)
     if result.get("send_back_change"):
@@ -985,8 +1000,8 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     # re-read on the organisation cannot widen who reaches this line; it only keeps this read
     # consistent with the same rule everywhere else.
     async with get_db() as db:
-        _sess = await session_repo.get_for_owner(db, session_id, owner_id,
-                                                  organization_id=organization_id)
+        _sess = _require_session(await session_repo.get_for_owner(db, session_id, owner_id,
+                                                                   organization_id=organization_id), session_id)
     from meshpipeline.application.purpose_map import choices_for
     _reply = _extract_reply(result)
     import asyncio

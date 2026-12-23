@@ -135,10 +135,10 @@ def best_by_aim(builds: list[Any], aim: Any, limits: list[Any] | None = None,
     better_high = str(a.get("better") or "high") == "high"
     keys = list(numbers or [])
     ranked: list[dict[str, Any]] = []
-    no_aim: list[int] = []
+    no_aim: list[int | None] = []
     failing: list[tuple[dict[str, Any], dict[str, Any]]] = []
     not_delivered: list[dict[str, Any]] = []
-    building: list[int] = []
+    building: list[int | None] = []
     for raw in builds or []:
         b = as_dict(raw)
         facts = dict(b.get("facts") or {})

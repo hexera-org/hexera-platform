@@ -31,7 +31,7 @@ def install() -> str:
         return "the model router could not be loaded"
     # (the loop asks one question at a time, so this process's own controller is the whole of its admission)
     model_capacity.set_capacity_controller(LocalCapacityController())
-    store = None
+    store: ObjectStoreDecisions | MemoryDecisions | None = None
     try:
         from meshpipeline.adapters.object_storage.factory import build_object_store
         from meshpipeline.contracts import object_storage

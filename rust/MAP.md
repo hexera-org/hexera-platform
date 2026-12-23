@@ -52,6 +52,13 @@ skill (`whole-app.md`).
   `this_build`; Opus's open lines in the mesh report's verdict; "this build" in place of the ledger number; `build_name` in the
   projects list. Every unit was recorded and gated again; app 1157/1157; every check script agrees; no unit test fails that passes on
   main.
+- **2026-12-23, main at `528c04130`** (#660, #666, #667; 213 Python files, 14 conflicts). #660's mypy cures and EngineSpec
+  moves are here, taken where this branch keeps each definition (choice_facts, spec_fills, run_owner, card_form_edit,
+  confirmation_holds, card_rules, agent_runs, spread_records; `asks_missed_words` kept once, in contracts/run_outcome).
+  `_outputs` asks `registry.builds_fea_solid` (only gmsh sets it). 82 ports recorded again and gated, 61 more gated again on their
+  dependencies; spec-card-rs's held-out draw found `view`/the brief's `nm.update(names)` read as dict.update (a string's
+  ValueError), fixed and recorded. App replay 1182/1182; check_chat_history and check_card_view 0 differ; main's 50 changed test
+  files: every unit and UI file passes, the integration files need a Postgres (as before the merge).
 - **For the lift:** the Python API now refuses to start when a retired setting has a value (`settings/inventory.REMOVED`,
   `runtime/retired_names.py`). The Rust binary must do the same before it stands alone.
 

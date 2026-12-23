@@ -4544,11 +4544,11 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                     grow_ = True
                     while grow_:
                         grow_ = False
-                        ends_ = {c for t in free_ for _d, c in gmsh.model.getBoundary([(2, t)], oriented=False)
-                                 if abs(int(c)) in f_exact}
-                        ends_ = {abs(int(c)) for c in ends_}
+                        near_c = {c for t in free_ for _d, c in gmsh.model.getBoundary([(2, t)], oriented=False)
+                                  if abs(int(c)) in f_exact}
+                        ends_set = {abs(int(c)) for c in near_c}
                         for t in list(f_mapped):
-                            if t not in free_ and ends_ & {abs(int(c)) for _d, c in
+                            if t not in free_ and ends_set & {abs(int(c)) for _d, c in
                                                            gmsh.model.getBoundary([(2, t)], oriented=False)}:
                                 free_.add(t)
                                 grow_ = True

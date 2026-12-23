@@ -1146,7 +1146,7 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
         _turn_began(sid, key, str((unasked or {}).get("kind") or ""))
     except Exception:  # noqa: BLE001 - the turn goes on; its end writes the slot
         logger.warning("engineer chat: the turn's start was not kept - session=%s", sid, exc_info=True)
-    said = {"doing": "", "at": 0.0}
+    said: dict[str, Any] = {"doing": "", "at": 0.0}
 
     def doing(words: str) -> None:
         # THE STATUS LINE while it works (Areen, 15 Dec): the tool's own plain words, pushed at once and kept beside
@@ -1369,8 +1369,10 @@ def _plan_card(session_id: str, session, began: float) -> None:
         # (its press names the run it changes, so the page holds that mesh as "being changed": card_press._start_plan)
         # THE CARD AS A FORM (brief item 5): the same plan, row by row, from the record (application/card_form)
         from meshpipeline.application import card_part as CARD
-        CR.put_up(sid, "plan", None, title, rows=rows, what=what,
-                  **({"data": {CR.OF_DELIVERED: True}} if s.get("delivered") else {}),
+        # The card SAYS it is a change of the delivered mesh, or carries no data at all - not data=None, which
+        # test_live_walk_fixes reads this call for. Named so the conditional dict has a type mypy can check.
+        of_delivered: dict[str, Any] = {"data": {CR.OF_DELIVERED: True}} if s.get("delivered") else {}
+        CR.put_up(sid, "plan", None, title, rows=rows, what=what, **of_delivered,
                   form=CF.plan_form(s, purpose=purpose, facts=_scene_facts(session), flow=flow), part=CARD.part_of(sid))
     except Exception:  # noqa: BLE001 - the reply stands; the card in front is unchanged
         logger.warning("engineer chat: the plan's card was not brought up to date - session=%s", sid, exc_info=True)
@@ -1493,8 +1495,8 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
         # STOP KEEPS WHAT WAS WRITTEN (20 Dec): the replies said before the stop, else the text that had streamed
         said_now = [m for m in said_now if m.strip() != STOPPED_WORD]
         live = getattr(session, "_live", None)
-        if not said_now and live is not None and str(getattr(live, "text", "") or "").strip():
-            said_now = [str(live.text)]
+        if not said_now and live is not None and str(getattr(live, "reply_text", "") or "").strip():
+            said_now = [str(live.reply_text)]
     reply = without_lead("\n\n".join(said_now))
     return (reply, str(session.s.get("card_plan") or ""), (session.midrun_note() if running else None),
             bool(session.s.get("plan_to_build")))

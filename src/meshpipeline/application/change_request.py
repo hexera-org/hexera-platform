@@ -226,7 +226,7 @@ def flags_of_picked(faces: Sequence[Mapping], *, span_factor: float, limit: int 
     for f in list(faces or ())[:limit]:
         if not isinstance(f, Mapping) or not f.get("id"):
             continue
-        sig = f.get("sig") if isinstance(f.get("sig"), Mapping) else {}
+        sig = _sig if isinstance(_sig := f.get("sig"), Mapping) else {}
         try:
             c = [float(v) for v in sig.get("centroid_m") or ()]
         except (TypeError, ValueError):

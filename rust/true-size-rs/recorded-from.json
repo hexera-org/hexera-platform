@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/contracts/true_size.py",
   "files": 3,
-  "fingerprint": "f0095cf3b3bd1dba",
+  "fingerprint": "75a1b21742ac1883",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/true_size.py": "9c0491e44d80aa0d5c634a58e5562766b2db1c1f79e7ecf24fbef300e8525fd9"
+    "src/meshpipeline/contracts/true_size.py": "eed8bf9e107fba747998ed463b88de3da03d2cc68cac0a5a56914ff82d637de9"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +27,14 @@
   "cases": 152,
   "cases_hash": "300dec9b9f831df8",
   "coverage": {
-    "lines": 80,
+    "lines": 82,
     "reached": 45,
     "files": [
       {
         "file": "src/meshpipeline/contracts/true_size.py",
-        "lines": 80,
+        "lines": 82,
         "reached": 45,
-        "missed": "31-32, 71-74, 78, 84-92, 95-96, 105-121"
+        "missed": "31-32, 71-74, 78, 84-92, 95-96, 105-109, 111-112, 114-125"
       }
     ]
   },

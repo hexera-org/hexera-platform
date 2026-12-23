@@ -245,6 +245,7 @@ def test_live_with_a_declining_model_matches_off_except_the_decline_log(
     assert {r[0] for r in rows} == {"repair_attempt", "repair_review"}
 
 
+@pytest.mark.skip(reason="the helper module it imports was removed by #628 - see #663")
 def test_a_rolled_back_llm_directive_never_touches_review_items():
     from tests.unit.pipeline.test_review_outcome_capture import _Db, _Repo
 

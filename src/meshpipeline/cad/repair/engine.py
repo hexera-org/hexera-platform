@@ -118,13 +118,14 @@ def _repair_in_child(source: str | Path, dest: str | Path, *, deadline_s: float,
     import sys
 
     from meshpipeline.cad.repair import events as EV
+    from meshpipeline.settings.env import child_environment
 
     mapper = ProgressMapper()
     with tempfile.TemporaryDirectory(prefix="crs-child-") as work:
         result_path = os.path.join(work, "result.json")
         events_path = EV.log_path() or os.path.join(work, "events.jsonl")
         offset = os.path.getsize(events_path) if os.path.exists(events_path) else 0
-        env = dict(os.environ, CRS_EVENT_LOG=events_path, CRS_V5_EVENT_LOG=events_path)
+        env = child_environment(CRS_EVENT_LOG=events_path, CRS_V5_EVENT_LOG=events_path)
         env.setdefault("CRS_EVENT_STDOUT", "0")
         env.setdefault("CRS_V5_EVENT_STDOUT", "0")
         left = max(1.0, deadline_s - clock())

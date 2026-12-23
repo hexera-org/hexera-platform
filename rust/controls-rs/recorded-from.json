@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/engineer/controls.py",
   "files": 3,
-  "fingerprint": "6a822ed7793adaed",
+  "fingerprint": "92fe18a36494a3c7",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
-    "src/meshpipeline/engineer/controls.py": "7a72f4797f4658e61517dec48a7add6d33551a96a19b3b108dd3c0d6ffdc64d6"
+    "src/meshpipeline/engineer/controls.py": "f0c03b9c347e39065b3109d928bf3a791d508e0892ad3dfeb2893a6dccd9dce5"
   },
   "closure": 2,
   "loosened": {
@@ -24,8 +24,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 1850,
-  "cases_hash": "f2431fc946cc6f35",
+  "cases": 1875,
+  "cases_hash": "0ca52b64a298219f",
   "coverage": {
     "lines": 369,
     "reached": 75,
@@ -38,7 +38,7 @@
       }
     ]
   },
-  "generated": 1850,
+  "generated": 1875,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

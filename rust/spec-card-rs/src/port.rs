@@ -699,6 +699,11 @@ impl Card {
         pairs(&self.names.clone().unwrap_or_default(), "items")
     }
 
+    /// `nm.update(names or {})`: a mapping's items, else a sequence of pairs, with dict()'s errors.
+    fn update_names(&self) -> R<Pairs> {
+        py_dict(&self.names)
+    }
+
     fn at_mm(&self, ids: &[String]) -> Value {
         let mut found = ids
             .iter()
@@ -1335,7 +1340,7 @@ fn brief_requirements(spec: &Value, card: &Card) -> R<Vec<Value>> {
         places.push((id.clone(), json!(name)));
         put(id, json!(name));
     }
-    for (id, name) in card.given_names()? {
+    for (id, name) in card.update_names()? {
         put(id, name);
     }
     let mut rows = Vec::new();
@@ -1474,7 +1479,7 @@ pub fn view(
     }
     let known = with(&json!({}), &known)?;
     let given: Vec<(String, Value)> = card
-        .given_names()?
+        .update_names()?
         .into_iter()
         .map(|(k, v)| Ok((py_str(&k)?, v)))
         .collect::<R<_>>()?;

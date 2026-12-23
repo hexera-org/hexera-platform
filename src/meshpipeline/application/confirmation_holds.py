@@ -41,7 +41,7 @@ def preview_hold(stored_check: dict | None, now: float, *, fea: bool = False) ->
     from when the preview was first stored; "" once the full reading landed, the preview was left standing ("kept":
     nothing more is coming), or the wait is over. `fea`: an FEA part's words (its walls, no openings)."""
     check = stored_check if isinstance(stored_check, dict) else {}
-    facts = check.get("facts") if isinstance(check.get("facts"), dict) else {}
+    facts = _facts if isinstance(_facts := check.get("facts"), dict) else {}
     if facts.get("preview") is not True or check.get("preview") == "kept":
         return ""
     try:
@@ -77,7 +77,7 @@ def said_flow_held(flow: str | None, openings, stored_check: dict | None, messag
     if said.tier != "said" or said.kind != INTERNAL:
         return ""
     check = stored_check if isinstance(stored_check, dict) else {}
-    facts = check.get("facts") if isinstance(check.get("facts"), dict) else {}
+    facts = _facts if isinstance(_facts := check.get("facts"), dict) else {}
     # still measured: the preview is up and the full reading has not landed (a reading that failed leaves the
     # preview "kept": nothing more is coming, so nothing is waited for)
     measuring = facts.get("preview") is True and check.get("preview") != "kept"
@@ -87,7 +87,7 @@ def said_flow_held(flow: str | None, openings, stored_check: dict | None, messag
         def role(o) -> str:
             return str((o.get("role") if isinstance(o, dict) else getattr(o, "role", "")) or "")
         ports = [o for o in openings or () if role(o) in ("inlet", "outlet")]
-        inside = facts.get("inside") if isinstance(facts.get("inside"), dict) else {}
+        inside = _inside if isinstance(_inside := facts.get("inside"), dict) else {}
         if len(ports) < 2 and inside.get("has_inside"):
             return SAID_INSIDE_NO_ENDS
     return ""

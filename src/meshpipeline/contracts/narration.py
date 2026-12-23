@@ -13,6 +13,9 @@ from typing import Any
 
 from meshpipeline.contracts import quality_limits as _QL
 from meshpipeline.contracts.event_stream import EventStreamError
+from meshpipeline.contracts.run_outcome import (
+    asks_missed_words,  # one copy, in the split module; callers read it here too
+)
 from meshpipeline.contracts.stage_words import (  # noqa: F401 - re-exported: its callers read them here
     KINDS,
     STAGES,
@@ -519,8 +522,7 @@ def review_line(*, passed: bool, failed_axes=(), rebuild_axes=(), blocking_axes=
     `asks_missed` of the `asks_total` things the user typed were not met on the built mesh - then the line never says
     the brief passes."""
     if passed and asks_missed:
-        # WORD-tmp1: the same words as the result's headline (engines/mesh_requirements.asks_missed_words)
-        from meshpipeline.engines.mesh_requirements import asks_missed_words
+        # WORD-tmp1: the same words as the result's headline (asks_missed_words, above)
         n, of = int(asks_missed), int(asks_total or asks_missed)
         return f"The review found the mesh sound, but {asks_missed_words(n, of)}; the result says which."
     if passed:

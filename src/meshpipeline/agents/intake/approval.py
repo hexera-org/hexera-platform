@@ -242,7 +242,7 @@ PART_REOPENED = "part_reopened"
 
 
 def part_reopened(approval: dict | None) -> dict | None:
-    return {**approval, PART_REOPENED: True} if (approval or {}).get("payload") else approval
+    return {**(approval or {}), PART_REOPENED: True} if (approval or {}).get("payload") else approval
 
 
 #: The reason message.py writes when the user's answer to a summary was read as a change.

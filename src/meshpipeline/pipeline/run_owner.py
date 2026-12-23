@@ -94,7 +94,7 @@ def _unknown_owner(state: Mapping) -> bool:
         geo = state.get("geometry")
         if not isinstance(geo, Mapping) or not geo:
             return False
-        ref = geo.get("ref") if isinstance(geo.get("ref"), Mapping) else {}
+        ref = _ref if isinstance(_ref := geo.get("ref"), Mapping) else {}
         name = str(ref.get("suffix_hint") or ref.get("original_filename") or geo.get("local_path") or "").strip()
         if not (ref or name):
             return False

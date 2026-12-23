@@ -23,6 +23,7 @@ from meshpipeline.render.spread_records import (  # noqa: F401 - re-exported: it
     KEY,
     MAX_BARS,
     MEASURES,
+    MM,
     VERSION,
     _bars,
     count,

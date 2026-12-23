@@ -6,12 +6,21 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+#: The reason Opus reads when it sets gmsh on a CFD part (end_to_end R3, wave 6): the fact, never "gmsh does not make
+#: CFD meshes" - a typed gmsh CFD run IS built, by gmsh's own plan, and said as not Opus's and not reviewed
+#: (engines/cfd_engineer.GMSH_TYPED_LINE).
+GMSH_CFD_NO_ROUTE = ("gmsh has no Opus CFD route yet: a gmsh CFD mesh is built by gmsh's own plan, never by you, and "
+                     "nobody reviews it. Build with the closest connected CFD engine and say plainly that gmsh is not "
+                     "the one building it, and why")
+
 #: name -> what the model reads. `purposes`: the jobs it can do. `name_user_reads`: what the one plan line says.
 ENGINES: dict[str, dict[str, Any]] = {
     "gmsh": {
         "name_user_reads": "gmsh",
         "purposes": ["fea"],
         "default_for": "fea",
+        # a purpose its own plan builds with no Opus route: the reason Opus reads when it sets it (check_choice)
+        "no_route_for": {"cfd": GMSH_CFD_NO_ROUTE},
         "cells": "tetrahedra, linear or quadratic (10-node); hexahedra on parts made of blocks or sweeps",
         "layers": "none (an FEA solid mesh has no boundary layers)",
         "speed": "fast: seconds to a few minutes for most parts",
@@ -94,7 +103,7 @@ def describe(purpose: str | None = None) -> list[dict[str, Any]]:
     for name, e in ENGINES.items():
         if purpose and purpose not in e["purposes"]:
             continue
-        rows.append({"engine": name, **{k: v for k, v in e.items() if k != "default_for"},
+        rows.append({"engine": name, **{k: v for k, v in e.items() if k not in ("default_for", "no_route_for")},
                      "default": e.get("default_for") == purpose})
     return rows
 
@@ -113,21 +122,13 @@ def connected(routes: Mapping[str, Any]) -> set[str]:
     return out
 
 
-#: The reason Opus reads when it sets gmsh on a CFD part (end_to_end R3, wave 6): the fact, never "gmsh does not make
-#: CFD meshes" - a typed gmsh CFD run IS built, by gmsh's own plan, and said as not Opus's and not reviewed
-#: (engines/cfd_engineer.GMSH_TYPED_LINE).
-GMSH_CFD_NO_ROUTE = ("gmsh has no Opus CFD route yet: a gmsh CFD mesh is built by gmsh's own plan, never by you, and "
-                     "nobody reviews it. Build with the closest connected CFD engine and say plainly that gmsh is not "
-                     "the one building it, and why")
-
-
 def check_choice(name: str, purpose: str, routes: set[str]) -> tuple[bool, str]:
     """Whether the engine can do this job here; the reason the model reads when it cannot."""
     e = ENGINES.get(name)
     if e is None:
         return False, f"no engine called {name!r}; choose one of {', '.join(ENGINES)}"
-    if name == "gmsh" and purpose == "cfd":
-        return False, GMSH_CFD_NO_ROUTE
+    if purpose in (e.get("no_route_for") or {}):
+        return False, str(e["no_route_for"][purpose])
     if purpose not in e["purposes"]:
         return False, f"{e['name_user_reads']} does not make {purpose.upper()} meshes; do the closest and say so"
     if name not in routes:

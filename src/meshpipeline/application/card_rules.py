@@ -62,7 +62,9 @@ def finger(*what: Any) -> str:
 
 
 def _same(row: Any, kind: str, ref: Any) -> bool:
-    return bool(row) and row.get("kind") == kind and str(row.get("ref") or "") == str(ref or "")
+    if not row:
+        return False
+    return row.get("kind") == kind and str(row.get("ref") or "") == str(ref or "")
 
 
 # --------------------------------------------------------------------------------------------------- a card goes up
@@ -191,8 +193,9 @@ def put_row(prev: Any, kind: str, ref: Any, card_title: str, rows: list[list[str
     """The card put_up keeps: the one that waits (or was taken back) at its next revision, else a new card (`new_id`).
     `part`: the part its plan is for, as this revision holds it (application/card_part.part_of)."""
     live = prev is not None and prev.get("state") in (WAITING, WITHDRAWN)
-    return {"id": prev["id"] if live else new_id,
-            "revision": int(prev.get("revision") or 1) + 1 if live else 1,
+    kept = prev if live else None                   # (live: prev is not None)
+    return {"id": kept["id"] if kept is not None else new_id,
+            "revision": int(kept.get("revision") or 1) + 1 if kept is not None else 1,
             "kind": kind, "ref": ref, "title": card_title, "rows": rows, "finger": mark, "state": WAITING, "at": now,
             "turn": turn, "data": dict(data or {}), "form": dict(form) if form else None,
             "part": dict(part) if part else None,
@@ -275,7 +278,9 @@ def hold_form_row(row: dict[str, Any] | None, card_id: Any, revision: Any, form:
 def can_change(row: dict[str, Any] | None) -> bool:
     """Whether a started card can come back for the next run (again): a plan with its form. A study, a family, a version
     or a change is started from words again."""
-    return bool(row) and row.get("state") == APPROVED and row.get("kind") == "plan" and bool(row.get("form"))
+    if not row:
+        return False
+    return row.get("state") == APPROVED and row.get("kind") == "plan" and bool(row.get("form"))
 
 
 def again_step(row: dict[str, Any] | None, card_id: Any, revision: Any, part: dict[str, Any],

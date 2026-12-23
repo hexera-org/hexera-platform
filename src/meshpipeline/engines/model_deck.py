@@ -26,16 +26,18 @@ Per solver:
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 #: aluminium, mm-t-s
-ALUMINIUM = {"name": "AL_7075_LIKE", "E": 70000.0, "nu": 0.33, "rho": 2.7e-9}
+ALUMINIUM: dict[str, Any] = {"name": "AL_7075_LIKE", "E": 70000.0, "nu": 0.33, "rho": 2.7e-9}
 #: the materials a body may name (the intake's words: contracts/model_spec.MATERIAL_WORDS), typical handbook values in
 #: mm-t-s (E MPa, rho t/mm^3); a body naming none is aluminium
-MATERIALS = {
+MATERIALS: dict[str, dict[str, Any]] = {
     "aluminium": ALUMINIUM,
     "steel": {"name": "STEEL", "E": 210000.0, "nu": 0.30, "rho": 7.85e-9},
     "stainless_steel": {"name": "STAINLESS", "E": 193000.0, "nu": 0.29, "rho": 8.0e-9},
@@ -189,7 +191,7 @@ def solid_volumes(x: np.ndarray, c: np.ndarray, kind: str) -> np.ndarray:
 
 # ----------------------------------------------------------------------------------------------------- Nastran
 
-def _f8(v: float) -> str:
+def _f8(v: float | np.floating) -> str:
     """A real in 8 characters (Nastran small field): the closest of the plain and the exponent forms."""
     v = float(v)
     if v == 0:
@@ -372,7 +374,7 @@ def _wrap(text: str, width: int = 70) -> list[str]:
     return out
 
 
-def write_sol101(path: Path | str, m: Model, notes: list[str] = ()) -> dict:
+def write_sol101(path: Path | str, m: Model, notes: Sequence[str] = ()) -> dict:
     """SOL 101: one SUBCASE per gravity axis (GRAV, 1 g along it), SPC 1, displacements, SPC forces, element forces
     (the CBUSH forces and moments, in their bolt axes)."""
     bulk, ids = _bulk(m)
@@ -391,7 +393,7 @@ def write_sol101(path: Path | str, m: Model, notes: list[str] = ()) -> dict:
     return {"subcases": len(m.grav), **_sizes(m)}
 
 
-def write_sol103(path: Path | str, m: Model, notes: list[str] = (), modes: int = MODES,
+def write_sol103(path: Path | str, m: Model, notes: Sequence[str] = (), modes: int = MODES,
                  fmax: float | None = None) -> dict:
     """SOL 103 normal modes: EIGRL for the first `modes` (below `fmax` Hz when given), effective mass printed."""
     bulk, _ids = _bulk(m)
@@ -442,7 +444,7 @@ def _lines(ids, per: int = 16) -> list[str]:
 
 
 def write_inp(path: Path | str, m: Model, *, analysis: str, dialect: str = "calculix", free: bool = False,
-              modes: int = MODES, notes: list[str] = (), fmax: float | None = None) -> dict:
+              modes: int = MODES, notes: Sequence[str] = (), fmax: float | None = None) -> dict:
     """A CalculiX (or Abaqus, dialect="abaqus") deck of the model: analysis "static" (one *STATIC step per gravity
     axis) or "modal" (*FREQUENCY). free=True: no constraint (a free-free modal check: six rigid modes, no more)."""
     abq = dialect == "abaqus"
@@ -563,9 +565,9 @@ def write_inp(path: Path | str, m: Model, *, analysis: str, dialect: str = "calc
         pairs = [(bu.ga, bu.gb, i, float(kk[f"K{i}"])) for i in (1, 2, 3)]
         if ra and rb:
             pairs += [(ra, rb, i - 3, float(kk[f"K{i}"])) for i in (4, 5, 6)]
-        for a, b, dof, kv in pairs:
+        for na, nb, dof, kv in pairs:
             eid += 1
-            L += [f"*ELEMENT, TYPE=SPRING2, ELSET=B{eid}", f"{eid}, {a}, {b}",
+            L += [f"*ELEMENT, TYPE=SPRING2, ELSET=B{eid}", f"{eid}, {na}, {nb}",
                   f"*SPRING, ELSET=B{eid}, ORIENTATION={orient}", f"{dof}, {dof}", _r(kv)]
     # constraints
     if m.spc and not free and abq:
@@ -579,11 +581,13 @@ def write_inp(path: Path | str, m: Model, *, analysis: str, dialect: str = "calc
         # CalculiX 2.21 reports no reaction at a node held only through a *RIGID BODY (its REF / ROT node): each held
         # DOF is grounded through a GROUND_K spring to a node of its own fixed there, and those nodes' reactions are
         # the support's - the whole load, none applied at a held node
-        ground, ground_m, bl = [], [], ["*BOUNDARY"]
+        ground: list[int] = []
+        ground_m: list[int] = []
+        bl = ["*BOUNDARY"]
         for n, d in sorted(m.spc.items()):
             for c in sorted({int(c) for c in d if c in "123456"}):
-                a = n if c <= 3 else rot.get(n)
-                if a is None:
+                held = n if c <= 3 else rot.get(n)
+                if held is None:
                     continue
                 g = next_node
                 next_node += 1
@@ -591,7 +595,7 @@ def write_inp(path: Path | str, m: Model, *, analysis: str, dialect: str = "calc
                 dof = c if c <= 3 else c - 3
                 eid += 1
                 L += ["*NODE, NSET=NGROUND", f"{g}, " + ", ".join(f"{v:.9g}" for v in m.xyz[n - 1]),
-                      f"*ELEMENT, TYPE=SPRING2, ELSET=G{eid}", f"{eid}, {a}, {g}",
+                      f"*ELEMENT, TYPE=SPRING2, ELSET=G{eid}", f"{eid}, {held}, {g}",
                       f"*SPRING, ELSET=G{eid}", f"{dof}, {dof}", _r(GROUND_K)]
                 bl.append(f"{g}, 1, 3")
         L.append("*NSET, NSET=NSPC")

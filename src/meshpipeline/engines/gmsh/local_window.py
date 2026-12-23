@@ -186,7 +186,8 @@ class _Rest:
     changes, so it is walked as it is, and left for the cut again where the line comes back into it."""
 
     def __init__(self, w: Whole, cut: np.ndarray):
-        self.w, self.cut, self.back = w, cut, None
+        self.w, self.cut = w, cut
+        self.back: RT._Cells | None = None
 
     def corners(self, t: int) -> np.ndarray:
         w = self.w
@@ -209,9 +210,11 @@ class _Rest:
             skip = int(np.flatnonzero(~np.isin(w.conn[e, :4], face))[0])
             if not self.cut[e]:
                 return self, e, skip
-            row = self.back.row_of(int(w.tags[e]))           # (its corners in the cut's own order)
-            tags = self.back.rim.known[2][self.back.C[row]]
-            return self.back, row, int(np.flatnonzero(~np.isin(tags, face))[0])
+            back = self.back
+            assert back is not None and back.rim is not None and back.rim.known is not None, "entered from the cut"
+            row = back.row_of(int(w.tags[e]))           # (its corners in the cut's own order)
+            tags = back.rim.known[2][back.C[row]]
+            return back, row, int(np.flatnonzero(~np.isin(tags, face))[0])
         return None
 
 
@@ -395,10 +398,10 @@ def _lines(w: Whole, old, new, name, cad, mids, place, e_top: int, is_lost: np.n
         ids = np.asarray(new.node_ids, np.int64)
         X[name[ids]] = np.asarray(new.xyz)
         for i in made.tolist():
-            a, b = (int(v) for v in en[first[i]])
-            c = cad.curve_between(int(lo[i]), int(hi[i]), 0.5 * (X[a] + X[b]))
+            pa, pb = (int(v) for v in en[first[i]])
+            c = cad.curve_between(int(lo[i]), int(hi[i]), 0.5 * (X[pa] + X[pb]))
             if c is not None:
-                add.setdefault(int(c), []).append((a, b))
+                add.setdefault(int(c), []).append((pa, pb))
     out = []
     for b in w.msh.elements:
         if b.dim != 1:

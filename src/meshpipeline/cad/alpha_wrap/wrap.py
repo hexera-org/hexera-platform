@@ -586,8 +586,8 @@ def wrap_outside(soup_stl: Path, workdir: Path, diag_mm: float, *, timeout: floa
         step.update(hollow_share=guard["share_under_limit"], pieces=kept.get("pieces"),
                     pieces_dropped=kept.get("pieces_dropped"))
         if not guard["hollow"] or sheets:
-            rec = {"rule": RULE, "alpha_mm": alpha, "offset_mm": offset, "steps": steps, "guard": guard,
-                   "skin_triangles": int(len(F))}
+            rec: dict = {"rule": RULE, "alpha_mm": alpha, "offset_mm": offset, "steps": steps, "guard": guard,
+                         "skin_triangles": int(len(F))}
             if guard["hollow"]:
                 # WALL-tmp20: open sheets wrapped on both sides - kept, never escalated to seal
                 rec["sheets"] = {"rule": SHEET_RULE, "thickness_mm": round(2.0 * offset, 4),

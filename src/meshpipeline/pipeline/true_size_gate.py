@@ -8,6 +8,7 @@ import json
 import logging
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from meshpipeline.contracts.true_size import RULE, SizeVerdict, judge, mm_words
 
@@ -88,7 +89,9 @@ def _unit_that_fits(v: SizeVerdict, state: Mapping | None) -> str:
     platform names): the run's unit, divided by the factor the mesh is off by."""
     interp = (((state or {}).get("geometry") or {}).get("interpretation") or {})
     try:
-        want = float(interp.get("scale_to_metres")) / float(v.factor)
+        run_scale: Any = interp.get("scale_to_metres")      # (absent, or no factor: the except below)
+        factor: Any = v.factor
+        want = float(run_scale) / float(factor)
     except (TypeError, ValueError, ZeroDivisionError):
         return ""
     from meshpipeline.contracts.geometry_units import SCALE_TO_METRES

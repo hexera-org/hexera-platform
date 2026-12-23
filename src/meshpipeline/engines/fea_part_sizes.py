@@ -62,7 +62,8 @@ def without_picked_words(ps: Mapping | None, notes, req: Mapping | None = None) 
     if not any(isinstance(n, Mapping) and n.get("faces") for n in own):
         return ps
     features = set(ps.get("features") or {})
-    keep, gone = [], []
+    keep: list = []
+    gone: list = []
     for e in ps.get("entries") or []:
         parts = [str(p) for p in e.get("parts") or []]
         whole = bool(parts) and not any(p in features for p in parts) and not e.get("picked")

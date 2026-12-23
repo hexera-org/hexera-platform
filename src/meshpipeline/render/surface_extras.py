@@ -292,7 +292,7 @@ def _domain_names(ws: Path) -> list[str]:
         return []
     if not isinstance(spec, dict):
         return []
-    ground = spec.get("ground") if isinstance(spec.get("ground"), Mapping) else {}
+    ground = gv if isinstance(gv := spec.get("ground"), Mapping) else {}
     return [str(x) for x in (spec.get("far_name"), ground.get("name")) if x]
 
 
@@ -348,7 +348,7 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
         pm = Path(polymesh_dir)
         ws = pm.parent.parent
         manifest = _manifest(ws)
-        q = manifest.get("quality") if isinstance(manifest.get("quality"), Mapping) else {}
+        q = qv if isinstance(qv := manifest.get("quality"), Mapping) else {}
         roles = {str(p.get("name")): str(p.get("type") or "") for p in resp.get("patches") or ()
                  if isinstance(p, Mapping) and p.get("name")}
         enclosing = {str(p.get("name")) for p in resp.get("patches") or ()
@@ -400,7 +400,7 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
             for n, ids in wall_ids.items():
                 heights[n] = h[at:at + len(ids)]
                 at += len(ids)
-            _put(fields, "first_layer_mm", {n: v * k_mm for n, v in heights.items()}, "mm")
+            _put(fields, "first_layer_mm", {n: v * k_mm for n, v in heights.items()}, unit="mm")
             PS.add(fields, "first_layer_mm", h, scale=k_mm, noun="wall face", where="wall")
             if visc and visc > 0:
                 yp = {n: y_plus_of_height(v * k_mm * 1e-3, visc) for n, v in heights.items()}

@@ -646,7 +646,7 @@ def typed_requirements(session_id: str) -> dict | None:
 
         got = PMX._read(session_id, PMX.MATCHES) or {}
         if got.get("status") != "done":
-            got = got.get("previous") if isinstance(got.get("previous"), dict) else {}
+            got = previous if isinstance(previous := got.get("previous"), dict) else {}
         asked = (got.get("fea_inputs") or {}).get("asked") if isinstance(got.get("fea_inputs"), dict) else None
         return MR.requirements_of(asked) if isinstance(asked, dict) else None
     except Exception as exc:  # noqa: BLE001 - nothing typed is read: the card shows the rules' count
@@ -672,7 +672,7 @@ def card_plan(view: dict | None, typed: dict | None = None) -> dict | None:
     if n <= 0:
         return {"state": "not_sized", "words": NOT_COUNTED_WORDS, "shell": True}
     words = f"About {n:,} elements"
-    if (got or {}).get("size_mm"):
+    if got and got.get("size_mm"):
         words += f", at your {_mm(got['size_mm'])} size"
     return {"state": "sized", "choice": False, "words": words + ".", "why": "", "options": [], "shell": True,
             "elements": n}

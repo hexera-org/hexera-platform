@@ -37,6 +37,11 @@ class VmtkCfd(PassageCfd):
     skin, rims = "lumen_open.vtp", True
     fixer = VMTK
 
+    @staticmethod
+    def measure_in_child(job: dict[str, Any]) -> None:
+        """VMTK's own check of its tetrahedra (the module's `measure`)."""
+        measure(job)
+
     def defaults(self, scene) -> dict[str, Any]:
         from meshpipeline.engines.vmtk.criteria import PASSAGE_MIN_CELLS_ACROSS
         from meshpipeline.engines.vmtk.vmtk_runner import _DEFAULTS

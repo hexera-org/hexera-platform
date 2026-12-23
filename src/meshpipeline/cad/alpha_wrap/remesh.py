@@ -571,7 +571,7 @@ def remesh(V: np.ndarray, F: np.ndarray, workdir: Path, *, hmax: float, hmin: fl
     hard = TRI_HARD_CAP
     allowed = int((cap or {}).get("allowed") or 0) or None
     count_est = None
-    if allowed is not None:
+    if allowed is not None and cap is not None:          # (allowed is set only from a cap)
         # WALL-tmp34: the field as asked (measured or given), against the counts' cap - no time target on this path
         count_est = estimator(V, F)
         asked = count_est(sv)
@@ -624,7 +624,7 @@ def remesh(V: np.ndarray, F: np.ndarray, workdir: Path, *, hmax: float, hmin: fl
         rec["first_pass_aimed"].update(triangles=int(len(G)), far_coarser=bool(f0 > FIT_MAX_SCALE),
                                        wall_cell_p50_mm=round(float(np.median(np.linalg.norm(
                                            W[G[:, 1]] - W[G[:, 0]], axis=1))), 4) if len(G) else 0.0)
-    if count_est is not None and len(G) > int(allowed):
+    if count_est is not None and allowed is not None and len(G) > int(allowed):
         # WALL-tmp34: mmgs made more than the counts allow - once more, aimed under the cap by this wall's own overshoot
         # (made / estimated), refinement first as above; no time check, no step-aside (only counts cap the wall)
         first_n = int(len(G))

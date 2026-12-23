@@ -92,7 +92,7 @@ def _plan(was: dict[str, Any]) -> dict[str, Any]:
                       **{str(k): str(v) for k, v in _dict(was.get("places")).items()}},
            # (None: from before the card held them. They are taken from the plan's record as the card is read, card_press)
            "commands": None if was.get("commands") is None else DETAILS.read(was["commands"]), "about": _about(was.get("about")),
-           "order": [str(x) for x in _list(was.get("order"))], "outputs": _outputs(engine, was.get("outputs")),
+           "order": [str(x) for x in _list(was.get("order"))], "outputs": _outputs(str(engine), was.get("outputs")),
            "other": {"settings": _rows([r for r in _dicts(other.get("settings")) if isinstance(r.get("key"), str)], goal,
                                        aside), "limits": _limits(other.get("limits"), aside)}}
     if said:

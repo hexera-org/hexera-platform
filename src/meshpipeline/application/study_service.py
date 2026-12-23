@@ -143,11 +143,7 @@ def _push(session_id: str, status: str, body: dict[str, Any]) -> None:
             _ports.pusher(str(session_id), status, body)
             return
         from meshpipeline.contracts import chat_push
-        send = getattr(chat_push, "publish_event", None)
-        if send is not None:
-            send(str(session_id), status, body)
-        else:
-            chat_push.publish_workspace(str(session_id), status, body)
+        chat_push.publish_event(str(session_id), status, body)
     except Exception:  # noqa: BLE001 - the page reads the same from GET /studies/{id}
         logger.info("study: a %s push was not sent - session=%s", status, session_id, exc_info=True)
 

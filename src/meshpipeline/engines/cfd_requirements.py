@@ -35,6 +35,7 @@ import math
 import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any
 
 from meshpipeline.contracts import flow_conditions as _FC
 from meshpipeline.contracts.event_stream import StaleExecutionPublish
@@ -3119,10 +3120,10 @@ def _y_plus_row(workspace, req: Mapping, q: Mapping, p: Mapping) -> dict | None:
         # CFDREQ-915 + CFDREQ-new11: ONE MEASURE OF THE FIRST LAYER - the census's over the whole wall (median and
         # spread), said as the typed first-layer row says it
         cell = med
-        lo, hi = _num_or_none(q.get("layer_first_layer_p10_m")), _num_or_none(q.get("layer_first_layer_p90_m"))
+        p10, p90 = _num_or_none(q.get("layer_first_layer_p10_m")), _num_or_none(q.get("layer_first_layer_p90_m"))
         said = f"measured on the built mesh, the first layer is {_mm(med)} (median)"
-        if lo and hi and _mm(lo) != _mm(hi):
-            said += f", {_mm(lo)} to {_mm(hi)} over most of the wall"
+        if p10 and p90 and _mm(p10) != _mm(p90):
+            said += f", {_mm(p10)} to {_mm(p90)} over most of the wall"
     elif cell:
         said = f"on the built mesh the wall's first cell is {_mm(cell)} (median)"
     else:
@@ -3696,8 +3697,8 @@ def _layers_row(req: Mapping, q: Mapping, built: str, p: Mapping | None = None) 
     spot = _wrap_per_spot(q, asked)
     if spot is not None:
         # LAD-cfd-tmp25: a wrapped wall counted per spot - the full stack where its cells hold it, fewer elsewhere
-        got = {"applied": True, "met": None, "measured": mean if mean is not None else spot[0],
-               "full_stack_wall_pct": spot[1], "delivered": spot[2] + (f"; {jump}" if jump else "")}
+        got: dict[str, Any] = {"applied": True, "met": None, "measured": mean if mean is not None else spot[0],
+                               "full_stack_wall_pct": spot[1], "delivered": spot[2] + (f"; {jump}" if jump else "")}
         if mean is not None:
             got["delivered"] += f"; counted on the built mesh, {MR._g(round(mean, 1))} on average over the wall"
         return got if spot[1] >= 99.5 else _as_nearest(got)

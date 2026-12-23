@@ -244,6 +244,20 @@ class ModelRouter(Protocol):
         self, messages: Conversation, job_id: str = "",
     ) -> ModelRoundResult: ...
 
+    # CHAT-llm7: the chat writer's own role (the words the user reads). The port falls back to
+    # call_intake_model for a router written before it.
+    async def call_chat_model(
+        self, messages: Conversation, job_id: str = "", user_id: str = "",
+        name: str = "ChatReply", tools: list[ToolDefinition] | None = None,
+    ) -> ModelRoundResult: ...
+
+    # AILOOP-11: one round of the shell AI fix loop on its own route. The port raises
+    # ToolsUnsupported for a router written before it.
+    async def call_shell_fixer(
+        self, messages: Conversation, tools: list[ToolDefinition],
+        job_id: str = "", user_id: str = "",
+    ) -> ModelRoundResult: ...
+
 
 @dataclass(frozen=True)
 class ProposeReply:
@@ -348,7 +362,7 @@ async def call_intake_model(
 
 
 async def call_chat_model(messages: Conversation, job_id: str = "", user_id: str = "",
-                          name: str = "ChatReply", tools: Sequence[ToolSchema] | None = None) -> ModelRoundResult:
+                          name: str = "ChatReply", tools: Sequence[ToolDefinition] | None = None) -> ModelRoundResult:
     """CHAT-llm7: the chat writer's own role (the words the user reads). A router with no chat role asks the intake's,
     which is what the chat role is by default. `tools` (CHAT-llm13): offered only to a call that takes them."""
     router = _r()

@@ -142,7 +142,7 @@ def _verdict(payload: Mapping) -> tuple[str, str, str]:
     if unreviewed:
         return "unmeasured", _NOT_REVIEWED, " ".join(w for w in (unreviewed, opened) if w)
     if missed:
-        from meshpipeline.contracts.run_outcome import asks_missed_words
+        from meshpipeline.contracts.narration import asks_missed_words
         return "concerns", f"Delivered, but {asks_missed_words(len(missed), len(asks))}", opened
     # reviewer_render R1 (wave 11 F): Opus's own checker left lines open and Opus delivered anyway - concerns, with those
     # lines, as the result screen says (final_result.review_outcome_of: OPUS_UNMET), never "Passed"

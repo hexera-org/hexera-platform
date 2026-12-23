@@ -4708,3 +4708,5 @@
 {"fn": "constraint_line", "args": [{"a": {"b": "c"}}, true, {"\ud83d\ude00": "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3ab", "10": "ns:key.path ", "home": "a"}], "kwargs": {}}
 {"fn": "kept_solid", "args": [{"bodies": {"Part_3": {"name": "Base plate", "treatment": null, "thickness_mm": 10, "material": "peek", "element_order": 2, "size_mm": null}, "Part_1": {"name": "Base plate", "treatment": "shell", "material": "steel", "element_order": null, "size_mm": null}, "6": {"name": "Body2", "treatment": null, "thickness_mm": null, "material": "cf-rp", "element_order": 2}}}], "kwargs": {}}
 {"fn": "deck_lines", "args": [true, {"2": "key_name-1.", "a": "src/a/b.ts\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"}], "kwargs": {}}
+{"fn": "view", "args": [{"a": {"b": "c"}}], "kwargs": {"parts": [], "names": "x", "edited": ["ab"], "boxes": {"a": "b"}, "outcome": {}}}
+{"fn": "view", "args": [{"version": 1}], "kwargs": {"names": [["Part_1", "Base"], ["Part_2", "Lid"]]}}

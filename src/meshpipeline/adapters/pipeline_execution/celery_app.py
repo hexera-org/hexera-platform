@@ -3,6 +3,11 @@
 # Boundaries: configuration only; the task bodies live in celery.py and maintenance_tasks.py.
 from celery import Celery
 
+# The worker-side pieces of Celery a remote control command needs (stop_reading.py), handed out from here so this module
+# stays the one place outside the worker entrypoint that imports the SDK.
+from celery.worker import state as worker_state  # noqa: F401 - re-exported
+from celery.worker.control import control_command  # noqa: F401 - re-exported
+
 import meshpipeline.settings.providers as provcfg
 import meshpipeline.settings.runtime as rtcfg
 

@@ -93,7 +93,9 @@ def with_meshable_sizes(spec: dict, facts: Mapping, limit: int | None = None) ->
     """NOTE-49: the spec with a whole-mesh size no machine can mesh turned into its one not-possible row (the brief's
     rows and the rules' said rows alike) and taken off the whole mesh, which keeps the size the other rows give it."""
     size = (spec.get("options") or {}).get("global_size_mm")
-    why = not_meshable(size, facts, limit) if size is not None else ""
+    if size is None:
+        return spec
+    why = not_meshable(size, facts, limit)
     if not why:
         return spec
     out = dict(spec)

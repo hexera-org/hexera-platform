@@ -142,11 +142,11 @@ def _sides(gmsh, t: int) -> list[list[int]] | None:
         return None
     sides = []
     for k in range(4):
-        a, b = cut[k], cut[(k + 1) % 4]
-        run, i = [], (a + 1) % len(oriented)
+        ca, cb = cut[k], cut[(k + 1) % 4]
+        run, i = [], (ca + 1) % len(oriented)
         while True:
             run.append(abs(oriented[i]))
-            if i == b:
+            if i == cb:
                 break
             i = (i + 1) % len(oriented)
         sides.append(run)
@@ -319,7 +319,7 @@ def plan(gmsh, faces: list[int], size_of: dict[int, float], *, fmin: float, high
     P = Plan()
     held = dict(held or {})
     fset = {int(t) for t in faces}
-    want: dict[int, tuple[list[list[int]], int, int]] = {}
+    want: dict[int, tuple[list[list[int]], int, int, float, float]] = {}
     for t in sorted(fset - set(rings)):
         try:
             kind = gmsh.model.getType(2, t)
@@ -335,10 +335,11 @@ def plan(gmsh, faces: list[int], size_of: dict[int, float], *, fmin: float, high
         if size <= 0 or width >= NARROW * size:
             P.steps[t] = "curved panel: quad mesher"
             continue
-        sides = _sides(gmsh, t)
-        if sides is None:
+        found = _sides(gmsh, t)
+        if found is None:
             P.steps[t] = "feature not four-sided: quad mesher"
             continue
+        sides = found
         ln = [_length(gmsh, s) for s in sides]
         # the long pair and the ends
         if ln[0] + ln[2] >= ln[1] + ln[3]:
@@ -724,8 +725,8 @@ def symmetry_figures(mesh, size_mm: float | None = None) -> dict:
     if not maps:
         return {"sym_off_pct": None, "sym_maps": 0}
     nt = cKDTree(X)
-    off = [float((nt.query(X @ M.T + o)[0] > SYM_NODE_TOL * size).mean()) for M, o in maps]
-    return {"sym_off_pct": round(100.0 * float(np.mean(off)), 2), "sym_maps": len(maps)}
+    off_share = [float((nt.query(X @ M.T + o)[0] > SYM_NODE_TOL * size).mean()) for M, o in maps]
+    return {"sym_off_pct": round(100.0 * float(np.mean(off_share)), 2), "sym_maps": len(maps)}
 
 
 # ------------------------------------------------------------------ applied in the quad route's child process
@@ -799,7 +800,7 @@ def _side_nodes(gmsh, curves: list[int], start_xyz: np.ndarray) -> tuple[list[in
     rest.remove(first)
     if np.linalg.norm(first[1][-1] - start_xyz) < np.linalg.norm(first[1][0] - start_xyz):
         first = (first[0][::-1], first[1][::-1])
-    tags, X = list(first[0]), list(first[1])
+    tags, xs = list(first[0]), list(first[1])
     while rest:
         nxt = next((pc for pc in rest if tags[-1] in (pc[0][0], pc[0][-1])), None)
         if nxt is None:
@@ -808,8 +809,8 @@ def _side_nodes(gmsh, curves: list[int], start_xyz: np.ndarray) -> tuple[list[in
         if nxt[0][-1] == tags[-1]:
             nxt = (nxt[0][::-1], nxt[1][::-1])
         tags += nxt[0][1:]
-        X += list(nxt[1][1:])
-    return tags, np.vstack(X)
+        xs += list(nxt[1][1:])
+    return tags, np.vstack(xs)
 
 
 def mesh_strip(gmsh, t: int, sides: list[list[int]], r: int) -> str | None:
@@ -850,7 +851,8 @@ def mesh_strip(gmsh, t: int, sides: list[list[int]], r: int) -> str | None:
     sa = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(XA, axis=0), axis=1))])
     sb = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(XB, axis=0), axis=1))])
     u = 0.5 * (sa / max(sa[-1], 1e-300) + sb / max(sb[-1], 1e-300))
-    new_xyz, new_tags = [], []
+    new_xyz: list[np.ndarray] = []
+    new_tags: list[int] = []
     t0 = int(gmsh.model.mesh.getMaxNodeTag()) + 1
     for i in range(1, n):
         for j in range(1, r):
@@ -1495,7 +1497,8 @@ def _will_map(gmsh, s: int, h: float) -> bool:
 
 def _by_side(gmsh, curves: list[int], c0: np.ndarray, axis: np.ndarray) -> list[list[int]]:
     """The curves in two groups by the side of the hole (along `axis`) their middles lie on."""
-    lo, hi = [], []
+    lo: list[int] = []
+    hi: list[int] = []
     for c in curves:
         (lo if float((_samples(gmsh, c, 3)[1] - c0) @ axis) < 0 else hi).append(int(c))
     return [g for g in (lo, hi) if g]
@@ -1569,12 +1572,12 @@ def _strip_pieces(gmsh, made: list[dict], tag_of: dict[int, int], size_k: dict[i
             continue
         j = (i + 2) % 4
         e1, e2, a, b = sides[i], sides[j], sides[(i + 1) % 4], sides[(i + 3) % 4]
-        q = {line_q[c] for c in e1}
+        qs = {line_q[c] for c in e1}
         x0 = owner_of[e1[0]]
-        if len(q) != 1:
+        if len(qs) != 1:
             no("a strip piece's ends want two counts across")
             continue
-        q = q.pop()
+        q = qs.pop()
         odd_ok = all(owner_of[c]["odd"] for c in e1)
         if set(e2) <= set(line_q):
             if {line_q[c] for c in e2} != {q}:
@@ -1747,15 +1750,17 @@ def _ligament_pass(gmsh, tag_of, size_of, skip, made, why, tried, fans_out) -> N
             if j == outer:
                 continue
             for ca in cl:
-                if ends[ca] is None:
+                end_a = ends[ca]
+                if end_a is None:
                     continue
                 for jj, cl2 in enumerate(loops):
                     if jj == j:
                         continue
                     for cb in cl2:
-                        if ends[cb] is None:
+                        end_b = ends[cb]
+                        if end_b is None:
                             continue
-                        got = ligament_cut(*ends[ca], *ends[cb], h)
+                        got = ligament_cut(*end_a, *end_b, h)
                         if got is None:
                             continue
                         # (tried by place - curve tags change with every cut)
@@ -1770,7 +1775,7 @@ def _ligament_pass(gmsh, tag_of, size_of, skip, made, why, tried, fans_out) -> N
         _w, key, (p0, q0, q1, p1), ca, cl, cb, cl2 = best
         tried.add(key)
         # SHMESH-173: at each end where the hole's side runs on into a round end, the strip runs on round it (a fan)
-        fans = [None, None]
+        fans: list[dict | None] = [None, None]
         if LIG_FANS and ("straight", *key) not in tried:
             u_ = (q1 - q0) / max(float(np.linalg.norm(q1 - q0)), 1e-300)
             for i_, (p_, q_, out_) in enumerate(((p0, q0, -u_), (p1, q1, u_))):

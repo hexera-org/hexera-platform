@@ -135,7 +135,7 @@ def _run_started(study_id: str, build: int, attempt: int, got: Mapping[str, Any]
                        build, attempt)
         return {"status": "superseded"}
     out = held_to_ceiling(out, SS.cell_ceiling(st))
-    status = out.get("status") if out.get("status") in ("passed", "notes", "concerns", "not_reviewed",
+    status = str(out.get("status")) if out.get("status") in ("passed", "notes", "concerns", "not_reviewed",
                                                         "not_delivered", "stopped") else "not_delivered"
     reason = str(out.get("reason") or "")
     if status == "not_delivered" and not reason:
@@ -334,7 +334,7 @@ def _fea_surface(ws: Path, mesh: Path, rec: Mapping[str, Any], bid: str, route: 
     from meshpipeline.engines.registry import get_spec
     job = EngineerJob()
     # (the faces the user named keep their roles in the delivered files, as a single run's do)
-    job.named = list(named or [])
+    job.named = [dict(n) for n in named or []]
     job.deliver(ws, mesh, build=rec, report="", floor={}, delivered=bid)
     _stage_brep(ws, route)
     _stage_reference(ws, route)
@@ -605,7 +605,7 @@ def _take_base(folder: Path, bid: str, here: Path) -> tuple[dict[str, Any], list
         if job.get("scene") and not Path(str(job["scene"])).exists() and (here / "scene" / "scene.json").exists():
             job["scene"] = str(here / "scene" / "scene.json")
         job_path.write_text(json.dumps(job, indent=1, default=str), encoding="utf-8")
-    made = job.get("controls") if isinstance(job.get("controls"), list) else entry.get("controls") or []
+    made = controls if isinstance(controls := job.get("controls"), list) else entry.get("controls") or []
     base_commands = [{k: v for k, v in dict(c).items() if k != "id"} for c in made
                      if isinstance(c, Mapping) and c.get("op") not in ("rework", "engine")]
     return entry, base_commands
@@ -799,7 +799,7 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         # THE FACES THE USER NAMED WITH A ROLE (19 Dec: every route the same in single, family and study): read with the
         # session, else as the part's conversation last told them to Opus; the worker is told them and its check holds
         # each as a group in the solver files, as a single run's does
-        named = list(info[2]) if len(info) > 2 else []
+        named: list[Mapping[str, Any]] = list(info[2]) if len(info) > 2 else []
         from meshpipeline.application import plan_record as PLAN
         if not named and str(purpose).startswith("fea") and not PLAN.analysis(PLAN.read(sid)):
             told = json.loads((here / "session.json").read_text(encoding="utf-8")).get("named_told") \
@@ -955,8 +955,8 @@ def facts_of_record(rec: Mapping[str, Any], controls: list[Mapping[str, Any]]) -
         op = c.get("op")
         if op == "size" and _whole(c.get("where")):
             _put(facts, "base_size_mm", c.get("size_mm"))
-        elif op == "size" and _on_parts(c.get("where")) and _num(c.get("size_mm")):
-            on_parts.append(float(_num(c.get("size_mm"))))
+        elif op == "size" and _on_parts(c.get("where")) and (size_mm := _num(c.get("size_mm"))):
+            on_parts.append(float(size_mm))
         elif op == "growth":
             _put(facts, "growth", c.get("rate"))
         elif op == "layers":

@@ -118,7 +118,7 @@
     {
       "name": "version_card",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 685,
+      "line": 687,
       "params": [
         {
           "name": "pid",
@@ -155,7 +155,7 @@
     {
       "name": "bundle_prefix",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 758,
+      "line": 760,
       "params": [
         {
           "name": "version_id",
@@ -173,7 +173,7 @@
     {
       "name": "family_targets",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 951,
+      "line": 953,
       "params": [
         {
           "name": "cells",
@@ -213,7 +213,7 @@
     {
       "name": "level_band",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1105,
+      "line": 1107,
       "params": [
         {
           "name": "ratio",
@@ -231,7 +231,7 @@
     {
       "name": "family_budget_words",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1279,
+      "line": 1282,
       "params": [
         {
           "name": "pay",
@@ -249,7 +249,7 @@
     {
       "name": "level_scaled",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1330,
+      "line": 1333,
       "params": [
         {
           "name": "commands",
@@ -295,7 +295,7 @@
     {
       "name": "with_fix",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1410,
+      "line": 1414,
       "params": [
         {
           "name": "commands",
@@ -319,7 +319,7 @@
     {
       "name": "level_fix",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1417,
+      "line": 1421,
       "params": [
         {
           "name": "brief_commands",
@@ -350,7 +350,7 @@
     {
       "name": "shared_fix",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1441,
+      "line": 1445,
       "params": [
         {
           "name": "levels",
@@ -382,7 +382,7 @@
     {
       "name": "fix_words",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1477,
+      "line": 1481,
       "params": [
         {
           "name": "fix",
@@ -400,7 +400,7 @@
     {
       "name": "fix_card_words",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1507,
+      "line": 1511,
       "params": [
         {
           "name": "fix",
@@ -418,7 +418,7 @@
     {
       "name": "family_table",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 2064,
+      "line": 2077,
       "params": [
         {
           "name": "members",

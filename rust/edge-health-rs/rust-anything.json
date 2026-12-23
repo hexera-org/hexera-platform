@@ -27,7 +27,7 @@
     {
       "name": "without_codes",
       "file": "src/meshpipeline/cad/edge_health.py",
-      "line": 355,
+      "line": 357,
       "params": [
         {
           "name": "payload",
@@ -54,7 +54,7 @@
     {
       "name": "words",
       "file": "src/meshpipeline/cad/edge_health.py",
-      "line": 373,
+      "line": 375,
       "params": [
         {
           "name": "counts",

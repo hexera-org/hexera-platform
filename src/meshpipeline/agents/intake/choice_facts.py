@@ -17,8 +17,8 @@ def facts_from_check(facts: Mapping | None) -> dict:
     Only that: a clean count claims nothing (it is not the census's welded "closed"), so a clean part ranks as before.
     {} with nothing to say. Pure."""
     f = facts if isinstance(facts, Mapping) else {}
-    loose = f.get("loose_faces") if isinstance(f.get("loose_faces"), Mapping) else {}
-    health = f.get("edge_health") if isinstance(f.get("edge_health"), Mapping) else {}
+    loose = lf if isinstance(lf := f.get("loose_faces"), Mapping) else {}
+    health = eh if isinstance(eh := f.get("edge_health"), Mapping) else {}
 
     def _n(v) -> int:
         try:

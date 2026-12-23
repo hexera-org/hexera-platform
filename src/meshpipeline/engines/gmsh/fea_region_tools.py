@@ -69,8 +69,12 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from meshpipeline.engines.gmsh.local_window import _Rest
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +130,8 @@ class Region:
 @dataclass
 class ToolResult:
     ok: bool
-    mesh: object
+    #: the mesh after the tool: a SolidMesh, or a mesh-like stand-in with the same fields (duck-typed)
+    mesh: Any
     status: str = "not_done"
     touched: list[int] = field(default_factory=list)
     frozen_ok: bool = True
@@ -136,7 +141,7 @@ class ToolResult:
     limits_after: dict = field(default_factory=dict)
     measured: dict = field(default_factory=dict)
     #: the mesh the tool started from, when it was a cut of a larger one (engines/gmsh/local_window)
-    base: object = None
+    base: Any = None
 
 
 # --------------------------------------------------------------------------------- a cut of a larger mesh
@@ -156,9 +161,9 @@ class Rim:
     #: the elements outside past each limit, and their worst shape (_limits' own form)
     outside: dict
     #: the larger mesh's elements outside the cut, to walk on in (local_window._Rest)
-    rest: object = None
+    rest: _Rest | None = None
     #: the last mesh whose neighbours were read, they, and its node and element tags (_across)
-    known: tuple | None = None
+    known: tuple[Any, np.ndarray, np.ndarray, np.ndarray] | None = None
 
 
 _RIM: ContextVar[Rim | None] = ContextVar("region_rim", default=None)
@@ -605,8 +610,9 @@ class _Patch:
                 self.ecurve[e] = c
         for v, es in feat.items():
             cs = {self.ecurve.get(e) for e in es}
-            if len(es) == 2 and len(cs) == 1 and None not in cs:
-                self.curve[v] = cs.pop()
+            only = next(iter(cs)) if len(cs) == 1 else None
+            if len(es) == 2 and only is not None:
+                self.curve[v] = only
             else:
                 self.lock[v] = True
 
@@ -673,11 +679,12 @@ class _Patch:
             if len(ts) != 2 or any(t in busy for t in ts) or (a, b) in self._kept_pairs:
                 continue
             feat = self._feature((a, b), ts)
-            if feat and self.ecurve.get((a, b)) is None:
+            c_ab = self.ecurve.get((a, b))
+            if feat and c_ab is None:
                 continue
             m = self._add(mids[i])
-            if feat:
-                self.curve[m] = self.ecurve[(a, b)]
+            if feat and c_ab is not None:          # (always set for a feature edge: see just above)
+                self.curve[m] = c_ab
                 self.P[m] = self._put(m, self.P[m], None)
             else:
                 self.P[m] = self._put(m, self.P[m], self.tag[ts[0]])
@@ -735,7 +742,9 @@ class _Patch:
                     ts = E[e]
                     m = self._add(mids[can[e]])
                     if self._feature(e, ts):
-                        self.curve[m] = self.ecurve[e]
+                        c_e = self.ecurve[e]
+                        assert c_e is not None, "a feature edge in `can` always has its curve"
+                        self.curve[m] = c_e
                         self.P[m] = self._put(m, self.P[m], None)
                         self.ecurve[(min(e[0], m), max(e[0], m))] = self.ecurve[e]
                         self.ecurve[(min(e[1], m), max(e[1], m))] = self.ecurve[e]
@@ -748,17 +757,23 @@ class _Patch:
                 n = sum(m is not None for m in ms)
                 if not n:
                     continue
+                new: list[list[int]]
                 if n == 3:
                     p, q, r = tri
-                    new = [[p, ms[0], ms[2]], [ms[0], q, ms[1]], [ms[2], ms[1], r], [ms[0], ms[1], ms[2]]]
+                    s0, s1, s2 = ms
+                    assert s0 is not None and s1 is not None and s2 is not None
+                    new = [[p, s0, s2], [s0, q, s1], [s2, s1, r], [s0, s1, s2]]
                 elif n == 1:
                     k = [j for j in range(3) if ms[j] is not None][0]
                     p, q, r = tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]
-                    new = [[p, ms[k], r], [ms[k], q, r]]
+                    mk = ms[k]
+                    assert mk is not None
+                    new = [[p, mk, r], [mk, q, r]]
                 else:
                     k = [j for j in range(3) if ms[j] is None][0]          # the edge left whole: r -> p
                     p, q, r = tri[(k + 1) % 3], tri[(k + 2) % 3], tri[k]
                     m0, m1 = ms[(k + 1) % 3], ms[(k + 2) % 3]              # on p -> q and on q -> r
+                    assert m0 is not None and m1 is not None
                     new = [[m0, q, m1]]
                     if np.linalg.norm(self.P[p] - self.P[m1]) <= np.linalg.norm(self.P[m0] - self.P[r]):
                         new += [[p, m0, m1], [p, m1, r]]
@@ -1269,7 +1284,7 @@ def limits_of_bits(bits: np.ndarray, held_shape: np.ndarray) -> dict:
 
 
 #: the meshes last measured whole -> their limits: every try of a local change starts from the same mesh
-_MEASURED: list[tuple[object, object, int, dict]] = []
+_MEASURED: list[tuple[Any, Any, int, dict]] = []
 
 
 def known_limits(mesh, order: int, limits: dict) -> None:
@@ -1387,13 +1402,14 @@ class _Cells:
         """(the mesh, the element behind face `k` of `t`, the face of it that is); None on the part's surface."""
         nxt = int(self.nb[t, k])
         if nxt == CUT_AWAY:
-            if self.rim is None or self.rim.rest is None:
+            if self.rim is None or self.rim.rest is None or self.rim.known is None:
                 raise PastTheRim
             return self.rim.rest.enter(self, self.rim.known[2][self.C[t][list(TET_FACES[k])]])
         return None if nxt < 0 else (self, nxt, int(np.flatnonzero(self.nb[nxt] == t)[0]))
 
     def row_of(self, tag: int) -> int:
         if self._row is None:
+            assert self.rim is not None and self.rim.known is not None, "rows are read only on a cut"
             self._row = {int(v): i for i, v in enumerate(self.rim.known[3].tolist())}
         return self._row[int(tag)]
 
@@ -1479,7 +1495,7 @@ def through_layers(X: np.ndarray, C: np.ndarray, starts, o: np.ndarray, d: np.nd
     th, ly, across = np.full(m, np.nan), np.full(m, np.nan), np.zeros(m, bool)
     for i in range(m):
         stop = math.inf if length is None else float(length[i])
-        path = None if paths is None else []
+        path: list | None = None if paths is None else []
         r = _walk(cells, int(starts[i]), np.asarray(o[i], float), np.asarray(d[i], float), stop=stop, path=path)
         if paths is not None:
             paths.append(path)
@@ -1523,7 +1539,7 @@ def wall_layers(mesh, region, under: float | None = None) -> dict | None:
     ok = across & np.isfinite(th) & np.isfinite(ly)
     if not ok.any():
         return None
-    out = {"wall_m": float(np.percentile(th[ok], WALL_PCT)), "layers": float(np.percentile(ly[ok], WALL_PCT)),
+    out: dict[str, Any] = {"wall_m": float(np.percentile(th[ok], WALL_PCT)), "layers": float(np.percentile(ly[ok], WALL_PCT)),
            "lowest": float(ly[ok].min()), "median": float(np.median(ly[ok])), "lines": int(ok.sum())}
     if paths is not None:
         out["short"] = np.array(sorted({t for i in np.flatnonzero(ok & (ly < under)).tolist() for t in paths[i]}),
@@ -1608,7 +1624,7 @@ def _sizing(ix: _Ix, sel: np.ndarray, target: float | None, core_pts: np.ndarray
     tc = cKDTree(core_pts) if core_pts is not None and len(core_pts) else None
     # a point inside the core is within about half an old edge of one of its nodes: that far counts as inside
     inside_reach = 0.0
-    if tc is not None and len(core_pts) > 1:
+    if tc is not None and core_pts is not None and len(core_pts) > 1:
         dd = tc.query(core_pts, k=2)[0][:, 1]
         inside_reach = 0.6 * float(np.median(dd))
     rn = np.flatnonzero(on_r)
@@ -1653,7 +1669,7 @@ def _sizing(ix: _Ix, sel: np.ndarray, target: float | None, core_pts: np.ndarray
         if tb is not None:
             db, ib = tb.query(P)
             h = np.minimum(h, hb[ib] + g * db)  # graded from the kept elements round it
-        if tp is not None:
+        if tp is not None and hp is not None:
             dp, ip = tp.query(P)
             h = np.minimum(h, hp[ip] + g * dp)  # the faces not marked keep their own size, graded from them
         return np.maximum(h, 1e-9)
@@ -1681,7 +1697,7 @@ def region_asks(mesh, rows: np.ndarray, target_m: float) -> float:
     return float(len(r)) * (h / float(target_m)) ** 3
 
 
-def region_fits(mesh, rows: np.ndarray, target_m: float) -> tuple[float, float, int]:
+def region_fits(mesh, rows: np.ndarray, target_m: float) -> tuple[float, int, float]:
     """(what the size asks, the room the build leaves, the finest size that fits in it - inf when none does)."""
     asks, room = region_asks(mesh, rows, target_m), region_cap(mesh, rows)
     fits = float(target_m) * (asks / room) ** (1.0 / 3.0) * (1.0 + 1e-9) if room > 0 else math.inf
@@ -1774,7 +1790,7 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
         pa = _Patch(ix.X[used], loc[patch_T], patch_tag, on_k[used], cad, s_size, kp)
         pa.run()
         PP, PT, Ptag = pa.result()
-        if mild and typed and target_core is not None:
+        if mild and typed and target_core is not None and target_m is not None:
             # VER-mark30: the typed size first; the step under it only when the surface stays short of the size,
             # and then whichever lands nearer the size typed (the run's check says the size reached either way)
             reach = float(np.median(_edge_len(ix.X, ix.C[core_rows])))
@@ -1816,11 +1832,11 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     samp = np.concatenate([ix.X[on_r], PP])
     hs = size(samp)
     expect = max(1.0, float(sel.sum()) * (np.median(_edge_len(ix.X, ix.C[sel])) / max(float(np.median(hs)), 1e-12)) ** 3)
-    got = _fill(X_all[bn], lb[closed], samp, hs, optimise=optimise,
-                timeout_s=FILL_BASE_S + FILL_PER_ELEMENT_S * expect)
-    if isinstance(got, str):
-        return got
-    inner, tets = got
+    filled = _fill(X_all[bn], lb[closed], samp, hs, optimise=optimise,
+                   timeout_s=FILL_BASE_S + FILL_PER_ELEMENT_S * expect)
+    if isinstance(filled, str):
+        return filled
+    inner, tets = filled
     # tets as mesh rows
     trow = np.concatenate([bn, len(X_all) + np.arange(len(inner))])
     newC = trow[tets]
@@ -2336,11 +2352,11 @@ def _mend_past(mesh0, cad, new, facts: dict, ch: dict, core_rows, target_m):
                 else:
                     clus = np.array(sorted(e for e in grow(m, Region(frozenset(bad.tolist())), 2).elements if e >= nk),
                                     np.int64)
-                    got = _rebuild(m, cad, clus, target_m=None, mode="same", core_rows=clus, surface=how == "surface",
-                                   optimise=True)
-                    if isinstance(got, str) or (~got[1]["kept"][:nk]).any():
+                    rb = _rebuild(m, cad, clus, target_m=None, mode="same", core_rows=clus, surface=how == "surface",
+                                  optimise=True)
+                    if isinstance(rb, str) or (~rb[1]["kept"][:nk]).any():
                         continue                               # it would reach a kept element: not this way
-                    m2, g2 = got
+                    m2, g2 = rb
                     gap = _gap(cad, g2["X"], g2["PT_rows"], g2["Ptag"]) if how == "surface" else None
                 f2 = dict(facts, X=_Ix(m2).X, PT_rows=np.zeros((0, 3), np.int64), Ptag=np.zeros(0, np.int64))
                 ch2 = _checks(mesh0, m2, f2, cad, core_rows, target_m)
@@ -2590,7 +2606,8 @@ def _mend(mesh0, cad, res: ToolResult, hold: float) -> ToolResult:
     MEND_ROUNDS times, while the worst new element is under `hold` - only among the new elements: every element kept from `mesh0`
     stays as it was (checked). `res` as it was when nothing better is made."""
     try:
-        m, counts = res.mesh, res.limits_after
+        m = res.mesh
+        counts: dict | None = res.limits_after
         nk = len(m.elements) - len(res.touched)
         done = 0
         for _ in range(MEND_ROUNDS):
@@ -2688,7 +2705,7 @@ def _seam_mend(cad, res: ToolResult, hold: float, room: int) -> ToolResult:
 
         first = worst(m, np.arange(nk0, len(m.elements)))
         m, nk, still, done = _mend_outward(cad, m, nk0, room, worst)
-        if not done:
+        if not done or first is None:          # (first None: as before, nothing to say was bettered)
             return res
         was, l_new0, l_gone = first[0], lim(res.mesh, np.arange(nk0, len(res.mesh.elements))), dict(zero)
         if not still.all():
@@ -2762,7 +2779,7 @@ SHIFT_MAX_NODES = 20_000
 def _apart(tets_of: Callable, C: np.ndarray, movable: np.ndarray) -> list[np.ndarray]:
     """The movable nodes in groups, no two nodes of a group on one element: a group's nodes can all be moved at once
     and each move still changes only its own elements."""
-    group = {}
+    group: dict[int, int] = {}
     is_m = set(movable.tolist())
     for v in movable.tolist():
         taken = {group.get(w) for w in np.unique(C[tets_of(v)]).tolist() if w in is_m}
@@ -2858,7 +2875,7 @@ def _shift_nodes(X: np.ndarray, C: np.ndarray, movable: np.ndarray, sweeps: int 
 
             for g in goals:
                 d = g - here
-                if len(on):
+                if nrm is not None:                   # (set exactly when `on` holds a node)
                     d[on] -= np.einsum("ij,ij->i", d[on], nrm)[:, None] * nrm      # along the face only
                 for s in SHIFT_STEPS:
                     pts = here + s * d
@@ -3218,7 +3235,9 @@ def _n_through_wall(mesh, cad, args) -> ToolResult:
     # out to the wall's other side. Set on the area marked alone it graded back to the old size part way through the
     # wall (a duct's: 5.4 of 7 there, 6.0 and 6.7 at two smaller sizes); set on all the room round it, as a second
     # try did, it made three times the elements the wall needed
-    set_at = Region(frozenset(core.tolist()) | frozenset(wall_layers(mesh, area, under=n - 0.25)["short"].tolist()))
+    short = wall_layers(mesh, area, under=n - 0.25)
+    assert short is not None, "the same lines were measured across this wall just above"
+    set_at = Region(frozenset(core.tolist()) | frozenset(short["short"].tolist()))
     # VER-mark29: a small area's inside fills coarser than the size set (the plate: 1.5 mm set, 2 mm inside, 2.9 of 4
     # through), so the count is read on the area's first fill - before anything on it is mended or checked, for a fill
     # that falls short is not the one kept (22 Dec) - and short of the ask the size is set smaller by what fell short
@@ -3241,6 +3260,7 @@ def _n_through_wall(mesh, cad, args) -> ToolResult:
         if after is None or not more or layers >= n - 0.25:
             break
         size *= max(min(layers / n, 1.0 / (1.0 + REACHED)), 0.5)
+    assert best is not None, "the first fill always sets best"
     _l, size, region, made = best
     res = _remesh_size(mesh, cad, {**args, "region": region, "size_mm": size * 1e3, "made": made})
     after = _wall_after(mesh, core, res) if res.ok and res.touched else None
@@ -3800,7 +3820,7 @@ def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> Non
             rows = r[is_quad == quad][:, :nc]
             if not len(rows):
                 continue
-            if quadratic:
+            if keys is not None and mids is not None:          # (both set exactly when quadratic)
                 ms = np.stack([mids[np.searchsorted(keys, _key2(rows[:, i], rows[:, (i + 1) % nc], big))]
                                for i in range(nc)], axis=1)
                 conn, etype = np.concatenate([rows, ms], axis=1), (16 if quad else 9)

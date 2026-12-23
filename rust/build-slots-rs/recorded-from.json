@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/application/build_slots.py",
   "files": 3,
-  "fingerprint": "9ac5e9cb2e857834",
+  "fingerprint": "3cde8c50b2e6728c",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/build_slots.py": "cd6891bffd8c7c554baaf6a40ed21acaf8a9709359317e806bacf22d5219e1f6"
+    "src/meshpipeline/application/build_slots.py": "2056939b035a1f5724398d6af3b91cbd895a17960a21fa13e4f7b73d517d3618"
   },
   "closure": 2,
   "loosened": {

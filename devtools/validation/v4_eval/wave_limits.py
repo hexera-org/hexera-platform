@@ -42,7 +42,7 @@ def _ledger() -> Any:
     if name in sys.modules:
         return sys.modules[name]
     # model_ledger imports only the standard library, so it is loaded by path: the launcher host needs no install
-    path = REPO / "src" / "meshpipeline" / "cad" / "repair_v4" / "model_ledger.py"
+    path = REPO / "src" / "meshpipeline" / "cad" / "repair" / "model_ledger.py"
     if not path.exists():
         # NO SOURCE TREE BESIDE THIS FILE: the native tier mounts devtools/ into the mesh image, which runs the
         # INSTALLED distribution and has no src/. There the module is importable, so the installed one is the table.

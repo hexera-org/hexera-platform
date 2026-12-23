@@ -1089,7 +1089,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         if not _held_now():
             break
         await asyncio.sleep(2.0)
-        _stored_check = await asyncio.to_thread(_read_json, check_object_key(str(session_id), "scout.json")) or {}
+        _read_again = await asyncio.to_thread(_read_json, check_object_key(str(session_id), "scout.json"))
+        _stored_check = _read_again or {}
     if (_held := _held_now()):
         raise HTTPException(409, _held)
     # AN FEA PART is the route's to say (Opus's on its part, the user's words otherwise), never the form's: the
@@ -1355,9 +1356,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
                             session)
     nxt = None
     try:
-        from meshpipeline.api.schemas.chat import ChatMessageIn
-        from meshpipeline.api.v1.chat import chat_message
-        turn = await chat_message(ChatMessageIn(session_id=session_id, content=CONTINUE_TEXT),
+        from meshpipeline.api.v1.chat import ChatMessageWithContext, chat_message
+        turn = await chat_message(ChatMessageWithContext(session_id=session_id, content=CONTINUE_TEXT),
                                   owner_id=owner_id, organization_id=organization_id)
         nxt = turn.model_dump(mode="json")
     except Exception as exc:  # noqa: BLE001 - the confirmation stands; the next message resumes

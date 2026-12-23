@@ -50,6 +50,12 @@ class StepStopped(StalledExpired):
         return self.record.sentence()
 
 
+class WatchedDone(subprocess.CompletedProcess):
+    """A finished step, with its longest quiet (seconds) and the line it followed."""
+    quiet_s: float = 0.0
+    quiet_after: str = ""
+
+
 def stopped_kind(exc: BaseException) -> str:
     """The route record's "stopped" value for a stopped step: memory, stall, crawl, user_limit (or "" when `exc` is
     no stop this module makes)."""
@@ -167,7 +173,7 @@ def run_step(args: Sequence[str], kind: str, *, cwd: str | os.PathLike | None = 
             PW.kill_group(proc, grace_s=0.0, sleep=sleep)
             raise
         cw.watch.token("its end")
-        done = subprocess.CompletedProcess(list(args), proc.returncode)
+        done = WatchedDone(list(args), proc.returncode)
         done.quiet_s, done.quiet_after = cw.watch.longest_quiet
         return done
     finally:

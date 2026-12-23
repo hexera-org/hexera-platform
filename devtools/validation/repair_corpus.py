@@ -56,9 +56,21 @@ def _backfill_ending(row: dict) -> str:
     return str(row.get("ending") or "unrepaired")
 
 
-def _ending_for(*, before=None, after=None, kept=0, escalated=False, meshes_after=None, **_kw) -> str:
-    if escalated:
+def _ending_for(*, before=None, after=None, kept=0, escalated=False, meshes_after=None, stopped_because="",
+                gate_refusal=False, mesh_failed=False, newly_meshes=False, **_kw) -> str:
+    """The run's one ending word, in cad/repair/ending.ending_for's precedence (removed with v3 in #628): a gate
+    refusal, then an INCOMPLETE SCAN beat every description of progress - we could not see the part - and only then
+    does a delivered file that newly meshes make kept operations `repaired`."""
+    if gate_refusal:
+        return "refused"
+    if stopped_because == "scan_incomplete":
+        return "scan_incomplete"
+    if kept and newly_meshes:
+        return "repaired"
+    if escalated or stopped_because == "escalated":
         return "escalated"
+    if stopped_because == "unmeshable" or (kept and mesh_failed):
+        return "unmeshable"
     if meshes_after is True and kept:
         return "repaired"
     if meshes_after is False:
@@ -1714,7 +1726,8 @@ def investigator_row(records) -> dict:
 
 
 def _outcome_of(record: dict) -> dict:
-    from meshpipeline.cad.repair import investigation_trace
+    # (the v3 record readers, kept in devtools since #628 removed cad/repair/investigation_trace.py)
+    investigation_trace = _load_sibling("investigation_records")
 
     row = investigation_trace.outcome(record)
     verdict = record.get("verdict")
@@ -1727,9 +1740,10 @@ def _outcome_of(record: dict) -> dict:
 
 def review_rows(measured: dict | None) -> dict:
     """The row's `packages` block: every package the session judged, with its review verdict and
-    measured objection (investigation_trace.review_of: prose-free). EMPTY when no region run
+    measured objection (investigation_records.review_of: prose-free). EMPTY when no region run
     judged a package, so a row gains no key it did not have."""
-    from meshpipeline.cad.repair import investigation_trace
+    # (the v3 record readers, kept in devtools since #628 removed cad/repair/investigation_trace.py)
+    investigation_trace = _load_sibling("investigation_records")
 
     packages = ((measured or {}).get("regions") or {}).get("packages") or []
     if not packages:

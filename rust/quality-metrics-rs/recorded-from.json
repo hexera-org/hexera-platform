@@ -1,13 +1,13 @@
 {
   "unit": "src/meshpipeline/render/quality_metrics.py",
   "files": 6,
-  "fingerprint": "d0978ecbdb7b9e3b",
+  "fingerprint": "431cfc110d33341d",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
-    "src/meshpipeline/render/plot_spreads.py": "dd629c820f058c0d6f4024f93e3c277fb073bec4e077e96f191d89240b031103",
+    "src/meshpipeline/render/plot_spreads.py": "a108d6e8e8a9bb984e044a251621a7e432f244c41b90bb01deaa6c8b690741e1",
     "src/meshpipeline/render/quality_metrics.py": "0a14f1ac1d6b104461ced56d326cba6b9c21ee61c896480baca547fdbdb1dc68",
-    "src/meshpipeline/render/spread_records.py": "6816a9e1db17a4ad1e3f2d07c03a5d23ecd4ffa224eb3d695cc74070b2a231d5",
+    "src/meshpipeline/render/spread_records.py": "71b657b3bd19bea560bc9c68308d0ac27ff238d60fdb3d0c4a2f566bf23418c8",
     "src/meshpipeline/render/view_shape.py": "5c867d0387f8e2f77769bd2e52645febaa14bfebefb5ea1461dee21017f9c477"
   },
   "closure": 2,

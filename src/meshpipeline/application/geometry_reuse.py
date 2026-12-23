@@ -173,7 +173,7 @@ def reuse_scout(session_id: str, owner_id: str, source: dict, interpretation: di
 def counted_loose(record: dict) -> bool:
     """LOOSE-2b: whether a remembered scout may stand for this upload's loose-face count - a CAD reading counted it;
     a surface mesh or a thermal model has none to count. Pure."""
-    facts = record.get("facts") if isinstance(record.get("facts"), dict) else {}
+    facts = _facts if isinstance(_facts := record.get("facts"), dict) else {}
     return facts.get("read_as") != "cad" or bool(facts.get(LOOSE_COUNTED))
 
 
