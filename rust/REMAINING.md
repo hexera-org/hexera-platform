@@ -130,8 +130,9 @@ cad 143k) stays Python by ADR-001.
   round, a study whose read reaps it, the change start (on Opus's part it is Opus's turn through engineer_chat.ask; on a kept
   route the whole press is Python's), a plan whose part is not Opus's once armed, and a launcher other than Celery.
 - `POST /api/v1/simulation/{job_id}/dispute` (the outcomes that change nothing and the send-back with words on Opus's part
-  are in Rust; marks, the kept routes' card and reply wait on the face map and the model layer), `POST /api/v1/simulation/{job_id}/review/decision` (its redirect
-  asks the model interpreter; with review off, its 409 is in Rust, as is `/review/run`'s).
+  are in Rust; marks, the kept routes' card and reply wait on the face map and the model layer), `POST /api/v1/simulation/{job_id}/review/run` with review on (the
+  re-run of the repair review; with review off its 409 is in Rust). `/review/decision` is in Rust with review on and off
+  (units/review_decision.rs, the redirect's interpreter on rust/model-inference).
 
 ## Left for the lift itself
 
