@@ -391,29 +391,29 @@ async fn read(
 
 /// One `part_builds` row as the sync holds it, with what it changed.
 #[derive(Clone)]
-struct Ledger {
-    id: uuid::Uuid,
-    number: i64,
-    job_id: Option<uuid::Uuid>,
-    parent_build_id: Option<uuid::Uuid>,
-    study_id: Option<String>,
-    round: Option<i64>,
-    version: Option<String>,
-    status: String,
-    engine: String,
-    started_by: String,
-    worker_mode: Option<String>,
-    started_at: Option<DateTime<Utc>>,
-    ended_at: Option<DateTime<Utc>>,
-    facts: Value,
-    checks: Value,
-    steps: Value,
-    tries: Value,
-    pictures: Value,
-    summary: String,
-    final_: bool,
-    new: bool,
-    dirty: HashSet<&'static str>,
+pub(crate) struct Ledger {
+    pub(crate) id: uuid::Uuid,
+    pub(crate) number: i64,
+    pub(crate) job_id: Option<uuid::Uuid>,
+    pub(crate) parent_build_id: Option<uuid::Uuid>,
+    pub(crate) study_id: Option<String>,
+    pub(crate) round: Option<i64>,
+    pub(crate) version: Option<String>,
+    pub(crate) status: String,
+    pub(crate) engine: String,
+    pub(crate) started_by: String,
+    pub(crate) worker_mode: Option<String>,
+    pub(crate) started_at: Option<DateTime<Utc>>,
+    pub(crate) ended_at: Option<DateTime<Utc>>,
+    pub(crate) facts: Value,
+    pub(crate) checks: Value,
+    pub(crate) steps: Value,
+    pub(crate) tries: Value,
+    pub(crate) pictures: Value,
+    pub(crate) summary: String,
+    pub(crate) final_: bool,
+    pub(crate) new: bool,
+    pub(crate) dirty: HashSet<&'static str>,
 }
 
 fn ledger(r: &PgRow) -> Result<Ledger, String> {
@@ -511,19 +511,19 @@ async fn places(
 }
 
 /// What a job alone says of its ledger row (`build_ledger_db.job_fields`).
-struct JobFields {
-    status: String,
-    engine: String,
-    started_at: Option<DateTime<Utc>>,
-    ended_at: Option<DateTime<Utc>>,
-    facts: Map<String, Value>,
+pub(crate) struct JobFields {
+    pub(crate) status: String,
+    pub(crate) engine: String,
+    pub(crate) started_at: Option<DateTime<Utc>>,
+    pub(crate) ended_at: Option<DateTime<Utc>>,
+    pub(crate) facts: Map<String, Value>,
     /// None: the row keeps the line it has.
-    summary: Option<String>,
-    study_id: Option<String>,
-    round: Option<i64>,
-    worker_mode: Option<String>,
-    opus: bool,
-    build: Option<i64>,
+    pub(crate) summary: Option<String>,
+    pub(crate) study_id: Option<String>,
+    pub(crate) round: Option<i64>,
+    pub(crate) worker_mode: Option<String>,
+    pub(crate) opus: bool,
+    pub(crate) build: Option<i64>,
 }
 
 fn mapping(v: Option<&Value>) -> Option<&Map<String, Value>> {
@@ -543,7 +543,7 @@ fn unwrap_object(v: Value) -> Value {
     }
 }
 
-fn job_fields(r: &PgRow) -> Result<JobFields, String> {
+pub(crate) fn job_fields(r: &PgRow) -> Result<JobFields, String> {
     let col = |e: sqlx::Error| e.to_string();
     let payload: Option<Value> = r.try_get("dispatch_payload").map_err(col)?;
     let final_result: Option<Value> = r.try_get("final_result").map_err(col)?;
@@ -655,33 +655,48 @@ pub(super) fn lock_key(sid: uuid::Uuid) -> i64 {
 }
 
 /// `build_ledger_db.sync`, then `to_build` and the contract's dump for every row (`alist_builds`).
-async fn builds(sid: uuid::Uuid) -> Result<Vec<Value>, String> {
+pub(crate) async fn builds(sid: uuid::Uuid) -> Result<Vec<Value>, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let col = |e: sqlx::Error| e.to_string();
     let mut tx = pool.begin().await.map_err(col)?;
+    let rows = sync_in(&mut tx, sid).await?;
+    tx.commit().await.map_err(col)?;
+    let rows = rows.unwrap_or_default();
+    let numbers: HashMap<uuid::Uuid, i64> = rows.iter().map(|r| (r.id, r.number)).collect();
+    rows.iter()
+        .map(|r| dumped(to_build(r, &numbers)?))
+        .collect()
+}
+
+/// `build_ledger_db.sync` in the caller's transaction, its flush included: the part's rows in number order as flushed
+/// (nothing new or changed left in them), None when there is no such part.
+pub(crate) async fn sync_in(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    sid: uuid::Uuid,
+) -> Result<Option<Vec<Ledger>>, String> {
+    let col = |e: sqlx::Error| e.to_string();
     let part = sqlx::query(
         "SELECT owner_id, organization_id FROM chat_sessions WHERE chat_sessions.id = $1",
     )
     .bind(sid)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await
     .map_err(col)?;
     let Some(part) = part else {
-        tx.commit().await.map_err(col)?;
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let owner: String = part.try_get("owner_id").map_err(col)?;
     let organization: Option<uuid::Uuid> = part.try_get("organization_id").map_err(col)?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(lock_key(sid))
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(col)?;
     let mut rows: Vec<Ledger> = sqlx::query(
         "SELECT * FROM part_builds WHERE part_builds.session_id = $1 ORDER BY part_builds.number",
     )
     .bind(sid)
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut **tx)
     .await
     .map_err(col)?
     .iter()
@@ -695,7 +710,7 @@ async fn builds(sid: uuid::Uuid) -> Result<Vec<Value>, String> {
     )
     .bind(sid.hyphenated().to_string())
     .bind(&owner)
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut **tx)
     .await
     .map_err(col)?;
     // indexes into `rows`
@@ -832,13 +847,13 @@ async fn builds(sid: uuid::Uuid) -> Result<Vec<Value>, String> {
             row.dirty.insert("status");
         }
     }
-    flush(&mut tx, sid, &owner, organization, &rows).await?;
-    tx.commit().await.map_err(col)?;
+    flush(tx, sid, &owner, organization, &rows).await?;
     rows.sort_by_key(|r| r.number);
-    let numbers: HashMap<uuid::Uuid, i64> = rows.iter().map(|r| (r.id, r.number)).collect();
-    rows.iter()
-        .map(|r| dumped(to_build(r, &numbers)?))
-        .collect()
+    for r in &mut rows {
+        r.new = false;
+        r.dirty.clear();
+    }
+    Ok(Some(rows))
 }
 
 /// The unit of work's flush: new rows inserted in the order they were made, then each changed

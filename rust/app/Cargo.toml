@@ -98,6 +98,7 @@ model-inference = { path = "../model-inference" }
 repair-redirect-rs = { path = "../repair-redirect-rs", default-features = false }
 cancel-record-rs = { path = "../cancel-record-rs", default-features = false }
 base64 = "0.22"
+build-check-rules-rs = { path = "../build-check-rules-rs", default-features = false }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

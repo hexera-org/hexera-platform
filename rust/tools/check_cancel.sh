@@ -3,7 +3,12 @@
 # application/job_cancel.cancel_job). Before each ask the run is written at random:
 #   - its row: every jobstatus, its tenant (the caller's organisation, another, none), its owner, its cancel reason, its
 #     attempt counter and execution generation, a worker's token held or not, and its dispatch payload (none, empty, not
-#     a dict, the approved intent's fields in every type, a session id or none - a run of a part is Python's);
+#     a dict, the approved intent's fields in every type, a session id or none);
+#   - for a run of a part: the part's row or none, its ledger rows (this run's, final or not, another's), its check list
+#     (none, empty, specs good and bad, items that are no dict), a viewer payload kept for the run or not, a workspace
+#     folder for the run or not, its card (an approved direct card this run started with Opus's repair ask or without,
+#     one waiting, another run's, cut off, none), its engineer record (notes taken or not, with words or blank, asked
+#     about or not; cut off; none) and mid-run slots, the claims already made on its messages (by this run or another);
 #   - the execution fence's mirror in Redis (the holder's fingerprint, another value, none), the stream's operation keys
 #     (the closing already announced or not), the repair review's parks (open, closed, several) and the outbox rows the
 #     run already has (none, one not yet announced with a payload in any shape, one announced, more than the four a
@@ -13,11 +18,15 @@
 # 1 MiB, bodies pydantic refuses or Python's to judge), with credentials. The same request is asked of the Python API alone and of the Rust front door,
 # the run put back between the two: status and body must be the same bytes, and so must what each side leaves - the
 # job's row (times as set or not, changed or not), the parks, the outbox rows (the record's `finalized_at` aside), the
-# job's event log and keys in Redis (the closing's `ts` aside) and the commands that reached Redis for the run: the
-# fence revoke, the closing's emit and the Celery revoke broadcast on the pidbox fanout channel (its message decoded;
+# job's event log and keys in Redis (the closing's `ts` aside), the part's ledger rows (ids, `ended_at` and the build's
+# seconds aside: each side cancels at its own moment) and every object kept under the part in the store (the card,
+# the record, the slots, the claims and the run's over and settled marks; times and fresh keys aside), and the
+# commands that reached Redis for the run: the fence revoke, the closing's emit, the card's push on the part's chat
+# channel and the Celery revoke broadcast on the pidbox fanout channel (its message decoded;
 # fresh ids, times and the Lamport clock aside), and how many times the request was counted (rate-limit INCRs less
 # the DECRs that gave a count back). The tally says how many Rust answered itself.
 # Needs the recording stack up and rust/app built (target/debug/run_api, or RUN_API=<binary>). Exit 0 when they agree.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
@@ -41,11 +50,18 @@ trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/nul
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
 
 PYTHONPATH="$ROOT/src" "$ROOT/.venv/bin/python" -I - <<'EOF'
-import asyncio, base64, json, os, random, re, sys, threading, time, urllib.error, urllib.request, uuid
+import asyncio, base64, gzip, io, json, os, random, re, shutil, sys, tarfile, threading, time, urllib.error, urllib.request, uuid
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import asyncpg
 import redis
+from minio import Minio
 from meshpipeline.contracts.event_stream import fence_fingerprint
+
+STORE = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
+              secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False,
+              region=os.environ.get("MINIO_REGION", "us-east-1"))
+BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
+WORKSPACES = os.path.join(os.environ["ROOT"], os.path.expanduser(os.environ.get("WORKSPACE_BASE", "./workspaces")))
 
 ORG_A, ORG_B = "0a000000-0000-4000-8000-000000000001", "0b000000-0000-4000-8000-000000000001"
 JOBS = [f"0c4ce000-0000-4000-8000-00000000000{i}" for i in range(1, 5)]
@@ -70,14 +86,15 @@ def payload():
     if roll < 0.25:
         return r.choice([[1, 2], "payload", 3, True, [], "", 0, False, [{"mesh_engine": "gmsh"}]])
     p = {}
-    for key, pool in (("mesh_engine", ENGINES), ("engine", ENGINES), ("purpose", ["cfd", "fea", "", None, 3]),
+    for key, pool in (("mesh_engine", ENGINES), ("engine", ENGINES),
+                      ("purpose", ["cfd", "fea", "", None, 3, "internal_cfd", "external_cfd", "structural"]),
                       ("dimensionality", ["3d", "2d", "", None]), ("approved_snapshot_id", ["snap-1a2b", "", None, 42]),
                       ("job_id", ["0c4ce000-0000-4000-8000-000000000001"]), ("owner_id", ["recorder-user"])):
         if r.random() < 0.5:
             p[key] = r.choice(pool)
-    if r.random() < 0.35:
-        # a run of a part: Python's on both sides (the follow-up and the workspace's hooks)
-        p["session_id"] = r.choice([SID, SID, "5", 5, True])
+    if r.random() < 0.6:
+        # a run of a part: its follow-up and the workspace's hooks (a part id Rust does not take is Python's)
+        p["session_id"] = r.choice([SID] * 8 + ["5", 5, True, SID.upper()])
     elif r.random() < 0.3:
         p["session_id"] = r.choice(["", None, 0, False, []])
     return p
@@ -105,6 +122,64 @@ def a_case(job):
         "parks": [r.choice(["open", "open", "closed"]) for _ in range(r.choice([0, 0, 1, 1, 2]))],
         "outbox": [(r.choice(["terminal:" + job, f"terminal:{job}:old{i}"]), r.choice(ODD_PAYLOADS),
                     r.random() < 0.3) for i in range(r.choice([0, 0, 0, 1, 1, 2, 5]))],
+        "part": a_part(job),
+    }
+
+
+WORDS = ["make the fillet at the boss finer", "use 2 mm on the ribs", "", "   ", "\u3000\t", None, 5, "why is it slow?"]
+FACTS = [{}, {"cells": 120000, "seconds": 41.5}, {"cells": 3400000, "worst_shape": 0.23, "note": "kept", "bad": [1]},
+         {"base_size_mm": 2.5, "layers": 3}, "not a dict"]
+SPECS = [[], [{"name": "Cells", "field": "cells", "op": "<=", "limit": 200000}],
+         [{"field": "worst_shape", "op": ">=", "limit": 0.2}, {"field": "nope", "op": "~", "limit": 1}],
+         [{"field": "cells", "op": "<=", "limit": 1e12, "measure": 5}], [{"field": "layers", "op": "==", "limit": True}],
+         [{"name": "Build time", "field": "seconds", "op": "<=", "limit": 1e12}]]
+CARD = {"id": "c_3f9a1b2c4d5e", "revision": 3, "kind": "plan", "ref": None, "title": "Single mesh",
+        "rows": [["Mesh", "tet volume mesh, second order"], ["Mesher", "gmsh"]], "finger": "0a1b2c3d4e5f60718293",
+        "state": "approved", "at": 1766300000.5, "turn": "k_7f3", "data": {},
+        "repair": {"choice": "direct", "why": "", "by": ""}, "last_plan": "e3b0c44298fc1c149afb",
+        "approved_at": 1766300100.25, "pressed_at": 1766300090.0}
+
+
+def a_note(i):
+    n = {"id": r.choice([f"n{i}", f"n{i}", i, None]), "time": 1766300200.0 + i, "words": r.choice(WORDS)}
+    if r.random() < 0.3:
+        n["taken"] = r.choice([True, 1, False, ""])
+    if r.random() < 0.3:
+        n["about"] = r.choice(["question", "change", ""])
+    return n if r.random() < 0.97 else r.choice([["not", "a", "note"], "note"])
+
+
+def a_part(job):
+    """What the part holds when the run is a run of a part (seeded only then)."""
+    notes = [a_note(i) for i in range(r.choice([0, 0, 0, 1, 2, 3]))]
+    slots = [a_note(10 + i) for i in range(r.choice([0, 0, 0, 1, 2]))]
+    ids = {str(n.get("id")) for n in notes + slots if isinstance(n, dict)}
+    card = None
+    roll = r.random()
+    if roll < 0.75:
+        card = json.loads(json.dumps(CARD))
+        card["started"] = {"job_id": job if r.random() < 0.8 else "0c4ce000-0000-4000-8000-0000000000aa"}
+        if r.random() < 0.7:
+            card["repair_next"] = r.choice(["the wall at the boss is too thin to mesh", "", 5, "  fix_wall  "])
+        if r.random() < 0.15:
+            card["state"] = r.choice(["waiting", "starting"])
+        if r.random() < 0.1:
+            card["repair"] = {"choice": "repair", "why": "asked", "by": "user"}
+        if r.random() < 0.05:
+            card["kind"] = "study"
+    return {
+        "row": r.random() < 0.92,
+        "builds": [(n, r.choice([job, None, "other"]), r.choice([True, False, False]), r.choice(FACTS),
+                    r.choice([[], [{"name": "Cells (study limit)", "field": "cells", "op": "<=", "limit": 500000,
+                                    "value": 1, "result": "passed", "measure": None}]]))
+                   for n in range(1, r.choice([1, 1, 2, 2, 3]))],
+        "checks": r.choice(SPECS * 2 + [None, None, [5], "text", [{"field": "cells", "op": "<=", "limit": 9}, ["pairs"]]]),
+        "viewer": r.random() < 0.08, "workspace": r.random() < 0.06,
+        "card": card, "card_cut": r.random() < 0.04,
+        "record": r.choice([None, None, "record", "record", "cut"]) if notes or r.random() < 0.3 else None,
+        "notes": notes, "slots": slots,
+        "claims": {i: r.choice([job, "0c4ce000-0000-4000-8000-0000000000bb"]) for i in ids if r.random() < 0.8},
+        "marks": r.random() < 0.1,
     }
 
 
@@ -145,16 +220,103 @@ def job_keys(job):
     return [k(f"jobs:{job}:{n}") for n in ("eventseq", "eventlog", "eventops", "eventfence")]
 
 
+def engineer(name=""):
+    return f"sessions/{SID}/engineer/{name}"
+
+
+def put(key, raw):
+    raw = raw if isinstance(raw, bytes) else json.dumps(raw).encode()
+    STORE.put_object(BUCKET, key, io.BytesIO(raw), len(raw))
+
+
+def record_of(notes, cut):
+    """The engineer record as engineer/record.pack stores it: a tar.gz holding session.json (and a picture)."""
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz, tarfile.open(fileobj=gz, mode="w") as tar:
+        for name, body in (("session.json", json.dumps({"chat": [], "said": [], "midrun": notes,
+                                                         "midrun_slot_next": 0}).encode()),
+                           ("pictures/a.png", b"\x89PNG" + bytes(600))):
+            info = tarfile.TarInfo(name)
+            info.size = len(body)
+            tar.addfile(info, io.BytesIO(body))
+    raw = buf.getvalue()
+    return raw[: len(raw) // 2] if cut else raw
+
+
+async def apply_part(db, case):
+    """The part's rows and files, written only for a run of this part."""
+    for o in STORE.list_objects(BUCKET, prefix=f"sessions/{SID}/", recursive=True):
+        STORE.remove_object(BUCKET, o.object_name)
+    await db.execute("DELETE FROM part_builds WHERE session_id = $1", uuid.UUID(SID))
+    await db.execute("DELETE FROM part_check_lists WHERE session_id = $1", uuid.UUID(SID))
+    await db.execute("DELETE FROM chat_sessions WHERE id = $1", uuid.UUID(SID))
+    for d in os.listdir(WORKSPACES) if os.path.isdir(WORKSPACES) else []:
+        if d.startswith("0c4ce000-"):
+            shutil.rmtree(os.path.join(WORKSPACES, d), ignore_errors=True)
+    job, part = case["job"], case["part"]
+    if not (isinstance(case["payload"], dict) and case["payload"].get("session_id")):
+        return
+    if part["row"]:
+        await db.execute(
+            "INSERT INTO chat_sessions (id, owner_id, organization_id, messages, llm_metadata, intake_submitted, purpose, "
+            "domain, created_at, updated_at) VALUES ($1, 'recorder-user', $2, '[]', '[]', true, 'structural', 'bracket', "
+            "'2026-03-01 10:00:00+00', '2026-03-05 10:00:00+00')", uuid.UUID(SID), uuid.UUID(ORG_A))
+        used = set()
+        for n, of, final, facts, checks in part["builds"]:
+            of = None if of in used else of
+            used.add(of)
+            await db.execute(
+                "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, status, engine, "
+                "started_by, facts, checks, summary, final, created_at, updated_at) VALUES ($1, $2, 'recorder-user', $3, $4, "
+                "$5, $6, 'gmsh', 'user', $7::jsonb, $8::jsonb, 'kept line', $9, '2026-03-05 10:00:00+00', "
+                "'2026-03-05 10:20:00+00')",
+                uuid.UUID(f"0c4b0000-0000-4000-8000-00000000000{n}"), uuid.UUID(SID), uuid.UUID(ORG_A), n,
+                uuid.UUID(job) if of == job else uuid.UUID(JOBS[(JOBS.index(job) + n) % 4]) if of else None,
+                "passed" if final else "building", json.dumps(facts if isinstance(facts, dict) else {}),
+                json.dumps(checks), final)
+        if part["checks"] is not None:
+            await db.execute(
+                "INSERT INTO part_check_lists (session_id, owner_id, organization_id, checks, updated_at) VALUES "
+                "($1, 'recorder-user', $2, $3::jsonb, '2026-03-05 10:20:00+00')",
+                uuid.UUID(SID), uuid.UUID(ORG_A), json.dumps(part["checks"]))
+    if part["viewer"]:
+        await db.execute(
+            "INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, "
+            "storage_key, size_bytes, created_at, updated_at) VALUES ($1, $2, 'viewer_data', 'viewer_data', 1, 0, $3, 2, "
+            "'2026-03-05 10:10:00+00', '2026-03-05 10:10:00+00')",
+            uuid.UUID("0c4aa000-0000-4000-8000-000000000001"), uuid.UUID(job), f"jobs/{job}/viewer.json")
+        put(f"jobs/{job}/viewer.json", b"{}")
+    if part["workspace"]:
+        os.makedirs(os.path.join(WORKSPACES, job), exist_ok=True)
+        with open(os.path.join(WORKSPACES, job, "mesh_quality.json"), "w") as f:
+            json.dump({"cells": 5000}, f)
+    if part["card"] is not None:
+        raw = json.dumps(part["card"]).encode()
+        put(engineer("front_card.json"), raw[:-3] if part["card_cut"] else raw)
+    if part["record"]:
+        put(engineer("record.tar.gz"), record_of(part["notes"], part["record"] == "cut"))
+    for i, note in enumerate(part["slots"]):
+        put(engineer(f"midrun/slot/{i:06d}.json"), note)
+    for nid, by in part["claims"].items():
+        put(engineer(f"midrun/claim/{nid}.json"), {"id": nid, "by": by, "delivered": False})
+    if part["marks"]:
+        put(engineer(f"midrun/over/{job}.json"), {"job": job})
+
+
 async def apply(db, case):
+    await db.execute("DELETE FROM artifacts WHERE id::text LIKE '0c4aa000-%'")
+    await db.execute("DELETE FROM part_builds WHERE session_id = $1", uuid.UUID(SID))
     await db.execute("DELETE FROM simulation_jobs WHERE id::text LIKE '0c4ce000-%'")
     for j in JOBS:
         Q.delete(*job_keys(j))
     job = case["job"]
     if job not in JOBS:
+        await apply_part(db, {"job": job, "payload": None, "part": {}})
         return
     for j in JOBS:
         mine = j == job
-        c = case if mine else {"status": "succeeded", "org": ORG_A, "owner": "recorder-user", "payload": None,
+        c = case if mine else {"status": "succeeded", "org": ORG_A, "owner": "recorder-user",
+                               "payload": {"session_id": SID, "mesh_engine": "gmsh"} if (int(j[-1]) + len(job)) % 2 else None,
                                "reason": None, "attempt": 1, "gen": 0, "token": None}
         await db.execute(
             "INSERT INTO simulation_jobs (id, owner_id, organization_id, status, created_at, updated_at, started_at, "
@@ -166,6 +328,7 @@ async def apply(db, case):
             uuid.UUID(j), c["owner"], uuid.UUID(c["org"]) if c["org"] else None, c["status"], c["attempt"],
             json.dumps(c["payload"]) if c["payload"] is not None else None, c["reason"], c["gen"],
             uuid.UUID(c["token"]) if c["token"] else None)
+    await apply_part(db, case)
     for i, status in enumerate(case["parks"]):
         await db.execute(
             "INSERT INTO repair_review_parks (id, job_id, created_at, status, closed_at, closed_by, kept_operations, "
@@ -223,6 +386,9 @@ threading.Thread(target=monitor, daemon=True).start()
 time.sleep(0.5)
 UUIDS = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 TS = re.compile(r'(\\*"(?:ts|finalized_at)\\*": \\*")[0-9T:.+-]+')
+CARD_IDS = re.compile(r'\bc_[0-9a-f]{12}\b')
+TIMES = re.compile(r'\b1[78][0-9]{8}\.[0-9]+\b|\b1[78][0-9]{8}\b(?=[,}\]])')
+HEX = re.compile(r'\b[0-9a-f]{32}\b')
 
 
 def window(n, side):
@@ -247,13 +413,15 @@ def blank(text, job):
     names = {job: "<job>"}
     text = re.sub(r'(\\?"(?:clock|expires)\\?": )[0-9.e+-]+', r"\1<n>", text)
     text = TS.sub(r"\1<t>", text)
+    text = TIMES.sub("<time>", text)
+    text = CARD_IDS.sub(lambda m: names.setdefault(m[0], f"<card{len(names)}>"), text)
     return UUIDS.sub(lambda m: names.setdefault(m[0], f"<id{len(names)}>"), text)
 
 
 def broker(seen, job):
     """The run's commands in order (the fence, the event stream and the pidbox broadcast), then how many times the
     request was counted: each INCR of a rate-limit bucket, less each DECR that gave a count back."""
-    kept = [c for c in seen if ("jobs:" in c or "pidbox" in c) and "rl:" not in c]
+    kept = [c for c in seen if ("jobs:" in c or "pidbox" in c or "PUBLISH chat:" in c) and "rl:" not in c]
     counted = sum(1 for c in seen if c.startswith("INCR") and "rl:" in c) - sum(
         1 for c in seen if c.startswith("DECR") and "rl:" in c)
     return [blank(decoded(c), job) for c in kept] + [f"counted {counted}"]
@@ -281,7 +449,33 @@ async def left(db, job):
         stream[key] = (t, Q.get(key) if t == b"string" else sorted(Q.smembers(key)) if t == b"set"
                        else [blank(x.decode(), job) for x in Q.lrange(key, 0, -1)] if t == b"list" else None,
                        Q.ttl(key) > 0)
-    return jobs, parks, outbox, stream
+    builds = [tuple(x) for x in await db.fetch(
+        "SELECT (CASE WHEN id::text LIKE '0c4b0000-%' THEN id::text ELSE 'new' END), number, job_id::text, "
+        "parent_build_id IS NULL, study_id, round, version, status, engine, started_by, worker_mode, started_at::text, "
+        "ended_at IS NULL, facts::text, checks::text, steps::text, tries::text, pictures::text, summary, final, owner_id, "
+        "organization_id::text, updated_at = '2026-03-05 10:20:00+00' FROM part_builds WHERE session_id = $1 ORDER BY number",
+        uuid.UUID(SID))]
+    # the build's seconds run to each side's own moment of cancelling
+    secs = re.compile(r'("seconds": )[0-9.e+-]+')
+    def timed(checks):
+        got = json.loads(checks)
+        for c in got if isinstance(got, list) else []:
+            if isinstance(c, dict) and c.get("field") == "seconds" and isinstance(c.get("value"), (int, float)):
+                c["value"] = "<s>"
+        return json.dumps(got)
+    builds = [b[:13] + (secs.sub(r"\1<s>", b[13]), timed(b[14])) + b[15:] for b in builds]
+    builds = [tuple(blank(x, job) if isinstance(x, str) else x for x in b) for b in builds]
+    kept = {}
+    for o in STORE.list_objects(BUCKET, prefix=f"sessions/{SID}/", recursive=True):
+        raw = STORE.get_object(BUCKET, o.object_name).read()
+        try:
+            text = raw.decode()
+        except UnicodeDecodeError:
+            text = f"<{len(raw)} bytes {hash(raw)}>"
+        kept[HEX.sub("<hex>", blank(o.object_name, job))] = (HEX.sub("<hex>", blank(text, job)), o.content_type
+                                                             or STORE.stat_object(BUCKET, o.object_name).content_type)
+    ws = os.path.isdir(os.path.join(WORKSPACES, job)) and sorted(os.listdir(os.path.join(WORKSPACES, job)))
+    return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws
 
 
 async def main():
@@ -317,6 +511,10 @@ async def main():
         rust[how] = rust.get(how, 0) + 1
         if case["race"] and case["job"] in JOBS:
             tally["raced"] = tally.get("raced", 0) + 1
+        if pa[0] == 200 and isinstance(case["payload"], dict) and case["payload"].get("session_id") \
+                and b'"already_cancelled":false' in pa[2]:
+            what = "a job of a part cancelled by " + ("Rust" if by_rust else "Python")
+            tally[what] = tally.get(what, 0) + 1
         if pa[0] == 200:
             what = "already cancelled" if b'"already_cancelled":true' in pa[2] else "cancelled"
             tally[what] = tally.get(what, 0) + 1
@@ -324,11 +522,12 @@ async def main():
             bad += 1
             if bad < 8:
                 print("DIFF", rnd, job, user, case, body[:200], ctype, "\n  python", pa, "\n  rust  ", ra)
-                for name, a, b in zip(("job", "parks", "outbox", "stream"), pl, rl):
+                for name, a, b in zip(("job", "parks", "outbox", "stream", "ledger", "store", "workspace"), pl, rl):
                     if a != b:
                         print(f"  {name} python", a, f"\n  {name} rust  ", b)
                 if ps != rs:
                     print("  redis python", ps, "\n  redis rust  ", rs)
+    await apply_part(db, {"job": MISSING, "payload": None, "part": {}})   # (the part's files and folders gone again)
     await db.close()
     print(f"asked {asked}, statuses {statuses}, differ {bad}; {rust}; {tally}")
     return 1 if bad else 0

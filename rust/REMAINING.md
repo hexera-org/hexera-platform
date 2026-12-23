@@ -109,9 +109,13 @@ cad 143k) stays Python by ADR-001.
 
 ## Multi-unit chains (no single blocker, long)
 
-- `POST /api/v1/simulation/{job_id}/cancel`: the outcomes that change nothing (`units/cancel_read.rs`) and the cancel of a
-  job still going that belongs to no part (`units/job_cancel.rs`, cancel-record-rs) are in Rust. Python keeps the cancel of
-  a job of a part, which waits on `engineer_followup.after_run` and the `job_end` hooks; the steps below are the whole cancel:
+- `POST /api/v1/simulation/{job_id}/cancel`: in Rust are the outcomes that change nothing (units/cancel_read.rs), the
+  cancel of a job of no part, and the cancel of a job of a part whose follow-up and job_end hooks Rust does exactly
+  (units/job_end.rs, decided before counting and under the row lock). Python keeps a job of a part whose follow-up claims a
+  leftover message (engineer_chat.ask / _ask_unasked for Opus, or card_rule.put_up plus message.keep_change_request), one
+  with a viewer payload (grid_payload.stored_grid, plot_spreads.of_job, surface_extras.summary_facts), one with a workspace
+  folder (build_ledger_db.workspace_record), a check list whose items are not dicts, or a part id in another spelling.
+  The whole cancel, for reference:
   - under the lock: lease eviction, the terminal transition, the review park, the final-result builders
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;
   - after the commit: the Celery revoke, the outbox delivery, `engineer_followup.after_run` and the

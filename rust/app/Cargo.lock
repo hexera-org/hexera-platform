@@ -310,6 +310,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-check-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "build-ledger-record-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "build-details-rs"
 version = "0.1.0"
 dependencies = [
@@ -2905,6 +2920,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "billing-service-rs",
+ "build-check-rules-rs",
  "build-details-rs",
  "build-graph-rs",
  "build-ledger-data-rs",

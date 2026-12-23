@@ -7,12 +7,12 @@
 //!   delivery (`outbox_publisher.deliver_own_terminal_event`: the closing line on the job's event stream), then the
 //!   engineer's follow-up and the workspace's `job_end` hooks.
 //!
-//! Rust takes the job only when those last two do nothing: a job of no part (`cancel_record.part_of` is ""), for which
-//! `engineer_followup.after_run` returns before it writes and `ws_registry.job_ended` before any hook. A job of a part
-//! is Python's (the follow-up asks Opus and keeps cards; the hooks write the build ledger, the card and the build's
-//! measures), as is a process whose launcher or event settings Python would not start with. That is decided on the row
-//! as the lock reads it, before anything is counted: the row is locked first and held through the count, so it cannot
-//! change between the decision and the writes.
+//! Rust takes a job of no part (`cancel_record.part_of` is ""), for which `engineer_followup.after_run` returns before it
+//! writes and `ws_registry.job_ended` before any hook, and a job of a part whose follow-up and hooks it does exactly
+//! (`job_end.rs`: no message left for Opus or the card, no workspace folder or viewer payload, a check list of dicts).
+//! Any other job is Python's, as is a process whose launcher or event settings Python would not start with. That is
+//! decided at the peek, before anything is counted, and again under the row lock before anything is written; a job
+//! that changed in between goes to Python with its count given back.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -30,6 +30,10 @@ use sqlx::{Postgres, Row, Transaction};
 use crate::auth::{self, Credential, Principal};
 use crate::python_api::{self, int_env, optional_env};
 use crate::stored_json;
+
+/// The follow-up and the `job_end` hooks of a job of a part.
+#[path = "job_end.rs"]
+mod job_end;
 
 /// What became of the request: answered here, or handed back (nothing counted, nothing written) for Python.
 pub(super) enum Ran {
@@ -143,8 +147,10 @@ pub(super) async fn running(
     let (Some(pool), Some((celery, ttl))) = (crate::db::pool(), settings()) else {
         return Ran::Python(parts, bytes);
     };
-    if !of_no_part(&payload_value(payload.as_deref())) {
-        return Ran::Python(parts, bytes);
+    match part_of(&payload_value(payload.as_deref())) {
+        Some(part) if part.is_empty() => {}
+        Some(part) if matches!(job_end::decide(pool, job_id, &part).await, Ok(true)) => {}
+        _ => return Ran::Python(parts, bytes),
     }
     let reason = reason_of(&bytes);
     let req = Request::from_parts(parts, axum::body::Body::empty());
@@ -172,13 +178,22 @@ pub(super) async fn running(
         Err(e) => Err(e.to_string()),
     };
     let (tx, row) = match locked {
-        Ok((tx, Some(r))) if !terminal(&r.status) && !of_no_part(&r.dispatch_payload) => {
-            drop(tx);
-            return given_back(to_give_back, parts, bytes).await;
-        }
         Ok(got) => got,
         Err(_) => return given_back(to_give_back, parts, bytes).await,
     };
+    if let Some(r) = &row
+        && !terminal(&r.status)
+    {
+        let ours = match part_of(&r.dispatch_payload) {
+            Some(part) if part.is_empty() => true,
+            Some(part) => matches!(job_end::decide(pool, job_id, &part).await, Ok(true)),
+            None => false,
+        };
+        if !ours {
+            drop(tx);
+            return given_back(to_give_back, parts, bytes).await;
+        }
+    }
     let answer = match row {
         // a job that vanished or finished since the peek: answered as the lock reads it
         None => {
@@ -232,9 +247,9 @@ fn payload_value(text: Option<&str>) -> Value {
         .unwrap_or(Value::Null)
 }
 
-/// Whether the job belongs to no part (`cancel_record.part_of` is ""): its follow-up and its hooks do nothing.
-fn of_no_part(payload: &Value) -> bool {
-    matches!(cancel_record_rs::port::part_of(payload.clone()), Ok(part) if part.is_empty())
+/// `cancel_record.part_of`: the part the job belongs to ("" for none; None where the port refuses the payload).
+fn part_of(payload: &Value) -> Option<String> {
+    cancel_record_rs::port::part_of(payload.clone()).ok()
 }
 
 /// The cancel's one transaction and what follows its commit; the reason kept (`reason or None`). Err where Python
@@ -249,6 +264,8 @@ async fn cancel(
 ) -> Result<Option<String>, String> {
     let reason = cancel_record_rs::port::kept_reason(Some(reason.to_owned()))?;
     let row_id = r.id;
+    // (the part this job belongs to, read now: the row is not read again after the commit)
+    let part_id = part_of(&r.dispatch_payload).unwrap_or_default();
     // 1. EVICT THE WORKER (LeaseRepository.evict_owner): the mirror its token authorises revoked, best-effort, then the
     //    token cleared (the ORM's flush: the columns changed, and `updated_at` by its onupdate). `_locked_job` reads the
     //    row again under the lock (FOR NO KEY UPDATE, populate_existing): the holder is the one it reads.
@@ -385,7 +402,9 @@ async fn cancel(
     if let Err(e) = deliver(pool, row_id, ttl).await {
         eprintln!("outbox: fast-path delivery failed job_id={id} - {e}; recovery sweep will retry");
     }
-    // engineer_followup.after_run and ws_registry.job_ended: nothing for a job of no part (decided before counting)
+    // MESSAGES SENT DURING THE RUN THAT NO BUILD TOOK UP, then THE WORKSPACE'S JOB END (job_end.rs)
+    job_end::after_run(pool, row_id).await;
+    job_end::job_ended(pool, row_id, &part_id).await;
     Ok(kept)
 }
 
