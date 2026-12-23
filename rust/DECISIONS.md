@@ -174,3 +174,17 @@ cases and 91 held-out ones, every line reached.
 Decision: `[[size]]` for this unit, up to 11x (rust/obligations-decisions.toml). Every other unit stays under ADR-014.
 Consequences: a later shared, gated port of stdlib json would let this crate shrink back under the limit and the
 allowance be removed.
+
+## ADR-017: A dependency's sentence holds its words
+Status: accepted (2026-12-23, owner: "sure if you think it helps"). Changes rust-anything's `literals` check (local patch
+94249b6), which amends nothing else.
+Context: the check fails a port whose code, or a gated dependency's, writes values its recording holds. card-rules-rs
+records realistic card forms, so words such as "standard" and "tetrahedra" are recorded values, and the check found them
+inside long prompt sentences of turn-rs, sentences turn.py spells word for word.
+Decision: a recorded value found only inside a gated dependency's long literal (60 characters or more) that the
+dependency's own original spells whole is ported with that sentence: excused, and counted on the verdict. A long literal
+the original does not spell whole (a table the port encodes another way, such as `"a=b c=d"` or `"x|y|z"`) is judged as
+before, and so is every literal of the port's own files. Two related local patches (0675d47, 01eda2b) leave out the
+tool's own generated text in a dependency's bindings.
+Consequences: card-rules-rs went from 9 flagged values to 7; those 7 sit in such tables and short table entries and need
+a decision of their own.
