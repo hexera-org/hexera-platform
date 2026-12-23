@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/step_ack.py",
-  "files": 13,
-  "fingerprint": "0d1500bb14725370",
+  "files": 15,
+  "fingerprint": "c4e26a1551228df1",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -10,10 +10,12 @@
     "src/meshpipeline/agents/intake/reply_rules.py": "9db364b9ccadb8216b1c013f9ea0f740ffa914d202b8727ddb1e1505e29994ca",
     "src/meshpipeline/agents/intake/step_ack.py": "7814a44914a8bd5a5652b7093e7c69c98cc4fb06ae16867059170e333e2b1a9f",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/check_hold.py": "4f1b42a16d02ca376a4c597b6d0e7d7f1d34fe86b6ef6c9744cab35326531050",
     "src/meshpipeline/application/flow_kind.py": "53198ef5600f5acd1e68ecfd2e35aa6aacbca52d9d1ff52190bbc3d32bce9663",
-    "src/meshpipeline/application/geometry_hold.py": "1c366e6dac81be3596b8ec1d796aecfdc04d3dff57b5bb284ae7d2f1bc7d9f0d",
+    "src/meshpipeline/application/geometry_hold.py": "e9316ebf104c9de70d97238fb2f41f3497075f3406f63c424a0ede6ceeb1d8db",
     "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
     "src/meshpipeline/application/purpose_map.py": "4ba68d1ea0b25158fa841889ab23f4460d748e48f7574e99a6b54625f7cce611",
+    "src/meshpipeline/application/reading_stop_rules.py": "2048d13446699c3a812672f10d03111e496f2de97ef3f4f896c7d2f820ff3819",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3"
   },
@@ -60,10 +62,12 @@
     "src/meshpipeline/agents/intake/flow.py",
     "src/meshpipeline/agents/intake/reply_rules.py",
     "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/check_hold.py",
     "src/meshpipeline/application/flow_kind.py",
     "src/meshpipeline/application/geometry_hold.py",
     "src/meshpipeline/application/mesh_as_table.py",
     "src/meshpipeline/application/purpose_map.py",
+    "src/meshpipeline/application/reading_stop_rules.py",
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/element_words.py"
   ],

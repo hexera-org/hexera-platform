@@ -39,7 +39,7 @@ fn now() -> f64 {
 }
 
 /// A stored object as Python's `json.loads(store.get_bytes(key))` reads it.
-enum Stored {
+pub(super) enum Stored {
     /// `ObjectNotFound`
     Missing,
     /// any other failure: the store's, or bytes `json.loads` refuses
@@ -49,7 +49,7 @@ enum Stored {
 
 /// Err when only Python reads the bytes (another encoding, nesting past the reader's depth, a key holding half of a
 /// surrogate pair): the message is then Python's, decided before anything is written.
-async fn stored(key: &str) -> R<Stored> {
+pub(super) async fn stored(key: &str) -> R<Stored> {
     match crate::storage::read_object(key).await {
         Err(ReadError::NotFound) => Ok(Stored::Missing),
         Err(ReadError::Storage) => Ok(Stored::Failed),
@@ -283,9 +283,12 @@ async fn fit(
         return Ok(None);
     }
     let (f, s, c, t) = facts(&session, &owner);
-    if engineer_owner_rs::port::applies_data(f.clone(), s.clone(), c.clone(), t.clone()) != Ok(true)
-    {
-        return Ok(None);
+    // at the plan step (`applies`) Opus reads the message at once; before it (`OPUS_EARLY`) the part check's bookkeeping
+    // runs first, and only a turn whose bookkeeping writes nothing is answered here (`opus_early.rs`)
+    match engineer_owner_rs::port::applies_data(f.clone(), s.clone(), c.clone(), t.clone()) {
+        Ok(true) => {}
+        Ok(false) if super::opus_early::quiet(sid_text, &session).await? => {}
+        _ => return Ok(None),
     }
     // what `ask` reads: the latest view and the question the last turn asked; and the contexts kept, with a context
     for name in ["owed.json", "plan.json"] {

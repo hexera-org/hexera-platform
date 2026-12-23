@@ -19,6 +19,12 @@
 # byte); the conversation's line of turns (talk_order); and what was pushed on the part's channel. A request Rust
 # leaves to Python is answered by Python on both sides: only its status is compared, and it is counted apart. Every
 # model provider is rust/tools/fake_models.py (a 500 for anything), so no request leaves the machine.
+# A share of the rounds (EARLY, default 0.4) is Opus's part before the plan step (message._opus_early): no plan of its
+# own yet, and the part check the bookkeeping reads seeded at random under geometry_check/ (the check pending, scouted
+# with or without a preview, ready with a sizing, failed for each reason, with and without its one rerun; the naming's
+# marker asked, withdrawn or late; the workers' heartbeats fresh, stale, ended or from an earlier attempt; the
+# confirmation; values of the wrong type; times a few seconds to a day old), each round tallied by what
+# application/check_hold.bookkeeping_due decides over what was seeded.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -123,7 +129,23 @@ PLAN_STEP = {"status": "awaiting_confirmation", "payload": {"mesh_engine": "gmsh
              "expires_at": 4e9}
 
 
-def session_row(plan_step):
+def session_row(plan_step, early=False):
+    if early:
+        # Opus's part before the plan step: a solid or a 3D flow (or nothing said yet) from CAD or a triangle file, no
+        # plan of its own yet (none, one with no payload, or one whose part check was opened again); now and then the
+        # route Opus set kept on a user message (purpose_map.with_route_set: read when the plan's record has none)
+        said = messages()
+        users = [m for m in said if m["role"] == "user"]
+        if users and r.random() < 0.35:
+            users[-1]["analysis_set"] = r.choice(["fea", "external_cfd", "internal_cfd", "cfd", "fea", "bogus"])
+            if r.random() < 0.1:
+                users[-1]["opus_off"] = True
+        return {"purpose": r.choice(["structural"] * 3 + ["external_cfd", "internal_cfd", None, None]),
+                "dimensionality": r.choice(["3D"] * 5 + [None]), "input_kind": r.choice([None, "solid"]),
+                "messages": said, "intake_patches": patches(),
+                "intake_gate": r.choice([None, {}, {"approval": {"status": "awaiting_confirmation"}},
+                                         {"approval": {**PLAN_STEP, "part_reopened": True}}]),
+                "geometry_source_id": r.choice(list(SOURCES)[:3]), "job_id": None}
     if plan_step:
         # Opus's part at the plan step: a solid or a 3D flow from CAD or a triangle file, its plan waiting (or moved on)
         approval = r.choice([PLAN_STEP] * 5 + [{**PLAN_STEP, "status": r.choice(["approved", "invalidated", ""])},
@@ -144,7 +166,97 @@ RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under lo
            {"analysis": "internal_cfd", "flow": "internal", "said": "water through it"}, {"flow": "external"}]
 
 
-def store_seed(sid, plan_step):
+LONE = "\ud83d mm"   # half of a surrogate pair, as json.dumps writes it
+
+
+def part_check(now):
+    """The part check as a session before its plan step holds it (application/check_hold: what the bookkeeping reads):
+    {name under geometry_check/: value}. Every time is a few seconds to a day before `now`, never within ten seconds of
+    a limit (Rust asks a few seconds after Python); now and then a value of the wrong type."""
+    times = [now - 3, now - 60, now - 250, now - 400, now - 950, now - 1500, now - 4000, now - 90000]
+    odd = [None, 0, "", False, True, now - 30, str(now - 40), " %s " % (now - 100), "abc", [1], {"a": 1}, 10 ** 400,
+           float("nan"), float("inf"), LONE, int(now - 20)]
+
+    def part(marker=None):
+        p = {}
+        if r.random() < 0.6:
+            p["beat_at"] = r.choice(times[:4] * 6 + times * 2 + odd)
+        if r.random() < 0.15:
+            p["ended_at"] = r.choice([now - 10, 0, None, "x"])
+        if marker is not None and r.random() < 0.6:
+            p["marker"] = r.choice([marker, marker, marker + 0.0004, marker + 0.5, "x", None, str(marker)])
+        if r.random() < 0.4:
+            p["picked_at"] = r.choice([now - 5, now - 2000, (marker or now) + 2, (marker or now) - 3, "y", None])
+        p["step"] = r.choice(["drawing", "measuring", "naming"])
+        return p
+
+    def holder():
+        if r.random() < 0.1:
+            return r.choice([[1], "facts", None, 2])
+        h = {"size_mm": [120.5, 40.0, 3.25], "bodies": r.choice([1, 2])}
+        if r.random() < 0.8:
+            h["notes"] = r.choice([["Bracket, 120 mm"], [], None, "a note", 3, {"k": 1}, True, LONE])
+        if r.random() < 0.3:
+            h["validity"] = r.choice([{"kind": "unchecked", "summary": "x"}, {"kind": "clean"}, "v"])
+        return h
+
+    out = {}
+    pick = r.random()
+    if pick < 0.08:
+        return out                                       # no check yet
+    if pick < 0.1:
+        out["scout.json"] = r.choice([[1, 2], "scouted", 5, True, {}])
+    else:
+        status = r.choice(["pending"] * 4 + ["scouted"] * 5 + ["ready"] * 2 + ["failed"] * 3 + ["unsupported", None, 1])
+        s = {"status": status, "session_id": "s"}
+        if r.random() < 0.9:
+            s["written_at"] = r.choice(times * 8 + odd)
+        if r.random() < 0.3:
+            s["soft_limit_s"] = r.choice([600, 1800, 0, "x", None, "90", 120.5])
+            s["hard_limit_s"] = r.choice([660, 2000, 0, "y", None, "100", float("nan")])
+        if status == "scouted" and r.random() < 0.5:
+            s["preview"] = r.choice(["running", "running", "kept", None])
+        if r.random() < 0.5:
+            s["facts"] = holder()
+        if r.random() < 0.4:
+            s["proposal"] = holder()
+        if status == "ready" and isinstance(s.get("facts"), dict) and r.random() < 0.6:
+            s["facts"]["fea_plan"] = r.choice([{"sizing": True, "until": r.choice([now - 10, now + 500, 0, "x", None])},
+                                               {"sizing": True, "where": "vm-3"}, {"sizing": True}, {"sizing": False}])
+        if status == "failed" or r.random() < 0.1:
+            s["reason"] = r.choice(["the worker drawing your part stopped", "the worker naming your part stopped",
+                                    "the drawing took too long", "the geometry check could not be started: no worker",
+                                    "OCP: the file could not be read", None, "", 4, LONE])
+            if r.random() < 0.6:
+                s["retry"] = r.choice(["scout", "naming", "other", None])
+            if r.random() < 0.5:
+                s["step"] = r.choice(["scout", "naming", "x"])
+            if r.random() < 0.4:
+                s["auto_rerun"] = r.choice([now - 100, 0, None, True])
+        out["scout.json"] = s
+    if r.random() < 0.6:
+        q = {"session_id": "s", "purpose_text": r.choice(["Structural FEA of the solid.", "Bracket under a static load"])}
+        if r.random() < 0.9:
+            q["requested_at"] = r.choice(times * 8 + odd)
+        if r.random() < 0.2:
+            q["withdrawn"] = r.choice([True, 1, "", 0, None, "yes"])
+        if r.random() < 0.3:
+            q["naming_soft_limit_s"] = r.choice([300, 0, "x", None])
+            q["naming_hard_limit_s"] = r.choice([400, 5000, "y", None])
+        out["naming.json"] = r.choice([q] * 20 + [[1], "naming", 0, {}])
+    if r.random() < 0.75:
+        marker = out.get("scout.json", {}).get("written_at") if isinstance(out.get("scout.json"), dict) else None
+        marker = marker if isinstance(marker, float) else None
+        prog = {}
+        if r.random() < 0.75:
+            prog["scout"] = r.choice([part(marker)] * 5 + [None, "x"])
+        if r.random() < 0.55:
+            prog["naming"] = r.choice([part()] * 5 + [None, 7])
+        out["progress.json"] = r.choice([prog] * 30 + [[], "x", 3])
+    return out
+
+
+def store_seed(sid, plan_step, early=False, purpose=None):
     """{name under sessions/{sid}/: bytes}."""
     now = time.time()
     objs = {}
@@ -160,15 +272,35 @@ def store_seed(sid, plan_step):
         else:
             objs[name] = json.dumps(value).encode()
 
-    rec = r.choice(RECORDS[2:4] * 6 + RECORDS) if plan_step else r.choice(RECORDS)
+    if early:
+        # before the plan step the card settles the plan's record first when it holds no analysis and one can be told
+        # (card_part.settle_record, a write: Python's), so mostly a record with its analysis, or none on a part with
+        # nothing said
+        cfd = {"analysis": "cfd", "flow": "", "said": "a flow, its kind not said yet"}
+        rec = r.choice(RECORDS[2:4] * 4 + RECORDS + [cfd]) if purpose else \
+            r.choice([None] * 4 + RECORDS[2:5] * 2 + [{}, cfd])
+    else:
+        rec = r.choice(RECORDS[2:4] * 6 + RECORDS) if plan_step else r.choice(RECORDS)
     if rec is not None:
         put("geometry_check/opus_stage.json", rec)
         flow = rec.get("flow") or ""
-        if flow and r.random() < 0.7:  # the part check drawn for the record kept (else it is drawn again: Python's)
+        if flow and not early and r.random() < 0.7:  # the part check drawn for the record kept (else drawn again)
             put("geometry_check/scout.json", {"status": "done", "facts": {}, "opus_stage": rec,
                                               "proposal": {"flow": flow, "part": "the pipe", "size_mm": [120, 40, 40],
                                                            "scale_to_m": 0.001}})
-    put("geometry_check/confirmed.json", {"fea_mesh_as": r.choice(["solid"] * 4 + ["shell", None])}, 0.4)
+    if early:  # the part check the bookkeeping reads (a check stopped or timed out, a naming on its way, ...)
+        check = part_check(now)
+        flow = (rec or {}).get("flow") or ""
+        if flow and isinstance(check.get("scout.json"), dict) and r.random() < 0.8:
+            # drawn for the flow the record keeps (else the stage is drawn again first: geometry_check.restage, Python's)
+            check["scout.json"].update(opus_stage=rec, proposal={**(check["scout.json"].get("proposal") or {}),
+                                                                  "flow": flow, "part": "the pipe"}
+                                       if isinstance(check["scout.json"].get("proposal"), (dict, type(None)))
+                                       else {"flow": flow, "part": "the pipe"})
+        for name, value in check.items():
+            put(f"geometry_check/{name}", value)
+    put("geometry_check/confirmed.json", {"fea_mesh_as": r.choice(["solid"] * 4 + ["shell", None])},
+        0.15 if early else 0.4)
     last = f"{r.getrandbits(128):032x}"
     status = r.choice(["done", "done", "failed", "stopped", "queued", "thinking"])
     if r.random() < 0.6:
@@ -224,6 +356,27 @@ def body_of(sid):
     if b.get("context") and r.random() < 0.1:  # the key twice: json.loads keeps the last value
         raw = '{"context": {"step": "first"}, ' + raw[1:]
     return raw.encode()
+
+
+def bookkeeping(objs):
+    """What _opus_early's bookkeeping decides over the part check as seeded (application/check_hold.bookkeeping_due):
+    "nothing", "queue", a step to run again, or the exception it raises (Python's 500)."""
+    sys.path.insert(0, os.path.join(e["ROOT"], "src"))
+    from meshpipeline.application import check_hold as CH
+
+    def read(name):
+        raw = objs.get(f"geometry_check/{name}")
+        return None if raw is None else json.loads(raw)
+    try:
+        progress = read("progress.json")
+    except ValueError:
+        progress = None
+    try:
+        due = CH.bookkeeping_due(read("scout.json"), read("naming.json"), progress if isinstance(progress, dict) else {},
+                                 "geometry_check/confirmed.json" in objs, time.time())
+    except Exception as exc:  # noqa: BLE001 - a 500 on both sides
+        return type(exc).__name__
+    return due or "nothing"
 
 
 KEY = re.compile(r"[0-9a-f]{32}")
@@ -325,18 +478,28 @@ async def main():
                      "'sources/x/Board.ecxml', repeat('e', 64), 1024, now())", uuid.UUID(list(SOURCES)[3]),
                      uuid.UUID("0a000000-0000-4000-8000-000000000001"))
     fb = e["FALLBACKS"]
+    pylog = os.path.join(os.path.dirname(fb), "om-python.log")
+    kept_books = lambda: [l for l in (open(pylog, errors="replace").read().splitlines() if os.path.exists(pylog) else [])
+                          if "Opus's part before the plan step - bookkeeping only" in l]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/chat/message" in l]
     bad, asked, by, statuses, tally = 0, 0, {}, {}, {}
     for rnd in range(int(e.get("ROUNDS", "300"))):
         sid = r.choice(OWN)
-        plan_step = r.random() < 0.8
-        row, objs, body = session_row(plan_step), store_seed(sid, plan_step), body_of(sid)
+        early = r.random() < float(e.get("EARLY", "0.4"))
+        plan_step = not early and r.random() < 0.8
+        row = session_row(plan_step, early)
+        objs, body = store_seed(sid, plan_step, early, row["purpose"]), body_of(sid)
         seeded = set(KEY.findall(" ".join(objs) + " " + " ".join(v.decode("utf-8", "replace") for v in objs.values())))
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             stamped = await apply(db, sid, row, objs)
-            had = len(lines())
+            had, booked = len(lines()), kept_books()
             answer, pushed = await asyncio.to_thread(ask, port, sid, body)
+            if port == int(e["PY_PORT"]):
+                # whether Python took Opus's part before the plan step (its log line), and whether it queued the naming
+                books = kept_books()[len(booked):]
+                path = "" if not books else " - its bookkeeping queued the naming" if "(naming queued)" in books[-1] \
+                    else " - its bookkeeping queued nothing"
             keys = keys_made(sid, seeded)
             status, ctype, raw = answer
             got.append(((status, ctype, blank(raw.decode("utf-8", "replace"), keys)), pushed,
@@ -346,6 +509,12 @@ async def main():
         statuses[pa[0]] = statuses.get(pa[0], 0) + 1
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         by[k] = by.get(k, 0) + 1
+        if early and path:
+            due = bookkeeping(objs)
+            by[f"{k} before the plan step ({due}){path}"] = by.get(f"{k} before the plan step ({due}){path}", 0) + 1
+            if any("analysis_set" in m for m in row["messages"]):
+                by[f"{k} before the plan step, a route kept on a message"] = \
+                    by.get(f"{k} before the plan step, a route kept on a message", 0) + 1
         if json.loads(body).get("context"):
             by[k + " with a context"] = by.get(k + " with a context", 0) + 1
         if not by_rust:

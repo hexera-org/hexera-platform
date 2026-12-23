@@ -699,6 +699,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "check-hold-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3025,6 +3038,7 @@ dependencies = [
  "chat-extras-view-rs",
  "chat-history-rs",
  "chat-push-payloads-rs",
+ "check-hold-rs",
  "chrono",
  "confirm-scale-rs",
  "confirmation-holds-rs",

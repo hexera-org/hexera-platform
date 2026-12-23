@@ -11,11 +11,8 @@ each unit's row says). The 5 left are the settings-dependent pages; two wired ro
   after `_to_opus`). The child job, operation key and enqueue are reached only from the card's Proceed;
 - `POST /api/v1/chat/message`: the outcomes that change nothing, and a typed message (with or without a context) on Opus's
   part at the plan step with no run, are in Rust (units/chat_message.rs, units/opus_turn.rs; check_opus_message.sh). Python
-  keeps faces and attachments; Opus's part before the plan step (`_opus_early`'s bookkeeping: the pure decision is written
-  and matches 2554/2554, kept at /tmp/claude-1000/s/037225821109/scratchpad/ch/early; its gate's size check needs
-  geometry_check's time_boxed/retry_step/rerun_due/limits_of/kept_preview/jsonable and geometry_hold's hold_decision moved
-  into the new module, after which build-graph-detail, build-graph, fea-check, flow, message-words, plan-submission, run-of
-  and step-ack are recorded again); runs going or dispatched; ended unasked turns; a card or plan record that must be
+  keeps faces and attachments; Opus's part before the plan step is in Rust when its bookkeeping writes nothing (units/opus_early.rs, check-hold-rs);
+  Python keeps the check run again by itself and the naming queued once the route is set; runs going or dispatched; ended unasked turns; a card or plan record that must be
   written first; an internal flow on the record; every model call.
 - (left) settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`, which
   move at the lift.

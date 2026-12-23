@@ -1,13 +1,14 @@
 {
   "unit": "src/meshpipeline/application/build_graph_detail.py",
-  "files": 6,
-  "fingerprint": "de9b967ab0d93198",
+  "files": 7,
+  "fingerprint": "0672b6a8ed25152f",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/build_graph_detail.py": "acf1db8b7c05f7607dd80d8c9ca7bbff6fb5db9e4422a4040b2ff8e0d8d08240",
+    "src/meshpipeline/application/check_hold.py": "4f1b42a16d02ca376a4c597b6d0e7d7f1d34fe86b6ef6c9744cab35326531050",
     "src/meshpipeline/application/confirm_scale.py": "272d3d132bd60c20dd09627acb6247080541bd1602a6e5e94feff0551f5db6a4",
-    "src/meshpipeline/application/geometry_check.py": "4b95d8bf861037eb2f2f463d9d0bbb488c664c755d3f5a3b762640ed4f09ac76",
+    "src/meshpipeline/application/geometry_check.py": "d2ca5d78d6d99ff9cf564730caef5a13dca942b75921ee63a3526f6bc071763c",
     "src/meshpipeline/application/reading_stop_rules.py": "2048d13446699c3a812672f10d03111e496f2de97ef3f4f896c7d2f820ff3819"
   },
   "closure": 2,
@@ -49,6 +50,7 @@
   "ran": [
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/check_hold.py",
     "src/meshpipeline/application/confirm_scale.py",
     "src/meshpipeline/application/geometry_check.py",
     "src/meshpipeline/application/reading_stop_rules.py"

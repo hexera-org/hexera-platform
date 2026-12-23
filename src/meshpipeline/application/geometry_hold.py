@@ -1,7 +1,7 @@
 # Responsibility: Decide, for one chat turn, whether the geometry check is waiting on this answer -
 # and if so hand the user's words to the naming step and say what the conversation shows while
 # the part is drawn.
-# Boundaries: the rule (`hold_decision`) is pure; the rest reads the check's stored markers and the
+# Boundaries: the rule (`hold_decision`, application/check_hold) is pure; the rest reads the check's stored markers and the
 # session's confirmed unit and queues the naming through the contract seam. It takes no lock and
 # writes no message: the intake message authority does both, under the session's row lock, so a
 # message and a confirmation never interleave.
@@ -39,55 +39,21 @@ THERMAL_WAIT_REPLY = (
 )
 #: What the confirm sends as the user's turn so the intake picks up where the hold left it.
 CONTINUE_TEXT = "I confirmed the geometry check. Go on."
-#: How long after the naming was requested a message is still answered with the wait line when
-#: nothing says a worker is at it. A naming that never comes (a broken store, a dead worker) must
-#: not trap the conversation: past this the intake answers as it always did. While the worker's
-#: heartbeat is fresh (a big file still being drawn or measured) the wait goes on: PROGRESS, NOT A
-#: CLOCK - and the stage, open on the preview, is where the user goes on meanwhile.
-WAIT_GRACE_S = 180.0
 
-
-def hold_decision(stored: dict | None, requested: dict | None, confirmed: dict | None,
-                  now: float | None = None, *, working: bool = False) -> str | None:
-    """What this chat turn does about the geometry check: "queue" - the first answer, hand the
-    words to the naming and hold; "wait" - the naming is already running, hold again; None -
-    let the intake answer (no check, a finished or failed one, a confirmed one, or a naming that
-    has taken too long). Pure, so the rule is testable without a store."""
-    import time as _time
-
-    if stored is None or confirmed is not None:
-        return None
-    if stored.get("status") == "failed" and _can_check_again(stored):
-        # A CHECK THAT DID NOT FINISH IS SAID, with the way to run it again - never passed over into flow
-        # questions with a guessed engine (dev-areen 2026-12-01, the tail plane)
-        return "failed"
-    if stored.get("status") not in ("pending", "scouted"):
-        return None
-    if requested is None:
-        return "queue"
-    if requested.get("withdrawn"):
-        # the naming gave up waiting for the scout: asked again once the part is measured, and
-        # never held again for a scout that is still not there
-        return "queue" if stored.get("status") == "scouted" else None
-    asked_at = float(requested.get("requested_at") or 0.0)
-    if working or (now if now is not None else _time.time()) - asked_at <= WAIT_GRACE_S:
-        return "wait"
-    return None
-
+# How long a naming holds the chat, the rule itself and when a failed check can run again live with the check's time
+# box (application/check_hold); imported back so every caller keeps its address.
+from meshpipeline.application.check_hold import (  # noqa: E402,F401 - moved; the old address stands
+    _NOT_STARTED,
+    WAIT_GRACE_S,
+    _can_check_again,
+    hold_decision,
+)
 
 #: WHAT THE CHAT SAYS WHEN THE PART CHECK DID NOT FINISH (after its one automatic rerun, if its worker went
 #: away), with two buttons (purpose_map.choices_for): run it again, or go on without it.
 CHECK_FAILED_LINE = "The part check did not finish. Check it again, or carry on without it."
 CHECK_AGAIN, CARRY_ON = "Check again", "Carry on without the part check"
 CHECK_FAILED_CHOICES = ((CHECK_AGAIN, CHECK_AGAIN), ("Carry on without it", CARRY_ON))
-#: A check that could not even be queued (no worker configured) says so itself and the intake asks instead.
-_NOT_STARTED = "the geometry check could not be started"
-
-
-def _can_check_again(reported: dict) -> bool:
-    from meshpipeline.application.geometry_check import retry_step
-
-    return retry_step(reported) is not None and not str(reported.get("reason") or "").startswith(_NOT_STARTED)
 
 
 def _fold(text: str) -> str:

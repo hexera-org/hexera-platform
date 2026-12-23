@@ -1,0 +1,78 @@
+{
+  "unit": "src/meshpipeline/application/check_hold.py",
+  "files": 10,
+  "fingerprint": "4cff7b14d1df7cf3",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/check_hold.py": "4f1b42a16d02ca376a4c597b6d0e7d7f1d34fe86b6ef6c9744cab35326531050",
+    "src/meshpipeline/application/fea_check.py": "71bc97a660d1c5b3bbd4eb57fc6108b055f7e87e4e636e92c33e8aed2164b7bb",
+    "src/meshpipeline/application/geometry_progress.py": "c62744460dc8fc09e6ec5f8b3abbc74f78dac5471232e5e02a92472f03fe42fb",
+    "src/meshpipeline/application/reading_stop_rules.py": "2048d13446699c3a812672f10d03111e496f2de97ef3f4f896c7d2f820ff3819",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/fea_pairs.py": "591024499e795b75f36258ba1775527a0b3b1b6fef95e684e358d9d437fb5f12",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/fea_plan_options.py": "54f2ffe666af1a1407ea88b60cd8d8965d58fad663d47ba9778b594550502736"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2674,
+  "cases_hash": "99b221ea37dd2487",
+  "coverage": {
+    "lines": 170,
+    "reached": 156,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/check_hold.py",
+        "lines": 170,
+        "reached": 156,
+        "missed": "59-60, 94-95, 102, 104, 106, 108, 180, 183, 185, 190, 204, 233"
+      }
+    ]
+  },
+  "generated": 2674,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/fea_check.py",
+    "src/meshpipeline/application/geometry_progress.py",
+    "src/meshpipeline/application/reading_stop_rules.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/fea_pairs.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/fea_plan_options.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/check-hold-rs",
+      "--messages",
+      "--inputs",
+      "rust/check-hold-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

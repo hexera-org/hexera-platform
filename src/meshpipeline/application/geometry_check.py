@@ -23,6 +23,33 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+# The worker's limits, the time box a check is reported through, the step a retry runs and the one that runs again
+# by itself, and the preview a stopped scout keeps live with the chat's hold on the check (application/check_hold);
+# imported back so every caller keeps its address.
+from meshpipeline.application.check_hold import (  # noqa: E402,F401 - moved; the old address stands
+    LIMIT_CEILING_S,
+    LOST_WORKER_REASONS,
+    NAMING_HARD_LIMIT_S,
+    NAMING_S_PER_MB,
+    NAMING_SOFT_LIMIT_S,
+    NAMING_STOPPED,
+    NAMING_TOO_LONG,
+    SCOUT_HARD_LIMIT_S,
+    SCOUT_S_PER_MB,
+    SCOUT_SOFT_LIMIT_S,
+    SCOUT_STOPPED,
+    SCOUT_TOO_LONG,
+    STALE_MARGIN_S,
+    _plain,
+    jsonable,
+    kept_preview,
+    limits_of,
+    rerun_due,
+    retry_step,
+    step_limits,
+    time_boxed,
+)
+
 # The check's statuses, the retry steps, the keys a record is stamped with and a failure adds, the preview's states, a
 # failed step's record, whether a naming is on its way and whether a check is a preview live with what stopping a reading
 # writes (application/reading_stop_rules); imported back so every caller keeps its address.
@@ -43,67 +70,11 @@ from meshpipeline.application.reading_stop_rules import (  # noqa: E402,F401 - m
     naming_pending,
 )
 
-#: THE WORKER'S LIMITS for the two steps, in seconds, FOR A SMALL FILE. Past the soft one the task
-#: is told to stop and stores what it has itself; past the hard one it is killed and stores
-#: nothing - and a worker whose VM is deleted mid-task stores nothing either.
-#: NO GUESSED CLOCK BLOCKS A CLEAN FILE (jubilee_frame, a 46 MB printer frame of 145 solids, was
-#: failed at 22 min by these numbers while the worker was still working on it): the limits a check
-#: runs under grow with the file (`step_limits`), are passed to the task when it is queued and
-#: written on the pending marker, so the time box the API reads the check through (`time_boxed`)
-#: holds the check to its own numbers - and while the worker's heartbeat is fresh a check is never
-#: called stuck at all. These numbers are only the backstop for a call that never returns.
-SCOUT_SOFT_LIMIT_S, SCOUT_HARD_LIMIT_S = 900, 1200
-NAMING_SOFT_LIMIT_S, NAMING_HARD_LIMIT_S = 600, 900
-#: What each megabyte of upload adds to a step's limits (reading, tessellating and measuring a
-#: STEP grow with its size: about 1 s/MB to read, minutes for an assembly of hundreds of solids).
-SCOUT_S_PER_MB, NAMING_S_PER_MB = 60.0, 30.0
-#: The backstop's ceiling, whatever the size: a step past it is a call that will never return.
-LIMIT_CEILING_S = 6 * 3600
-#: How long past its hard limit a step is still believed to be running: queue time on a busy
-#: fleet, and clock skew between the API and the worker.
-STALE_MARGIN_S = 120.0
-
-
-def step_limits(step: str, size_bytes: float | int | None) -> tuple[int, int]:
-    """(soft, hard) seconds for a scout or naming step on a file this big: the small-file limits
-    plus `*_S_PER_MB` for every megabyte, hard a fixed margin past soft, under LIMIT_CEILING_S. A
-    file whose size is unknown gets the small-file limits."""
-    if step == RETRY_NAMING:
-        soft0, hard0, per_mb = NAMING_SOFT_LIMIT_S, NAMING_HARD_LIMIT_S, NAMING_S_PER_MB
-    else:
-        soft0, hard0, per_mb = SCOUT_SOFT_LIMIT_S, SCOUT_HARD_LIMIT_S, SCOUT_S_PER_MB
-    try:
-        mb = max(0.0, float(size_bytes or 0) / 1e6)
-    except (TypeError, ValueError):
-        mb = 0.0
-    extra = per_mb * mb
-    soft = int(min(soft0 + extra, LIMIT_CEILING_S - (hard0 - soft0)))
-    return soft, soft + (hard0 - soft0)
-
-
-def limits_of(stored: dict | None, step: str = "scout") -> tuple[float, float]:
-    """The (soft, hard) limits a stored check runs under: the ones written on its marker when it
-    was queued, else the small-file limits (a marker written before the limits grew with the file)."""
-    s = stored or {}
-    soft0, hard0 = step_limits(step, None)
-    prefix = "naming_" if step == RETRY_NAMING else ""
-    try:
-        soft = float(s.get(f"{prefix}soft_limit_s") or soft0)
-        hard = float(s.get(f"{prefix}hard_limit_s") or hard0)
-    except (TypeError, ValueError):
-        soft, hard = float(soft0), float(hard0)
-    return soft, hard
 #: How long the naming step waits for a scout that is still running before giving up. Under its
 #: own soft limit on purpose: a wait that outlived the limit was ended by the worker with a
 #: `failed` written over the scout's `pending`, instead of the request being withdrawn so the
 #: next chat turn can ask again once the scout has landed.
 NAMING_WAIT_S = float(NAMING_SOFT_LIMIT_S - 60)
-#: The plain reasons a time-boxed check reports, and the step a retry runs again.
-SCOUT_TOO_LONG = "the drawing took too long"
-NAMING_TOO_LONG = "the naming step did not answer"
-#: ...and when the worker stopped beating mid-step (killed, or its VM went away).
-SCOUT_STOPPED = "the worker drawing your part stopped"
-NAMING_STOPPED = "the worker naming your part stopped"
 
 
 # The lengths re-read by a factor and which way is up live with the confirmation's scale (application/confirm_scale),
@@ -123,30 +94,6 @@ def check_object_key(session_id: str, name: str) -> str:
     `scout.json` beside the pictures and the skin, `naming.json` once the user's words were
     handed to the model, `confirmed.json` once the user has answered."""
     return f"sessions/{session_id}/geometry_check/{name}"
-
-
-def jsonable(value):
-    """The payload with every numpy scalar and array turned into the plain Python it stands for.
-    The mesh scout measures with numpy, and one stray numpy bool in a face record made the store
-    refuse the whole check - and because the status write failed too, the stage waited forever."""
-    try:
-        import numpy as np
-    except ImportError:  # pragma: no cover - numpy is a hard dependency of the scout
-        np = None
-    if isinstance(value, dict):
-        return {str(k): jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [jsonable(v) for v in value]
-    if np is not None:
-        if isinstance(value, np.bool_):
-            return bool(value)
-        if isinstance(value, np.integer):
-            return int(value)
-        if isinstance(value, np.floating):
-            return float(value)
-        if isinstance(value, np.ndarray):
-            return jsonable(value.tolist())
-    return value
 
 
 def _store_json(object_key: str, payload: dict) -> None:
@@ -207,104 +154,6 @@ def mark_naming_withdrawn(session_id: str) -> None:
     current = naming_requested(session_id) or {"session_id": session_id}
     _store_json(check_object_key(session_id, "naming.json"),
                 {**current, "withdrawn": True, "withdrawn_at": time.time()})
-
-
-def time_boxed(stored: dict | None, requested: dict | None, now: float | None = None,
-               progress: dict | None = None) -> dict | None:
-    """THE CHECK AS IT SHOULD BE REPORTED NOW. A scout still `pending` whose worker has stopped
-    beating (geometry_progress: the worker's heartbeat) was killed, or lost its VM: nothing will
-    ever write its result, so it is reported `failed` with a plain reason and the step a retry
-    runs. A `scouted` check whose naming's worker stopped the same way is reported failed too,
-    with the scout's proposal and skin still on it so the user can fill the names in by hand.
-
-    PROGRESS, NOT A CLOCK: while the worker's heartbeat is fresh the check is working, however
-    long a big file takes - its own limits (written on its marker, sized to the file) end it if a
-    call never returns, and the beat stops then. Without a heartbeat (no worker has picked it up,
-    or a worker from before the heartbeat) the check is held to its own hard limit plus the margin.
-    Pure, and the one rule every reader applies; it stores nothing, so a worker that was merely
-    slow still lands its result and the next read serves it."""
-    from meshpipeline.application import geometry_progress as gp
-
-    if stored is None:
-        return None
-    at = time.time() if now is None else now
-    status = stored.get("status")
-    rec = progress if isinstance(progress, dict) else {}
-    if status == STATUS_PENDING:
-        since = float(stored.get("written_at") or 0.0)
-        scout = rec.get("scout") if isinstance(rec.get("scout"), dict) else None
-        beating = gp.beating(scout, at, marker=since) if scout is not None else None
-        if beating is False:
-            return {**stored, "status": STATUS_FAILED, "reason": SCOUT_STOPPED, "named": False,
-                    "step": RETRY_SCOUT, "retry": RETRY_SCOUT}
-        if beating is None and at - since > limits_of(stored)[1] + STALE_MARGIN_S:
-            return {**stored, "status": STATUS_FAILED, "reason": SCOUT_TOO_LONG, "named": False,
-                    "step": RETRY_SCOUT, "retry": RETRY_SCOUT, "timed_out": True}
-    elif status == STATUS_SCOUTED and is_preview(stored):
-        # A PREVIEW WHOSE SCOUT STOPPED (killed past its limit, or its VM went away) is the
-        # check's result: the quick drawing stands, said so, and the user goes on with it
-        scout = rec.get("scout") if isinstance(rec.get("scout"), dict) else None
-        beating = gp.beating(scout, at) if scout is not None else None
-        since = float(stored.get("written_at") or 0.0)
-        if beating is False:
-            return kept_preview(stored, SCOUT_STOPPED)
-        if beating is None and at - since > limits_of(stored)[1] + STALE_MARGIN_S:
-            return kept_preview(stored, SCOUT_TOO_LONG)
-    elif status == STATUS_SCOUTED and naming_pending(requested):
-        asked = float((requested or {}).get("requested_at") or 0.0)
-        naming = rec.get("naming") if isinstance(rec.get("naming"), dict) else None
-        if naming is not None and float(naming.get("picked_at") or 0.0) < asked - 30.0:
-            naming = None                                 # an earlier naming's record
-        beating = gp.beating(naming, at) if naming is not None else None
-        if beating is False:
-            return {**stored, "status": STATUS_FAILED, "reason": NAMING_STOPPED, "named": False,
-                    "step": RETRY_NAMING, "retry": RETRY_NAMING}
-        if beating is None and at - asked > limits_of(requested, RETRY_NAMING)[1] + STALE_MARGIN_S:
-            return {**stored, "status": STATUS_FAILED, "reason": NAMING_TOO_LONG, "named": False,
-                    "step": RETRY_NAMING, "retry": RETRY_NAMING, "timed_out": True}
-    elif status == STATUS_READY and isinstance(stored.get("facts"), dict):
-        # TIME-11: AN FEA SIZING THAT WILL NEVER END (its clock past, its worker gone) is served as not sized, so the
-        # stage and the chat stop waiting; the run sizes it itself, as the stage's line promises
-        from meshpipeline.application.fea_check import sizing_now
-        naming = rec.get("naming") if isinstance(rec.get("naming"), dict) else None
-        facts = sizing_now(stored["facts"], naming, at)
-        if facts is not stored["facts"]:
-            return {**stored, "facts": facts}
-    return stored
-
-
-def retry_step(reported: dict | None) -> str | None:
-    """Which step a retry runs for a check as reported: the scout for one that never measured the
-    part, the naming for one that did; None when there is nothing to run again."""
-    if not reported:
-        return None
-    status = reported.get("status")
-    if status == STATUS_PENDING:
-        return RETRY_SCOUT
-    if status == STATUS_SCOUTED:
-        return RETRY_NAMING
-    if status == STATUS_FAILED:
-        if reported.get("retry") in (RETRY_SCOUT, RETRY_NAMING):
-            return str(reported["retry"])
-        return RETRY_NAMING if reported.get("step") == RETRY_NAMING or reported.get("facts") else RETRY_SCOUT
-    return None
-
-
-#: A STEP WHOSE WORKER WENT AWAY - its VM deleted under it, its container killed - is a passing failure, not the
-#: part's: it runs again by itself, ONCE, and the stage says "still checking" meanwhile (dev-areen 2026-12-01: a
-#: tail plane's naming died with a retiring VM and the user was handed a failed check). A second stop is told,
-#: with Check again (application/geometry_hold.CHECK_FAILED_LINE).
-LOST_WORKER_REASONS = (SCOUT_STOPPED, NAMING_STOPPED)
-
-
-def rerun_due(reported: dict | None, stored: dict | None) -> str | None:
-    """The step to run again by itself for a check as reported (`time_boxed`), or None: only a step whose worker
-    went away, and only once per check (`auto_rerun` on the stored record)."""
-    if not reported or reported.get("status") != STATUS_FAILED:
-        return None
-    if reported.get("reason") not in LOST_WORKER_REASONS or (stored or {}).get("auto_rerun"):
-        return None
-    return retry_step(reported)
 
 
 def run_again(session_id: str, owner_id: str, step: str, *, source: dict | None, interpretation: dict | None,
@@ -831,33 +680,6 @@ class _Preview:
         if current is None or current.get("status") in (STATUS_PENDING, STATUS_SCOUTED):
             return None
         return current
-
-
-def kept_preview(record: dict, reason: str) -> dict:
-    """A preview record as the check's standing result: the full reading did not come (`reason`),
-    so the quick drawing is what the user confirms - said on the facts and the proposal, the clean
-    check said to run again at the mesh. Pure: a copy, the record given is not touched."""
-    out = json.loads(json.dumps(jsonable(record)))
-    said = (f"The full check did not finish ({_plain(reason)}): the part is shown from its quick "
-            "drawing and goes on with it - say in the chat if its size or unit is wrong. It is measured again when "
-            "it is meshed.")
-    for holder in (out.setdefault("facts", {}), out.setdefault("proposal", {})):
-        notes = holder.setdefault("notes", [])
-        if said not in notes:
-            notes.append(said)
-    validity = out["facts"].get("validity")
-    if isinstance(validity, dict) and validity.get("kind") == "unchecked":
-        validity["summary"] = "The clean check did not finish on this file; it runs again when the part is meshed."
-    out.update(status=STATUS_SCOUTED, preview=PREVIEW_KEPT, preview_reason=str(reason)[:240])
-    return out
-
-
-def _plain(reason: str) -> str:
-    text = str(reason or "").strip()
-    head, sep, rest = text.partition(": ")
-    if sep and " " not in head and head[:1].isupper():
-        text = rest
-    return text.rstrip(" .") or "it stopped"
 
 
 def preview_facts(skin: Path, seed: dict) -> dict:
@@ -4779,7 +4601,6 @@ def direction_note(proposal: dict, overruled: str = "") -> str:
     if overruled:
         words += f" ({overruled}; the shape's axis is surer)"
     return words + (". Please confirm it on the picture." if sure < DIRECTION_SURE else ".")
-
 
 
 def unit_inference(proposal: dict, facts: dict | None = None, words: str = "") -> dict | None:
