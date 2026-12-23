@@ -262,20 +262,41 @@ impl ReadError {
     }
 }
 
-/// `MinioStore.get_bytes`, with the reason a read failed.
+/// `MinioStore.get_bytes`, with the reason a read failed. A failed GET is `ObjectNotFound` only when the
+/// store's XML error names the key missing (`exc.code in ("NoSuchKey", "NoSuchObject")`), whatever its
+/// status: a 404 for a missing bucket is `NoSuchBucket`, and an answer that is not XML or has no body is
+/// minio-py's `InvalidResponseError`, neither of them a missing object.
 pub async fn read_object(key: &str) -> Result<Vec<u8>, ReadError> {
     let res = internal("GET", key, None)
         .await
         .map_err(|_| ReadError::Storage)?;
-    match res.status().as_u16() {
-        200..=299 => res
+    if res.status().is_success() {
+        return res
             .bytes()
             .await
             .map(|b| b.to_vec())
-            .map_err(|_| ReadError::Storage),
-        404 => Err(ReadError::NotFound),
+            .map_err(|_| ReadError::Storage);
+    }
+    // minio-py reads the error from the body only when "application/xml" is one of the
+    // content type's `;`-separated pieces, as written (no trimming).
+    let xml = res
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.split(';').any(|piece| piece == "application/xml"));
+    let body = res.bytes().await.map_err(|_| ReadError::Storage)?;
+    match xml.then(|| error_code(&body)).flatten() {
+        Some("NoSuchKey" | "NoSuchObject") => Err(ReadError::NotFound),
         _ => Err(ReadError::Storage),
     }
+}
+
+/// The `<Code>` of an S3 error document (`S3Error.fromxml`'s `findtext(element, "Code")`).
+fn error_code(body: &[u8]) -> Option<&str> {
+    let text = std::str::from_utf8(body).ok()?;
+    let start = text.find("<Code>")? + "<Code>".len();
+    let len = text[start..].find("</Code>")?;
+    Some(&text[start..start + len])
 }
 
 /// `MinioStore.stat_object(...).size_bytes`, with the reason a stat failed: a HEAD that finds no key is
@@ -417,4 +438,20 @@ pub async fn upload_range(
         let _ = internal_with("DELETE", key, &[("uploadId", upload_id)], None).await;
     }
     parts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_code;
+
+    #[test]
+    fn error_code_reads_the_s3_error_code() {
+        let key = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchKey</Code><Message>m</Message></Error>";
+        let bucket =
+            b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchBucket</Code></Error>";
+        assert_eq!(error_code(key), Some("NoSuchKey"));
+        assert_eq!(error_code(bucket), Some("NoSuchBucket"));
+        assert_eq!(error_code(b""), None);
+        assert_eq!(error_code(b"<Error><Code>NoSuchKey"), None);
+    }
 }

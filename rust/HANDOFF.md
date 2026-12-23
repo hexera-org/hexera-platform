@@ -116,6 +116,9 @@ has ~180 lines of room) and taking the copies out is the next refactor; card-rul
 
 ## Boundary facts that shape the next units
 
+- `storage::read_object` (a GET) says `ObjectNotFound` only for an XML error coded `NoSuchKey`/`NoSuchObject`, as
+  `MinioStore.get_bytes` does: a missing bucket's 404 is `NoSuchBucket`, a `StorageError` (Python's 500). A HEAD
+  (`stat_object`, `exists`) has no body, and minio-py names every 404 on it `NoSuchKey`, so a 404 there is not-found.
 - Service code calls geometry almost entirely in-process (837 import lines in 125 service files,
   mostly lazy imports inside functions). The only real process seam today is the mesh exchange
   (tar in object storage + env vars + `result.json`, `contracts/mesh_execution.py`).
