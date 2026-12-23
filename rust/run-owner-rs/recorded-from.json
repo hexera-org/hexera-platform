@@ -1,0 +1,124 @@
+{
+  "unit": "src/meshpipeline/pipeline/run_owner.py",
+  "files": 33,
+  "fingerprint": "114da9ed39c5edc0",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/bolt_places.py": "3f46007e1e32952ee45d65053cf39cad0b68aa703884843eb93e0cf45744bb03",
+    "src/meshpipeline/cad/part_words.py": "e0fe163896d74df87c43121095a9f1e51cea6b2b1bf066da8b421e41f0ee1d17",
+    "src/meshpipeline/cad/surface_model.py": "f4d3ef288ac3439188023315989e2cea0cecebef3fd5bcdc48d6b56618cf116e",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
+    "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2",
+    "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
+    "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/intake_formats.py": "6306cf94e3c4755aec2cb98c1c094bae8f19a79a9607064d3932df400ebb6b48",
+    "src/meshpipeline/contracts/model_spec.py": "9b589902c41030368119f20dddc16a13db737a88fe9a170f996bb77251e612cb",
+    "src/meshpipeline/contracts/spec_card.py": "b42612f76bb88ea184ca5af5dbf43670b28e85205dd5408076e90735249160ae",
+    "src/meshpipeline/contracts/spec_edits.py": "24d53de14777d148984c1b707621ac15d62c5b1351d4f10f3030e6089132e6f9",
+    "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f",
+    "src/meshpipeline/contracts/spec_file.py": "27ffaefbbb076c1fc7c742b358134f8941aae9079ece36a3a627f6a707fcd4e9",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/record.py": "1ee44d0f7331599f2bd31390d392a692511caba4856efe581735b374262a5db1",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/cfd_engineer.py": "9056ea9e132a48bba0737a766aa6f831c60ab7fd07e2e8ced555178c40e21452",
+    "src/meshpipeline/engines/fea_ai.py": "8684e2abcef10b82b902004f29e682b4cbcf416d0020b1e12b7bc6761876c1e6",
+    "src/meshpipeline/engines/fea_driver.py": "d74a40d1705e9f4d88fcfb7a4240881537ef643bb717a8343f0af68427caf356",
+    "src/meshpipeline/engines/fea_engineer.py": "a580180535cd47a26315ed489e2ce83f8e30ffb31f6b98a32b77e7c995cb3d3f",
+    "src/meshpipeline/engines/fea_part_sizes.py": "c7880dffab9927a2ae67e5419aec62f941b983b1243df444d520f83e33f85055",
+    "src/meshpipeline/engines/fea_plan.py": "555a5223df4b21aa56d52ccd50720a39f5fb74b2cd056aa738b6cef8276b1cfd",
+    "src/meshpipeline/engines/fea_size_field.py": "be88657085b8488fdcb1f5e1d2cbdc02983b312e9e30e178ac38a874df7d2bad",
+    "src/meshpipeline/engines/fea_times.py": "100fdee7376a2fe79d6b2630fd06bd1f357ea976bb6e1686f459f162f288e9b2",
+    "src/meshpipeline/engines/model_route.py": "061e0531c5a6bd6b2144cd3f206cd9d9aae2a4a9147e4449b3aa53d9fb01c51d",
+    "src/meshpipeline/engines/shell_machine.py": "340844e3573c6adfbe4af38df5a4b7075e85cdeb44ee9669fd25a9a93d50e25e",
+    "src/meshpipeline/engines/shell_progress.py": "2d1d144a704e668d9e004c331c43a7e63d642e03b703872db33c9d813b5e67a4",
+    "src/meshpipeline/pipeline/__init__.py": "81d13633fdcf3b1f208cf38a55136ea9c6fb1bb40da855ff65722f7a3d54280f",
+    "src/meshpipeline/pipeline/run_owner.py": "e64dd7ca8295e43e9bb41105393bf53d05e9c1de8e198f49846d0eeaa67eb9db"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 3957,
+  "cases_hash": "0aa003491d201525",
+  "coverage": {
+    "lines": 63,
+    "reached": 61,
+    "files": [
+      {
+        "file": "src/meshpipeline/pipeline/run_owner.py",
+        "lines": 63,
+        "reached": 61,
+        "missed": "107-108"
+      }
+    ]
+  },
+  "generated": 3957,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/bolt_places.py",
+    "src/meshpipeline/cad/part_words.py",
+    "src/meshpipeline/cad/surface_model.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
+    "src/meshpipeline/contracts/body_names.py",
+    "src/meshpipeline/contracts/display_names.py",
+    "src/meshpipeline/contracts/element_words.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/intake_formats.py",
+    "src/meshpipeline/contracts/model_spec.py",
+    "src/meshpipeline/contracts/spec_card.py",
+    "src/meshpipeline/contracts/spec_edits.py",
+    "src/meshpipeline/contracts/spec_fields.py",
+    "src/meshpipeline/contracts/spec_file.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/record.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/cfd_engineer.py",
+    "src/meshpipeline/engines/fea_ai.py",
+    "src/meshpipeline/engines/fea_driver.py",
+    "src/meshpipeline/engines/fea_engineer.py",
+    "src/meshpipeline/engines/fea_part_sizes.py",
+    "src/meshpipeline/engines/fea_plan.py",
+    "src/meshpipeline/engines/fea_size_field.py",
+    "src/meshpipeline/engines/fea_times.py",
+    "src/meshpipeline/engines/model_route.py",
+    "src/meshpipeline/engines/shell_machine.py",
+    "src/meshpipeline/engines/shell_progress.py",
+    "src/meshpipeline/pipeline/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "run-owner-rs",
+      "--messages",
+      "--inputs",
+      "run-owner-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

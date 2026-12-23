@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/pipeline/run_owner.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "run-owner-rs",
+  "exports": [
+    {
+      "name": "kind_owns",
+      "file": "src/meshpipeline/pipeline/run_owner.py",
+      "line": 24,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "owns",
+      "file": "src/meshpipeline/pipeline/run_owner.py",
+      "line": 64,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "owner_of",
+      "file": "src/meshpipeline/pipeline/run_owner.py",
+      "line": 111,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

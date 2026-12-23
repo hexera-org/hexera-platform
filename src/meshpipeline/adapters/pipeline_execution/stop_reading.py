@@ -50,4 +50,5 @@ def stop_reading(session_id: str) -> int:
     """Ask every geometry worker; the number of tasks they ended."""
     got = celery_app.control.broadcast(NAME, arguments={"session_id": str(session_id)}, reply=True, timeout=ANSWER_S,
                                        pattern=WORKERS, matcher="glob") or []
-    return sum(len((r or {}).get("ended") or []) for node in got for r in node.values() if isinstance(r, dict))
+    from meshpipeline.application.reading_stop_rules import ended_count
+    return ended_count(got)

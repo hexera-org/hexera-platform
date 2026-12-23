@@ -1,0 +1,92 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/reading_stop_rules.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "reading-stop-rules-rs",
+  "exports": [
+    {
+      "name": "reads_naming",
+      "file": "src/meshpipeline/application/reading_stop_rules.py",
+      "line": 46,
+      "params": [
+        {
+          "name": "stored",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stopped_check",
+      "file": "src/meshpipeline/application/reading_stop_rules.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "stored",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "requested",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stopped_marker",
+      "file": "src/meshpipeline/application/reading_stop_rules.py",
+      "line": 62,
+      "params": [
+        {
+          "name": "m",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ended_count",
+      "file": "src/meshpipeline/application/reading_stop_rules.py",
+      "line": 69,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -23,10 +23,26 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-#: pending -> scouted (measured, pictured, code names) -> ready (named with the user's words);
-#: failed and unsupported are terminal and say why.
-STATUS_PENDING, STATUS_SCOUTED, STATUS_READY = "pending", "scouted", "ready"
-STATUS_FAILED, STATUS_UNSUPPORTED = "failed", "unsupported"
+# The check's statuses, the retry steps, the keys a record is stamped with and a failure adds, the preview's states, a
+# failed step's record, whether a naming is on its way and whether a check is a preview live with what stopping a reading
+# writes (application/reading_stop_rules); imported back so every caller keeps its address.
+from meshpipeline.application.reading_stop_rules import (  # noqa: E402,F401 - moved; the old address stands
+    _FAILURE_KEYS,
+    _STAMPED_KEYS,
+    PREVIEW_KEPT,
+    PREVIEW_RUNNING,
+    RETRY_NAMING,
+    RETRY_SCOUT,
+    STATUS_FAILED,
+    STATUS_PENDING,
+    STATUS_READY,
+    STATUS_SCOUTED,
+    STATUS_UNSUPPORTED,
+    _failed_record,
+    is_preview,
+    naming_pending,
+)
+
 #: THE WORKER'S LIMITS for the two steps, in seconds, FOR A SMALL FILE. Past the soft one the task
 #: is told to stop and stores what it has itself; past the hard one it is killed and stores
 #: nothing - and a worker whose VM is deleted mid-task stores nothing either.
@@ -88,11 +104,6 @@ NAMING_TOO_LONG = "the naming step did not answer"
 #: ...and when the worker stopped beating mid-step (killed, or its VM went away).
 SCOUT_STOPPED = "the worker drawing your part stopped"
 NAMING_STOPPED = "the worker naming your part stopped"
-RETRY_SCOUT, RETRY_NAMING = "scout", "naming"
-#: What write_status stamps on every record; what a re-store of a record leaves out.
-_STAMPED_KEYS = ("status", "written_at", "seconds", "session_id")
-#: What a failure adds to a record; what a retry takes off it again.
-_FAILURE_KEYS = ("reason", "retry", "step", "timed_out")
 
 
 # The lengths re-read by a factor and which way is up live with the confirmation's scale (application/confirm_scale),
@@ -166,17 +177,6 @@ def write_status(session_id: str, status: str, **fields) -> None:
                 {"status": status, "session_id": session_id, "written_at": time.time(), **fields})
 
 
-def _failed_record(reason: str, step: str, current: dict | None) -> dict:
-    """What a failed step stores: the reason, the step, and which step a retry runs - and, for a
-    naming that failed, everything the scout had stored, so the stage keeps the part and its
-    labels for the user to fix by hand and a retry has facts to name."""
-    record = {"reason": reason, "named": False, "step": step,
-              "retry": RETRY_NAMING if step == RETRY_NAMING else RETRY_SCOUT}
-    if step == RETRY_NAMING and current is not None and current.get("status") == STATUS_SCOUTED:
-        record = {**{k: v for k, v in current.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}, **record}
-    return record
-
-
 def store_status(session_id: str, status: str, task_step: str, **fields) -> dict:
     """`write_status` for the end of a task. A write that breaks is itself stored, as a failed
     check with the exception's class and one plain sentence, so no task ends on the status it
@@ -198,11 +198,6 @@ def store_status(session_id: str, status: str, task_step: str, **fields) -> dict
         except Exception:  # noqa: BLE001 - the store itself is what broke
             logger.warning("geometry check: could not store the failure either - session=%s", session_id)
         return {"status": STATUS_FAILED, "reason": reason, "named": False, "step": task_step}
-
-
-def naming_pending(requested: dict | None) -> bool:
-    """Whether a naming is on its way: asked for, and not withdrawn."""
-    return requested is not None and not requested.get("withdrawn")
 
 
 def mark_naming_withdrawn(session_id: str) -> None:
@@ -761,11 +756,6 @@ def _run_scout(session_id: str, owner_id: str, source: dict, interpretation: dic
     return stored
 
 
-#: A PREVIEW is the part as first drawn, stored before it is measured: "running" while the scout
-#: is still measuring it, "kept" when the full reading never came and the preview stands.
-PREVIEW_RUNNING, PREVIEW_KEPT = "running", "kept"
-
-
 def scout_still_running(session_id: str) -> bool:
     """The session's scout has not landed its full reading yet (nothing stored, still pending, or only the
     preview): a naming started now could only wait for it (the naming queue's yield reads this)."""
@@ -774,11 +764,6 @@ def scout_still_running(session_id: str) -> bool:
     except Exception:  # noqa: BLE001 - the store unread: the naming runs as it always did
         return False
     return stored is None or stored.get("status") == STATUS_PENDING or is_preview(stored)
-
-
-def is_preview(stored: dict | None) -> bool:
-    """Whether the stored check is a preview the scout is still measuring."""
-    return bool(stored) and (stored or {}).get("preview") == PREVIEW_RUNNING
 
 
 class _Preview:

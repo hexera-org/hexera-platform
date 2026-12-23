@@ -10,7 +10,13 @@ import time
 
 logger = logging.getLogger(__name__)
 
-STOPPED = "You stopped reading this part."
+# what the stop writes, decided from what it read (the message, the failed check, the closed marker)
+from meshpipeline.application.reading_stop_rules import (  # noqa: E402 - pure; the old address of STOPPED stands
+    STOPPED,
+    reads_naming,
+    stopped_check,
+    stopped_marker,
+)
 
 
 def _key(session_id: str) -> str:
@@ -55,14 +61,14 @@ def stop(session_id: str) -> int:
     except Exception:  # noqa: BLE001 - that turn ends by itself
         logger.info("reading stop: the chat turn was not stopped - session=%s", sid, exc_info=True)
     stored = GC.read_check(sid) or {}
-    if stored.get("status") == GC.STATUS_PENDING or GC.is_preview(stored):
-        GC.write_status(sid, GC.STATUS_FAILED, **GC._failed_record(STOPPED, GC.RETRY_SCOUT, stored))
-    elif stored.get("status") == GC.STATUS_SCOUTED and GC.naming_pending(GC.naming_requested(sid)):
-        GC.write_status(sid, GC.STATUS_FAILED, **GC._failed_record(STOPPED, GC.RETRY_NAMING, stored))
+    fields = stopped_check(stored, GC.naming_requested(sid) if reads_naming(stored) else None)
+    if fields is not None:
+        GC.write_status(sid, GC.STATUS_FAILED, **fields)
     store = get_object_store()
     m = EP._marker(store, sid) or {}
-    if m.get("state") in ("queued", "reading", "waits_check"):
-        EP._put_marker(store, sid, {**m, "state": "failed", "why": STOPPED, "stopped": True})
+    marker = stopped_marker(m)
+    if marker is not None:
+        EP._put_marker(store, sid, marker)
     logger.info("reading stop: %d task(s) stopped - session=%s", n, sid)
     return n
 

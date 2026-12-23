@@ -170,7 +170,9 @@ def test_the_stage_before_the_plan_step_already_marks_the_run_opus_s(purpose):
 def _unreadable(monkeypatch):
     def _boom(state):
         raise ValueError("payload unreadable")
-    monkeypatch.setattr(OR, "kind_owns", _boom)
+    # (owns reads kind_owns where it lives now: pipeline/run_owner, split out of opus_run)
+    from meshpipeline.pipeline import run_owner as RO
+    monkeypatch.setattr(RO, "kind_owns", _boom)
 
 
 @pytest.mark.parametrize("ref, mine", [
