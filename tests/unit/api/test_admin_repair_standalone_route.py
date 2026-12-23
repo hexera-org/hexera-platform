@@ -108,9 +108,24 @@ def test_the_posture_off_refuses_before_anything_is_written(world, monkeypatch):
     assert world.jobs.written == [] and world.dispatched == []
 
 
-@pytest.mark.parametrize("threshold", [5.0, -1.0, float("inf"), float("-inf"), float("nan")])
+@pytest.mark.parametrize("threshold", [5.0, -1.0])
 def test_a_threshold_it_may_not_grant_is_refused_and_nothing_is_dispatched(world, threshold):
     out = _post(world, goal="standalone", auto_accept_deviation_mm=threshold)
+    assert out.status_code == 422, out.text
+    assert world.jobs.written == [] and world.dispatched == []
+
+
+# NaN and the infinities cannot be posted through the client's `json=`: it serialises with allow_nan=False and
+# raises before a request is ever made, so the refusal has to be asked of the route with the body a client that
+# does emit those tokens would put on the wire.
+@pytest.mark.parametrize("threshold", ["NaN", "Infinity", "-Infinity"])
+def test_a_threshold_that_is_not_a_number_is_refused_and_nothing_is_dispatched(world, threshold):
+    out = world.client.post(
+        f"/api/v1/admin/repair/jobs/{JOB}/standalone",
+        headers={**HEADERS, "content-type": "application/json"},
+        content=('{"actor": "ops-ann", "goal": "standalone", '
+                 f'"auto_accept_deviation_mm": {threshold}}}').encode(),
+    )
     assert out.status_code == 422, out.text
     assert world.jobs.written == [] and world.dispatched == []
 
