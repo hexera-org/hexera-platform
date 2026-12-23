@@ -1707,24 +1707,45 @@ pub fn level_scaled(
     dims: i64,
     engine: Option<String>,
 ) -> Result<Value, String> {
-    let engine = engine.filter(|e| !e.is_empty());
-    if (scale - 1.0).abs() <= 1e-9 || dims != 3 || engine.as_deref().unwrap_or("gmsh") != "gmsh" {
-        return Ok(commands);
+    let engine = engine.map_or(P::Nil, P::Str);
+    Ok(
+        match scaled_level(
+            &from_value(commands.clone()),
+            scale,
+            &how,
+            dims == 3,
+            &engine,
+        )? {
+            Some(out) => to_value(&out),
+            None => commands,
+        },
+    )
+}
+
+/// `level_scaled` on Python values: the commands with the level's automatic-refinement command first, or `None`
+/// when they stay as they are. `builds_fea_solid(engine)` holds for `gmsh` alone (`str(engine)`).
+fn scaled_level(
+    commands: &P,
+    scale: f64,
+    how: &str,
+    dims3: bool,
+    engine: &P,
+) -> Result<Option<P>, String> {
+    if (scale - 1.0).abs() <= 1e-9 || !dims3 || (truthy(engine) && to_str(engine) != "gmsh") {
+        return Ok(None);
     }
-    let items = iterate(&from_value(commands.clone()))?;
+    let items = iterate(commands)?;
     for c in &items {
         if truthy(get(c, "level_scale")?) {
-            return Ok(commands);
+            return Ok(None);
         }
     }
-    let head = json!({"op": "auto_refinement", "on": true, "where": ["all"],
+    let head = from_value(
+        json!({"op": "auto_refinement", "on": true, "where": ["all"],
         "level_scale": float_value(round6(scale)),
-        "sources": {"level_scale": {"from": "derived", "how": how}}});
-    Ok(Value::Array(
-        std::iter::once(head)
-            .chain(items.iter().map(to_value))
-            .collect(),
-    ))
+        "sources": {"level_scale": {"from": "derived", "how": how}}}),
+    );
+    Ok(Some(P::List(std::iter::once(head).chain(items).collect())))
 }
 
 // ------------------------------------------------------------- the same fix on every level
@@ -2176,6 +2197,477 @@ pub fn family_table(members: Value, dims: i64) -> Result<Value, String> {
         );
     }
     Ok(json!({"members": rows.iter().map(to_value).collect::<Vec<_>>(), "ratios": ratios}))
+}
+
+// ------------------------------------------------------------------ a family's members started
+
+/// `FAMILY_FIX_RULE`: what a family worker is told about fixing.
+const FAMILY_FIX_RULE: &str = "This is one level of a mesh family: every level gets the SAME fix, so the levels \
+    stay comparable. Look at your mesh and fix its bad spots, but only with commands that rebuild from the CAD and \
+    can go on every level: a local size at a face, edge or spot (set as this level's own size), set_optimise, \
+    set_growth, set_graded_size, set_mesh_faces_as_one. Never rework_region here: it changes only this level's own \
+    mesh. Use the simplest fix that lifts the elements over the floor, and say in your report which commands you \
+    added and what is left.";
+
+/// `float(v)`, Python's parse of a `str` included.
+fn float_of(v: &P) -> Result<f64, String> {
+    turn_rs::port::number(&to_value(v))
+}
+
+/// `len(v)`.
+fn len_of(v: &P) -> Result<usize, String> {
+    match v {
+        P::List(a) | P::Tuple(a) | P::Set(a) => Ok(a.len()),
+        P::Dict(d) => Ok(d.len()),
+        P::Str(t) => Ok(t.chars().count()),
+        _ => Err(format!(
+            "TypeError: object of type '{}' has no len()",
+            type_name(v)
+        )),
+    }
+}
+
+/// `sep.join(items)`: every item a `str`.
+fn joined(sep: &str, items: &[P]) -> Result<String, String> {
+    let mut out = Vec::with_capacity(items.len());
+    for (i, x) in items.iter().enumerate() {
+        match x {
+            P::Str(t) => out.push(t.as_str()),
+            other => {
+                return Err(format!(
+                    "TypeError: sequence item {i}: expected str instance, {} found",
+                    type_name(other)
+                ));
+            }
+        }
+    }
+    Ok(out.join(sep))
+}
+
+/// `round(x, n)` of a float.
+fn rounded_to(x: f64, n: usize) -> f64 {
+    if x.is_finite() {
+        format!("{x:.n$}").parse().unwrap_or(x)
+    } else {
+        x
+    }
+}
+
+/// `count_words(n)` of an `int` (`float(n)` first).
+fn count_int(n: &BigInt) -> Result<String, String> {
+    count_words(int_float(n)?)
+}
+
+/// `f"{v:.2f}"`.
+fn fixed2(v: &P) -> Result<String, String> {
+    match v {
+        P::Float(x) => Ok(fmt_f(*x, 2)),
+        P::Bool(_) | P::Int(_) => Ok(fmt_f(int_float(&int_of(v)?)?, 2)),
+        P::Str(_) => Err("ValueError: Unknown format code 'f' for object of type 'str'".into()),
+        other => Err(format!(
+            "TypeError: unsupported format string passed to {}.__format__",
+            type_name(other)
+        )),
+    }
+}
+
+/// `level_band(ratio)` of any value (`float(ratio)` first).
+fn band_of(ratio: &P) -> Result<f64, String> {
+    level_band(float_of(ratio)?)
+}
+
+/// `_with_engine(commands, engine)`.
+fn with_engine(mut commands: Vec<P>, engine: &P) -> Result<Vec<P>, String> {
+    if truthy(engine) {
+        for c in &commands {
+            if py_eq(get(c, "op")?, &s("engine")) && truthy(get(c, "engine")?) {
+                return Ok(commands);
+            }
+        }
+        commands.push(dict_p([
+            ("op", s("engine")),
+            ("engine", P::Str(to_str(engine))),
+        ]));
+    }
+    Ok(commands)
+}
+
+/// `{"from": "derived", "how": how}`.
+fn derived(how: &str) -> P {
+    dict_p([("from", s("derived")), ("how", s(how))])
+}
+
+/// `member_commands` on Python values.
+fn members_of(commands: &P, cells: &BigInt, how: &str, engine: &P) -> Result<Vec<P>, String> {
+    let mut kept = Vec::new();
+    for c in iterate(&or(commands, P::List(Vec::new())))? {
+        if let P::Dict(d) = &c
+            && !py_eq(dget(d, "op").unwrap_or(&NIL), &s("count_target"))
+        {
+            kept.push(P::Dict(d.clone()));
+        }
+    }
+    let mut out = with_engine(kept, engine)?;
+    out.push(dict_p([
+        ("op", s("count_target")),
+        ("elements", P::Int(cells.clone())),
+        ("sources", dict_p([("elements", derived(how))])),
+    ]));
+    Ok(out)
+}
+
+/// Port of `member_commands` (`src/meshpipeline/application/version_service.py:1122`).
+pub fn member_commands(
+    commands: Value,
+    cells: i64,
+    how: String,
+    engine: Option<String>,
+) -> Result<Vec<Value>, String> {
+    let engine = engine.map_or(P::Nil, P::Str);
+    let out = members_of(&from_value(commands), &BigInt::from(cells), &how, &engine)?;
+    Ok(out.iter().map(to_value).collect())
+}
+
+/// Port of `has_size` (`src/meshpipeline/application/version_service.py:1132`).
+pub fn has_size(commands: Value) -> Result<bool, String> {
+    sized_p(&from_value(commands))
+}
+
+fn sized_p(commands: &P) -> Result<bool, String> {
+    Ok(iterate(&or(commands, P::List(Vec::new())))?
+        .iter()
+        .any(|c| {
+            op_is(
+                c,
+                &["size", "graded_size", "expression_size", "count_target"],
+            )
+        }))
+}
+
+/// `scaled_commands` on Python values (`dims` as `int(...)` gave it).
+fn scaled_of(
+    commands: &P,
+    scale: f64,
+    how: &str,
+    dims: &BigInt,
+    engine: &P,
+) -> Result<Vec<P>, String> {
+    let moved = (scale - 1.0).abs() > 1e-9;
+    let mut out = Vec::new();
+    for c in iterate(&or(commands, P::List(Vec::new())))? {
+        let P::Dict(mut d) = c else { continue };
+        let op = dget(&d, "op").cloned().unwrap_or(P::Nil);
+        if !truthy(&op) {
+            continue;
+        }
+        let mut told = dict_of(&or(
+            dget(&d, "sources").unwrap_or(&NIL),
+            P::Dict(Vec::new()),
+        ))?;
+        for k in size_keys(&to_str(&op)) {
+            if let Some(v) = num(dget(&d, k).unwrap_or(&NIL))?
+                && v != 0.0
+                && moved
+            {
+                dset(&mut d, s(k), P::Float(round6(v * scale)));
+                dset(&mut told, s(k), derived(how));
+            }
+        }
+        if py_eq(&op, &s("expression_size"))
+            && moved
+            && let Some(e) = dget(&d, "expression").filter(|e| truthy(e))
+        {
+            let e = format!("{}*({})", fmt_g(scale, 6), to_str(e));
+            dset(&mut d, s("expression"), P::Str(e));
+            dset(&mut told, s("expression"), derived(how));
+        }
+        if py_eq(&op, &s("count_target")) {
+            let elements = dget(&d, "elements").unwrap_or(&NIL);
+            if let Some(n) = num(elements)?.filter(|n| *n != 0.0 && moved) {
+                let k = n * fpow(scale, -int_float(dims)?)?;
+                dset(
+                    &mut d,
+                    s("elements"),
+                    P::Int(float_int(k.round_ties_even())?),
+                );
+                dset(&mut told, s("elements"), derived(how));
+            }
+        }
+        if !told.is_empty() {
+            dset(&mut d, s("sources"), P::Dict(told));
+        }
+        out.push(P::Dict(d));
+    }
+    with_engine(out, engine)
+}
+
+/// Port of `scaled_commands` (`src/meshpipeline/application/version_service.py:1138`).
+pub fn scaled_commands(
+    commands: Value,
+    scale: f64,
+    how: String,
+    dims: i64,
+    engine: Option<String>,
+) -> Result<Vec<Value>, String> {
+    let engine = engine.map_or(P::Nil, P::Str);
+    let out = scaled_of(
+        &from_value(commands),
+        scale,
+        &how,
+        &BigInt::from(dims),
+        &engine,
+    )?;
+    Ok(out.iter().map(to_value).collect())
+}
+
+/// `int(pay.get("dims") or 3)`.
+fn dims_of(pay: &P) -> Result<BigInt, String> {
+    int_of(&or(get(pay, "dims")?, P::Int(BigInt::from(3))))
+}
+
+/// `_family_brief(pay, m, scale, cells, why)`: one member's brief.
+fn family_brief(pay: &P, m: &P, scale: f64, cells: &BigInt, why: &str) -> Result<P, String> {
+    let mut fix = Vec::new();
+    for c in iterate(&or(get(pay, "shared_fix")?, P::List(Vec::new())))? {
+        fix.push(P::Dict(dict_of(&c)?));
+    }
+    let as_set = py_eq(get(pay, "mode")?, &s("as_set"));
+    let role = to_str(item(m, "role")?);
+    let said = if why.is_empty() {
+        format!("every size x {}", fmt_f(scale, 4))
+    } else {
+        why.to_string()
+    };
+    let mut note = format!(
+        "Mesh family, {role}: {said} (about {} cells).",
+        count_int(cells)?
+    );
+    if truthy(get(pay, "keep_words")?) {
+        let words = iterate(item(pay, "keep_words")?)
+            .map_err(|_| "TypeError: can only join an iterable".to_string())?;
+        note += &format!(" Keep fixed: {}.", joined(", ", &words)?);
+    }
+    if as_set {
+        note += " Change nothing else.";
+    } else {
+        if !fix.is_empty() {
+            note += &format!(
+                " The family's shared fix is already in your commands ({}): every level has it. Fix more only \
+                 where a bad spot is still left, and the same way: what you add goes on the other levels too.",
+                fix_words(to_value(&P::List(fix.clone())))?
+            );
+        }
+        note += " ";
+        note += FAMILY_FIX_RULE;
+    }
+    let fix_v = to_value(&P::List(fix));
+    let engine = get(pay, "engine")?.clone();
+    let base = get(pay, "base_build")?;
+    let (how, commands) = if truthy(base) {
+        let had = int_of(item(pay, "base_cells")?)?;
+        let how = format!(
+            "mesh family, {role}: build #{} had {had} cells; every size \u{d7} {} gives about {cells}",
+            to_str(base),
+            fmt_f(scale, 4)
+        );
+        let fixed = P::List(
+            with_fix(to_value(item(pay, "commands")?), fix_v)?
+                .into_iter()
+                .map(from_value)
+                .collect(),
+        );
+        let out = members_of(&fixed, cells, &how, &engine)?;
+        (how, out)
+    } else {
+        let how = format!(
+            "mesh family, {role}: the {} mesh's size x {}",
+            to_str(item(pay, "base_as")?),
+            fmt_f(scale, 4)
+        );
+        let fixed = P::List(
+            with_fix(to_value(item(pay, "commands")?), fix_v)?
+                .into_iter()
+                .map(from_value)
+                .collect(),
+        );
+        let out = scaled_of(&fixed, scale, &how, &dims_of(pay)?, &engine)?;
+        (how, out)
+    };
+    let commands = P::List(commands);
+    let dims3 = dims_of(pay)? == BigInt::from(3);
+    let commands = scaled_level(&commands, scale, &how, dims3, &engine)?.unwrap_or(commands);
+    let banded = !as_set && !truthy(get(m, "kept")?);
+    if banded {
+        note += &format!(
+            " This level's count sets the family's step: keep it within {}% of about {} cells. A fix that needs \
+             more cells than that is not kept here: say it in your report, and the lead puts it on every level.",
+            fmt_f(band_of(item(pay, "ratio")?)? * 100.0, 1),
+            count_int(cells)?
+        );
+    }
+    let mut out = vec![
+        (s("commands"), commands),
+        (s("mode"), s(if as_set { "as_set" } else { "fix" })),
+        (s("report"), item(pay, "card_numbers")?.clone()),
+        (s("parent"), get(pay, "base_build")?.clone()),
+        (s("rework_of"), P::Nil),
+        (s("note"), P::Str(note)),
+    ];
+    if banded {
+        out.push((s("family_cells"), P::Int(cells.clone())));
+        let band = rounded_to(band_of(item(pay, "ratio")?)?, 4);
+        out.push((s("family_band"), P::Float(band)));
+    }
+    Ok(P::Dict(out))
+}
+
+/// Port of `family_round` (`src/meshpipeline/application/version_service.py:1546`).
+pub fn family_round(pay: Value) -> Result<Value, String> {
+    let pay = from_value(pay);
+    let mut todo = Vec::new();
+    for m in iterate(item(&pay, "plan")?)? {
+        if !truthy(get(&m, "kept")?) {
+            todo.push(m);
+        }
+    }
+    let mut briefs = Vec::with_capacity(todo.len());
+    for m in &todo {
+        let scale = float_of(item(m, "scale")?)?;
+        let cells = int_of(item(m, "cells")?)?;
+        briefs.push(family_brief(&pay, m, scale, &cells, "")?);
+    }
+    Ok(to_value(&P::Tuple(vec![P::List(todo), P::List(briefs)])))
+}
+
+/// `" and ".join(x["role"] for x in items).capitalize()`.
+fn roles_said(items: &P) -> Result<String, String> {
+    let mut roles = Vec::new();
+    for x in iterate(items)? {
+        roles.push(item(&x, "role")?.clone());
+    }
+    Ok(capitalize(&joined(" and ", &roles)?))
+}
+
+/// Port of `family_why` (`src/meshpipeline/application/version_service.py:1553`).
+pub fn family_why(pay: Value, todo: Value, names: Option<Value>) -> Result<String, String> {
+    let (pay, todo) = (from_value(pay), from_value(todo));
+    let head = if len_of(&todo)? == 3 {
+        "Coarse, medium and fine, ".to_string()
+    } else {
+        let names = names
+            .filter(|n| truthy(&from_value(n.clone())))
+            .unwrap_or_else(|| json!({}));
+        let base = to_value(item(&pay, "base_build")?);
+        let around = format!(
+            " around {}, ",
+            build_slots_rs::port::said(names, base, false)?
+        );
+        roles_said(&todo)? + &around
+    };
+    Ok(format!(
+        "{head}ratio {} per direction.",
+        fixed2(item(&pay, "ratio")?)?
+    ))
+}
+
+/// `_added_brief(pay, a)`: an added mesh's brief.
+fn added_brief(pay: &P, a: &P) -> Result<P, String> {
+    let all = item(pay, "commands")?;
+    let mut sized = Vec::new();
+    for c in iterate(all)? {
+        if !py_eq(get(&c, "op")?, &s("count_target")) {
+            sized.push(c);
+        }
+    }
+    let sized = P::List(sized);
+    let base = if sized_p(&sized)? {
+        sized
+    } else {
+        P::List(iterate(all)?)
+    };
+    let why = if truthy(get(a, "size_mm")?) {
+        format!(
+            "added to the family at the size asked, {} mm",
+            fmt_g(float_of(item(a, "size_mm")?)?, 6)
+        )
+    } else {
+        format!(
+            "added to the family, every size x {}",
+            fmt_f(float_of(item(a, "scale")?)?, 4)
+        )
+    };
+    let P::Dict(mut asked) = pay.clone() else {
+        return Err(no_attr(pay, "get"));
+    };
+    dset(&mut asked, s("base_build"), P::Nil);
+    dset(&mut asked, s("commands"), base);
+    let scale = float_of(item(a, "scale")?)?;
+    let cells = int_of(item(a, "cells")?)?;
+    let P::Dict(mut brief) = family_brief(&P::Dict(asked), a, scale, &cells, &why)? else {
+        return Err("a brief that is no dict".into());
+    };
+    dset(&mut brief, s("parent"), get(pay, "base_build")?.clone());
+    Ok(P::Dict(brief))
+}
+
+/// Port of `added_round` (`src/meshpipeline/application/version_service.py:2014`).
+pub fn added_round(pay: Value) -> Result<Value, String> {
+    let pay = from_value(pay);
+    let mut adds = Vec::new();
+    for a in iterate(item(item(&pay, "extend")?, "members")?)? {
+        adds.push(P::Dict(dict_of(&a)?));
+    }
+    let mut briefs = Vec::with_capacity(adds.len());
+    for a in &adds {
+        briefs.push(added_brief(&pay, a)?);
+    }
+    let mut most: Option<BigInt> = None;
+    for a in &adds {
+        let n = int_of(item(a, "cells")?)?;
+        if most.as_ref().is_none_or(|m| n > *m) {
+            most = Some(n);
+        }
+    }
+    let most = most.ok_or("ValueError: max() iterable argument is empty")?;
+    Ok(to_value(&P::Tuple(vec![
+        P::List(adds),
+        P::List(briefs),
+        P::Int(most),
+    ])))
+}
+
+/// Port of `added_why` (`src/meshpipeline/application/version_service.py:2022`).
+pub fn added_why(adds: Value) -> Result<String, String> {
+    Ok(roles_said(&from_value(adds))? + " mesh, added to the family.")
+}
+
+/// Port of `extended` (`src/meshpipeline/application/version_service.py:2027`).
+pub fn extended(pay: Value, adds: Value) -> Result<Value, String> {
+    let mut pay = dict_of(&from_value(pay))?;
+    let plan = dget(&pay, "plan").ok_or("KeyError: 'plan'")?;
+    // (`[*plan, *adds]`)
+    let unpacked = |v: &P| {
+        iterate(v).map_err(|_| {
+            format!(
+                "TypeError: Value after * must be an iterable, not {}",
+                type_name(v)
+            )
+        })
+    };
+    let mut all = unpacked(plan)?;
+    all.extend(unpacked(&from_value(adds))?);
+    let mut keyed = Vec::with_capacity(all.len());
+    for m in all {
+        keyed.push((-float_of(item(&m, "scale")?)?, m));
+    }
+    py_sort(&mut keyed, |a, b| Ok(a.0 < b.0))?;
+    dset(
+        &mut pay,
+        s("plan"),
+        P::List(keyed.into_iter().map(|(_, m)| m).collect()),
+    );
+    dpop(&mut pay, "extend");
+    Ok(to_value(&P::Dict(pay)))
 }
 
 #[cfg(test)]

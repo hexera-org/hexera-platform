@@ -513,6 +513,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "turn-rs",
 ]
 
 [[package]]

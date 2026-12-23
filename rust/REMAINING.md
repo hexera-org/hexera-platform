@@ -17,7 +17,7 @@ each unit's row says). The 5 left are the settings-dependent pages; two wired ro
   written first; an internal flow on the record; every model call.
 - (left) settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`, which
   move at the lift.
-- the card's Proceed: the plan card's run, the version card's save and the study card's first round on a part Opus owns are in Rust; the family and change starts are Python's (see "Multi-unit chains").
+- the card's Proceed: the plan card's run, the version card's save, the study card's first round and the family card's round on a part Opus owns are in Rust; the change start is Python's (see "Multi-unit chains").
 
 (`POST /api/v1/geometry/{session_id}/check/stop` is in Rust since 2026-12-23: the Celery remote-control broadcast is
 rust/app/src/control.rs, reusable for other `control.broadcast` callers such as the cancel's revoke.)
@@ -123,12 +123,11 @@ cad 143k) stays Python by ADR-001.
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;
   - after the commit: the Celery revoke, the outbox delivery, `engineer_followup.after_run` and the
     workspace's `job_end` hooks.
-- The card's Proceed: the plan card's run, the version card's save and the study card's first round on a part Opus owns are
-  in Rust (units/press_start.rs, press_version.rs, press_study.rs). Python keeps the family start (version_service.start_family /
-  _start_extension: _family_brief's scaled_commands and member_commands, _names, update_proposal, reopen_study and
-  LEAD.reopened; the engine chain it calls is ported in press_study.rs: start_round, pump, add_round), a region swarm's first
-  round, a study whose read reaps it, the change start (on Opus's part it is Opus's turn through engineer_chat.ask; on a kept
-  route the whole press is Python's), a plan whose part is not Opus's once armed, and a launcher other than Celery.
+- The card's Proceed: the plan card's run, the version card's save, the study card's first round and the family card's round
+  (first, or adding) on a part Opus owns are in Rust (units/press_start.rs, press_version.rs, press_study.rs, press_family.rs).
+  Python keeps a region swarm's first round, a study whose read reaps it, the change start (on Opus's part it is Opus's turn
+  through engineer_chat.ask; on a kept route the whole press is Python's), a plan whose part is not Opus's once armed,
+  family payloads of odd shapes or that fail only after a write, and a launcher other than Celery.
 - `POST /api/v1/simulation/{job_id}/dispute` (the outcomes that change nothing and the send-back with words on Opus's part
   are in Rust; marks, the kept routes' card and reply wait on the face map and the model layer), `POST /api/v1/simulation/{job_id}/review/run` with review on (the
   re-run of the repair review; with review off its 409 is in Rust). `/review/decision` is in Rust with review on and off

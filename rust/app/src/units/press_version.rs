@@ -671,7 +671,11 @@ pub(super) async fn start(
     say(sid, &p.owner_id, &line).await;
     let what = json!({"reply": line});
     let _ = session;
-    let row = press_start::started(sid_text, asked, row, &what).await?;
+    // (`CR.started` is outside Python's `try`: its failure is a server error, the card left claimed)
+    let row = match press_start::started(sid_text, asked, row, &what).await {
+        Ok(row) => row,
+        Err(e) => return Ok(Outcome::Failed(e)),
+    };
     Ok(match press_start::what_answered(row, what) {
         Ok(answer) => Outcome::Started(answer),
         Err(e) => Outcome::Failed(e),

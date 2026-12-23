@@ -40,7 +40,7 @@ use super::{Pressing, key};
 use crate::units::build_ledger_record::contract::{STUDY, shaped};
 use crate::{auth, python_api, stored_json};
 
-type R<T> = Result<T, String>;
+pub(super) type R<T> = Result<T, String>;
 
 /// `settings/study.STUDY_POOL` (a plain constant there): worker Opus engineers building at once over every study.
 const STUDY_POOL: i64 = 16;
@@ -63,11 +63,11 @@ const STUDY_COLUMNS: &str = "id, session_id::text AS session_id, owner_id, organ
 /// The JSONB columns of a study.
 const JSONB: [&str; 6] = ["aim", "limits", "vary", "estimate", "card_numbers", "best"];
 
-fn col(e: sqlx::Error) -> String {
+pub(super) fn col(e: sqlx::Error) -> String {
     e.to_string()
 }
 
-fn pool() -> R<&'static sqlx::PgPool> {
+pub(super) fn pool() -> R<&'static sqlx::PgPool> {
     crate::db::pool().ok_or_else(|| "database settings unreadable".to_owned())
 }
 
@@ -96,12 +96,12 @@ fn to_dt(v: &Value) -> R<Option<DateTime<Utc>>> {
 }
 
 /// A port's answer as a plain value.
-fn plain(v: Value) -> Value {
+pub(super) fn plain(v: Value) -> Value {
     stored_json::from_port(v)
 }
 
 /// `(a, b, ...)` as a port answers a tuple.
-fn tuple(v: &Value) -> R<Vec<Value>> {
+pub(super) fn tuple(v: &Value) -> R<Vec<Value>> {
     v.get("$tuple")
         .and_then(Value::as_array)
         .or_else(|| v.as_array())
@@ -115,7 +115,7 @@ fn plain_int(v: &Value) -> Option<i64> {
 }
 
 /// `str(row.get("ref") or "")` of the card.
-fn ref_of(row: &Value) -> R<String> {
+pub(super) fn ref_of(row: &Value) -> R<String> {
     match row.get("ref") {
         Some(r) if vocabulary_rs::port::truthy(r) => turn_rs::port::py_str(r),
         _ => Ok(String::new()),
@@ -123,12 +123,12 @@ fn ref_of(row: &Value) -> R<String> {
 }
 
 /// `provcfg.PIPELINE_BACKEND == "celery"`.
-fn celery() -> bool {
+pub(super) fn celery() -> bool {
     python_api::optional_env("PIPELINE_BACKEND", "celery") == "celery"
 }
 
 /// `settings/policy.CELL_BUILD_WITHOUT_ASKING`: `int(optional_env(...))`; None when Python would not start with it.
-fn policy_cells() -> Option<i64> {
+pub(super) fn policy_cells() -> Option<i64> {
     let raw = python_api::optional_env("CELL_BUILD_WITHOUT_ASKING", "20000000");
     let got = turn_rs::port::py_int(&json!(raw)).ok()?;
     i64::try_from(&got).ok()
@@ -138,7 +138,7 @@ fn policy_cells() -> Option<i64> {
 
 /// A `studies` row as `study_store._study_dict` gives it (times as ISO strings, the JSONB values as `json.loads`
 /// reads them).
-async fn study_row(
+pub(super) async fn study_row(
     conn: &mut sqlx::PgConnection,
     id: &str,
     lock: bool,
@@ -210,7 +210,7 @@ fn study_dict(r: &sqlx::postgres::PgRow) -> R<Map<String, Value>> {
 
 /// The study's rounds as `study_store._round_dict` gives them, by `n`; None when a round's workers are something
 /// `list(...)` would read otherwise than a list (Python's).
-async fn rounds_of(conn: &mut sqlx::PgConnection, id: &str) -> R<Option<Vec<Value>>> {
+pub(super) async fn rounds_of(conn: &mut sqlx::PgConnection, id: &str) -> R<Option<Vec<Value>>> {
     let rows = sqlx::query(
         "SELECT study_id, n, why, workers::text AS workers, done_hook FROM study_rounds \
          WHERE study_rounds.study_id = $1 ORDER BY study_rounds.n",
@@ -255,7 +255,7 @@ fn workers(rnd: &Value) -> &[Value] {
 }
 
 /// `_as_study(st, rounds)` then `dump`: the contract's Study as the push and the API send it.
-fn study_dump(st: &Map<String, Value>, rounds: &[Value]) -> R<Value> {
+pub(super) fn study_dump(st: &Map<String, Value>, rounds: &[Value]) -> R<Value> {
     let d = study_pool_rs::port::_study_dict(Value::Object(st.clone()), json!(rounds))?;
     shaped(&plain(d), STUDY, "Study")
 }
@@ -266,9 +266,14 @@ async fn read_meta(id: &str) -> Map<String, Value> {
 }
 
 /// `read_meta`, None when the state is there but is a document `json.loads` may read otherwise than it is read here.
-async fn read_lead(id: &str) -> Option<Map<String, Value>> {
-    let k = format!("studies/{id}/lead.json");
-    match crate::storage::exists(&k).await {
+pub(super) async fn read_lead(id: &str) -> Option<Map<String, Value>> {
+    read_state(&format!("studies/{id}/lead.json")).await
+}
+
+/// `study_lead._read(key)`: the stored state as a dict, `{}` when it is not there or not one (or not read); None when
+/// it is there but is a document `json.loads` may read otherwise than it is read here.
+pub(super) async fn read_state(k: &str) -> Option<Map<String, Value>> {
+    match crate::storage::exists(k).await {
         Ok(true) => {}
         Ok(false) => return Some(Map::new()),
         Err(e) => {
@@ -276,7 +281,7 @@ async fn read_lead(id: &str) -> Option<Map<String, Value>> {
             return Some(Map::new());
         }
     }
-    match crate::storage::get_bytes(&k).await {
+    match crate::storage::get_bytes(k).await {
         Ok(raw) => match stored_json::loads_for_ports(&raw) {
             Some(Value::Object(m)) => Some(m),
             Some(_) => Some(Map::new()),
@@ -293,7 +298,7 @@ async fn read_lead(id: &str) -> Option<Map<String, Value>> {
 }
 
 /// `study_lead._write`: `json.dumps(data, default=str)` uploaded as `application/json`.
-async fn write_json(k: &str, data: &Value) -> R<()> {
+pub(super) async fn write_json(k: &str, data: &Value) -> R<()> {
     let body = stored_json::dumps(&plain(data.clone()));
     crate::storage::put_bytes(k, body.into_bytes(), "application/json").await
 }
@@ -311,16 +316,49 @@ enum Plan {
 }
 
 /// The round as foreseen.
-struct Start {
-    id: String,
-    session: String,
-    name: String,
-    kind: Value,
-    why: String,
-    n: i64,
-    ceiling: i64,
+pub(super) struct Start {
+    pub(super) id: String,
+    pub(super) session: String,
+    pub(super) name: String,
+    pub(super) kind: Value,
+    pub(super) why: String,
+    pub(super) n: i64,
+    pub(super) ceiling: i64,
     /// Each brief as `round_brief` read it: (brief, mode, commands, held, engine), and its parent.
-    briefs: Vec<(Vec<Value>, Option<i64>)>,
+    pub(super) briefs: Vec<Brief>,
+}
+
+/// A brief as `round_brief` read it: (brief, mode, commands, held, engine), and its parent.
+pub(super) type Brief = (Vec<Value>, Option<i64>);
+
+/// Each brief as `study_service.start_round` reads it (`round_brief` under the study's worker mode and cell ceiling);
+/// None when one is something it reads otherwise than here, or with an error (Python's: it raises past the
+/// reservations made before it), or when its parent is no plain int.
+pub(super) fn read_briefs(
+    briefs: &[Value],
+    worker_mode: &Value,
+    ceiling: i64,
+) -> R<Option<Vec<Brief>>> {
+    let mut out = Vec::with_capacity(briefs.len());
+    for b in briefs {
+        let Ok(read) = study_pool_rs::port::round_brief(b.clone(), worker_mode.clone(), ceiling)
+        else {
+            return Ok(None);
+        };
+        let read = tuple(&read)?;
+        let parent = match read.first().and_then(|b| b.get("parent")) {
+            None | Some(Value::Null) => None,
+            Some(p) => match plain_int(p) {
+                Some(p) => Some(p),
+                None => return Ok(None),
+            },
+        };
+        if !read.get(1).is_some_and(Value::is_string) {
+            return Ok(None);
+        }
+        out.push((read, parent));
+    }
+    Ok(Some(out))
 }
 
 fn refused_why(why: &str) -> R<Plan> {
@@ -439,25 +477,9 @@ async fn plan(sid: &str, row: &Value, conn: &mut sqlx::PgConnection) -> R<Plan> 
         },
     };
     let worker_mode = st.get("worker_mode").cloned().unwrap_or_default();
-    let mut briefs = Vec::with_capacity(first.len());
-    for b in &first {
-        let Ok(read) = study_pool_rs::port::round_brief(b.clone(), worker_mode.clone(), ceiling)
-        else {
-            return Ok(Plan::Handover);
-        };
-        let read = tuple(&read)?;
-        let parent = match read.first().and_then(|b| b.get("parent")) {
-            None | Some(Value::Null) => None,
-            Some(p) => match plain_int(p) {
-                Some(p) => Some(p),
-                None => return Ok(Plan::Handover),
-            },
-        };
-        if !read.get(1).is_some_and(Value::is_string) {
-            return Ok(Plan::Handover);
-        }
-        briefs.push((read, parent));
-    }
+    let Some(briefs) = read_briefs(&first, &worker_mode, ceiling)? else {
+        return Ok(Plan::Handover);
+    };
     if !pool_readable(conn).await {
         return Ok(Plan::Handover);
     }
@@ -484,7 +506,7 @@ async fn plan(sid: &str, row: &Value, conn: &mut sqlx::PgConnection) -> R<Plan> 
 
 /// The pool as the claim reads it: every live study's round readable by its SQL, and each worker a dict with a plain
 /// int build and attempt (`pick`, the claim's `w.get("build") == build`, `_find` and `attempt_of` read them).
-async fn pool_readable(conn: &mut sqlx::PgConnection) -> bool {
+pub(super) async fn pool_readable(conn: &mut sqlx::PgConnection) -> bool {
     let Ok((_, rounds)) = live(conn, false).await else {
         return false;
     };
@@ -539,7 +561,11 @@ pub(super) async fn start(
     super::press_version::say(sid, &p.owner_id, &line).await;
     let study_id = turn_rs::port::py_str(row.get("ref").unwrap_or(&Value::Null))?;
     let what = json!({"reply": line, "study_id": study_id});
-    let row = press_start::started(sid_text, asked, row, &what).await?;
+    // (`CR.started` is outside Python's `try`: its failure is a server error, the card left claimed)
+    let row = match press_start::started(sid_text, asked, row, &what).await {
+        Ok(row) => row,
+        Err(e) => return Ok(Outcome::Failed(e)),
+    };
     Ok(match press_start::what_answered(row, what) {
         Ok(answer) => Outcome::Started(answer),
         Err(e) => Outcome::Failed(e),
@@ -547,7 +573,7 @@ pub(super) async fn start(
 }
 
 /// `study_service.start_round` from the reservations on: the build numbers (Ok), or the engine's refusal (Err).
-async fn start_round(s: &Start) -> R<Result<Vec<i64>, String>> {
+pub(super) async fn start_round(s: &Start) -> R<Result<Vec<i64>, String>> {
     let mut made: Vec<Value> = Vec::new();
     for (read, parent) in &s.briefs {
         let mode = read[1].as_str().unwrap_or_default();
@@ -671,7 +697,7 @@ async fn reserve(
 
 /// `SqlStudyStore.update`'s write of a study dict (`_study_values`): every column again, the JSONB values as
 /// `json.dumps` writes them (None as JSON null), the times kept to the second, `updated_at` now.
-async fn write_study(conn: &mut sqlx::PgConnection, d: &Map<String, Value>) -> R<()> {
+pub(super) async fn write_study(conn: &mut sqlx::PgConnection, d: &Map<String, Value>) -> R<()> {
     let jsonb = |k: &str| stored_json::dumps(&plain(d.get(k).cloned().unwrap_or_default()));
     let text = |k: &str| d.get(k).and_then(Value::as_str).map(str::to_owned);
     let int = |k: &str| d.get(k).and_then(Value::as_i64);
@@ -801,7 +827,7 @@ async fn publish_event(session: &str, status: &str, body: Value) {
 }
 
 /// `_push_study`: the study through the Study model; a shape it refuses is logged and not pushed.
-async fn push_study(st: &Map<String, Value>, rounds: &[Value]) {
+pub(super) async fn push_study(st: &Map<String, Value>, rounds: &[Value]) {
     let session = st
         .get("session_id")
         .and_then(Value::as_str)

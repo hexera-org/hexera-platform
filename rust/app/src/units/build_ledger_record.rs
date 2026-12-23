@@ -452,7 +452,7 @@ const RERUN_MARK: &str = "rerun_worker_lost";
 
 /// `build_slots.aplace`: each family's or study's mesh with its slot and try, from the part's studies and its families'
 /// plans. A record that cannot be read leaves its rows unplaced (the list is the answer).
-async fn placed(sid: uuid::Uuid, builds: Vec<Value>) -> Result<Vec<Value>, String> {
+pub(crate) async fn placed(sid: uuid::Uuid, builds: Vec<Value>) -> Result<Vec<Value>, String> {
     let (mut studies, mut plans) = (json!([]), Map::new());
     if builds.iter().any(|b| truthy(&b["study_id"]))
         && let Err(e) = places(sid, &mut studies, &mut plans).await

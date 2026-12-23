@@ -6,9 +6,9 @@
 //! press already starting it (waited for, as Python waits), the same press again (what it started), and a press whose
 //! claim is taken but which a message Opus has not read holds back (the claim kept, then given back: `not_started`).
 //! A plan card's press starts its run here (press_start.rs: the plan armed, the job, the launch), a version card's
-//! press makes the version (press_version.rs) and a study card's press starts the study's first round
-//! (press_study.rs), unless what they would read is Python's (foreseen there). Every other start - a family, a change,
-//! Opus's turn - is Python's whole, foreseen from reads only before counting; when the claim under the lock comes out
+//! press makes the version (press_version.rs), a study card's press starts the study's first round (press_study.rs)
+//! and a family card's press its first round or the round that adds to it (press_family.rs), unless what they would
+//! read is Python's (foreseen there). Every other start - a change, Opus's turn - is Python's whole, foreseen from reads only before counting; when the claim under the lock comes out
 //! otherwise than foreseen, nothing is written by it, the count is given back and Python answers the same request.
 //!
 //! The change: the started card whose run is over waits again as a new card (`card_rule.again`), under the session's
@@ -26,6 +26,8 @@ use axum::response::Response;
 use serde_json::{Value, json};
 use sqlx::Row;
 
+#[path = "press_family.rs"]
+mod press_family;
 #[path = "press_start.rs"]
 mod press_start;
 #[path = "press_study.rs"]
@@ -301,7 +303,8 @@ async fn foresee(
         if !matches!(unread(sid, &row).await, Ok("")) {
             return Ok(true);
         }
-        // (a plan card's run, a version and a study's first round are started here; every other start is Python's)
+        // (a plan card's run, a version, a study's first round and a family's round are started here; every other
+        // start is Python's)
         let pool = crate::db::pool().ok_or("database settings unreadable")?;
         let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
         return start_foreseen(sid, &row, session, &mut conn).await;
@@ -313,7 +316,8 @@ async fn foresee(
 }
 
 /// Whether the start of the claimed card (`_STARTS[kind]`) is made here, read only: a plan's run (press_start.rs), a
-/// version (press_version.rs) and a study's first round (press_study.rs); every other kind is Python's.
+/// version (press_version.rs), a study's first round (press_study.rs) and a family's round (press_family.rs); every
+/// other kind is Python's.
 async fn start_foreseen(
     sid: &str,
     row: &Value,
@@ -323,6 +327,7 @@ async fn start_foreseen(
     match row.get("kind").and_then(Value::as_str) {
         Some("version") => press_version::foreseen(sid, row, session, conn).await,
         Some("study") => press_study::foreseen(sid, row, session, conn).await,
+        Some("family") => press_family::foreseen(sid, row, session, conn).await,
         _ => press_start::foreseen(sid, row, session, conn).await,
     }
 }
@@ -339,6 +344,7 @@ async fn start_here(
     match row.get("kind").and_then(Value::as_str) {
         Some("version") => press_version::start(sid, sid_text, asked, p, session, row).await,
         Some("study") => press_study::start(sid, sid_text, asked, p, session, row).await,
+        Some("family") => press_family::start(sid, sid_text, asked, p, session, row).await,
         _ => press_start::start(sid, sid_text, asked, p, session, row).await,
     }
 }

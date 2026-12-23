@@ -1543,6 +1543,21 @@ async def _family_of(session_id: str, study_id: str) -> dict:
     return found[-1]
 
 
+def family_round(pay: Mapping) -> tuple[list[dict], list[dict]]:
+    """THE MEMBERS A FAMILY'S PROCEED BUILDS (start_family): every member of its plan not already built, and each one's
+    brief."""
+    todo = [m for m in pay["plan"] if not m.get("kept")]
+    return todo, [_family_brief(pay, m, float(m["scale"]), int(m["cells"])) for m in todo]
+
+
+def family_why(pay: Mapping, todo: list[dict], names: Mapping[int, str] | None = None) -> str:
+    """The family round's why, shown in the study window: the base build by the picker's name (`names`), never "#n"."""
+    around = "" if len(todo) == 3 else f" around {_said(names, pay['base_build'])}, "
+    return (("Coarse, medium and fine, " if len(todo) == 3 else
+             " and ".join(m["role"] for m in todo).capitalize() + around)
+            + f"ratio {pay['ratio']:.2f} per direction.")
+
+
 async def start_family(session_id: str, study_id: str) -> dict:
     """THE PRESS OF ITS CARD'S PROCEED: one round, every member that is not already built, all at once. Returns
     {"round", "builds"}."""
@@ -1552,14 +1567,11 @@ async def start_family(session_id: str, study_id: str) -> dict:
             return await _start_extension(session_id, str(study_id), p)
         raise VersionError("that mesh family has already started")
     pay = dict(p["payload"])
-    todo = [m for m in pay["plan"] if not m.get("kept")]
-    briefs = [_family_brief(pay, m, float(m["scale"]), int(m["cells"])) for m in todo]
+    todo, briefs = family_round(pay)
     # (the round's why is shown in the study window: the base build by the picker's name, never "#n")
-    around = "" if len(todo) == 3 else f" around {_said(await _names(session_id), pay['base_build'])}, "
-    rnd = await asyncio.to_thread(_studies().start_round, str(study_id),
-                                  why=("Coarse, medium and fine, " if len(todo) == 3 else
-                                       " and ".join(m["role"] for m in todo).capitalize() + around)
-                                  + f"ratio {pay['ratio']:.2f} per direction.", briefs=briefs)
+    names = None if len(todo) == 3 else await _names(session_id)
+    rnd = await asyncio.to_thread(_studies().start_round, str(study_id), why=family_why(pay, todo, names),
+                                  briefs=briefs)
     for m, w in zip(todo, list(_g(rnd, "workers") or []), strict=False):
         m["build"] = _g(w, "build")
     await store().update_proposal(p["id"], status="started", payload=pay, updated_at=_now())
@@ -1999,17 +2011,35 @@ def _added_brief(pay: Mapping, a: Mapping) -> dict:
     return {**brief, "parent": pay.get("base_build")}
 
 
+def added_round(pay: Mapping) -> tuple[list[dict], list[dict], int]:
+    """THE MESHES AN ADDING CARD'S PROCEED BUILDS (_start_extension): each one, its brief, and the cell ceiling the study
+    is reopened with (the largest of their counts)."""
+    adds = [dict(a) for a in pay["extend"]["members"]]
+    briefs = [_added_brief(pay, a) for a in adds]
+    return adds, briefs, max(int(a["cells"]) for a in adds)
+
+
+def added_why(adds: list[dict]) -> str:
+    """The adding round's why, shown in the study window."""
+    return " and ".join(a["role"] for a in adds).capitalize() + " mesh, added to the family."
+
+
+def extended(pay: Mapping, adds: list[dict]) -> dict:
+    """The family's record once its added meshes started: they join its plan in size order, the adding card's ask gone."""
+    pay = dict(pay)
+    pay["plan"] = sorted([*pay["plan"], *adds], key=lambda m: -float(m["scale"]))
+    pay.pop("extend", None)
+    return pay
+
+
 async def _start_extension(session_id: str, study_id: str, p: Mapping) -> dict:
     """THE PRESS OF THE ADDING CARD: the family's study runs again with its budget raised by the meshes added, and one
     round builds them; they join the family's plan in size order, and its end saves them in the same set."""
     pay = dict(p["payload"])
-    adds = [dict(a) for a in pay["extend"]["members"]]
-    briefs = [_added_brief(pay, a) for a in adds]
+    adds, briefs, cells = added_round(pay)
     S = _studies()
-    await asyncio.to_thread(S.reopen_study, study_id, more_builds=len(adds),
-                            user_cells=max(int(a["cells"]) for a in adds))
-    rnd = await asyncio.to_thread(S.start_round, study_id, briefs=briefs,
-                                  why=" and ".join(a["role"] for a in adds).capitalize() + " mesh, added to the family.")
+    await asyncio.to_thread(S.reopen_study, study_id, more_builds=len(adds), user_cells=cells)
+    rnd = await asyncio.to_thread(S.start_round, study_id, briefs=briefs, why=added_why(adds))
     for a, w in zip(adds, list(_g(rnd, "workers") or []), strict=False):
         a["build"] = _g(w, "build")
     try:
@@ -2017,8 +2047,7 @@ async def _start_extension(session_id: str, study_id: str, p: Mapping) -> dict:
         await asyncio.to_thread(LEAD.reopened, str(session_id), study_id)       # (its round wakes this chat again)
     except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the builds run; the family's end still saves them
         logger.warning("versions: family %s was not marked open for its lead", study_id, exc_info=True)
-    pay["plan"] = sorted([*pay["plan"], *adds], key=lambda m: -float(m["scale"]))
-    pay.pop("extend", None)
+    pay = extended(pay, adds)
     await store().update_proposal(p["id"], status="started", payload=pay, updated_at=_now())
     return {"round": _g(rnd, "n"), "builds": {m["role"]: m.get("build") for m in pay["plan"]},
             "started": [a["build"] for a in adds if a.get("build") is not None], "added": [a["role"] for a in adds]}
@@ -2141,9 +2170,9 @@ async def study_ended(study_id: str) -> list[tuple[str, dict]]:
 
 
 __all__ = ["FAIR_SET_FACTS", "REBUILDS_ONLY", "level_band", "FIELDS", "LINK_LIFE", "PROPOSALS", "ROLES", "VERSIONS", "Item", "MemoryStore", "NotFound", "SqlStore",
-           "VersionError", "available_items", "bundle_link", "bundle_prefix", "count_words", "delete", "diff",
-           "family_budget_words", "family_facts", "family_fix_briefs", "family_fix_started", "family_members",
+           "VersionError", "added_round", "added_why", "available_items", "bundle_link", "bundle_prefix", "count_words", "delete", "diff",
+           "extended", "family_budget_words", "family_facts", "family_round", "family_why", "family_fix_briefs", "family_fix_started", "family_members",
            "family_table", "family_targets", "finish_family", "fix_card_words", "fix_words",
-           "get_record", "get_version", "level_fix", "level_scaled", "list_versions", "make", "next_minor",
-           "parse_number", "count_test", "probed_plan", "propose", "propose_family", "shape", "shared_fix", "start_family", "store",
+           "get_record", "get_version", "has_size", "level_fix", "level_scaled", "list_versions", "make", "member_commands", "next_minor",
+           "parse_number", "count_test", "probed_plan", "propose", "propose_family", "scaled_commands", "shape", "shared_fix", "start_family", "store",
            "study_ended", "use_count_probe", "value_words", "version_card", "with_fix"]

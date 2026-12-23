@@ -516,7 +516,11 @@ pub(super) async fn start(
     let what =
         card_view_rs::port::plan_started(row.clone(), json!(message), json!(job_id), json!(of))?;
     let what = plain(what);
-    let row = started(sid_text, asked, row, &what).await?;
+    // (`CR.started` is outside Python's `try`: its failure is a server error, the card left claimed)
+    let row = match started(sid_text, asked, row, &what).await {
+        Ok(row) => row,
+        Err(e) => return Ok(Outcome::Failed(e)),
+    };
     // (`PressOut.job_id` is a UUID: a run id stored in another spelling is the model's to convert or refuse)
     if !super::plain_uuid(&job_id) {
         return Ok(Outcome::Failed(format!(

@@ -45,11 +45,20 @@
 #     null told from NULL), every lead.json and loose.json, each message on `study_workers` byte for byte, and every
 #     push on every part's channel. The workspace hooks are loaded in both Python processes first (`warm_hooks`): a
 #     fresh Python process keeps no round card loose, Rust always does.
-# A press that starts a family, a change or Opus's turn is Python's (on both sides); the tally
+#   - presses of a family card (FAMILY of those, 0.2): a family put up as `version_service.propose_family` and the
+#     lead's propose_family tool put it (the study row, the proposal, the lead's state, the card), fresh or around a
+#     delivered build of the part (two members built, the base build named in the round's why: the part's names read,
+#     its ledger synced), beside studies of the other parts building now; now and then one started already whose adding
+#     card is in front (`propose_extension`: the study ended, stopped or running, its budget used or not, the lead's
+#     state and the chat's study_lead.json as the lead left them or of another shape), one started that adds nothing,
+#     a family of another part or none, a study no longer waiting, of another part or past its budget (or with room for
+#     fewer members than the round builds), a payload the briefs or the why cannot be made from, every member built
+#     already, a plan of four. Compared besides: every version_proposals row and each chat's study_lead.json.
+# A press that starts a change or Opus's turn is Python's (on both sides); the tally
 # says how many asks Rust answered itself. Needs the recording stack up and
 # rust/app built with `CARD_READ_HERE` on (target/debug/run_api). Exit 0 when they agree. ROUNDS (80), SEED (23),
 # READY (the share of Proceeds on a card that would start, 0.5), VERSION (the share of those on a version card, 0.3),
-# STUDY (the share on a study card, 0.3)
+# STUDY (the share on a study card, 0.3), FAMILY (the share on a family card, 0.2)
 # and WHAT ("approve,change") shape the run.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -67,10 +76,17 @@ done
 "$ROOT/rust/tools/db_reset.sh"
 rm -f "$FALLBACKS"
 cd "$ROOT"
-"$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/cp-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/cp-rust.log" 2>&1 & RS=$!
+# each server in a session of its own (the Rust one starts the Python original as its child), so that on the way out
+# SIGTERM, 10 s, then every process of both sessions is killed: no server outlives the check holding the stack's lock
+setsid "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/cp-python.log" 2>&1 & PY=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 setsid "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/cp-rust.log" 2>&1 & RS=$!
+stop() {
+  kill $PY $RS 2>/dev/null || true
+  for _ in $(seq 1 10); do kill -0 $PY 2>/dev/null || kill -0 $RS 2>/dev/null || break; sleep 1; done
+  for s in $PY $RS; do pkill -9 -s "$s" 2>/dev/null || true; done
+}
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'stop; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
@@ -96,6 +112,7 @@ QUEUES = ["simulation_jobs", "geometry_checks", "engineer_talk", "celery", "stud
 VJOBS = [f"0a10b000-0000-4000-8000-0000000009{i:02d}" for i in range(1, 5)]  # each own part's finished run
 VERSION = float(os.environ.get("VERSION", "0.3"))
 STUDY = float(os.environ.get("STUDY", "0.3"))
+FAMILY = float(os.environ.get("FAMILY", "0.2"))
 
 
 def drawn(path, fn, at):
@@ -806,7 +823,147 @@ async def ready_study(db, sid, card):
     return row, stid
 
 
-SNAP = ("studies", "study_rounds", "part_builds")
+# ------------------------------------------------------------------------------------------------------- families
+FAMILY_CMDS = [[{"op": "size", "where": ["all"], "size_mm": 4.0}, {"op": "layers", "count": 8, "first_mm": 0.012}],
+               [{"op": "size", "where": ["all"], "size_mm": 2.5}],
+               [{"op": "size", "where": ["all"], "size_mm": 3.0}, {"op": "engine", "engine": "netgen"}],
+               [{"op": "graded_size", "near_mm": 0.8, "far_mm": 6.0, "where": ["F3"]}, {"op": "growth", "ratio": 1.2}],
+               [{"op": "count_target", "elements": 2000000}, {"op": "size", "where": ["all"], "size_mm": 4.0}]]
+FAMILY_FIX = [[], [], [{"op": "size", "where": ["F12"], "size_mm": 1.5}],
+              [{"op": "mesh_faces_as_one", "faces": ["F9", "F10"]}, {"op": "optimise", "method": "netgen"}]]
+LAST_FAMILY = {"kind": ""}  # what the newest ready_family put up: fresh, around a base build, or adding
+FAMILY_ADDS = [[{"size_mm": 1.8}], [{"scale": 0.5, "role": "finer"}], [{"scale": 2.0}],
+               [{"scale": 0.85}, {"size_mm": 2.0, "role": "Extra Fine"}], [{"scale": 0.6, "role": "Wärme ✓"}]]
+
+
+async def ready_family(db, sid, card):
+    """A family card on the part of `ready_plan`, put up as the lead's propose_family tool puts it (version_service.
+    propose_family: the study, the proposal; study_lead.adopt; the card), and now and then a family started whose adding
+    card is in front (propose_extension), or the states that stop a press."""
+    from meshpipeline.application import build_ledger as LEDGER
+    from meshpipeline.application import study_lead as LEAD
+    from meshpipeline.application import version_service as VS
+    from meshpipeline.adapters.object_storage.factory import build_object_store
+    from meshpipeline.contracts import object_storage
+    object_storage.set_object_store(build_object_store())
+    now = time.time()
+    await pool_seed(db, sid, now)
+    base = None
+    if r.random() < 0.35:  # around the part's delivered run: two members built, the base build named
+        jid = VJOBS[OWN.index(sid)]
+        await db.execute("UPDATE part_builds SET facts = $2::jsonb WHERE job_id = $1", uuid.UUID(jid),
+                         json.dumps({"cells": r.choice([812000, 1_000_000, 64000]), "base_size_mm": 4.0, "layers": 3}))
+        b = next((x for x in await asyncio.to_thread(LEDGER.list_builds, sid) if x.job_id == jid), None)
+        base = b.number if b is not None else None
+    try:
+        got = await VS.propose_family(sid, base_build=base, ratio=r.choice([1.3, 1.3, 1.5, 2.0, 1.25, 1.125]),
+                                      commands=r.choice(FAMILY_CMDS), keep=r.choice([[], [], ["layers"]]),
+                                      base_as=r.choice(["medium"] * 4 + ["coarse", "fine"]),
+                                      name=r.choice([None, "Bracket", "Wärmetauscher ✓", "x" * 60]),
+                                      cells=r.choice([1_000_000, 812000, 50_000, 3.4e6]), mode=r.choice(["fix", "fix", "as_set"]))
+    except Exception as e:  # noqa: BLE001 - not put up: the card of ready_plan stays
+        print("family not proposed:", type(e).__name__, str(e)[:160])
+        return card, None
+    stid = got["study"]
+    LAST_FAMILY["kind"] = "around a build" if base else "fresh"
+    LEAD.adopt(sid, stid, "family")
+    shown = got["card"]
+    prop = await db.fetchrow("SELECT id, payload::text AS payload FROM version_proposals WHERE study_id = $1", stid)
+    pay = json.loads(prop["payload"])
+    if r.random() < 0.3:
+        pay["shared_fix"] = r.choice(FAMILY_FIX)
+    pick = r.random()
+    if pick < 0.3:
+        # started (its members built), then the adding card: propose_extension writes what it adds
+        for k, m in enumerate(pay["plan"]):
+            m.setdefault("build", 60 + k)
+        await db.execute("UPDATE version_proposals SET status = $2, payload = $3::jsonb WHERE id = $1", prop["id"],
+                         r.choice(["started", "started", "done"]), json.dumps(pay))
+        status = r.choice(["ended", "ended", "stopped", "running", "running"])
+        await db.execute("UPDATE studies SET status = $2, started_at = now(), ended_at = CASE WHEN $4 THEN NULL "
+                         "ELSE now() END, ended_hook = NOT $4, used_builds = budget_builds - $3 WHERE id = $1",
+                         stid, status, r.choice([0, 0, 1, 2]), status == "running")
+        try:
+            got = await VS.propose_extension(sid, stid, members=r.choice(FAMILY_ADDS))
+            shown = got["card"]
+        except Exception as e:  # noqa: BLE001 - the family card stays as it was
+            print("family not extended:", type(e).__name__, str(e)[:160])
+        pay = json.loads(await db.fetchval("SELECT payload::text FROM version_proposals WHERE id = $1", prop["id"]))
+        LAST_FAMILY["kind"] = "adding"
+        sub = r.random()
+        if sub < 0.08:
+            await db.execute("UPDATE studies SET status = 'waiting_proceed' WHERE id = $1", stid)
+        # (no room after the reopen cannot be seeded: ck_studies_budget holds used_builds <= budget_builds, and the
+        # reopen raises the budget by the meshes it adds)
+        elif sub < 0.13:
+            pay["plan"][0]["role"] = r.choice([["coarse"], {"a": 1}])
+        elif sub < 0.15:
+            pay["extend"] = {"$x": 1}
+        elif sub < 0.14 and pay.get("extend"):
+            pay["extend"]["members"][0]["role"] = r.choice([5, "ǆungla", "", None])
+        elif sub < 0.2 and pay.get("extend"):
+            pay["extend"]["members"][0]["cells"] = r.choice(["3000000", 2.5e6, "x"])
+        elif sub < 0.26:
+            meta = json.loads(get(f"studies/{stid}/lead.json") or b"{}")
+            keep(f"studies/{stid}/lead.json", r.choice([None, {**meta, "closed": True, "stopped_by_user": True},
+                                                       {**meta, "session_id": r.choice(OWN)}]))
+        elif sub < 0.34:
+            chat = json.loads(get(key(sid, "study_lead.json")) or b"{}")
+            keep(key(sid, "study_lead.json"), r.choice([None, {"studies": [f"st_{i}" for i in range(55)] + [stid]},
+                                                        {**chat, "studies": "abc"}, {"pending": [1]}]))
+        elif sub < 0.38:
+            pay["extend"] = r.choice([{"members": []}, None, [1]])
+    elif pick < 0.34:
+        await db.execute("UPDATE version_proposals SET status = 'started' WHERE id = $1", prop["id"])
+    elif pick < 0.38:
+        await db.execute("UPDATE studies SET status = $2 WHERE id = $1", stid, r.choice(["ended", "stopped", "running"]))
+    elif pick < 0.44:
+        await db.execute("UPDATE studies SET used_builds = budget_builds - $2 WHERE id = $1", stid, r.choice([0, 1, 2, 3]))
+    elif pick < 0.47:
+        await db.execute("UPDATE studies SET session_id = $2 WHERE id = $1", stid,
+                         uuid.UUID(r.choice([o for o in OWN if o != sid])))
+    elif pick < 0.5:
+        await db.execute("UPDATE version_proposals SET session_id = $2 WHERE id = $1", prop["id"],
+                         uuid.UUID(r.choice([o for o in OWN if o != sid])))
+    elif pick < 0.52:
+        await db.execute("DELETE FROM version_proposals WHERE id = $1", prop["id"])
+    elif pick < 0.62:
+        k = r.randrange(9)
+        if k == 7:  # (roles the answer Python builds after every write cannot take as keys)
+            kept = [m for m in pay["plan"] if m.get("kept")]
+            if kept:
+                kept[0].pop("role")
+            else:
+                pay["plan"][0]["role"] = ["coarse"]
+        elif k == 8:
+            pay["plan"][1]["role"] = {"r": 1}
+        elif k == 0:
+            pay["ratio"] = "1.3"
+        elif k == 1:
+            pay["plan"][0]["scale"] = r.choice(["x", None])
+        elif k == 2:
+            pay["plan"] = [dict(m, kept=True) for m in pay["plan"]]
+        elif k == 3:
+            pay["plan"].append({"role": "finer", "scale": 0.5, "cells": 9_000_000})
+        elif k == 4:
+            pay["keep_words"] = [5]
+        elif k == 5:
+            pay["plan"][2]["role"] = r.choice([5, "ǆemo"])
+        else:
+            pay["commands"] = r.choice([None, [{"op": "size", "size_mm": 4.0}, "x"]])
+    if pick >= 0.52 or (pick < 0.3 and r.random() < 0.5):
+        await db.execute("UPDATE version_proposals SET payload = $2::jsonb WHERE id = $1", prop["id"], json.dumps(pay))
+    card = {**card, "kind": "family", "ref": stid if r.random() < 0.96 else r.choice(["st_none", 5]),
+            "title": shown["title"], "rows": shown["rows"], "buttons": ["proceed"]}
+    for gone in ("form", "part", "repair"):
+        card.pop(gone, None)
+    if got.get("form") and r.random() < 0.5:
+        card["form"] = got["form"]
+    put(key(sid, "front_card.json"), card)
+    return card, stid
+
+
+SNAP = ("studies", "study_rounds", "part_builds", "version_proposals")
 
 
 async def hold(db):
@@ -824,6 +981,7 @@ async def unsnap(db, held):
     await db.execute("DELETE FROM study_rounds")
     await db.execute("DELETE FROM studies")
     await db.execute("DELETE FROM part_builds")
+    await db.execute("DELETE FROM version_proposals")
     for t in SNAP:
         await db.execute(f"INSERT INTO {t} SELECT * FROM held_{t}")
 
@@ -831,7 +989,7 @@ async def unsnap(db, held):
 def study_objects():
     """The lead's state of every study and the loose cards of every part, as stored now."""
     names = [o.object_name for o in store.list_objects(BUCKET, prefix="studies/", recursive=True)]
-    names += [key(o, "extras/loose.json") for o in OWN]
+    names += [key(o, "extras/loose.json") for o in OWN] + [key(o, "study_lead.json") for o in OWN]
     return {k: get(k) for k in names}
 
 
@@ -945,7 +1103,7 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
     finals = {str(rw["id"]): rw["fr"] for rw in await db.fetch("SELECT id, final_result::text AS fr FROM simulation_jobs")}
-    bad, tally, seen, timed, started, versions, rounds_made = 0, {}, {}, 0, {}, {}, {}
+    bad, tally, seen, timed, started, versions, rounds_made, families = 0, {}, {}, 0, {}, {}, {}, {}
     await warm_hooks(db)
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
@@ -962,10 +1120,12 @@ async def main():
                         if what == "approve" and r.random() < float(os.environ.get("READY", "0.5")) else None
                 pid = None
                 stid = None
+                fid = None
                 if sid in OWN:
                     await db.execute("DELETE FROM study_rounds")
                     await db.execute("DELETE FROM studies")
                     await db.execute("DELETE FROM part_builds WHERE study_id IS NOT NULL")
+                    await db.execute("DELETE FROM version_proposals WHERE kind = 'family'")
                     PUSH.delete(STUDY_WORKERS)
                     for o in await asyncio.to_thread(lambda: list(store.list_objects(BUCKET, prefix="studies/", recursive=True))):
                         drop(o.object_name)
@@ -974,6 +1134,8 @@ async def main():
                     ready, pid = await ready_version(db, sid, ready)
                 elif sid in OWN and ready is not None and pick < VERSION + STUDY:
                     ready, stid = await ready_study(db, sid, ready)
+                elif sid in OWN and ready is not None and pick < VERSION + STUDY + FAMILY:
+                    ready, fid = await ready_family(db, sid, ready)
                 held = await snap(db)
                 await hold(db)
                 sobjects = await asyncio.to_thread(study_objects)
@@ -1040,6 +1202,13 @@ async def main():
                     seen[k] = seen.get(k, 0) + 1
                     if any(b"study_rounds" in x and b'"new"' in x for x in rsstudy[0]):
                         rounds_made[by] = rounds_made.get(by, 0) + 1
+                if fid is not None:
+                    made = any(b"study_rounds" in x and b'"new"' in x for x in rsstudy[0])
+                    k = f"  family press ({LAST_FAMILY['kind']}) {by} {rs[0][0]}" + (" round" if made else "")
+                    seen[k] = seen.get(k, 0) + 1
+                    if made:
+                        rounds_made[by] = rounds_made.get(by, 0) + 1
+                        families[by] = families.get(by, 0) + 1
                 rsvers = versions_seen(await version_rows(db, canon, pid, known_versions), vbefore[1], known) \
                     if vbefore is not None else None
                 if rsvers is not None and rsvers[0]:
@@ -1091,7 +1260,8 @@ async def main():
           f"left to Python {asked - rust}; asks that made a job: by Rust {started.get('Rust', 0)}, "
           f"by Python {started.get('Python', 0)}; asks that made a version: by Rust {versions.get('Rust', 0)}, "
           f"by Python {versions.get('Python', 0)}; asks that started a study round: by Rust {rounds_made.get('Rust', 0)}, "
-          f"by Python {rounds_made.get('Python', 0)}")
+          f"by Python {rounds_made.get('Python', 0)} (of them a family's: by Rust {families.get('Rust', 0)}, by Python "
+          f"{families.get('Python', 0)})")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
     for k in sorted(seen):

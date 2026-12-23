@@ -194,5 +194,20 @@ shared_fix = _native.shared_fix
 fix_words = _native.fix_words
 fix_card_words = _native.fix_card_words
 family_table = _native.family_table
+member_commands = _native.member_commands
+has_size = _native.has_size
+scaled_commands = _native.scaled_commands
+_native_scaled_commands = scaled_commands
 
-__all__ = ['count_words', 'value_words', 'parse_number', 'next_minor', 'shape', 'version_card', 'bundle_prefix', 'family_targets', 'level_band', 'family_budget_words', 'level_scaled', 'with_fix', 'level_fix', 'shared_fix', 'fix_words', 'fix_card_words', 'family_table']
+
+def scaled_commands(commands, scale, how, *, dims=_UNSET, engine=_UNSET):
+    return _native_scaled_commands(**{k: v for k, v in (('commands', commands), ('scale', scale), ('how', how), ('dims', dims), ('engine', engine), ) if v is not _UNSET})
+
+
+family_round = _native.family_round
+family_why = _native.family_why
+added_round = _native.added_round
+added_why = _native.added_why
+extended = _native.extended
+
+__all__ = ['count_words', 'value_words', 'parse_number', 'next_minor', 'shape', 'version_card', 'bundle_prefix', 'family_targets', 'level_band', 'family_budget_words', 'level_scaled', 'with_fix', 'level_fix', 'shared_fix', 'fix_words', 'fix_card_words', 'family_table', 'member_commands', 'has_size', 'scaled_commands', 'family_round', 'family_why', 'added_round', 'added_why', 'extended']

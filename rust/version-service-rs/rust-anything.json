@@ -229,6 +229,107 @@
       "uses_instanceof": false
     },
     {
+      "name": "member_commands",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1122,
+      "params": [
+        {
+          "name": "commands",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cells",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "how",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "has_size",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1132,
+      "params": [
+        {
+          "name": "commands",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "scaled_commands",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1138,
+      "params": [
+        {
+          "name": "commands",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "scale",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "how",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dims",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "3",
+          "keyword_only": true
+        },
+        {
+          "name": "engine",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "family_budget_words",
       "file": "src/meshpipeline/application/version_service.py",
       "line": 1282,
@@ -416,9 +517,121 @@
       "uses_instanceof": false
     },
     {
+      "name": "family_round",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1546,
+      "params": [
+        {
+          "name": "pay",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "family_why",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1553,
+      "params": [
+        {
+          "name": "pay",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "todo",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "added_round",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 2014,
+      "params": [
+        {
+          "name": "pay",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "added_why",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 2022,
+      "params": [
+        {
+          "name": "adds",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "extended",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 2027,
+      "params": [
+        {
+          "name": "pay",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "adds",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "pay"
+      ]
+    },
+    {
       "name": "family_table",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 2077,
+      "line": 2106,
       "params": [
         {
           "name": "members",

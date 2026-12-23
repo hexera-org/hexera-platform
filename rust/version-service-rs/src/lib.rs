@@ -980,6 +980,165 @@ fn family_table_py(py: Python<'_>, members: Bound<'_, PyAny>, dims: i64) -> PyRe
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn member_commands_inner(
+    commands: Bound<'_, PyAny>,
+    cells: i64,
+    how: String,
+    engine: Option<String>,
+) -> Result<Vec<serde_json::Value>, String> {
+    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
+    let out = port::member_commands(commands, cells, how, engine)?;
+    Ok(out)
+}
+
+/// `member_commands`.
+#[pyfunction]
+#[pyo3(name = "member_commands", signature = (commands, cells, how, engine=None))]
+fn member_commands_py(
+    py: Python<'_>,
+    commands: Bound<'_, PyAny>,
+    cells: i64,
+    #[pyo3(from_py_with = crate::py_str::one_how)] how: String,
+    #[pyo3(from_py_with = crate::py_str::optional_engine)] engine: Option<String>,
+) -> PyResult<Py<PyAny>> {
+    member_commands_inner(commands, cells, how, engine)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn has_size_inner(commands: Bound<'_, PyAny>) -> Result<bool, String> {
+    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
+    let out = port::has_size(commands)?;
+    Ok(out)
+}
+
+/// `has_size`.
+#[pyfunction]
+#[pyo3(name = "has_size", signature = (commands))]
+fn has_size_py(commands: Bound<'_, PyAny>) -> PyResult<bool> {
+    has_size_inner(commands).map_err(crate::error)
+}
+
+fn scaled_commands_inner(
+    commands: Bound<'_, PyAny>,
+    scale: f64,
+    how: String,
+    dims: i64,
+    engine: Option<String>,
+) -> Result<Vec<serde_json::Value>, String> {
+    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
+    let out = port::scaled_commands(commands, scale, how, dims, engine)?;
+    Ok(out)
+}
+
+/// `scaled_commands`.
+#[pyfunction]
+#[pyo3(name = "scaled_commands", signature = (commands, scale, how, *, dims=3, engine=None))]
+fn scaled_commands_py(
+    py: Python<'_>,
+    commands: Bound<'_, PyAny>,
+    scale: f64,
+    #[pyo3(from_py_with = crate::py_str::one_how)] how: String,
+    dims: i64,
+    #[pyo3(from_py_with = crate::py_str::optional_engine)] engine: Option<String>,
+) -> PyResult<Py<PyAny>> {
+    scaled_commands_inner(commands, scale, how, dims, engine)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn family_round_inner(pay: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let pay: serde_json::Value = crate::pyconv::FromPy::from_py(&pay)?;
+    let out = port::family_round(pay)?;
+    Ok(out)
+}
+
+/// `family_round`.
+#[pyfunction]
+#[pyo3(name = "family_round", signature = (pay))]
+fn family_round_py(py: Python<'_>, pay: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    family_round_inner(pay)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn family_why_inner(
+    pay: Bound<'_, PyAny>,
+    todo: Bound<'_, PyAny>,
+    names: Option<Bound<'_, PyAny>>,
+) -> Result<String, String> {
+    let pay: serde_json::Value = crate::pyconv::FromPy::from_py(&pay)?;
+    let todo: serde_json::Value = crate::pyconv::FromPy::from_py(&todo)?;
+    let names: Option<serde_json::Value> = match &names {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::family_why(pay, todo, names)?;
+    Ok(out)
+}
+
+/// `family_why`.
+#[pyfunction]
+#[pyo3(name = "family_why", signature = (pay, todo, names=None))]
+fn family_why_py(
+    pay: Bound<'_, PyAny>,
+    todo: Bound<'_, PyAny>,
+    names: Option<Bound<'_, PyAny>>,
+) -> PyResult<String> {
+    family_why_inner(pay, todo, names).map_err(crate::error)
+}
+
+fn added_round_inner(pay: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let pay: serde_json::Value = crate::pyconv::FromPy::from_py(&pay)?;
+    let out = port::added_round(pay)?;
+    Ok(out)
+}
+
+/// `added_round`.
+#[pyfunction]
+#[pyo3(name = "added_round", signature = (pay))]
+fn added_round_py(py: Python<'_>, pay: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    added_round_inner(pay)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn added_why_inner(adds: Bound<'_, PyAny>) -> Result<String, String> {
+    let adds: serde_json::Value = crate::pyconv::FromPy::from_py(&adds)?;
+    let out = port::added_why(adds)?;
+    Ok(out)
+}
+
+/// `added_why`.
+#[pyfunction]
+#[pyo3(name = "added_why", signature = (adds))]
+fn added_why_py(adds: Bound<'_, PyAny>) -> PyResult<String> {
+    added_why_inner(adds).map_err(crate::error)
+}
+
+fn extended_inner(
+    pay: Bound<'_, PyAny>,
+    adds: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let pay: serde_json::Value = crate::pyconv::FromPy::from_py(&pay)?;
+    let adds: serde_json::Value = crate::pyconv::FromPy::from_py(&adds)?;
+    let out = port::extended(pay, adds)?;
+    Ok(out)
+}
+
+/// `extended`.
+#[pyfunction]
+#[pyo3(name = "extended", signature = (pay, adds))]
+fn extended_py(
+    py: Python<'_>,
+    pay: Bound<'_, PyAny>,
+    adds: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    extended_inner(pay, adds)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -1004,5 +1163,13 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::fix_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::fix_card_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::family_table_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::member_commands_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::has_size_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::scaled_commands_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::family_round_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::family_why_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::added_round_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::added_why_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::extended_py, m)?)?;
     Ok(())
 }
