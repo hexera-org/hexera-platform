@@ -296,13 +296,31 @@ def pytest_pyfunc_call(pyfuncitem):
 
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", pyfuncitem.nodeid],
                          cwd=str(pyfuncitem.config.rootpath), env={**os.environ, "SHMESH140_FRESH": "1"},
-                         capture_output=True, text=True, timeout=3600, check=False)
+                         capture_output=True, text=True, timeout=900, check=False)
+    # 900 s, not 3600: the job that contains this is capped at 55 minutes, so a child allowed an hour
+    # could never fail its own test - it could only consume the whole shard and report nothing. The
+    # longest healthy child in this family runs about 20 s, so fifteen minutes is a hang, not a slow run.
     # The child's tail, not a sliver of it: at 3000 characters the pytest summary pushed the traceback out
     # of the message, so a failure here said only THAT the child failed. That is what left the shell family
     # unexplained from CI logs alone (SHMESH-140), and the evidence costs nothing but log lines.
     assert got.returncode == 0, ("run in a fresh process (this one cannot fork gmsh's quad mesher, SHMESH-140): "
                                  + (got.stdout + got.stderr)[-20000:])
     return True
+
+
+@_pytest.fixture(autouse=True)
+def _python_keeps_ignoring_sigpipe():
+    """CPython installs SIG_IGN for SIGPIPE at start-up, so a write to a closed pipe raises BrokenPipeError
+    in the code that made the write. A native library linked into this tier (gmsh, OCC and VTK all install
+    signal handlers) puts the default disposition back, and then the first such write kills the interpreter
+    outright: in CI run 51243068966 shard 4/6 died at 44% with "xargs: python3: terminated by signal 13" and
+    no test summary at all, so the shard was lost and no test was named. Re-asserting Python's own
+    disposition before each test costs one syscall and turns that kill back into an exception the failing
+    test reports."""
+    import signal
+
+    if hasattr(signal, "SIGPIPE") and signal.getsignal(signal.SIGPIPE) != signal.SIG_IGN:
+        signal.signal(signal.SIGPIPE, signal.SIG_IGN)
 
 
 @_pytest.fixture(autouse=True)
